@@ -11,7 +11,7 @@ const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
 /* ATLAS_SPECIALIZATION_START */
 if (git('ls-tree','HEAD','tools/verify_atlas_specialization_provenance.mjs').trim()) {
- const expected='03782c5e9e515709efb1e1c87bda75f1f350ffe0';
+ const expected='7cdc3c79db3ccd860e467f3fbb3fc3fc882cccea';
  assert.equal(git('rev-parse','HEAD:tools/verify_atlas_specialization_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','tools/verify_atlas_specialization_provenance.mjs').trim(),expected);
  const {verifyAtlasSpecialization}=await import('./verify_atlas_specialization_provenance.mjs');

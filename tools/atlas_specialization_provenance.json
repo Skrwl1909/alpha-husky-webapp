@@ -15,6 +15,8 @@
   "tactical-ops-src/ui/signalAtlas/specializationAtlas.css": "f4ef610faa6f12dd34ec686ed6b443dcd1cd85a1",
   "tactical-ops-src/version.ts": "f01de7538477b8b6ef6e26a5b3a75b2618771e3d",
   "tools/build_signal_atlas_v3.mjs": "336160b8d2d9466d24954de993cf74436724bb47",
+  "tools/verify_atlas_balance_envelope.mjs": "4866b85124f33cf97edc962c9a6dec7cd8b0bbb2",
+  "tools/verify_atlas_talent_gameplay.mjs": "54781b645db0394407a9e4b3c9e7a88e712651c3",
   "tools/verify_signal_atlas_v3.mjs": "4735862dfe18b0b4e4ce648dd4602f681eb11904",
   "tools/verify_signal_atlas_v3_browser.mjs": "ce9522d4fa67084ea1e909193861261d2e453329",
   "tools/verify_tactical_browser_exit_browser.mjs": "483e889e79a67f45cdac6dcf0040fde13f815110"

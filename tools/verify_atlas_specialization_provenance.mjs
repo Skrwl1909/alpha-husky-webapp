@@ -7,7 +7,7 @@ import {createHash} from 'node:crypto';
 const BASE='7b0fa9a09c9885a737a97383212ae12447f53a3a';
 const own='tools/verify_tactical_premium_integration.mjs',helper='tools/verify_atlas_specialization_provenance.mjs',manifest='tools/atlas_specialization_provenance.json';
 const git=(...a)=>execFileSync('git',a,{encoding:'utf8',maxBuffer:32*1024*1024}).trim();
-const MANIFEST_SHA='3e0a0c946d159bcfc18c4e71629c11e0c895e9a04649a6da7bd48964b2b9462a';
+const MANIFEST_SHA='adc851015a2e964297d69657eb1655ac54fa9aeee33dd8494e8aa0430d1d0426';
 export function block(hash){return `\n/* ATLAS_SPECIALIZATION_START */\nif (git('ls-tree','HEAD','${helper}').trim()) {\n const expected='${hash}';\n assert.equal(git('rev-parse','HEAD:${helper}').trim(),expected);\n assert.equal(git('hash-object','${helper}').trim(),expected);\n const {verifyAtlasSpecialization}=await import('./verify_atlas_specialization_provenance.mjs');\n verifyAtlasSpecialization();process.exit(0);\n}\n/* ATLAS_SPECIALIZATION_END */\n`;}
 export function verifyAtlasSpecialization(){
  git('merge-base','--is-ancestor',BASE,'HEAD');
