@@ -1,0 +1,21 @@
+{
+  "docs/SIGNAL_ATLAS_V3_SPECIALIZATION_RC.md": "df17c1a8e2444f6aeec238cc6479ad32248255b8",
+  "js/boot_loaders.js": "d4ad2f4d85308e69c1dffd812900bdb380a1dd78",
+  "js/tactical_ops.js": "cda909b7b71fd338e3d6a625bf89288fae9ae31c",
+  "package.json": "0056a0140921b17af5e268b53dc0827fa031c7e3",
+  "tactical-ops-src/combat/skills.ts": "f1b4326b91ed502168b4485e5474c2f19cf290e8",
+  "tactical-ops-src/combat/types.ts": "a9ce21efdc40d4e85a366a7ca0ff93299763774e",
+  "tactical-ops-src/data/atlas/catalog.json": "aa93903367dcc2f79e5c067114f7921ede906439",
+  "tactical-ops-src/data/atlas/rules.ts": "f73860fa050d0944430d5bc1430b69c2d2bbfd03",
+  "tactical-ops-src/data/playerGrowth.ts": "b67734aee4e46960ba6fc0831e5c9bb3ae6f6b41",
+  "tactical-ops-src/host/foundationProgression.ts": "6b495b80e584bd0a2d59f3b5c7859795d740da07",
+  "tactical-ops-src/store/battleStore.ts": "6c98d33afcd8900a66dad76bb66d75e40ab2a4d3",
+  "tactical-ops-src/ui/signalAtlas/SignalAtlas.tsx": "43de006d180206a42970bc6fd9e1d18c4a270938",
+  "tactical-ops-src/ui/signalAtlas/SpecializationAtlas.tsx": "a1657574e8edcb6703077ef1b1018f4b70c0c1a4",
+  "tactical-ops-src/ui/signalAtlas/specializationAtlas.css": "f4ef610faa6f12dd34ec686ed6b443dcd1cd85a1",
+  "tactical-ops-src/version.ts": "f01de7538477b8b6ef6e26a5b3a75b2618771e3d",
+  "tools/build_signal_atlas_v3.mjs": "336160b8d2d9466d24954de993cf74436724bb47",
+  "tools/verify_signal_atlas_v3.mjs": "4735862dfe18b0b4e4ce648dd4602f681eb11904",
+  "tools/verify_signal_atlas_v3_browser.mjs": "ce9522d4fa67084ea1e909193861261d2e453329",
+  "tools/verify_tactical_browser_exit_browser.mjs": "483e889e79a67f45cdac6dcf0040fde13f815110"
+}

@@ -29,7 +29,7 @@ const server = await createServer({
   configFile: false,
   cacheDir: "node_modules/.vite-browser-tactical-exit",
   server: { host: "127.0.0.1", port: 0 },
-  optimizeDeps: { include: ["react", "react-dom/client", "react/jsx-dev-runtime", "lucide-react", "zustand"] },
+  optimizeDeps: { include: ["react", "react-dom", "react-dom/client", "react/jsx-dev-runtime", "lucide-react", "zustand"] },
   plugins: [{
     name: "browser-tactical-exit-fixture",
     configureServer(server) {
