@@ -1,3 +1,4 @@
+import { atlasCost, ATLAS_CATALOG } from "../data/atlas/rules";
 import {COUNTERSTRIKE_PREFIX,parseCounterstrike,type CounterstrikeSummary} from "../data/counterstrike";
 import type { LastHowlSummary, LastHowlView } from "../combat/lastHowlAuthority";
 import { validateGrowthSnapshot, type GrowthSnapshot, type LungeDoctrine } from "../data/playerGrowth";
@@ -38,6 +39,7 @@ export interface FoundationProgressionState {
   playerIdentity?: Record<string, unknown>;
   packMastery?: PackMastery;
   playerGrowth?: GrowthProgression;
+  signalAtlasV3?: typeof ATLAS_CATALOG;
   counterstrike?: CounterstrikeSummary;
   packLinkCostV1?: 1;
   bloodScentCostV1?: 1;
@@ -177,7 +179,7 @@ export function parseGrowthProgression(raw: unknown, foundationRevision: number)
       x.claimedFirstClears.some((v: unknown) => typeof v !== "string") ||
       new Set(x.claimedFirstClears).size !== x.claimedFirstClears.length ||
       snapshot.heroes.some((h) => typeof (h as {respecUsed?: unknown}).respecUsed !== "boolean") ||
-      snapshot.heroes.reduce((sum, h) => sum + (h.packLink ? 1 : 0) + (h.bloodScent ? 1 : 0) + Object.values(h.ranks).reduce((acc, rank) => acc + rank, 0), 0) !== Number(x.spentPoints)) return null;
+      snapshot.heroes.reduce((sum, h) => sum + atlasCost(h) + (h.packLink ? 1 : 0) + (h.bloodScent ? 1 : 0) + Object.values(h.ranks).reduce((acc, rank) => acc + rank, 0), 0) !== Number(x.spentPoints)) return null;
   return { ...snapshot, earnedPoints: Number(x.earnedPoints),
     spentPoints: Number(x.spentPoints), claimedFirstClears: [...x.claimedFirstClears] as string[] };
 }
@@ -298,6 +300,7 @@ function parseState(raw: unknown): FoundationProgressionState | null {
     const parsedGrowth = parseGrowthProgression(value.playerGrowth, revision);
     if (!parsedGrowth) return null;
     state.playerGrowth = parsedGrowth;
+    if (JSON.stringify(value.signalAtlasV3) === JSON.stringify(ATLAS_CATALOG)) state.signalAtlasV3 = ATLAS_CATALOG;
   }
   if ((value as Record<string, unknown>).deadRelayHoldRevisionAvailable === 2) state.deadRelayHoldRevisionAvailable = 2;
   if (value.fieldOps && typeof value.fieldOps === "object") {

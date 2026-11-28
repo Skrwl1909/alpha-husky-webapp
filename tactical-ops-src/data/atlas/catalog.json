@@ -1,0 +1,573 @@
+{
+  "version": "signal-atlas-v3.1",
+  "nodes": [
+    {
+      "id": "atlas:vanguard:passive",
+      "heroId": "alpha",
+      "discipline": "vanguard",
+      "family": "passive",
+      "title": "Committed Edge",
+      "description": "STRIKE adds 0.12\u00d7 ATK when used before moving.",
+      "skillId": "alpha-strike",
+      "cost": 1,
+      "requires": [],
+      "rankRequirements": [
+        {
+          "skillId": "alpha-strike",
+          "rank": 1
+        }
+      ],
+      "effect": {
+        "damageAdd": 0.12,
+        "condition": "stationary"
+      }
+    },
+    {
+      "id": "atlas:vanguard:mutation",
+      "heroId": "alpha",
+      "discipline": "vanguard",
+      "family": "mutation",
+      "title": "Breach Cut",
+      "description": "REND adds 0.20\u00d7 direct damage; BLEED lasts one fewer turn.",
+      "skillId": "alpha-rend",
+      "cost": 1,
+      "requires": [],
+      "rankRequirements": [
+        {
+          "skillId": "alpha-strike",
+          "rank": 1
+        }
+      ],
+      "effect": {
+        "damageAdd": 0.2,
+        "durationDelta": -1,
+        "status": "BLEED"
+      }
+    },
+    {
+      "id": "atlas:vanguard:synergy",
+      "heroId": "alpha",
+      "discipline": "vanguard",
+      "family": "synergy",
+      "title": "Opening Mark",
+      "description": "STRIKE against a bleeding target applies 10% DEF DOWN for 1 turn.",
+      "skillId": "alpha-strike",
+      "cost": 1,
+      "requires": [
+        "atlas:vanguard:passive",
+        "atlas:vanguard:mutation"
+      ],
+      "rankRequirements": [],
+      "effect": {
+        "append": {
+          "kind": "status",
+          "status": "DEF_DOWN",
+          "duration": 1,
+          "value": 0.1,
+          "on": "hits",
+          "requiresStatus": "BLEED"
+        }
+      }
+    },
+    {
+      "id": "atlas:vanguard:capstone",
+      "heroId": "alpha",
+      "discipline": "vanguard",
+      "family": "capstone",
+      "title": "Frontline Standard",
+      "description": "HOWL also grants its caster 35% GUARD for 2 personal turns.",
+      "skillId": "alpha-howl",
+      "cost": 2,
+      "requires": [
+        "atlas:vanguard:synergy"
+      ],
+      "rankRequirements": [
+        {
+          "skillId": "alpha-howl",
+          "rank": 2
+        }
+      ],
+      "effect": {
+        "append": {
+          "kind": "status",
+          "status": "GUARD",
+          "duration": 2,
+          "value": 0.35,
+          "on": "self"
+        }
+      }
+    },
+    {
+      "id": "atlas:howlkeeper:passive",
+      "heroId": "alpha",
+      "discipline": "howlkeeper",
+      "family": "passive",
+      "title": "Steady Signal",
+      "description": "HOWL also gives nearby allies 12% DEF UP for 1 turn.",
+      "skillId": "alpha-howl",
+      "cost": 1,
+      "requires": [],
+      "rankRequirements": [
+        {
+          "skillId": "alpha-howl",
+          "rank": 1
+        }
+      ],
+      "effect": {
+        "append": {
+          "kind": "status",
+          "status": "DEF_UP",
+          "duration": 1,
+          "value": 0.12,
+          "on": "aoe_allies"
+        }
+      }
+    },
+    {
+      "id": "atlas:howlkeeper:mutation",
+      "heroId": "alpha",
+      "discipline": "howlkeeper",
+      "family": "mutation",
+      "title": "Long Broadcast",
+      "description": "HOWL radius +1; cooldown +1.",
+      "skillId": "alpha-howl",
+      "cost": 1,
+      "requires": [],
+      "rankRequirements": [
+        {
+          "skillId": "alpha-howl",
+          "rank": 1
+        }
+      ],
+      "effect": {
+        "radiusDelta": 1,
+        "cooldownDelta": 1
+      }
+    },
+    {
+      "id": "atlas:howlkeeper:synergy",
+      "heroId": "alpha",
+      "discipline": "howlkeeper",
+      "family": "synergy",
+      "title": "Rally Pulse",
+      "description": "HOWL restores 6 HP to each affected ally.",
+      "skillId": "alpha-howl",
+      "cost": 1,
+      "requires": [
+        "atlas:howlkeeper:passive",
+        "atlas:howlkeeper:mutation"
+      ],
+      "rankRequirements": [],
+      "effect": {
+        "append": {
+          "kind": "heal",
+          "base": 6,
+          "scale": 0,
+          "on": "aoe_allies"
+        }
+      }
+    },
+    {
+      "id": "atlas:howlkeeper:capstone",
+      "heroId": "alpha",
+      "discipline": "howlkeeper",
+      "family": "capstone",
+      "title": "Lasting Signal",
+      "description": "HOWL ATK UP and SPD UP last one extra personal turn.",
+      "skillId": "alpha-howl",
+      "cost": 2,
+      "requires": [
+        "atlas:howlkeeper:synergy"
+      ],
+      "rankRequirements": [
+        {
+          "skillId": "alpha-howl",
+          "rank": 2
+        }
+      ],
+      "effect": {
+        "durationDelta": 1,
+        "statuses": [
+          "ATK_UP",
+          "SPD_UP"
+        ]
+      }
+    },
+    {
+      "id": "atlas:pursuer:passive",
+      "heroId": "ally-02",
+      "discipline": "pursuer",
+      "family": "passive",
+      "title": "Running Thrust",
+      "description": "THRUST adds 0.12\u00d7 ATK after moving.",
+      "skillId": "u02-shot",
+      "cost": 1,
+      "requires": [],
+      "rankRequirements": [
+        {
+          "skillId": "u02-shot",
+          "rank": 1
+        }
+      ],
+      "effect": {
+        "damageAdd": 0.12,
+        "condition": "moved"
+      }
+    },
+    {
+      "id": "atlas:pursuer:mutation",
+      "heroId": "ally-02",
+      "discipline": "pursuer",
+      "family": "mutation",
+      "title": "Committed Lunge",
+      "description": "LUNGE adds 0.20\u00d7 ATK per target; cooldown +1.",
+      "skillId": "u02-burst",
+      "cost": 1,
+      "requires": [],
+      "rankRequirements": [
+        {
+          "skillId": "u02-shot",
+          "rank": 1
+        }
+      ],
+      "effect": {
+        "damageAdd": 0.2,
+        "cooldownDelta": 1
+      }
+    },
+    {
+      "id": "atlas:pursuer:synergy",
+      "heroId": "ally-02",
+      "discipline": "pursuer",
+      "family": "synergy",
+      "title": "Marked Quarry",
+      "description": "THRUST against a bleeding target adds 0.15\u00d7 ATK.",
+      "skillId": "u02-shot",
+      "cost": 1,
+      "requires": [
+        "atlas:pursuer:passive",
+        "atlas:pursuer:mutation"
+      ],
+      "rankRequirements": [],
+      "effect": {
+        "damageAdd": 0.15,
+        "requiresStatus": "BLEED"
+      }
+    },
+    {
+      "id": "atlas:pursuer:capstone",
+      "heroId": "ally-02",
+      "discipline": "pursuer",
+      "family": "capstone",
+      "title": "Hunter Seal",
+      "description": "LUNGE applies 15% DEF DOWN to its targets for 1 turn.",
+      "skillId": "u02-burst",
+      "cost": 2,
+      "requires": [
+        "atlas:pursuer:synergy"
+      ],
+      "rankRequirements": [
+        {
+          "skillId": "u02-burst",
+          "rank": 2
+        }
+      ],
+      "effect": {
+        "append": {
+          "kind": "status",
+          "status": "DEF_DOWN",
+          "duration": 1,
+          "value": 0.15,
+          "on": "hits"
+        }
+      }
+    },
+    {
+      "id": "atlas:disruptor:passive",
+      "heroId": "ally-02",
+      "discipline": "disruptor",
+      "family": "passive",
+      "title": "Measured Thrust",
+      "description": "THRUST adds 0.12\u00d7 ATK before moving.",
+      "skillId": "u02-shot",
+      "cost": 1,
+      "requires": [],
+      "rankRequirements": [
+        {
+          "skillId": "u02-suppress",
+          "rank": 1
+        }
+      ],
+      "effect": {
+        "damageAdd": 0.12,
+        "condition": "stationary"
+      }
+    },
+    {
+      "id": "atlas:disruptor:mutation",
+      "heroId": "ally-02",
+      "discipline": "disruptor",
+      "family": "mutation",
+      "title": "Far Pressure",
+      "description": "PRESSURE reach +1; cooldown +1.",
+      "skillId": "u02-suppress",
+      "cost": 1,
+      "requires": [],
+      "rankRequirements": [
+        {
+          "skillId": "u02-suppress",
+          "rank": 1
+        }
+      ],
+      "effect": {
+        "rangeDelta": 1,
+        "cooldownDelta": 1
+      }
+    },
+    {
+      "id": "atlas:disruptor:synergy",
+      "heroId": "ally-02",
+      "discipline": "disruptor",
+      "family": "synergy",
+      "title": "Expose Weakness",
+      "description": "PRESSURE also applies 10% DEF DOWN for 1 turn.",
+      "skillId": "u02-suppress",
+      "cost": 1,
+      "requires": [
+        "atlas:disruptor:passive",
+        "atlas:disruptor:mutation"
+      ],
+      "rankRequirements": [],
+      "effect": {
+        "append": {
+          "kind": "status",
+          "status": "DEF_DOWN",
+          "duration": 1,
+          "value": 0.1,
+          "on": "hits"
+        }
+      }
+    },
+    {
+      "id": "atlas:disruptor:capstone",
+      "heroId": "ally-02",
+      "discipline": "disruptor",
+      "family": "capstone",
+      "title": "Signal Arrest",
+      "description": "PRESSURE additionally applies 50% SPD DOWN for 1 turn.",
+      "skillId": "u02-suppress",
+      "cost": 2,
+      "requires": [
+        "atlas:disruptor:synergy"
+      ],
+      "rankRequirements": [
+        {
+          "skillId": "u02-suppress",
+          "rank": 2
+        }
+      ],
+      "effect": {
+        "append": {
+          "kind": "status",
+          "status": "SPD_DOWN",
+          "duration": 1,
+          "value": 0.5,
+          "on": "hits"
+        }
+      }
+    },
+    {
+      "id": "atlas:sentinel:passive",
+      "heroId": "ally-03",
+      "discipline": "sentinel",
+      "family": "passive",
+      "title": "Planted Staff",
+      "description": "SWEEP adds 0.12\u00d7 ATK before moving.",
+      "skillId": "u03-tap",
+      "cost": 1,
+      "requires": [],
+      "rankRequirements": [
+        {
+          "skillId": "u03-tap",
+          "rank": 1
+        }
+      ],
+      "effect": {
+        "damageAdd": 0.12,
+        "condition": "stationary"
+      }
+    },
+    {
+      "id": "atlas:sentinel:mutation",
+      "heroId": "ally-03",
+      "discipline": "sentinel",
+      "family": "mutation",
+      "title": "Binding Sweep",
+      "description": "SWEEP applies 15% SPD DOWN for 1 turn; reach -1 (minimum 1).",
+      "skillId": "u03-tap",
+      "cost": 1,
+      "requires": [],
+      "rankRequirements": [
+        {
+          "skillId": "u03-tap",
+          "rank": 1
+        }
+      ],
+      "effect": {
+        "rangeDelta": -1,
+        "append": {
+          "kind": "status",
+          "status": "SPD_DOWN",
+          "duration": 1,
+          "value": 0.15,
+          "on": "hits"
+        }
+      }
+    },
+    {
+      "id": "atlas:sentinel:synergy",
+      "heroId": "ally-03",
+      "discipline": "sentinel",
+      "family": "synergy",
+      "title": "Cover Signal",
+      "description": "PACK SUPPORT also grants allies 10% ATK UP for 1 turn.",
+      "skillId": "u03-pack",
+      "cost": 1,
+      "requires": [
+        "atlas:sentinel:passive",
+        "atlas:sentinel:mutation"
+      ],
+      "rankRequirements": [],
+      "effect": {
+        "append": {
+          "kind": "status",
+          "status": "ATK_UP",
+          "duration": 1,
+          "value": 0.1,
+          "on": "aoe_allies"
+        }
+      }
+    },
+    {
+      "id": "atlas:sentinel:capstone",
+      "heroId": "ally-03",
+      "discipline": "sentinel",
+      "family": "capstone",
+      "title": "Anchor Line",
+      "description": "SWEEP adds 0.25\u00d7 direct damage and grants its caster 35% GUARD for 1 personal turn.",
+      "skillId": "u03-tap",
+      "cost": 2,
+      "requires": [
+        "atlas:sentinel:synergy"
+      ],
+      "rankRequirements": [
+        {
+          "skillId": "u03-tap",
+          "rank": 2
+        }
+      ],
+      "effect": {
+        "damageAdd": 0.25,
+        "append": {
+          "kind": "status",
+          "status": "GUARD",
+          "duration": 1,
+          "value": 0.35,
+          "on": "self"
+        }
+      }
+    },
+    {
+      "id": "atlas:medic:passive",
+      "heroId": "ally-03",
+      "discipline": "medic",
+      "family": "passive",
+      "title": "Careful Hands",
+      "description": "MEND restores 6 additional base HP.",
+      "skillId": "u03-mend",
+      "cost": 1,
+      "requires": [],
+      "rankRequirements": [
+        {
+          "skillId": "u03-mend",
+          "rank": 1
+        }
+      ],
+      "effect": {
+        "healAdd": 6
+      }
+    },
+    {
+      "id": "atlas:medic:mutation",
+      "heroId": "ally-03",
+      "discipline": "medic",
+      "family": "mutation",
+      "title": "Deep Rescue",
+      "description": "MEND restores 12 additional base HP; cooldown +1.",
+      "skillId": "u03-mend",
+      "cost": 1,
+      "requires": [],
+      "rankRequirements": [
+        {
+          "skillId": "u03-mend",
+          "rank": 1
+        }
+      ],
+      "effect": {
+        "healAdd": 12,
+        "cooldownDelta": 1
+      }
+    },
+    {
+      "id": "atlas:medic:synergy",
+      "heroId": "ally-03",
+      "discipline": "medic",
+      "family": "synergy",
+      "title": "Recovery Rhythm",
+      "description": "PACK SUPPORT restores 6 HP even in the WARDEN variant.",
+      "skillId": "u03-pack",
+      "cost": 1,
+      "requires": [
+        "atlas:medic:passive",
+        "atlas:medic:mutation"
+      ],
+      "rankRequirements": [],
+      "effect": {
+        "append": {
+          "kind": "heal",
+          "base": 6,
+          "scale": 0,
+          "on": "aoe_allies"
+        }
+      }
+    },
+    {
+      "id": "atlas:medic:capstone",
+      "heroId": "ally-03",
+      "discipline": "medic",
+      "family": "capstone",
+      "title": "Rescue Standard",
+      "description": "MEND also grants healed allies 25% GUARD for 2 personal turns.",
+      "skillId": "u03-mend",
+      "cost": 2,
+      "requires": [
+        "atlas:medic:synergy"
+      ],
+      "rankRequirements": [
+        {
+          "skillId": "u03-pack",
+          "rank": 2
+        }
+      ],
+      "effect": {
+        "append": {
+          "kind": "status",
+          "status": "GUARD",
+          "duration": 2,
+          "value": 0.25,
+          "on": "hits"
+        }
+      }
+    }
+  ]
+}

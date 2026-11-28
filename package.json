@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build:tactical-ops": "node tools/build_tactical_ops.mjs",
+    "build:tactical-ops": "node tools/build_signal_atlas_v3.mjs",
     "verify:tactical-ops:story-results": "node tools/verify_tactical_story_results_transactions.mjs",
     "verify:tactical-ops:result-failure": "node tools/verify_tactical_ops_failure_recording.mjs",
     "verify:tactical-ops:field-ops": "node tools/verify_tactical_ops_field_ops.mjs",
@@ -26,7 +26,8 @@
     "verify:tactical-ops:p5": "node tools/verify_tactical_battlefield_p5.mjs",
     "verify:tactical-ops:p5:browser": "node tools/verify_tactical_battlefield_p5_browser.mjs",
     "build:tactical-ops:unit-motion": "node tools/build_tactical_unit_motion.mjs",
-    "verify:tactical-ops:unit-motion": "node tools/verify_tactical_unit_motion_browser.mjs"
+    "verify:tactical-ops:unit-motion": "node tools/verify_tactical_unit_motion_browser.mjs",
+    "verify:tactical-ops:atlas-v3": "node tools/verify_signal_atlas_v3.mjs"
   },
   "dependencies": {
     "lucide-react": "0.510.0",

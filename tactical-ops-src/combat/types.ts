@@ -55,6 +55,9 @@ export interface StatusEffect {
 }
 
 export interface SkillEffectSpec {
+  condition?: "stationary" | "moved";
+  requiresStatus?: StatusType;
+  atlasSource?: string;
   /** Optional rescue condition, measured before this ability heals. */
   maxHpRatio?: number;
   kind: "damage" | "heal" | "status";
