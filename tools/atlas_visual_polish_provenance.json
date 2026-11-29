@@ -1,0 +1,9 @@
+{
+  "js/boot_loaders.js": "d4b19fc1c6855b6d043928faafc79971e7039d35",
+  "js/tactical_ops.js": "09a5e8289869cb2da1fdca33cffd67bb51b7cf4b",
+  "tactical-ops-src/ui/signalAtlas/SpecializationAtlas.tsx": "418739d2e8759380455329a34167de7ef7516707",
+  "tactical-ops-src/ui/signalAtlas/specializationAtlas.css": "806b448b803549ecdc1a11454eaa69384c3405dc",
+  "tactical-ops-src/version.ts": "36cc5e2f32b6626ab026f0976c450be581bdf4b1",
+  "tools/verify_signal_atlas_v3_browser.mjs": "73c939805bf213bebd023107e3d1cacbafbec8b3",
+  "docs/SIGNAL_ATLAS_V3_VISUAL_POLISH.md": "50df384d657c58fbcc21a7a0a2d21ed598995258"
+}
