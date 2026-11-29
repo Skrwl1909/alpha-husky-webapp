@@ -9,6 +9,17 @@ const heads=['02908d0c2e9d65c16efc406cff3fae3f6316cade','de5a506d1142b2c61eb8fd8
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1024});
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
+/* ATLAS_SPECIALIZATION_START */
+if (git('ls-tree','HEAD','tools/verify_atlas_specialization_provenance.mjs').trim()) {
+ const expected='7cdc3c79db3ccd860e467f3fbb3fc3fc882cccea';
+ assert.equal(git('rev-parse','HEAD:tools/verify_atlas_specialization_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','tools/verify_atlas_specialization_provenance.mjs').trim(),expected);
+ const {verifyAtlasSpecialization}=await import('./verify_atlas_specialization_provenance.mjs');
+ verifyAtlasSpecialization();process.exit(0);
+}
+/* ATLAS_SPECIALIZATION_END */
+
+
 /** Tactical Honors frames: exact UI delta; Atlas V3 and prior provenance execute unchanged. */
 if (git('ls-tree','HEAD','tools/verify_tactical_honor_frames_release.mjs').trim()) {
  const expected='6734aab6999c31fe780d54e618c838da5e08456e';

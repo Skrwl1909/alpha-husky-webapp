@@ -92,6 +92,8 @@ export function applySkill(
       const current = units.find((u) => u.id === raw.id);
       if (!current || current.defeated) continue;
       const original = state.units.find(u => u.id === current.id)!;
+      if (spec.condition === "stationary" && caster.hasMoved || spec.condition === "moved" && !caster.hasMoved) continue;
+      if (spec.requiresStatus && !original.statuses.some(s => s.type === spec.requiresStatus && s.duration > 0)) continue;
       if (spec.maxHpRatio !== undefined && original.hp / original.maxHp > spec.maxHpRatio) continue;
       if (spec.kind === "damage") {
         const mult = spec.multiplier ?? 1;
@@ -120,6 +122,7 @@ export function applySkill(
           defeated,
           statuses: defeated ? [] : u.statuses,
         }));
+        if (spec.atlasSource) events.push({type:"info", unitId:current.id, text:spec.atlasSource, buildEvidence:`${spec.atlasSource}: ${dmg} damage`});
         events.push({ type: "damage", unitId: current.id, amount: dmg, text: `-${dmg}`, kind: "dmg",
           ...(offense.bonus > 0 && caster.defId === "alpha" ? {buildEvidence: `ALPHA equipment impact dealt +${offense.bonus} damage.`} :
             guard.saved > 0 && current.defId === "alpha" ? {buildEvidence: `ALPHA equipment impact prevented ${guard.saved} damage.`} :
@@ -136,7 +139,7 @@ export function applySkill(
         const dur = spec.duration ?? 1;
         const val = spec.value ?? 0;
         const res = applyStatus(current, spec.status, skill.id, dur, val);
-        if (spec.status === "GUARD" && caster.growth?.rulesVersion === 2) {
+        if (spec.status === "GUARD" && (caster.growth?.rulesVersion ?? 1) >= 2) {
           const existing = current.statuses.find(s => s.type === "GUARD");
           const reduction = Math.max(existing ? existing.guardReduction ?? 0.5 : 0, Math.min(0.5, Math.max(0, val)));
           res.unit = { ...res.unit, statuses: res.unit.statuses.map(s => s.type === "GUARD" ? { ...s, guardReduction: reduction } : s) };

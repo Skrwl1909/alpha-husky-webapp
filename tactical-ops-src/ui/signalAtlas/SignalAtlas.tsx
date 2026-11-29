@@ -88,7 +88,7 @@ function DoctrineFootprint({ wide, centered, range }: { wide: boolean; centered:
   </div>;
 }
 
-export function SignalAtlas({ onClose, onOpenMastery, target }: { onClose: () => void; onOpenMastery?: () => void; target?: ReturnType<typeof availableAtlasUpgrade> }) {
+export function LegacySignalAtlas({ onClose, onOpenMastery, target }: { onClose: () => void; onOpenMastery?: () => void; target?: ReturnType<typeof availableAtlasUpgrade> }) {
   const progression = useBattleStore(s=>s.progression);
   const growth = progression?.playerGrowth;
   const progressionPending = useBattleStore(s=>s.progressionCommitPending);
@@ -585,3 +585,5 @@ export function SignalAtlas({ onClose, onOpenMastery, target }: { onClose: () =>
     ? createPortal(content,document.getElementById("tacticalOpsRoot") || document.body)
     : content;
 }
+
+export { SpecializationAtlas as SignalAtlas } from "./SpecializationAtlas";

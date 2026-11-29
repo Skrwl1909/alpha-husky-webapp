@@ -1,3 +1,4 @@
+import { validateAtlasHero, resolveAtlasSkill } from "./atlas/rules";
 import type { SkillDef } from "../combat/types";
 
 /** Authoritative rules shared by server and battle; never treat browser storage as ownership. */
@@ -9,7 +10,7 @@ export type LungeDoctrine = "heavy" | typeof WIDE_LUNGE;
 export interface HeroGrowth {
   heroId: HeroId;
   /** Runtime rules copied from the validated accepted snapshot, never account ownership. */
-  rulesVersion?: 1 | 2;
+  rulesVersion?: 1 | 2 | 3;
   discipline: Discipline | null;
   /** Only present on persistent records, not frozen run snapshots. */
   respecUsed?: boolean;
@@ -17,6 +18,7 @@ export interface HeroGrowth {
   packLink?: "pack-link-v1";
   bloodScent?: "blood-scent-v1";
   lungeDoctrine?: typeof WIDE_LUNGE;
+  atlasNodes?: string[];
   ranks: Record<string, SkillRank>;
 }
 
@@ -24,7 +26,7 @@ export function canSelectLungeDoctrine(hero: HeroGrowth | undefined): boolean {
   return hero?.heroId === "ally-02" && hero.discipline === "pursuer" && (hero.ranks["u02-burst"] ?? 0) >= 1;
 }
 export interface GrowthSnapshot {
-  version: 1 | 2;
+  version: 1 | 2 | 3;
   revision: number;
   heroes: HeroGrowth[];
 }
@@ -70,7 +72,7 @@ export const UPGRADES: readonly SkillUpgrade[] = [
 export function validateGrowthSnapshot(value: unknown): GrowthSnapshot {
   if (!value || typeof value !== "object") throw Error("invalid_growth_snapshot");
   const s = value as GrowthSnapshot;
-  if ((s.version !== 1 && s.version !== 2) || !Number.isSafeInteger(s.revision) || s.revision < 0 || !Array.isArray(s.heroes) || s.heroes.length !== 3) throw Error("invalid_growth_snapshot");
+  if ((s.version !== 1 && s.version !== 2 && s.version !== 3) || !Number.isSafeInteger(s.revision) || s.revision < 0 || !Array.isArray(s.heroes) || s.heroes.length !== 3) throw Error("invalid_growth_snapshot");
   const ids = Object.keys(HERO_PATHS) as HeroId[];
   for (const id of ids) {
     const hero = s.heroes.find((h) => h && h.heroId === id);
@@ -78,14 +80,15 @@ export function validateGrowthSnapshot(value: unknown): GrowthSnapshot {
     if (hero.discipline !== null && !HERO_PATHS[id].includes(hero.discipline)) throw Error("invalid_growth_discipline");
     if (!hero.ranks || typeof hero.ranks !== "object" || Array.isArray(hero.ranks)) throw Error("invalid_growth_ranks");
     if (Object.keys(hero.ranks).length && hero.discipline === null) throw Error("invalid_growth_discipline");
+    validateAtlasHero(hero, s.version);
     if (hero.respecUsed !== undefined && typeof hero.respecUsed !== "boolean") throw Error("invalid_growth_respec");
     for (const [skillId, rank] of Object.entries(hero.ranks)) {
       if (!HERO_SKILLS[id].includes(skillId) || !Number.isInteger(rank) || rank < 1 || rank > 2) throw Error("invalid_growth_rank");
     }
-    if (Object.hasOwn(hero, "packLink") && (s.version !== 2 || id !== "alpha" || hero.packLink !== "pack-link-v1" || !hero.ranks["alpha-howl"])) throw Error("invalid_pack_link");
-    if (Object.hasOwn(hero, "bloodScent") && (s.version !== 2 || id !== "alpha" || hero.bloodScent !== "blood-scent-v1" || !hero.ranks["alpha-rend"])) throw Error("invalid_blood_scent");
+    if (Object.hasOwn(hero, "packLink") && (s.version < 2 || id !== "alpha" || hero.packLink !== "pack-link-v1" || !hero.ranks["alpha-howl"])) throw Error("invalid_pack_link");
+    if (Object.hasOwn(hero, "bloodScent") && (s.version < 2 || id !== "alpha" || hero.bloodScent !== "blood-scent-v1" || !hero.ranks["alpha-rend"])) throw Error("invalid_blood_scent");
     if (Object.hasOwn(hero, "lungeDoctrine") &&
-      (s.version !== 2 || hero.lungeDoctrine !== WIDE_LUNGE || !canSelectLungeDoctrine(hero))) throw Error("invalid_lunge_doctrine");
+      (s.version < 2 || hero.lungeDoctrine !== WIDE_LUNGE || !canSelectLungeDoctrine(hero))) throw Error("invalid_lunge_doctrine");
   }
   return s;
 }
@@ -110,7 +113,7 @@ export function resolveGrowthSkill(base: SkillDef, hero: HeroGrowth | undefined)
   const rank = hero.ranks[canonicalId] ?? 0;
   if (!Number.isInteger(rank) || rank < 0 || rank > 2) return base;
   const upgrade = rank ? UPGRADES.find((u) => u.skillId === canonicalId && u.rank === rank) : undefined;
-  const v2 = hero.rulesVersion === 2;
+  const v2 = (hero.rulesVersion ?? 1) >= 2;
   const mend = v2 && canonicalId === "u03-mend";
   const skill: SkillDef = {
     ...base,
@@ -168,7 +171,7 @@ export function resolveGrowthSkill(base: SkillDef, hero: HeroGrowth | undefined)
       ` Deals ${multiplier}× per target instead of ${heavyDamage}× to one target.`;
   }
   if (v2 && canonicalId === "u03-mend") skill.desc = `MEND: ${skill.targetType === "ALLY_AOE" ? `radius ${skill.radius}` : `range ${skill.maxRange}`}; cooldown ${skill.cooldownMax}. ${rank ? upgradeDescription(canonicalId,rank as 1 | 2,2) : "Restore HP to an ally."}${hero.discipline === "medic" && base.cooldownMax === 1 ? " STEADY HAND: +8 base healing at the cooldown floor." : ""}`;
-  return skill;
+  return resolveAtlasSkill(skill, hero, canonicalId);
 }
 
 /** Version belongs to the snapshot. Never trust a nested hero's runtime rulesVersion. */
@@ -176,8 +179,8 @@ export function growthHero(snapshot: GrowthSnapshot | null | undefined, id: stri
   const hero = snapshot?.heroes.find(h => h.heroId === id);
   return hero ? { ...hero, ranks: { ...hero.ranks }, rulesVersion: snapshot!.version } : undefined;
 }
-export function upgradeDescription(skillId: string, rank: 1 | 2, version: 1 | 2 = 1): string {
-  if (version === 2 && skillId === "u03-mend") return rank === 1
+export function upgradeDescription(skillId: string, rank: 1 | 2, version: 1 | 2 | 3 = 1): string {
+  if (version >= 2 && skillId === "u03-mend") return rank === 1
     ? "Rescue reach +1 cell (RESTORER: radius +1). Cooldown unchanged."
     : "Keeps rescue reach. Allies at 50% HP or less before MEND gain 20% GUARD for 1 personal turn.";
   return UPGRADES.find(u => u.skillId === skillId && u.rank === rank)?.description || "";

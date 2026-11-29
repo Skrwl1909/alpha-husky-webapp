@@ -1,3 +1,4 @@
+import { ATLAS_CATALOG } from "../data/atlas/rules";
 import {confirmedFieldReceipt,unresolvedOperation,authoritySupported,settlementGuidance,ONLINE_OBJECTIVE} from '../host/operationAuthority';
 import {COUNTERSTRIKE_ID,COUNTERSTRIKE_PREFIX,COUNTERSTRIKE_MISSION,type CounterstrikeResult} from "../data/counterstrike";
 import {startCounterstrike} from "../host/foundationProgression";
@@ -947,12 +948,19 @@ export const useBattleStore = create<Store>((set, get) => {
       const growth = current.progression?.playerGrowth;
       if (current.screen !== "war-table" || current.busy || current.progressionCommitPending || !current.progression || !growth) return;
       const hero = growthHero(growth,heroId);
-      if (!hero || (hero.discipline && hero.discipline !== discipline) ||
+      const doctrine = skillId === "atlas:doctrine:" + discipline;
+      const talent = ATLAS_CATALOG.nodes.find(n => n.id === skillId);
+      const atlasChoice = doctrine || !!talent;
+      if (atlasChoice && (!current.progression.signalAtlasV3 || growth.version !== 3)) return;
+      if (!hero || (hero.discipline && hero.discipline !== discipline && (!doctrine || Object.keys(hero.ranks).length > 0)) ||
           !((heroId === "alpha" && ["vanguard", "howlkeeper"].includes(discipline)) ||
             (heroId === "ally-02" && ["pursuer", "disruptor"].includes(discipline)) ||
             (heroId === "ally-03" && ["sentinel", "medic"].includes(discipline))) ||
-          (growth.earnedPoints - growth.spentPoints) < 1 || (hero.ranks[skillId] ?? 0) + 1 !== rank) return;
-      if (skillId === "pack-link-v1") {
+          (growth.earnedPoints - growth.spentPoints) < (doctrine ? 0 : talent?.cost ?? 1) || (hero.ranks[skillId] ?? 0) + 1 !== rank) return;
+      if (talent && (talent.heroId !== heroId || talent.discipline !== discipline || hero.atlasNodes?.includes(skillId) ||
+          talent.requires.some(id => !hero.atlasNodes?.includes(id)) || talent.rankRequirements.some(p => (hero.ranks[p.skillId] ?? 0) < p.rank))) return;
+      if (atlasChoice) { /* Ownership and full prerequisite validation remain on the server. */
+      } else if (skillId === "pack-link-v1") {
         if (current.progression.packLinkCostV1 !== 1 || heroId !== "alpha" || !hero.ranks["alpha-howl"] || hero.packLink || rank !== 1) return;
       } else if (skillId === "blood-scent-v1") {
         if (current.progression.bloodScentCostV1 !== 1 || heroId !== "alpha" || !hero.ranks["alpha-rend"] || hero.bloodScent || rank !== 1) return;
