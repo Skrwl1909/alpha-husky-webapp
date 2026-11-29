@@ -9,6 +9,17 @@ const heads=['02908d0c2e9d65c16efc406cff3fae3f6316cade','de5a506d1142b2c61eb8fd8
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1024});
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
+/* ATLAS_VISUAL_POLISH_START */
+if (git('ls-tree','HEAD','tools/verify_tactical_signal_atlas_visual_polish.mjs').trim()) {
+ const expected='8d3780eea62817dbdcdc5bb788f1b881f6eec77d';
+ assert.equal(git('rev-parse','HEAD:tools/verify_tactical_signal_atlas_visual_polish.mjs').trim(),expected,'visual polish helper commit mismatch');
+ assert.equal(git('hash-object','--path=tools/verify_tactical_signal_atlas_visual_polish.mjs','tools/verify_tactical_signal_atlas_visual_polish.mjs').trim(),expected,'visual polish helper working mismatch');
+ const {verifyAtlasVisualPolish}=await import('./verify_tactical_signal_atlas_visual_polish.mjs');
+ verifyAtlasVisualPolish(expected);process.exit(0);
+}
+/* ATLAS_VISUAL_POLISH_END */
+
+
 /* ATLAS_SPECIALIZATION_START */
 if (git('ls-tree','HEAD','tools/verify_atlas_specialization_provenance.mjs').trim()) {
  const expected='7cdc3c79db3ccd860e467f3fbb3fc3fc882cccea';
