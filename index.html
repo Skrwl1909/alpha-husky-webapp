@@ -6775,6 +6775,24 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
           <button type="button" data-hub-retry hidden>Retry signal</button>
         </div>
       </section>
+      <!-- P3-B.1: Reward Guide is a progression tool, not part of public identity. -->
+      <button class="ahn-reward-guide" type="button" data-reward-guide-open aria-haspopup="dialog" aria-controls="rewardGuideBack">
+        <span class="ahn-reward-emblem" aria-hidden="true">
+          <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+            <path d="M32 3 57 17v30L32 61 7 47V17L32 3Z" fill="#091522" stroke="#6196ad" stroke-width="1.5"/>
+            <path d="M32 7 53 19v26L32 57 11 45V19L32 7Z" stroke="#d3a45f" stroke-opacity=".68"/>
+            <circle cx="32" cy="32" r="16.5" stroke="#73c9e8" stroke-opacity=".75"/>
+            <path d="m32 10 3.5 15.5L50 32l-14.5 3.5L32 54l-3.5-18.5L14 32l14.5-6.5L32 10Z" fill="#172f40" stroke="#edc37f" stroke-width="1.5" stroke-linejoin="round"/>
+            <path d="M32 23.5 40 28v9l-8 4.5-8-4.5v-9l8-4.5Z" fill="#0a1e2d" stroke="#d9f7ff" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="m24 28 8 4.5 8-4.5M32 32.5v9" stroke="#d9f7ff" stroke-width="1.4" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <span class="ahn-reward-copy">
+          <strong>Reward Guide</strong>
+          <span>Find rewards and where to earn them</span>
+        </span>
+        <span class="ahn-reward-arrow" aria-hidden="true">›</span>
+      </button>
       <section class="ahn-network" aria-label="Explore connected game systems">
         <div class="ahn-network-heading"><span>THE NETWORK</span><span>SELECT A NODE <b aria-hidden="true">↘</b></span></div>
         <div class="ahn-stage" id="ahnNetworkStage">
@@ -8125,7 +8143,7 @@ body.bc-open #ahCommunityBtn{
     var q = encodeURIComponent(String(ver || "dev"));
     var link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "/css/hub_premium.css?v=" + q + "-hub-network-concentric-v1";
+    link.href = "/css/hub_premium.css?v=" + q + "-hub-network-concentric-v1-reward-guide-p3b1";
     document.head.appendChild(link);
   })(window.WEBAPP_VER);
   </script>
@@ -8557,7 +8575,12 @@ body.bc-open #ahCommunityBtn{
             return;
           }
 
-          if (AH_NAV.stack.length) navArmHistory();
+          if (AH_NAV.stack.length) {
+            // A browser pop consumed the history sentinel. Re-arm for the parent
+            // modal (e.g. Reward Guide → Hub), rather than leaving the game on the next Back.
+            AH_NAV.historyArmed = !!(ev.state && ev.state.__ahNav);
+            navArmHistory();
+          }
           else AH_NAV.historyArmed = false;
         });
       }
@@ -13069,7 +13092,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 <script>document.write('<script src="js/map_interaction_geometry.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/lunar_world.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/map_sections_v2.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-ftue-bloodmoon-marker-20261012') + '"><\/script>');</script>
-<script>document.write('<script src="js/player_profile.js?service=1&rewardguide=1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
+<script>document.write('<script src="js/player_profile.js?service=1&rewardguide=hub-p3b1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/field_record.js?service=1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script src="js/mailbox.js?v=WEBAPP_VER"></script>
 <script>document.write('<script src="js/campaign.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
@@ -13553,6 +13576,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
   
 <script>document.write('<script src="/js/living_world.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="/js/hub_premium.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-hub-navbar-v3-chrome-v1"><\/script>');</script>
+<script>document.write('<script src="/js/reward_guide_shell.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-p3b1"><\/script>');</script>
 <script>document.write('<script src="/js/home_nav.js?v=navbar-v3-20261014-' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="/js/discovery_guide.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="/js/scout_guide.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
