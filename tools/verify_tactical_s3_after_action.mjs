@@ -19,10 +19,10 @@ try {
     store.includes("if(canonical&&confirm(canonical))return") &&
     authority.includes("field?.lastCompletedMissionRunId!==runId"),
     "Lost-response recovery must refresh authenticated state and match canonical run and mission");
-  assert(store.includes("response.campaignResult.missionId !== mission.missionId"),"Campaign receipt mission must match before commit");
-  assert(store.includes("current.campaignResult.missionId === mission.missionId"),"Campaign retry guard must compare mission too");
+  assert(store.includes("op?.lastCompletedMissionRunId!==runId||result?.runId!==runId||result.missionId!==missionId||") && store.includes('result.settlementReceipt?.status!=="CONFIRMED"'),"Campaign receipt must match canonical run, mission and confirmed status before commit");
+  assert(store.includes("if(confirm(current.progression))return") && store.includes("if(canonical&&confirm(canonical))return"),"Campaign retry must use the same run/mission confirmation path");
   assert(store.includes("confirmedFieldReceipt(s.progression,s.currentRunKey,s.selectedMissionId)") &&
-    store.includes("s.campaignResult.missionId !== s.selectedMissionId"),
+    store.includes("s.campaignResult.missionId!==s.selectedMissionId"),
     "Navigation must not accept an unconfirmed or wrong-mission receipt");
   assert.equal(confirmedConsequence(null,null,state),null,"no receipt means no world claim");
   assert.equal(confirmedConsequence({...receipt,regionalApplied:false},null,state),null,"unapplied pressure is not a world change");

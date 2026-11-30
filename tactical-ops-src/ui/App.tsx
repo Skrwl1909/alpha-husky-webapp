@@ -57,7 +57,7 @@ import { applyIdentityToAlpha } from "../host/identity";
 import { CommanderPortrait, PlayerIdentityCard, portraitFallback } from "./PlayerIdentity";
 import { operationArtwork, type ArtMission } from "./operationArtwork";
 import { confirmedRunCombatPower } from "./runCombatPower";
-import { authoritySupported } from "../host/operationAuthority";
+import { authoritySupported, campaignObjective } from "../host/operationAuthority";
 import { WarTableArt, WarTableCategories, WarTableCategoryHeading, WarTablePlate, type WarTableCategory } from "./WarTableVisual";
 
 const PRESENTATION = {
@@ -385,11 +385,11 @@ function WarTable() {
                 <strong>{mission.name}</strong>
                 <small>{status === "cleared" ? "CLEARED" : status === "available" ? "AVAILABLE" : "LOCKED"}</small>
                 <button type="button" className="t-btn" disabled={loading || status === "locked" || !authoritySupported(progression, id)}
-                  onClick={() => openOperationBrief(id)}>{status === "locked" ? "LOCKED" : !authoritySupported(progression, id) ? "SERVER SUPPORT REQUIRED" : active ? "RESUME FROM START" : status === "cleared" ? "REPLAY" : "VIEW BRIEF"}</button>
+                  onClick={() => openOperationBrief(id)}>{status === "locked" ? "LOCKED" : !authoritySupported(progression, id) ? "SERVER SUPPORT REQUIRED" : active ? "RESUME" : status === "cleared" ? "REPLAY" : "VIEW BRIEF"}</button>
               </div>;
             })}
           </div>
-          <small>Resume restarts the accepted battle from turn 1; mid-battle positions and HP are not saved.</small>
+          <small>Online battles resume from the last confirmed server action.</small>
         </section> : null;
 
   return (
@@ -1075,7 +1075,7 @@ function Brief() {
               <div className="t-kicker">Squad</div>
               <h2 className="t-title">{allies.length} / {mission?.squadCap || allies.length} DEPLOYED</h2>
             </div>
-            {resuming ? <span>{campaignMission ? "RESUMING ACCEPTED RUN · ROUND 1 RESTART" : "RESUMING SAVED RUN"}</span> : null}
+            {resuming ? <span>{"RESUMING SAVED RUN"}</span> : null}
           </div>
 
           <div className="t-squad-preview t-squad-preview-v29" aria-label="Selected squad">
@@ -1393,7 +1393,7 @@ function Results() {
   const veteranReceipt = matchingAfterActionReceipt(fieldResult,currentRunKey,selectedMissionId)?.veteranChallenge;
   const mission = resultBaseMission && veteranReceipt ? missionForContext(resultBaseMission,{reportVersion:6,veteranChallenge:veteranReceipt}) : resultBaseMission && confirmedVariant ? missionForContext(resultBaseMission,{reportVersion:fieldResult?.lockdownPlan ? 5 : 4,masteryChallenge:confirmedVariant,lockdownPlan:fieldResult?.lockdownPlan}) : resultBaseMission;
   const fieldOp = mission?.activity === "FIELD_OP";
-  const campaignMission = mission?.operationId === DEAD_RELAY.operationId;
+  const campaignMission = mission?.operationId === DEAD_RELAY.operationId || !!campaignObjective(currentRunKey);
   const recordedFieldResult = matchingAfterActionReceipt(fieldResult, currentRunKey, selectedMissionId);
   const recordedFieldMilestone = recordedFieldResult && fieldMilestone?.runId === recordedFieldResult.runId ? fieldMilestone : null;
   const recordedCampaignResult = matchingAfterActionReceipt(campaignResult, currentRunKey, selectedMissionId);
@@ -1482,7 +1482,7 @@ function Results() {
     return <StoryResultView
       title={mission.objectiveType === "BOSS" ? "COMMANDER DOWN" : mission.objectiveType === "RECOVER" ? "SIGNAL RECOVERED" : "BREACH CLEARED"}
       mission={mission.name} art={PRESENTATION.resultsPlate}
-      lootAndHonors={storySave?.lootAndHonors} runId={currentRunKey} missionId={selectedMissionId}
+      lootAndHonors={storySave?.lootAndHonors} atlasPointsGranted={recordedCampaignResult?.atlasPointsGranted} runId={currentRunKey} missionId={selectedMissionId}
       phase={truth.phase} op02Ready={truth.op02Ready} op02Cleared={truth.op02Cleared}
       nextMission={nextMission} turns={results.turns}
       squadStanding={results.squadStanding} squadDeployed={results.squadDeployed}
@@ -1632,6 +1632,7 @@ function Results() {
           {campaignConfirmed ? <section className="t-campaign-result-impact" role="status">
             <span className="t-kicker">WHAT CHANGED</span>
             <strong>{s3Proof?.label || (recordedCampaignResult?.victory ? "VICTORY SAVED" : "DEFEAT SAVED")}</strong>
+            {recordedCampaignResult?.atlasPointsGranted===1?<p>+1 SIGNAL ATLAS POINT · First verified clear</p>:null}
             {s3Proof ? <p>{s3Proof.detail}</p> : recordedCampaignResult?.victory && !recordedCampaignResult.intelEarned && mission?.missionId === "dead-relay-courier" ? <p>Courier stopped. No Courier Trace earned this run.</p> : null}
           </section> : !chapterMode && campaignMission ? <div className="t-panel t-deploy-overview" role="status">
             <strong>{progressionCommitPending ? "RECORDING CAMPAIGN RESULT..." : "RESULT AWAITS SERVER RECORD"}</strong>

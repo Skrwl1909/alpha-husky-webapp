@@ -20,7 +20,7 @@ import { parseTacticalProfile, type TacticalProfile } from "../combat/playerProf
 import { parseCombatProfileV2, type TacticalCombatProfileV2 } from "../combat/combatProfile";
 import { parseCombatProfileV3, type TacticalCombatProfileV3 } from "../combat/combatProfileV3";
 import type { RecoverCommand, RecoverView } from "../combat/recoverAuthority";
-import {parseAuthority,ONLINE_OBJECTIVE,type RunAuthority} from './operationAuthority';
+import {campaignObjective,parseAuthority,ONLINE_OBJECTIVE,type RunAuthority} from './operationAuthority';
 import {parseAcceptedPower,parseAcceptedPowerDisplay,type AcceptedPower} from "./acceptedPower";
 
 export type FoundationStage =
@@ -221,6 +221,9 @@ export interface CampaignResult extends CampaignReport {
   missionId: string;
   runId: string;
   intelEarned: boolean;
+  firstClear?: boolean;
+  atlasPointsGranted?: number;
+  settlementReceipt?: { version:1; status:"CONFIRMED"; runId:string; missionId:string; receiptId:string };
 }
 
 export interface OperationProgressionState {
@@ -228,6 +231,7 @@ export interface OperationProgressionState {
   missions: Record<string, MissionProgressionStatus>;
   activeMissionRun: OperationMissionRun | null;
   lastCompletedMissionRunId: string | null;
+  lastResult?: CampaignResult;
 }
 
 type ApiPost = (path: string, body?: unknown) => Promise<unknown>;
@@ -458,7 +462,11 @@ function parseCampaignResult(raw: unknown): CampaignResult | null {
   const v = raw as Record<string, unknown>;
   if (typeof v.victory !== "boolean" || typeof v.objectiveComplete !== "boolean" || typeof v.missionId !== "string" || typeof v.runId !== "string" || typeof v.intelEarned !== "boolean") return null;
   if (![v.turns, v.squadStanding, v.squadDeployed].every(Number.isInteger)) return null;
-  return { victory: v.victory, objectiveComplete: v.objectiveComplete, turns: Number(v.turns), squadStanding: Number(v.squadStanding), squadDeployed: Number(v.squadDeployed), missionId: v.missionId, runId: v.runId, intelEarned: v.intelEarned, ...(v.lootAndHonors !== undefined ? {lootAndHonors:v.lootAndHonors} : {}), ...(typeof v.failureReason === "string" ? { failureReason: v.failureReason } : {}) };
+  const receipt=v.settlementReceipt as CampaignResult["settlementReceipt"];
+  if(campaignObjective(v.runId) && (receipt?.version!==1 || receipt.status!=="CONFIRMED" || receipt.runId!==v.runId || receipt.missionId!==v.missionId ||
+    typeof receipt.receiptId!=="string" || typeof v.firstClear!=="boolean" || ![0,1].includes(Number(v.atlasPointsGranted)) ||
+    typeof v.atlasPointsGranted!=="number" || (!v.victory && (v.firstClear || v.atlasPointsGranted!==0)) || (!v.firstClear && v.atlasPointsGranted!==0)))return null;
+  return { ...(receipt?{settlementReceipt:receipt,firstClear:v.firstClear===true,atlasPointsGranted:Number(v.atlasPointsGranted)}:{}), victory: v.victory, objectiveComplete: v.objectiveComplete, turns: Number(v.turns), squadStanding: Number(v.squadStanding), squadDeployed: Number(v.squadDeployed), missionId: v.missionId, runId: v.runId, intelEarned: v.intelEarned, ...(v.lootAndHonors !== undefined ? {lootAndHonors:v.lootAndHonors} : {}), ...(typeof v.failureReason === "string" ? { failureReason: v.failureReason } : {}) };
 }
 
 function parseMissionCombatProfileV3(run: Record<string, unknown>, contract: RunRulesContract | null) {
@@ -508,6 +516,7 @@ function parseOperations(raw: unknown): Record<string, OperationProgressionState
       status: value.status,
       missions,
       activeMissionRun,
+      ...(parseCampaignResult(value.lastResult)?{lastResult:parseCampaignResult(value.lastResult)!}:{}),
       lastCompletedMissionRunId:
         typeof value.lastCompletedMissionRunId === "string" && value.lastCompletedMissionRunId
           ? value.lastCompletedMissionRunId
@@ -636,19 +645,19 @@ export async function startOperationMission(
 }
 
 export function isRecoverAuthorityRun(runId: string | null | undefined): boolean {
-  return typeof runId === "string" && (runId.startsWith("field_recover_v1_") || runId.startsWith("field_verified_v1_") || runId.startsWith("mission_verified_v1_") || runId.startsWith(COUNTERSTRIKE_PREFIX));
+  return typeof runId === "string" && (!!campaignObjective(runId) || runId.startsWith("field_recover_v1_") || runId.startsWith("field_verified_v1_") || runId.startsWith("mission_verified_v1_") || runId.startsWith(COUNTERSTRIKE_PREFIX));
 }
 
 async function recoverRequest(path: "state" | "command", runId: string, body: Record<string, unknown>, objectiveHint?: string) {
   const isCounterstrike=runId.startsWith(COUNTERSTRIKE_PREFIX);
-  const expectedObjective = isCounterstrike ? "HOLD" : runId.startsWith("field_verified_v1_") ? "INTERCEPT" : runId.startsWith("mission_verified_v1_") ? "BOSS" : runId.startsWith("field_recover_v1_") ? "RECOVER" : (objectiveHint && ["RECOVER", "INTERCEPT", "BOSS", "HOLD", "SURVIVE"].includes(objectiveHint) ? objectiveHint : undefined);
+  const expectedObjective = campaignObjective(runId) || (isCounterstrike ? "HOLD" : runId.startsWith("field_verified_v1_") ? "INTERCEPT" : runId.startsWith("mission_verified_v1_") ? "BOSS" : runId.startsWith("field_recover_v1_") ? "RECOVER" : (objectiveHint && ["RECOVER", "INTERCEPT", "BOSS", "HOLD", "SURVIVE"].includes(objectiveHint) ? objectiveHint : undefined));
   // Legacy accepted VNext Intercept/Commander run IDs are not self-describing.
   // Require the caller's accepted mission/saved server view; never infer proof from the local battle.
   if (!expectedObjective) throw new FoundationProgressionError("invalid_progression_response");
   const response = await request("/webapp/tactical-foundation/"+(isCounterstrike?"counterstrike":"recover")+"/"+path, { runId, ...body });
   const view = response.recover as RecoverView | undefined;
   if (view?.runId !== runId || !Number.isSafeInteger(view.revision) || typeof view.token !== "string" ||
-      view.battle?.objective?.type !== expectedObjective || !Array.isArray(view.battle.units) || !Array.isArray(view.threats)) {
+      !view.battle || (view.battle.objective?.type || (view.battle.objective===null?"ELIMINATE":undefined)) !== expectedObjective || !Array.isArray(view.battle.units) || !Array.isArray(view.threats)) {
     throw new FoundationProgressionError("invalid_progression_response");
   }
   return view;

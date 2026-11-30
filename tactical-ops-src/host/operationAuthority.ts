@@ -1,10 +1,20 @@
 /** Server transport and settlement contracts; a local victory is never proof. */
 export interface RunAuthority {
   version: 1; runId: string; missionId: string; transport: "recover";
-  objectiveType: "RECOVER" | "INTERCEPT" | "BOSS" | "HOLD" | "SURVIVE";
+  objectiveType: "ELIMINATE" | "RECOVER" | "INTERCEPT" | "BOSS" | "HOLD" | "SURVIVE";
   rewardMode: "base" | "loot-honors-v1" | "practice";
 }
+export const CAMPAIGN_ONLINE_OBJECTIVE: Record<string, RunAuthority["objectiveType"]> = {
+  "broken-signal-breach":"ELIMINATE", "broken-signal-recover":"RECOVER",
+  "dead-relay-courier":"INTERCEPT", "dead-relay-hold":"HOLD", "dead-relay-guardian":"BOSS",
+};
+export function campaignObjective(runId: string | null | undefined) {
+  if (typeof runId !== "string") return undefined;
+  return Object.entries(CAMPAIGN_ONLINE_OBJECTIVE).find(([mid]) =>
+    new RegExp("^campaign_verified_v1_"+mid.replaceAll("-","_")+"_[a-f0-9]{32}$").test(runId))?.[1];
+}
 export const ONLINE_OBJECTIVE: Record<string, RunAuthority["objectiveType"]> = {
+  ...CAMPAIGN_ONLINE_OBJECTIVE,
   "field-relay-recovery":"RECOVER", "field-relay-intercept":"INTERCEPT", "broken-signal-commander":"BOSS",
   "field-relay-hold":"HOLD", "field-isolated-hold":"HOLD", "field-squad-survival":"SURVIVE", "field-rearguard":"SURVIVE",
 };
