@@ -9,6 +9,17 @@ const heads=['02908d0c2e9d65c16efc406cff3fae3f6316cade','de5a506d1142b2c61eb8fd8
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1024});
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
+/* REWARD_GUIDE_P3B_START */
+if (git('ls-tree','HEAD','tools/verify_reward_guide_p3b_provenance.mjs').trim()) {
+ const expected='3f515b24f454405b322e8f7beac7eeb40758ffbf';
+ assert.equal(git('rev-parse','HEAD:tools/verify_reward_guide_p3b_provenance.mjs').trim(),expected,'P3-B helper commit mismatch');
+ assert.equal(git('hash-object','--path=tools/verify_reward_guide_p3b_provenance.mjs','tools/verify_reward_guide_p3b_provenance.mjs').trim(),expected,'P3-B helper working mismatch');
+ const {verifyRewardGuideP3B}=await import('./verify_reward_guide_p3b_provenance.mjs');
+ verifyRewardGuideP3B(expected);process.exit(0);
+}
+/* REWARD_GUIDE_P3B_END */
+
+
 /* REWARD_CATALOG_P3A_START */
 if (git('ls-tree','HEAD','tools/verify_reward_catalog_p3a_provenance.mjs').trim()) {
  const expected='a884384cf3260888e6dd640cc5e2b00376bd63e6';
