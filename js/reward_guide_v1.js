@@ -1,0 +1,288 @@
+/** P3-B player discovery surface. The server is the only reward authority. */
+import { indexRewardCatalog } from "./reward_catalog_v1.js";
+
+export const GUIDE_PATH = "/webapp/reward-catalog/state";
+const PAGE = 12;
+const ITEM_KINDS = new Set(["equipment","equipment_pool","consumable","item","pet"]);
+const COSMETIC_KINDS = new Set(["badge","frame","skin","title","aura","tag","skin_mark"]);
+const label = (x) => String(x).replace(/[_-]/g, " ");
+const lower = (x) => String(x ?? "").toLowerCase();
+const cmp = (a,b) => a.name.localeCompare(b.name, "en") || a.id.localeCompare(b.id, "en");
+const ownership = r => r.owned === true ? "Owned" : r.owned === false ? "Not owned" : "Ownership unknown";
+
+export function parseGuideResponse(raw) {
+  if (raw?.ok !== true || !raw.availability ||
+      typeof raw.availability.lastHowlMode !== "boolean" ||
+      typeof raw.availability.lastHowlRewards !== "boolean") return null;
+  const index = indexRewardCatalog(raw.catalog);
+  return index && { ...index, availability: {
+    lastHowlMode: raw.availability.lastHowlMode,
+    lastHowlRewards: raw.availability.lastHowlRewards
+  }};
+}
+
+export function sourceStatus(model, source) {
+  if (source.id === "tactical:last-howl" &&
+      (!model.availability.lastHowlMode || !model.availability.lastHowlRewards)) return "Rewards disabled";
+  return ({conditional:"Rule documented",blocked:"Unavailable",preview_only:"Preview only",
+    unresolved:"Route unverified"})[source.status] || "Route unverified";
+}
+export function offerStatus(model, offer) {
+  if (offer.status === "conditional" && offer.sourceId === "tactical:last-howl" &&
+      (!model.availability.lastHowlMode || !model.availability.lastHowlRewards)) return "Rewards disabled";
+  return ({conditional:"Rule documented",blocked:"Unavailable",preview_only:"Preview only",
+    unresolved:"Route unverified"})[offer.status] || "Route unverified";
+}
+
+export function destinationFor(model, source) {
+  if (!source || sourceStatus(model,source) !== "Rule documented") return null;
+  if (source.id.startsWith("quest:")) return "quests";
+  if (source.id.startsWith("tactical:")) return "war-table";
+  return ({
+    "shop:rotation":"shop", "shop:skins":"skins",
+    "progress:forge":"forge", "progress:badges":"badges",
+    "progress:badge-title":"badges"
+  })[source.id] || null;
+}
+
+const destinationLabels = {
+  "war-table":"Open War Table", quests:"Open Quest Board",
+  shop:"Open Shop", forge:"Open Forge", skins:"Open Skins", badges:"Open Badge Wall"
+};
+
+export function guideResults(model, {view="rewards",query="",category="all",owned="all"} = {}) {
+  const terms = lower(query).trim().split(/\s+/).filter(Boolean);
+  const match = hay => terms.every(t=>lower(hay).includes(t));
+  if (view === "sources") return model.catalog.sources.filter(s=>{
+    const grants=model.offersForSource(s.id).flatMap(o=>o.grants.map(g=>model.reward(g.rewardId)?.name));
+    return match([s.name, s.id, ...grants].join(" "));
+  }).sort(cmp);
+  return model.catalog.rewards.filter(r=>{
+    if (category === "items" && !ITEM_KINDS.has(r.kind)) return false;
+    if (category === "cosmetics" && !COSMETIC_KINDS.has(r.kind)) return false;
+    if (category === "resources" && (ITEM_KINDS.has(r.kind)||COSMETIC_KINDS.has(r.kind))) return false;
+    if (owned === "owned" && r.owned !== true) return false;
+    if (owned === "not-owned" && r.owned !== false) return false;
+    if (owned === "unknown" && r.owned !== null) return false;
+    const names=model.offersForReward(r.id).map(o=>model.source(o.sourceId)?.name);
+    return match([r.name,r.kind,r.id,...names].join(" "));
+  }).sort(cmp);
+}
+
+function el(tag, cls="", value="") {
+  const node=document.createElement(tag);
+  if (cls) node.className=cls;
+  if (value !== "") node.textContent=value;
+  return node;
+}
+function button(value, fn, cls="rg-button") {
+  const node=el("button",cls,value);
+  node.type="button";
+  node.addEventListener("click",fn);
+  return node;
+}
+function line(parent, value, cls="rg-note") { parent.append(el("div",cls,value)); }
+function badge(value) { return el("span","rg-chip",value); }
+function grantLabel(g, reward) {
+  const name=reward?.name || "Reward";
+  switch (g.quantityKind) {
+    case "fixed": return `${g.amount} × ${name}`;
+    case "base": return `${g.amount} base ${name}`;
+    case "unlock": return `Unlock · ${name}`;
+    case "pool_roll": return `${g.amount} roll · ${name}`;
+    case "preview": return `Preview · ${name}`;
+    default: return `${name} · variable amount`;
+  }
+}
+function namedAssets(model, records) {
+  if (!records || typeof records !== "object") return [];
+  return Object.entries(records).filter(([,v])=>Number.isSafeInteger(v)&&v>=0).map(([k,v])=>{
+    const known=model.catalog.rewards.find(r=>r.key===k && ["currency","material","shard","progress"].includes(r.kind));
+    return `${v} ${known?.name || label(k)}`;
+  });
+}
+
+function renderOffer(model, o, rewardId, navigate) {
+  const s=model.source(o.sourceId);
+  const wrap=el("article","rg-offer");
+  const head=el("div","rg-offer-head");
+  head.append(el("strong","",s.name), badge(offerStatus(model,o)));
+  wrap.append(head);
+  line(wrap,o.condition,"rg-condition");
+  const grants=rewardId ? o.grants.filter(g=>g.rewardId===rewardId) : o.grants;
+  for (const g of grants) line(wrap,grantLabel(g,model.reward(g.rewardId)),"rg-grant");
+  if (o.chance !== null) line(wrap,`Chance: ${(o.chance*100).toLocaleString("en",{maximumFractionDigits:6})}% · subject to the source rule`);
+  if (o.progress) {
+    const p=o.progress;
+    const prog=el("div","rg-progress");
+    const mark=p.claimed===true ? "Claimed" : p.claimed===false ? "Not claimed" : "Claim status unknown";
+    line(prog,`Progress ${p.current} / ${p.target} · ${mark}`,"rg-progress-label");
+    const bar=el("progress");bar.value=p.current;bar.max=p.target;bar.setAttribute("aria-label","Reported progress");
+    prog.append(bar);wrap.append(prog);
+  }
+  const d=o.details;
+  const costs=namedAssets(model,d.cost);
+  if (costs.length) line(wrap,"Listed cost: "+costs.join(" · ")+" (check live source)");
+  if (Number.isSafeInteger(d.stars) && d.stars>0) line(wrap,`Listed cost: ${d.stars} Stars (check live source)`);
+  if (o.sourceId==="tactical:last-howl") {
+    if (d.currentWeek) line(wrap,`UTC week · ${d.currentWeek}`);
+    if (d.weeklyLimit) {
+      const cap=Object.entries(d.weeklyLimit).map(([k,v])=>{
+        const earned=d.weeklyEarned?.[k];
+        return `${Number.isSafeInteger(earned)?earned:"Unknown"} / ${v} ${label(k)}`;
+      });
+      if (cap.length) line(wrap,"Weekly: "+cap.join(" · "),"rg-progress-label");
+    }
+    if (Number.isSafeInteger(d.topRuns)) line(wrap,`Best ${d.topRuns} runs count. Better runs replace weaker ones.`);
+    if (d.bonusOnly===true) line(wrap,"Milestone bonus only; does not include base supply.");
+  }
+  const dest=destinationFor(model,s);
+  if (dest && navigate && o.status==="conditional" && offerStatus(model,o)==="Rule documented") {
+    wrap.append(button(destinationLabels[dest],()=>navigate(dest),"rg-link"));
+  }
+  return wrap;
+}
+function renderRow(model, row, view, navigate) {
+  const details=el("details","rg-row");
+  const summary=el("summary","rg-summary");
+  const main=el("div","rg-summary-text");
+  main.append(el("strong","rg-name",row.name));
+  let offers;
+  if (view==="sources") {
+    offers=model.offersForSource(row.id);
+    main.append(el("small","rg-sub",`${offers.length} linked rule${offers.length===1?"":"s"}`));
+    summary.append(main,badge(sourceStatus(model,row)));
+  } else {
+    offers=model.offersForReward(row.id);
+    const bits=[label(row.kind), row.rarity].filter(Boolean);
+    if (row.quantity!==null) bits.push(`Qty ${row.quantity}`);
+    else if (ITEM_KINDS.has(row.kind)||COSMETIC_KINDS.has(row.kind)) bits.push(ownership(row));
+    main.append(el("small","rg-sub",bits.join(" · ")));
+    summary.append(main,badge(row.status==="preview_only"?"Preview only":offers.length?`${offers.length} route${offers.length===1?"":"s"}`:"Route unverified"));
+  }
+  details.append(summary);
+  const body=el("div","rg-detail");
+  details.append(body);
+  let shown=0;
+  const addMore=()=>{
+    body.querySelector(".rg-more")?.remove();
+    for(const o of offers.slice(shown,shown+PAGE)) body.append(renderOffer(model,o,view==="rewards"?row.id:null,navigate));
+    shown+=PAGE;
+    if(shown<offers.length) body.append(button("Show more rules",addMore,"rg-button rg-more"));
+  };
+  details.addEventListener("toggle",()=>{
+    if (!details.open || body.childElementCount) return;
+    if (view==="sources" && row.note) line(body,row.note);
+    if (!offers.length) line(body,"No verified acquisition rule is available in this catalogue. This does not establish availability.");
+    else addMore();
+  });
+  return details;
+}
+
+function installStyle() {
+  if (document.getElementById("ah-reward-guide-v1-css")) return;
+  const style=el("style"); style.id="ah-reward-guide-v1-css";
+  style.textContent=`
+  .rg-panel{color:#e3eff6;display:grid;gap:12px;min-width:0;padding-top:12px;color-scheme:dark;font-family:inherit}
+  .rg-panel *{box-sizing:border-box}.rg-panel h3{margin:0;font-size:15px;letter-spacing:.05em;text-transform:uppercase;color:#80d8f6}
+  .rg-note,.rg-sub{font-size:12px;color:#a5b8c8;line-height:1.5;overflow-wrap:anywhere}.rg-condition{font-size:13px;color:#e5edf4;line-height:1.45;overflow-wrap:anywhere}
+  .rg-top{display:flex;align-items:center;justify-content:space-between;gap:8px}.rg-tabs,.rg-filters,.rg-pager{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .rg-button,.rg-link,.rg-select,.rg-search{font:inherit;color:#e0f4ff;min-height:44px;border:1px solid #254c64;border-radius:8px;background:#101f2d;padding:9px 11px;max-width:100%;font-size:12px}
+  .rg-button,.rg-link{cursor:pointer;font-weight:750}.rg-button[aria-pressed="true"]{color:#93e6ff;border-color:#55c9ef;background:#12374a;box-shadow:inset 0 -2px #55c9ef}
+  .rg-link{color:#78d9fb;border-color:#38748a;background:#0b2433;text-align:left}.rg-button:disabled{opacity:.52;cursor:default}
+  .rg-search{width:100%;font-size:16px}.rg-filters>label{display:grid;gap:3px;flex:1;min-width:135px;font-size:11px;color:#a5b8c8}.rg-select{width:100%}
+  .rg-list{display:grid;gap:7px;min-width:0}.rg-row{border:1px solid #294553;border-radius:9px;background:linear-gradient(160deg,#102635,#09131d);overflow:hidden}
+  .rg-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px;min-height:54px;cursor:pointer;list-style:none}.rg-summary::-webkit-details-marker{display:none}
+  .rg-summary:before{content:'›';color:#62cbe9;font-size:21px;font-weight:700}.rg-row[open]>.rg-summary:before{transform:rotate(90deg)}
+  .rg-summary-text{display:grid;gap:4px;flex:1;min-width:0}.rg-name{font-size:14px;line-height:1.3;overflow-wrap:anywhere}
+  .rg-chip{font-size:10px;line-height:1.3;color:#9fd8ed;border:1px solid #386074;padding:4px 6px;border-radius:5px;text-align:center;max-width:95px;flex-shrink:0}
+  .rg-detail{padding:0 10px 10px;display:grid;gap:8px}.rg-offer{padding:10px;min-width:0;border-left:2px solid #4e8ca4;background:#091722;border-radius:4px;display:grid;gap:6px}
+  .rg-offer-head{display:flex;justify-content:space-between;align-items:center;gap:7px;font-size:13px;overflow-wrap:anywhere}.rg-grant{color:#a1e1bf;font-size:12px;font-weight:650;overflow-wrap:anywhere}
+  .rg-progress{padding:8px;background:#102b39;border-radius:6px;display:grid;gap:5px}.rg-progress-label{font-size:12px;color:#b8e3f0}
+  .rg-progress progress{width:100%;accent-color:#4eb9dc;height:7px}.rg-pager{justify-content:space-between}.rg-status{padding:12px;border:1px solid #36576a;border-radius:8px;background:#102431;display:grid;gap:8px}
+  .rg-panel :focus-visible{outline:2px solid #80d8f6;outline-offset:2px}
+  @media(max-width:350px){.rg-filters>label{min-width:110px}.rg-summary{padding:9px}.rg-chip{max-width:80px}}
+  `;
+  document.head.append(style);
+}
+
+export function mountRewardGuide(host,{apiPost,onNavigate}={}) {
+  if(typeof apiPost!=="function") throw new TypeError("apiPost required");
+  installStyle();
+  const root=el("div","rg-panel");host.replaceChildren(root);
+  let active=true,serial=0,model=null;
+  const state={view:"rewards",query:"",category:"all",owned:"all",page:0};
+  function showStatus(message,retry=false) {
+    root.replaceChildren();
+    const status=el("div","rg-status",message);status.setAttribute("role","status");
+    if(retry)status.append(button("Try again",load));
+    root.append(status);
+  }
+  function showModel() {
+    if(!active||!model)return;
+    root.replaceChildren();
+    const top=el("div","rg-top");top.append(el("h3","","Reward Guide"),button("Refresh",load));
+    root.append(top);
+    line(root,"Plan your next objective. Rules are informational; availability and claims remain with the original activity. Unknown is not zero.");
+    line(root,`${model.catalog.rewards.length} reward identities · ${model.catalog.sources.length} sources · coverage may be partial`);
+    const tabs=el("div","rg-tabs");
+    const tabsByView={};
+    for(const [view,name] of [["rewards","Find a reward"],["sources","Browse sources"]]){
+      const b=button(name,()=>{state.view=view;state.page=0;draw();});tabsByView[view]=b;tabs.append(b);
+    }
+    root.append(tabs);
+    const search=el("input","rg-search");search.type="search";search.placeholder="Search reward or source…";
+    search.setAttribute("aria-label","Search reward or source");search.value=state.query;
+    search.addEventListener("input",()=>{state.query=search.value;state.page=0;draw();});root.append(search);
+    const filters=el("div","rg-filters");
+    function select(name, key, options) {
+      const wrap=el("label","",name), sel=el("select","rg-select");
+      for(const [value,text] of options){const opt=el("option","",text);opt.value=value;sel.append(opt)}
+      sel.value=state[key];sel.addEventListener("change",()=>{state[key]=sel.value;state.page=0;draw()});wrap.append(sel);filters.append(wrap);
+    }
+    select("Category","category",[["all","All rewards"],["items","Gear & items"],["cosmetics","Cosmetics & badges"],["resources","Resources & progress"]]);
+    select("Ownership","owned",[["all","Any"],["owned","Owned"],["not-owned","Not owned"],["unknown","Unknown"]]);
+    root.append(filters);
+    const count=el("div","rg-note");count.setAttribute("aria-live","polite");root.append(count);
+    const list=el("div","rg-list");root.append(list);
+    const pager=el("div","rg-pager");root.append(pager);
+    function draw(){
+      Object.entries(tabsByView).forEach(([key,b])=>b.setAttribute("aria-pressed",String(key===state.view)));
+      filters.hidden=state.view==="sources";filters.style.display=state.view==="sources"?"none":"flex";
+      const rows=guideResults(model,state);const pages=Math.max(1,Math.ceil(rows.length/PAGE));state.page=Math.min(state.page,pages-1);
+      count.textContent=`${rows.length} matching ${state.view==="sources"?"sources":"rewards"}`;
+      list.replaceChildren();
+      if(!rows.length)line(list,"No matches. Try a different search or filter.","rg-status");
+      for(const row of rows.slice(state.page*PAGE,(state.page+1)*PAGE)) {
+        list.append(renderRow(model,row,state.view,onNavigate ? async (dest)=>{
+          if(!active)return;
+          try { await onNavigate(dest); } catch (_) { if(active) showStatus("Source screen is unavailable. Try again.",true); }
+        } : null));
+      }
+      pager.replaceChildren();
+      if(pages>1){
+        const prev=button("Previous",()=>{state.page--;draw()});prev.disabled=state.page===0;
+        const next=button("Next",()=>{state.page++;draw()});next.disabled=state.page===pages-1;
+        pager.append(prev,el("span","rg-note",`Page ${state.page+1} / ${pages}`),next);
+      }
+    }
+    draw();
+  }
+  async function load(){
+    const id=++serial;model=null;showStatus("Loading reward sources…");
+    try {
+      const raw=await apiPost(GUIDE_PATH,{});
+      if(!active||serial!==id||!host.isConnected)return;
+      model=parseGuideResponse(raw);
+      if(!model)throw new Error("contract");
+      state.page=0;showModel();
+    }catch(e){
+      if(!active||serial!==id||!host.isConnected)return;
+      const message=e?.status===401?"Session unavailable. Reopen the game to reconnect.":
+        "Reward Guide is temporarily unavailable. No reward or progress was changed.";
+      showStatus(message,true);
+    }
+  }
+  void load();
+  return ()=>{active=false;serial++;model=null;host.replaceChildren()};
+}

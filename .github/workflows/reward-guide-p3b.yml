@@ -1,0 +1,19 @@
+name: Reward Guide P3-B (webapp)
+on:
+  pull_request:
+  push:
+    branches: ['p3b/**', main]
+permissions:
+  contents: read
+jobs:
+  reward-guide:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tools/verify_reward_guide_v1.mjs
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node tools/verify_reward_guide_browser.mjs

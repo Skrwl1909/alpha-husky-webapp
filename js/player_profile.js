@@ -11,6 +11,7 @@
     selfView: false,
     requestId: 0,
     syncCodeBusy: false,
+    closeRewardGuide: null,
   };
   const DEFAULT_DAILY_PACK_SIGNALS = 3;
   const DEFAULT_PROFILE_PORTRAIT = "/assets/skins/lunarhowl_skin.webp";
@@ -344,6 +345,8 @@
       .pp-stat span{display:block;margin-top:3px;font-size:8px;text-transform:uppercase;letter-spacing:.09em;color:rgba(171,199,216,.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       .pp-stat small{display:none}
       .pp-social-note{margin-top:8px;font-size:9px;line-height:1.35;color:rgba(168,191,208,.52)}
+      .pp-reward-guide-launch{width:100%;min-height:46px;margin-top:10px;padding:10px;border:1px solid #38748a;border-radius:8px;background:#102c3e;color:#8ce2ff;font:inherit;font-size:12px;font-weight:850;letter-spacing:.06em;cursor:pointer}
+      .pp-reward-guide-host{min-width:0;font-size:13px;color:#a5b8c8}
       .pp-badges,.pp-loadout{display:flex;gap:8px;overflow:auto;padding:1px 1px 4px;scrollbar-width:none;scroll-snap-type:x proximity}
       .pp-badges::-webkit-scrollbar,.pp-loadout::-webkit-scrollbar{display:none}
       .pp-badge,.pp-item{scroll-snap-align:start;flex:0 0 auto;width:83px;min-height:84px;border:1px solid rgba(125,211,252,.13);background:linear-gradient(180deg,rgba(13,31,44,.82),rgba(5,15,24,.9));border-radius:10px;padding:8px;text-align:center;box-shadow:inset 0 1px rgba(255,255,255,.025)}
@@ -609,7 +612,65 @@
     });
   }
 
+  function bindRewardGuide(body) {
+    const launch=body.querySelector(".pp-reward-guide-launch");
+    const host=body.querySelector(".pp-reward-guide-host");
+    if(!launch||!host)return;
+    let generation=0, dispose=null;
+    const shut=()=>{
+      generation++;
+      dispose?.();
+      dispose=null;
+      host.replaceChildren();
+      host.hidden=true;
+      launch.setAttribute("aria-expanded","false");
+      launch.textContent="Explore reward sources";
+    };
+    S.closeRewardGuide=shut;
+    const navigate=async destination=>{
+      const getOpen=()=>{
+        switch(destination){
+          case "war-table":return typeof global.TacticalOps?.open==="function" ? ()=>global.TacticalOps.open() : null;
+          case "quests":return typeof global.Quests?.open==="function" ? ()=>global.Quests.open() : null;
+          case "shop":return typeof global.Shop?.open==="function" ? ()=>global.Shop.open() : null;
+          case "forge":return typeof global.Forge?.open==="function" ? ()=>global.Forge.open() : null;
+          case "skins":return typeof global.Skins?.open==="function" ? ()=>global.Skins.open() : null;
+          case "badges":return typeof global.Badges?.open==="function" ? ()=>global.Badges.open() : null;
+          default:return null;
+        }
+      };
+      const id=generation;
+      if(destination==="war-table" && typeof global.ensureTacticalOpsLoaded==="function")
+        await global.ensureTacticalOpsLoaded(api,S.tg,S.dbg);
+      if(destination==="skins" && typeof global.ensureSkinsLoaded==="function")
+        await global.ensureSkinsLoaded(api,S.tg,S.dbg);
+      if(id!==generation || !host.isConnected || !S.selfView)return;
+      const open=getOpen();
+      if(!open)throw new Error("Source screen unavailable");
+      close();
+      await open();
+    };
+    launch.addEventListener("click",async ()=>{
+      if(!host.hidden){shut();return;}
+      const id=++generation;
+      launch.setAttribute("aria-expanded","true");
+      launch.textContent="Close Reward Guide";
+      host.hidden=false;
+      host.textContent="Loading Reward Guide…";
+      try {
+        const {mountRewardGuide}=await import("/js/reward_guide_v1.js?v=p3b-1");
+        if(id!==generation||!host.isConnected||!S.selfView)return;
+        dispose=mountRewardGuide(host,{apiPost:api,onNavigate:navigate});
+      }catch(_){
+        if(id!==generation||!host.isConnected)return;
+        host.textContent="Reward Guide is unavailable. Close and reopen to retry.";
+      }
+    });
+  }
+
   function renderProfile(player, { focusService = false } = {}) {
+    S.closeRewardGuide?.();
+    S.closeRewardGuide=null;
     const back = ensureModal();
     const body = back.querySelector(".pp-body");
     if (!body) return;
@@ -748,6 +809,16 @@
         <div class="pp-social-note">Pack Signals are social recognition only. They never give gameplay power.</div>
       </div>
 
+      ${S.selfView ? `<section class="pp-section pp-reward-guide" aria-label="Reward Guide">
+        <div class="pp-section-head">
+          <div class="pp-section-title">Reward Guide</div>
+          <div class="pp-section-note">Plan your next objective</div>
+        </div>
+        <div class="pp-empty" style="text-align:left">Find rewards, see their sources and track confirmed progress.</div>
+        <button type="button" class="pp-reward-guide-launch" aria-expanded="false" aria-controls="ppRewardGuideHost">Explore reward sources</button>
+        <div id="ppRewardGuideHost" class="pp-reward-guide-host" hidden></div>
+      </section>` : ""}
+
       <div class="pp-section">
         <div class="pp-section-head">
           <div class="pp-section-title">Displayed Badges</div>
@@ -783,6 +854,7 @@
       </footer>
     `;
 
+    bindRewardGuide(body);
     const service = body.querySelector(".pp-service");
     if (service) {
       if (focusService) service.querySelector("h2")?.focus();
@@ -885,6 +957,8 @@
   async function open(targetUid, opts = {}) {
     const uid = asText(targetUid);
     if (!uid) return false;
+    S.closeRewardGuide?.();
+    S.closeRewardGuide=null;
     const requestId = ++S.requestId;
     S.activeUid = uid;
     const source = asText(opts?.source).toLowerCase();
@@ -909,6 +983,8 @@
   }
 
   function close() {
+    S.closeRewardGuide?.();
+    S.closeRewardGuide=null;
     S.requestId++;
     if (S.backEl) S.backEl.style.display = "none";
     try { global.navClose?.("playerProfileBack"); } catch (_) {}
