@@ -1,18 +1,53 @@
+/** P3-B.1: production Hub markup, CSS, actual nav helpers, real guide + mocked authority. */
 import assert from "node:assert/strict";
 import {createServer} from "node:http";
 import {readFileSync} from "node:fs";
 import {createRequire} from "node:module";
 const { chromium }=createRequire(import.meta.url)("playwright");
 const root=new URL("../",import.meta.url);
-const fixture=JSON.parse(readFileSync(new URL("tools/fixtures/reward_catalog_v1.json",root),"utf8"));
+const read=path=>readFileSync(new URL(path,root),"utf8");
+const index=read("index.html");
+const hub=index.slice(index.indexOf('<div id="hubBack"'),index.indexOf("<!-- ✅ Character Sheet"));
+assert.match(hub,/ahn-signal-card[\s\S]*data-reward-guide-open[\s\S]*class="ahn-network"/);
+assert.equal((hub.match(/class="ahn-node ahn-node--/g)||[]).length,11);
+const nav=index.slice(index.indexOf("window.AH_NAV = window.AH_NAV ||"),index.indexOf("// ✅ HOME NAV WIRING"));
+assert.match(nav,/function navCloseTop/);
+const fixture=JSON.parse(read("tools/fixtures/reward_catalog_v1.json"));
+// Only these test-only sources extend the fixture, to cover the existing
+// navigation allowlist. They establish no production acquisition rules.
+for (const [id,name] of [
+  ["shop:rotation","Test rotation"],["shop:skins","Test skins"],
+  ["progress:forge","Test forge"],["progress:badges","Test badges"]
+]) {
+  const source={...fixture.sources[0],id,name,note:"Fixture only"};
+  fixture.sources.push(source);
+  fixture.offers.push({...structuredClone(fixture.offers[0]),id:id+":fixture",sourceId:id});
+}
 const payload={ok:true,catalog:fixture,availability:{lastHowlMode:true,lastHowlRewards:true}};
-const html=`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;background:#050d14"><script src="/js/player_profile.js"></script><script>
-window.calls=[];window.fail=false;window.hold=false;window.release=null;window.warTableOpened=0;
-window.Telegram={WebApp:{initDataUnsafe:{user:{id:111}}}};
-window.ensureTacticalOpsLoaded=async()=>{};
-window.TacticalOps={loadServiceRecord:async()=>({}),open:async()=>{window.warTableOpened++}};
-window.Quests={open:async()=>{window.questsOpened=true}};
+const html=`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/css/hub_premium.css"><style>
+body{margin:0;background:#050d14;color:#e9f7ff;font:14px system-ui,sans-serif}button{font:inherit}
+.ah-panel{box-sizing:border-box}.ah-sheet-open{overflow:hidden}
+</style></head><body><div id="app">${hub}</div>
+<button id="showHub">Open Hub</button>
+<script>
+window.calls=[];window.fail=false;window.hold=false;window.release=null;window.routes=[];window.holdRoute=false;window.releaseRoute=null;window.alerts=[];
+window.Telegram={WebApp:{initDataUnsafe:{user:{id:111}},BackButton:{show(){},hide(){},onClick(fn){window.tgBack=fn}},showAlert(msg){alerts.push(msg)}}};
+window.alert=msg=>alerts.push(msg);
+const tg=Telegram.WebApp;
+(function(){${nav}})();
+const hub=document.getElementById("hubBack");
+window.HomeNav={openHub(){hub.style.display="flex";document.body.classList.add("ah-sheet-open");navOpen("hubBack");},closeAll(){hub.style.display="none";document.body.classList.remove("ah-sheet-open");navClose("hubBack")}};
+document.getElementById("showHub").onclick=()=>HomeNav.openHub();
+window.ensureTacticalOpsLoaded=async()=>{if(window.holdRoute)await new Promise(r=>window.releaseRoute=r)};
+window.ensureSkinsLoaded=async()=>{};
+function route(name,args){routes.push({name,args,guide:RewardGuide.isOpen(),hub:hub.style.display});return true}
+window.TacticalOps={loadServiceRecord:async()=>({}),open:()=>route("war-table")};
+window.Quests={open:()=>route("quests")};
+window.Shop={open:()=>route("shop")};
+window.Forge={open:ctx=>route("forge",ctx)};
+window.Skins={open:()=>route("skins")};
+window.openBadgeWallModal=()=>route("badges");
 const payload=${JSON.stringify(payload)};
 window.apiPost=async(path,body)=>{
   calls.push({path,body});
@@ -24,13 +59,14 @@ window.apiPost=async(path,body)=>{
   }
   throw new Error("unexpected path "+path);
 };
-PlayerProfile.init({apiPost:window.apiPost,tg:Telegram.WebApp});
-</script></body></html>`;
-const files=new Set(["/js/player_profile.js","/js/reward_guide_v1.js","/js/reward_catalog_v1.js"]);
+</script><script src="/js/player_profile.js"></script>
+<script>PlayerProfile.init({apiPost:window.apiPost,tg:Telegram.WebApp})</script>
+<script src="/js/reward_guide_shell.js"></script></body></html>`;
+const files=new Set(["/css/hub_premium.css","/js/player_profile.js","/js/reward_guide_shell.js","/js/reward_guide_v1.js","/js/reward_catalog_v1.js"]);
 const server=createServer((req,res)=>{
   const path=new URL(req.url,"http://localhost").pathname;
   if(path==="/"){res.setHeader("Content-Type","text/html");res.end(html)}
-  else if(files.has(path)){res.setHeader("Content-Type","text/javascript");res.end(readFileSync(new URL(path.slice(1),root)))}
+  else if(files.has(path)){res.setHeader("Content-Type",path.endsWith(".css")?"text/css":"text/javascript");res.end(readFileSync(new URL(path.slice(1),root)))}
   else{res.statusCode=404;res.end()}
 });
 await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
@@ -39,40 +75,125 @@ try{
   const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
   const errors=[];page.on("pageerror",e=>errors.push(e.message));
   await page.goto("http://127.0.0.1:"+server.address().port);
-  await page.evaluate(()=>PlayerProfile.open("111",{source:"hub_profile"}));
-  await page.getByRole("button",{name:"Explore reward sources"}).click();
-  await page.getByRole("button",{name:"Browse sources"}).click();
-  await page.getByRole("searchbox").fill("Last Howl");
-  await page.locator(".rg-summary").filter({hasText:"Last Howl"}).click();
-  await page.locator(".rg-detail").getByText("At least 3 completed waves",{exact:false}).waitFor();
-  assert.match(await page.locator(".rg-detail").innerText(),/Best 3 runs count/);
-  assert.match(await page.locator(".rg-detail").innerText(),/Weekly:/);
-  assert.equal(await page.locator(".rg-panel button").filter({hasText:/claim|buy|roll/i}).count(),0);
-  const requests=await page.evaluate(()=>calls.filter(x=>x.path==="/webapp/reward-catalog/state"));
-  assert.deepEqual(requests,[{path:"/webapp/reward-catalog/state",body:{}}]);
-  for(const width of [390,320]){
-    await page.setViewportSize({width,height:844});
-    assert.ok(await page.locator(".rg-panel").evaluate(e=>e.scrollWidth<=e.clientWidth+2),"guide overflows "+width);
-    if(process.env.P3B_SCREENSHOT && width===390) await page.screenshot({path:process.env.P3B_SCREENSHOT});
+  const guide=page.locator("#rewardGuideBack");
+  const launch=page.locator("[data-reward-guide-open]");
+  const requests=()=>page.evaluate(()=>calls.filter(x=>x.path==="/webapp/reward-catalog/state"));
+  const openHub=async()=>{await page.waitForFunction(()=>!AH_NAV.ignoreNextPop);await page.evaluate(()=>HomeNav.openHub());await launch.waitFor()};
+  const openGuide=async()=>{await launch.click();await guide.getByRole("button",{name:"Find a reward"}).waitFor()};
+  const backHub=async()=>{await guide.getByRole("button",{name:"Back to Hub"}).click();assert.equal(await guide.isVisible(),false);assert.equal(await page.locator("#hubBack").isVisible(),true)};
+  // Identity Records retains all its normal content, with no guide or requests
+  // in self, character and public profile entry points.
+  for(const [uid,source] of [["111","hub_profile"],["111","character"],["222","howlboard"]]){
+    await page.evaluate(([uid,source])=>PlayerProfile.open(uid,{source}),[uid,source]);
+    assert.equal(await page.locator("#playerProfileBack .pp-reward-guide").count(),0);
+    assert.equal(await page.locator("#playerProfileBack").getByText("Displayed Badges").count(),1);
+    await page.evaluate(()=>PlayerProfile.close());
+    await page.waitForFunction(()=>!AH_NAV.ignoreNextPop);
   }
-  await page.locator(".rg-panel").getByRole("button",{name:"Open War Table",exact:true}).first().click();
-  assert.equal(await page.evaluate(()=>warTableOpened),1);
-  assert.equal(await page.locator("#playerProfileBack").isVisible(),false);
-  await page.evaluate(()=>PlayerProfile.open("222",{source:"howlboard"}));
-  assert.equal(await page.getByRole("button",{name:"Explore reward sources"}).count(),0);
-  await page.evaluate(()=>{PlayerProfile.close();window.fail=true;return PlayerProfile.open("111",{source:"hub_profile"})});
-  await page.getByRole("button",{name:"Explore reward sources"}).click();
-  await page.getByText("Reward Guide is temporarily unavailable.",{exact:false}).waitFor();
-  await page.evaluate(()=>window.fail=false);
-  await page.getByRole("button",{name:"Try again"}).click();
-  await page.getByRole("button",{name:"Find a reward"}).waitFor();
-  await page.getByRole("button",{name:"Close Reward Guide"}).click();
-  await page.evaluate(()=>window.hold=true);
-  await page.getByRole("button",{name:"Explore reward sources"}).click();
+  assert.deepEqual(await requests(),[]);
+  await openHub();
+  for(const width of [320,360,390,430,768]){
+    await page.setViewportSize({width,height:844});
+    assert.ok(await launch.evaluate(e=>{const r=e.getBoundingClientRect();return r.width>=44&&r.height>=44&&r.top>=0&&r.right<=innerWidth+1}));
+    assert.ok(await launch.evaluate(e=>e.scrollWidth<=e.clientWidth+2));
+    assert.ok(await page.locator("#ahnHubScroll").evaluate(e=>e.scrollWidth<=e.clientWidth+2));
+  }
+  await page.setViewportSize({width:390,height:844});
+  if(process.env.P3B_SCREENSHOT)await page.screenshot({path:process.env.P3B_SCREENSHOT.replace(/\.png$/,"-hub.png")});
+  await openGuide();
+  assert.deepEqual(await page.evaluate(()=>AH_NAV.stack),["hubBack","rewardGuideBack"]);
+  assert.deepEqual(await requests(),[{path:"/webapp/reward-catalog/state",body:{}}]);
+  assert.equal(await guide.evaluate(e=>e.matches(":modal")),true);
+  await guide.getByRole("button",{name:"Browse sources"}).click();
+  const search=guide.getByRole("searchbox");
+  await search.fill("Last Howl");
+  await guide.locator(".rg-summary").filter({hasText:"Last Howl"}).click();
+  await guide.locator(".rg-detail").getByText("At least 3 completed waves",{exact:false}).waitFor();
+  assert.match(await guide.locator(".rg-detail").innerText(),/Best 3 runs count/);
+  assert.match(await guide.locator(".rg-detail").innerText(),/Weekly:/);
+  assert.equal(await guide.locator(".rg-panel button").filter({hasText:/claim|buy|roll/i}).count(),0);
+  for(const width of [320,360,390,430,768]){
+    await page.setViewportSize({width,height:844});
+    assert.ok(await guide.locator(".rg-panel").evaluate(e=>e.scrollWidth<=e.clientWidth+2),"guide overflows "+width);
+    assert.ok(await guide.evaluate(e=>e.getBoundingClientRect().width<=innerWidth+1));
+  }
+  await page.setViewportSize({width:390,height:844});
+  if(process.env.P3B_SCREENSHOT)await page.screenshot({path:process.env.P3B_SCREENSHOT});
+  await backHub();
+  assert.equal(await launch.evaluate(e=>e===document.activeElement),true);
+  // Header X, native Escape, Telegram Back and browser Back each release the
+  // mounted guide exactly once, while keeping the underlying Hub.
+  await openGuide();await guide.getByRole("button",{name:"Close Reward Guide"}).click();
+  assert.equal(await guide.isVisible(),false);
+  await openGuide();await page.keyboard.press("Escape");await guide.waitFor({state:"hidden"});
+  await openGuide();await page.evaluate(()=>tgBack());assert.equal(await guide.isVisible(),false);
+  await openGuide();await page.evaluate(()=>history.back());await guide.waitFor({state:"hidden"});
+  await page.waitForFunction(()=>AH_NAV.stack.length===1&&history.state?.__ahNav===1);
+  assert.deepEqual(await page.evaluate(()=>AH_NAV.stack),["hubBack"]);
+  await page.evaluate(()=>history.back());await page.locator("#hubBack").waitFor({state:"hidden"});
+  assert.deepEqual(await page.evaluate(()=>AH_NAV.stack),[]);
+  // Re-open and retry without reusing stale results.
+  await openHub();await page.evaluate(()=>window.fail=true);await launch.click();
+  await guide.getByText("Reward Guide is temporarily unavailable.",{exact:false}).waitFor();
+  await page.evaluate(()=>window.fail=false);await guide.getByRole("button",{name:"Try again"}).click();
+  await guide.getByRole("button",{name:"Find a reward"}).waitFor();await backHub();
+  // An old request after close cannot overwrite a fresh open.
+  await page.evaluate(()=>{window.hold=true;window.release=null});await launch.click();
   await page.waitForFunction(()=>typeof window.release==="function");
-  await page.getByRole("button",{name:"Close Reward Guide"}).click();
-  await page.evaluate(()=>window.release());
-  assert.equal(await page.locator(".rg-panel").count(),0);
+  await backHub();await page.evaluate(()=>{window.hold=false;window.oldRelease=window.release});
+  await openGuide();await page.evaluate(()=>window.oldRelease());
+  await guide.getByRole("button",{name:"Find a reward"}).waitFor();await backHub();
+  // Account switch while a read is pending disposes all private content.
+  await page.evaluate(()=>{window.hold=true;window.release=null});
+  await launch.click();await page.waitForFunction(()=>typeof window.release==="function");
+  await page.evaluate(()=>{window.__ahAlphaAccountSession={sessionToken:"new-test-session"};window.dispatchEvent(new Event("ah:session-state-changed"));window.release();window.hold=false});
+  assert.equal(await guide.isVisible(),false);assert.equal(await guide.locator(".rg-panel").count(),0);
+  // Standalone authenticated browser account (not dependent on Telegram UID).
+  await page.evaluate(()=>{window.Telegram.WebApp.initDataUnsafe={};});
+  await openGuide();
+  // A prepared lazy route becomes stale if the user backs out before loading.
+  await guide.getByRole("button",{name:"Browse sources"}).click();
+  await search.fill("Last Howl");await guide.locator(".rg-summary").filter({hasText:"Last Howl"}).click();
+  await page.evaluate(()=>{window.holdRoute=true;window.releaseRoute=null});
+  await guide.getByRole("button",{name:"Open War Table",exact:true}).first().click();
+  await page.waitForFunction(()=>typeof window.releaseRoute==="function");await backHub();
+  await page.evaluate(()=>{window.releaseRoute();window.holdRoute=false});
+  assert.equal(await page.evaluate(()=>routes.length),0);
+  // Unavailable destination leaves the guide and Hub intact and offers retry.
+  await openGuide();await guide.getByRole("button",{name:"Browse sources"}).click();
+  await search.fill("Signal Found");await guide.locator(".rg-summary").filter({hasText:"Signal Found"}).click();
+  await page.evaluate(()=>{window.savedQuests=window.Quests;delete window.Quests});
+  await guide.getByRole("button",{name:"Open Quest Board",exact:true}).first().click();
+  await guide.getByText("Source screen is unavailable.",{exact:false}).waitFor();
+  assert.equal(await guide.isVisible(),true);assert.equal(await page.locator("#hubBack").isVisible(),true);
+  await page.evaluate(()=>{window.Quests=window.savedQuests});
+  await guide.getByRole("button",{name:"Try again"}).click();
+  await guide.getByRole("button",{name:"Find a reward"}).waitFor();await backHub();
+  // Every allowlisted destination uses its existing open method, never an
+  // economy action. UI test fixtures are not claims about live availability.
+  for(const [query,button,name] of [
+    ["Last Howl","Open War Table","war-table"],
+    ["Signal Found","Open Quest Board","quests"],
+    ["Test rotation","Open Shop","shop"],
+    ["Test forge","Open Forge","forge"],
+    ["Test skins","Open Skins","skins"],
+    ["Test badges","Open Badge Wall","badges"]
+  ]){
+    await openGuide();await guide.getByRole("button",{name:"Browse sources"}).click();
+    await search.fill(query);await guide.locator(".rg-summary").filter({hasText:query}).first().click();
+    await guide.getByRole("button",{name:button,exact:true}).first().click();
+    await page.waitForFunction(name=>routes.at(-1)?.name===name,name);
+    assert.equal(await guide.isVisible(),false);
+    const opened=await page.evaluate(()=>routes.at(-1));
+    assert.equal(opened.guide,false);assert.equal(opened.hub,"none");
+    if(name==="forge")assert.equal(opened.args.buildingId,"forgotten_tokens_vault_forge");
+    await openHub();
+  }
+  assert.equal((await requests()).every(r=>Object.keys(r.body).length===0),true);
+  // Closing the parent/returning home invalidates the guide even without a
+  // direct close-button click.
+  await openGuide();await page.evaluate(()=>HomeNav.closeAll());await guide.waitFor({state:"hidden"});
+  assert.equal(await guide.locator(".rg-panel").count(),0);
   assert.deepEqual(errors,[]);
-  console.log("PASS P3-B real Field Record entry, mobile widths 390/320, source/weekly progress, verified navigation, other profile exclusion, retry and stale response");
+  console.log("PASS P3-B.1 Hub markup + mobile 320/360/390/430/768, private read-only, self/public profile removal, six routes, retry, stale account/request/route, native/Telegram/browser Back");
 }finally{await browser.close();await new Promise(r=>server.close(r))}
