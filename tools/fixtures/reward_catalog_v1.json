@@ -1,0 +1,789 @@
+{
+  "coverage": {
+    "auras_tags": "partial",
+    "badges": "source_fixture_partial",
+    "existing_activity_adapters": "partial",
+    "forge_pool": "runtime_pool_missing",
+    "frames": "source_fixture_partial",
+    "items": "runtime_registry_missing",
+    "quests": "registry_loaded",
+    "shop": "runtime_pool_missing",
+    "signal_milestones": "registry_loaded",
+    "skins": "source_fixture_partial",
+    "tactical": "mapped",
+    "tactical_equipment_pool": "runtime_pool_missing"
+  },
+  "mode": "read_only_discovery",
+  "offers": [
+    {
+      "chance": null,
+      "condition": "Existing cycle progression shop; original eligibility and balance checks apply. Requires Blood Moon Halo.",
+      "details": {
+        "cost": {
+          "blood_moon_dust": 125,
+          "tower_marks": 250
+        },
+        "itemId": "bloodmoon_aura_v1",
+        "requiredItemId": "bloodmoon_frame_v1"
+      },
+      "evidence": {
+        "file": "bloodmoon_shop_transactions.py",
+        "symbol": "server shop settlement"
+      },
+      "grants": [
+        {
+          "amount": 1,
+          "quantityKind": "unlock",
+          "rewardId": "aura:bloodmoon_aura_v1"
+        }
+      ],
+      "id": "challenge:bloodmoon-shop:aura:bloodmoon_aura_v1",
+      "method": "purchase",
+      "progress": null,
+      "repeat": "source_policy",
+      "sourceId": "challenge:bloodmoon-shop",
+      "status": "conditional"
+    },
+    {
+      "chance": null,
+      "condition": "Reach 500 Signal Power and claim the existing milestone.",
+      "details": {
+        "legacyIds": [
+          "signal_500_first_signal_break"
+        ],
+        "threshold": 500
+      },
+      "evidence": {
+        "file": "progression.py",
+        "symbol": "SIGNAL_MILESTONE_REWARDS / _apply_milestone_rewards"
+      },
+      "grants": [
+        {
+          "amount": 300,
+          "quantityKind": "fixed",
+          "rewardId": "currency:bones"
+        },
+        {
+          "amount": 25,
+          "quantityKind": "fixed",
+          "rewardId": "material:scrap"
+        },
+        {
+          "amount": 1,
+          "quantityKind": "unlock",
+          "rewardId": "title:signal spark"
+        },
+        {
+          "amount": 1,
+          "quantityKind": "unlock",
+          "rewardId": "frame:frame_broken_signal"
+        }
+      ],
+      "id": "milestone:first_signal_break:claim",
+      "method": "milestone",
+      "progress": null,
+      "repeat": "once",
+      "sourceId": "milestone:first_signal_break",
+      "status": "conditional"
+    },
+    {
+      "chance": null,
+      "condition": "Visual preview only; this milestone does not grant this asset.",
+      "details": {},
+      "evidence": {
+        "file": "progression.py",
+        "symbol": "SIGNAL_MILESTONE_REWARDS / _apply_milestone_rewards"
+      },
+      "grants": [
+        {
+          "amount": null,
+          "quantityKind": "preview",
+          "rewardId": "aura:aura_faint_blue_pulse"
+        }
+      ],
+      "id": "milestone:first_signal_break:preview:aura",
+      "method": "preview",
+      "progress": null,
+      "repeat": "once",
+      "sourceId": "milestone:first_signal_break",
+      "status": "preview_only"
+    },
+    {
+      "chance": null,
+      "condition": "Choose this one cache when opening an eligible Bone Pack; the other caches are not also granted.",
+      "details": {
+        "choice": "signal",
+        "name": "Signal Cache"
+      },
+      "evidence": {
+        "file": "bone_pack.py",
+        "symbol": "server pack opening"
+      },
+      "grants": [
+        {
+          "amount": 4,
+          "quantityKind": "fixed",
+          "rewardId": "shard:selector_slot_shards"
+        }
+      ],
+      "id": "progress:bone-pack:choice:signal",
+      "method": "choice",
+      "progress": null,
+      "repeat": "per_eligible_open",
+      "sourceId": "progress:bone-pack",
+      "status": "conditional"
+    },
+    {
+      "chance": null,
+      "condition": "Open 2000 Bone Packs under the existing Bone Legacy policy.",
+      "details": {
+        "threshold": 2000
+      },
+      "evidence": {
+        "file": "bone_pack.py",
+        "symbol": "server pack opening"
+      },
+      "grants": [
+        {
+          "amount": 1,
+          "quantityKind": "unlock",
+          "rewardId": "badge:bonebound_iii"
+        },
+        {
+          "amount": 1,
+          "quantityKind": "unlock",
+          "rewardId": "aura:ancestral_bone_signal"
+        }
+      ],
+      "id": "progress:bone-pack:milestone:2000",
+      "method": "milestone",
+      "progress": null,
+      "repeat": "once",
+      "sourceId": "progress:bone-pack",
+      "status": "conditional"
+    },
+    {
+      "chance": null,
+      "condition": "Complete Awakening.",
+      "details": {
+        "category": "fresh_trail",
+        "event": "awakening_complete",
+        "target": 1
+      },
+      "evidence": {
+        "file": "quests.py",
+        "symbol": "QUEST_BOARD_V2_CATALOG / claim_quest_v2_reward"
+      },
+      "grants": [
+        {
+          "amount": 25,
+          "quantityKind": "fixed",
+          "rewardId": "currency:xp"
+        },
+        {
+          "amount": 25,
+          "quantityKind": "fixed",
+          "rewardId": "currency:bones"
+        }
+      ],
+      "id": "quest:fresh_awakening:claim",
+      "method": "guaranteed",
+      "progress": null,
+      "repeat": "one_time",
+      "sourceId": "quest:fresh_awakening",
+      "status": "conditional"
+    },
+    {
+      "chance": null,
+      "condition": "Complete and claim the accepted contract within its daily cycle.",
+      "details": {
+        "activity": "standard_mission_claimed_success",
+        "target": 3
+      },
+      "evidence": {
+        "file": "relay7_contracts.py",
+        "symbol": "CONTRACT_DEFINITIONS / claim_contract_in_user"
+      },
+      "grants": [
+        {
+          "amount": 1,
+          "quantityKind": "fixed",
+          "rewardId": "progress:relay7_credits"
+        }
+      ],
+      "id": "relay7:relay7_standard_missions_3:claim",
+      "method": "milestone",
+      "progress": null,
+      "repeat": "daily",
+      "sourceId": "relay7:relay7_standard_missions_3",
+      "status": "conditional"
+    },
+    {
+      "chance": null,
+      "condition": "Defeat the Signal Commander in a verified Operation 01 victory.",
+      "details": {},
+      "evidence": {
+        "file": "tactical_loot_honors.py",
+        "symbol": "FRAMES / _eligible_frame / finalize_frame"
+      },
+      "grants": [
+        {
+          "amount": 1,
+          "quantityKind": "unlock",
+          "rewardId": "frame:tops_broken_signal_frame"
+        }
+      ],
+      "id": "tactical:broken-signal-commander:frame:tops_broken_signal_frame",
+      "method": "milestone",
+      "progress": null,
+      "repeat": "once",
+      "sourceId": "tactical:broken-signal-commander",
+      "status": "conditional"
+    },
+    {
+      "chance": null,
+      "condition": "Win the accepted ordinary Field Op. Existing XP/Bones modifiers apply.",
+      "details": {},
+      "evidence": {
+        "file": "tactical_ops_foundation.py",
+        "symbol": "continue_operation_mission_in_user / _apply_field_reward_in_user"
+      },
+      "grants": [
+        {
+          "amount": 8,
+          "quantityKind": "base",
+          "rewardId": "currency:xp"
+        },
+        {
+          "amount": 16,
+          "quantityKind": "base",
+          "rewardId": "currency:bones"
+        }
+      ],
+      "id": "tactical:field-relay-recovery:base",
+      "method": "guaranteed",
+      "progress": null,
+      "repeat": "per_eligible_run",
+      "sourceId": "tactical:field-relay-recovery",
+      "status": "conditional"
+    },
+    {
+      "chance": 0.01,
+      "condition": "Eligible verified Loot & Honors victory; roll from actual equipment registry; valid uncommon gear and backpack space required. No promised specific item.",
+      "details": {},
+      "evidence": {
+        "file": "tactical_loot_honors.py",
+        "symbol": "_roll_equipment / finalize"
+      },
+      "grants": [
+        {
+          "amount": 1,
+          "quantityKind": "pool_roll",
+          "rewardId": "equipment_pool:tactical_uncommon"
+        }
+      ],
+      "id": "tactical:field-relay-recovery:equipment-roll",
+      "method": "chance",
+      "progress": null,
+      "repeat": "per_eligible_run",
+      "sourceId": "tactical:field-relay-recovery",
+      "status": "conditional"
+    },
+    {
+      "chance": null,
+      "condition": "Reach 1 eligible verified Loot & Honors wins; only RECOVER, INTERCEPT and Commander qualify.",
+      "details": {},
+      "evidence": {
+        "file": "tactical_loot_honors.py",
+        "symbol": "HONORS / finalize / progress"
+      },
+      "grants": [
+        {
+          "amount": 1,
+          "quantityKind": "unlock",
+          "rewardId": "badge:tops_first_contact"
+        }
+      ],
+      "id": "tactical:field-relay-recovery:honor:tops_first_contact",
+      "method": "milestone",
+      "progress": null,
+      "repeat": "once",
+      "sourceId": "tactical:field-relay-recovery",
+      "status": "conditional"
+    },
+    {
+      "chance": null,
+      "condition": "Canonical non-standalone UID; first eligible ordinary RECOVER victory. Once per account; exclusive of standalone First Upgrade Supply.",
+      "details": {
+        "principalClass": "unknown"
+      },
+      "evidence": {
+        "file": "tactical_field_legacy_rewards.py",
+        "symbol": "_available / finalize"
+      },
+      "grants": [
+        {
+          "amount": 12,
+          "quantityKind": "fixed",
+          "rewardId": "material:scrap"
+        }
+      ],
+      "id": "tactical:field-relay-recovery:linked-supply",
+      "method": "milestone",
+      "progress": null,
+      "repeat": "once",
+      "sourceId": "tactical:field-relay-recovery",
+      "status": "conditional"
+    },
+    {
+      "chance": null,
+      "condition": "Standalone canonical UID (including linked standalone); Rustfang Fangs level 1 equipped at accepted start; first eligible RECOVER victory.",
+      "details": {
+        "principalClass": "unknown"
+      },
+      "evidence": {
+        "file": "tactical_ops_foundation.py",
+        "symbol": "_first_upgrade_supply_available / _apply_field_reward_in_user"
+      },
+      "grants": [
+        {
+          "amount": 8,
+          "quantityKind": "fixed",
+          "rewardId": "material:scrap"
+        }
+      ],
+      "id": "tactical:field-relay-recovery:standalone-supply",
+      "method": "milestone",
+      "progress": null,
+      "repeat": "once",
+      "sourceId": "tactical:field-relay-recovery",
+      "status": "conditional"
+    },
+    {
+      "chance": null,
+      "condition": "Reach wave 10 and settle an eligible DEFEATED run. Cumulative one-time weekly milestone bonus.",
+      "details": {
+        "bonusOnly": true,
+        "currentWeek": "2026-W48"
+      },
+      "evidence": {
+        "file": "tactical_last_howl.py",
+        "symbol": "_reward_plan / _settle_rewards"
+      },
+      "grants": [
+        {
+          "amount": 16,
+          "quantityKind": "fixed",
+          "rewardId": "currency:bones"
+        },
+        {
+          "amount": 4,
+          "quantityKind": "fixed",
+          "rewardId": "material:scrap"
+        },
+        {
+          "amount": 2,
+          "quantityKind": "fixed",
+          "rewardId": "material:rune_dust"
+        }
+      ],
+      "id": "tactical:last-howl:milestone:10",
+      "method": "milestone",
+      "progress": null,
+      "repeat": "iso_week_at_start",
+      "sourceId": "tactical:last-howl",
+      "status": "conditional"
+    },
+    {
+      "chance": null,
+      "condition": "Reach wave 3 and settle an eligible DEFEATED run. Cumulative one-time weekly milestone bonus.",
+      "details": {
+        "bonusOnly": true,
+        "currentWeek": "2026-W48"
+      },
+      "evidence": {
+        "file": "tactical_last_howl.py",
+        "symbol": "_reward_plan / _settle_rewards"
+      },
+      "grants": [
+        {
+          "amount": 4,
+          "quantityKind": "fixed",
+          "rewardId": "currency:bones"
+        },
+        {
+          "amount": 1,
+          "quantityKind": "fixed",
+          "rewardId": "material:scrap"
+        }
+      ],
+      "id": "tactical:last-howl:milestone:3",
+      "method": "milestone",
+      "progress": null,
+      "repeat": "iso_week_at_start",
+      "sourceId": "tactical:last-howl",
+      "status": "conditional"
+    },
+    {
+      "chance": null,
+      "condition": "At least 3 completed waves and authoritative DEFEATED result; best runs only, improvement pays the difference. Never a payout on Abandon.",
+      "details": {
+        "currentWeek": "2026-W48",
+        "supplyByWave": {
+          "10": {
+            "bones": 20,
+            "scrap": 5
+          },
+          "3": {
+            "bones": 6,
+            "scrap": 1
+          },
+          "4": {
+            "bones": 8,
+            "scrap": 2
+          },
+          "5": {
+            "bones": 10,
+            "scrap": 2
+          },
+          "6": {
+            "bones": 12,
+            "scrap": 3
+          },
+          "7": {
+            "bones": 14,
+            "scrap": 3
+          },
+          "8": {
+            "bones": 16,
+            "scrap": 4
+          },
+          "9": {
+            "bones": 18,
+            "scrap": 4
+          }
+        },
+        "topRuns": 3,
+        "weeklyEarned": null,
+        "weeklyLimit": {
+          "bones": 96,
+          "rune_dust": 2,
+          "scrap": 25
+        }
+      },
+      "evidence": {
+        "file": "tactical_last_howl.py",
+        "symbol": "_reward_plan / _settle_rewards"
+      },
+      "grants": [
+        {
+          "amount": null,
+          "quantityKind": "variable",
+          "rewardId": "currency:bones"
+        },
+        {
+          "amount": null,
+          "quantityKind": "variable",
+          "rewardId": "material:scrap"
+        }
+      ],
+      "id": "tactical:last-howl:top-runs",
+      "method": "weekly_best",
+      "progress": null,
+      "repeat": "iso_week_at_start",
+      "sourceId": "tactical:last-howl",
+      "status": "conditional"
+    }
+  ],
+  "rewards": [
+    {
+      "id": "aura:ancestral_bone_signal",
+      "key": "ancestral_bone_signal",
+      "kind": "aura",
+      "name": "Ancestral Bone Signal",
+      "owned": null,
+      "quantity": null,
+      "rarity": "",
+      "slot": "",
+      "status": "registered"
+    },
+    {
+      "id": "aura:aura_faint_blue_pulse",
+      "key": "aura_faint_blue_pulse",
+      "kind": "aura",
+      "name": "Faint Blue Pulse",
+      "owned": null,
+      "quantity": null,
+      "rarity": "",
+      "slot": "",
+      "status": "preview_only"
+    },
+    {
+      "id": "aura:bloodmoon_aura_v1",
+      "key": "bloodmoon_aura_v1",
+      "kind": "aura",
+      "name": "Blood Moon Aura",
+      "owned": null,
+      "quantity": null,
+      "rarity": "",
+      "slot": "",
+      "status": "registered"
+    },
+    {
+      "id": "badge:bonebound_iii",
+      "key": "bonebound_iii",
+      "kind": "badge",
+      "name": "Bonebound III",
+      "owned": null,
+      "quantity": null,
+      "rarity": "",
+      "slot": "",
+      "status": "registered"
+    },
+    {
+      "id": "badge:tops_first_contact",
+      "key": "tops_first_contact",
+      "kind": "badge",
+      "name": "First Contact",
+      "owned": null,
+      "quantity": null,
+      "rarity": "common",
+      "slot": "",
+      "status": "registered"
+    },
+    {
+      "id": "currency:bones",
+      "key": "bones",
+      "kind": "currency",
+      "name": "Bones",
+      "owned": null,
+      "quantity": null,
+      "rarity": "",
+      "slot": "",
+      "status": "registered"
+    },
+    {
+      "id": "currency:xp",
+      "key": "xp",
+      "kind": "currency",
+      "name": "EXP",
+      "owned": null,
+      "quantity": null,
+      "rarity": "",
+      "slot": "",
+      "status": "registered"
+    },
+    {
+      "id": "equipment_pool:tactical_uncommon",
+      "key": "tactical_uncommon",
+      "kind": "equipment_pool",
+      "name": "Uncommon equipment pool",
+      "owned": null,
+      "quantity": null,
+      "rarity": "uncommon",
+      "slot": "",
+      "status": "registered"
+    },
+    {
+      "id": "frame:frame_broken_signal",
+      "key": "frame_broken_signal",
+      "kind": "frame",
+      "name": "Broken Signal Frame",
+      "owned": null,
+      "quantity": null,
+      "rarity": "",
+      "slot": "",
+      "status": "registered"
+    },
+    {
+      "id": "frame:tops_broken_signal_frame",
+      "key": "tops_broken_signal_frame",
+      "kind": "frame",
+      "name": "Broken Signal Frame",
+      "owned": null,
+      "quantity": null,
+      "rarity": "rare",
+      "slot": "",
+      "status": "registered"
+    },
+    {
+      "id": "material:rune_dust",
+      "key": "rune_dust",
+      "kind": "material",
+      "name": "Rune Dust",
+      "owned": null,
+      "quantity": null,
+      "rarity": "",
+      "slot": "",
+      "status": "registered"
+    },
+    {
+      "id": "material:scrap",
+      "key": "scrap",
+      "kind": "material",
+      "name": "Scrap",
+      "owned": null,
+      "quantity": null,
+      "rarity": "",
+      "slot": "",
+      "status": "registered"
+    },
+    {
+      "id": "progress:relay7_credits",
+      "key": "relay7_credits",
+      "kind": "progress",
+      "name": "RELAY-7 Progression Credits",
+      "owned": null,
+      "quantity": null,
+      "rarity": "",
+      "slot": "",
+      "status": "registered"
+    },
+    {
+      "id": "shard:selector_slot_shards",
+      "key": "selector_slot_shards",
+      "kind": "shard",
+      "name": "Selector Slot Shards",
+      "owned": null,
+      "quantity": null,
+      "rarity": "",
+      "slot": "",
+      "status": "registered"
+    },
+    {
+      "id": "title:signal spark",
+      "key": "Signal Spark",
+      "kind": "title",
+      "name": "Signal Spark",
+      "owned": null,
+      "quantity": null,
+      "rarity": "",
+      "slot": "",
+      "status": "registered"
+    }
+  ],
+  "sources": [
+    {
+      "authority": "existing_server_path",
+      "evidence": {
+        "file": "bloodmoon_shop_transactions.py",
+        "symbol": "server shop settlement"
+      },
+      "id": "challenge:bloodmoon-shop",
+      "name": "Blood Moon progression shop",
+      "note": "Existing source family; exact current eligibility/payout may require original source projection.",
+      "status": "conditional"
+    },
+    {
+      "authority": "existing_server_path",
+      "evidence": {
+        "file": "progression.py",
+        "symbol": "SIGNAL_MILESTONE_REWARDS / _apply_milestone_rewards"
+      },
+      "id": "milestone:first_signal_break",
+      "name": "First Signal Break",
+      "note": "",
+      "status": "conditional"
+    },
+    {
+      "authority": "existing_server_path",
+      "evidence": {
+        "file": "bone_pack.py",
+        "symbol": "server pack opening"
+      },
+      "id": "progress:bone-pack",
+      "name": "Bone Pack",
+      "note": "Existing source family; exact current eligibility/payout may require original source projection.",
+      "status": "conditional"
+    },
+    {
+      "authority": "existing_server_path",
+      "evidence": {
+        "file": "quests.py",
+        "symbol": "QUEST_BOARD_V2_CATALOG / claim_quest_v2_reward"
+      },
+      "id": "quest:fresh_awakening",
+      "name": "Signal Found",
+      "note": "Only actual current Quest Board visibility/period may determine availability.",
+      "status": "conditional"
+    },
+    {
+      "authority": "existing_server_path",
+      "evidence": {
+        "file": "relay7_contracts.py",
+        "symbol": "CONTRACT_DEFINITIONS / claim_contract_in_user"
+      },
+      "id": "relay7:relay7_standard_missions_3",
+      "name": "Stabilize Three Routes",
+      "note": "",
+      "status": "conditional"
+    },
+    {
+      "authority": "verified_tactical",
+      "evidence": {
+        "file": "tactical_ops_foundation.py",
+        "symbol": "commander continue / _apply_field_reward_in_user"
+      },
+      "id": "tactical:broken-signal-commander",
+      "name": "Signal Commander",
+      "note": "No base EXP or Bones; verified Loot & Honors route.",
+      "status": "conditional"
+    },
+    {
+      "authority": "blocked",
+      "evidence": {
+        "file": "tactical_ops_foundation.py",
+        "symbol": "victory_authority_required"
+      },
+      "id": "tactical:dead-relay-courier",
+      "name": "Dead Relay Courier",
+      "note": "Campaign P2-C: no new payout from client reports; preserve historical receipts.",
+      "status": "blocked"
+    },
+    {
+      "authority": "verified_tactical",
+      "evidence": {
+        "file": "tactical_ops_foundation.py",
+        "symbol": "continue_operation_mission_in_user / _apply_field_reward_in_user"
+      },
+      "id": "tactical:field-relay-recovery",
+      "name": "Relay Recovery",
+      "note": "Ordinary verified settlement, not a practice or chapter run.",
+      "status": "conditional"
+    },
+    {
+      "authority": "verified_tactical",
+      "evidence": {
+        "file": "tactical_last_howl.py",
+        "symbol": "_reward_plan / _settle_rewards"
+      },
+      "id": "tactical:last-howl",
+      "name": "Last Howl",
+      "note": "New accepted strict-store contract; new entitlements require both existing mode/reward gates. ISO UTC week frozen when starting. Abandon and historical no-contract runs do not pay.",
+      "status": "conditional"
+    },
+    {
+      "authority": "blocked",
+      "evidence": {
+        "file": "tactical_signal_trials.py",
+        "symbol": "reward-free isolated persistence"
+      },
+      "id": "tactical:signal-trials",
+      "name": "Signal Trials",
+      "note": "Intentionally no material payout; not a Field Op.",
+      "status": "blocked"
+    },
+    {
+      "authority": "existing_server_path",
+      "evidence": {
+        "file": "active_pursuit.py",
+        "symbol": "server pursuit state"
+      },
+      "id": "world:active-pursuit",
+      "name": "Active Pursuit",
+      "note": "Existing source family; exact current eligibility/payout may require original source projection.",
+      "status": "unresolved"
+    }
+  ],
+  "version": 1
+}
