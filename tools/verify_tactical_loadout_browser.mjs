@@ -10,6 +10,7 @@ import { TacticalApp } from '/tactical-ops-src/ui/App.tsx';
 import { useBattleStore as store } from '/tactical-ops-src/store/battleStore.ts';
 import { loadFoundationProgression } from '/tactical-ops-src/host/foundationProgression.ts';
 import { TACTICAL_CSS } from '/tactical-ops-src/styles.ts';
+import { stepCampaign } from '/tactical-ops-src/combat/campaignAuthority.ts';
 
 const style = document.createElement('style');
 style.textContent = TACTICAL_CSS;
@@ -19,6 +20,7 @@ const missionId = 'dead-relay-hold';
 const squadIds = ['alpha', 'ally-02', 'pet:qa-pet'];
 let canonical = {
   version: 1, revision: 10, completed: true, foundationStage: 'completed',
+  operationAuthority:{version:1,missionIds:[missionId]}, vnextStartAvailable:true,
   operations: {
     'broken-signal': { status: 'cleared', missions: {} },
     'dead-relay': { status: 'active', missions: { [missionId]: 'available' } },
@@ -26,6 +28,8 @@ let canonical = {
   equippedPet: { id: 'qa-pet', name: 'QA Pet', img: 'https://example.test/pet.png' },
   kodaSidegrade: 'A', shadowSidegrade: 'A',
 };
+const stats={strength:0,agility:0,defense:0,vitality:0,intelligence:0,luck:0};
+let worker, run;
 window.calls = [];
 window.apiPost = async (path, body) => {
   const action = path.split('/tactical-foundation/')[1];
@@ -36,7 +40,20 @@ window.apiPost = async (path, body) => {
     canonical = { ...canonical, [key]: body[key], revision: canonical.revision + 1 };
   }
   if (action === 'mission/start') {
-    return { ok: true, data: canonical, run: { runId: 'qa-run', missionId, squadIds } };
+    const runId='campaign_verified_v1_dead_relay_hold_'+'1'.repeat(32);
+    const pet=canonical.equippedPet;
+    run={runId,missionId,squadIds,started:true,packMastery:{},kodaSidegrade:canonical.kodaSidegrade,shadowSidegrade:canonical.shadowSidegrade,
+      campaignContext:{version:1,courierTraceAcquired:false},
+      rulesContract:{source:'BACKEND_SNAPSHOT',rulesetVersion:'tactical-intent-vnext.0',missionId,missionRevision:1,combatProfileVersion:3,masterySnapshotVersion:1,rewardPolicyVersion:1},
+      combatProfileV2:{version:2,mode:'inputs-only',alpha:{level:1,base:stats,gear:stats},pet:{...pet,level:1,effective:stats}},
+      combatProfileV3:{version:3,mode:'battle-v1',alpha:{hp:120,atk:28,def:12,spd:14},pet:{...pet,hp:78,atk:18,def:6,spd:13}},
+      authority:{version:1,runId,missionId,transport:'recover',objectiveType:'HOLD',rewardMode:'base'}};
+    worker=stepCampaign(run);
+    canonical={...canonical,revision:canonical.revision+1,operations:{...canonical.operations,'dead-relay':{...canonical.operations['dead-relay'],activeMissionRun:run}}};
+    return {ok:true,data:canonical,run};
+  }
+  if(action==='recover/state'){
+    return {ok:true,recover:{runId:run.runId,revision:0,token:'qa-token',battle:worker.battle,threats:worker.cycle.pending.map(t=>t.plan)}};
   }
   return { ok: true, data: canonical };
 };
@@ -186,9 +203,11 @@ try {
 
     await deploy.tap();
     await page.waitForFunction(() => window.fixture.store.getState().screen === 'battle');
-    const start = await page.evaluate(() => window.calls.at(-1));
+    const start = await page.evaluate(() => window.calls.findLast(call => call.action==='mission/start'));
     assert.equal(start.action, 'mission/start');
     assert.equal(start.body.missionId, 'dead-relay-hold');
+    assert.equal(start.body.recoverAuthorityVersion,1);
+    assert(await page.evaluate(() => window.calls.some(call => call.action==='recover/state')));
     assert.deepEqual(start.body.squadIds, ['alpha', 'ally-02', 'pet:qa-pet']);
     assert.deepEqual(errors, []);
     await page.close();

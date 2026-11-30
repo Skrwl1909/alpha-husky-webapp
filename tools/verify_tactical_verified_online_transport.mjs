@@ -19,7 +19,12 @@ try {
     ['field-relay-intercept',true],
     ['broken-signal-commander',true],
     ['field-relay-recovery',true],
-    ['broken-signal-breach',false]
+    ['broken-signal-breach',true],
+    ['broken-signal-recover',true],
+    ['dead-relay-courier',true],
+    ['dead-relay-hold',true],
+    ['dead-relay-guardian',true],
+    ['unknown-test-mission',false]
   ];
   for(const [missionId,expected] of cases){
     const call=await expectStop(()=>api.startOperationMission('test-start',0,missionId,['alpha','ally-02','ally-03'],undefined,ruleset));

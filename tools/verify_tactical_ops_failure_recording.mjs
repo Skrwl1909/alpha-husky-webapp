@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { createServer } from "vite";
+const server = await createServer({configFile:false,server:{middlewareMode:true,hmr:false},appType:"custom"});
+const {campaignObjective}=await server.ssrLoadModule("/tactical-ops-src/host/operationAuthority.ts");
+await server.close();
 
 // Execute the actual TS handler in isolation; no backend or UI mocking framework.
 const source = readFileSync(new URL("../tactical-ops-src/store/battleStore.ts", import.meta.url), "utf8");
@@ -17,10 +21,12 @@ function extractHandler() {
   assert.equal(depth, 0, "Unbalanced handler");
   return source.slice(start + marker.indexOf("async"), pos).replace("async (g: number) =>", "async (g) =>");
 }
-const factory = new Function("get", "set", "getMissionDef", "DEAD_RELAY", "sfx", "wait", "runGen", "isOnlineAuthorityRun", "return " + extractHandler() + ";");
-async function finish(missionId, outcome = "defeat", generation = 1, invoked = generation) {
-  let saves = 0;
+const factory = new Function("get", "set", "getMissionDef", "DEAD_RELAY", "sfx", "wait", "runGen", "isOnlineAuthorityRun", "campaignObjective", "return " + extractHandler() + ";");
+async function finish(missionId, outcome = "defeat", generation = 1, invoked = generation, verified = false) {
+  let saves = 0, campaignSaves=0;
   const state = { screen: "battle", busy: false, selectedMissionId: missionId, battle: { outcome },
+    currentRunKey:verified?"campaign_verified_v1_"+missionId.replaceAll("-","_")+"_"+"a".repeat(32):null,
+    saveCampaignResult:()=>{campaignSaves++;return Promise.resolve();},
     saveFieldResult: () => { saves++; return Promise.resolve(); } };
   const defs = {
     "field-relay-hold": { activity: "FIELD_OP", operationId: "field-ops" },
@@ -29,9 +35,9 @@ async function finish(missionId, outcome = "defeat", generation = 1, invoked = g
   };
   const handler = factory(() => state, value => Object.assign(state, value),
     id => defs[id] || null, { operationId: "dead-relay" }, () => {}, async () => {}, generation,
-    id => typeof id === "string" && id.startsWith("field_online_"));
+    id => typeof id === "string" && id.startsWith("field_online_"),campaignObjective);
   const completed = await handler(invoked);
-  return { screen: state.screen, saves, completed };
+  return { screen: state.screen, saves, completed, ...(verified?{campaignSaves}:{}) };
 }
 test("Field Op defeat records the result once", async () => {
   assert.deepEqual(await finish("field-relay-hold"), { screen: "results", saves: 1, completed: true });
@@ -47,6 +53,13 @@ test("victory is unaffected", async () => {
 });
 test("stale generation cannot auto-record", async () => {
   assert.deepEqual(await finish("field-relay-hold", "defeat", 2, 1), { screen: "battle", saves: 0, completed: true });
+});
+test("Verified campaign victory and defeat auto-settle only through campaign authority", async () => {
+  for (const id of ["broken-signal-breach","dead-relay-courier"]) for(const outcome of ["victory","defeat"])
+    assert.deepEqual(await finish(id,outcome,1,1,true),{screen:"results",saves:0,completed:true,campaignSaves:1});
+});
+test("Stale campaign completion never settles another run", async () => {
+  assert.deepEqual(await finish("broken-signal-breach","victory",2,1,true),{screen:"battle",saves:0,completed:true,campaignSaves:0});
 });
 test("production bundle has the guard and valid JavaScript", () => {
   assert.ok(!bundle.includes("fieldOp&&t().saveFieldResult()"));

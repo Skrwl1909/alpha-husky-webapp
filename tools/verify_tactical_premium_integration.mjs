@@ -11,7 +11,7 @@ const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
 /* CAMPAIGN_AUTHORITY_P2C_START */
 if (git('ls-tree','HEAD','tools/verify_campaign_authority_provenance.mjs').trim()) {
- const expected='2525d017b476a0ffe0e278f7d7d737e1c6fd9df6';
+ const expected='3e80b8b4cd818bb7ed0107c7a2555cf304f36667';
  assert.equal(git('rev-parse','HEAD:tools/verify_campaign_authority_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--path=tools/verify_campaign_authority_provenance.mjs','tools/verify_campaign_authority_provenance.mjs').trim(),expected);
  const {verifyCampaignAuthority}=await import('./verify_campaign_authority_provenance.mjs');

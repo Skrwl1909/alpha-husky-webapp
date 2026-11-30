@@ -367,6 +367,7 @@ export const useBattleStore = create<Store>((set, get) => {
   const finishIfNeeded = async (g: number) => {
     const { battle } = get();
     if (battle.outcome!=="ongoing" && campaignObjective(get().currentRunKey)) {
+      if (g !== runGen) return true;
       set({screen:"results",busy:false,banner:null,ticker:null,attackingId:null});
       await get().saveCampaignResult();
       return true;
