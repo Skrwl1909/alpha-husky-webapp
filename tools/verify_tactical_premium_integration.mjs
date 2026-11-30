@@ -9,6 +9,17 @@ const heads=['02908d0c2e9d65c16efc406cff3fae3f6316cade','de5a506d1142b2c61eb8fd8
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1024});
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
+/* CAMPAIGN_AUTHORITY_P2C_START */
+if (git('ls-tree','HEAD','tools/verify_campaign_authority_provenance.mjs').trim()) {
+ const expected='2525d017b476a0ffe0e278f7d7d737e1c6fd9df6';
+ assert.equal(git('rev-parse','HEAD:tools/verify_campaign_authority_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_campaign_authority_provenance.mjs','tools/verify_campaign_authority_provenance.mjs').trim(),expected);
+ const {verifyCampaignAuthority}=await import('./verify_campaign_authority_provenance.mjs');
+ verifyCampaignAuthority(expected);process.exit(0);
+}
+/* CAMPAIGN_AUTHORITY_P2C_END */
+
+
 /* REWARD_GUIDE_P3B_START */
 if (git('ls-tree','HEAD','tools/verify_reward_guide_p3b_provenance.mjs').trim()) {
  const expected='3f515b24f454405b322e8f7beac7eeb40758ffbf';

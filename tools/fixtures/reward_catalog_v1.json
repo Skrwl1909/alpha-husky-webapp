@@ -220,6 +220,28 @@
     },
     {
       "chance": null,
+      "condition": "First eligible server-verified campaign clear. Historical first clears and replays do not grant another point.",
+      "details": {},
+      "evidence": {
+        "file": "tactical_player_growth.py",
+        "symbol": "award_first_clear"
+      },
+      "grants": [
+        {
+          "amount": 1,
+          "quantityKind": "fixed",
+          "rewardId": "progress:atlas_point"
+        }
+      ],
+      "id": "tactical:broken-signal-breach:first-clear",
+      "method": "milestone",
+      "progress": null,
+      "repeat": "once",
+      "sourceId": "tactical:broken-signal-breach",
+      "status": "conditional"
+    },
+    {
+      "chance": null,
       "condition": "Defeat the Signal Commander in a verified Operation 01 victory.",
       "details": {},
       "evidence": {
@@ -238,6 +260,94 @@
       "progress": null,
       "repeat": "once",
       "sourceId": "tactical:broken-signal-commander",
+      "status": "conditional"
+    },
+    {
+      "chance": null,
+      "condition": "First eligible server-verified campaign clear. Historical first clears and replays do not grant another point.",
+      "details": {},
+      "evidence": {
+        "file": "tactical_player_growth.py",
+        "symbol": "award_first_clear"
+      },
+      "grants": [
+        {
+          "amount": 1,
+          "quantityKind": "fixed",
+          "rewardId": "progress:atlas_point"
+        }
+      ],
+      "id": "tactical:broken-signal-recover:first-clear",
+      "method": "milestone",
+      "progress": null,
+      "repeat": "once",
+      "sourceId": "tactical:broken-signal-recover",
+      "status": "conditional"
+    },
+    {
+      "chance": null,
+      "condition": "First eligible server-verified campaign clear. Historical first clears and replays do not grant another point.",
+      "details": {},
+      "evidence": {
+        "file": "tactical_player_growth.py",
+        "symbol": "award_first_clear"
+      },
+      "grants": [
+        {
+          "amount": 1,
+          "quantityKind": "fixed",
+          "rewardId": "progress:atlas_point"
+        }
+      ],
+      "id": "tactical:dead-relay-courier:first-clear",
+      "method": "milestone",
+      "progress": null,
+      "repeat": "once",
+      "sourceId": "tactical:dead-relay-courier",
+      "status": "conditional"
+    },
+    {
+      "chance": null,
+      "condition": "First eligible server-verified campaign clear. Historical first clears and replays do not grant another point.",
+      "details": {},
+      "evidence": {
+        "file": "tactical_player_growth.py",
+        "symbol": "award_first_clear"
+      },
+      "grants": [
+        {
+          "amount": 1,
+          "quantityKind": "fixed",
+          "rewardId": "progress:atlas_point"
+        }
+      ],
+      "id": "tactical:dead-relay-guardian:first-clear",
+      "method": "milestone",
+      "progress": null,
+      "repeat": "once",
+      "sourceId": "tactical:dead-relay-guardian",
+      "status": "conditional"
+    },
+    {
+      "chance": null,
+      "condition": "First eligible server-verified campaign clear. Historical first clears and replays do not grant another point.",
+      "details": {},
+      "evidence": {
+        "file": "tactical_player_growth.py",
+        "symbol": "award_first_clear"
+      },
+      "grants": [
+        {
+          "amount": 1,
+          "quantityKind": "fixed",
+          "rewardId": "progress:atlas_point"
+        }
+      ],
+      "id": "tactical:dead-relay-hold:first-clear",
+      "method": "milestone",
+      "progress": null,
+      "repeat": "once",
+      "sourceId": "tactical:dead-relay-hold",
       "status": "conditional"
     },
     {
@@ -629,6 +739,17 @@
       "status": "registered"
     },
     {
+      "id": "progress:atlas_point",
+      "key": "atlas_point",
+      "kind": "progress",
+      "name": "Signal Atlas point",
+      "owned": null,
+      "quantity": null,
+      "rarity": "",
+      "slot": "",
+      "status": "registered"
+    },
+    {
       "id": "progress:relay7_credits",
       "key": "relay7_credits",
       "kind": "progress",
@@ -722,6 +843,17 @@
       "authority": "verified_tactical",
       "evidence": {
         "file": "tactical_ops_foundation.py",
+        "symbol": "_continue_verified_campaign"
+      },
+      "id": "tactical:broken-signal-breach",
+      "name": "Broken Signal Breach",
+      "note": "Verified campaign first clear only. No base EXP, Bones or Loot & Honors.",
+      "status": "conditional"
+    },
+    {
+      "authority": "verified_tactical",
+      "evidence": {
+        "file": "tactical_ops_foundation.py",
         "symbol": "commander continue / _apply_field_reward_in_user"
       },
       "id": "tactical:broken-signal-commander",
@@ -730,15 +862,48 @@
       "status": "conditional"
     },
     {
-      "authority": "blocked",
+      "authority": "verified_tactical",
       "evidence": {
         "file": "tactical_ops_foundation.py",
-        "symbol": "victory_authority_required"
+        "symbol": "_continue_verified_campaign"
+      },
+      "id": "tactical:broken-signal-recover",
+      "name": "Broken Signal Recover",
+      "note": "Verified campaign first clear only. No base EXP, Bones or Loot & Honors.",
+      "status": "conditional"
+    },
+    {
+      "authority": "verified_tactical",
+      "evidence": {
+        "file": "tactical_ops_foundation.py",
+        "symbol": "_continue_verified_campaign"
       },
       "id": "tactical:dead-relay-courier",
       "name": "Dead Relay Courier",
-      "note": "Campaign P2-C: no new payout from client reports; preserve historical receipts.",
-      "status": "blocked"
+      "note": "Verified campaign first clear only. No base EXP, Bones or Loot & Honors.",
+      "status": "conditional"
+    },
+    {
+      "authority": "verified_tactical",
+      "evidence": {
+        "file": "tactical_ops_foundation.py",
+        "symbol": "_continue_verified_campaign"
+      },
+      "id": "tactical:dead-relay-guardian",
+      "name": "Dead Relay Guardian",
+      "note": "Verified campaign first clear only. No base EXP, Bones or Loot & Honors.",
+      "status": "conditional"
+    },
+    {
+      "authority": "verified_tactical",
+      "evidence": {
+        "file": "tactical_ops_foundation.py",
+        "symbol": "_continue_verified_campaign"
+      },
+      "id": "tactical:dead-relay-hold",
+      "name": "Dead Relay Hold",
+      "note": "Verified campaign first clear only. No base EXP, Bones or Loot & Honors.",
+      "status": "conditional"
     },
     {
       "authority": "verified_tactical",

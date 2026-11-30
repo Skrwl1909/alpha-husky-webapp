@@ -11,8 +11,16 @@ test("backend-generated shared fixture contract",()=>{
   assert.notEqual(catalog,raw);
   assert.notEqual(catalog.sources,raw.sources);
   const index=indexRewardCatalog(raw);
-  assert.equal(index.source("tactical:dead-relay-courier").status,"blocked");
-  assert.deepEqual(index.offersForSource("tactical:dead-relay-courier"),[]);
+  for (const mid of ["broken-signal-breach","broken-signal-recover","dead-relay-courier","dead-relay-hold","dead-relay-guardian"]) {
+    const id="tactical:"+mid;
+    assert.equal(index.source(id).status,"conditional");
+    assert.equal(index.source(id).authority,"verified_tactical");
+    const offers=index.offersForSource(id);
+    assert.equal(offers.length,1);
+    assert.equal(offers[0].id,id+":first-clear");
+    assert.equal(offers[0].repeat,"once");
+    assert.deepEqual(offers[0].grants,[{rewardId:"progress:atlas_point",amount:1,quantityKind:"fixed"}]);
+  }
   assert.equal(index.reward("aura:aura_faint_blue_pulse").status,"preview_only");
   assert.equal(index.reward("currency:bones").quantity,null);
   assert.ok(index.offersForReward("currency:bones").some(o=>o.sourceId==="tactical:last-howl"));

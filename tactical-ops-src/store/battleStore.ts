@@ -1,5 +1,5 @@
 import { ATLAS_CATALOG } from "../data/atlas/rules";
-import {confirmedFieldReceipt,unresolvedOperation,authoritySupported,settlementGuidance,ONLINE_OBJECTIVE} from '../host/operationAuthority';
+import {confirmedFieldReceipt,unresolvedOperation,authoritySupported,settlementGuidance,ONLINE_OBJECTIVE,campaignObjective} from '../host/operationAuthority';
 import {COUNTERSTRIKE_ID,COUNTERSTRIKE_PREFIX,COUNTERSTRIKE_MISSION,type CounterstrikeResult} from "../data/counterstrike";
 import {startCounterstrike} from "../host/foundationProgression";
 import { companionRunLocked, masteryRecord } from "../data/packMastery";
@@ -366,6 +366,11 @@ export const useBattleStore = create<Store>((set, get) => {
 
   const finishIfNeeded = async (g: number) => {
     const { battle } = get();
+    if (battle.outcome!=="ongoing" && campaignObjective(get().currentRunKey)) {
+      set({screen:"results",busy:false,banner:null,ticker:null,attackingId:null});
+      await get().saveCampaignResult();
+      return true;
+    }
     if (battle.outcome!=="ongoing" && getMissionDef(get().selectedMissionId)?.activity==="FIELD_OP" && isOnlineAuthorityRun(get().currentRunKey)) {
       set({screen:"results",busy:false,banner:null,ticker:null,attackingId:null});
       await get().saveFieldResult();
@@ -1176,42 +1181,42 @@ export const useBattleStore = create<Store>((set, get) => {
       }
     },
     saveCampaignResult: async () => {
-      const current = get();
-      const mission = getMissionDef(current.selectedMissionId);
-      if (current.chapterMode || mission?.operationId !== DEAD_RELAY.operationId || current.screen !== "results" ||
-          current.progressionCommitPending || !current.currentRunKey || !current.progression ||
-          !current.battle.results || current.battle.outcome === "ongoing") return;
-      if (current.campaignResult?.runId === current.currentRunKey && current.campaignResult.missionId === mission.missionId) return;
-      const results = current.battle.results;
-      const report: CampaignReport = {
-        victory: current.battle.outcome === "victory", turns: results.turns,
-        objectiveComplete: current.battle.outcome === "victory",
-        squadStanding: results.squadStanding, squadDeployed: results.squadDeployed,
-        ...(current.battle.failureReason ? { failureReason: current.battle.failureReason } : {}),
+      const current=get(), runId=current.currentRunKey, missionId=current.selectedMissionId;
+      if(current.chapterMode||current.screen!=="results"||current.progressionCommitPending||!runId||!missionId||
+         !current.progression||!campaignObjective(runId)||current.battle.outcome==="ongoing")return;
+      const mission=getMissionDef(missionId);
+      if(!mission)return;
+      const requestId=current.continueRequestId||createFoundationRequestId("mission-continue");
+      const confirm=(canonical:FoundationProgressionState,receipt?:CampaignResult|null)=>{
+        if(get().currentRunKey!==runId||canonical.revision<(get().progression?.revision??0))return false;
+        applyCanonicalProgression(canonical);
+        const op=canonical.operations?.[mission.operationId];
+        const result=receipt||op?.lastResult;
+        if(op?.lastCompletedMissionRunId!==runId||result?.runId!==runId||result.missionId!==missionId||
+           result.settlementReceipt?.status!=="CONFIRMED")return false;
+        set({campaignResult:result,progressionCommitPending:false,progressionError:null,
+          ...(mission.operationId==="broken-signal"&&result.victory?{
+            storySave:{runId,missionId,firstClear:result.firstClear===true},
+            missionFirstClear:result.firstClear===true}: {})});
+        return true;
       };
-      // Reuse exactly the same report + requestId on a network retry.
-      const requestId = current.continueRequestId || createFoundationRequestId("mission-continue");
-      set({ progressionCommitPending: true, progressionError: null, continueRequestId: requestId });
+      if(confirm(current.progression))return;
+      set({progressionCommitPending:true,progressionError:null,continueRequestId:requestId});
+      const settle=(revision:number)=>continueOperationMission(requestId,revision,runId,false,undefined,undefined,current.activeRulesetVersion||undefined,false,true);
       try {
-        const response = await continueOperationMission(requestId, current.progression.revision, current.currentRunKey, false, undefined, report, current.activeRulesetVersion || undefined);
-        if (!response.campaignResult || response.campaignResult.runId !== current.currentRunKey || response.campaignResult.missionId !== mission.missionId) throw new FoundationProgressionError("invalid_progression_response");
-        if (get().currentRunKey !== current.currentRunKey) return;
-        applyCanonicalProgression(response.state);
-        set({ campaignResult: { ...response.campaignResult, ...(response.lootAndHonors != null ? {lootAndHonors:response.lootAndHonors} : {}) }, progressionCommitPending: false });
-      } catch (error) {
-        if (get().currentRunKey !== current.currentRunKey) return;
-        const canonical = error instanceof FoundationProgressionError ? error.state : null;
-        if (canonical) {
-          applyCanonicalProgression(canonical);
-          const op = canonical.operations?.[DEAD_RELAY.operationId];
-          if (op?.lastCompletedMissionRunId === current.currentRunKey) {
-            // A completed-run marker confirms persistence, but does not reconstruct
-            // the campaign receipt (including Intel). Never invent intelEarned=false.
-            set({ progressionCommitPending: false, progressionError: "Campaign save detected, but its receipt could not be verified. Refresh Tactical Ops to load the canonical state." });
-            return;
-          }
+        const reply=await settle(current.progression.revision);
+        if(!confirm(reply.state,reply.campaignResult))throw new FoundationProgressionError("invalid_progression_response");
+      } catch(error) {
+        if(get().currentRunKey!==runId)return;
+        const code=error instanceof FoundationProgressionError?error.code:"network_failure";
+        let canonical=error instanceof FoundationProgressionError?error.state:null;
+        try{canonical=await loadFoundationProgression();}catch{}
+        if(canonical&&confirm(canonical))return;
+        if(code==="stale_revision"&&canonical?.operations?.[mission.operationId]?.activeMissionRun?.runId===runId){
+          try{const reply=await settle(canonical.revision);if(confirm(reply.state,reply.campaignResult))return;}catch{}
+          try{if(confirm(await loadFoundationProgression()))return;}catch{}
         }
-        set({ progressionCommitPending: false, progressionError: "Campaign record not saved. Retry before exiting or deploying again." });
+        if(get().currentRunKey===runId)set({progressionCommitPending:false,progressionError:settlementGuidance(code)});
       }
     },
     openTrialBrief: (level) => {
@@ -1271,6 +1276,7 @@ export const useBattleStore = create<Store>((set, get) => {
     backToHub: () => {
       const current = get();
       if (current.progressionCommitPending) return;
+      if (current.screen==="results" && campaignObjective(current.currentRunKey) && !current.campaignResult) { void current.saveCampaignResult(); return; }
       if (current.screen === "results" && current.battle.outcome === "victory" &&
           getMissionDef(current.selectedMissionId)?.operationId === "broken-signal" && current.foundationCompleted &&
           (current.storySave?.runId !== current.currentRunKey || current.storySave?.missionId !== current.selectedMissionId)) {
@@ -1333,7 +1339,7 @@ export const useBattleStore = create<Store>((set, get) => {
           if (!mission || !mission.executable) return;
           if (mission.activity === "FIELD_OP" && !persisted.progression.fieldOps?.board) { set({ progressionError: "Refresh the War Table before deploying." }); return; }
           const squadIds = mission.activity === "FIELD_OP" || mission.operationId === DEAD_RELAY.operationId || mission.objectiveType === "RECOVER" || mission.objectiveType === "BOSS" ? persisted.selectedSquadIds : undefined;
-          const saved = persisted.progression.fieldOps?.activeMissionRun;
+          const saved = mission.activity==="FIELD_OP" ? persisted.progression.fieldOps?.activeMissionRun : persisted.progression.operations?.[mission.operationId]?.activeMissionRun;
           const resumePet = saved?.missionId===mission.missionId && (saved?.authority||isOnlineAuthorityRun(saved?.runId))
             ? saved?.combatProfileV2?.pet : persisted.progression.equippedPet;
           const spawns = missionSpawnsForSquad(mission, squadIds || [], resumePet, persisted.selectedApproach);
@@ -1347,9 +1353,7 @@ export const useBattleStore = create<Store>((set, get) => {
               const canonical=await loadFoundationProgression();
               if(g!==runGen)return;
               applyCanonicalProgression(canonical);
-              // Authoritative P0 Field Ops/BOSS must fail closed. Older campaign
-              // missions are intentionally outside the new server transport;
-              // keep their previously accepted legacy battle lifecycle.
+              // Every advertised online operation must fail closed without server authority.
               const needsOnlineAuthority=mission.activity==="FIELD_OP" || !!ONLINE_OBJECTIVE[mission.missionId];
               if(needsOnlineAuthority&&!authoritySupported(canonical,mission.missionId))
                 throw new FoundationProgressionError("tactical_authority_unavailable",canonical);
@@ -1746,6 +1750,13 @@ export const useBattleStore = create<Store>((set, get) => {
     continueOnboarding: (replayAfter = false) => {
       const s = get();
       if (s.screen !== "results") return;
+      if(campaignObjective(s.currentRunKey)){
+        if(s.progressionCommitPending)return;
+        if(!s.campaignResult||s.campaignResult.runId!==s.currentRunKey||s.campaignResult.missionId!==s.selectedMissionId){void s.saveCampaignResult();return;}
+        get().backToHub();
+        if(replayAfter&&s.selectedMissionId)get().openOperationBrief(s.selectedMissionId);
+        return;
+      }
       if(s.selectedTrialLevel != null){
         if(!s.trialResult){void get().saveTrialResult();return;}
         const next=s.trialResult.victory ? Math.min(6,s.selectedTrialLevel+1) : s.selectedTrialLevel;

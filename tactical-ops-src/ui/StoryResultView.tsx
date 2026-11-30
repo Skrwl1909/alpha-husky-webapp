@@ -13,13 +13,14 @@ type StoryResultViewProps = {
   squadDeployed: number;
   onAction: () => void;
   lootAndHonors?: unknown;
+  atlasPointsGranted?: number;
   runId?: string | null;
   missionId?: string | null;
 };
 
 export function StoryResultView({
   title, mission, art, phase, op02Ready, op02Cleared, nextMission,
-  turns, squadStanding, squadDeployed, onAction, lootAndHonors, runId, missionId,
+  turns, squadStanding, squadDeployed, onAction, lootAndHonors, atlasPointsGranted, runId, missionId,
 }: StoryResultViewProps) {
   const confirmed = phase === "saved";
   const rewards = parseLootHonors(lootAndHonors,runId??null,missionId??null,confirmed);
@@ -42,6 +43,7 @@ export function StoryResultView({
           <span>{status}</span>
         </div>
         <TacticalLootReveal result={rewards} />
+        {confirmed && atlasPointsGranted===1 ? <p className="t-story-result-unlock">+1 SIGNAL ATLAS POINT · FIRST VERIFIED CLEAR</p> : null}
         {op02Ready ? <p className="t-story-result-unlock">{op02Cleared ? "OP 02 CLEARED" : "OP 02 READY"}</p> : null}
         {confirmed && nextMission ? <div className="t-story-result-next"><small>UP NEXT</small><strong>{nextMission}</strong></div> : null}
         <button type="button" className="t-story-result-action" disabled={phase === "saving"} onClick={onAction}>

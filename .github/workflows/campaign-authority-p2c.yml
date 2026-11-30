@@ -1,0 +1,24 @@
+name: Campaign Authority P2-C Client
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  client-worker-transport:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+          cache: npm
+      - run: npm ci
+      - run: node tools/verify_campaign_authority_client.mjs
+      - run: node tools/build_campaign_authority.mjs artifacts/campaign-authority
+      - run: echo '8bf0622315360d8ba96b8d1f125e5c75b58d7de2d0a0ded9d0024e53cc1e8384  artifacts/campaign-authority/tactical_campaign_authority_v1.cjs' | sha256sum -c -
+      - run: node tools/verify_reward_catalog_v1.mjs && node tools/verify_reward_guide_v1.mjs
+      - run: npm run build:tactical-ops && git diff --exit-code -- js/tactical_ops.js js/boot_loaders.js
