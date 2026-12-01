@@ -11,7 +11,7 @@ const HELPER="tools/verify_reward_expansion_p3c2_provenance.mjs";
 const approved={
   "index.html": {
     "status": "M",
-    "hash": "9af4b3670325e94baab26d24ad9228de316ac19f"
+    "hash": "9b92b7746c6a695cacecc01ff1a43f17db8e8ea0"
   },
   "js/fortress.js": {
     "status": "M",
@@ -19,7 +19,7 @@ const approved={
   },
   "js/forge.js": {
     "status": "M",
-    "hash": "7aaf8b20b184b2a136d7eaeacf513a9fdf16dc12"
+    "hash": "caca87539666f0e7b16866422c17b2671726522a"
   },
   "js/boot_loaders.js": {
     "status": "M",

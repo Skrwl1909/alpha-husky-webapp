@@ -11,7 +11,7 @@ const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
 /* REWARD_EXPANSION_P3C2_START */
 if (git('ls-tree','HEAD','tools/verify_reward_expansion_p3c2_provenance.mjs').trim()) {
- const expected='56c6dda32269fee23bcc00314eeb9cdd953eebf3';
+ const expected='3fa63c6c896ea326e21a25a6e25249672786754d';
  assert.equal(git('rev-parse','HEAD:tools/verify_reward_expansion_p3c2_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--path=tools/verify_reward_expansion_p3c2_provenance.mjs','tools/verify_reward_expansion_p3c2_provenance.mjs').trim(),expected);
  const {verifyRewardExpansion}=await import('./verify_reward_expansion_p3c2_provenance.mjs');
