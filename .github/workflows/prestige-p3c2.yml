@@ -1,0 +1,33 @@
+name: P3-C.2 Reward Expansion UI
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'js/fortress.js'
+      - 'js/forge.js'
+      - 'js/boot_loaders.js'
+      - 'js/reward_guide*.js'
+      - 'js/prestige_expansion_v1.js'
+      - 'css/prestige_expansion_v1.css'
+      - 'tools/verify_*p3c2*.mjs'
+      - 'tools/verify_prestige_expansion_browser.mjs'
+      - '.github/workflows/prestige-p3c2.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reward-expansion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: node --test tools/verify_prestige_expansion_p3c2.mjs tools/verify_reward_guide_v1.mjs
+      - run: npx playwright install --with-deps chromium
+      - run: node tools/verify_prestige_expansion_browser.mjs
+      - run: node tools/verify_tactical_premium_integration.mjs

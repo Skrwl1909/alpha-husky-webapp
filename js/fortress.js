@@ -763,6 +763,7 @@ body.ah-moonlab-active nav.ah-tabbar{display:none!important;pointer-events:none!
         summary: Array.isArray(matsSrc.summary) ? matsSrc.summary : [],
         loot,
       },
+      prestigeReward: global.PrestigeExpansionV1?.moonlab(t) || null,
       report: t.fightReport || null,
       next: {
         level: Number(t?.next?.level ?? (winner === "you" ? level + 1 : level)) || level,
@@ -1726,6 +1727,8 @@ body.ah-moonlab-active nav.ah-tabbar{display:none!important;pointer-events:none!
           renderResultRow("First Clear", firstClear.join(" · ")) +
           renderResultRow("Next Floor", nextFloor) +
           renderResultRow("Notes", notes.join(" · "));
+        if (won && data.prestigeReward) global.PrestigeExpansionV1?.append(body, data.prestigeReward,
+          typeof global.openSkinsModal === "function" ? () => { closeModal(); global.openSkinsModal(); } : undefined);
       }
       if (nextBtn) nextBtn.textContent = won ? "Ascend" : "Retry";
     }

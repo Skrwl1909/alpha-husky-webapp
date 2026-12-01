@@ -1,0 +1,13 @@
+.ah-prestige-unlock{--prestige:#a6bbfe;display:grid;grid-template-columns:minmax(0,92px) minmax(0,1fr);gap:12px;align-items:center;margin:12px 0;padding:12px;border:1px solid var(--prestige);border-radius:12px;background:linear-gradient(125deg,#202b3c,#0c141f 70%);color:#f5f7fb;box-sizing:border-box;box-shadow:inset 0 0 24px #0005;text-align:left}
+.ah-prestige-legendary{--prestige:#f6c66a;background:linear-gradient(125deg,#352a17,#111722 70%)}
+.ah-prestige-epic{--prestige:#ca9aff;background:linear-gradient(125deg,#2b2042,#111722 70%)}
+.ah-prestige-art{aspect-ratio:3/4;position:relative;overflow:hidden;border:1px solid var(--prestige);border-radius:8px;display:grid;place-items:center;background:#101722;color:var(--prestige);font-size:32px}
+.ah-prestige-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.ah-prestige-art img[hidden]{display:none}
+.ah-prestige-copy{min-width:0;display:grid;gap:5px}
+.ah-prestige-kicker{font-size:10px;font-weight:800;letter-spacing:.07em;color:var(--prestige)}
+.ah-prestige-name{font-size:16px;line-height:1.2;margin:0;color:#fff;overflow-wrap:anywhere}
+.ah-prestige-source,.ah-prestige-note{font-size:12px;color:#cfd7e2;line-height:1.35}
+.ah-prestige-cta{min-height:44px;padding:8px 10px;font-size:11px;line-height:1.2;letter-spacing:.04em;font-weight:800;color:#fff;background:#152132;border:1px solid var(--prestige);border-radius:7px;cursor:pointer}
+.ah-prestige-cta:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media(max-width:380px){.ah-prestige-unlock{grid-template-columns:minmax(0,64px) minmax(0,1fr);gap:9px;padding:9px}.ah-prestige-name{font-size:14px}}
