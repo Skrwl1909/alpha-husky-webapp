@@ -96,7 +96,10 @@
       await global.ensureTacticalOpsLoaded(api(), global.Telegram?.WebApp, !!global.DBG);
     if (destination === "skins" && typeof global.ensureSkinsLoaded === "function")
       await global.ensureSkinsLoaded(api(), global.Telegram?.WebApp, !!global.DBG);
+    if (destination === "moon-lab" && typeof global.ensureFortressLoaded === "function")
+      await global.ensureFortressLoaded(api(), global.Telegram?.WebApp, !!global.DBG);
     switch (destination) {
+      case "moon-lab": return typeof global.Fortress?.open === "function" ? () => global.Fortress.open() : null;
       case "war-table": return typeof global.TacticalOps?.open === "function" ? () => global.TacticalOps.open() : null;
       case "quests": return typeof global.Quests?.open === "function" ? () => global.Quests.open() : null;
       case "shop": return typeof global.Shop?.open === "function" ? () => global.Shop.open() : null;
@@ -131,7 +134,7 @@
     if (!isCurrent(s)) return;
     renderStatus("Loading Reward Guide…");
     try {
-      const { mountRewardGuide } = await import("/js/reward_guide_v1.js?v=p3b-1");
+      const { mountRewardGuide } = await import("/js/reward_guide_v1.js?v=p3c2-1");
       if (!isCurrent(s)) return;
       s.dispose = mountRewardGuide(host, {
         apiPost: (path, body) => read(s, path, body),

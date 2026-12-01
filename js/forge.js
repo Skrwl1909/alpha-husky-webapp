@@ -1105,6 +1105,7 @@
   let _pityOverride = {};
   let _lastCraft = { slot: null, made: [], spent: null, echo: null };
   let _selectedUpgradeKey = null;
+  let _lastForgePrestige = null;
   let _lastForgeProof = null; // Only after accepted upgrade and fresh Forge state.
   let _forgeRevealQueued = false; // One visual impact per confirmed upgrade; not on redraw/reopen.
   let _useIceCrystal = false;
@@ -1312,19 +1313,24 @@
       const perfT0 = window.__ahPerf?.now?.() || Date.now();
       const crystalMeta = (it.upgradePreview && it.upgradePreview.iceCrystal) || {};
       const shouldUseIceCrystal = !!(_useIceCrystal && crystalMeta && crystalMeta.canUse);
+      _lastForgePrestige = null;
       _lastForgeProof = null;
       _forgeRevealQueued = false;
       _busy = true;
       draw();
       let accepted = false;
       try {
-        await post("/webapp/forge/upgrade", {
+        const operation = rid("web_upg");
+        const response = await post("/webapp/forge/upgrade", {
           buildingId: _ctx.buildingId,
           slot: it.slot,
-          run_id: rid("web_upg"),
+          run_id: operation,
           use_ice_crystal: shouldUseIceCrystal,
         });
+        if (response?.ok === false || response?.result?.ok === false) throw new Error(response?.reason || "Upgrade rejected");
         accepted = true;
+        _lastForgePrestige = window.PrestigeExpansionV1?.forge(response, operation, it.slot, it.key) || null;
+        _forgeRevealQueued = !!_lastForgePrestige;
         _useIceCrystal = false;
         try {
           window.dispatchEvent(new CustomEvent("ah:session-state-changed", { detail: { source: "forge_upgrade" } }));
@@ -1333,7 +1339,7 @@
           await loadState();
           const updated = _state?.equipped?.find(item => item.slot === it.slot);
           _lastForgeProof = confirmedForgeDelta(it, updated);
-          _forgeRevealQueued = !!_lastForgeProof;
+          _forgeRevealQueued = !!(_lastForgeProof || _lastForgePrestige);
           if (_lastForgeProof) {
             try { (_tg || window.Telegram?.WebApp)?.HapticFeedback?.notificationOccurred("success"); } catch (_) {}
           } else {
@@ -1406,11 +1412,13 @@
     row.appendChild(nextBtn);
     selector.appendChild(row);
     body.appendChild(selector);
-    const revealOnce = _forgeRevealQueued && !!_lastForgeProof;
-    renderForgeFieldTest(body, _lastForgeProof, revealOnce);
+    const revealOnce = _forgeRevealQueued && !!(_lastForgeProof || _lastForgePrestige);
+    if (_lastForgePrestige) window.PrestigeExpansionV1?.append(body, _lastForgePrestige,
+      typeof window.openSkinsModal === "function" ? () => { closeViaNav("forge-prestige"); window.openSkinsModal(); } : undefined);
+    renderForgeFieldTest(body, _lastForgeProof, revealOnce && !_lastForgePrestige);
     _forgeRevealQueued = false;
     if (revealOnce) requestAnimationFrame(() => {
-      const card = body.querySelector(".ah-forge-field-test");
+      const card = body.querySelector(_lastForgePrestige ? ".ah-prestige-unlock" : ".ah-forge-field-test");
       if (card?.isConnected && _root?.contains(card)) {
         try { card.scrollIntoView({ block: "start", behavior: "auto" }); } catch (_) {}
       }
@@ -1937,6 +1945,7 @@
     _state = null;
     _busy = false;
     _tab = "upgrade";
+    _lastForgePrestige = null;
     _lastForgeProof = null;
     _forgeRevealQueued = false;
     restoreMobileShellAfterForgeExit("forge-teardown");
@@ -2037,6 +2046,7 @@
 
   async function open(ctx) {
     const perfT0 = window.__ahPerf?.now?.() || Date.now();
+    _lastForgePrestige = null;
     _lastForgeProof = null;
     _ctx = {
       buildingId: ctx && ctx.buildingId ? ctx.buildingId : null,

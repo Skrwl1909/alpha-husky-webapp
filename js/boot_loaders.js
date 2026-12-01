@@ -63,7 +63,8 @@
       }
 
       const v = encodeURIComponent(String(global.WEBAPP_VER || Date.now()));
-      const full = clean + (clean.includes("?") ? "&" : "?") + "v=" + v;
+      const query = String(src).includes("?") ? "?" + String(src).split("?").slice(1).join("?") : "";
+      const full = clean + query + (query ? "&" : "?") + "v=" + v;
       const script = document.createElement("script");
       script.src = full;
       script.defer = true;
@@ -353,7 +354,7 @@
     return await once("fortress", async () => {
       await ensurePixiCoreLoaded();
       await ensureCombatLoaded();
-      await loadScript("js/fortress.js");
+      await loadScript("js/fortress.js?v=p3c2-prestige-20261201");
       try { global.Fortress?.init?.(deps); } catch (_) {}
       return true;
     });

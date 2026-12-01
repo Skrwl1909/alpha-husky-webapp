@@ -40,14 +40,14 @@ export function destinationFor(model, source) {
   if (source.id.startsWith("tactical:")) return "war-table";
   return ({
     "shop:rotation":"shop", "shop:skins":"skins",
-    "progress:forge":"forge", "progress:badges":"badges",
+    "progress:forge":"forge", "progress:badges":"badges", "challenge:fortress":"moon-lab",
     "progress:badge-title":"badges"
   })[source.id] || null;
 }
 
 const destinationLabels = {
   "war-table":"Open War Table", quests:"Open Quest Board",
-  shop:"Open Shop", forge:"Open Forge", skins:"Open Skins", badges:"Open Badge Wall"
+  shop:"Open Shop", forge:"Open Forge", "moon-lab":"Open Moon Lab", skins:"Open Skins", badges:"Open Badge Wall"
 };
 
 export function guideResults(model, {view="rewards",query="",category="all",owned="all"} = {}) {
