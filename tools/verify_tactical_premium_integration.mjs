@@ -9,6 +9,17 @@ const heads=['02908d0c2e9d65c16efc406cff3fae3f6316cade','de5a506d1142b2c61eb8fd8
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1024});
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
+/* ORACLE_PRESTIGE_P3C1_START */
+if (git('ls-tree','HEAD','tools/verify_oracle_prestige_p3c1_provenance.mjs').trim()) {
+ const expected='ce48bb47a59ca60d754b4cb802b942336f440f8d';
+ assert.equal(git('rev-parse','HEAD:tools/verify_oracle_prestige_p3c1_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_oracle_prestige_p3c1_provenance.mjs','tools/verify_oracle_prestige_p3c1_provenance.mjs').trim(),expected);
+ const {verifyOraclePrestige}=await import('./verify_oracle_prestige_p3c1_provenance.mjs');
+ verifyOraclePrestige(expected);process.exit(0);
+}
+/* ORACLE_PRESTIGE_P3C1_END */
+
+
 /* REWARD_GUIDE_HUB_P3B1_START */
 if (git('ls-tree','HEAD','tools/verify_reward_guide_hub_p3b1_provenance.mjs').trim()) {
  const expected='6d864a48fde4c6bda01d7c41ebdb2a2807b422d7';

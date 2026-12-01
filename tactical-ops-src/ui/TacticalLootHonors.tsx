@@ -3,6 +3,7 @@ import { useEffect, useState, type SyntheticEvent } from "react";
 /** Display-only, best-effort replay protection. Server remains reward authority. */
 const celebratedReceipts = new Set<string>();
 import { ArrowRight, Bone, Hammer, ShieldCheck, Zap, Gem, Award, Frame, Sparkles, LockKeyhole, Shield } from "lucide-react";
+import type { OraclePrestigeAward } from "../host/foundationProgression";
 import { getHost } from "../host/bridge";
 import { parseLootHonors, type LootParseResult, type EquipmentGrant, type PrestigeGrant, type CurrencyType } from "../data/lootHonors";
 import { TACTICAL_BADGES, TACTICAL_FRAMES, tacticalHonor, type HonorDefinition } from "../data/tacticalHonors";
@@ -67,6 +68,16 @@ function PrestigeCard({grant}:{grant:PrestigeGrant}) {
       {canOpen ? <button type="button" className="t-btn" onClick={openCollection}>{grant.type === "frame" && openFrames ? "OPEN PROFILE FRAMES" : "VIEW COLLECTION"} <ArrowRight aria-hidden="true"/></button> : null}
     </div>
   </article>;
+}
+
+/** Persistent award card, including after reconnect. No re-claim or auto-equip. */
+export function OraclePrestigeReveal({award}:{award:OraclePrestigeAward}) {
+  return <section className="t-loot-reveal" data-reveal="legendary" aria-label="Server-confirmed campaign prestige">
+    <div className="t-loot-heading"><ShieldCheck aria-hidden="true"/><div><span>DEAD RELAY / VERIFIED PRESTIGE</span><h2>CAMPAIGN HONOR</h2></div></div>
+    <div className="t-loot-unlocks"><PrestigeCard grant={{grantId:award.grantId,type:"frame",id:"oracle_signal",
+      name:"Oracle Signal",rarity:"legendary",imageUrl:"https://res.cloudinary.com/dnjwvxinh/image/upload/v1775812669/frames/oracle_signal.webp"}}/></div>
+    <p className="t-loot-replayed">COSMETIC ONLY · Equip in Profile Frames. Awarded once per account.</p>
+  </section>;
 }
 
 /** Only call this with a matching server-result record, not a local win or a test fixture. */
