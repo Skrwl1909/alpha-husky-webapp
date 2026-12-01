@@ -1,0 +1,20 @@
+name: Earnable Prestige P3-C.1 Client
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  prestige-receipt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+          cache: npm
+      - run: npm ci
+      - run: node tools/verify_oracle_prestige_p3c1.mjs
+      - run: npx playwright install --with-deps chromium
+      - run: node tools/verify_oracle_prestige_browser.mjs

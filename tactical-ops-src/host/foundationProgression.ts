@@ -216,7 +216,19 @@ export interface CampaignReport {
   failureReason?: string;
 }
 
+export interface OraclePrestigeAward {
+  version: 1;
+  status: "AWARDED";
+  rewardId: "frame:oracle_signal";
+  missionId: "dead-relay-guardian";
+  runId: string;
+  receiptId: string;
+  grantId: string;
+  awardedAt: number;
+}
+
 export interface CampaignResult extends CampaignReport {
+  prestigeReward?: OraclePrestigeAward;
   lootAndHonors?: unknown;
   missionId: string;
   runId: string;
@@ -457,7 +469,25 @@ function parseCampaignContext(raw: unknown): CampaignContext | null {
     ? { version: 1, courierTraceAcquired: item.courierTraceAcquired } : null;
 }
 
-function parseCampaignResult(raw: unknown): CampaignResult | null {
+/** Additive, display-only receipt projection. Invalid prestige data never invalidates a campaign. */
+export function parseOraclePrestige(v: Record<string, unknown>, receipt: CampaignResult["settlementReceipt"]): OraclePrestigeAward | undefined {
+  const raw = v.prestigeReward;
+  if (!raw || typeof raw !== "object" || v.victory !== true || v.objectiveComplete !== true ||
+      v.missionId !== "dead-relay-guardian" || typeof v.runId !== "string" ||
+      !/^campaign_verified_v1_dead_relay_guardian_[0-9a-f]{32}$/.test(v.runId) ||
+      receipt?.version !== 1 || receipt.status !== "CONFIRMED" || receipt.runId !== v.runId ||
+      receipt.missionId !== v.missionId || typeof receipt.receiptId !== "string" ||
+      !/^tops_settle_[0-9a-f]{64}$/.test(receipt.receiptId)) return undefined;
+  const a = raw as Record<string, unknown>;
+  if (a.version !== 1 || a.status !== "AWARDED" || a.rewardId !== "frame:oracle_signal" ||
+      a.missionId !== v.missionId || a.runId !== v.runId || a.receiptId !== receipt.receiptId ||
+      a.grantId !== receipt.receiptId + ":oracle_signal" ||
+      typeof a.awardedAt !== "number" || !Number.isSafeInteger(a.awardedAt) || a.awardedAt <= 0) return undefined;
+  return {version:1,status:"AWARDED",rewardId:"frame:oracle_signal",missionId:"dead-relay-guardian",
+    runId:v.runId,receiptId:receipt.receiptId,grantId:a.grantId,awardedAt:a.awardedAt};
+}
+
+export function parseCampaignResult(raw: unknown): CampaignResult | null {
   if (!raw || typeof raw !== "object") return null;
   const v = raw as Record<string, unknown>;
   if (typeof v.victory !== "boolean" || typeof v.objectiveComplete !== "boolean" || typeof v.missionId !== "string" || typeof v.runId !== "string" || typeof v.intelEarned !== "boolean") return null;
@@ -466,7 +496,8 @@ function parseCampaignResult(raw: unknown): CampaignResult | null {
   if(campaignObjective(v.runId) && (receipt?.version!==1 || receipt.status!=="CONFIRMED" || receipt.runId!==v.runId || receipt.missionId!==v.missionId ||
     typeof receipt.receiptId!=="string" || typeof v.firstClear!=="boolean" || ![0,1].includes(Number(v.atlasPointsGranted)) ||
     typeof v.atlasPointsGranted!=="number" || (!v.victory && (v.firstClear || v.atlasPointsGranted!==0)) || (!v.firstClear && v.atlasPointsGranted!==0)))return null;
-  return { ...(receipt?{settlementReceipt:receipt,firstClear:v.firstClear===true,atlasPointsGranted:Number(v.atlasPointsGranted)}:{}), victory: v.victory, objectiveComplete: v.objectiveComplete, turns: Number(v.turns), squadStanding: Number(v.squadStanding), squadDeployed: Number(v.squadDeployed), missionId: v.missionId, runId: v.runId, intelEarned: v.intelEarned, ...(v.lootAndHonors !== undefined ? {lootAndHonors:v.lootAndHonors} : {}), ...(typeof v.failureReason === "string" ? { failureReason: v.failureReason } : {}) };
+  const prestigeReward = parseOraclePrestige(v, receipt);
+  return { ...(prestigeReward ? {prestigeReward} : {}), ...(receipt?{settlementReceipt:receipt,firstClear:v.firstClear===true,atlasPointsGranted:Number(v.atlasPointsGranted)}:{}), victory: v.victory, objectiveComplete: v.objectiveComplete, turns: Number(v.turns), squadStanding: Number(v.squadStanding), squadDeployed: Number(v.squadDeployed), missionId: v.missionId, runId: v.runId, intelEarned: v.intelEarned, ...(v.lootAndHonors !== undefined ? {lootAndHonors:v.lootAndHonors} : {}), ...(typeof v.failureReason === "string" ? { failureReason: v.failureReason } : {}) };
 }
 
 function parseMissionCombatProfileV3(run: Record<string, unknown>, contract: RunRulesContract | null) {

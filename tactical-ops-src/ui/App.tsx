@@ -4,7 +4,7 @@ import { getHost } from "../host/bridge";
 import { LastHowlCard, LastHowlResults } from "./LastHowl";
 import { FieldOpResults, SpecialFieldOpResults } from "./FieldOpResults";
 import { StoryResultView } from "./StoryResultView";
-import { TacticalLootReveal, TacticalHonorsCollection } from "./TacticalLootHonors";
+import { TacticalLootReveal, TacticalHonorsCollection, OraclePrestigeReveal } from "./TacticalLootHonors";
 import { parseLootHonors } from "../data/lootHonors";
 import { storyResultTruth } from "./storyResultTruth";
 import { VETERAN_TARGET, veteranRequirement } from "../data/veteran";
@@ -1629,6 +1629,7 @@ function Results() {
 
           {!chapterMode && fieldOp ? <details className="t-detail"><summary>Challenge objective</summary><p>{mission.challenge?.label}</p></details> : null}
           {campaignConfirmed ? <TacticalLootReveal result={parseLootHonors(campaignConfirmed.lootAndHonors,campaignConfirmed.runId,campaignConfirmed.missionId,campaignConfirmed.victory)} /> : null}
+          {campaignConfirmed?.prestigeReward ? <OraclePrestigeReveal award={campaignConfirmed.prestigeReward}/> : null}
           {campaignConfirmed ? <section className="t-campaign-result-impact" role="status">
             <span className="t-kicker">WHAT CHANGED</span>
             <strong>{s3Proof?.label || (recordedCampaignResult?.victory ? "VICTORY SAVED" : "DEFEAT SAVED")}</strong>
