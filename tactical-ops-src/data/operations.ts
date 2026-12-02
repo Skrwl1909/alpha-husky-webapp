@@ -163,8 +163,15 @@ export const MISSION_DEFS: Record<string, MissionDef> = {
   },
 };
 
+// Display-only: accepted C1 commands are never routed through legacy mission starts.
+const COLD_APPROACH_DISPLAY: MissionDef = {
+  missionId: "silent-route-cold-approach", operationId: "silent-route", name: "COLD APPROACH",
+  battlefield: "dead-relay", objectiveType:"ELIMINATE", squadCap:3, executable:false,
+  briefCopy:"Eliminate the patrol to secure the approach. Recover no rewards in the QA preview.",
+  resultsCopy:"Approach secured. Inspect the recovered record at the War Table."
+};
 export function getMissionDef(missionId: string | null | undefined): MissionDef | null {
-  return missionId === COUNTERSTRIKE_ID ? COUNTERSTRIKE_MISSION : missionId ? MISSION_DEFS[missionId] || null : null;
+  return missionId === COLD_APPROACH_DISPLAY.missionId ? COLD_APPROACH_DISPLAY : missionId === COUNTERSTRIKE_ID ? COUNTERSTRIKE_MISSION : missionId ? MISSION_DEFS[missionId] || null : null;
 }
 
 

@@ -1,3 +1,5 @@
+import {C1CampaignCard,C1CampaignResults} from "./CampaignC1";
+import {isColdRun} from "../host/campaignC1";
 import {CounterstrikeCard,CounterstrikeBrief,CounterstrikeResults} from "./Counterstrike";
 import {COUNTERSTRIKE_ID} from "../data/counterstrike";
 import { getHost } from "../host/bridge";
@@ -426,6 +428,7 @@ function WarTable() {
           ))}
         </nav>
         {deckTab === "command" ? <div className="t-command-pane t-cdv2-overview" aria-label="Command overview">
+        <C1CampaignCard />
         <CounterstrikeCard />
         {progression?.lastHowl?.status === "ACTIVE" ? <LastHowlCard /> : null}
         {nextUpgrade ? <section className="t-panel t-command-order t-cdv2-build-card" aria-label="Next target">
@@ -554,6 +557,7 @@ function WarTable() {
         {operationCategory ? <WarTableCategoryHeading category={operationCategory} onBack={() => browseCategory(null)} />
           : <WarTableCategories onBrowse={browseCategory} destination />}
         {showCampaign ? <>
+        <C1CampaignCard />
         {operationCategory === "campaign" && progression?.counterstrike ? <CounterstrikeCard /> : null}
         {operationCategory === "campaign" && !operation && !deadRelay && !acceptedChapter && !progression?.counterstrike ? <p className="t-wtv2-empty" role="status">Campaign information is not available. Refresh Tactical Ops to sync.</p> : null}
         {operation ? <section className="t-panel t-wt-section" aria-label="Broken Signal story campaign">
@@ -1760,7 +1764,7 @@ export function TacticalApp() {
       {screen === "brief" ? useBattleStore.getState().selectedMissionId===COUNTERSTRIKE_ID ? <CounterstrikeBrief/> : <Brief /> : null}
       {screen === "battle" ? <BattleScreen /> : null}
       {screen === "sector" ? <Sector /> : null}
-      {screen === "results" ? useBattleStore.getState().selectedMissionId===COUNTERSTRIKE_ID ? <CounterstrikeResults/> : lastHowl ? <LastHowlResults view={lastHowl} /> : <Results /> : null}
+      {screen === "results" ? isColdRun(useBattleStore.getState().currentRunKey) ? <C1CampaignResults/> : useBattleStore.getState().selectedMissionId===COUNTERSTRIKE_ID ? <CounterstrikeResults/> : lastHowl ? <LastHowlResults view={lastHowl} /> : <Results /> : null}
       {screen === "defeat" ? <Defeat /> : null}
       </>}
     </div>

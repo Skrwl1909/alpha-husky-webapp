@@ -1,3 +1,4 @@
+import {COLD_ID,isColdRun,loadC1Preview,loadC1Combat,startC1Combat,sendC1Command,finishC1,c1Error,type C1Preview,type C1Receipt} from "../host/campaignC1";
 import { ATLAS_CATALOG } from "../data/atlas/rules";
 import {confirmedFieldReceipt,unresolvedOperation,authoritySupported,settlementGuidance,ONLINE_OBJECTIVE,campaignObjective} from '../host/operationAuthority';
 import {COUNTERSTRIKE_ID,COUNTERSTRIKE_PREFIX,COUNTERSTRIKE_MISSION,type CounterstrikeResult} from "../data/counterstrike";
@@ -205,6 +206,11 @@ function emptyBattle(): BattleState {
 }
 
 interface Store extends UiBattle {
+  c1Preview: C1Preview | null;
+  c1Receipt: C1Receipt | null;
+  c1Error: string | null;
+  enterC1: (preview:C1Preview) => Promise<void>;
+  settleC1: () => Promise<void>;
   openBrief: () => void;
   openTrialBrief: (level: number) => void;
   saveTrialResult: () => Promise<void>;
@@ -366,6 +372,12 @@ export const useBattleStore = create<Store>((set, get) => {
 
   const finishIfNeeded = async (g: number) => {
     const { battle } = get();
+    if(battle.outcome!=="ongoing" && isColdRun(get().currentRunKey)){
+      if(g!==runGen)return true;
+      set({screen:"results",busy:false,banner:null,ticker:null,attackingId:null});
+      await get().settleC1();
+      return true;
+    }
     if (battle.outcome!=="ongoing" && campaignObjective(get().currentRunKey)) {
       if (g !== runGen) return true;
       set({screen:"results",busy:false,banner:null,ticker:null,attackingId:null});
@@ -412,7 +424,7 @@ export const useBattleStore = create<Store>((set, get) => {
   let recoverView: RecoverView | null = null;
   // Resumed VNext Intercept/Commander runs can retain a legacy ID after explicit online reattachment.
   const isOnlineAuthorityRun = (runId: string | null | undefined): boolean =>
-    isRecoverAuthorityRun(runId) || (typeof runId === "string" && recoverView?.runId === runId);
+    isColdRun(runId) || isRecoverAuthorityRun(runId) || (typeof runId === "string" && recoverView?.runId === runId);
 
   const recoverDisplay = (battle: BattleState, identity: PlayerIdentity): BattleState => ({
     ...battle,
@@ -497,13 +509,18 @@ export const useBattleStore = create<Store>((set, get) => {
     set({ busy: true, ticker: "Confirming action…" });
     let accepted: RecoverView;
     try {
-      accepted = await sendRecoverCommand(view, command);
+      accepted = await (isColdRun(view.runId) ? sendC1Command(view, command) : sendRecoverCommand(view, command));
     } catch {
       // A lost response can hide a committed action. Reload its revision before accepting more input.
       try {
-        accepted = await loadRecoverBattle(view.runId, current.selectedMissionId ?? undefined);
+        accepted = await (isColdRun(view.runId) ? loadC1Combat(view.runId) : loadRecoverBattle(view.runId, current.selectedMissionId ?? undefined));
       } catch {
         if (g === runGen) {
+          if(isColdRun(view.runId)){
+            set({screen:"war-table",busy:false,ticker:null,c1Error:"Action not confirmed. Refresh and resume the accepted attempt."});
+            void get().loadFoundationProgression();
+            return;
+          }
           let canonical:FoundationProgressionState|null=null;
           try{canonical=await loadFoundationProgression();}catch{}
           if(g!==runGen)return;
@@ -770,7 +787,7 @@ export const useBattleStore = create<Store>((set, get) => {
       attackingId: null,
       impactId: null,
       combatMoment: null,
-      s3CombatProof: mission ? newS3Proof(runKey, mission.missionId) : null,
+      s3CombatProof: mission && !isColdRun(runKey) ? newS3Proof(runKey, mission.missionId) : null,
       combatFx: [],
       enemyScene: null,
       displayHp: {},
@@ -800,6 +817,40 @@ export const useBattleStore = create<Store>((set, get) => {
   };
 
   return {
+    c1Preview:null,
+    c1Receipt:null,
+    c1Error:null,
+    enterC1:async(preview)=>{
+      if(get().busy || get().screen!=="war-table" || !get().progression?.campaignC1Preview)return;
+      const g=++runGen;
+      set({busy:true,c1Receipt:null,c1Error:null});
+      try{
+        const result = preview.resumeRunId ? {preview,view:await loadC1Combat(preview.resumeRunId)} : await startC1Combat(preview);
+        if(g!==runGen)return;
+        set({c1Preview:result.preview,selectedMissionId:COLD_ID,selectedSquadIds:["alpha","ally-02","ally-03"],
+          lastHowl:null,chapterMode:false,selectedTrialLevel:null,progressionError:null});
+        beginBattle(g,result.view.runId,[],undefined,false,false,null,getMissionDef(COLD_ID)!,undefined,null,null,
+          {rulesetVersion:TACTICAL_VNEXT_RULESET},undefined,result.view);
+      }catch(e){
+        if(g!==runGen)return;
+        set({busy:false,c1Error:c1Error(e)});
+        try{const next=await loadC1Preview();if(g===runGen)set({c1Preview:next});}catch{}
+      }
+    },
+    settleC1:async()=>{
+      const s=get();
+      if(s.busy || s.screen!=="results" || !isColdRun(s.currentRunKey) || !s.c1Preview || s.c1Receipt)return;
+      const g=runGen;
+      set({busy:true,c1Error:null});
+      try{
+        const res=await finishC1(s.c1Preview,"settle",s.currentRunKey);
+        if(g!==runGen)return;
+        set({c1Preview:res.preview,c1Receipt:res.receipt,busy:false});
+      }catch(e){
+        if(g!==runGen)return;
+        set({busy:false,c1Error:c1Error(e)});
+      }
+    },
     counterstrikeRadio:[],
     counterstrikeResult:null,
     openCounterstrikeBrief:()=>{
@@ -928,7 +979,7 @@ export const useBattleStore = create<Store>((set, get) => {
       try {
         const progression = await loadFoundationProgression();
         applyCanonicalProgression(progression);
-        if (!get().lastHowl && progression.completed && progression.operations?.["broken-signal"]) set({ screen: "war-table" });
+        if (!get().lastHowl && !(isColdRun(get().currentRunKey) && ["battle","results"].includes(get().screen)) && progression.completed && progression.operations?.["broken-signal"]) set({ screen: "war-table" });
       } catch (error) {
         const reason = error instanceof FoundationProgressionError ? error.code : "progression_request_failed";
         const canonical = error instanceof FoundationProgressionError ? error.state : null;
@@ -1291,6 +1342,7 @@ export const useBattleStore = create<Store>((set, get) => {
       recoverView=null;
       sfx("ui");
       set({
+        c1Receipt:null,c1Error:null,
         screen: get().foundationCompleted && get().progression?.operations?.["broken-signal"] ? "war-table" : "hub",
         battle: emptyBattle(),
         lastHowl: null,
@@ -1308,6 +1360,7 @@ export const useBattleStore = create<Store>((set, get) => {
         missionFirstClear: null,
         selectedSquadIds: [],
       });
+      if(isColdRun(current.currentRunKey))void get().loadFoundationProgression();
     },
     deploy: () => {
       if (get().busy || get().progressionCommitPending) return;

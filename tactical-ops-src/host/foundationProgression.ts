@@ -31,6 +31,7 @@ export type FoundationStage =
   | "completed";
 
 export interface FoundationProgressionState {
+  campaignC1Preview?: {version:1;activeRunId:string|null};
   operationAuthority?: {version:1;missionIds:string[]};
   activeTacticalProfile?: TacticalProfile;
   activeCombatProfileV2?: TacticalCombatProfileV2 | null;
@@ -443,6 +444,10 @@ function parseState(raw: unknown): FoundationProgressionState | null {
   }
   if (value.archive && typeof value.archive === "object") state.archive = { brokenSignal: Boolean((value.archive as Record<string, unknown>).brokenSignal) };
   if (value.nextOperationSlot === "unassigned" || value.nextOperationSlot === null) state.nextOperationSlot = value.nextOperationSlot;
+  const c1 = value.campaignC1Preview as {version?:unknown;activeRunId?:unknown}|undefined;
+  if(c1?.version===1 && (c1.activeRunId===null || (typeof c1.activeRunId==="string" && /^campaign_c1_cold_[0-9a-f]{32}$/.test(c1.activeRunId)))) {
+    state.campaignC1Preview={version:1,activeRunId:c1.activeRunId as string|null};
+  }
   return state;
 }
 
@@ -557,7 +562,7 @@ function parseOperations(raw: unknown): Record<string, OperationProgressionState
   return parsed;
 }
 
-async function request(path: string, body: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
+export async function request(path: string, body: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
   const post = apiPost();
   if (!post) throw new FoundationProgressionError("progression_unavailable");
   let raw: unknown;
