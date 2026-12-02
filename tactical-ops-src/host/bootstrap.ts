@@ -242,7 +242,7 @@ function onBrowserExit(): void {
     window.alert("Finish the current action before leaving Tactical Ops.");
     return;
   }
-  const savedResult = [state.fieldResult, state.campaignResult, state.chapterResult]
+  const savedResult = [state.fieldResult, state.campaignResult, state.chapterResult, state.c1Receipt]
     .some(result => result?.runId === state.currentRunKey);
   if (state.screen === "results" && state.currentRunKey && !savedResult) {
     window.alert("This mission result is not yet server-recorded. Save or retry before exiting.");
