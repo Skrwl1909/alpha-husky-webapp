@@ -1,6 +1,22 @@
-import {useEffect,useState,type ReactNode} from "react";
+import {useEffect,useLayoutEffect,useState,type ReactNode} from "react";
 import {useBattleStore} from "../store/battleStore";
 import {loadC1Preview,openC1Preview,finishC1,compareC1Plan,c1Error,type Plan} from "../host/campaignC1";
+
+import {OP03Cinematic,OP03Dialogue} from "./OP03Cinematic";
+import {OP03_LINES} from "../data/op03Narrative";
+
+export function C1ArrivalCinematic(){
+  const [runId,setRunId]=useState(()=>{
+    const s=useBattleStore.getState();
+    return s.c1ArrivalRunId===s.currentRunKey?s.c1ArrivalRunId:null;
+  });
+  useLayoutEffect(()=>{
+    if(runId&&useBattleStore.getState().c1ArrivalRunId===runId){
+      useBattleStore.setState({c1ArrivalRunId:null});
+    }
+  },[runId]);
+  return runId?<OP03Cinematic scene="arrival" onDismiss={()=>setRunId(null)}/>:null;
+}
 
 const ART_ROOT="/images/tactical_ops/presentation/campaign/op03/";
 const art={
@@ -68,6 +84,7 @@ export function C1CampaignCard(){
   const [pending,setPending]=useState(false);
   const [plan,setPlan]=useState<Plan|null>(null);
   const [confirm,setConfirm]=useState(false);
+  const [recordScene,setRecordScene]=useState(false);
   const update=useBattleStore.setState;
   const refresh=async()=>{
     setPending(true);
@@ -85,6 +102,8 @@ export function C1CampaignCard(){
       .finally(()=>{if(mounted)setPending(false);});
     return()=>{mounted=false;};
   },[offer?.version,offer?.activeRunId]);
+  const recordReady=Boolean(offer&&p?.eligible&&p.opened&&p.completed===1&&p.recordAvailable);
+  useEffect(()=>{if(!recordReady)setRecordScene(false);},[recordReady]);
   if(!offer)return null;
   const disabled=busy||pending;
   const mutate=async(action:"open"|"record"|"abandon")=>{
@@ -133,9 +152,11 @@ export function C1CampaignCard(){
           title={p.resumeRunId?"Your squad is still in the field":"Eliminate the patrol"}>
           <p>{p.resumeRunId?"Return to the same attempt.":"Clear the local approach. The rest of the route remains unverified."}</p>
         </Brief><p className="c1v-squad">Fixed QA squad <strong>Alpha / CNC / Shadow</strong></p></>:null}
+        {ready&&current===0&&!p.resumeRunId?<OP03Dialogue lines={OP03_LINES.prologue}/>:null}
         {record?<Brief label="Record available" title="The record points to an isolated terminal">
           <p>Its authenticity, timing and meaning remain unverified. Acknowledging the record does not verify the signal or route.</p>
         </Brief>:null}
+        {recordReady?<OP03Dialogue lines={OP03_LINES.record}/>:null}
         {compare?<><Brief label="Planning only" title="Two approaches. No deployment.">
           <p>Acknowledged · server-confirmed. Compare the trade-offs without accepting a plan.</p></Brief>
           <div className="c1v-plans">{plans.map(item=><div className="c1v-plan" key={item.id} data-viewed={plan===item.id}>
@@ -162,6 +183,8 @@ export function C1CampaignCard(){
           {!p.startAvailable?<p className="c1v-lock-note">{!p.enabled?"QA preview disabled.":!p.workerAvailable?"Combat worker unavailable.":"Resolve any existing operation before starting."}</p>:null}</>:null}
         {p.completed===1?<Action disabled={disabled||!p.recordAvailable}
           onClick={()=>void mutate("record")}>Acknowledge record</Action>:null}
+        {recordReady?<Action secondary disabled={disabled} onClick={()=>setRecordScene(true)}>Watch discovery scene</Action>:null}
+        {recordReady&&recordScene?<OP03Cinematic scene="record" onDismiss={()=>setRecordScene(false)}/>:null}
         <p className="c1v-meta">QA only · No XP, loot, currency or Atlas rewards.</p>
       </>:null}
     </div>
@@ -193,6 +216,7 @@ export function C1CampaignResults(){
         <p>Round {battle.round} · {battle.units.filter(u=>u.team==="ally"&&!u.defeated).length} allies standing</p>
         <p>{receipt?(won?"Server-confirmed first clear. Read Unverified Record at the War Table.":"Server-confirmed defeat. Retry from the War Table."):"Only a confirmed server receipt can unlock campaign progress."}</p>
       </Brief>
+      {receipt?<OP03Dialogue lines={won?OP03_LINES.clear:OP03_LINES.defeat}/>:null}
       <p className="c1v-meta">Rewards · None</p>
       {error?<p className="c1v-feedback" role="alert">{error}</p>:null}
       {busy?<p className="c1v-status" role="status">Recording result…</p>:null}

@@ -207,6 +207,7 @@ function emptyBattle(): BattleState {
 
 interface Store extends UiBattle {
   c1Preview: C1Preview | null;
+  c1ArrivalRunId: string | null; // transient presentation cue, never stored or sent
   c1Receipt: C1Receipt | null;
   c1Error: string | null;
   enterC1: (preview:C1Preview) => Promise<void>;
@@ -818,16 +819,17 @@ export const useBattleStore = create<Store>((set, get) => {
 
   return {
     c1Preview:null,
+    c1ArrivalRunId:null,
     c1Receipt:null,
     c1Error:null,
     enterC1:async(preview)=>{
       if(get().busy || get().screen!=="war-table" || !get().progression?.campaignC1Preview)return;
       const g=++runGen;
-      set({busy:true,c1Receipt:null,c1Error:null});
+      set({busy:true,c1Receipt:null,c1Error:null,c1ArrivalRunId:null});
       try{
         const result = preview.resumeRunId ? {preview,view:await loadC1Combat(preview.resumeRunId)} : await startC1Combat(preview);
         if(g!==runGen)return;
-        set({c1Preview:result.preview,selectedMissionId:COLD_ID,selectedSquadIds:["alpha","ally-02","ally-03"],
+        set({c1Preview:result.preview,c1ArrivalRunId:preview.resumeRunId?null:result.view.runId,selectedMissionId:COLD_ID,selectedSquadIds:["alpha","ally-02","ally-03"],
           lastHowl:null,chapterMode:false,selectedTrialLevel:null,progressionError:null});
         beginBattle(g,result.view.runId,[],undefined,false,false,null,COLD_APPROACH_DISPLAY,undefined,null,null,
           {rulesetVersion:TACTICAL_VNEXT_RULESET},undefined,result.view);
@@ -1342,7 +1344,7 @@ export const useBattleStore = create<Store>((set, get) => {
       recoverView=null;
       sfx("ui");
       set({
-        c1Receipt:null,c1Error:null,
+        c1Receipt:null,c1Error:null,c1ArrivalRunId:null,
         screen: get().foundationCompleted && get().progression?.operations?.["broken-signal"] ? "war-table" : "hub",
         battle: emptyBattle(),
         lastHowl: null,
