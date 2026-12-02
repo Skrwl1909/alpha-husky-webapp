@@ -1,11 +1,63 @@
-import {useEffect,useState} from "react";
+import {useEffect,useState,type ReactNode} from "react";
 import {useBattleStore} from "../store/battleStore";
 import {loadC1Preview,openC1Preview,finishC1,compareC1Plan,c1Error,type Plan} from "../host/campaignC1";
 
+const ART_ROOT="/images/tactical_ops/presentation/campaign/op03/";
+const art={
+  operation:"op03-silent-route-key-art.webp",
+  cold:"op03-c01-cold-approach.webp",
+  victory:"op03-c01-victory.webp",
+  defeat:"op03-c01-defeat.webp",
+  record:"op03-c02-unverified-record.webp",
+  direct:"op03-c03-direct-approach.webp",
+  staged:"op03-c03-staged-approach.webp",
+  report:"op03-c04-signed-report.webp",
+} as const;
+
 const plans = [
-  {id:"direct-approach" as const,name:"DIRECT APPROACH",copy:"Reach the terminal sooner. Expect a more demanding extraction."},
-  {id:"staged-approach" as const,name:"STAGED APPROACH",copy:"Absorb greater pressure during the approach. Prepare a safer extraction."},
-];
+  {id:"direct-approach",name:"Direct Approach",label:"Direct",art:"direct",copy:"Reach the terminal sooner. Expect a more demanding extraction."},
+  {id:"staged-approach",name:"Staged Approach",label:"Staged",art:"staged",copy:"Face more pressure on the way in. Expect an easier extraction."},
+] as const;
+
+function Scene({name,lazy=false}:{name:keyof typeof art;lazy?:boolean}){
+  return <img className="c1v-scene" src={ART_ROOT+art[name]} alt="" decoding="async"
+    loading={lazy?"lazy":"eager"} onError={e=>{e.currentTarget.hidden=true;}}/>;
+}
+
+function Header({title,scene,chapter,badge="QA Preview"}:{
+  title:string;scene:keyof typeof art;chapter?:string;badge?:string;
+}){
+  return <header className="c1v-hero">
+    <Scene key={scene} name={scene}/>
+    <div className="c1v-folio"><span>Operation 03{chapter?" / "+chapter:""}</span><span>{badge}</span></div>
+    <div className="c1v-heading"><span>Blackglass Reach</span><h2>{title}</h2>
+      {title!=="The Silent Route"?<p>The Silent Route</p>:null}</div>
+  </header>;
+}
+
+function Brief({label,title,children}:{label:string;title:string;children?:ReactNode}){
+  return <div className="c1v-brief"><span>{label}</span><h3>{title}</h3>{children}</div>;
+}
+
+function Route({count,current}:{count:number;current:number}){
+  return <div className="c1v-route" aria-label="Operation progress">
+    <div className="c1v-route-heading"><span>Operation route</span><strong>{count} / 4 complete</strong></div>
+    <ol>{["Cold Approach","Unverified Record","Dead Air","Signed Report"].map((name,i)=>{
+      const done=i<count;
+      const active=i===current;
+      return <li key={name} data-status={done?"done":active?"current":"locked"} aria-current={active?"step":undefined}>
+        <span>{String(i+1).padStart(2,"0")} · {done?"Done":active?i===2?"Compare":"Current":"Locked"}</span><strong>{name}</strong>
+      </li>;
+    })}</ol>
+  </div>;
+}
+
+function Action({children,disabled,onClick,secondary=false,pressed}:{
+  children:ReactNode;disabled:boolean;onClick:()=>void;secondary?:boolean;pressed?:boolean;
+}){
+  return <button type="button" className={secondary?"c1v-button c1v-secondary":"c1v-button"}
+    disabled={disabled} onClick={onClick} aria-pressed={pressed}>{children}</button>;
+}
 
 export function C1CampaignCard(){
   const offer=useBattleStore(s=>s.progression?.campaignC1Preview);
@@ -47,64 +99,107 @@ export function C1CampaignCard(){
       try{update({c1Preview:await loadC1Preview()});}catch{}
     }finally{update({busy:false});setPending(false);}
   };
-  return <section className="t-panel t-wt-section" aria-label="The Silent Route QA" data-campaign-c1="preview">
-    <div className="t-wt-section-head"><div><div className="t-kicker">STORY CAMPAIGN · OPERATION 03 · QA RC1</div><h2 className="t-title">THE SILENT ROUTE</h2></div><strong>{p?.completed===2?"QA SLICE COMPLETE":"QA PREVIEW"}</strong></div>
-    <div className="t-brief-block">
-      <p>Beyond Dead Relay, a silent route leads towards an isolated terminal. Secure the approach before investigating the record.</p>
-      <small>Server-authoritative · No XP, loot, currency or Atlas rewards</small>
+  // Present the exact existing actions. The store/host still own access, writes and receipts.
+  const ready=Boolean(p?.opened&&p.eligible);
+  const current=ready&&p?p.completed:-1;
+  const record=p?.completed===1;
+  const compare=p?.completed===2;
+  const cold=current===0||Boolean(p?.resumeRunId);
+  const scene=record?"record":cold?"cold":"operation";
+  const title=compare?"Dead Air":record?"Unverified Record":cold?"Cold Approach":"The Silent Route";
+  const choosePlan=async(id:Plan)=>{
+    if(!p||disabled)return;
+    setPending(true);setPlan(null);
+    try{setPlan(await compareC1Plan(p,id));update({c1Error:null});}
+    catch(e){update({c1Error:c1Error(e)});}
+    finally{setPending(false);}
+  };
+
+  return <section className="t-panel t-wt-section c1v" data-campaign-c1="preview"
+    data-tone={record?"record":"field"} aria-label="The Silent Route QA">
+    <Header title={title} scene={scene} chapter={current>=0?String(current+1).padStart(2,"0"):undefined}
+      badge={p?.completed===2?"QA slice complete":"QA Preview"}/>
+    <div className="c1v-body">
+      {error?<p className="c1v-feedback" role="alert">{error}</p>:null}
+      {pending?<p className="c1v-status" role="status">Syncing campaign…</p>:null}
+      {!p&&!pending?<><Brief label="Campaign status" title="Campaign unavailable"><p>Refresh to recover the latest operation status.</p></Brief>
+        <Action disabled={disabled} onClick={()=>void refresh()}>Refresh campaign</Action></>:null}
+      {p?<>
+        {!p.eligible?<Brief label="Operation locked" title="Complete The Dead Relay first"><p>Secure Operation 02 to open this route.</p></Brief>:null}
+        {!p.opened&&p.eligible?<Brief label="Operation briefing" title="Beyond the Dead Relay"><p>An isolated terminal lies beyond a guarded approach.</p>
+          {!p.enabled?<p>QA preview disabled.</p>:null}</Brief>:null}
+        {(cold||p.resumeRunId)&&!record&&!compare?<><Brief
+          label={p.resumeRunId?"Attempt in progress":"Mission objective"}
+          title={p.resumeRunId?"Your squad is still in the field":"Eliminate the patrol"}>
+          <p>{p.resumeRunId?"Return to the same attempt.":"Clear the local approach. The rest of the route remains unverified."}</p>
+        </Brief><p className="c1v-squad">Fixed QA squad <strong>Alpha / CNC / Shadow</strong></p></>:null}
+        {record?<Brief label="Record available" title="The record points to an isolated terminal">
+          <p>Its authenticity, timing and meaning remain unverified. Acknowledging the record does not verify the signal or route.</p>
+        </Brief>:null}
+        {compare?<><Brief label="Planning only" title="Two approaches. No deployment.">
+          <p>Acknowledged · server-confirmed. Compare the trade-offs without accepting a plan.</p></Brief>
+          <div className="c1v-plans">{plans.map(item=><div className="c1v-plan" key={item.id} data-viewed={plan===item.id}>
+            <div className="c1v-plan-art"><Scene name={item.art} lazy/></div>
+            <div className="c1v-plan-body"><h3>{item.name}</h3><p>{item.copy}</p>
+              <Action secondary disabled={disabled||!p.enabled} pressed={plan===item.id}
+                onClick={()=>void choosePlan(item.id)}>Compare {item.label}</Action></div>
+          </div>)}</div>
+          {plan?<p className="c1v-status" role="status">{plan==="direct-approach"?"DIRECT":"STAGED"} · Comparison verified by server. Not accepted.</p>:null}
+          <p className="c1v-lock-note">Dead Air deployment locked in C1.0.</p>
+          <aside className="c1v-report" aria-label="Signed Report locked">
+            <div className="c1v-report-art"><Scene name="report" lazy/></div>
+            <span><strong>Signed Report</strong><small>Locked · Requires a verified Dead Air encounter.</small></span>
+          </aside>
+        </>:null}
+        {!p.opened&&p.eligible?<Action disabled={disabled||!p.enabled} onClick={()=>void mutate("open")}>Open campaign preview</Action>:null}
+        {p.resumeRunId?<><Action disabled={disabled} onClick={()=>void enter(p)}>Resume Cold Approach</Action>
+          {confirm?<div className="c1v-confirm"><p>Abandon this attempt? Its combat progress will be lost; campaign progress is unchanged.</p>
+            <div className="c1v-action-row"><Action secondary disabled={disabled} onClick={()=>setConfirm(false)}>Keep attempt</Action>
+              <Action secondary disabled={disabled} onClick={()=>void mutate("abandon")}>Confirm abandon</Action></div>
+          </div>:<Action secondary disabled={disabled} onClick={()=>setConfirm(true)}>Abandon attempt</Action>}</>:null}
+        {p.opened&&p.completed===0&&!p.resumeRunId?<><Action disabled={disabled||!p.startAvailable}
+          onClick={()=>void enter(p)}>Deploy Cold Approach</Action>
+          {!p.startAvailable?<p className="c1v-lock-note">{!p.enabled?"QA preview disabled.":!p.workerAvailable?"Combat worker unavailable.":"Resolve any existing operation before starting."}</p>:null}</>:null}
+        {p.completed===1?<Action disabled={disabled||!p.recordAvailable}
+          onClick={()=>void mutate("record")}>Acknowledge record</Action>:null}
+        <p className="c1v-meta">QA only · No XP, loot, currency or Atlas rewards.</p>
+      </>:null}
     </div>
-    {error?<p role="alert">{error}</p>:null}
-    {pending?<p role="status">Syncing campaign…</p>:null}
-    {!p&&!pending?<button className="t-btn" onClick={()=>void refresh()} disabled={disabled}>Refresh campaign</button>:null}
-    {p?<div className="t-brief-grid">
-      <div className="t-brief-block">
-        <div className="t-kicker">01 · COMBAT</div><h3>COLD APPROACH</h3>
-        <p>{p.completed>0?"SECURED · Server-confirmed":p.resumeRunId?"ATTEMPT ACTIVE":"Eliminate the patrol. Fixed QA squad: ALPHA / CNC / SHADOW."}</p>
-        {!p.eligible?<small>LOCKED · Secure OP02 Dead Relay first.</small>:null}
-        {!p.opened&&p.eligible?<button className="t-btn t-btn-primary" disabled={disabled||!p.enabled} onClick={()=>void mutate("open")}>Open campaign preview</button>:null}
-        {p.resumeRunId?<><button className="t-btn t-btn-primary" disabled={disabled} onClick={()=>void enter(p)}>Resume Cold Approach</button>
-          {confirm?<><p>Abandon this attempt? Its combat progress will be lost; campaign progress is unchanged.</p><button className="t-btn" disabled={disabled} onClick={()=>void mutate("abandon")}>Confirm abandon</button><button className="t-btn" disabled={disabled} onClick={()=>setConfirm(false)}>Keep attempt</button></>:<button className="t-btn" disabled={disabled} onClick={()=>setConfirm(true)}>Abandon attempt</button>}</>:null}
-        {p.opened&&p.completed===0&&!p.resumeRunId?<><button className="t-btn t-btn-primary" disabled={disabled||!p.startAvailable} onClick={()=>void enter(p)}>Deploy Cold Approach</button>
-          {!p.startAvailable?<small>{!p.enabled?"QA preview disabled.":!p.workerAvailable?"Combat worker unavailable.":"Resolve any existing operation before starting."}</small>:null}</>:null}
-      </div>
-      <div className="t-brief-block">
-        <div className="t-kicker">02 · STORY</div><h3>UNVERIFIED RECORD</h3>
-        {p.completed>0?<><p>The recovered record points towards an isolated terminal. Its authenticity, timing and meaning remain unverified. Inspect the terminal before drawing conclusions about the signal or route.</p>
-          <p>{p.completed===2?"ACKNOWLEDGED · Server-confirmed":"RECORD AVAILABLE"}</p>
-          {p.completed===1?<button className="t-btn t-btn-primary" disabled={disabled||!p.recordAvailable} onClick={()=>void mutate("record")}>Acknowledge record</button>:null}</>:<small>LOCKED · Secure Cold Approach.</small>}
-      </div>
-      <div className="t-brief-block">
-        <div className="t-kicker">03 · TACTICAL DECISION</div><h3>DEAD AIR</h3>
-        {p.completed===2?<><p>Compare the planned approaches. No deployment or plan is accepted in this build.</p>
-          {plans.map(item=><div key={item.id} style={{marginBlock:"10px"}}><strong>{item.name}</strong><p>{item.copy}</p>
-            <button className="t-btn" disabled={disabled||!p.enabled} onClick={async()=>{setPending(true);setPlan(null);try{setPlan(await compareC1Plan(p,item.id));update({c1Error:null});}catch(e){update({c1Error:c1Error(e)});}finally{setPending(false);}}}>Compare {item.id==="direct-approach"?"Direct":"Staged"}</button></div>)}
-          {plan?<p role="status">{plan==="direct-approach"?"DIRECT":"STAGED"} · Comparison verified by server. Not accepted.</p>:null}</>:<small>LOCKED · Acknowledge the record first.</small>}
-        <p><strong>DEPLOYMENT LOCKED · C1.1</strong></p>
-      </div>
-      <div className="t-brief-block"><div className="t-kicker">04 · STORY</div><h3>SIGNED REPORT</h3><small>LOCKED · Requires the verified Dead Air encounter.</small></div>
-      <button className="t-btn" disabled={disabled} onClick={()=>void refresh()}>Refresh campaign</button>
-    </div>:null}
+    {p?<><Route count={p.completed} current={current}/><div className="c1v-tools">
+      <Action secondary disabled={disabled} onClick={()=>void refresh()}>Refresh campaign</Action>
+    </div></>:null}
   </section>;
 }
 
 export function C1CampaignResults(){
-  const receipt=useBattleStore(s=>s.c1Receipt);
+  // The host verifies request ID, outcome and run ID before the store accepts settlement.
+  // Never let a pending, rejected or different run's result change this presentation.
+  const receipt=useBattleStore(s=>{
+    const r=s.c1Receipt;
+    return r && r.runId===s.currentRunKey &&
+      (r.action==="COLD_CLEAR"||r.action==="COLD_DEFEAT") ? r : null;
+  });
   const battle=useBattleStore(s=>s.battle);
   const error=useBattleStore(s=>s.c1Error);
   const busy=useBattleStore(s=>s.busy);
   const back=useBattleStore(s=>s.backToHub);
   const settle=useBattleStore(s=>s.settleC1);
   const won=receipt?.action==="COLD_CLEAR";
-  return <div className="t-panel t-wt-section" aria-label="Cold Approach result" data-campaign-c1="result" style={{margin:"12px"}}>
-    <div className="t-kicker">OP03 · COLD APPROACH · QA RC1</div>
-    <h2 className="t-title">{receipt?(won?"APPROACH SECURED":"ATTEMPT DEFEATED"):"COMBAT ENDED · CONFIRMING RESULT"}</h2>
-    <p>Round {battle.round} · {battle.units.filter(u=>u.team==="ally"&&!u.defeated).length} allies standing</p>
-    <p>{receipt?(won?"Server-confirmed first clear. Read Unverified Record at the War Table.":"Server-confirmed defeat. Retry from the War Table."):"Only a confirmed server receipt can unlock campaign progress."}</p>
-    <p><strong>REWARDS · NONE</strong></p>
-    {error?<p role="alert">{error}</p>:null}
-    {busy?<p role="status">Recording result…</p>:null}
-    {!receipt&&!busy?<button className="t-btn t-btn-primary" onClick={()=>void settle()}>Retry confirmation</button>:null}
-    <button className="t-btn t-btn-primary" disabled={busy} onClick={back}>Return to War Table</button>
-    {!receipt?<small>If confirmation fails, refresh the War Table to recover the accepted run or recorded progress.</small>:null}
-  </div>;
+  return <section className="t-panel t-wt-section c1v c1v-result" aria-label="Cold Approach result" data-campaign-c1="result">
+    <Header title={receipt?(won?"Approach secured":"Attempt defeated"):"Cold Approach"}
+      scene={receipt?(won?"victory":"defeat"):"cold"} chapter="01"/>
+    <div className="c1v-body">
+      <Brief label="After-action report" title={receipt?(won?"Victory confirmed":"Defeat confirmed"):"Combat ended · Confirming result"}>
+        <p>Round {battle.round} · {battle.units.filter(u=>u.team==="ally"&&!u.defeated).length} allies standing</p>
+        <p>{receipt?(won?"Server-confirmed first clear. Read Unverified Record at the War Table.":"Server-confirmed defeat. Retry from the War Table."):"Only a confirmed server receipt can unlock campaign progress."}</p>
+      </Brief>
+      <p className="c1v-meta">Rewards · None</p>
+      {error?<p className="c1v-feedback" role="alert">{error}</p>:null}
+      {busy?<p className="c1v-status" role="status">Recording result…</p>:null}
+      {!receipt&&!busy?<Action disabled={false} onClick={()=>void settle()}>Retry confirmation</Action>:null}
+      <Action secondary={!receipt} disabled={busy} onClick={back}>Return to War Table</Action>
+      {!receipt?<p className="c1v-lock-note">If confirmation fails, refresh the War Table to recover the accepted run or recorded progress.</p>:null}
+    </div>
+    {receipt?<Route count={won?1:0} current={won?1:0}/>:null}
+  </section>;
 }

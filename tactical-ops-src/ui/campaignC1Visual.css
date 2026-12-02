@@ -1,0 +1,87 @@
+/* OP03 QA only. No global War Table overrides; final bundle injects this sheet. */
+#tacticalOpsRoot .c1v {
+  --c1-ink:#10191e; --c1-edge:#40565b; --c1-paper:#f4f4e9;
+  --c1-muted:#b4c3c4; --c1-tint:#bce6dd; --c1-bright:#ddf4ed;
+  --c1-shade:#a7d6cc; --c1-panel:#203331;
+  --c1-mono:ui-monospace,SFMono-Regular,Consolas,monospace;
+  padding:0; min-width:0; overflow:hidden; position:relative;
+  background:var(--c1-ink); color:var(--c1-paper);
+  border:1px solid var(--c1-edge); border-top-color:#78908e;
+  border-radius:4px; box-shadow:0 12px 30px #0007;
+}
+#tacticalOpsRoot .c1v[data-tone="record"] {
+  --c1-tint:#ebcc93; --c1-bright:#f5e2b9; --c1-shade:#ddba82; --c1-panel:#35291e;
+}
+#tacticalOpsRoot .c1v-result {margin:12px}
+#tacticalOpsRoot .c1v-hero {
+  position:relative; isolation:isolate; overflow:hidden; display:flex; align-items:end;
+  min-height:clamp(148px,43vw,218px); padding:44px 14px 12px;
+  background:linear-gradient(130deg,#30494b,#132026 62%,#10191e);
+}
+#tacticalOpsRoot .c1v-scene {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 47%;pointer-events:none}
+#tacticalOpsRoot .c1v-scene[hidden] {display:none}
+#tacticalOpsRoot .c1v-hero::after {
+  content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+  background:linear-gradient(0deg,#10191e 0%,#0a1319e0 18%,#07101537 59%,#07101512 78%,#07101590 100%);
+}
+#tacticalOpsRoot .c1v-folio,#tacticalOpsRoot .c1v-heading {position:relative;z-index:1}
+#tacticalOpsRoot .c1v-folio {position:absolute;top:10px;left:14px;right:14px;display:flex;align-items:flex-start;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#tacticalOpsRoot .c1v-folio span,#tacticalOpsRoot .c1v-heading>span,#tacticalOpsRoot .c1v-brief>span,
+#tacticalOpsRoot .c1v-route-heading,#tacticalOpsRoot .c1v-route li>span,#tacticalOpsRoot .c1v-squad {
+  font:700 10px/1.4 var(--c1-mono);letter-spacing:.075em;text-transform:uppercase;
+}
+#tacticalOpsRoot .c1v-folio span {padding:4px 6px;background:#0d171be8;border:1px solid #72888c;color:var(--c1-paper)}
+#tacticalOpsRoot .c1v-folio span:last-child {color:#ebcc93;border-color:#726449}
+#tacticalOpsRoot .c1v-heading>span,#tacticalOpsRoot .c1v-brief>span {color:var(--c1-tint)}
+#tacticalOpsRoot .c1v-heading h2 {
+  margin:4px 0 0;color:var(--c1-paper);font:700 clamp(28px,8vw,43px)/1 Georgia,"Times New Roman",serif;
+  letter-spacing:-.043em;text-wrap:balance;text-shadow:0 3px 14px #000c;
+}
+#tacticalOpsRoot .c1v-heading p {margin:4px 0 0;color:var(--c1-muted);font-size:12px}
+#tacticalOpsRoot .c1v-body {padding:0 14px 10px}
+#tacticalOpsRoot .c1v-brief {padding:9px 11px;border-left:2px solid var(--c1-tint);background:linear-gradient(102deg,var(--c1-panel),#172328)}
+#tacticalOpsRoot .c1v-brief h3 {margin:3px 0 0;color:var(--c1-paper);font-size:17px;line-height:1.2;letter-spacing:-.017em}
+#tacticalOpsRoot .c1v-brief p,#tacticalOpsRoot .c1v-plan p,#tacticalOpsRoot .c1v-meta,
+#tacticalOpsRoot .c1v-lock-note,#tacticalOpsRoot .c1v-status,#tacticalOpsRoot .c1v-feedback,#tacticalOpsRoot .c1v-confirm p {
+  margin:5px 0 0;color:var(--c1-muted);font-size:12px;line-height:1.42;overflow-wrap:anywhere;
+}
+#tacticalOpsRoot .c1v-squad {margin:8px 0 0;color:var(--c1-muted)}
+#tacticalOpsRoot .c1v-squad strong {color:var(--c1-paper);margin-inline-start:5px}
+#tacticalOpsRoot .c1v-button {
+  display:flex;align-items:center;justify-content:center;min-height:46px;width:100%;
+  margin:8px 0 0;padding:8px 9px;border:1px solid #76968c;border-radius:3px;
+  background:linear-gradient(175deg,var(--c1-bright),var(--c1-shade));
+  color:#102125;font:750 13px/1.25 system-ui,sans-serif;text-align:center;cursor:pointer;
+}
+#tacticalOpsRoot .c1v-secondary {background:#16262c;border-color:#526970;color:var(--c1-paper)}
+#tacticalOpsRoot .c1v-button:disabled {cursor:default;background:#263438;color:#b4c3c4;border-color:#516368}
+#tacticalOpsRoot .c1v-button:not(:disabled):focus-visible {outline:2px solid #ebcc93;outline-offset:2px}
+#tacticalOpsRoot .c1v-feedback,#tacticalOpsRoot .c1v-confirm {padding:7px 9px;margin:6px 0;border:1px solid #795e57;background:#302627;color:#f2b8a7}
+#tacticalOpsRoot .c1v-confirm p {color:#f2ddd6}
+#tacticalOpsRoot .c1v-status {color:var(--c1-tint);margin-bottom:6px}
+#tacticalOpsRoot .c1v-action-row {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#tacticalOpsRoot .c1v-route {border-top:1px solid #33474e;background:#0c151a;padding:8px 14px 9px}
+#tacticalOpsRoot .c1v-route-heading {display:flex;justify-content:space-between;gap:8px;color:var(--c1-muted)}
+#tacticalOpsRoot .c1v-route-heading strong {color:var(--c1-paper)}
+#tacticalOpsRoot .c1v-route ol {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;list-style:none;margin:6px 0 0;padding:0}
+#tacticalOpsRoot .c1v-route li {min-width:0;border-top:2px solid #44565b;padding-top:4px;color:var(--c1-muted);overflow-wrap:anywhere;line-height:1.2}
+#tacticalOpsRoot .c1v-route li>span,#tacticalOpsRoot .c1v-route li>strong {display:block}
+#tacticalOpsRoot .c1v-route li>span {font-size:9px;letter-spacing:0}
+#tacticalOpsRoot .c1v-route li>strong {margin-top:2px;font-size:11px}
+#tacticalOpsRoot .c1v-route li[data-status="done"] {border-color:#82a89e;color:#c5e1d6}
+#tacticalOpsRoot .c1v-route li[data-status="current"] {border-color:var(--c1-tint);color:var(--c1-tint)}
+#tacticalOpsRoot .c1v-tools {padding:0 14px 8px;background:#0c151a}
+#tacticalOpsRoot .c1v-tools .c1v-button {margin-top:0;font-size:12px}
+#tacticalOpsRoot .c1v-plans {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:7px}
+#tacticalOpsRoot .c1v-plan {min-width:0;display:flex;flex-direction:column;overflow:hidden;border:1px solid #405760;background:#14232a}
+#tacticalOpsRoot .c1v-plan[data-viewed="true"] {border-color:#a78e68}
+#tacticalOpsRoot .c1v-plan-art,#tacticalOpsRoot .c1v-report-art {height:clamp(53px,15vw,90px);position:relative;background:linear-gradient(145deg,#30494b,#14232a);overflow:hidden}
+#tacticalOpsRoot .c1v-plan-body {padding:7px;flex:1;display:flex;flex-direction:column;align-items:stretch}
+#tacticalOpsRoot .c1v-plan h3 {margin:0;color:var(--c1-paper);font-size:13px;line-height:1.2}
+#tacticalOpsRoot .c1v-plan p {flex:1}
+#tacticalOpsRoot .c1v-plan .c1v-button {font-size:12px}
+#tacticalOpsRoot .c1v-report {display:grid;grid-template-columns:49px minmax(0,1fr);align-items:center;gap:8px;margin-top:7px;border:1px solid #33474e;background:#0c151a;padding:4px 6px 4px 4px}
+#tacticalOpsRoot .c1v-report-art {height:34px}
+#tacticalOpsRoot .c1v-report-art .c1v-scene {opacity:.42}
+#tacticalOpsRoot .c1v-report strong,#tacticalOpsRoot .c1v-report small {display:block;font-size:11px;line-height:1.3}
+#tacticalOpsRoot .c1v-report small {color:var(--c1-muted)}
