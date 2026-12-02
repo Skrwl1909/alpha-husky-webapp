@@ -1,4 +1,4 @@
-import {COLD_ID,isColdRun,loadC1Preview,loadC1Combat,startC1Combat,sendC1Command,finishC1,c1Error,type C1Preview,type C1Receipt} from "../host/campaignC1";
+import {COLD_ID,COLD_APPROACH_DISPLAY,isColdRun,loadC1Preview,loadC1Combat,startC1Combat,sendC1Command,finishC1,c1Error,type C1Preview,type C1Receipt} from "../host/campaignC1";
 import { ATLAS_CATALOG } from "../data/atlas/rules";
 import {confirmedFieldReceipt,unresolvedOperation,authoritySupported,settlementGuidance,ONLINE_OBJECTIVE,campaignObjective} from '../host/operationAuthority';
 import {COUNTERSTRIKE_ID,COUNTERSTRIKE_PREFIX,COUNTERSTRIKE_MISSION,type CounterstrikeResult} from "../data/counterstrike";
@@ -829,7 +829,7 @@ export const useBattleStore = create<Store>((set, get) => {
         if(g!==runGen)return;
         set({c1Preview:result.preview,selectedMissionId:COLD_ID,selectedSquadIds:["alpha","ally-02","ally-03"],
           lastHowl:null,chapterMode:false,selectedTrialLevel:null,progressionError:null});
-        beginBattle(g,result.view.runId,[],undefined,false,false,null,getMissionDef(COLD_ID)!,undefined,null,null,
+        beginBattle(g,result.view.runId,[],undefined,false,false,null,COLD_APPROACH_DISPLAY,undefined,null,null,
           {rulesetVersion:TACTICAL_VNEXT_RULESET},undefined,result.view);
       }catch(e){
         if(g!==runGen)return;

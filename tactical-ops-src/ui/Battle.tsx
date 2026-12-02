@@ -1,3 +1,4 @@
+import {COLD_ID,COLD_APPROACH_DISPLAY} from "../host/campaignC1";
 import {CounterstrikeSignal} from "./Counterstrike";
 import { CommanderPortrait } from "./PlayerIdentity";
 import { deriveBattlePresentation, cellTouchStyle } from "./battlePresentation";
@@ -440,7 +441,7 @@ function ObjectiveChip() {
   const missionId = useBattleStore((s) => s.selectedMissionId);
   const trialLevel = useBattleStore((s) => s.selectedTrialLevel);
   const trials = useBattleStore((s) => s.progression?.signalTrials);
-  const mission = trialLevel!==null ? relayPressureMission(trialLevel,signalTrialRevision(trialLevel,trials)) : getMissionDef(missionId);
+  const mission = trialLevel!==null ? relayPressureMission(trialLevel,signalTrialRevision(trialLevel,trials)) : missionId===COLD_ID?COLD_APPROACH_DISPLAY:getMissionDef(missionId);
   const acceptedContext = useBattleStore((s) => s.currentFieldContext);
   const onboardingEnabled = useBattleStore((s) => s.onboardingEnabled);
   const onboardingStageId = useBattleStore((s) => s.onboardingStageId);
@@ -660,7 +661,7 @@ export function BattleScreen() {
   const toggleMute = useBattleStore((s) => s.toggleMute);
   const objective = useBattleStore((s) => s.battle.objective);
   const selectedMission = useBattleStore((s) => s.selectedMissionId);
-  const mission = getMissionDef(selectedMission);
+  const mission = selectedMission===COLD_ID?COLD_APPROACH_DISPLAY:getMissionDef(selectedMission);
   const onboardingEnabled = useBattleStore((s) => s.onboardingEnabled);
   const onboardingStageId = useBattleStore((s) => s.onboardingStageId);
   const reinforcement = useBattleStore((s) => s.battle.reinforcement);

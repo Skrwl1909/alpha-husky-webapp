@@ -1,7 +1,15 @@
+import type { MissionDef } from "../data/operations";
 import { request, FoundationProgressionError } from "./foundationProgression";
 import type { RecoverCommand, RecoverView } from "../combat/recoverAuthority";
 
 export const COLD_ID = "silent-route-cold-approach";
+// Display-only: accepted C1 commands are never routed through legacy mission starts.
+export const COLD_APPROACH_DISPLAY: MissionDef = {
+  missionId: "silent-route-cold-approach", operationId: "silent-route", name: "COLD APPROACH",
+  battlefield: "dead-relay", objectiveType:"ELIMINATE", squadCap:3, executable:false,
+  briefCopy:"Eliminate the patrol to secure the approach. Recover no rewards in the QA preview.",
+  resultsCopy:"Approach secured. Inspect the recovered record at the War Table."
+};
 export const RECORD_ID = "silent-route-unverified-record";
 const DEAD_AIR = "silent-route-dead-air";
 const BEATS = [COLD_ID, RECORD_ID, DEAD_AIR, "silent-route-signed-report"];

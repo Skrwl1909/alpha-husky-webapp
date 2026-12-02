@@ -9,6 +9,17 @@ const heads=['02908d0c2e9d65c16efc406cff3fae3f6316cade','de5a506d1142b2c61eb8fd8
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1024});
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
+/* CAMPAIGN_C1_QA_START */
+if (git('ls-tree','HEAD','tools/verify_campaign_c1_qa_provenance.mjs').trim()) {
+ const expected='924a7003604af699386962fe75415790e90bb1d7';
+ assert.equal(git('rev-parse','HEAD:tools/verify_campaign_c1_qa_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_campaign_c1_qa_provenance.mjs','tools/verify_campaign_c1_qa_provenance.mjs').trim(),expected);
+ const {verifyCampaignC1}=await import('./verify_campaign_c1_qa_provenance.mjs');
+ verifyCampaignC1(expected);process.exit(0);
+}
+/* CAMPAIGN_C1_QA_END */
+
+
 /* REWARD_EXPANSION_P3C2_START */
 if (git('ls-tree','HEAD','tools/verify_reward_expansion_p3c2_provenance.mjs').trim()) {
  const expected='3fa63c6c896ea326e21a25a6e25249672786754d';
