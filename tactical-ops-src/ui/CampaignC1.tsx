@@ -3,6 +3,7 @@ import {useBattleStore} from "../store/battleStore";
 import {loadC1Preview,openC1Preview,finishC1,compareC1Plan,c1Error,type Plan} from "../host/campaignC1";
 
 import {OP03Cinematic,OP03Dialogue} from "./OP03Cinematic";
+import {CinematicArchive} from "./CinematicArchive";
 import {OP03_LINES} from "../data/op03Narrative";
 
 export function C1ArrivalCinematic(){
@@ -15,7 +16,7 @@ export function C1ArrivalCinematic(){
       useBattleStore.setState({c1ArrivalRunId:null});
     }
   },[runId]);
-  return runId?<OP03Cinematic scene="arrival" onDismiss={()=>setRunId(null)}/>:null;
+  return runId?<OP03Cinematic scene="arrival" runId={runId} onDismiss={()=>setRunId(null)}/>:null;
 }
 
 const ART_ROOT="/images/tactical_ops/presentation/campaign/op03/";
@@ -188,7 +189,7 @@ export function C1CampaignCard(){
         <p className="c1v-meta">QA only · No XP, loot, currency or Atlas rewards.</p>
       </>:null}
     </div>
-    {p?<><Route count={p.completed} current={current}/><div className="c1v-tools">
+    {p?<><Route count={p.completed} current={current}/><CinematicArchive preview={p}/><div className="c1v-tools">
       <Action secondary disabled={disabled} onClick={()=>void refresh()}>Refresh campaign</Action>
     </div></>:null}
   </section>;

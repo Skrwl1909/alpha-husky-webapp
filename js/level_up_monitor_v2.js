@@ -132,6 +132,7 @@
   }
   function onActionSuccess(path) {
     const p = String(path || "").split("?")[0];
+    if (p === "/webapp/tactical-foundation/campaign/cinematics/media") return;
     if (!p.startsWith("/webapp/") || /\/(?:state|status|profile|inspect|preview|list)$/.test(p)
       || /^\/webapp\/(?:share|echo|support|wallet|mobile|dev|auth)\//.test(p)) return;
     if (state.refreshTimer) global.clearTimeout(state.refreshTimer);
