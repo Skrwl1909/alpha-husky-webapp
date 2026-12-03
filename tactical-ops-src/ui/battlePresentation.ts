@@ -9,7 +9,15 @@ import { missionLiveProgress, objectiveDirective } from "./missionPurpose";
 import type { MissionDef } from "../data/operations";
 import type { CombatMoment } from "./combatIdentity";
 import type { CombatFx } from "./combatFxAtlas";
+import type { C11Objective } from "../host/campaignC11";
 import type { CombatConsequence } from "./combatConsequences";
+
+const DEAD_AIR_GUIDANCE = {
+  inspect: {objective:"Inspect the terminal",detail:"Reach and inspect the terminal."},
+  pickup: {objective:"Recover the key",detail:"Move onto the key tile to recover it."},
+  extract: {objective:"Extract the bearer",detail:"Move the key bearer onto the extraction tile."},
+  extracted: {objective:"Bearer extracted",detail:"Waiting for settlement."},
+} as const;
 
 export type DecisionMode = "READ" | "TARGET" | "REACT" | "RESOLVE" | "WAIT";
 export interface BattlePresentationInput {
@@ -24,6 +32,7 @@ export interface BattlePresentationInput {
   banner: string | null;
   mission: MissionDef | null;
   onboardingStageId?: string | null;
+  deadAirPhase?: C11Objective["phase"];
 }
 
 /** Read-only capability, matching intentScheduler's existing control predicate.
@@ -65,8 +74,10 @@ export function deriveBattlePresentation(input: BattlePresentationInput) {
   const moves = interactive && !actor.hasMoved && !targeting ? reachableCells(actor, battle.units) : [];
   const canReposition = moves.some(c => !danger.has(cellKey(c.c, c.r)));
   const foundationGuidance = foundationBattleGuidance(battle, input.onboardingStageId);
-  const guidance = playerBattleGuidance(battle, input.mission);
-  const objective = missionLiveProgress(battle);
+  // RECOVER in Dead Air is an internal AI marker, not a player command.
+  const deadAir = input.deadAirPhase ? DEAD_AIR_GUIDANCE[input.deadAirPhase] : null;
+  const guidance = deadAir ? null : playerBattleGuidance(battle, input.mission);
+  const objective = deadAir?.objective ?? missionLiveProgress(battle);
   const directive = objectiveDirective(battle);
   const sources = threats.map((t, i) => ({ id: t.enemyId, label: `${i + 1}`, name: battle.units.find(u => u.id === t.enemyId)?.name || "Enemy", effect: t.predictedEffect }));
   const targetPrompt = targeting ? targetIds.length ? skill?.name : actor?.hasMoved ? "Cancel or use support" : "Cancel to move into range" : null;
@@ -95,7 +106,7 @@ export function deriveBattlePresentation(input: BattlePresentationInput) {
   } else {
     title = foundationGuidance?.title || (guidance?.title === "POSITION FIRST" && moves.length ? "MOVE INTO RANGE" : guidance?.title) || (actor?.hasMoved ? "CHOOSE ACTION" : "READ THE FIELD");
     const recovering = battle.objective?.type === "RECOVER" && !battle.objective.completed;
-    detail = foundationGuidance?.copy || (guidance && !recovering ? "" : guidance?.copy || directive.action);
+    detail = deadAir?.detail ?? (foundationGuidance?.copy || (guidance && !recovering ? "" : guidance?.copy || directive.action));
   }
   if (!threats.length && !targeting && battle.reinforcement?.telegraphed && !battle.reinforcement.spawned && mode === "READ") {
     title = "REINFORCEMENT INBOUND"; detail = "Marked entry · not spawned yet";

@@ -707,7 +707,7 @@ export function BattleScreen() {
     [units, activeId, mode, busy, actionSkillId],
   );
   const training = onboardingEnabled && !mission && !lastHowl;
-  const presentation = deriveBattlePresentation({ battle:deadAir?{...battle,objective:null}:battle, activeRulesetVersion, busy, threats: pendingThreats, combatMoment, combatFx, consequences, floats, banner, mission, onboardingStageId: training ? onboardingStageId : null });
+  const presentation = deriveBattlePresentation({ battle, deadAirPhase:deadAir?.phase, activeRulesetVersion, busy, threats: pendingThreats, combatMoment, combatFx, consequences, floats, banner, mission, onboardingStageId: training ? onboardingStageId : null });
   // One visual wind-up per confirmed caster, even when a support skill
   // produces several recipient FX. Never invent a cast from selected skills.
   const castFx = presentation.primaryFx.filter((effect, index, effects) =>
@@ -769,9 +769,7 @@ export function BattleScreen() {
           <div className="t-field-grade" />
           <div className="t-vignette" />
           <div className={`t-command-cue${combatMoment ? " t-master-moment-cue" : ""}`} role="status" aria-live="polite" aria-atomic="true">
-            <p><strong>{presentation.title}</strong><span>{deadAir&&!presentation.targeting&&!combatMoment&&presentation.mode!=="REACT"
-              ? {inspect:"Reach and inspect the terminal.",pickup:"Move onto the key tile to recover it.",extract:"Move the key bearer onto the extraction tile.",extracted:"Waiting for settlement."}[deadAir.phase]
-              : presentation.detail}</span></p>
+            <p><strong>{presentation.title}</strong><span>{presentation.detail}</span></p>
             {presentation.mode === "REACT" && presentation.threatenedAllyNames.length
               ? <small className="t-p2-threat-readout">AT RISK · {presentation.threatenedAllyNames.join(" / ")}</small> : null}
             {presentation.targeting && aimedEffect ? <small>{[aimedEffect.geometry, ...aimedEffect.effects].join(" · ")}</small> : null}

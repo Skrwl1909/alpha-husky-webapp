@@ -15,6 +15,23 @@ try {
  freeze(input);assert.equal(derive().mode,'READ');assert.deepEqual(derive(),derive(),'deterministic pure result');
  assert.equal(derive({threats:[plan],activeRulesetVersion:null}).mode,'READ','V1 fails closed even if stale threats exist');
  assert.equal(derive({threats:[plan]}).mode,'REACT');
+ const marked={...b,objective:{type:'RECOVER',terminal:{c:3,r:1},completed:false}};
+ const canonical=freeze({...input,battle:marked});
+ for(const [deadAirPhase,objective,detail] of [
+   ['inspect','Inspect the terminal','Reach and inspect the terminal.'],
+   ['pickup','Recover the key','Move onto the key tile to recover it.'],
+   ['extract','Extract the bearer','Move the key bearer onto the extraction tile.'],
+ ]){
+   const p=ui.deriveBattlePresentation({...canonical,deadAirPhase});
+   assert.equal(p.mode,'READ');
+   assert.equal(p.objective,objective);
+   assert.equal(p.detail,detail);
+   assert.equal(ui.deriveBattlePresentation({...canonical,deadAirPhase,threats:[plan]}).mode,'REACT',
+     'confirmed threat still has priority over Dead Air guidance');
+   assert.equal(ui.deriveBattlePresentation({...canonical,battle:{...marked,mode:'targeting',actionSkillId:'alpha-strike'},deadAirPhase}).mode,'TARGET');
+ }
+ assert.deepEqual(canonical.battle.objective,{type:'RECOVER',terminal:{c:3,r:1},completed:false},
+   'Dead Air never rewrites the worker snapshot');
  const targeting={...b,mode:'targeting',actionSkillId:'alpha-strike'};
  assert.equal(derive({battle:targeting}).mode,'TARGET');
  const combined=derive({battle:targeting,threats:[plan]});assert.equal(combined.mode,'REACT');assert(combined.targeting);assert.deepEqual(combined.targetIds,skills.availableSkills(targeting,alpha)[0].targets);
