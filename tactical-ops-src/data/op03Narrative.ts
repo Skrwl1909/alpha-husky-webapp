@@ -1,13 +1,14 @@
 /** Approved OP03 narrative pack: only C1.0 text and the two ready scenes. */
+// Enable additional languages by extending this selection and the player copy.
+export const CAMPAIGN_LANGUAGE = "en" as const;
 export type StoryLanguage = "en" | "pl";
-export type StoryLine = { speaker: "HOWLER" | "COMMS"; en: string; pl: string };
+export type StoryLine = { speaker: "HOWLER" | "COMMS"; en: string; pl?: string };
 export type StoryCue = StoryLine & { startMs: number; endMs: number };
-export type SceneId = "arrival" | "record";
-type Scene = { asset: string; durationMs: number; cues: readonly StoryCue[] };
+export type SceneId = "arrival" | "record" | "dead-air";
+type Scene = { durationMs: number; cues: readonly StoryCue[] };
 
-export const OP03_SCENES: Record<SceneId,Scene> = {
+export const OP03_SCENES: Record<Exclude<SceneId,"dead-air">,Scene> = {
   "arrival": {
-    "asset": "01_Cold_Approach.mp4",
     "durationMs": 8042,
     "cues": [
       {
@@ -27,7 +28,6 @@ export const OP03_SCENES: Record<SceneId,Scene> = {
     ]
   },
   "record": {
-    "asset": "02_Unverified_Record.mp4",
     "durationMs": 6042,
     "cues": [
       {

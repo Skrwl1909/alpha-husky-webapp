@@ -1,8 +1,11 @@
+import {loadC11State} from "../host/campaignC11";
+import {C11WarTable} from "./CampaignC11";
 import {useEffect,useLayoutEffect,useState,type ReactNode} from "react";
 import {useBattleStore} from "../store/battleStore";
 import {loadC1Preview,openC1Preview,finishC1,compareC1Plan,c1Error,type Plan} from "../host/campaignC1";
 
 import {OP03Cinematic,OP03Dialogue} from "./OP03Cinematic";
+import {CinematicArchive} from "./CinematicArchive";
 import {OP03_LINES} from "../data/op03Narrative";
 
 export function C1ArrivalCinematic(){
@@ -15,7 +18,7 @@ export function C1ArrivalCinematic(){
       useBattleStore.setState({c1ArrivalRunId:null});
     }
   },[runId]);
-  return runId?<OP03Cinematic scene="arrival" onDismiss={()=>setRunId(null)}/>:null;
+  return runId?<OP03Cinematic scene="arrival" runId={runId} onDismiss={()=>setRunId(null)}/>:null;
 }
 
 const ART_ROOT="/images/tactical_ops/presentation/campaign/op03/";
@@ -78,6 +81,7 @@ function Action({children,disabled,onClick,secondary=false,pressed}:{
 export function C1CampaignCard(){
   const offer=useBattleStore(s=>s.progression?.campaignC1Preview);
   const p=useBattleStore(s=>s.c1Preview);
+  const deadAir=useBattleStore(s=>s.c11State);
   const error=useBattleStore(s=>s.c1Error);
   const busy=useBattleStore(s=>s.busy);
   const enter=useBattleStore(s=>s.enterC1);
@@ -89,7 +93,11 @@ export function C1CampaignCard(){
   const refresh=async()=>{
     setPending(true);
     setPlan(null);setConfirm(false);
-    try{update({c1Preview:await loadC1Preview(),c1Error:null});}
+    try{
+      const preview=await loadC1Preview();
+      update({c1Preview:preview,c1Error:null});
+      if(preview.completed===2)try{update({c11State:await loadC11State()});}catch{update({c11State:null});}
+    }
     catch(e){update({c1Error:c1Error(e),c1Preview:null});}
     finally{setPending(false);}
   };
@@ -102,6 +110,14 @@ export function C1CampaignCard(){
       .finally(()=>{if(mounted)setPending(false);});
     return()=>{mounted=false;};
   },[offer?.version,offer?.activeRunId]);
+  useEffect(()=>{
+    if(!offer||p?.completed!==2)return;
+    let current=true;
+    void loadC11State().then(state=>{if(current)update({c11State:state});})
+      .catch(()=>{if(current)update({c11State:null});});
+    return()=>{current=false;};
+  },[offer?.version,offer?.activeRunId,p?.completed,p?.revision]);
+  const c11=Boolean(deadAir&&(deadAir.availableToStart||deadAir.activeAttempt||deadAir.canonicalReport));
   const recordReady=Boolean(offer&&p?.eligible&&p.opened&&p.completed===1&&p.recordAvailable);
   useEffect(()=>{if(!recordReady)setRecordScene(false);},[recordReady]);
   if(!offer)return null;
@@ -120,12 +136,13 @@ export function C1CampaignCard(){
   };
   // Present the exact existing actions. The store/host still own access, writes and receipts.
   const ready=Boolean(p?.opened&&p.eligible);
-  const current=ready&&p?p.completed:-1;
+  const count=deadAir?.canonicalReport&&p?.completed===2?4:p?.completed??0;
+  const current=ready&&p&&count<4?p.completed:-1;
   const record=p?.completed===1;
   const compare=p?.completed===2;
   const cold=current===0||Boolean(p?.resumeRunId);
   const scene=record?"record":cold?"cold":"operation";
-  const title=compare?"Dead Air":record?"Unverified Record":cold?"Cold Approach":"The Silent Route";
+  const title=compare&&deadAir?.canonicalReport?"Signed Report":compare?"Dead Air":record?"Unverified Record":cold?"Cold Approach":"The Silent Route";
   const choosePlan=async(id:Plan)=>{
     if(!p||disabled)return;
     setPending(true);setPlan(null);
@@ -137,7 +154,7 @@ export function C1CampaignCard(){
   return <section className="t-panel t-wt-section c1v" data-campaign-c1="preview"
     data-tone={record?"record":"field"} aria-label="The Silent Route QA">
     <Header title={title} scene={scene} chapter={current>=0?String(current+1).padStart(2,"0"):undefined}
-      badge={p?.completed===2?"QA slice complete":"QA Preview"}/>
+      badge={deadAir?.canonicalReport?"Operation complete":c11?"Operation 03":p?.completed===2?"QA slice complete":"QA Preview"}/>
     <div className="c1v-body">
       {error?<p className="c1v-feedback" role="alert">{error}</p>:null}
       {pending?<p className="c1v-status" role="status">Syncing campaign…</p>:null}
@@ -157,7 +174,7 @@ export function C1CampaignCard(){
           <p>Its authenticity, timing and meaning remain unverified. Acknowledging the record does not verify the signal or route.</p>
         </Brief>:null}
         {recordReady?<OP03Dialogue lines={OP03_LINES.record}/>:null}
-        {compare?<><Brief label="Planning only" title="Two approaches. No deployment.">
+        {compare&&!deadAir?.canonicalReport&&!deadAir?.activeAttempt?<><Brief label={c11?"Deployment planning":"Planning only"} title={c11?"Choose an approach":"Two approaches. No deployment."}>
           <p>Acknowledged · server-confirmed. Compare the trade-offs without accepting a plan.</p></Brief>
           <div className="c1v-plans">{plans.map(item=><div className="c1v-plan" key={item.id} data-viewed={plan===item.id}>
             <div className="c1v-plan-art"><Scene name={item.art} lazy/></div>
@@ -166,12 +183,13 @@ export function C1CampaignCard(){
                 onClick={()=>void choosePlan(item.id)}>Compare {item.label}</Action></div>
           </div>)}</div>
           {plan?<p className="c1v-status" role="status">{plan==="direct-approach"?"DIRECT":"STAGED"} · Comparison verified by server. Not accepted.</p>:null}
-          <p className="c1v-lock-note">Dead Air deployment locked in C1.0.</p>
+          {!c11?<><p className="c1v-lock-note">Dead Air deployment locked in C1.0.</p>
           <aside className="c1v-report" aria-label="Signed Report locked">
             <div className="c1v-report-art"><Scene name="report" lazy/></div>
             <span><strong>Signed Report</strong><small>Locked · Requires a verified Dead Air encounter.</small></span>
-          </aside>
+          </aside></>:null}
         </>:null}
+        {compare&&c11&&deadAir?<C11WarTable state={deadAir} selected={plan} disabled={disabled}/>:null}
         {!p.opened&&p.eligible?<Action disabled={disabled||!p.enabled} onClick={()=>void mutate("open")}>Open campaign preview</Action>:null}
         {p.resumeRunId?<><Action disabled={disabled} onClick={()=>void enter(p)}>Resume Cold Approach</Action>
           {confirm?<div className="c1v-confirm"><p>Abandon this attempt? Its combat progress will be lost; campaign progress is unchanged.</p>
@@ -188,7 +206,7 @@ export function C1CampaignCard(){
         <p className="c1v-meta">QA only · No XP, loot, currency or Atlas rewards.</p>
       </>:null}
     </div>
-    {p?<><Route count={p.completed} current={current}/><div className="c1v-tools">
+    {p?<><Route count={count} current={current}/><CinematicArchive preview={p} deadAir={deadAir}/><div className="c1v-tools">
       <Action secondary disabled={disabled} onClick={()=>void refresh()}>Refresh campaign</Action>
     </div></>:null}
   </section>;

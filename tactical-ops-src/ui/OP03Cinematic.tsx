@@ -1,41 +1,51 @@
+import {CampaignFilmAccessDenied,loadCampaignFilm} from "../host/cinematicMedia";
 import {useEffect,useId,useLayoutEffect,useRef,useState} from "react";
-import {OP03_SCENES,type SceneId,type StoryCue,type StoryLanguage,type StoryLine} from "../data/op03Narrative";
+import {CAMPAIGN_LANGUAGE,OP03_SCENES,type SceneId,type StoryCue,type StoryLine} from "../data/op03Narrative";
 
 const ROOT="/images/tactical_ops/presentation/campaign/op03/";
 const UI={
   arrival:{number:"01",title:"Cold Approach",poster:"op03-c01-cold-approach.webp"},
+  "dead-air":{number:"03",title:"Dead Air",poster:null},
   record:{number:"02",title:"Unverified Record",poster:"op03-c02-unverified-record.webp"},
 } as const;
+// Protected JSON transfers need the full MP4 before the browser may decode it.
+const TRANSFER_TIMEOUT_MS=30_000;
+const POSTER_TIMEOUT_MS=12_000;
+const DECODE_TIMEOUT_MS=6_000;
 const motionQuery="(prefers-reduced-motion: reduce)";
 const preferStatic=()=>window.matchMedia?.(motionQuery).matches??false;
-const defaultLanguage=():StoryLanguage=>/^pl(?:-|$)/i.test(document.documentElement.lang||navigator.language)?"pl":"en";
+
 const speaker=(line:StoryLine)=>line.speaker==="COMMS"?"Pack Comms":"Howler";
 
 export function OP03Dialogue({lines}:{lines:readonly StoryLine[]}){
-  const language=defaultLanguage();
+  const language=CAMPAIGN_LANGUAGE;
   return <details className="c1v-radio">
     <summary>Read field dialogue</summary>
     <div lang={language}>{lines.map((line,i)=><p key={i}><strong>{speaker(line)}</strong>{line[language]}</p>)}</div>
   </details>;
 }
 
-export function OP03Cinematic({scene,onDismiss}:{scene:SceneId;onDismiss:()=>void}){
+export function OP03Cinematic({scene,runId,onDismiss}:{scene:SceneId;runId?:string;onDismiss:()=>void}){
   const titleId=useId();
   const dialog=useRef<HTMLDialogElement>(null);
   const video=useRef<HTMLVideoElement>(null);
   const dismissRef=useRef(onDismiss);
   const activation=useRef(0);
   const dismissed=useRef(false);
+  const posterUrl=useRef<string|null>(null);
   const [reading,setReading]=useState(preferStatic);
   const [stage,setStage]=useState<"loading"|"playing"|"paused"|"reading">(reading?"reading":"loading");
   const [fallback,setFallback]=useState("");
-  const [language,setLanguage]=useState<StoryLanguage>(defaultLanguage);
+  const language=CAMPAIGN_LANGUAGE;
+  const [source,setSource]=useState<string|null>(null);
   const [captions,setCaptions]=useState(true);
   const [muted,setMuted]=useState(true);
   const [caption,setCaption]=useState<StoryCue|null>(null);
   const [ready,setReady]=useState(false);
   const {poster,title,number}=UI[scene];
-  const data=OP03_SCENES[scene];
+  const [mediaCues,setMediaCues]=useState<StoryCue[]>([]);
+  const [mediaPoster,setMediaPoster]=useState<string|null>(null);
+  const cues=scene==="dead-air"?mediaCues:OP03_SCENES[scene].cues;
   dismissRef.current=onDismiss;
 
   const dismiss=()=>{
@@ -72,9 +82,39 @@ export function OP03Cinematic({scene,onDismiss}:{scene:SceneId;onDismiss:()=>voi
     return()=>mq?.removeEventListener?.("change",changed);
   },[]);
 
+  useEffect(()=>()=>{if(posterUrl.current)URL.revokeObjectURL(posterUrl.current);},[]);
+  useEffect(()=>{
+    if(reading&&(scene!=="dead-air"||posterUrl.current))return;
+    let disposed=false;
+    let filmUrl:string|null=null;
+    const timer=window.setTimeout(()=>{
+      disposed=true;
+      if(reading)setFallback("Scene details could not load. Return to the War Table and try again.");
+      else readInstead("Video download timed out. Try the static scene instead.");
+    },reading?POSTER_TIMEOUT_MS:TRANSFER_TIMEOUT_MS);
+    void loadCampaignFilm(scene,runId,reading).then(media=>{
+      if(disposed||dismissed.current)return;
+      if(media.poster){
+        posterUrl.current=URL.createObjectURL(media.poster);
+        setMediaPoster(posterUrl.current);
+      }
+      if(media.cues)setMediaCues(media.cues);
+      if(media.film){
+        filmUrl=URL.createObjectURL(media.film);
+        setSource(filmUrl);
+      }
+    }).catch(error=>{
+      if(disposed||dismissed.current)return;
+      if(error instanceof CampaignFilmAccessDenied){dismiss();return;}
+      if(reading){setFallback("Scene unavailable. Return to the War Table and try again.");return;}
+      readInstead("Video unavailable. Try the static scene instead.");
+    }).finally(()=>window.clearTimeout(timer));
+    return()=>{disposed=true;window.clearTimeout(timer);if(filmUrl)URL.revokeObjectURL(filmUrl);};
+  },[reading,scene,runId]);
+
   const updateCaption=(time:number)=>{
     const ms=time*1000;
-    setCaption(data.cues.find(c=>ms>=c.startMs&&ms<c.endMs)??null);
+    setCaption(cues.find(c=>ms>=c.startMs&&ms<c.endMs)??null);
   };
   function play(v:HTMLVideoElement){
     const token=++activation.current;
@@ -105,12 +145,12 @@ export function OP03Cinematic({scene,onDismiss}:{scene:SceneId;onDismiss:()=>voi
       if(frame!==undefined)v.cancelVideoFrameCallback?.(frame);
       document.removeEventListener("visibilitychange",onHide);
     };
-  },[reading]);
+  },[reading,source,cues]);
   useEffect(()=>{
-    if(stage!=="loading"||reading)return;
-    const timer=window.setTimeout(()=>readInstead("Video did not load. The scene is available below."),6000);
+    if(stage!=="loading"||reading||!source)return;
+    const timer=window.setTimeout(()=>readInstead("Video could not start. Try the static scene instead."),DECODE_TIMEOUT_MS);
     return()=>window.clearTimeout(timer);
-  },[stage,reading]);
+  },[stage,reading,source]);
 
   return <dialog ref={dialog} className="c1v-film" data-op03-cinematic={scene} aria-labelledby={titleId}
     onCancel={e=>{e.preventDefault();dismiss();}}>
@@ -120,8 +160,8 @@ export function OP03Cinematic({scene,onDismiss}:{scene:SceneId;onDismiss:()=>voi
         <button type="button" className="c1v-film-btn" data-op03-skip onClick={dismiss}>{reading?"Continue":"Skip scene"}</button>
       </header>
       <div className="c1v-film-stage" data-reading={reading} data-ready={ready}>
-        <img src={ROOT+poster} alt="" aria-hidden="true"/>
-        {!reading?<video ref={video} src={ROOT+"cinematics/"+data.asset} playsInline muted={muted}
+        {mediaPoster||poster?<img src={mediaPoster??ROOT+poster} alt="" aria-hidden="true"/>:null}
+        {!reading&&source?<video ref={video} src={source} playsInline muted={muted}
           preload="auto" aria-label={title+" cinematic"}
           onPlaying={()=>{setReady(true);setStage("playing");}}
           onWaiting={()=>setStage("loading")}
@@ -134,26 +174,22 @@ export function OP03Cinematic({scene,onDismiss}:{scene:SceneId;onDismiss:()=>voi
           <strong>{speaker(caption)}</strong>{caption[language]}</p>:null}
       </div>
       <footer className="c1v-film-foot">
-        {!reading&&stage==="loading"?<p className="c1v-film-status" role="status">Loading scene…</p>:null}
+        {!reading&&stage==="loading"?<p className="c1v-film-status" role="status">{source?"Starting video…":"Downloading scene…"}</p>:null}
         {reading?<div className="c1v-film-read" lang={language}>
           {fallback?<p className="c1v-film-status" role="status" lang="en">{fallback}</p>:null}
-          {data.cues.map(c=><p key={c.startMs}><strong>{speaker(c)}</strong>{c[language]}</p>)}
+          {!fallback&&scene==="dead-air"&&!mediaPoster?<p className="c1v-film-status" role="status">Loading scene details…</p>:null}
+          {cues.map(c=><p key={c.startMs}><strong>{speaker(c)}</strong>{c[language]}</p>)}
         </div>:null}
         <div className="c1v-film-controls">
-          {!reading?<><button type="button" className="c1v-film-btn" onClick={()=>{
+          {!reading&&source?<><button type="button" className="c1v-film-btn" onClick={()=>{
             const v=video.current;if(!v)return;
             if(stage==="loading"||!v.paused){activation.current++;v.pause();setStage("paused");}
             else play(v);
           }}>{stage==="paused"?"Play":"Pause"}</button>
           <button type="button" className="c1v-film-btn" aria-pressed={!muted}
             onClick={()=>{const v=video.current;if(v)v.muted=!muted;setMuted(!muted);}}>Sound</button></>:null}
-          <label className="c1v-film-language">{reading?"Text":"Captions"}<select aria-label={reading?"Story language":"Captions"} value={!reading&&!captions?"off":language}
-            onChange={e=>{const choice=e.currentTarget.value;
-              if(choice==="off")setCaptions(false);
-              else{setLanguage(choice==="pl"?"pl":"en");setCaptions(true);}
-            }}>
-            <option value="en">EN</option><option value="pl">PL</option>{!reading?<option value="off">Off</option>:null}
-          </select></label>
+          {!reading?<button type="button" className="c1v-film-btn" aria-pressed={captions}
+            onClick={()=>setCaptions(v=>!v)}>Captions</button>:null}
           {!reading?<button type="button" className="c1v-film-btn" onClick={()=>readInstead("")}>Read instead</button>:null}
         </div>
       </footer>

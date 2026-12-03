@@ -1,3 +1,6 @@
+import {DEAD_AIR_DISPLAY,DEAD_AIR_ID} from "../host/campaignC11";
+import {C11_LINES} from "../data/op03C11Narrative";
+import {CampaignComms} from "./CampaignC11";
 import {COLD_ID,COLD_APPROACH_DISPLAY} from "../host/campaignC1";
 import {CounterstrikeSignal} from "./Counterstrike";
 import { CommanderPortrait } from "./PlayerIdentity";
@@ -456,6 +459,15 @@ function ObjectiveChip() {
   const acceptedWindow = mission ? fieldWindow(mission, acceptedContext) : null;
   const packBoughtTime = Boolean(acceptedWindow?.delayed && activeHound &&
     !activeHound.spawned && acceptedWindow.actualRound === activeHound.triggerRound);
+  const deadAir=useBattleStore(s=>s.c11Objective);
+  const deadRun=useBattleStore(s=>s.selectedMissionId===DEAD_AIR_ID);
+  if(deadRun&&deadAir){
+    const goal={inspect:"Inspect the terminal",pickup:"Recover the key",extract:"Extract the bearer",extracted:"Bearer extracted"}[deadAir.phase];
+    const bearer=deadAir.carrierId?battle.units.find(u=>u.id===deadAir.carrierId):null;
+    return <div className="t-obj-chip t-hud-card c11-obj" aria-label={"Mission objective: "+goal}>
+      <strong>{goal}</strong>{bearer?<span className="t-objective-summary c11-bearer">Key bearer: {bearer.name}</span>:null}
+    </div>;
+  }
   if (!rulesText && !mission?.challenge && !objective && !training) return null;
   const jammed = objective?.type === "RECOVER" && !recoverSignalOpen(battle);
   const title =
@@ -532,7 +544,14 @@ function SkillHud({ actionStates, usedSkillId }: { actionStates: ReturnType<type
   const actor = battle.units.find((u) => u.id === battle.activeId);
   const allyTurn = !!(actor && actor.team === "ally" && !actor.hasActed && !actor.defeated && !busy && battle.outcome === "ongoing");
   const skills = actor ? availableSkills(battle, actor) : [];
-  const recoveryMission = battle.objective?.type === "RECOVER" && !battle.objective.completed;
+  const deadAir=useBattleStore(s=>s.selectedMissionId===DEAD_AIR_ID?s.c11Objective:null);
+  const interact=useBattleStore(s=>s.interactC11);
+  const op=deadAir?.phase;
+  const marker=op==="inspect"?deadAir?.terminal:op==="pickup"?deadAir?.key:op==="extract"?deadAir?.extraction:null;
+  const range=marker&&actor?Math.abs(actor.c-marker.c)+Math.abs(actor.r-marker.r):Infinity;
+  const deadReady=allyTurn&&actor&&!actor.id.startsWith("pet:")&&
+    (op==="inspect"?range<=1:range===0&&(op!=="extract"||actor.id===deadAir?.carrierId));
+  const recoveryMission = !deadAir && battle.objective?.type === "RECOVER" && !battle.objective.completed;
   const recoverReady = canRecover(battle);
   if (actor?.team === "enemy") {
     return (
@@ -585,6 +604,13 @@ function SkillHud({ actionStates, usedSkillId }: { actionStates: ReturnType<type
           </button>
         );
       })}
+      {op&&op!=="extracted"?<button type="button" className={`t-act t-act-obj ${deadReady?"on":"cooling"}`}
+        aria-label={op==="inspect"?"Inspect terminal":op==="pickup"?"Pick up key":"Extract bearer"}
+        disabled={!deadReady} onClick={()=>{unlockAudio();interact(op);}}>
+        <span className="slot">OBJ</span><ActionArt src={tacticalActionImageForCommand("recover")} archetype={RECOVER_PRESENTATION.archetype}/>
+        <span className="name">{op==="inspect"?"INSPECT":op==="pickup"?"TAKE KEY":"EXTRACT"}</span>
+        <span className="meta">{deadReady?"READY":op==="extract"?"BEARER ONLY":"REACH TARGET"}</span>
+      </button>:null}
       {recoveryMission ? (
         <button
           type="button"
@@ -660,8 +686,12 @@ export function BattleScreen() {
   const cancel = useBattleStore((s) => s.cancel);
   const toggleMute = useBattleStore((s) => s.toggleMute);
   const objective = useBattleStore((s) => s.battle.objective);
+  const deadAir=useBattleStore(s=>s.selectedMissionId===DEAD_AIR_ID?s.c11Objective:null);
+  const deadAttempt=useBattleStore(s=>s.c11State?.activeAttempt);
+  const deadMarker=deadAir?.phase==="inspect"?deadAir.terminal:deadAir?.phase==="pickup"?deadAir.key:deadAir?.phase==="extract"?deadAir.extraction:null;
+
   const selectedMission = useBattleStore((s) => s.selectedMissionId);
-  const mission = selectedMission===COLD_ID?COLD_APPROACH_DISPLAY:getMissionDef(selectedMission);
+  const mission = selectedMission===DEAD_AIR_ID?DEAD_AIR_DISPLAY:selectedMission===COLD_ID?COLD_APPROACH_DISPLAY:getMissionDef(selectedMission);
   const onboardingEnabled = useBattleStore((s) => s.onboardingEnabled);
   const onboardingStageId = useBattleStore((s) => s.onboardingStageId);
   const reinforcement = useBattleStore((s) => s.battle.reinforcement);
@@ -677,7 +707,7 @@ export function BattleScreen() {
     [units, activeId, mode, busy, actionSkillId],
   );
   const training = onboardingEnabled && !mission && !lastHowl;
-  const presentation = deriveBattlePresentation({ battle, activeRulesetVersion, busy, threats: pendingThreats, combatMoment, combatFx, consequences, floats, banner, mission, onboardingStageId: training ? onboardingStageId : null });
+  const presentation = deriveBattlePresentation({ battle, deadAirPhase:deadAir?.phase, activeRulesetVersion, busy, threats: pendingThreats, combatMoment, combatFx, consequences, floats, banner, mission, onboardingStageId: training ? onboardingStageId : null });
   // One visual wind-up per confirmed caster, even when a support skill
   // produces several recipient FX. Never invent a cast from selected skills.
   const castFx = presentation.primaryFx.filter((effect, index, effects) =>
@@ -803,7 +833,12 @@ export function BattleScreen() {
             return <div className="t-hold-cell is-lockdown-anchor is-hold-center" style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
               aria-label={`Flank relay, required from round ${activeRound}`}>FLANK</div>;
           })() : null}
-          {objective?.type === "RECOVER" ? (() => {
+          {deadMarker?(()=>{
+            const pos=fieldPercent(deadMarker.c,deadMarker.r);
+            const label=deadAir?.phase==="inspect"?"TERMINAL":deadAir?.phase==="pickup"?"KEY":"EXTRACTION";
+            return <div className="t-terminal" style={{left:`${pos.x}%`,top:`${pos.y}%`}} aria-label={label}><img className="t-objective-marker-art" src={PRESENTATION.signalRecovery} alt=""/><span>{label}</span></div>;
+          })():null}
+          {!deadAir&&objective?.type === "RECOVER" ? (() => {
             const pos = fieldPercent(objective.terminal.c, objective.terminal.r);
             return <div className={`t-terminal ${objective.completed ? "complete" : ""}`} style={{ left: `${pos.x}%`, top: `${pos.y}%` }} aria-label="Relay terminal"><img className="t-objective-marker-art" src={PRESENTATION.signalRecovery} alt="" /><span>RELAY</span><small>{objective.completed ? "RECOVERED" : "RECOVER"}</small></div>;
           })() : null}
@@ -983,6 +1018,12 @@ export function BattleScreen() {
           ) : null}
         </div>
       </div>
+      {deadAir&&deadAttempt?.mode==="CANONICAL"&&deadAir.phase!=="extracted"?<details open className="c11-battle-comms" key={deadAir.phase}>
+        <summary>{deadAir.phase==="inspect"?"Approach transmission":deadAir.phase==="pickup"?"Terminal transmission":"Extraction transmission"}</summary>
+        <CampaignComms lines={deadAir.phase==="inspect"?C11_LINES[deadAttempt.planId==="direct-approach"?"DA-01D":"DA-01S"]:
+          deadAir.phase==="pickup"?[...C11_LINES["DA-03"],...C11_LINES["DA-04"]]:
+          [...C11_LINES["DA-05"],...C11_LINES[deadAttempt.planId==="direct-approach"?"DA-05D":"DA-05S"]]}/>
+      </details>:null}
       <div className="t-action-feedback" role="status" aria-live="polite" aria-atomic="true">
         {busy ? "Resolving action…" : presentation.targeting ? null
           : ticker && /not accepted|not confirmed|unavailable|cancelled|not legal|cannot act|not available|cooling down|Choose a highlighted|rejected/i.test(ticker) ? ticker : null}

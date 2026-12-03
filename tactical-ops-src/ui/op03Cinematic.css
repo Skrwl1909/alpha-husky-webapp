@@ -51,3 +51,27 @@
 }
 #tacticalOpsRoot .c1v-radio summary{min-block-size:44px;align-content:center;cursor:pointer}
 #tacticalOpsRoot .c1v-radio p{margin:0 0 8px}
+
+.c1v-archive{display:grid;gap:.55rem;padding:.8rem;margin:0 .75rem .6rem;border:1px solid #50727b66;border-radius:.6rem;background:#0e171de6}
+.c1v-archive header{display:grid;gap:.15rem}
+.c1v-archive h3,.c1v-archive p,.c1v-archive ul{margin:0}
+.c1v-archive header span,.c1v-archive li span{font-size:.71rem;letter-spacing:.075em;color:#a9bac5}
+.c1v-archive p{font-size:.82rem;color:#c6d5dc}
+.c1v-archive ul{display:grid;gap:.25rem;padding:0;list-style:none}
+.c1v-archive li{display:flex;align-items:center;justify-content:space-between;gap:.6rem;min-width:0;padding:.25rem 0;border-top:1px solid #50727b55}
+.c1v-archive li div{display:grid;gap:.12rem;min-width:0;overflow-wrap:anywhere}
+.c1v-archive button{min-width:5rem;min-height:44px;flex:none}
+
+.c11-table,.c11-report,.c11-comms{display:grid;gap:.55rem;min-width:0}
+.c11-comms,.c11-report{padding:.65rem;border:1px solid #55727c77;border-radius:.55rem;background:#101b22}
+.c11-comms p,.c11-report p,.c11-report h2,.c11-report h3{margin:0}
+.c11-comms p strong{display:block;font-size:.77rem;color:#8bced8}
+.c11-comms div,.c11-report-status{display:flex;flex-wrap:wrap;gap:.45rem}
+.c11-report-status strong{padding:.3rem .45rem;border-radius:.3rem;color:#b6edf0;background:#16474a;font-size:.76rem}
+.c11-report-status strong+strong{color:#fbdaa0;background:#66471b}
+.c11-report dl{display:grid;gap:.4rem;margin:0}
+.c11-report dt{color:#a5c0cb;font-size:.74rem;text-transform:uppercase}
+.c11-report dd{margin:0;overflow-wrap:anywhere}
+.c11-report summary{min-height:44px;align-content:center;cursor:pointer}
+.c11-battle-comms{max-height:min(184px,30dvh);overflow:auto;margin:.25rem .5rem}
+.c11-obj .c11-bearer{display:block;color:#b5e2e9;font-size:.74rem}
