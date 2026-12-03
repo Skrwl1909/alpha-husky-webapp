@@ -18,11 +18,11 @@ const approved={
   ],
   "js/tactical_ops.js": [
     "M",
-    "29a92c4a76f3ca90b1aa36088ed795dd5f3f9696"
+    "d8eaf27c002786ee73726d135d49383d1a83c4f9"
   ],
   "tactical-ops-src/store/battleStore.ts": [
     "M",
-    "6d3461540cec2a5caa33a837292e306744017957"
+    "ec7a81069b423338cd2eef993415fb3b7975fbc6"
   ],
   "tactical-ops-src/tactical.css": [
     "M",

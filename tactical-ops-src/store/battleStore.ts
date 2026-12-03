@@ -473,7 +473,7 @@ export const useBattleStore = create<Store>((set, get) => {
       screen: view.status === "ACTIVE" ? "battle" : "results",
       battle, queue: refreshQueue(battle), threats: view.threats,
       activeRulesetVersion: TACTICAL_VNEXT_RULESET, busy: false, progressionError: null,
-      ticker: null, banner: null, attackingId: null, combatMoment: null, combatFx: [], pendingContactFxId: null, enemyScene: null, displayHp: {},
+      ticker: null, banner: null, attackingId: null, combatMoment: null, combatFx: [], enemyScene: null, pendingContactFxId: null, displayHp: {},
       ...(progression?.lastHowl ? { progression: { ...progression,
         lastHowl: { runId: view.runId, status: view.status, best: view.best, ...(view.acceptedPower ? {acceptedPower: view.acceptedPower} : {}) } } } : {}),
     });
