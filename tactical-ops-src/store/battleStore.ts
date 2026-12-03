@@ -390,7 +390,8 @@ export const useBattleStore = create<Store>((set, get) => {
       }
       if (ev.type === "move") sfx("move");
     }
-    if(g===runGen){releaseContactFx();set({displayHp:{}});}
+    if(g===runGen)releaseContactFx();
+    if(g===runGen)set({displayHp:{}});
   };
 
   const finishIfNeeded = async (g: number) => {

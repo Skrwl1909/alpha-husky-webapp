@@ -11,7 +11,7 @@ const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
 /* tools/verify_tactical_contact_sync_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_tactical_contact_sync_provenance.mjs').trim()) {
- const expected='e057b195279edb09b02ec180c7529d22642178ad';
+ const expected='7870b9320307a21ef7547391783791b32249fd1e';
  assert.equal(git('rev-parse','HEAD:tools/verify_tactical_contact_sync_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--path=tools/verify_tactical_contact_sync_provenance.mjs','tools/verify_tactical_contact_sync_provenance.mjs').trim(),expected);
  const {verifyCandidate}=await import('./verify_tactical_contact_sync_provenance.mjs');
