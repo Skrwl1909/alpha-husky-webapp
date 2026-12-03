@@ -20,7 +20,7 @@ import { availableSkills } from "../combat/skills";
 import { getSkill } from "../data/skills";
 import { getActionPresentation, RECOVER_PRESENTATION, type ActionArchetype } from "./actionPresentation";
 import { affinityFor, combatIdentityLabel, combatTier, skillRankLabel } from "./combatIdentity";
-import { FX_ROOT, combatFxVisualClasses, combatFxTravelKind } from "./combatFxAtlas";
+import { FX_ROOT, combatFxVisualClasses, combatFxTravelKind, combatFxContactMs } from "./combatFxAtlas";
 import { tacticalEmblemFor } from "./tacticalEmblems";
 import { tacticalActionImageForSkill, tacticalActionImageForCommand } from "./tacticalActionIcons";
 import { canRecover } from "../combat/battle";
@@ -664,6 +664,7 @@ export function BattleScreen() {
   const lastActionSkillId = useBattleStore((s) => s.lastActionSkillId);
   const combatMoment = useBattleStore((s) => s.combatMoment);
   const combatFx = useBattleStore((s) => s.combatFx);
+  const pendingContactFxId = useBattleStore((s) => s.pendingContactFxId);
   const enemyScene = useBattleStore((s) => s.enemyScene);
   const displayHp = useBattleStore((s) => s.displayHp);
   useEffect(() => { preloadAttackSheets(); }, []);
@@ -958,15 +959,19 @@ export function BattleScreen() {
             </div>;
           })}
           {presentation.primaryFx.map(effect=>{
+            const traveling = combatFxTravelKind(effect.name) !== "none";
+            if (traveling && pendingContactFxId === combatFx[0]?.id) return null;
+            // Travel keeps its original budget; the target atlas uses the time left after contact.
+            const impactDuration = traveling ? effect.durationMs - combatFxContactMs(combatFx) : effect.durationMs;
             const unit=units.find(u=>u.id===effect.targetId);
             const anchor=effect.terminal||unit;
             if(!anchor)return null;
             const pos=fieldPercent(anchor.c,anchor.r);
             return <div key={effect.id} className={`t-sprite-fx ${["alpha_howl","shadow_pack_heal_def","shadow_pack_def_only","shadow_pack_guard"].includes(effect.name) ? "fx-area fx-support" : ""} ${combatFxVisualClasses(effect.name)}`} style={{left:pos.x+"%",top:pos.y+"%"}} aria-hidden="true">
-              <div className="t-sprite-fx-clip" style={{animationDuration:effect.durationMs+"ms"}}>
+              <div className="t-sprite-fx-clip" style={{animationDuration:impactDuration+"ms"}}>
                 <div className="t-sprite-fx-sheet" style={{
                   backgroundImage:`url("${FX_ROOT}${effect.name}.webp")`,
-                  animationDuration:effect.durationMs+"ms"
+                  animationDuration:impactDuration+"ms"
                 }}/>
               </div>
             </div>;
@@ -1001,6 +1006,7 @@ export function BattleScreen() {
             return (
               <div key={f.id} className={`t-float ${f.kind}`} style={{ left: `${pos.x}%`, top: `${pos.y - 6}%` }}>
                 {f.text}
+                {f.defeatText && <strong className="t-defeat-cue">{f.defeatText}</strong>}
               </div>
             );
           })}

@@ -9,6 +9,14 @@ const heads=['02908d0c2e9d65c16efc406cff3fae3f6316cade','de5a506d1142b2c61eb8fd8
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1024});
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
+/* tools/verify_tactical_contact_sync_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_tactical_contact_sync_provenance.mjs').trim()) {
+ const expected='e057b195279edb09b02ec180c7529d22642178ad';
+ assert.equal(git('rev-parse','HEAD:tools/verify_tactical_contact_sync_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_tactical_contact_sync_provenance.mjs','tools/verify_tactical_contact_sync_provenance.mjs').trim(),expected);
+ const {verifyCandidate}=await import('./verify_tactical_contact_sync_provenance.mjs');
+ verifyCandidate(expected);process.exit(0);
+}
 /* tools/verify_campaign_op03_c11_close_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_campaign_op03_c11_close_provenance.mjs').trim()) {
  const expected='ca8145d21fa960a023d0741a40ad36446650c5d9';
