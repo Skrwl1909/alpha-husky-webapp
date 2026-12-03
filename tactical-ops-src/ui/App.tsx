@@ -1,3 +1,4 @@
+import {CinematicArchive} from "./CinematicArchive";
 import {OriginOpening,OriginResultTransmission,OriginTransmission} from "./CampaignOrigin";
 import {originReadyBrief,originResultBeat} from "../data/campaignOriginAuthority";
 import {DeadAirArrival,DeadAirResults} from "./CampaignC11";
@@ -481,6 +482,8 @@ function WarTable() {
             </div>
           </section>;
         })() : <p role="status">Refresh to see available operations.</p>}
+        {!progression?.campaignC1Preview&&progression?.completed&&progression.operations?.["broken-signal"]
+          ?<CinematicArchive/>:null}
         <WarTableCategories onBrowse={browseCategory} />
         {progression?.lastHowl?.status !== "ACTIVE" ? <LastHowlCard /> : null}
         <TacticalHonorsCollection />
@@ -562,6 +565,8 @@ function WarTable() {
           : <WarTableCategories onBrowse={browseCategory} destination />}
         {showCampaign ? <>
         <C1CampaignCard />
+        {!progression?.campaignC1Preview&&progression?.completed&&progression.operations?.["broken-signal"]
+          ?<CinematicArchive/>:null}
         {operationCategory === "campaign" && progression?.counterstrike ? <CounterstrikeCard /> : null}
         {operationCategory === "campaign" && !operation && !deadRelay && !acceptedChapter && !progression?.counterstrike ? <p className="t-wtv2-empty" role="status">Campaign information is not available. Refresh Tactical Ops to sync.</p> : null}
         {operation ? <section className="t-panel t-wt-section" aria-label="Broken Signal story campaign">
@@ -1029,9 +1034,6 @@ function Brief() {
           ))}
         </nav>
         {briefTab === "mission" ? <div className="t-command-pane t-deploy-command-pane" aria-label="Mission objective and rewards">
-        {originBrief?.opening?<OriginOpening key={originBrief.opening} scene={originBrief.opening} accepted={originAccepted}/>:null}
-        {originBrief?<OriginTransmission key={originBrief.brief} id={originBrief.brief} autoStart={!originAccepted}/>:null}
-
         {recruitMoment ? <div className="t-recruit-moment">{recruitMoment}</div> : null}
 
         <section className={`t-panel t-deploy-overview ${trainingSteps.length ? "t-training-overview" : ""}`} aria-label="Mission overview">
@@ -1064,6 +1066,8 @@ function Brief() {
             {mission?.objective?.type==="INTERCEPT" && mission.objective.screenedEscape ? <p className="t-deploy-resume" data-intercept-formation="2"><b>SCREENED COURIER · FORMATION LOCKED</b><br />Rally and pursue for tempo, or use a mobile chase to limit exposure. A southern exit blockade buys time but commits a defender.</p> : mission?.missionId==="field-relay-intercept" && !resuming ? <p className="t-deploy-resume">Lock your squad to review server-confirmed conditions before combat. No turn begins during review.</p> : null}
           </div>
           {deployActions}
+          {originBrief?.opening?<OriginOpening key={originBrief.opening} scene={originBrief.opening} accepted={originAccepted}/>:null}
+          {originBrief?<OriginTransmission key={originBrief.brief} id={originBrief.brief} autoStart={!originAccepted}/>:null}
           {purpose ? <details className="t-mission-extra t-brief-details" aria-label="Mission outcome and recording">
             <summary>DETAILS</summary>
             {quickRecover ? <section aria-label="Recover rules"><b>FULL RECOVER RULES</b><p>{purpose.objectiveText}</p></section> : null}

@@ -81,7 +81,6 @@ function Action({children,disabled,onClick,secondary=false,pressed}:{
 
 export function C1CampaignCard(){
   const offer=useBattleStore(s=>s.progression?.campaignC1Preview);
-  const originAccess=useBattleStore(s=>Boolean(s.progression?.completed&&s.progression?.operations?.["broken-signal"]));
   const p=useBattleStore(s=>s.c1Preview);
   const deadAir=useBattleStore(s=>s.c11State);
   const error=useBattleStore(s=>s.c1Error);
@@ -122,7 +121,7 @@ export function C1CampaignCard(){
   const c11=Boolean(deadAir&&(deadAir.availableToStart||deadAir.activeAttempt||deadAir.canonicalReport));
   const recordReady=Boolean(offer&&p?.eligible&&p.opened&&p.completed===1&&p.recordAvailable);
   useEffect(()=>{if(!recordReady)setRecordScene(false);},[recordReady]);
-  if(!offer)return originAccess?<CinematicArchive/>:null;
+  if(!offer)return null;
   const disabled=busy||pending;
   const mutate=async(action:"open"|"record"|"abandon")=>{
     if(!p||disabled)return;
@@ -208,7 +207,7 @@ export function C1CampaignCard(){
         <p className="c1v-meta">QA only · No XP, loot, currency or Atlas rewards.</p>
       </>:null}
     </div>
-    {(p||originAccess)?<><Route count={count} current={current}/><CinematicArchive preview={p} deadAir={deadAir}/><div className="c1v-tools">
+    {p?<><Route count={count} current={current}/><CinematicArchive preview={p} deadAir={deadAir}/><div className="c1v-tools">
       <Action secondary disabled={disabled} onClick={()=>void refresh()}>Refresh campaign</Action>
     </div></>:null}
   </section>;
