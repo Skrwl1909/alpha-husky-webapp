@@ -79,6 +79,7 @@ export interface FloatText {
   unitId: string;
   text: string;
   kind: string;
+  defeatText?: string;
 }
 
 interface UiBattle {
@@ -101,6 +102,7 @@ interface UiBattle {
   combatMoment: CombatMoment | null;
   s3CombatProof: S3CombatProof | null;
   combatFx: CombatFx[];
+  pendingContactFxId: number | null;
   enemyScene: EnemyScene | null;
   displayHp: Record<string,number>;
   consequences: CombatConsequence[];
@@ -280,9 +282,9 @@ export const useBattleStore = create<Store>((set, get) => {
   const publishFx = (effects: CombatFx[], generation: number) => {
     if (!effects.length || generation !== runGen) return;
     const capped=effects.slice(0,5);
-    set({ combatFx: capped });
+    set({ combatFx: capped, pendingContactFxId: combatFxContactMs(capped) ? capped[0].id : null });
     void wait(Math.max(...capped.map(effect=>effect.durationMs))+70).then(()=>{
-      if(get().combatFx[0]?.id===capped[0].id)set({combatFx:[]});
+      if(get().combatFx[0]?.id===capped[0].id)set({combatFx:[],pendingContactFxId:null});
     });
   };
   const showEnemyScene = async (scene:EnemyScene|null,g:number) => {
@@ -314,9 +316,9 @@ export const useBattleStore = create<Store>((set, get) => {
     set(st=>({consequences:[...st.consequences,item].slice(-4)}));
     void wait(1050).then(()=>{set(st=>({consequences:st.consequences.filter(x=>x.id!==item.id)}));});
   };
-  const pushFloat = (unitId: string, text: string, kind: string) => {
+  const pushFloat = (unitId: string, text: string, kind: string, defeatText?: string) => {
     const id = floatSeq++;
-    set((s) => ({ floats: [...s.floats, { id, unitId, text, kind }] }));
+    set((s) => ({ floats: [...s.floats, { id, unitId, text, kind, defeatText }] }));
     void wait(900).then(() => {
       set((s) => ({ floats: s.floats.filter((f) => f.id !== id) }));
     });
@@ -334,8 +336,14 @@ export const useBattleStore = create<Store>((set, get) => {
   const playEvents = async (events: BattleEvent[], g: number) => {
     if (g !== runGen) return;
     set(s => ({ s3CombatProof: recordFieldcraft(s.s3CombatProof,events) }));
-    for (const ev of events) {
+    const contactId = get().pendingContactFxId;
+    const releaseContactFx = () => {
+      if (contactId !== null && get().pendingContactFxId === contactId) set({pendingContactFxId:null});
+    };
+    for (const [index, ev] of events.entries()) {
       if (g !== runGen) return;
+      // Mount the target effect on the same synchronous beat as the accepted event.
+      if (ev.type === "damage" || ev.type === "heal" || ev.type === "status") releaseContactFx();
       if (ev.type === "ticker" && ev.text) {
         set({ ticker: ev.text });
         showBloodScent(ev);
@@ -352,7 +360,9 @@ export const useBattleStore = create<Store>((set, get) => {
         revealHp(ev);
         sfx("hit");
         set({ impactId: ev.unitId, impactKey: impactSeq++ });
-        pushFloat(ev.unitId, ev.text, ev.kind ?? "dmg");
+        const next = events[index + 1];
+        const defeatText = next?.type === "defeat" && next.unitId === ev.unitId ? next.text || "DOWN" : undefined;
+        pushFloat(ev.unitId, ev.text, ev.kind ?? "dmg", defeatText);
         await wait(360);
         if (g !== runGen) return;
         set((current) => current.impactId === ev.unitId ? { impactId: null } : {});
@@ -372,11 +382,15 @@ export const useBattleStore = create<Store>((set, get) => {
         pushFloat(ev.unitId, ev.text, "info");
       }
       if (ev.type === "defeat" && ev.unitId) {
+        const previous = events[index - 1];
+        // Damage already carried the confirmed defeat in the same visual beat.
+        if (previous?.type === "damage" && previous.unitId === ev.unitId && previous.text) continue;
         pushFloat(ev.unitId, ev.text ?? "DOWN", "info");
         await wait(260);
       }
       if (ev.type === "move") sfx("move");
     }
+    if(g===runGen)releaseContactFx();
     if(g===runGen)set({displayHp:{}});
   };
 
@@ -459,7 +473,7 @@ export const useBattleStore = create<Store>((set, get) => {
       screen: view.status === "ACTIVE" ? "battle" : "results",
       battle, queue: refreshQueue(battle), threats: view.threats,
       activeRulesetVersion: TACTICAL_VNEXT_RULESET, busy: false, progressionError: null,
-      ticker: null, banner: null, attackingId: null, combatMoment: null, combatFx: [], enemyScene: null, displayHp: {},
+      ticker: null, banner: null, attackingId: null, combatMoment: null, combatFx: [], enemyScene: null, pendingContactFxId: null, displayHp: {},
       ...(progression?.lastHowl ? { progression: { ...progression,
         lastHowl: { runId: view.runId, status: view.status, best: view.best, ...(view.acceptedPower ? {acceptedPower: view.acceptedPower} : {}) } } } : {}),
     });
@@ -497,9 +511,15 @@ export const useBattleStore = create<Store>((set, get) => {
     const reducedMotion = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     for (const frame of reducedMotion ? [] : accepted.frames ?? []) {
       const battle = recoverDisplay(frame.battle, identity);
-      const actor = activeUnit(get().battle);
+      const before = get().battle;
+      const actor = activeUnit(before);
+      stageHp(before, frame.events);
       set({ battle, queue: refreshQueue(battle), threats: frame.threats });
-      if (actor && frame.skillId) publishFx(spriteEvents(actor, frame.skillId, frame.events, impactSeq++, Boolean(frame.interrupted)), g);
+      if (actor && frame.skillId) {
+        const effects = spriteEvents(actor, frame.skillId, frame.events, impactSeq++, Boolean(frame.interrupted));
+        publishFx(effects, g);
+        if (!(await waitForContact(effects, g))) return;
+      }
       await playEvents(frame.events, g);
       if (g !== runGen) return;
     }
@@ -574,7 +594,7 @@ export const useBattleStore = create<Store>((set, get) => {
       const battle = recoverDisplay(frame.battle, current.identity);
       const skill = frame.skillId;
       const scene = skill && actor?.team === "enemy" ? enemyScene(actor, skill, frame.events, before.units, impactSeq++) : null;
-      if (skill) stageHp(before, frame.events);
+      stageHp(before, frame.events);
       set({ battle, queue: refreshQueue(battle), threats: frame.threats,
         attackingId: skill ? actor?.id ?? null : null, ...(skill ? {lastActionSkillId: skill} : {}) });
       if (skill && actor?.team === "ally") {
@@ -627,6 +647,7 @@ export const useBattleStore = create<Store>((set, get) => {
       threatCycle = pruneInvalidThreats(threatCycle, nxt.state);
       set({ threats: threatCycle.pending.map(t => t.plan) });
     }
+    stageHp(beforeRound, nxt.events);
     set({ battle: nxt.state, queue: refreshQueue(nxt.state), s3CombatProof: s3Next });
     await playEvents(nxt.events, g);
     if (g !== runGen) return;
@@ -817,6 +838,7 @@ export const useBattleStore = create<Store>((set, get) => {
       combatMoment: null,
       s3CombatProof: mission && !isColdRun(runKey) && !isDeadAirRun(runKey) ? newS3Proof(runKey, mission.missionId) : null,
       combatFx: [],
+      pendingContactFxId: null,
       enemyScene: null,
       displayHp: {},
       consequences: [],
@@ -978,6 +1000,7 @@ export const useBattleStore = create<Store>((set, get) => {
     combatMoment: null,
     s3CombatProof: null,
     combatFx: [],
+    pendingContactFxId: null,
     enemyScene: null,
     displayHp: {},
     consequences: [],

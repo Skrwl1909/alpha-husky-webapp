@@ -12,7 +12,7 @@ const PROFILE={
   "tactical-ops-src/ui/signalAtlas/signalAtlasV3.css": {"sha256": "f3ef8739378438ff288e58d40b27757eefa617b39169517ffc1a62a9738d6641", "eol":"LF"},
   "tactical-ops-src/ui/unitMotion.css": {"sha256": "a24510bdb9156d3ef907143c3cb4b87e722528bc7b2884ccaf27c22fe03be3d5", "eol": "LF"},
   "tactical-ops-src/tactical.css": {
-    "sha256": "661ab4d0c5261686bf2e2c143ced37e9107ee2fb55c8771db016dcf497a939b6",
+    "sha256": "ad812d111d952e03fd8801f08a0912755f5eb2d14f74e59040b774420e363aaf",
     "eol": "PRESERVE"
   },
   "tactical-ops-src/ui/signalAtlas/signalAtlas.css": {
