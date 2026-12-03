@@ -1,10 +1,11 @@
 import {loadC11State} from "../host/campaignC11";
-import {C11WarTable} from "./CampaignC11";
+import {C11PlanningTransmission,C11WarTable} from "./CampaignC11";
 import {useEffect,useLayoutEffect,useState,type ReactNode} from "react";
 import {useBattleStore} from "../store/battleStore";
 import {loadC1Preview,openC1Preview,finishC1,compareC1Plan,c1Error,type Plan} from "../host/campaignC1";
 
-import {OP03Cinematic,OP03Dialogue} from "./OP03Cinematic";
+import {OP03Cinematic} from "./OP03Cinematic";
+import {CampaignTransmission} from "./CampaignTransmission";
 import {CinematicArchive} from "./CinematicArchive";
 import {OP03_LINES} from "../data/op03Narrative";
 
@@ -80,6 +81,7 @@ function Action({children,disabled,onClick,secondary=false,pressed}:{
 
 export function C1CampaignCard(){
   const offer=useBattleStore(s=>s.progression?.campaignC1Preview);
+  const originAccess=useBattleStore(s=>Boolean(s.progression?.completed&&s.progression?.operations?.["broken-signal"]));
   const p=useBattleStore(s=>s.c1Preview);
   const deadAir=useBattleStore(s=>s.c11State);
   const error=useBattleStore(s=>s.c1Error);
@@ -120,7 +122,7 @@ export function C1CampaignCard(){
   const c11=Boolean(deadAir&&(deadAir.availableToStart||deadAir.activeAttempt||deadAir.canonicalReport));
   const recordReady=Boolean(offer&&p?.eligible&&p.opened&&p.completed===1&&p.recordAvailable);
   useEffect(()=>{if(!recordReady)setRecordScene(false);},[recordReady]);
-  if(!offer)return null;
+  if(!offer)return originAccess?<CinematicArchive/>:null;
   const disabled=busy||pending;
   const mutate=async(action:"open"|"record"|"abandon")=>{
     if(!p||disabled)return;
@@ -169,12 +171,12 @@ export function C1CampaignCard(){
           title={p.resumeRunId?"Your squad is still in the field":"Eliminate the patrol"}>
           <p>{p.resumeRunId?"Return to the same attempt.":"Clear the local approach. The rest of the route remains unverified."}</p>
         </Brief><p className="c1v-squad">Fixed QA squad <strong>Alpha / CNC / Shadow</strong></p></>:null}
-        {ready&&current===0&&!p.resumeRunId?<OP03Dialogue lines={OP03_LINES.prologue}/>:null}
+        {ready&&current===0&&!p.resumeRunId?<CampaignTransmission id="cold-prologue" title="Cold Approach" lines={OP03_LINES.prologue}/>:null}
         {record?<Brief label="Record available" title="The record points to an isolated terminal">
           <p>Its authenticity, timing and meaning remain unverified. Acknowledging the record does not verify the signal or route.</p>
         </Brief>:null}
-        {recordReady?<OP03Dialogue lines={OP03_LINES.record}/>:null}
-        {compare&&!deadAir?.canonicalReport&&!deadAir?.activeAttempt?<><Brief label={c11?"Deployment planning":"Planning only"} title={c11?"Choose an approach":"Two approaches. No deployment."}>
+        {recordReady?<CampaignTransmission id="record-discovery" title="Unverified Record" lines={OP03_LINES.record}/>:null}
+        {compare&&!deadAir?.canonicalReport&&!deadAir?.activeAttempt?<>{c11&&deadAir?<C11PlanningTransmission state={deadAir}/>:null}<Brief label={c11?"Deployment planning":"Planning only"} title={c11?"Choose an approach":"Two approaches. No deployment."}>
           <p>Acknowledged · server-confirmed. Compare the trade-offs without accepting a plan.</p></Brief>
           <div className="c1v-plans">{plans.map(item=><div className="c1v-plan" key={item.id} data-viewed={plan===item.id}>
             <div className="c1v-plan-art"><Scene name={item.art} lazy/></div>
@@ -206,7 +208,7 @@ export function C1CampaignCard(){
         <p className="c1v-meta">QA only · No XP, loot, currency or Atlas rewards.</p>
       </>:null}
     </div>
-    {p?<><Route count={count} current={current}/><CinematicArchive preview={p} deadAir={deadAir}/><div className="c1v-tools">
+    {(p||originAccess)?<><Route count={count} current={current}/><CinematicArchive preview={p} deadAir={deadAir}/><div className="c1v-tools">
       <Action secondary disabled={disabled} onClick={()=>void refresh()}>Refresh campaign</Action>
     </div></>:null}
   </section>;
@@ -234,7 +236,7 @@ export function C1CampaignResults(){
         <p>Round {battle.round} · {battle.units.filter(u=>u.team==="ally"&&!u.defeated).length} allies standing</p>
         <p>{receipt?(won?"Server-confirmed first clear. Read Unverified Record at the War Table.":"Server-confirmed defeat. Retry from the War Table."):"Only a confirmed server receipt can unlock campaign progress."}</p>
       </Brief>
-      {receipt?<OP03Dialogue lines={won?OP03_LINES.clear:OP03_LINES.defeat}/>:null}
+      {receipt?<CampaignTransmission id={won?"cold-clear":"cold-defeat"} title="Cold Approach" lines={won?OP03_LINES.clear:OP03_LINES.defeat}/>:null}
       <p className="c1v-meta">Rewards · None</p>
       {error?<p className="c1v-feedback" role="alert">{error}</p>:null}
       {busy?<p className="c1v-status" role="status">Recording result…</p>:null}

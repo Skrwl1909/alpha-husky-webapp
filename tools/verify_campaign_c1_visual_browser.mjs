@@ -167,7 +167,7 @@ try{
   try{
     await text("Recording result");
     await expectNoFilm();
-    assert.equal(await result.getByText("Read field dialogue").count(),0);
+    assert.equal(await result.locator("[data-campaign-transmission]").count(),0);
     assert.deepEqual(await imageNames(result),[coldImage]);
     assert.deepEqual(resultArt,[],"never request outcome art while pending");
     assert.equal(await result.getByRole("button",{name:"Return to War Table"}).isDisabled(),true);
@@ -185,7 +185,13 @@ try{
   const retryResponse=await retried;
   assert.deepEqual(retryResponse.request().postDataJSON(),originalBody);
   await text("Defeat confirmed");
-  assert.equal(await result.getByText("Read field dialogue").count(),1);
+  const defeatTransmission=result.locator("[data-campaign-transmission]");
+  assert.equal(await defeatTransmission.count(),1);
+  const beforeComms=await inspect();
+  await defeatTransmission.getByRole("button",{name:"Skip transmission"}).click();
+  await defeatTransmission.getByRole("button",{name:"Replay",exact:true}).click();
+  await defeatTransmission.getByText("The approach remains unsecured. Regroup before another attempt.",{exact:true}).waitFor();
+  assert.deepEqual(await inspect(),beforeComms,"Skipping or replaying confirmed dialogue cannot write saves");
   await expectNoFilm();
   assert.deepEqual(await imageNames(result),["op03-c01-defeat.webp"]);
   assert.match(await result.innerText(),/0 \/ 4 complete/i);

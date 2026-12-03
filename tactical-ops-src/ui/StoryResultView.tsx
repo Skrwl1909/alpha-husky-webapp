@@ -1,3 +1,4 @@
+import type {ReactNode} from "react";
 import { TacticalLootReveal } from "./TacticalLootHonors";
 import { parseLootHonors } from "../data/lootHonors";
 type StoryResultViewProps = {
@@ -12,6 +13,7 @@ type StoryResultViewProps = {
   squadStanding: number;
   squadDeployed: number;
   onAction: () => void;
+  transmission?: ReactNode;
   lootAndHonors?: unknown;
   atlasPointsGranted?: number;
   runId?: string | null;
@@ -20,7 +22,7 @@ type StoryResultViewProps = {
 
 export function StoryResultView({
   title, mission, art, phase, op02Ready, op02Cleared, nextMission,
-  turns, squadStanding, squadDeployed, onAction, lootAndHonors, atlasPointsGranted, runId, missionId,
+  turns, squadStanding, squadDeployed, onAction, transmission, lootAndHonors, atlasPointsGranted, runId, missionId,
 }: StoryResultViewProps) {
   const confirmed = phase === "saved";
   const rewards = parseLootHonors(lootAndHonors,runId??null,missionId??null,confirmed);
@@ -42,6 +44,7 @@ export function StoryResultView({
           <span className="t-story-result-status-mark" aria-hidden="true">{confirmed ? "✓" : "◆"}</span>
           <span>{status}</span>
         </div>
+        {confirmed ? transmission : null}
         <TacticalLootReveal result={rewards} />
         {confirmed && atlasPointsGranted===1 ? <p className="t-story-result-unlock">+1 SIGNAL ATLAS POINT · FIRST VERIFIED CLEAR</p> : null}
         {op02Ready ? <p className="t-story-result-unlock">{op02Cleared ? "OP 02 CLEARED" : "OP 02 READY"}</p> : null}

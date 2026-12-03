@@ -3,24 +3,13 @@ import {useBattleStore} from "../store/battleStore";
 import {isDeadAirRun,finishC11,loadC11State,type C11State,type SignedReport} from "../host/campaignC11";
 import {c1Error,type Plan} from "../host/campaignC1";
 import {C11_LINES} from "../data/op03C11Narrative";
-import type {StoryLine} from "../data/op03Narrative";
+import {CampaignTransmission} from "./CampaignTransmission";
 import {OP03Cinematic} from "./OP03Cinematic";
 
 const planName=(plan:Plan)=>plan==="direct-approach"?"Direct":"Staged";
-const bearerName=(id:string)=>({"alpha":"Alpha","ally-02":"CNC","ally-03":"Shadow"} as Record<string,string>)[id]??id;
+const bearerName=(id:string)=>({"alpha":"Howler","ally-02":"CNC","ally-03":"Shadow"} as Record<string,string>)[id]??id;
 
-export function CampaignComms({lines,label="Pack Comms"}:{lines:readonly StoryLine[];label?:string}){
-  const [at,setAt]=useState(0);
-  if(at>=lines.length)return <button type="button" className="c1v-button c1v-secondary" onClick={()=>setAt(0)}>Replay dialogue</button>;
-  const line=lines[at];
-  return <div className="c11-comms" aria-label={label}>
-    <p aria-live="polite"><strong>{line.speaker==="COMMS"?"Pack Comms":"Howler"}</strong><span>{line.en}</span></p>
-    <div><button type="button" className="c1v-button c1v-secondary" onClick={()=>setAt(at+1)}>{at+1===lines.length?"Close dialogue":"Continue dialogue"}</button>
-      {at+1<lines.length?<button type="button" className="c1v-button c1v-secondary" onClick={()=>setAt(lines.length)}>Skip dialogue</button>:null}</div>
-  </div>;
-}
-
-export function SignedReportCard({report}:{report:SignedReport}){
+export function SignedReportCard({report,showTransmission=true}:{report:SignedReport;showTransmission?:boolean}){
   return <section className="c11-report" aria-label="Signed Report">
     <h3>Signed Report</h3>
     <div className="c11-report-status"><strong>REPORT · SIGNED</strong><strong>ROUTE · UNVERIFIED</strong></div>
@@ -33,10 +22,14 @@ export function SignedReportCard({report}:{report:SignedReport}){
       <div><dt>Key recovery</dt><dd>Recovered · Bearer extracted ({bearerName(report.carrierId)})</dd></div>
       <div><dt>Cause</dt><dd>Unknown</dd></div>
     </dl>
-    <details><summary>Review the final transmission</summary>
-      <CampaignComms key={report.runId} lines={C11_LINES["SR-01"]} label="Final transmission"/>
-    </details>
+    {showTransmission?<CampaignTransmission id={`SR-01:${report.runId}`} title="Final transmission" lines={C11_LINES["SR-01"]} autoStart={false}/>:null}
   </section>;
+}
+
+/** Same server-derived planning eligibility as the deployment card. */
+export function C11PlanningTransmission({state}:{state:C11State}){
+  return !state.canonicalReport&&!state.activeAttempt&&state.availableToStart
+    ?<CampaignTransmission id="DA-00" lines={C11_LINES["DA-00"]} title="Dead Air planning"/>:null;
 }
 
 export function C11WarTable({state,selected,disabled}:{state:C11State;selected:Plan|null;disabled:boolean}){
@@ -58,7 +51,6 @@ export function C11WarTable({state,selected,disabled}:{state:C11State;selected:P
     }finally{setPending(false);}
   };
   return <div className="c11-table">
-    {!state.canonicalReport&&!a&&state.availableToStart?<CampaignComms lines={C11_LINES["DA-00"]} label="Dead Air planning"/>:null}
     {state.availableToStart&&selected&&!a?<button type="button" className="c1v-button" disabled={pending||disabled}
       onClick={()=>{setAbandoned(false);void enter(state,{planId:selected,mode:"CANONICAL"});}}>Deploy Dead Air · {planName(selected)}</button>:null}
     {state.canonicalReport?<SignedReportCard report={state.canonicalReport}/>:null}
@@ -100,11 +92,12 @@ export function DeadAirResults(){
   const receipt=r?.runId===run&&isDeadAirRun(run)?r:null;
   const canonical=receipt?.action==="DEAD_AIR_CLEAR"&&report?.runId===run?report:null;
   return <section className="t-panel c1v c11-report" aria-label="Dead Air result">
+    <p className="ctv2-context-label">Operation status</p>
     <h2>Dead Air</h2>
     {!receipt?<p role="status">Outcome not confirmed. Reconnect to recover the operation state.</p>:null}
-    {receipt?.mode==="CANONICAL"&&receipt.outcome==="defeat"?<CampaignComms lines={C11_LINES["DA-06_FAILURE"]}/>:null}
+    {receipt?.mode==="CANONICAL"&&receipt.outcome==="defeat"?<CampaignTransmission id={`DA-06_FAILURE:${receipt.runId}`} title="Extraction transmission" lines={C11_LINES["DA-06_FAILURE"]}/>:null}
     {receipt?.mode==="SIMULATION"?<p>Simulation {receipt.outcome==="victory"?"complete":"ended"}. Your recorded operation stays unchanged.</p>:null}
-    {canonical?<><CampaignComms lines={C11_LINES["SR-01"]} label="Final transmission"/><SignedReportCard report={canonical}/></>:null}
+    {canonical?<><CampaignTransmission id={`SR-01:${canonical.runId}`} title="Final transmission" lines={C11_LINES["SR-01"]}/><SignedReportCard report={canonical} showTransmission={false}/></>:null}
     {error?<p role="alert">{error}</p>:null}
     {!receipt&&!busy?<button type="button" className="c1v-button" onClick={()=>void settle()}>Retry Dead Air confirmation</button>:null}
     <button type="button" className="c1v-button c1v-secondary" disabled={busy} onClick={back}>Return to War Table</button>
