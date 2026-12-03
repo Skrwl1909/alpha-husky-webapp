@@ -5,6 +5,7 @@ import {CAMPAIGN_LANGUAGE,OP03_SCENES,type SceneId,type StoryCue,type StoryLine}
 const ROOT="/images/tactical_ops/presentation/campaign/op03/";
 const UI={
   arrival:{number:"01",title:"Cold Approach",poster:"op03-c01-cold-approach.webp"},
+  "dead-air":{number:"03",title:"Dead Air",poster:null},
   record:{number:"02",title:"Unverified Record",poster:"op03-c02-unverified-record.webp"},
 } as const;
 const motionQuery="(prefers-reduced-motion: reduce)";
@@ -37,7 +38,9 @@ export function OP03Cinematic({scene,runId,onDismiss}:{scene:SceneId;runId?:stri
   const [caption,setCaption]=useState<StoryCue|null>(null);
   const [ready,setReady]=useState(false);
   const {poster,title,number}=UI[scene];
-  const data=OP03_SCENES[scene];
+  const [mediaCues,setMediaCues]=useState<StoryCue[]>([]);
+  const [mediaPoster,setMediaPoster]=useState<string|null>(null);
+  const cues=scene==="dead-air"?mediaCues:OP03_SCENES[scene].cues;
   dismissRef.current=onDismiss;
 
   const dismiss=()=>{
@@ -75,24 +78,27 @@ export function OP03Cinematic({scene,runId,onDismiss}:{scene:SceneId;runId?:stri
   },[]);
 
   useEffect(()=>{
-    if(reading)return;
+    if(reading&&scene!=="dead-air")return;
     let disposed=false;
-    let objectUrl:string|undefined;
-    void loadCampaignFilm(scene,runId).then(blob=>{
+    const urls:string[]=[];
+    const url=(blob:Blob)=>{const value=URL.createObjectURL(blob);urls.push(value);return value;};
+    void loadCampaignFilm(scene,runId,reading).then(media=>{
       if(disposed||dismissed.current)return;
-      objectUrl=URL.createObjectURL(blob);
-      setSource(objectUrl);
+      if(media.poster)setMediaPoster(url(media.poster));
+      if(media.cues)setMediaCues(media.cues);
+      if(media.film)setSource(url(media.film));
     }).catch(error=>{
       if(disposed||dismissed.current)return;
       if(error instanceof CampaignFilmAccessDenied){dismiss();return;}
+      if(reading){setFallback("Scene unavailable. Return to the War Table and try again.");return;}
       readInstead("Video unavailable. The scene is available below.");
     });
-    return()=>{disposed=true;if(objectUrl)URL.revokeObjectURL(objectUrl);};
+    return()=>{disposed=true;urls.forEach(value=>URL.revokeObjectURL(value));};
   },[reading,scene,runId]);
 
   const updateCaption=(time:number)=>{
     const ms=time*1000;
-    setCaption(data.cues.find(c=>ms>=c.startMs&&ms<c.endMs)??null);
+    setCaption(cues.find(c=>ms>=c.startMs&&ms<c.endMs)??null);
   };
   function play(v:HTMLVideoElement){
     const token=++activation.current;
@@ -123,7 +129,7 @@ export function OP03Cinematic({scene,runId,onDismiss}:{scene:SceneId;runId?:stri
       if(frame!==undefined)v.cancelVideoFrameCallback?.(frame);
       document.removeEventListener("visibilitychange",onHide);
     };
-  },[reading,source]);
+  },[reading,source,cues]);
   useEffect(()=>{
     if(stage!=="loading"||reading)return;
     const timer=window.setTimeout(()=>readInstead("Video did not load. The scene is available below."),6000);
@@ -138,7 +144,7 @@ export function OP03Cinematic({scene,runId,onDismiss}:{scene:SceneId;runId?:stri
         <button type="button" className="c1v-film-btn" data-op03-skip onClick={dismiss}>{reading?"Continue":"Skip scene"}</button>
       </header>
       <div className="c1v-film-stage" data-reading={reading} data-ready={ready}>
-        <img src={ROOT+poster} alt="" aria-hidden="true"/>
+        {mediaPoster||poster?<img src={mediaPoster??ROOT+poster} alt="" aria-hidden="true"/>:null}
         {!reading&&source?<video ref={video} src={source} playsInline muted={muted}
           preload="auto" aria-label={title+" cinematic"}
           onPlaying={()=>{setReady(true);setStage("playing");}}
@@ -155,7 +161,7 @@ export function OP03Cinematic({scene,runId,onDismiss}:{scene:SceneId;runId?:stri
         {!reading&&stage==="loading"?<p className="c1v-film-status" role="status">Loading scene…</p>:null}
         {reading?<div className="c1v-film-read" lang={language}>
           {fallback?<p className="c1v-film-status" role="status" lang="en">{fallback}</p>:null}
-          {data.cues.map(c=><p key={c.startMs}><strong>{speaker(c)}</strong>{c[language]}</p>)}
+          {cues.map(c=><p key={c.startMs}><strong>{speaker(c)}</strong>{c[language]}</p>)}
         </div>:null}
         <div className="c1v-film-controls">
           {!reading?<><button type="button" className="c1v-film-btn" onClick={()=>{

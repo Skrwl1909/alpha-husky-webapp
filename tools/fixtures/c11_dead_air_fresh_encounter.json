@@ -1,0 +1,121 @@
+{
+  "encounter": {
+    "runId": "campaign_c11_dead_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "missionId": "silent-route-dead-air",
+    "squadIds": [
+      "alpha",
+      "ally-02",
+      "ally-03"
+    ],
+    "rulesContract": {
+      "rulesetVersion": "tactical-intent-vnext.0",
+      "missionId": "silent-route-dead-air",
+      "missionRevision": 1,
+      "combatProfileVersion": 3,
+      "masterySnapshotVersion": 1,
+      "rewardPolicyVersion": 1,
+      "source": "BACKEND_SNAPSHOT"
+    },
+    "campaignExtensionContext": {
+      "version": 2,
+      "definitionRevision": 1,
+      "operationId": "silent-route",
+      "beatId": "silent-route-dead-air",
+      "planId": "direct-approach",
+      "mode": "CANONICAL",
+      "rewardPolicy": "NONE"
+    },
+    "combatProfileV2": {
+      "version": 2,
+      "mode": "inputs-only",
+      "alpha": {
+        "level": 1,
+        "base": {
+          "strength": 0,
+          "agility": 0,
+          "defense": 0,
+          "vitality": 0,
+          "intelligence": 0,
+          "luck": 0
+        },
+        "gear": {
+          "strength": 0,
+          "agility": 0,
+          "defense": 0,
+          "vitality": 0,
+          "intelligence": 0,
+          "luck": 0
+        }
+      },
+      "pet": null
+    },
+    "combatProfileV3": {
+      "version": 3,
+      "mode": "battle-v1",
+      "alpha": {
+        "hp": 120,
+        "atk": 28,
+        "def": 12,
+        "spd": 14
+      },
+      "pet": null,
+      "gearImpactV31": {
+        "offense": 0,
+        "guard": 0
+      }
+    },
+    "packMastery": {
+      "ally-02": {
+        "progress": 0,
+        "stage": 1,
+        "unlockedOptions": [],
+        "selected": null,
+        "earned": {},
+        "veteran": {
+          "version": 1,
+          "credits": 0,
+          "missionIds": [],
+          "lastCycle": null,
+          "enabled": false
+        }
+      },
+      "ally-03": {
+        "progress": 0,
+        "stage": 1,
+        "unlockedOptions": [],
+        "selected": null,
+        "earned": {},
+        "veteran": {
+          "version": 1,
+          "credits": 0,
+          "missionIds": [],
+          "lastCycle": null,
+          "enabled": false
+        }
+      }
+    },
+    "playerGrowth": {
+      "version": 2,
+      "revision": 17,
+      "heroes": [
+        {
+          "heroId": "alpha",
+          "discipline": null,
+          "ranks": {}
+        },
+        {
+          "heroId": "ally-02",
+          "discipline": null,
+          "ranks": {}
+        },
+        {
+          "heroId": "ally-03",
+          "discipline": null,
+          "ranks": {}
+        }
+      ]
+    },
+    "kodaSidegrade": null,
+    "shadowSidegrade": null
+  }
+}

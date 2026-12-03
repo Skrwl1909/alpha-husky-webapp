@@ -5,6 +5,7 @@ import { createServer } from "vite";
 const server = await createServer({configFile:false,server:{middlewareMode:true,hmr:false},appType:"custom"});
 const {campaignObjective}=await server.ssrLoadModule("/tactical-ops-src/host/operationAuthority.ts");
 const {isColdRun}=await server.ssrLoadModule("/tactical-ops-src/host/campaignC1.ts");
+const {isDeadAirRun}=await server.ssrLoadModule("/tactical-ops-src/host/campaignC11.ts");
 await server.close();
 
 // Execute the actual TS handler in isolation; no backend or UI mocking framework.
@@ -22,11 +23,12 @@ function extractHandler() {
   assert.equal(depth, 0, "Unbalanced handler");
   return source.slice(start + marker.indexOf("async"), pos).replace("async (g: number) =>", "async (g) =>");
 }
-const factory = new Function("get", "set", "getMissionDef", "DEAD_RELAY", "sfx", "wait", "runGen", "isOnlineAuthorityRun", "campaignObjective", "isColdRun", "return " + extractHandler() + ";");
-async function finish(missionId, outcome = "defeat", generation = 1, invoked = generation, verified = false, cold = false) {
-  let saves = 0, campaignSaves=0, coldSaves=0;
+const factory = new Function("get", "set", "getMissionDef", "DEAD_RELAY", "sfx", "wait", "runGen", "isOnlineAuthorityRun", "campaignObjective", "isColdRun", "isDeadAirRun", "return " + extractHandler() + ";");
+async function finish(missionId, outcome = "defeat", generation = 1, invoked = generation, verified = false, cold = false, dead = false) {
+  let saves = 0, campaignSaves=0, coldSaves=0, deadSaves=0;
   const state = { screen: "battle", busy: false, selectedMissionId: missionId, battle: { outcome },
-    currentRunKey:cold?"campaign_c1_cold_"+"a".repeat(32):verified?"campaign_verified_v1_"+missionId.replaceAll("-","_")+"_"+"a".repeat(32):null,
+    currentRunKey:dead?"campaign_c11_dead_"+"a".repeat(32):cold?"campaign_c1_cold_"+"a".repeat(32):verified?"campaign_verified_v1_"+missionId.replaceAll("-","_")+"_"+"a".repeat(32):null,
+    settleC11:()=>{deadSaves++;return Promise.resolve();},
     settleC1:()=>{coldSaves++;return Promise.resolve();},
     saveCampaignResult:()=>{campaignSaves++;return Promise.resolve();},
     saveFieldResult: () => { saves++; return Promise.resolve(); } };
@@ -37,9 +39,9 @@ async function finish(missionId, outcome = "defeat", generation = 1, invoked = g
   };
   const handler = factory(() => state, value => Object.assign(state, value),
     id => defs[id] || null, { operationId: "dead-relay" }, () => {}, async () => {}, generation,
-    id => typeof id === "string" && id.startsWith("field_online_"),campaignObjective,isColdRun);
+    id => typeof id === "string" && id.startsWith("field_online_"),campaignObjective,isColdRun,isDeadAirRun);
   const completed = await handler(invoked);
-  return { screen: state.screen, saves, completed, ...(verified?{campaignSaves}:{}), ...(cold?{coldSaves}:{}) };
+  return { screen: state.screen, saves, completed, ...(verified?{campaignSaves}:{}), ...(cold?{coldSaves}:{}), ...(dead?{deadSaves}:{}) };
 }
 test("Field Op defeat records the result once", async () => {
   assert.deepEqual(await finish("field-relay-hold"), { screen: "results", saves: 1, completed: true });
@@ -73,5 +75,12 @@ test("Cold Approach terminal settlement is isolated and generation-safe", async 
   for (const outcome of ["victory","defeat"]) {
     assert.deepEqual(await finish("silent-route-cold-approach",outcome,1,1,false,true),{screen:"results",saves:0,completed:true,coldSaves:1});
     assert.deepEqual(await finish("silent-route-cold-approach",outcome,2,1,false,true),{screen:"battle",saves:0,completed:true,coldSaves:0});
+  }
+});
+
+test("Dead Air terminal settlement never routes to legacy, field, or Cold rewards", async () => {
+  for (const outcome of ["victory","defeat"]) {
+    assert.deepEqual(await finish("silent-route-dead-air",outcome,1,1,false,false,true),{screen:"results",saves:0,completed:true,deadSaves:1});
+    assert.deepEqual(await finish("silent-route-dead-air",outcome,2,1,false,false,true),{screen:"battle",saves:0,completed:true,deadSaves:0});
   }
 });
