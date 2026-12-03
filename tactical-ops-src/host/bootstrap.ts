@@ -286,8 +286,8 @@ function showBrowserExit(): void {
 
 function onKey(e: KeyboardEvent): void {
   if (!M.isOpen || e.key !== "Escape") return;
-  // The Atlas confirmation owns Escape before the surrounding host can close.
-  if (document.querySelector('.tsa-dialog[aria-modal="true"]')) return;
+  // Open modals own Escape before the surrounding host can close.
+  if (document.querySelector('.tsa-dialog[aria-modal="true"], #tacticalOpsRoot dialog[data-op03-cinematic][open]')) return;
   const t = useBattleStore.getState();
   if (t.screen === "battle" && t.battle.mode === "targeting") {
     t.cancel();

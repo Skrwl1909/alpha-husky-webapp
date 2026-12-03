@@ -7,6 +7,36 @@ const browser=await chromium.launch({...(process.env.CHROMIUM_EXECUTABLE?{execut
 const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
 const errors=[];
 const resultArt=[];
+const mediaRequests=[];
+let commands=0;
+page.on("request",r=>{if(r.url().endsWith("/campaign/cold/command"))commands++;
+  if(r.url().includes("/op03/cinematics/"))mediaRequests.push(r.url());});
+const film=scene=>page.locator('dialog[data-op03-cinematic="'+scene+'"][open]');
+const clip=scene=>film(scene).locator("video");
+const expectNoFilm=async()=>assert.equal(await page.locator("dialog[data-op03-cinematic][open]").count(),0);
+const seek=async(scene,time)=>await clip(scene).evaluate((v,t)=>{v.currentTime=t;},time);
+const expectCaption=async(scene,copy)=>await film(scene).locator(".c1v-film-caption,.c1v-film-read p").filter({hasText:copy}).waitFor({timeout:6000});
+const decodeVideo=async scene=>{
+  const player=clip(scene);
+  await player.evaluate(v=>new Promise((resolve,reject)=>{
+    if(v.videoWidth>0&&v.readyState>=2)return resolve();
+    const timer=setTimeout(()=>reject(new Error("media not decoded")),4500);
+    v.addEventListener("loadeddata",()=>{clearTimeout(timer);resolve();},{once:true});
+    v.addEventListener("error",()=>{clearTimeout(timer);reject(new Error("media decode failed"));},{once:true});
+  }));
+  assert.ok(await player.evaluate(v=>v.muted&&v.playsInline));
+};
+const filmFits=async scene=>{
+  for(const width of [320,360,390,430]){
+    await page.setViewportSize({width,height:width===320?568:844});
+    assert.ok(await film(scene).evaluate(el=>{
+      const {left,top,right,bottom}=el.getBoundingClientRect();
+      return left>=0&&top>=0&&right<=innerWidth&&bottom<=innerHeight&&el.scrollWidth<=el.clientWidth+1&&
+        [...el.querySelectorAll("button,select")].every(b=>b.getBoundingClientRect().height>=44);
+    }),"film geometry/targets at "+width);
+  }
+  await page.setViewportSize({width:390,height:844});
+};
 page.on("request",r=>{if(/op03-c01-(victory|defeat)\.webp$/.test(r.url()))resultArt.push(r.url());});
 page.on("pageerror",e=>{errors.push(e.message);console.log("PAGE ERROR",e.message)});
 const click=async label=>{await page.getByRole("button",{name:label,exact:true}).click({timeout:10000});console.log("CLICK",label)};
@@ -44,7 +74,39 @@ try{
   assert.deepEqual(await imageNames(card()),["op03-c01-cold-approach.webp"]);
   assert.match(await card().innerText(),/0 \/ 4 complete/i);
   await snapshotState("01-briefing",card());
+  // An in-flight or rejected deploy cannot open or fetch the arrival.
+  const startUrl="**/campaign/cold/start";
+  let releaseStart;
+  const delayed=new Promise(resolve=>{releaseStart=resolve;});
+  await page.route(startUrl,async route=>{
+    await delayed;await route.fulfill({status:503,json:{error:"fixture_rejected_start"}});
+  },{times:1});
   await click("Deploy Cold Approach");
+  try{await expectNoFilm();assert.deepEqual(mediaRequests,[]);}finally{releaseStart();}
+  await card().getByRole("alert").waitFor();
+  await click("Deploy Cold Approach");
+  await film("arrival").waitFor();
+  await decodeVideo("arrival");
+  const beforeShortcut=commands;
+  await page.keyboard.press("s");
+  await page.keyboard.press("1");
+  assert.equal(commands,beforeShortcut,"combat hotkeys must not act through the story");
+  await film("arrival").getByRole("button",{name:"Pause",exact:true}).click();
+  await seek("arrival",1.2);
+  await expectCaption("arrival","The Dead Relay was secured.");
+  await film("arrival").getByRole("combobox",{name:"Captions"}).selectOption("pl");
+  await expectCaption("arrival","Dead Relay zostało zabezpieczone.");
+  await film("arrival").getByRole("combobox",{name:"Captions"}).selectOption("off");
+  assert.equal(await film("arrival").locator("[data-op03-caption]").count(),0);
+  await film("arrival").getByRole("combobox",{name:"Captions"}).selectOption("en");
+  await seek("arrival",5.0);
+  await expectCaption("arrival","Beyond it, no one could vouch for the road.");
+  await filmFits("arrival");
+  if(process.env.C1_QA_SCREENSHOTS)await film("arrival").screenshot({path:process.env.C1_QA_SCREENSHOTS+"/narrative-arrival.png"});
+  const beforeSkip=await inspect();
+  await click("Skip scene");
+  await expectNoFilm();
+  assert.deepEqual(await inspect(),beforeSkip,"skipping cannot mutate the accepted run");
   await page.locator('.t-shell[data-screen="battle"]').waitFor({timeout:15000});
   console.log("BATTLE",await page.evaluate(()=>TacticalOps.getState().screen));
   const req=page.waitForResponse(r=>r.url().endsWith("/campaign/cold/command") && r.status()===200);
@@ -62,9 +124,13 @@ try{
   await click("Abandon attempt");
   await click("Confirm abandon");
   await click("Deploy Cold Approach");
+  await film("arrival").waitFor();
+  await page.keyboard.press("Escape");
+  await expectNoFilm();
   await page.locator('.t-shell[data-screen="battle"]').waitFor({timeout:15000});
   await page.reload();
   await click("Resume Cold Approach");
+  await expectNoFilm();
   await page.locator('.t-shell[data-screen="battle"]').waitFor({timeout:15000});
   const result=page.locator('[data-campaign-c1="result"]');
   const endCombat=async (endpoint,outcome)=>{
@@ -101,6 +167,8 @@ try{
   })]);
   try{
     await text("Recording result");
+    await expectNoFilm();
+    assert.equal(await result.getByText("Read field dialogue").count(),0);
     assert.deepEqual(await imageNames(result),[coldImage]);
     assert.deepEqual(resultArt,[],"never request outcome art while pending");
     assert.equal(await result.getByRole("button",{name:"Return to War Table"}).isDisabled(),true);
@@ -118,13 +186,21 @@ try{
   const retryResponse=await retried;
   assert.deepEqual(retryResponse.request().postDataJSON(),originalBody);
   await text("Defeat confirmed");
+  assert.equal(await result.getByText("Read field dialogue").count(),1);
+  await expectNoFilm();
   assert.deepEqual(await imageNames(result),["op03-c01-defeat.webp"]);
   assert.match(await result.innerText(),/0 \/ 4 complete/i);
   assert.match(await result.innerText(),new RegExp("Round "+defeat.round+" · 0 allies standing"));
   assert.deepEqual(await inspect(),afterDefeat);
   await snapshotState("03c-result-defeat",result);
   await click("Return to War Table");
+  assert.equal(await card().getByRole("button",{name:"Watch discovery scene"}).count(),0);
   await click("Deploy Cold Approach");
+  await film("arrival").waitFor();
+  await decodeVideo("arrival");
+  await seek("arrival",7.80);
+  await film("arrival").waitFor({state:"hidden",timeout:5000});
+  await expectNoFilm();
   await page.locator('.t-shell[data-screen="battle"]').waitFor({timeout:15000});
 
   // Use legal worker commands and the canonical app/host/client to settle the following win.
@@ -139,12 +215,41 @@ try{
   await text("Record available");
   assert.deepEqual(await imageNames(card()),["op03-c02-unverified-record.webp"]);
   await snapshotState("04-record",card());
+  const beforeRecordScene=await inspect();
+  assert.ok(!mediaRequests.some(x=>x.includes("02_Unverified_Record")),"record media must be loaded on demand");
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await click("Watch discovery scene");
+  await film("record").waitFor();
+  assert.equal(await clip("record").count(),0);
+  await expectCaption("record","It points to an isolated terminal.");
+  await click("Continue");
+  assert.ok(!mediaRequests.some(x=>x.includes("02_Unverified_Record")));
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await page.route("**/02_Unverified_Record.mp4",route=>route.fulfill({status:404}),{times:1});
+  await click("Watch discovery scene");
+  await film("record").getByRole("status").filter({hasText:"Video unavailable"}).waitFor();
+  await expectCaption("record","It points to an isolated terminal.");
+  if(process.env.C1_QA_SCREENSHOTS)await film("record").screenshot({path:process.env.C1_QA_SCREENSHOTS+"/narrative-record-fallback.png"});
+  await click("Continue");
+  await click("Watch discovery scene");
+  await decodeVideo("record");
+  await film("record").getByRole("button",{name:"Pause",exact:true}).click();
+  await seek("record",3.55);
+  await expectCaption("record","It points to an isolated terminal.");
+  await filmFits("record");
+  if(process.env.C1_QA_SCREENSHOTS)await film("record").screenshot({path:process.env.C1_QA_SCREENSHOTS+"/narrative-record.png"});
+  await click("Skip scene");
+  assert.equal(await page.evaluate(()=>document.activeElement?.textContent?.trim()),"Watch discovery scene");
+  assert.deepEqual(await inspect(),beforeRecordScene,"playback, skip and fallback must never acknowledge the record");
+  console.log("NARRATIVE_AUTHORITATIVE_GATES; SYNC_EN_PL_OFF; REAL_H264; STATIC_OFFLINE_AND_REDUCED_MOTION; ESC_AND_FOCUS; NO_PROGRESS_WRITES");
   await click("Acknowledge record");
   await text("Acknowledged · server-confirmed");
   assert.deepEqual(await imageNames(card()),["op03-silent-route-key-art.webp","op03-c03-direct-approach.webp","op03-c03-staged-approach.webp","op03-c04-signed-report.webp"]);
   assert.match(await card().innerText(),/2 \/ 4 complete/i);
   assert.equal(await card().getByRole("button",{name:/deploy|signed report/i}).count(),0);
   await card().getByLabel("Signed Report locked").waitFor();
+  assert.equal(await card().getByRole("button",{name:"Watch discovery scene"}).count(),0);
+  assert.ok(!mediaRequests.some(x=>/Dead_Air/i.test(x)));
   await snapshotState("05-compare",card());
   const snapshot=await inspect();
   await click("Compare Direct");

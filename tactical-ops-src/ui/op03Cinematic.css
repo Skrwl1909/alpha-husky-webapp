@@ -1,0 +1,53 @@
+/* Physical layout of the OP03 QA player. Native modal owns focus and input. */
+#tacticalOpsRoot .c1v-film {
+  --film-ink:#0c151a;--film-line:#526b70;--film-paper:#f4f4e9;
+  box-sizing:border-box;position:fixed;inset:0;margin:auto;padding:0;border:1px solid var(--film-line);
+  background:var(--film-ink);color:var(--film-paper);border-radius:10px;
+  inline-size:min(calc(100% - 24px),430px);
+  max-block-size:calc(100vh - 24px);max-block-size:calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  overflow:auto;overscroll-behavior:contain;box-shadow:0 28px 100px #000c;
+}
+#tacticalOpsRoot .c1v-film:not([open]){display:none}
+#tacticalOpsRoot .c1v-film::backdrop{background:#050a0eec}
+#tacticalOpsRoot .c1v-film-head{
+  display:flex;justify-content:space-between;gap:8px;align-items:center;padding:9px 10px;
+}
+#tacticalOpsRoot .c1v-film-head p{
+  margin:0 0 3px;color:#a7d6cc;font:700 10px/1.3 ui-monospace,monospace;
+}
+#tacticalOpsRoot .c1v-film h2{margin:0;color:#f4f4e9;font:700 clamp(20px,5vw,28px)/1.04 Georgia,serif}
+#tacticalOpsRoot .c1v-film-stage {
+  background:#03080c;position:relative;block-size:min(54vh,490px);block-size:min(54dvh,490px);overflow:hidden;
+}
+#tacticalOpsRoot .c1v-film-stage[data-reading=true]{block-size:clamp(84px,21vh,190px)}
+#tacticalOpsRoot .c1v-film-stage img,#tacticalOpsRoot .c1v-film-stage video{
+  display:block;position:absolute;inset:0;inline-size:100%;block-size:100%;object-position:center;
+}
+#tacticalOpsRoot .c1v-film-stage img{object-fit:cover;object-position:center 45%}
+#tacticalOpsRoot .c1v-film-stage video{object-fit:contain;background:#03080c;opacity:0}
+#tacticalOpsRoot .c1v-film-stage[data-ready=true] video{opacity:1}
+#tacticalOpsRoot .c1v-film-caption {
+  margin:0;position:absolute;inset:auto 0 0;padding:14px 12px 9px;text-align:center;
+  color:#fff;background:linear-gradient(transparent,#03080cf7 30%);
+  font:650 14px/1.3 system-ui,sans-serif;text-shadow:0 1px 3px #000;
+}
+#tacticalOpsRoot .c1v-film-caption strong,#tacticalOpsRoot .c1v-film-read strong,#tacticalOpsRoot .c1v-radio strong{
+  display:block;margin-bottom:3px;color:#bde8df;font:750 10px/1.25 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.1em;
+}
+#tacticalOpsRoot .c1v-film-foot{padding:8px 10px 10px;border-top:1px solid #314548}
+#tacticalOpsRoot .c1v-film-controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#tacticalOpsRoot .c1v-film-btn,#tacticalOpsRoot .c1v-film select{
+  box-sizing:border-box;min-block-size:44px;min-inline-size:44px;flex:none;padding:4px 8px;border-radius:5px;
+  background:#203332;color:#f4f4e9;border:1px solid #587671;font:700 12px/1.2 system-ui,sans-serif;
+}
+#tacticalOpsRoot .c1v-film [data-op03-skip]{background:#bce2d6;color:#102422;border-color:#bce2d6}
+#tacticalOpsRoot .c1v-film-btn:focus-visible,#tacticalOpsRoot .c1v-film select:focus-visible{
+  outline:2px solid #f1d294;outline-offset:2px;
+}
+#tacticalOpsRoot .c1v-film-language{display:inline-flex;align-items:center;gap:4px;color:#c2d3d4;font:700 11px system-ui,sans-serif}
+#tacticalOpsRoot .c1v-film-status,#tacticalOpsRoot .c1v-film-read p{margin:0 0 8px;color:#e2efeb;font:600 13px/1.35 system-ui,sans-serif}
+#tacticalOpsRoot .c1v-radio{
+  margin:7px 0 9px;padding:0 9px;border:1px solid #40565b;background:#172328;color:#e2efeb;font:600 13px/1.4 system-ui,sans-serif;
+}
+#tacticalOpsRoot .c1v-radio summary{min-block-size:44px;align-content:center;cursor:pointer}
+#tacticalOpsRoot .c1v-radio p{margin:0 0 8px}

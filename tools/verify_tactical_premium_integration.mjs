@@ -9,6 +9,16 @@ const heads=['02908d0c2e9d65c16efc406cff3fae3f6316cade','de5a506d1142b2c61eb8fd8
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1024});
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
+/* CAMPAIGN_C1_NARRATIVE_START */
+if (git('ls-tree','HEAD','tools/verify_campaign_c1_narrative_provenance.mjs').trim()) {
+ const expected='f698c3780556fc4c5e57d0160faa13e33697eb84';
+ assert.equal(git('rev-parse','HEAD:tools/verify_campaign_c1_narrative_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_campaign_c1_narrative_provenance.mjs','tools/verify_campaign_c1_narrative_provenance.mjs').trim(),expected);
+ const {verifyCampaignC1Narrative}=await import('./verify_campaign_c1_narrative_provenance.mjs');
+ verifyCampaignC1Narrative(expected);process.exit(0);
+}
+/* CAMPAIGN_C1_NARRATIVE_END */
+
 /* CAMPAIGN_C1_VISUAL_START */
 if (git('ls-tree','HEAD','tools/verify_campaign_c1_visual_provenance.mjs').trim()) {
  const expected='7cb31f9f4c13d15651b0fdda5807241be7f88992';

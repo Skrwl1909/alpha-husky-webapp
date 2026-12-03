@@ -1,4 +1,4 @@
-import {C1CampaignCard,C1CampaignResults} from "./CampaignC1";
+import {C1CampaignCard,C1CampaignResults,C1ArrivalCinematic} from "./CampaignC1";
 import {isColdRun} from "../host/campaignC1";
 import {CounterstrikeCard,CounterstrikeBrief,CounterstrikeResults} from "./Counterstrike";
 import {COUNTERSTRIKE_ID} from "../data/counterstrike";
@@ -1736,6 +1736,7 @@ export function TacticalApp() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector("#tacticalOpsRoot dialog[data-op03-cinematic][open]")) return;
       const st = useBattleStore.getState();
       const actor = st.battle.units.find((u) => u.id === st.battle.activeId);
       if (e.key === "1" && actor) selectSkill(actor.skillIds[0]);
@@ -1762,7 +1763,7 @@ export function TacticalApp() {
       {screen === "hub" ? <Hub /> : null}
       {screen === "war-table" ? <WarTable /> : null}
       {screen === "brief" ? useBattleStore.getState().selectedMissionId===COUNTERSTRIKE_ID ? <CounterstrikeBrief/> : <Brief /> : null}
-      {screen === "battle" ? <BattleScreen /> : null}
+      {screen === "battle" ? <><BattleScreen /><C1ArrivalCinematic key={useBattleStore.getState().currentRunKey}/></> : null}
       {screen === "sector" ? <Sector /> : null}
       {screen === "results" ? isColdRun(useBattleStore.getState().currentRunKey) ? <C1CampaignResults/> : useBattleStore.getState().selectedMissionId===COUNTERSTRIKE_ID ? <CounterstrikeResults/> : lastHowl ? <LastHowlResults view={lastHowl} /> : <Results /> : null}
       {screen === "defeat" ? <Defeat /> : null}
