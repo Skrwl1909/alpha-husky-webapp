@@ -9,6 +9,14 @@ const heads=['02908d0c2e9d65c16efc406cff3fae3f6316cade','de5a506d1142b2c61eb8fd8
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1024});
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
+/* tools/verify_campaign_cinematic_v2_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_campaign_cinematic_v2_provenance.mjs').trim()) {
+ const expected='7785dfb237d7a48428fc60c958e4a5cfdaed9afd';
+ assert.equal(git('rev-parse','HEAD:tools/verify_campaign_cinematic_v2_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_campaign_cinematic_v2_provenance.mjs','tools/verify_campaign_cinematic_v2_provenance.mjs').trim(),expected);
+ const {verifyCandidate}=await import('./verify_campaign_cinematic_v2_provenance.mjs');
+ verifyCandidate(expected);process.exit(0);
+}
 /* tools/verify_tactical_archive_layout_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_tactical_archive_layout_provenance.mjs').trim()) {
  const expected='88b07014f464e1508a63b13fb9468e9fe2dcea5f';
