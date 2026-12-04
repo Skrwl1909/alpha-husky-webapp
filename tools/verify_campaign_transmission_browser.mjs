@@ -74,7 +74,7 @@ try{
  const mark=planning.locator("img.ctv2-mark");
  await mark.waitFor();
  const commsMark=await mark.evaluate(el=>el.currentSrc);
- assert.equal(new URL(commsMark).pathname,"/images/tactical_ops/presentation/comms/CO-COM-02.svg");
+ assert.equal(new URL(commsMark).pathname,"/images/tactical_ops/presentation/comms/CO-COM-01.svg");
  await page.waitForFunction(()=>document.querySelector('[data-campaign-transmission="DA-00"] img.ctv2-mark')?.naturalWidth>0);
  assert.equal(await planning.locator(".ctv2-copy p").innerText(),"Two ways to the terminal. Neither comes with guarantees.");
  for(const width of [320,360,390,430]){
@@ -91,7 +91,7 @@ try{
  if(screenshots){await mkdir(screenshots,{recursive:true});await planning.screenshot({path:resolve(screenshots,"pack-comms-dead-air-mobile.png"),animations:"disabled"});}
  await next(planning).click();
  assert.equal(await speaker(planning).innerText(),"Howler");
- assert.equal(await mark.getAttribute("src"),"/images/tactical_ops/presentation/comms/CO-COM-01.svg");
+ assert.equal(await mark.getAttribute("src"),"/images/tactical_ops/presentation/comms/CO-COM-02.svg");
  assert.equal(await planning.locator(".ctv2-copy p").innerText(),"Then we choose which risk we take.");
  if(screenshots)await planning.screenshot({path:resolve(screenshots,"howler-dead-air-mobile.png"),animations:"disabled"});
  assert.equal(await sound(planning).getAttribute("aria-pressed"),"false");

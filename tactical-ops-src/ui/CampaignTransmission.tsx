@@ -47,7 +47,7 @@ function playChannelTick(){
 
 function SpeakerMark({speaker}:{speaker:StoryLine["speaker"]}){
   const [failed,setFailed]=useState(false);
-  const asset="/images/tactical_ops/presentation/comms/"+(speaker==="COMMS"?"CO-COM-02.svg":"CO-COM-01.svg");
+  const asset="/images/tactical_ops/presentation/comms/"+(speaker==="COMMS"?"CO-COM-01.svg":"CO-COM-02.svg");
   if(!failed)return <img className="ctv2-mark" src={asset}
     alt="" aria-hidden="true" onError={()=>setFailed(true)}/>;
   return <svg className="ctv2-mark" aria-hidden="true" viewBox="0 0 36 36" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">

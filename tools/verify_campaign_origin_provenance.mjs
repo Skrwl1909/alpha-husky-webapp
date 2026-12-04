@@ -30,7 +30,7 @@ const approved={
   ],
   "js/tactical_ops.js": [
     "M",
-    "bca3f9abd079df2dac064d4985c60729ed50459a"
+    "5ba5a3c5f9c90df85d12544c508b12dc2df81a3a"
   ],
   "tactical-ops-src/data/campaignOriginAuthority.ts": [
     "A",
@@ -78,7 +78,7 @@ const approved={
   ],
   "tactical-ops-src/ui/CampaignTransmission.tsx": [
     "A",
-    "1b5e4465f43a6017d104bd467b15154463149df8"
+    "0e2585e291bc61d9ebb8b322176b6d059c31e6c8"
   ],
   "tactical-ops-src/ui/CinematicArchive.tsx": [
     "M",
@@ -130,7 +130,7 @@ const approved={
   ],
   "tools/verify_campaign_transmission_browser.mjs": [
     "A",
-    "d46532f0749e49da2a87df4a9f4d421c84650a0b"
+    "c9a108b3369bfe4fe26be9c5601c054ea1b30425"
   ]
 };
 const git=(...args)=>execFileSync("git",args,{encoding:"utf8",maxBuffer:32*1024*1024}).trim();
