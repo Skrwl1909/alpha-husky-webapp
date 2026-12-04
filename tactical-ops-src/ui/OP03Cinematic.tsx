@@ -1,5 +1,6 @@
 import {CampaignFilmAccessDenied,loadCampaignFilm} from "../host/cinematicMedia";
-import {useEffect,useId,useLayoutEffect,useRef,useState} from "react";
+import {useCallback,useEffect,useId,useLayoutEffect,useRef,useState} from "react";
+import {ArrowRight,BookOpen,Captions,Pause,Play,SkipForward,Volume2,VolumeX,type LucideIcon} from "lucide-react";
 import {CAMPAIGN_LANGUAGE,OP03_SCENES,type SceneId,type StoryCue,type StoryLine} from "../data/op03Narrative";
 
 const ROOT="/images/tactical_ops/presentation/campaign/op03/";
@@ -12,6 +13,7 @@ const UI={
 const TRANSFER_TIMEOUT_MS=30_000;
 const POSTER_TIMEOUT_MS=12_000;
 const DECODE_TIMEOUT_MS=6_000;
+const CHROME_IDLE_MS=3_000;
 const motionQuery="(prefers-reduced-motion: reduce)";
 const preferStatic=()=>window.matchMedia?.(motionQuery).matches??false;
 
@@ -36,6 +38,18 @@ export function OP03Cinematic({scene,runId,onDismiss}:{scene:SceneId;runId?:stri
   const [reading,setReading]=useState(preferStatic);
   const [stage,setStage]=useState<"loading"|"playing"|"paused"|"reading">(reading?"reading":"loading");
   const [fallback,setFallback]=useState("");
+  const [chrome,setChrome]=useState(true);
+  const chromeTimer=useRef<number|undefined>(undefined);
+  const canHide=stage==="playing"&&!reading;
+  const revealChrome=useCallback(()=>{
+    setChrome(true);
+    window.clearTimeout(chromeTimer.current);
+    if(canHide)chromeTimer.current=window.setTimeout(()=>setChrome(false),CHROME_IDLE_MS);
+  },[canHide]);
+  useEffect(()=>{
+    revealChrome();
+    return()=>window.clearTimeout(chromeTimer.current);
+  },[revealChrome]);
   const language=CAMPAIGN_LANGUAGE;
   const [source,setSource]=useState<string|null>(null);
   const [captions,setCaptions]=useState(true);
@@ -62,7 +76,7 @@ export function OP03Cinematic({scene,runId,onDismiss}:{scene:SceneId;runId?:stri
     try{
       if(!node?.showModal)throw new Error("modal unavailable");
       if(!node.open)node.showModal();
-      node.querySelector<HTMLElement>("[data-op03-skip]")?.focus();
+      node.querySelector<HTMLElement>(".c1v-film-head h2")?.focus({preventScroll:true});
     }catch{dismissRef.current();}
     return()=>{
       if(node?.open)node.close();
@@ -152,12 +166,19 @@ export function OP03Cinematic({scene,runId,onDismiss}:{scene:SceneId;runId?:stri
     return()=>window.clearTimeout(timer);
   },[stage,reading,source]);
 
+  const icon=(Icon:LucideIcon)=><Icon size={19} strokeWidth={1.7} aria-hidden="true" focusable="false"/>;
+  const advance=reading?"Continue":"Skip scene";
   return <dialog ref={dialog} className="c1v-film" data-op03-cinematic={scene} aria-labelledby={titleId}
+    data-reading={reading} data-chrome={!canHide||chrome}
+    onPointerDown={revealChrome} onPointerMove={e=>{if(e.pointerType==="mouse")revealChrome();}}
+    onFocusCapture={revealChrome} onKeyDownCapture={revealChrome}
     onCancel={e=>{e.preventDefault();dismiss();}}>
     <div className="c1v-film-frame">
       <header className="c1v-film-head"><div><p>OPERATION 03 / {number} · THE SILENT ROUTE</p>
-        <h2 id={titleId}>{title}</h2></div>
-        <button type="button" className="c1v-film-btn" data-op03-skip onClick={dismiss}>{reading?"Continue":"Skip scene"}</button>
+        <h2 id={titleId} tabIndex={-1}>{title}</h2></div>
+        <button type="button" className="c1v-film-btn" data-op03-skip aria-label={advance} title={advance} onClick={dismiss}>
+          {reading?<>{icon(ArrowRight)}<span>Continue</span></>:icon(SkipForward)}
+        </button>
       </header>
       <div className="c1v-film-stage" data-reading={reading} data-ready={ready}>
         {mediaPoster||poster?<img src={mediaPoster??ROOT+poster} alt="" aria-hidden="true"/>:null}
@@ -171,7 +192,7 @@ export function OP03Cinematic({scene,runId,onDismiss}:{scene:SceneId;runId?:stri
           onEnded={dismiss}
           onError={()=>readInstead("Video unavailable. The scene is available below.")}/>:null}
         {!reading&&captions&&caption?<p className="c1v-film-caption" lang={language} data-op03-caption>
-          <strong>{speaker(caption)}</strong>{caption[language]}</p>:null}
+          <strong>{speaker(caption)}</strong><span>{caption[language]}</span></p>:null}
       </div>
       <footer className="c1v-film-foot">
         {!reading&&stage==="loading"?<p className="c1v-film-status" role="status">{source?"Starting video…":"Downloading scene…"}</p>:null}
@@ -181,16 +202,16 @@ export function OP03Cinematic({scene,runId,onDismiss}:{scene:SceneId;runId?:stri
           {cues.map(c=><p key={c.startMs}><strong>{speaker(c)}</strong>{c[language]}</p>)}
         </div>:null}
         <div className="c1v-film-controls">
-          {!reading&&source?<><button type="button" className="c1v-film-btn" onClick={()=>{
+          {!reading&&source?<><button type="button" className="c1v-film-btn" aria-label={stage==="paused"?"Play":"Pause"} title={stage==="paused"?"Play":"Pause"} onClick={()=>{
             const v=video.current;if(!v)return;
             if(stage==="loading"||!v.paused){activation.current++;v.pause();setStage("paused");}
             else play(v);
-          }}>{stage==="paused"?"Play":"Pause"}</button>
-          <button type="button" className="c1v-film-btn" aria-pressed={!muted}
-            onClick={()=>{const v=video.current;if(v)v.muted=!muted;setMuted(!muted);}}>Sound</button></>:null}
-          {!reading?<button type="button" className="c1v-film-btn" aria-pressed={captions}
-            onClick={()=>setCaptions(v=>!v)}>Captions</button>:null}
-          {!reading?<button type="button" className="c1v-film-btn" onClick={()=>readInstead("")}>Read instead</button>:null}
+          }}>{icon(stage==="paused"?Play:Pause)}</button>
+          <button type="button" className="c1v-film-btn" aria-label="Sound" title={muted?"Turn sound on":"Mute sound"} aria-pressed={!muted}
+            onClick={()=>{const v=video.current;if(v)v.muted=!muted;setMuted(!muted);}}>{icon(muted?VolumeX:Volume2)}</button></>:null}
+          {!reading?<button type="button" className="c1v-film-btn" aria-label="Captions" title="Captions" aria-pressed={captions}
+            onClick={()=>setCaptions(v=>!v)}>{icon(Captions)}</button>:null}
+          {!reading?<button type="button" className="c1v-film-btn" aria-label="Read instead" title="Read instead" onClick={()=>readInstead("")}>{icon(BookOpen)}</button>:null}
         </div>
       </footer>
     </div>
