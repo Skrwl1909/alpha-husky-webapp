@@ -50,7 +50,7 @@ export function StoryResultView({
         </div>
         {confirmed ? transmission : null}
         <TacticalLootReveal result={rewards} />
-        {confirmed&&replayRun?.runId===runId&&replayRun?.missionId===missionId?<ReplayResult run={replayRun} confirmed/>:null}
+        {confirmed&&replayRun&&replayRun.runId===runId&&replayRun.missionId===missionId?<ReplayResult run={replayRun} confirmed/>:null}
         {confirmed && runId && missionId ? <CampaignLadderResult key={runId} runId={runId} rewardId={missionId}/> : null}
         {confirmed && atlasPointsGranted===1 ? <p className="t-story-result-unlock">+1 SIGNAL ATLAS POINT · FIRST VERIFIED CLEAR</p> : null}
         {op02Ready ? <p className="t-story-result-unlock">{op02Cleared ? "OP 02 CLEARED" : "OP 02 READY"}</p> : null}

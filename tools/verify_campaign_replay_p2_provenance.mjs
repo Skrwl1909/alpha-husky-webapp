@@ -33,7 +33,7 @@ const approved={
   ],
   "js/tactical_ops.js": [
     "M",
-    "b9fd4efe9dfa53bc8bec7ff50b0c8efc629c50ec"
+    "85fcf0b1af91abbef287cf14a2521f3bb6c30fa2"
   ],
   "tactical-ops-src/host/campaignC11.ts": [
     "M",
@@ -57,15 +57,15 @@ const approved={
   ],
   "tactical-ops-src/ui/App.tsx": [
     "M",
-    "8ffdd36f0ae22b87acbfd60dd7716764330a5b2d"
+    "39f86d7285c403c28d2e8477dc1593f7344fe6c8"
   ],
   "tactical-ops-src/ui/Battle.tsx": [
     "M",
-    "eca880bd4a94b1e45130d01aedcbe014e5989ec2"
+    "1c7494b1cd8d6e905005001525bf25477a0fc76a"
   ],
   "tactical-ops-src/ui/CampaignOrigin.tsx": [
     "M",
-    "e73c23175d992bae8fc8fafed768412c46a9221d"
+    "ca54a790386eceaf270849cfea3d516a0767286f"
   ],
   "tactical-ops-src/ui/CampaignReplay.tsx": [
     "A",
@@ -73,7 +73,7 @@ const approved={
   ],
   "tactical-ops-src/ui/StoryResultView.tsx": [
     "M",
-    "6688ac9224d04440b3ce2d819a61b7e196a5fd6d"
+    "60b0f28c6721a6442def5d38cd60b1f4b2845ac9"
   ],
   "tactical-ops-src/ui/campaignReplay.css": [
     "A",

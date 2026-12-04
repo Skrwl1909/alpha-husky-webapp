@@ -1098,7 +1098,7 @@ function Brief() {
                 : !canStartFieldContracts ? "Contracts require a compatible Field Op."
                 : "Unavailable for this rotation. Refresh the War Table for current eligibility."}</p>
             </div> : null}
-            {replayPick?.missionId===mission?.missionId ? <p className="t-brief-purpose-meta">
+            {replayPick&&replayPick.missionId===mission?.missionId ? <p className="t-brief-purpose-meta">
               {replayModeLabel(replayPick.mode)} · target {replaySlotLabel(replayPick.targetSlot)} · fixed on server acceptance
             </p> : null}
             {deploymentWindow ? <p className="t-brief-purpose-meta" data-g4-brief-window="true">{resuming ? "ACCEPTED TIMING · " : ""}{deploymentWindow.text}</p> : null}
@@ -1456,7 +1456,7 @@ function Results() {
   const recordedFieldResult = matchingAfterActionReceipt(fieldResult, currentRunKey, selectedMissionId);
   const recordedFieldMilestone = recordedFieldResult && fieldMilestone?.runId === recordedFieldResult.runId ? fieldMilestone : null;
   const recordedCampaignResult = matchingAfterActionReceipt(campaignResult, currentRunKey, selectedMissionId);
-  const acceptedReplay=useBattleStore(s=>s.replayRun?.runId===s.currentRunKey?s.replayRun:null);
+  const acceptedReplay=useBattleStore(s=>s.replayRun&&s.replayRun.runId===s.currentRunKey?s.replayRun:null);
   const originBeat = !acceptedReplay ? originResultBeat(progression,currentRunKey,selectedMissionId,
     recordedCampaignResult,storySave,chapterMode,progressionCommitPending) : undefined;
   const originTransmission = originBeat && currentRunKey ? <OriginResultTransmission

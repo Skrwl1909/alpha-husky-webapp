@@ -63,7 +63,7 @@ export function OriginHoldTransmission(){
   const mission=useBattleStore(s=>s.selectedMissionId);
   const round=useBattleStore(s=>s.battle.reinforcement?.triggerRound);
   const chapter=useBattleStore(s=>s.chapterMode);
-  const replay=useBattleStore(s=>s.replayRun?.runId===s.currentRunKey);
+  const replay=useBattleStore(s=>Boolean(s.replayRun&&s.replayRun.runId===s.currentRunKey));
   const run=p?.operations?.["dead-relay"]?.activeMissionRun;
   const beat=!chapter && !replay && mission && runId && run?.runId===runId ? originTraceBeat(p,mission,run,round):undefined;
   return beat && runId ? <OriginTransmission key={runId+":"+beat} id={beat} context={runId} field/>:null;
