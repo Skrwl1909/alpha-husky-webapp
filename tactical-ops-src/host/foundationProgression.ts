@@ -271,7 +271,7 @@ function apiPost(): ApiPost | null {
   return typeof fn === "function" ? (fn as ApiPost) : null;
 }
 
-function parseState(raw: unknown): FoundationProgressionState | null {
+export function parseState(raw: unknown): FoundationProgressionState | null {
   if (!raw || typeof raw !== "object") return null;
   const value = raw as Record<string, unknown>;
   const authority=value.operationAuthority as {version?:number;missionIds?:unknown}|undefined;
@@ -649,9 +649,10 @@ export async function startOperationMission(
   chapterIntelVersion?: 1,
   masteryVersion?: 2,
   missionRevision?: 2,
-): Promise<{ state: FoundationProgressionState; run: OperationMissionRun }> {
+  campaignReplay?: import('./campaignReplay').ReplayPick,
+): Promise<{ state: FoundationProgressionState; run: OperationMissionRun; campaignReplay?: unknown }> {
   const response = await request(chapterMode ? "/webapp/tactical-foundation/chapter/mission/start" : "/webapp/tactical-foundation/mission/start",
-    { requestId, expectedRevision, missionId, ...(missionRevision ? {missionRevision} : {}), ...(masteryVersion ? {masteryVersion} : {}), ...(squadIds ? { squadIds } : {}),
+    { requestId, expectedRevision, missionId, ...(!chapterMode && campaignReplay ? {campaignReplay} : {}), ...(missionRevision ? {missionRevision} : {}), ...(masteryVersion ? {masteryVersion} : {}), ...(squadIds ? { squadIds } : {}),
       ...(fieldOptions ? { fieldOptions } : {}), ...(rulesetVersion ? { rulesetVersion } : {}),
       ...(!chapterMode && chapterIntelVersion ? {chapterIntelVersion} : {}),
       ...(!chapterMode && ONLINE_OBJECTIVE[missionId] ? {recoverAuthorityVersion: 1} : {}) });
@@ -677,7 +678,7 @@ export async function startOperationMission(
       (rulesContract.missionRevision === 2 && isSurviveMission(missionId) && fieldContext?.reportVersion !== 3))) {
     throw new FoundationProgressionError("invalid_run_rules_contract");
   }
-  return { state: responseState(response), run: { started:value.started===true, runId: value.runId, missionId: value.missionId, squadIds: responseSquadIds, ...(parseAuthority(value.authority,value.runId,value.missionId)?{authority:parseAuthority(value.authority,value.runId,value.missionId)}:{}), ...(rulesContract ? { rulesContract: rulesContract } : {}), tacticalProfile: parseTacticalProfile(value.tacticalProfile), packMastery: parsePackMastery(value.packMastery), ...(value.playerGrowth != null ? { playerGrowth: requireRunGrowth(value.playerGrowth) } : {}), ...(Object.prototype.hasOwnProperty.call(value, "combatProfileV2") ? { combatProfileV2: parseCombatProfileV2(value.combatProfileV2) } : {}), ...parseMissionCombatProfileV3(value, rulesContract), ...(fieldContext ? { fieldContext } : {}), ...(parseCampaignContext(value.campaignContext) ? { campaignContext: parseCampaignContext(value.campaignContext)! } : {}), ...(parseChapterContext(value.chapterContext) ? { chapterContext: parseChapterContext(value.chapterContext) } : {}), ...(parseChapterIntel(value.chapterIntel,value.missionId as string) ? {chapterIntel:parseChapterIntel(value.chapterIntel,value.missionId as string)} : {}) } };
+  return { state: responseState(response), campaignReplay:response.campaignReplay, run: { started:value.started===true, runId: value.runId, missionId: value.missionId, squadIds: responseSquadIds, ...(parseAuthority(value.authority,value.runId,value.missionId)?{authority:parseAuthority(value.authority,value.runId,value.missionId)}:{}), ...(rulesContract ? { rulesContract: rulesContract } : {}), tacticalProfile: parseTacticalProfile(value.tacticalProfile), packMastery: parsePackMastery(value.packMastery), ...(value.playerGrowth != null ? { playerGrowth: requireRunGrowth(value.playerGrowth) } : {}), ...(Object.prototype.hasOwnProperty.call(value, "combatProfileV2") ? { combatProfileV2: parseCombatProfileV2(value.combatProfileV2) } : {}), ...parseMissionCombatProfileV3(value, rulesContract), ...(fieldContext ? { fieldContext } : {}), ...(parseCampaignContext(value.campaignContext) ? { campaignContext: parseCampaignContext(value.campaignContext)! } : {}), ...(parseChapterContext(value.chapterContext) ? { chapterContext: parseChapterContext(value.chapterContext) } : {}), ...(parseChapterIntel(value.chapterIntel,value.missionId as string) ? {chapterIntel:parseChapterIntel(value.chapterIntel,value.missionId as string)} : {}) } };
 }
 
 export function isRecoverAuthorityRun(runId: string | null | undefined): boolean {

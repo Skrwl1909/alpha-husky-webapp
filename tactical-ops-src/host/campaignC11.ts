@@ -52,7 +52,7 @@ function parseState(raw:Record<string,unknown>):C11State{
   return d as C11State;
 }
 
-function parseObjective(raw:unknown,b:Record<string,any>):C11Objective{
+export function parseObjective(raw:unknown,b:Record<string,any>):C11Objective{
   const o=asRecord(raw);
   if(!["inspect","pickup","extract","extracted"].includes(o.phase)||!cell(o.terminal)||
     !(o.key===null||cell(o.key))||!(o.extraction===null||cell(o.extraction))||

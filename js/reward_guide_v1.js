@@ -1,3 +1,4 @@
+import {REPLAY_GUIDE,parseReplay,replayRewardLine,utc} from "./campaign_replay_model.js";
 /** P3-B player discovery surface. The server is the only reward authority. */
 import { indexRewardCatalog } from "./reward_catalog_v1.js";
 import { LADDER_STATE, OPERATIONS, parseLadderResponse, rewardLine, slotLabel, visibleRewardLabel } from "./campaign_ladder_model.js";
@@ -260,6 +261,28 @@ export function mountRewardGuide(host,{apiPost,onNavigate}={}) {
         }
       },"rg-link"));
       group.append(detail);
+      root.insertBefore(group,tabs);
+    }).catch(()=>{});
+    void Promise.resolve().then(()=>apiPost(REPLAY_GUIDE,{})).then(raw=>{
+      if(!active||serial!==guideId||!root.contains(tabs))return;
+      const replay=parseReplay(raw);
+      if(!replay?.enabled)return;
+      const reward=replay.reward;
+      const group=el("details","rg-row");
+      group.setAttribute("aria-label","Campaign Replay rewards");
+      const summary=el("summary","rg-summary","Campaign Replay");
+      summary.append(badge("Weekly"));
+      const detail=el("div","rg-detail");
+      line(detail,"Rewarded Replay · "+replay.remaining+" wins left. Weekly reset "+utc(replay.resetAt)+". Unused allowances roll over up to 20.","rg-condition");
+      line(detail,"Verified rewarded victory: "+replayRewardLine(reward)+". A targeted shard on every "+reward.shardEvery+" rewarded wins.","rg-grant");
+      line(detail,"Supply: Rune Dust at every "+reward.runeDustEvery+" rewarded wins in each operation. Training, Archive and Tactical Simulation never add campaign replay rewards.");
+      line(detail,"Equipment: "+reward.equipmentChance*100+"% per eligible roll and guaranteed at "+reward.pityAt+" eligible rolls, at most one piece per week. Commander keeps its existing Loot & Honors separately.");
+      if(onNavigate)detail.append(button("Open War Table",async()=>{
+        if(active&&serial===guideId){
+          try{await onNavigate("war-table");}catch(_){if(active)showStatus("Source screen is unavailable. Try again.",true);}
+        }
+      },"rg-link"));
+      group.append(summary,detail);
       root.insertBefore(group,tabs);
     }).catch(()=>{});
     const tabs=el("div","rg-tabs");

@@ -1,3 +1,5 @@
+import {ReplayResult} from "./CampaignReplay";
+import type {ReplayBinding} from "../host/campaignReplay";
 import {CampaignLadderResult} from "./CampaignLadder";
 import type {ReactNode} from "react";
 import { TacticalLootReveal } from "./TacticalLootHonors";
@@ -18,12 +20,13 @@ type StoryResultViewProps = {
   lootAndHonors?: unknown;
   atlasPointsGranted?: number;
   runId?: string | null;
+  replayRun?: ReplayBinding|null;
   missionId?: string | null;
 };
 
 export function StoryResultView({
   title, mission, art, phase, op02Ready, op02Cleared, nextMission,
-  turns, squadStanding, squadDeployed, onAction, transmission, lootAndHonors, atlasPointsGranted, runId, missionId,
+  turns, squadStanding, squadDeployed, onAction, transmission, lootAndHonors, atlasPointsGranted, runId, missionId, replayRun,
 }: StoryResultViewProps) {
   const confirmed = phase === "saved";
   const rewards = parseLootHonors(lootAndHonors,runId??null,missionId??null,confirmed);
@@ -47,6 +50,7 @@ export function StoryResultView({
         </div>
         {confirmed ? transmission : null}
         <TacticalLootReveal result={rewards} />
+        {confirmed&&replayRun?.runId===runId&&replayRun?.missionId===missionId?<ReplayResult run={replayRun} confirmed/>:null}
         {confirmed && runId && missionId ? <CampaignLadderResult key={runId} runId={runId} rewardId={missionId}/> : null}
         {confirmed && atlasPointsGranted===1 ? <p className="t-story-result-unlock">+1 SIGNAL ATLAS POINT · FIRST VERIFIED CLEAR</p> : null}
         {op02Ready ? <p className="t-story-result-unlock">{op02Cleared ? "OP 02 CLEARED" : "OP 02 READY"}</p> : null}
