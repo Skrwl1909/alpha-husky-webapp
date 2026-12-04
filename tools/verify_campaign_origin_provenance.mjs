@@ -16,13 +16,21 @@ const approved={
     "A",
     "bcd5b9b4d109dea2d797db2c12891bc14530d0f7"
   ],
+  "images/tactical_ops/presentation/comms/CO-COM-01.svg": [
+    "A",
+    "d790e0bc7889dd2f9bf6acc30ad8a80362341c09"
+  ],
+  "images/tactical_ops/presentation/comms/CO-COM-02.svg": [
+    "A",
+    "fdd3367f30dab4f79a4ed0d13131f0d46d6ae02d"
+  ],
   "js/boot_loaders.js": [
     "M",
     "5a17e843ab7bec9fe66a0715cfe256c98fb4c458"
   ],
   "js/tactical_ops.js": [
     "M",
-    "a0b050a46c4f1b2fafa3e445eae0ce9e29229107"
+    "bca3f9abd079df2dac064d4985c60729ed50459a"
   ],
   "tactical-ops-src/data/campaignOriginAuthority.ts": [
     "A",
@@ -70,7 +78,7 @@ const approved={
   ],
   "tactical-ops-src/ui/CampaignTransmission.tsx": [
     "A",
-    "ced774469446fc84a5f98b4694cb3c01a6f9982d"
+    "1b5e4465f43a6017d104bd467b15154463149df8"
   ],
   "tactical-ops-src/ui/CinematicArchive.tsx": [
     "M",
@@ -87,14 +95,6 @@ const approved={
   "tactical-ops-src/ui/campaignTransmission.css": [
     "A",
     "3c7506848e5a2ab6bc808ae8644991369b3c50f9"
-  ],
-  "tactical-ops-src/ui/commsMarks/CO-COM-01.svg": [
-    "A",
-    "d790e0bc7889dd2f9bf6acc30ad8a80362341c09"
-  ],
-  "tactical-ops-src/ui/commsMarks/CO-COM-02.svg": [
-    "A",
-    "fdd3367f30dab4f79a4ed0d13131f0d46d6ae02d"
   ],
   "tactical-ops-src/version.ts": [
     "M",
@@ -130,7 +130,7 @@ const approved={
   ],
   "tools/verify_campaign_transmission_browser.mjs": [
     "A",
-    "1b950c1f1ea3d62bfd915318b33d355b97ee907a"
+    "d46532f0749e49da2a87df4a9f4d421c84650a0b"
   ]
 };
 const git=(...args)=>execFileSync("git",args,{encoding:"utf8",maxBuffer:32*1024*1024}).trim();
