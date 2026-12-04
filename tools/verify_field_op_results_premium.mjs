@@ -238,7 +238,7 @@ try{
   assert.equal(await page.locator('.t-field-results').getAttribute('data-recording'),'confirmed');
   const summary=page.getByText('Progression & eligibility',{exact:true});await summary.focus();await page.keyboard.press('Enter');
   assert(await summary.evaluate(e=>e.parentElement.open),'keyboard disclosure');
-  await page.getByText('Combat report · this device',{exact:true}).click();
+  await page.getByText('Combat details',{exact:true}).click();
   await page.locator('.t-field-results').evaluate(panel=>{
    const values=[...panel.querySelectorAll('h2,p,dt,dd,strong,summary,button,small,.t-kicker')].map(e=>[e,parseFloat(getComputedStyle(e).fontSize)]);
    values.forEach(([e,size])=>e.style.fontSize=(size*2)+'px');
@@ -267,9 +267,13 @@ try{
     }else{
      assert.match(await payout.innerText(),/CONFIRMED PAYOUT[\s\S]*\+8[\s\S]*EXP[\s\S]*\+16[\s\S]*Bones/);
      assert(await upgrade.evaluate(el=>{
-      const impact=document.querySelector('.t-fr-impact');
-      return impact ? Boolean(el.compareDocumentPosition(impact)&Node.DOCUMENT_POSITION_FOLLOWING) : true;
-     }),'next Forge upgrade belongs before world-impact details');
+      const panel=el.closest('.t-field-results');
+      const impact=panel?.querySelector('.t-fr-impact');
+      const primary=panel?.querySelector('.t-result-actions');
+      const payout=panel?.querySelector('.t-fr-payout-grid');
+      const before=(a,b)=>Boolean(a&&b&&(a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING));
+      return before(payout,primary)&&before(primary,el)&&(!impact||(before(payout,impact)&&before(impact,primary)));
+     }),'confirmed payout and consequence lead to the next action before optional Forge detail');
      assert.equal(await payout.locator('.t-fr-reward-unit').count(),2,'two receipt-confirmed reward units');
      assert.equal(await payout.locator('[data-reward=exp]').count(),1);
      assert.equal(await payout.locator('[data-reward=bones]').count(),1);

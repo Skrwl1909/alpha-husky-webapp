@@ -123,8 +123,8 @@ try{
     assert.equal(await records.count(),1,'permanent field records available');
     assert.equal(await records.getAttribute('open'),null,'secondary field archive collapsed by default');
     if(profile!=='unavailable') {
-      const action=deck.locator('[data-primary-purpose] .t-wt-main-cta');
-      assert(await action.isVisible(),'recommended operation CTA visible');
+      const action=deck.locator(profile==='resume'?'[data-saved-mode="field"] button':'[data-primary-purpose] .t-wt-main-cta');
+      assert(await action.isVisible(),'recommended or saved operation CTA visible');
       await action.scrollIntoViewIfNeeded();
       const hit=await action.evaluate(e=>{const b=e.getBoundingClientRect(),x=b.left+b.width/2,y=b.top+b.height/2;return b.width>=44&&b.height>=44&&document.elementFromPoint(x,y)===e||e.contains(document.elementFromPoint(x,y))});
       assert(hit,'primary CTA cannot be reached');
@@ -132,7 +132,8 @@ try{
     }
   }
   if(phase==='after'&&mode==='command'&&profile!=='unavailable'){
-   assert.equal(await page.locator('[data-primary-purpose]').count(),1);
+   assert.equal(await page.locator('[data-primary-purpose]').count(),profile==='resume'?0:1);
+   if(profile==='resume')assert.equal(await page.locator('[data-saved-mode=field]').count(),1,'one accepted Field Ops attempt replaces recommendation');
    const ids=await page.locator('[data-purpose-mission]').evaluateAll(es=>es.map(e=>e.dataset.purposeMission));assert.equal(new Set(ids).size,ids.length,'Duplicate mission targets');
    assert(!/RANK 4/.test(await page.locator('body').innerText()));
    if(profile==='veteran') {
@@ -140,7 +141,7 @@ try{
      if(await advanced.count()) { await advanced.click(); assert.equal(await page.evaluate(()=>fixture.store.getState().selectedDirectiveTier),'advanced'); }
      await page.evaluate(()=>fixture.store.setState({screen:'war-table'}));
    }
-   const button=page.locator('[data-primary-purpose] button');await button.click();assert.equal(await page.evaluate(()=>fixture.store.getState().screen),'brief','Primary opens actual brief');if(profile==='chapter')assert(await page.evaluate(()=>fixture.store.getState().chapterMode),'Chapter route preserved');
+   const button=page.locator(profile==='resume'?'[data-saved-mode="field"] button':'[data-primary-purpose] button');await button.click();assert.equal(await page.evaluate(()=>fixture.store.getState().screen),'brief','Primary opens actual brief');if(profile==='resume')assert.deepEqual(await page.evaluate(()=>[fixture.store.getState().selectedMissionId,fixture.store.getState().selectedSquadIds]),['field-squad-survival',['alpha','ally-02','ally-03']],'saved mission and accepted squad unchanged');if(profile==='chapter')assert(await page.evaluate(()=>fixture.store.getState().chapterMode),'Chapter route preserved');
   }
   if(phase==='after'&&mode==='results'&&profile!=='unavailable'&&profile!=='resume'){
     const next=page.locator('.t-result-actions .t-btn-primary').first(); await next.click();

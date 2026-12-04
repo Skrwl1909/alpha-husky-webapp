@@ -20,6 +20,7 @@ import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {OP03Cinematic} from '/tactical-ops-src/ui/OP03Cinematic.tsx';
 import {CinematicArchive} from '/tactical-ops-src/ui/CinematicArchive.tsx';
+import {useBattleStore} from '/tactical-ops-src/store/battleStore.ts';
 import {TACTICAL_CSS} from '/tactical-ops-src/styles.ts';
 const q=new URLSearchParams(location.search);
 if(q.has('height'))document.documentElement.style.setProperty('--tg-viewport-height',q.get('height')+'px');
@@ -28,8 +29,10 @@ window.apiPost=async(path,body)=>{
  const res=await fetch(path+'?fixture='+q.get('fixture'),{method:'POST',body:JSON.stringify(body)});
  const data=await res.json();if(!res.ok)throw {status:res.status,data};return data;
 };
+if(q.has('legacy'))useBattleStore.setState({progression:{campaignC1Preview:{version:1,activeRunId:null}}});
 function App(){
  const [open,setOpen]=useState(false);
+ if(q.has('legacy'))return <CinematicArchive/>;
  if(q.has('archive'))return <CinematicArchive preview={{eligible:true,opened:true,completed:1}}/>;
  return <><button type="button" onClick={()=>setOpen(true)}>Open first scene</button>
  {open?<OP03Cinematic scene="arrival" runId="qa-first" onDismiss={()=>setOpen(false)}/>:null}</>;
@@ -44,12 +47,23 @@ const srv=await createServer({configFile:false,esbuild:{jsx:"automatic"},server:
  configureServer(s){s.middlewares.use(async(req,res,next)=>{
   const u=new URL(req.url,"http://localhost");
   if(u.pathname==="/__cine_v2"){res.setHeader("Content-Type","text/html");return res.end(await s.transformIndexHtml(u.pathname,body));}
-  if(u.pathname!=="/webapp/tactical-foundation/campaign/cinematics/media")return next();
+  if(!u.pathname.startsWith("/webapp/"))return next();
   const chunks=[];for await(const chunk of req)chunks.push(chunk);
   const payload=JSON.parse(Buffer.concat(chunks).toString());
   const fixture=u.searchParams.get("fixture");
-  calls.push({fixture,method:req.method,payload});
+  calls.push({fixture,method:req.method,path:u.pathname,payload});
   res.setHeader("Content-Type","application/json");
+  if(u.pathname.endsWith("/preview/state")){
+   const ids=["silent-route-cold-approach","silent-route-unverified-record","silent-route-dead-air","silent-route-signed-report"];
+   return res.end(JSON.stringify({ok:true,data:{progressionRevision:3,campaign:{
+     version:1,definitionRevision:1,operationId:"silent-route",beats:ids.map(beatId=>({beatId,rewardPolicy:"NONE"})),
+     completedBeatIds:ids.slice(0,1),revision:2,previewEnabled:true,previewOpened:true,eligible:true,nextBeatId:ids[1],
+     activeAttempt:null,coldApproachAuthority:{version:1,missionId:ids[0],rewardPolicy:"NONE",workerAvailable:true,startAvailable:false,recordAvailable:true,resumeRunId:null},
+   }}}));
+  }
+  if(u.pathname!=="/webapp/tactical-foundation/campaign/cinematics/media"){
+   res.statusCode=404;return res.end(JSON.stringify({ok:false}));
+  }
   if(fixture==="denied"){res.statusCode=403;return res.end(JSON.stringify({ok:false,code:"cinematic_scene_locked"}));}
   res.end(JSON.stringify({ok:true,sceneId:payload.sceneId,mimeType:"video/mp4",base64:bytes.toString("base64")}));
  });},
@@ -114,6 +128,16 @@ try{
  await replay.tap();await playing(touch);await button(touch,"Skip scene").tap();await scene(touch).waitFor({state:"detached"});
  assert.deepEqual(calls.filter(x=>x.fixture==="archive").map(x=>x.payload),[{sceneId:"arrival"},{sceneId:"arrival"}]);
  await touch.close();console.log("PASS auto-hide, touch reveal, Read instead, and repeat archive playback without run ID or writes");
+ const legacy=await browser.newPage({viewport:{width:390,height:844},reducedMotion:"reduce"});
+ await legacy.goto(base+"?fixture=legacy&legacy");
+ await button(legacy,"Replay Cold Approach").waitFor();
+ assert.equal(await button(legacy,"Replay Unverified Record").count(),1);
+ assert.equal(await button(legacy,"Replay Dead Air").count(),0);
+ await button(legacy,"Replay Cold Approach").click();
+ await legacy.locator(".c1v-film-read strong").first().waitFor();
+ await button(legacy,"Continue").click();
+ assert.deepEqual(calls.filter(x=>x.fixture==="legacy"),[{fixture:"legacy",method:"POST",path:"/webapp/tactical-foundation/campaign/preview/state",payload:{campaignVersion:1}}]);
+ await legacy.close();console.log("PASS Archive opens directly from Legacy using only the authoritative preview read");
  const reduced=await browser.newPage({viewport:{width:844,height:390},isMobile:true,reducedMotion:"reduce"});
  await reduced.goto(base+"?fixture=reduced&height=356");await button(reduced,"Open first scene").click();
  await reduced.locator(".c1v-film-read strong").first().waitFor();

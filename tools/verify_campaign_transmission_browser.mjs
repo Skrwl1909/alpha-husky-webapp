@@ -77,6 +77,11 @@ try{
  assert.equal(new URL(commsMark).pathname,"/images/tactical_ops/presentation/comms/CO-COM-01.svg");
  await page.waitForFunction(()=>document.querySelector('[data-campaign-transmission="DA-00"] img.ctv2-mark')?.naturalWidth>0);
  assert.equal(await planning.locator(".ctv2-copy p").innerText(),"Two ways to the terminal. Neither comes with guarantees.");
+ const progress=(el,name)=>el.getByRole("img",{name,exact:true});
+ const stepStates=el=>el.locator(".ctv2-track i").evaluateAll(nodes=>nodes.map(node=>node.dataset.state));
+ assert.equal(await progress(planning,"Line 1 of 3").count(),1);
+ assert.deepEqual(await stepStates(planning),["current","ahead","ahead"]);
+ assert.equal(await planning.getByText("Then we choose which risk we take.",{exact:true}).count(),0,"future copy remains undisclosed");
  for(const width of [320,360,390,430]){
    await page.setViewportSize({width,height:width===320?568:844});
    for(const transmission of [planning,field])assert.ok(await transmission.evaluate(el=>{
@@ -91,6 +96,8 @@ try{
  if(screenshots){await mkdir(screenshots,{recursive:true});await planning.screenshot({path:resolve(screenshots,"pack-comms-dead-air-mobile.png"),animations:"disabled"});}
  await next(planning).click();
  assert.equal(await speaker(planning).innerText(),"Howler");
+ assert.equal(await progress(planning,"Line 2 of 3").count(),1);
+ assert.deepEqual(await stepStates(planning),["read","current","ahead"]);
  assert.equal(await mark.getAttribute("src"),"/images/tactical_ops/presentation/comms/CO-COM-02.svg");
  assert.equal(await planning.locator(".ctv2-copy p").innerText(),"Then we choose which risk we take.");
  if(screenshots)await planning.screenshot({path:resolve(screenshots,"howler-dead-air-mobile.png"),animations:"disabled"});
@@ -101,6 +108,7 @@ try{
  assert.equal(await sound(planning).getAttribute("aria-pressed"),"false");
  await skip(planning).focus();await page.keyboard.press("Enter");
  assert.equal(await page.evaluate(()=>document.activeElement?.textContent),"Replay");
+ assert.equal(await planning.locator(".ctv2-message,.ctv2-progress").count(),0,"closed channel keeps all lines hidden");
  await page.keyboard.press("Enter");
  assert.equal(await page.evaluate(()=>document.activeElement?.textContent),"Next");
  assert.equal(await speaker(planning).innerText(),"Pack Comms");
@@ -112,10 +120,15 @@ try{
  await replay(field).click();
  await page.emulateMedia({reducedMotion:"reduce"});
  assert.equal(await field.locator(".ctv2-wave i").first().evaluate(el=>getComputedStyle(el).animationName),"none");
+ assert.equal(await field.locator(".ctv2-copy p").evaluate(el=>getComputedStyle(el).animationName),"none");
  assert.deepEqual(await page.getByRole("region",{name:"Signed Report",exact:true}).getByText("Recovered · Bearer extracted",{exact:false}).allTextContents(),
     ["Recovered · Bearer extracted (Howler)","Recovered · Bearer extracted (CNC)","Recovered · Bearer extracted (Shadow)"]);
  await page.goto(url+"?field");
  await field.waitFor();
+ await page.locator("#tacticalOpsRoot").evaluate(el=>{
+   el.style.setProperty("--ah-safe-left","14px");
+   el.style.setProperty("--ah-safe-right","17px");
+ });
  for(const [width,height] of [[320,568],[360,800],[390,844],[430,932],[844,390]]){
    await page.setViewportSize({width,height});
    assert.ok(await field.evaluate(el=>{
@@ -124,10 +137,13 @@ try{
      const separate=(a,b)=>a.bottom<=b.top+1||b.bottom<=a.top+1||a.right<=b.left+1||b.right<=a.left+1;
      return board.height>=120&&board.width>0&&dock.height>=44&&comms.height>=44
        &&dock.bottom<=innerHeight+1&&comms.bottom<=innerHeight+1
+       &&comms.left>=14&&comms.right<=innerWidth-17
        &&separate(board,comms)&&separate(dock,comms)&&separate(board,dock);
    }),`Battle field/transmission/dock overlap or clipping at ${width}×${height}`);
+   if(screenshots&&(width===320||width===844))
+     await field.screenshot({path:resolve(screenshots,`field-${width}-safe-insets.png`),animations:"disabled"});
  }
  assert.deepEqual(backend,[]);
  assert.deepEqual(faults,[]);
- console.log("PASS Campaign Comms V2: real OP03 UI, locked lines/speaker, 320/360/390/430px, next/finish/skip/replay, keyboard focus, mute sync, motion preference, immutable bearer display and zero campaign requests.");
+ console.log("PASS Campaign Comms V2: real OP03 UI, locked lines/speaker and disclosure, responsive field rail/safe insets, next/finish/skip/replay, keyboard focus, mute sync, motion preference, immutable bearer display and zero campaign requests.");
 } finally{await browser?.close();await vite.close();}

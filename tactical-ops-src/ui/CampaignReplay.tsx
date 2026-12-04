@@ -70,13 +70,12 @@ export function CampaignReplay({model,busy,openReplay,resumeReplay,abandonReplay
  const running=state.activeRun as ReplayBinding|null;
  const withGear=reward&&state.enabled;
  return <section className="t-panel t-replay" aria-label="Campaign Replay" data-campaign-replay="phase-2">
-  <header><span className="t-kicker">WAR TABLE / AFTER ACTION</span><h2>Campaign Replay</h2>
-   <p>Return to secured operations without changing the story or awarding additional Atlas points.</p>
+  <header><h2>Campaign Replay</h2>
+   <p>Revisit completed operations. Your story and Atlas progress stay the same.</p>
   </header>
   {state.enabled?<div className="t-replay-quota">
    <strong>{state.remaining} rewarded wins left</strong><span>{state.used} used of {state.available} this week</span>
    <small>Resets {utc(state.resetAt)} · unused wins roll over, up to 20 available.</small>
-   {withGear?<small>{state.weeklyGearDropped?"Weekly equipment awarded. Pity pauses until reset.":`Account gear guarantee: ${state.gearPity} / ${reward.pityAt} eligible rolls · ${reward.equipmentChance*100}% gear chance`}.</small>:null}
   </div>:<p>New replay deployments are paused. Accepted runs, earned equipment and confirmed records remain available.</p>}
   {running?<div className="t-replay-quota"><strong>{replayModeLabel(running.mode)} · {MISSIONS[running.missionId]}</strong>
    <small>Target locked: {title(running.targetSlot)}</small><button type="button" disabled={busy||!!pending} className="t-btn" onClick={()=>resumeReplay(running)}>Resume accepted replay</button>
@@ -86,16 +85,24 @@ export function CampaignReplay({model,busy,openReplay,resumeReplay,abandonReplay
       <button type="button" className="t-btn" disabled={busy} onClick={()=>setAbandon("")}>Keep attempt</button>
       <button type="button" className="t-btn" disabled={busy} onClick={()=>{setAbandon("");abandonReplay(running);}}>Confirm abandon replay</button></>}</>:null}
   </div>:null}
-  {state.enabled&&reward?<p className="t-replay-preview">Rewarded victory: {replayRewardLine(reward)}. One targeted shard every {reward.shardEvery}th rewarded win; Supply grants Rune Dust every {reward.runeDustEvery} rewarded wins per operation. Training never consumes quota or advances Supply or pity.</p>:null}
+  {state.enabled&&reward?<details className="t-replay-track">
+    <summary><strong>Rewards &amp; weekly rules</strong></summary>
+    <div className="t-replay-trackbody">
+      <p>Each rewarded victory: {replayRewardLine(reward)}.</p>
+      <p>Earn a shard for your chosen slot every {reward.shardEvery} rewarded wins. Earn Rune Dust every {reward.runeDustEvery} rewarded wins in each operation.</p>
+      {withGear?<p>{state.weeklyGearDropped?"Weekly equipment awarded. Gear guarantee progress pauses until reset.":`Gear guarantee: ${state.gearPity} / ${reward.pityAt} eligible rolls · ${reward.equipmentChance*100}% gear chance`}.</p>:null}
+      <p>Training uses no weekly allowance and does not advance Supply or the gear guarantee.</p>
+    </div>
+  </details>:null}
   <div className="t-replay-operations">
    {state.enabled&&state.operations.map(op=>op.unlocked?<details key={op.id} className="t-replay-track">
     <summary><strong>{OP_LABELS[op.id]}</strong><small>OP {op.id.slice(2)}</small></summary>
     <div className="t-replay-trackbody">
      {reward?<p>Supply progress: {op.supplyWins % reward.runeDustEvery}/{reward.runeDustEvery} · 1 Rune Dust at the next milestone.</p>:null}
      {op.id==="op01"?<p>Signal Commander keeps Loot &amp; Honors; there is no additional replay equipment roll.</p>:null}
-     {op.id==="op03"?<p>Replay uses the recorded canonical route, never Tactical Simulation or Cinematic Archive.</p>:null}
+     {op.id==="op03"?<p>Fight again on the route in your Signed Report. Simulation and scene replays are separate.</p>:null}
      <p className="t-replay-preview" aria-label={"Replay mode for "+OP_LABELS[op.id]}>
-      <strong>{replayModeLabel(mode)}</strong> · {state.remaining?"This victory can spend one weekly allowance.":"No rewarded wins left this week."}
+      <strong>{replayModeLabel(mode)}</strong> · {state.remaining?"A win uses one of your rewarded wins.":"No rewarded wins left this week."}
      </p>
      <label>Target slot <select aria-label={"Target slot for "+OP_LABELS[op.id]} disabled={!!running||busy}
       value={choices[op.id]??op.defaultTargetSlot??""} onChange={event=>setChoices({...choices,[op.id]:event.target.value})}>
@@ -110,7 +117,7 @@ export function CampaignReplay({model,busy,openReplay,resumeReplay,abandonReplay
    </details>:null)}
   </div>
   {state.pendingGear.length?<section className="t-replay-pending" aria-label="Pending replay equipment">
-   <h3>Pending equipment</h3><p>Collect within 14 days. Uncollected pieces convert to Scrap; expiry is handled by the server.</p>
+   <h3>Pending equipment</h3><p>Collect within 14 days. After that, uncollected pieces convert to Scrap.</p>
    {state.pendingGear.map(row=><div key={row.id}><strong>{itemName(row.itemId)}</strong><small>{title(row.slot)} · expires {utc(row.expiresAt)}</small>
     <button type="button" className="t-btn" aria-label={"Collect "+itemName(row.itemId)} disabled={busy||!!pending} onClick={()=>void collect(row.id)}>
       {pending===row.id?"Confirming…":"Collect equipment"}</button></div>)}

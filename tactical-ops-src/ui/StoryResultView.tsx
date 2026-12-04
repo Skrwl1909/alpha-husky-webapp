@@ -4,6 +4,7 @@ import {CampaignLadderResult} from "./CampaignLadder";
 import type {ReactNode} from "react";
 import { TacticalLootReveal } from "./TacticalLootHonors";
 import { parseLootHonors } from "../data/lootHonors";
+import { OperationPlate } from "./OperationPresentation";
 type StoryResultViewProps = {
   title: string;
   mission: string;
@@ -35,14 +36,8 @@ export function StoryResultView({
   return <main className="t-fill t-story-result-root" aria-label="Operation result" data-story-save={phase}>
     <div className="t-story-result-shade" aria-hidden="true" />
     <section className="t-story-result-card" aria-label={mission}>
-      <header className="t-story-result-hero">
-        <img src={art} alt="" aria-hidden="true" />
-        <div className="t-story-result-hero-copy">
-          <span className="t-story-result-eyebrow">OPERATION 01 / {mission}</span>
-          <h1>{title}</h1>
-          <span className="t-story-result-line" aria-hidden="true" />
-        </div>
-      </header>
+      <OperationPlate frame="t-story-result-hero" context={`OPERATION 01 / ${mission}`} title={title} large
+        art={<img src={art} alt="" aria-hidden="true" />}/>
       <div className="t-story-result-body">
         <div className={`t-story-result-status is-${phase}`} role="status" aria-live="polite">
           <span className="t-story-result-status-mark" aria-hidden="true">{confirmed ? "✓" : "◆"}</span>

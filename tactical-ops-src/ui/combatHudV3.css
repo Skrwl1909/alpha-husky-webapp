@@ -1,0 +1,123 @@
+/* Compact War Table combat rail and instrument dock. All visual overlays
+   stay noninteractive; no battlefield projection, target geometry or motion changes. */
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 {
+  --hud-surface:#0a1824;
+  --hud-surface-high:#132d3b;
+  --hud-edge:#395765;
+  --hud-signal:#8ee8f3;
+  --hud-warm:#ebc18a;
+}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail {
+  background:linear-gradient(180deg,#07131d,#0b212e);
+  box-shadow:inset 0 -1px 0 #60849340;
+  /* Insets and the established rail height are owned by the shell. */
+}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail:not([data-last-howl]) {
+  grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);
+}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail:not([data-last-howl]) .t-obj-chip {
+  border-inline-start:2px solid #b18c62;
+  background:linear-gradient(145deg,#242e32,#101f2a 78%);
+}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail button.t-hud-card {
+  padding:3px 16px 3px 7px;
+  border-radius:6px;
+  background:linear-gradient(148deg,#142f3e,var(--hud-surface) 84%);
+}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail button.t-hud-card.is-expanded {
+  background:#172c37;
+}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail .t-status {
+  border-inline-start:2px solid #75cfde;
+  grid-template-columns:26px minmax(0,1fr);
+  column-gap:5px;
+}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail .t-status.enemy {
+  border-inline-start-color:#e5a08b;
+}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail .t-status.is-expanded {
+  grid-template-columns:minmax(0,1fr);
+}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail .t-hud-card .t-hud-v3-kicker {
+  display:block;color:#aac9d3;
+  font:800 9px/10px var(--t-font-sans);letter-spacing:.07em;text-transform:uppercase;
+}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail .t-obj-chip > span.t-hud-v3-kicker {display:block;color:var(--hud-warm)}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail .t-hud-card.is-expanded > span.t-hud-v3-kicker,
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail .t-status.is-expanded .t-hud-v3-kicker {display:none}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail :is(.t-status-name,.t-obj-chip strong) {
+  font-size:clamp(11px,3.05vw,14px);line-height:13px;
+}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail .t-status .t-hp {
+  margin-top:0;
+}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail .t-status .t-hp-num {
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail .t-obj-chip {
+  gap:0;
+}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail .t-objective-summary {
+  color:#b5d9e3;
+}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail .t-hud-v3-chevron {
+  pointer-events:none;position:absolute;right:3px;top:15px;
+  width:12px;height:12px;color:#8bb4c2;
+}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail .is-expanded .t-hud-v3-chevron {transform:rotate(180deg)}
+#tacticalOpsRoot .t-combat-hud-v3[data-projection] .t-command-cue {
+  --hud-decision:var(--hud-signal);
+  background:linear-gradient(105deg,#0b2332f7,#08131eef);
+  border:1px solid #406272;
+  border-inline-start:2px solid var(--hud-decision);
+  border-radius:5px;
+  color:#deedf4;
+  padding:3px 7px;
+}
+#tacticalOpsRoot .t-combat-hud-v3[data-decision="REACT"] .t-command-cue {--hud-decision:#ffbca1}
+#tacticalOpsRoot .t-combat-hud-v3[data-decision="TARGET"] .t-command-cue {--hud-decision:#f3d39e}
+#tacticalOpsRoot .t-combat-hud-v3[data-decision="WAIT"] .t-command-cue {--hud-decision:#a2bbc5}
+#tacticalOpsRoot .t-combat-hud-v3[data-decision="RESOLVE"] .t-command-cue {--hud-decision:#a9ebd2}
+#tacticalOpsRoot .t-combat-hud-v3 .t-command-cue strong {color:var(--hud-decision)}
+#tacticalOpsRoot .t-combat-hud-v3 .t-hud-v3-state {
+  display:inline-block;width:5px;height:5px;margin-inline-end:5px;vertical-align:2px;
+  border:1px solid currentColor;transform:rotate(45deg);
+}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-dock {
+  background:linear-gradient(180deg,#102635,#091621 85%);
+  box-shadow:inset 0 1px 0 #486a7a;
+}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-dock :is(.t-act,.t-icon-btn,.t-skip) {
+  border-radius:6px;
+  border-color:var(--hud-edge);
+  background:linear-gradient(160deg,#193342,#0a1824 84%);
+}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-dock .t-act-art {width:23px;height:23px;flex-basis:23px}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-dock .t-act .meta[data-action-state="READY"] {color:#b8dbe0}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-dock .t-act[aria-pressed="true"] {
+  border-color:#f2ce9a;
+  background:linear-gradient(150deg,#3b372d,#14212b 80%);
+  outline-color:#f0c88e;
+}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-dock .t-act-obj:not(:disabled) {
+  border-color:#e6be85;
+  background:linear-gradient(160deg,#46392c,#17242b 82%);
+  outline-color:#ebc18a;
+}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-dock .t-act-obj:not(:disabled) .meta {
+  color:#f5d4a6;
+}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-dock .t-act:disabled {
+  border-style:dashed;
+  background:linear-gradient(145deg,#172734,#0a1520 80%);
+}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-icon-btn[aria-label="Cancel targeting"] {
+  border-color:#f0c88e;
+  background:#3d3029;
+}
+@media (forced-colors:active) {
+  #tacticalOpsRoot .t-combat-hud-v3 :is(.t-hud-card,.t-command-cue,.t-act,.t-icon-btn,.t-skip) {
+    forced-color-adjust:auto;border-color:ButtonText;box-shadow:none;
+  }
+}

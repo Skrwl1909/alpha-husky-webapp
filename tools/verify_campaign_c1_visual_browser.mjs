@@ -42,6 +42,11 @@ page.on("pageerror",e=>{errors.push(e.message);console.log("PAGE ERROR",e.messag
 const click=async label=>{await page.getByRole("button",{name:label,exact:true}).click({timeout:10000});console.log("CLICK",label)};
 const text=async s=>{await page.getByText(s,{exact:false}).first().waitFor({timeout:10000});};
 const card=()=>page.locator('[data-campaign-c1="preview"]');
+const browseCampaign=async(target=page)=>{
+  await target.getByRole("button",{name:/02 OPERATIONS/}).click();
+  await target.getByRole("button",{name:"Browse Campaign",exact:true}).click();
+};
+const browseLegacy=async()=>page.getByRole("button",{name:/04 LEGACY/}).click();
 const inspect=async()=>await (await fetch(base.origin+"/test/inspect")).json();
 const imageNames=async locator=>{
   const images=locator.locator("img.c1v-scene");
@@ -65,11 +70,12 @@ const snapshotState=async(name,locator)=>{
 try{
   const before=await inspect();
   await page.goto(base.origin);
+  await browseCampaign();
   await card().waitFor({timeout:15000});
   await text("Beyond the Dead Relay");
   assert.deepEqual(await imageNames(card()),["op03-silent-route-key-art.webp"]);
   await snapshotState("00-preview",card());
-  await click("Open campaign preview");
+  await click("Open operation");
   await text("Eliminate the patrol");
   assert.deepEqual(await imageNames(card()),["op03-c01-cold-approach.webp"]);
   assert.match(await card().innerText(),/0 \/ 4 complete/i);
@@ -114,6 +120,7 @@ try{
   assert.equal(skip.combat.revision,1);
   console.log("UI_SKIP",skip.combat.revision);
   await page.reload();
+  await browseCampaign();
   await text("Your squad is still in the field");
   assert.equal(await card().getByRole("button",{name:"Deploy Cold Approach"}).count(),0);
   await snapshotState("02-resume",card());
@@ -128,6 +135,7 @@ try{
   await expectNoFilm();
   await page.locator('.t-shell[data-screen="battle"]').waitFor({timeout:15000});
   await page.reload();
+  await browseCampaign();
   await click("Resume Cold Approach");
   await expectNoFilm();
   await page.locator('.t-shell[data-screen="battle"]').waitFor({timeout:15000});
@@ -139,6 +147,7 @@ try{
     assert.equal(terminal.outcome,outcome);
     console.log("WORKER_"+endpoint.toUpperCase(),terminal);
     await page.reload();
+    await browseCampaign();
     return terminal;
   };
   const settleUrl="**/campaign/cold/settle";
@@ -174,7 +183,7 @@ try{
     assert.equal(await result.getByRole("button",{name:"Retry confirmation"}).count(),0);
     await snapshotState("03a-result-pending",result);
   }finally{releaseReceipt.resolve();}
-  await text("The server response is not supported by this QA build.");
+  await text("Could not confirm the campaign state. Refresh and try again.");
   assert.deepEqual(await imageNames(result),[coldImage]);
   assert.deepEqual(resultArt,[],"mismatched receipt must not request outcome art");
   assert.equal(await result.getByLabel("Operation progress").count(),0);
@@ -199,6 +208,7 @@ try{
   assert.deepEqual(await inspect(),afterDefeat);
   await snapshotState("03c-result-defeat",result);
   await click("Return to War Table");
+  await browseCampaign();
   assert.equal(await card().getByRole("button",{name:"Watch discovery scene"}).count(),0);
   await click("Deploy Cold Approach");
   await film("arrival").waitFor();
@@ -217,6 +227,7 @@ try{
   assert.match(await result.innerText(),new RegExp("Round "+win.round+" · [1-3] allies standing"));
   await snapshotState("03d-result-victory",result);
   await click("Return to War Table");
+  await browseCampaign();
   await text("Record available");
   assert.deepEqual(await imageNames(card()),["op03-c02-unverified-record.webp"]);
   await snapshotState("04-record",card());
@@ -248,7 +259,7 @@ try{
   assert.deepEqual(await inspect(),beforeRecordScene,"playback, skip and fallback must never acknowledge the record");
   console.log("NARRATIVE_AUTHORITATIVE_GATES; SYNC_EN_OFF; REAL_H264; STATIC_OFFLINE_AND_REDUCED_MOTION; ESC_AND_FOCUS; NO_PROGRESS_WRITES");
   await click("Acknowledge record");
-  await text("Acknowledged · server-confirmed");
+  await text("Record acknowledged");
   assert.deepEqual(await imageNames(card()),["op03-silent-route-key-art.webp","op03-c03-direct-approach.webp","op03-c03-staged-approach.webp","op03-c04-signed-report.webp"]);
   assert.match(await card().innerText(),/2 \/ 4 complete/i);
   assert.equal(await card().getByRole("button",{name:/deploy|signed report/i}).count(),0);
@@ -257,7 +268,11 @@ try{
   assert.ok(!mediaRequests.some(x=>x.sceneId==="dead-air"));
   await snapshotState("05-compare",card());
   const snapshot=await inspect();
-  const archive=card().getByRole("region",{name:"Cinematic Archive"});
+  assert.equal(await page.getByRole("region",{name:"Cinematic Archive",exact:true}).count(),0);
+  await browseLegacy();
+  const archive=page.getByRole("region",{name:"Cinematic Archive",exact:true});
+  await archive.waitFor();
+  assert.equal(await archive.count(),1);
   for(const [label,scene] of [["Replay Cold Approach","arrival"],["Replay Unverified Record","record"],["Replay Cold Approach","arrival"]]){
     await archive.getByRole("button",{name:label}).click();
     await decodeVideo(scene);
@@ -272,11 +287,12 @@ try{
   }
   assert.ok(mediaRequests.some(r=>r.sceneId==="arrival"&&r.runId===undefined));
   assert.ok(mediaRequests.some(r=>r.sceneId==="record"&&r.runId===undefined));
-  console.log("ARCHIVE_REPLAY_REPEAT; SOUND_TOGGLE; FOCUS_RESTORED; NO_WRITE");
+  console.log("LEGACY_ARCHIVE_REPLAY_REPEAT; SOUND_TOGGLE; FOCUS_RESTORED; NO_WRITE");
+  await browseCampaign();
   await click("Compare Direct");
-  await text("DIRECT · Comparison verified by server. Not accepted.");
+  await text("DIRECT · Approach reviewed. No attempt has started.");
   await click("Compare Staged");
-  await text("STAGED · Comparison verified by server. Not accepted.");
+  await text("STAGED · Approach reviewed. No attempt has started.");
   assert.equal(await card().getByRole("button",{name:"Compare Direct"}).getAttribute("aria-pressed"),"false");
   assert.equal(await card().getByRole("button",{name:"Compare Staged"}).getAttribute("aria-pressed"),"true");
   assert.deepEqual(await inspect(),snapshot);
@@ -288,11 +304,13 @@ try{
   outsider.on("request",r=>{if(r.url().includes("/presentation/campaign/op03/"))outsiderArt.push(r.url());});
   await outsider.goto(base.origin+"/?user=other");
   await outsider.locator('.t-shell[data-screen="war-table"]').waitFor({timeout:15000});
+  await browseCampaign(outsider);
   assert.equal(await outsider.locator('[data-campaign-c1="preview"]').count(),0);
   assert.deepEqual(outsiderArt,[],"non-allowlisted account never requests OP03 art");
   const fallback=await browser.newPage({viewport:{width:320,height:568}});
   await fallback.route("**/presentation/campaign/op03/*.webp",r=>r.fulfill({status:404}));
   await fallback.goto(base.origin);
+  await browseCampaign(fallback);
   const fallbackCard=fallback.locator('[data-campaign-c1="preview"]');
   await fallbackCard.getByRole("button",{name:"Compare Staged"}).waitFor();
   await fallbackCard.locator(".c1v-hero img[hidden]").waitFor({state:"attached"});

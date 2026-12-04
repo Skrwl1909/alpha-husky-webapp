@@ -13,7 +13,7 @@ const ART = {
 const CATEGORIES = [
   { key: "campaign", label: "Campaign", descriptor: "Story operations", detail: "Follow the recovered transmissions." },
   { key: "field-ops", label: "Field Ops", descriptor: "Rotating front", detail: "Survey the current field board." },
-  { key: "challenges", label: "Challenges", descriptor: "Special objectives", detail: "Trials, contracts and tactical tests." },
+  { key: "challenges", label: "Challenges", descriptor: "Special objectives", detail: "Signal Trials, Counterstrike and Last Howl." },
   { key: "last-howl", label: "Last Howl", descriptor: "Endless protocol", detail: "Survival and personal records." },
 ] as const;
 
@@ -26,7 +26,7 @@ export function WarTableCategories({ onBrowse, destination = false }: {
   onBrowse: (category: WarTableCategory) => void; destination?: boolean;
 }) {
   return <section className="t-wtv2-directory" aria-label="Operation categories" data-wtv2-destination={destination || undefined} tabIndex={destination ? -1 : undefined}>
-    <div className="t-wtv2-directory-head"><div><span className="t-wtv2-eyebrow">OPERATION DIRECTORY</span><h2>Choose your front</h2></div><span className="t-wtv2-count" aria-hidden="true">04 / 04</span></div>
+    <div className="t-wtv2-directory-head"><div><span className="t-wtv2-eyebrow">CHOOSE A MODE</span><h2>Operations</h2></div><span className="t-wtv2-count" aria-hidden="true">04 / 04</span></div>
     <div className="t-wtv2-grid">
       {CATEGORIES.map((category, index) => <button type="button" key={category.key} className="t-wtv2-category" data-wtv2-category={category.key} aria-label={`Browse ${category.label}`} onClick={() => onBrowse(category.key)}>
         <span className="t-wtv2-card-image"><WarTableArt asset={category.key} /><span className="t-wtv2-index" aria-hidden="true">0{index + 1}</span></span>
@@ -57,7 +57,7 @@ export function WarTableCategoryHeading({ category, onBack }: { category: WarTab
   return <section className="t-wtv2-destination" data-wtv2-category={category} data-wtv2-destination tabIndex={-1} aria-label={`${info.label} directory`}>
     <WarTableArt asset={category} eager />
     <div className="t-wtv2-destination-copy">
-      <button type="button" className="t-wtv2-return" onClick={onBack}>‹ ALL OPERATIONS</button>
+      <button type="button" className="t-wtv2-return" onClick={onBack}>‹ ALL MODES</button>
       <span className="t-wtv2-eyebrow">{info.descriptor}</span>
       <h2>{info.label}</h2><p>{info.detail}</p>
     </div>

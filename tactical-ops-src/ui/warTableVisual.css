@@ -181,3 +181,52 @@
     padding-bottom: 12px;
   }
 }
+
+/* V3 Command promotes the decision ahead of the directory and supporting intelligence. */
+#tacticalOpsRoot .t-war-table-visual-v3 .t-wtv2-hero {
+  min-height: clamp(92px, 17vw, 164px); align-items: center;
+}
+#tacticalOpsRoot .t-war-table-visual-v3 .t-wtv2-hero .t-wtv2-wordmark {
+  font-size: clamp(23px, 5.7vw, 38px);
+}
+#tacticalOpsRoot .t-war-table-visual-v3 .t-command-nav button { min-height: 44px; }
+#tacticalOpsRoot .t-war-table-visual-v3 .t-wtv3-accepted,
+#tacticalOpsRoot .t-war-table-visual-v3 .t-wtv3-next {
+  box-sizing: border-box; min-width: 0; padding: 14px;
+  color: var(--wtv2-text); background: linear-gradient(150deg,#15313a,#111d26 54%,#0b141d);
+  border: 1px solid #5a7882; border-radius: 7px;
+}
+#tacticalOpsRoot .t-war-table-visual-v3 .t-wtv3-accepted header .t-wtv2-eyebrow {
+  display: flex; align-items: center; gap: 7px; color: var(--wtv2-cyan);
+}
+#tacticalOpsRoot .t-war-table-visual-v3 .t-wtv3-accepted svg,
+#tacticalOpsRoot .t-war-table-visual-v3 .t-wtv3-next svg { flex: none; width: 15px; height: 15px; }
+#tacticalOpsRoot .t-war-table-visual-v3 .t-wtv3-accepted h2,
+#tacticalOpsRoot .t-war-table-visual-v3 .t-wtv3-next h2 {
+  color: var(--wtv2-text); margin: 4px 0 0; font-size: clamp(20px, 5vw, 29px); line-height: 1.15;
+}
+#tacticalOpsRoot .t-war-table-visual-v3 .t-wtv3-accepted ul { list-style: none; padding: 0; margin: 10px 0 0; }
+#tacticalOpsRoot .t-war-table-visual-v3 .t-wtv3-accepted li {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center; gap: 9px; border-top: 1px solid #87a6aa47; padding: 10px 0;
+}
+#tacticalOpsRoot .t-war-table-visual-v3 .t-wtv3-accepted li:last-child { padding-bottom: 0; }
+#tacticalOpsRoot .t-war-table-visual-v3 .t-wtv3-accepted li small {
+  display: block; font-size: 10px; line-height: 1.25; letter-spacing: .08em; font-weight: 800; color: var(--wtv2-gold);
+}
+#tacticalOpsRoot .t-war-table-visual-v3 .t-wtv3-accepted h3 {
+  margin: 2px 0 0; font-size: 17px; line-height: 1.2; color: var(--wtv2-text); overflow-wrap: break-word;
+}
+#tacticalOpsRoot .t-war-table-visual-v3 .t-wtv3-accepted p,
+#tacticalOpsRoot .t-war-table-visual-v3 .t-wtv3-next p {
+  margin: 4px 0 0; color: var(--wtv2-muted); font-size: 12px; line-height: 1.4;
+}
+#tacticalOpsRoot .t-war-table-visual-v3 .t-wtv3-accepted .t-btn,
+#tacticalOpsRoot .t-war-table-visual-v3 .t-wtv3-next .t-btn {
+  min-height: 44px; min-width: 44px; width: auto; display: inline-flex; gap: 6px; justify-content: center; align-items: center;
+}
+#tacticalOpsRoot .t-war-table-visual-v3 .t-wtv3-next .t-btn { margin-top: 10px; }
+@media (max-width: 480px) {
+  #tacticalOpsRoot .t-war-table-visual-v3 .t-wtv3-accepted li { grid-template-columns: minmax(0, 1fr); }
+  #tacticalOpsRoot .t-war-table-visual-v3 .t-wtv3-accepted .t-btn { justify-self: start; }
+}

@@ -4,6 +4,7 @@ import {LADDER_STATE,LADDER_CLAIM,OPERATIONS,parseLadderResponse,receiptForRun,r
 
 type LadderState = NonNullable<ReturnType<typeof parseLadderResponse>>;
 type Row = LadderState["rewards"][number];
+const OPERATION_NAMES = {op01:"Broken Signal",op02:"The Dead Relay",op03:"The Silent Route"} as const;
 
 export function useCampaignLadder(active = true) {
   const [state,setState] = useState<LadderState|null>(null);
@@ -41,7 +42,6 @@ export function CampaignLadder({model,onClaimed}:{
   const [choices,setChoices] = useState<Record<string,string>>({});
   const [uncertain,setUncertain] = useState<{id:string;slot?:string}|null>(null);
   const [busy,setBusy] = useState(false);
-  const [opened,setOpened] = useState<boolean|null>(null);
   const [error,setError] = useState(false);
   const pending = useRef(false);
   const alive = useRef(false);
@@ -62,7 +62,6 @@ export function CampaignLadder({model,onClaimed}:{
       if(alive.current) {
         publish(next);
         setUncertain(null);
-        setOpened(true);
         onClaimed();
       }
     } catch {
@@ -80,11 +79,11 @@ export function CampaignLadder({model,onClaimed}:{
 
   if(!state || (!state.enabled && !state.rewards.length)) return null;
   const retryLock = uncertain && state.rewards.some(row=>row.id===uncertain.id && row.status==="claimable");
-  const eligible = state.rewards.filter(row=>row.status === "claimable").length;
-  return <details className="t-panel t-ladder" data-campaign-ladder="phase-1" open={opened ?? eligible > 0} onToggle={event=>setOpened(event.currentTarget.open)}>
-    <summary><strong>Campaign Rewards</strong><span>{eligible ? eligible + " ready to claim" : state.enabled ? "First clears & caches" : "Claim history"}</span></summary>
+  const eligible = state.enabled ? state.rewards.filter(row=>row.status === "claimable").length : 0;
+  return <details className="t-panel t-ladder" data-campaign-ladder="phase-1">
+    <summary><strong>Campaign Rewards</strong><span className={eligible ? "t-ladder-ready" : undefined}>{eligible ? eligible + " ready to claim" : state.enabled ? "First clears & caches" : "Claim history"}</span></summary>
     <p>{state.enabled
-      ? "One-time rewards for verified first clears and completed operations. Archive and Tactical Simulation award nothing."
+      ? "One-time rewards for first clears and completed operations. Rewatching a scene or running a simulation never affects them."
       : "New claims are paused. Confirmed rewards remain yours."}</p>
     {error?<p role="alert">Claim not confirmed. Retry the same choice or refresh Campaign Rewards.</p>:null}
     {error?<button type="button" className="t-btn" disabled={busy} onClick={()=>{void model.reload().then(next=>{
@@ -93,13 +92,13 @@ export function CampaignLadder({model,onClaimed}:{
     {OPERATIONS.map(operationId=>{
       const rows=state.rewards.filter(row=>row.operationId===operationId);
       return rows.length ? <section key={operationId} aria-label={"Operation "+operationId.slice(2)+" rewards"}>
-        <h3>Operation {operationId.slice(2)}</h3>
+        <h3>{OPERATION_NAMES[operationId as keyof typeof OPERATION_NAMES]}</h3>
         <ul>{rows.map(row=>{
           const available = state.enabled && row.status === "claimable";
           const locked = busy || Boolean(retryLock && uncertain?.id!==row.id);
           const currentSlot=choices[row.id] || "";
           return <li key={row.id} data-reward-id={row.id}>
-            <div><strong>{visibleRewardLabel(row)}</strong><small>{row.status === "claimed" ? "Confirmed" : available ? "Ready to claim" : "Preview · not earned"}</small></div>
+            <div><strong>{visibleRewardLabel(row)}</strong><small>{row.status === "claimed" ? "Confirmed" : available ? "Ready to claim" : "Locked"}</small></div>
             <span>{rewardLine(row.receipt?.reward || row.reward,row.receipt?.slot)}</span>
             {!available && !row.receipt && row.slots.length ? <small>Choose one: {row.slots.map(slotLabel).join(" / ")}</small> : null}
             {row.receipt ? <small>Confirmed receipt: {row.receipt.id}</small> : null}
@@ -123,16 +122,23 @@ export function CampaignLadder({model,onClaimed}:{
 }
 
 /** Only a server receipt matching this verified, canonical victory is shown. */
-export function CampaignLadderResult({runId,rewardId,fallback = null}:{
+export function CampaignLadderResult({runId,rewardId,fallback = null,discloseReceipt=false}:{
   runId: string;
   rewardId: string;
   fallback?: ReactNode;
+  discloseReceipt?: boolean;
 }) {
   const {state}=useCampaignLadder(Boolean(runId));
   const row=receiptForRun(state,rewardId,runId);
-  return row ? <div className="t-ladder-result" role="status" aria-label="Confirmed campaign reward">
-    <strong>First-clear reward confirmed</strong>
-    <span>{rewardLine(row.reward,row.slot)}</span>
-    <small>Receipt: {row.id}</small>
+  return row ? <div className="t-ladder-result" role={discloseReceipt?undefined:"status"} aria-label="Confirmed campaign reward">
+    {discloseReceipt?<div className="c11-reward-copy" role="status">
+      <strong>First-clear reward confirmed</strong>
+      <span>{rewardLine(row.reward,row.slot)}</span>
+    </div>:<><strong>First-clear reward confirmed</strong>
+      <span>{rewardLine(row.reward,row.slot)}</span></>}
+    {discloseReceipt?<details className="c11-evidence">
+      <summary>Reward receipt</summary>
+      <small><code>{row.id}</code></small>
+    </details>:<small>Receipt: {row.id}</small>}
   </div> : <>{!state?.enabled ? fallback : null}</>;
 }

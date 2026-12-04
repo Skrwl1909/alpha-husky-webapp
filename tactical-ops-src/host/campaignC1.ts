@@ -7,7 +7,7 @@ export const COLD_ID = "silent-route-cold-approach";
 export const COLD_APPROACH_DISPLAY: MissionDef = {
   missionId: "silent-route-cold-approach", operationId: "silent-route", name: "COLD APPROACH",
   battlefield: "dead-relay", objectiveType:"ELIMINATE", squadCap:3, executable:false,
-  briefCopy:"Eliminate the patrol to secure the approach. Recover no rewards in the QA preview.",
+  briefCopy:"Eliminate the patrol to secure the approach.",
   resultsCopy:"Approach secured. Inspect the recovered record at the War Table."
 };
 export const RECORD_ID = "silent-route-unverified-record";
@@ -138,10 +138,10 @@ export function c1Error(error: unknown) {
   const messages: Record<string,string> = {
     mission_run_active:"Finish or resume your existing operation first.",
     stale_revision:"The server state changed. Refresh before trying again.",
-    campaign_preview_disabled:"QA preview is disabled. Accepted attempts can still be resumed.",
+    campaign_preview_disabled:"New deployments are unavailable. You can still resume an accepted attempt.",
     campaign_predecessor_missing:"Secure Dead Relay first.",
     recover_already_terminal:"The attempt has ended. Resume it to record the result.",
-    invalid_campaign_response:"The server response is not supported by this QA build.",
+    invalid_campaign_response:"Could not confirm the campaign state. Refresh and try again.",
   };
   return messages[code] || "Request not confirmed ("+code+"). Refresh the server state before retrying.";
 }

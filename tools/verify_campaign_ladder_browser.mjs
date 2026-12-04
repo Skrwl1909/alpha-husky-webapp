@@ -83,6 +83,12 @@ try{
   const row=component.locator('[data-reward-id="op01-cache"]');
   const slot=row.getByLabel("Choose slot for Broken Signal Cache");
   const claim=row.getByRole("button",{name:"Claim Broken Signal Cache"});
+  const summary=component.locator(":scope > summary");
+  await summary.getByText("1 ready to claim",{exact:true}).waitFor();
+  assert.equal(await component.evaluate(el=>el.open),false,"never auto-expand even for claimable rows");
+  assert.equal(await claim.isVisible(),false);
+  await summary.focus();
+  await page.keyboard.press("Enter");
   await claim.waitFor();
   assert.equal(await claim.isDisabled(),true);
   assert.equal(await slot.locator("option").allTextContents().then(x=>x.join("/")),"Select slot/Weapon/Fangs/Gloves");
@@ -102,6 +108,10 @@ try{
   await row.getByRole("button",{name:"Retry Broken Signal Cache"}).click();
   await row.getByText("Confirmed receipt: phase1_cache").waitFor();
   assert.equal(await row.getByText("+5 Selector Slot Shards · Fangs").count(),1);
+  assert.equal(await summary.getByText("1 ready to claim",{exact:true}).count(),0);
+  await summary.click();
+  assert.equal(await component.evaluate(el=>el.open),false);
+  assert.equal(await row.getByText("Confirmed receipt: phase1_cache").isVisible(),false);
   const sent=await page.evaluate(()=>({writes:calls.filter(x=>x.path.endsWith("/claim")).map(x=>x.body),credits,refreshes}));
   assert.deepEqual(sent,{writes:[{rewardId:"op01-cache",slot:"fangs"},{rewardId:"op01-cache",slot:"fangs"}],credits:1,refreshes:1});
 
