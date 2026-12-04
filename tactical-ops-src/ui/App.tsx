@@ -1066,8 +1066,6 @@ function Brief() {
             {mission?.objective?.type==="INTERCEPT" && mission.objective.screenedEscape ? <p className="t-deploy-resume" data-intercept-formation="2"><b>SCREENED COURIER · FORMATION LOCKED</b><br />Rally and pursue for tempo, or use a mobile chase to limit exposure. A southern exit blockade buys time but commits a defender.</p> : mission?.missionId==="field-relay-intercept" && !resuming ? <p className="t-deploy-resume">Lock your squad to review server-confirmed conditions before combat. No turn begins during review.</p> : null}
           </div>
           {deployActions}
-          {originBrief?.opening?<OriginOpening key={originBrief.opening} scene={originBrief.opening} accepted={originAccepted}/>:null}
-          {originBrief?<OriginTransmission key={originBrief.brief} id={originBrief.brief} autoStart={!originAccepted}/>:null}
           {purpose ? <details className="t-mission-extra t-brief-details" aria-label="Mission outcome and recording">
             <summary>DETAILS</summary>
             {quickRecover ? <section aria-label="Recover rules"><b>FULL RECOVER RULES</b><p>{purpose.objectiveText}</p></section> : null}
@@ -1083,6 +1081,8 @@ function Brief() {
             </> : null}
             {buildNotes.length ? <section aria-label="Squad tactics"><b>SQUAD TACTICS</b>{buildNotes.map(row => <p key={row}>{row}</p>)}</section> : null}
           </details> : null}
+          {originBrief?.opening?<OriginOpening key={originBrief.opening} scene={originBrief.opening} accepted={originAccepted}/>:null}
+          {originBrief?<OriginTransmission key={originBrief.brief} id={originBrief.brief} autoStart={!originAccepted}/>:null}
         </section>
 
 

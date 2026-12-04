@@ -1,3 +1,5 @@
+import howlerMark from "./commsMarks/CO-COM-01.svg?inline";
+import commsMark from "./commsMarks/CO-COM-02.svg?inline";
 import {useEffect,useId,useRef,useState} from "react";
 import type {StoryLine} from "../data/op03Narrative";
 
@@ -46,6 +48,10 @@ function playChannelTick(){
 }
 
 function SpeakerMark({speaker}:{speaker:StoryLine["speaker"]}){
+  const [failed,setFailed]=useState(false);
+  const asset=speaker==="COMMS"?commsMark:howlerMark;
+  if(!failed)return <img className="ctv2-mark" src={asset}
+    alt="" aria-hidden="true" onError={()=>setFailed(true)}/>;
   return <svg className="ctv2-mark" aria-hidden="true" viewBox="0 0 36 36" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
     {speaker==="COMMS"?<>
       <path d="M9 11a10 10 0 0 0 0 14m18-14a10 10 0 0 1 0 14M12 14a6 6 0 0 0 0 8m12-8a6 6 0 0 1 0 8"/>
@@ -110,7 +116,7 @@ function TransmissionBody({id,title,lines,variant="full",autoStart=true,replay=t
       <span className="ctv2-step" aria-label={`Line ${at+1} of ${lines.length}`}>{String(at+1).padStart(2,"0")} / {String(lines.length).padStart(2,"0")}</span>
     </header>
     <div aria-live="polite" aria-atomic="true" className="ctv2-message" lang="en">
-      <SpeakerMark speaker={line.speaker}/>
+      <SpeakerMark key={line.speaker} speaker={line.speaker}/>
       <div className="ctv2-copy">
         <strong>{line.speaker==="COMMS"?"Pack Comms":"Howler"}</strong>
         <p>{line.en}</p>

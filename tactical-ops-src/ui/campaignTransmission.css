@@ -11,7 +11,7 @@
 #tacticalOpsRoot .ctv2-header h3{margin:0;color:#e1ecf0;font:700 .75rem/1.4 var(--t-font-sans,system-ui);overflow-wrap:anywhere}
 #tacticalOpsRoot .ctv2-step{margin-inline-start:auto;color:var(--ctv2-dim);white-space:nowrap;font:600 .67rem/1.3 var(--t-font-sans,system-ui);font-variant-numeric:tabular-nums}
 #tacticalOpsRoot .ctv2-message{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:.65rem;min-width:0}
-#tacticalOpsRoot .ctv2-mark{width:2.3rem;height:2.3rem;color:var(--ctv2-accent);background:#081319b3;border:1px solid var(--ctv2-edge);border-radius:8px}
+#tacticalOpsRoot .ctv2-mark{width:40px;height:40px;object-fit:contain;color:var(--ctv2-accent);background:#081319b3;border:1px solid var(--ctv2-edge);border-radius:8px}
 #tacticalOpsRoot .ctv2-copy strong{display:block;color:var(--ctv2-accent);font:700 .78rem/1.35 var(--t-font-sans,system-ui);padding-inline-end:30px;margin:0 0 .2rem}
 #tacticalOpsRoot .ctv2-copy p{margin:0;font:500 .91rem/1.5 var(--t-font-sans,system-ui);color:#eff7fa;overflow-wrap:anywhere}
 #tacticalOpsRoot .ctv2-wave{position:absolute;right:.05rem;top:.25rem;height:.65rem;display:flex;align-items:center;gap:3px;pointer-events:none}
@@ -29,7 +29,7 @@
 #tacticalOpsRoot .ctv2-rest{grid-template-columns:minmax(0,1fr) auto;align-items:center;padding-block:.3rem}
 #tacticalOpsRoot .ctv2-field{margin:.2rem auto;width:calc(100% - 1rem);padding:.38rem .6rem;gap:.26rem;max-height:min(172px,27vh);max-height:min(172px,27dvh);overflow:auto;box-shadow:none}
 #tacticalOpsRoot .ctv2-field.ctv2-rest{padding-block:0}
-#tacticalOpsRoot .ctv2-field .ctv2-mark{width:1.8rem;height:1.8rem;border-radius:6px}
+#tacticalOpsRoot .ctv2-field .ctv2-mark{width:32px;height:32px;border-radius:6px}
 #tacticalOpsRoot .ctv2-field .ctv2-message{gap:.4rem}
 #tacticalOpsRoot .ctv2-field .ctv2-copy p{font-size:.81rem;line-height:1.38}
 @media (prefers-reduced-motion:reduce){#tacticalOpsRoot .ctv2-wave i{animation:none}}

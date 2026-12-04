@@ -1,4 +1,5 @@
-import {useEffect,useId,useLayoutEffect,useRef,useState} from "react";
+import {useCallback,useEffect,useId,useLayoutEffect,useRef,useState} from "react";
+import {ArrowRight,BookOpen,Captions,Pause,Play,SkipForward,Volume2,VolumeX,X,type LucideIcon} from "lucide-react";
 import {CAMPAIGN_ORIGIN_SCENES} from "../data/campaignOriginNarrative";
 import type {StoryCue,StoryLine} from "../data/op03Narrative";
 import {isOriginFilm,loadOriginMedia,OriginMediaDenied,type OriginMediaMode,type OriginSceneId} from "../host/originMedia";
@@ -31,6 +32,34 @@ export function OriginCinematic({sceneId,mode,title,lines,onDone}:{
   const [muted,setMuted]=useState(true);
   const [playing,setPlaying]=useState(false);
   const [ready,setReady]=useState(false);
+  const [chrome,setChrome]=useState(true);
+  const idle=useRef<number|undefined>(undefined);
+  const canHide=stage==="video"&&playing&&ready&&!staticOnly;
+  const reveal=useCallback(()=>{
+    setChrome(true);
+    window.clearTimeout(idle.current);
+    if(canHide)idle.current=window.setTimeout(()=>setChrome(false),3_000);
+  },[canHide]);
+  useEffect(()=>{
+    reveal();
+    return()=>window.clearTimeout(idle.current);
+  },[reveal]);
+  const updateCaption=useCallback((time:number)=>{
+    const ms=time*1000;
+    setCaption(cues.find(c=>ms>=c.startMs&&ms<c.endMs));
+  },[cues]);
+  useEffect(()=>{
+    const player=video.current;
+    if(stage!=="video"||staticOnly||!player?.requestVideoFrameCallback)return;
+    let frame=0,stop=false;
+    const tick:VideoFrameRequestCallback=(_now,metadata)=>{
+      if(stop)return;
+      updateCaption(metadata.mediaTime);
+      frame=player.requestVideoFrameCallback(tick);
+    };
+    frame=player.requestVideoFrameCallback(tick);
+    return()=>{stop=true;player.cancelVideoFrameCallback?.(frame);};
+  },[stage,source,staticOnly,updateCaption]);
   const op=sceneId.startsWith("O1")?"01":"02";
 
   function close(){
@@ -46,7 +75,7 @@ export function OriginCinematic({sceneId,mode,title,lines,onDone}:{
     try{
       if(!dialog?.showModal)throw new Error("No modal support");
       dialog.showModal();
-      dialog.querySelector<HTMLButtonElement>("[data-origin-skip]")?.focus();
+      dialog.querySelector<HTMLElement>(".c1v-film-head h2")?.focus({preventScroll:true});
     }catch{close();}
     return ()=>{
       if(dialog?.open)dialog.close();
@@ -114,35 +143,43 @@ export function OriginCinematic({sceneId,mode,title,lines,onDone}:{
   const scene=CAMPAIGN_ORIGIN_SCENES[sceneId];
   const scenery=poster??scene.posterFallback;
 
+  const icon=(Icon:LucideIcon)=><Icon size={19} strokeWidth={1.7} aria-hidden="true" focusable="false"/>;
+  const advance=mode==="archive"?"Close scene":"Skip scene";
   return <dialog ref={modal} className="c1v-film" data-origin-cinematic={sceneId}
+    data-reading={readable} data-chrome={!canHide||chrome}
+    onPointerDown={reveal} onPointerMove={e=>{if(e.pointerType==="mouse")reveal();}}
+    onFocusCapture={reveal} onKeyDownCapture={reveal}
     aria-labelledby={heading} onCancel={e=>{e.preventDefault();close();}}>
     <div className="c1v-film-frame">
       <header className="c1v-film-head">
-        <div><p>{grant.current && mode==="first" ? scene.titleCard : `OPERATION ${op} · ${mode==="archive"?"ARCHIVE":"CINEMATIC"}`}</p><h2 id={heading}>{grant.current?title:"Campaign scene"}</h2></div>
-        <button className="c1v-film-btn" type="button" data-origin-skip onClick={close}>{mode==="archive"?"Close scene":"Skip scene"}</button>
+        <div><p>{grant.current && mode==="first" ? scene.titleCard : `OPERATION ${op} · ${mode==="archive"?"ARCHIVE":"CINEMATIC"}`}</p><h2 id={heading} tabIndex={-1}>{grant.current?title:"Campaign scene"}</h2></div>
+        <button className="c1v-film-btn" type="button" data-origin-skip aria-label={advance} title={advance} onClick={close}>
+          {readable?<>{icon(ArrowRight)}<span>{mode==="archive"?"Close":"Continue"}</span></>:icon(mode==="archive"?X:SkipForward)}
+        </button>
       </header>
       {readable||playable?<div className="c1v-film-stage" data-reading={readable} data-ready={ready}>
         <img src={scenery} alt="" aria-hidden="true"/>
         {playable&&source?<video ref={video} src={source} playsInline muted={muted} preload="auto" aria-label={title+" cinematic"}
           onPlaying={()=>{setPlaying(true);setReady(true);}} onPause={()=>setPlaying(false)}
           onCanPlay={()=>setReady(true)} onEnded={close}
-          onTimeUpdate={e=>{const ms=1000*e.currentTarget.currentTime;setCaption(cues.find(c=>ms>=c.startMs&&ms<c.endMs));}}
+          onTimeUpdate={e=>updateCaption(e.currentTarget.currentTime)}
+          onSeeked={e=>updateCaption(e.currentTarget.currentTime)}
           onError={()=>setStaticOnly(true)}/>:null}
-        {playable&&captions&&caption?<p className="c1v-film-caption" lang="en"><strong>{displaySpeaker(caption.speaker)}</strong>{caption.en}</p>:null}
+        {playable&&captions&&caption?<p className="c1v-film-caption" lang="en"><strong>{displaySpeaker(caption.speaker)}</strong><span>{caption.en}</span></p>:null}
       </div>:null}
       <footer className="c1v-film-foot">
         {readable?<CampaignTransmission id={sceneId+"-static"} title={title} lines={lines} replay={false} onComplete={close}/>:null}
         {stage==="loading"?<p role="status" className="c1v-film-status">{staticOnly?"Loading static scene…":"Downloading scene…"}</p>:null}
         {stage==="denied"||stage==="unavailable"?<p role="status" className="c1v-film-status">Scene unavailable. You can continue without it.</p>:null}
         <div className="c1v-film-controls">
-          {playable?<><button type="button" className="c1v-film-btn" onClick={()=>{
+          {playable?<><button type="button" className="c1v-film-btn" aria-label={playing?"Pause":"Play"} title={playing?"Pause":"Play"} onClick={()=>{
             const v=video.current;if(!v)return;
             if(playing)v.pause();else void v.play().catch(()=>setStaticOnly(true));
-          }}>{playing?"Pause":"Play"}</button>
-          <button type="button" className="c1v-film-btn" aria-pressed={!muted}
-            onClick={()=>{if(video.current)video.current.muted=!muted;setMuted(!muted);}}>Sound</button>
-          <button type="button" className="c1v-film-btn" aria-pressed={captions} onClick={()=>setCaptions(!captions)}>Captions</button></>:null}
-          {!staticOnly&&(playable||stage==="loading")?<button type="button" className="c1v-film-btn" onClick={()=>setStaticOnly(true)}>Read instead</button>:null}
+          }}>{icon(playing?Pause:Play)}</button>
+          <button type="button" className="c1v-film-btn" aria-label="Sound" title={muted?"Turn sound on":"Mute sound"} aria-pressed={!muted}
+            onClick={()=>{if(video.current)video.current.muted=!muted;setMuted(!muted);}}>{icon(muted?VolumeX:Volume2)}</button>
+          <button type="button" className="c1v-film-btn" aria-label="Captions" title="Captions" aria-pressed={captions} onClick={()=>setCaptions(!captions)}>{icon(Captions)}</button></>:null}
+          {!staticOnly&&(playable||stage==="loading")?<button type="button" className="c1v-film-btn" aria-label="Read instead" title="Read instead" onClick={()=>setStaticOnly(true)}>{icon(BookOpen)}</button>:null}
         </div>
       </footer>
     </div>

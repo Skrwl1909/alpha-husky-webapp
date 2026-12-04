@@ -5023,6 +5023,16 @@ body:has(#tacticalOpsRoot[data-open="1"] .t-shell[data-screen="battle"]) #ahComm
   #tacticalOpsRoot .t-sprite-fx.fx-howl::after,#tacticalOpsRoot .t-sprite-fx.fx-pack::after {animation:none!important;opacity:0!important;}
 }
 
+#tacticalOpsRoot .t-float .t-defeat-cue {
+  display:block;
+  margin-top:.1em;
+  color:#fff0cf;
+  font-size:.68em;
+  font-weight:900;
+  letter-spacing:.12em;
+  text-shadow:0 1px 3px #160b0a,0 0 5px #160b0a;
+}
+
 /* Combat contact P3 — confirmed damage only. Never changes tactical geometry. */
 #tacticalOpsRoot .t-token.hit-reacting:not(.defeated) img.body {
   animation:t-contact-recoil .34s cubic-bezier(.16,.8,.24,1) both !important;
@@ -5033,9 +5043,9 @@ body:has(#tacticalOpsRoot[data-open="1"] .t-shell[data-screen="battle"]) #ahComm
   opacity:1;
   filter:brightness(.72) saturate(.65);
 }
-#tacticalOpsRoot .t-token.hit-reacting.defeated img.body {
-  animation:t-contact-collapse .35s ease-in both !important;
-  transform-origin:50% 82%;
+#tacticalOpsRoot .t-battle .t-token.hit-reacting.defeated img.body {
+  animation:t-contact-collapse .35s cubic-bezier(.18,.65,.28,1) both !important;
+  transform-origin:50% 86%;
 }
 @keyframes t-contact-recoil {
   0%{transform:translate(0,0) rotate(0) scale(1);filter:brightness(1);}
@@ -5047,11 +5057,12 @@ body:has(#tacticalOpsRoot[data-open="1"] .t-shell[data-screen="battle"]) #ahComm
 @keyframes t-contact-collapse {
   0%{opacity:1;transform:translateY(0) rotate(0) scale(1);}
   22%{opacity:1;transform:translate(3px,-2px) rotate(4deg) scale(1.035,.955);}
-  64%{opacity:.86;transform:translate(7px,9px) rotate(12deg) scale(1.07,.77);}
-  100%{opacity:.52;transform:translate(9px,15px) rotate(15deg) scale(1.09,.68);}
+  64%{opacity:.92;transform:translate(7px,10px) rotate(18deg) scale(1.04,.65);}
+  100%{opacity:.22;transform:translate(9px,15px) rotate(25deg) scale(1.06,.53);}
 }
 @media(prefers-reduced-motion:reduce) {
-  #tacticalOpsRoot .t-token.hit-reacting img.body {animation:none!important;transform:none!important;}
+  #tacticalOpsRoot .t-token.hit-reacting img.body,
+  #tacticalOpsRoot .t-battle .t-token.hit-reacting.defeated img.body {animation:none!important;transform:none!important;}
   #tacticalOpsRoot .t-token.hit-reacting.defeated {opacity:.6;}
 }
 

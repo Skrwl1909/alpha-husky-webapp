@@ -11,10 +11,34 @@ const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
 /* tools/verify_campaign_origin_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_campaign_origin_provenance.mjs').trim()) {
- const expected='500779e9255fd720b83264221519296a440aa6cf';
+ const expected='efcff0c5836e2094a82a2e58288e4be552ef35cd';
  assert.equal(git('rev-parse','HEAD:tools/verify_campaign_origin_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--path=tools/verify_campaign_origin_provenance.mjs','tools/verify_campaign_origin_provenance.mjs').trim(),expected);
  const {verifyCandidate}=await import('./verify_campaign_origin_provenance.mjs');
+ verifyCandidate(expected);process.exit(0);
+}
+/* tools/verify_campaign_cinematic_v2_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_campaign_cinematic_v2_provenance.mjs').trim()) {
+ const expected='7785dfb237d7a48428fc60c958e4a5cfdaed9afd';
+ assert.equal(git('rev-parse','HEAD:tools/verify_campaign_cinematic_v2_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_campaign_cinematic_v2_provenance.mjs','tools/verify_campaign_cinematic_v2_provenance.mjs').trim(),expected);
+ const {verifyCandidate}=await import('./verify_campaign_cinematic_v2_provenance.mjs');
+ verifyCandidate(expected);process.exit(0);
+}
+/* tools/verify_tactical_archive_layout_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_tactical_archive_layout_provenance.mjs').trim()) {
+ const expected='88b07014f464e1508a63b13fb9468e9fe2dcea5f';
+ assert.equal(git('rev-parse','HEAD:tools/verify_tactical_archive_layout_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_tactical_archive_layout_provenance.mjs','tools/verify_tactical_archive_layout_provenance.mjs').trim(),expected);
+ const {verifyCandidate}=await import('./verify_tactical_archive_layout_provenance.mjs');
+ verifyCandidate(expected);process.exit(0);
+}
+/* tools/verify_tactical_contact_sync_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_tactical_contact_sync_provenance.mjs').trim()) {
+ const expected='dc07778421f544a1856af7cbd2b9a2974d4de9f3';
+ assert.equal(git('rev-parse','HEAD:tools/verify_tactical_contact_sync_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_tactical_contact_sync_provenance.mjs','tools/verify_tactical_contact_sync_provenance.mjs').trim(),expected);
+ const {verifyCandidate}=await import('./verify_tactical_contact_sync_provenance.mjs');
  verifyCandidate(expected);process.exit(0);
 }
 /* tools/verify_campaign_op03_c11_close_provenance.mjs */

@@ -5,8 +5,8 @@ import {readFileSync,mkdtempSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 
-const BASE="b33a2e54f03e360d978765cf2e0038d8fbee5ca6", BASE_TREE="37f992f17c4067b417a3ecf97972d02ad304680b";
-const OWNER="tools/verify_tactical_premium_integration.mjs", HELPER="tools/verify_campaign_origin_provenance.mjs", ANCHOR="/* tools/verify_campaign_op03_c11_close_provenance.mjs */";
+const BASE="ca1a0e485fe5fc7bb9537cae4e4cb12b304086a4", BASE_TREE="e77894d7d570c3ad9d8e67d9e2828050e954c55d";
+const OWNER="tools/verify_tactical_premium_integration.mjs", HELPER="tools/verify_campaign_origin_provenance.mjs", ANCHOR="/* tools/verify_campaign_cinematic_v2_provenance.mjs */";
 const approved={
   ".github/workflows/campaign-origin-v2.yml": [
     "A",
@@ -18,11 +18,11 @@ const approved={
   ],
   "js/boot_loaders.js": [
     "M",
-    "3c2805e62a068a1906efd9fc1d505d41c8069a81"
+    "5a17e843ab7bec9fe66a0715cfe256c98fb4c458"
   ],
   "js/tactical_ops.js": [
     "M",
-    "4bda72f7f1992cceb22a66dad0178eb3288040b4"
+    "d362db46f5dc90a1584609392bfde89cb32764e0"
   ],
   "tactical-ops-src/data/campaignOriginAuthority.ts": [
     "A",
@@ -42,7 +42,7 @@ const approved={
   ],
   "tactical-ops-src/store/battleStore.ts": [
     "M",
-    "9823683af0848589f9c1adbfa22a8c653e8d5166"
+    "a17dddbd5fac8da87b0e0bf5da97a23323a66249"
   ],
   "tactical-ops-src/styles.ts": [
     "M",
@@ -50,11 +50,11 @@ const approved={
   ],
   "tactical-ops-src/ui/App.tsx": [
     "M",
-    "cd7cfe14840128e6e60c6dd5ed1443767f00a206"
+    "be7c5d04e55a5a18aa1d2148bf682c73b16c5916"
   ],
   "tactical-ops-src/ui/Battle.tsx": [
     "M",
-    "cb9b6414023524c9c7acb33e53986de86e8acf72"
+    "2af4166cdbc7d3f6b82db73799e98bb3ac884b4d"
   ],
   "tactical-ops-src/ui/CampaignC1.tsx": [
     "M",
@@ -70,7 +70,7 @@ const approved={
   ],
   "tactical-ops-src/ui/CampaignTransmission.tsx": [
     "A",
-    "2682348cd71c10f74d79036b022e56951e7c5095"
+    "ced774469446fc84a5f98b4694cb3c01a6f9982d"
   ],
   "tactical-ops-src/ui/CinematicArchive.tsx": [
     "M",
@@ -78,7 +78,7 @@ const approved={
   ],
   "tactical-ops-src/ui/OriginCinematic.tsx": [
     "A",
-    "f7004d6222ebf44f04bc3e3e6adfb550190cfa52"
+    "f188cb25ae9395b2dc0935617635c43be532a888"
   ],
   "tactical-ops-src/ui/StoryResultView.tsx": [
     "M",
@@ -86,15 +86,23 @@ const approved={
   ],
   "tactical-ops-src/ui/campaignTransmission.css": [
     "A",
-    "b36c06085eede9447df76338aa3af31c07c63042"
+    "3c7506848e5a2ab6bc808ae8644991369b3c50f9"
+  ],
+  "tactical-ops-src/ui/commsMarks/CO-COM-01.svg": [
+    "A",
+    "d790e0bc7889dd2f9bf6acc30ad8a80362341c09"
+  ],
+  "tactical-ops-src/ui/commsMarks/CO-COM-02.svg": [
+    "A",
+    "fdd3367f30dab4f79a4ed0d13131f0d46d6ae02d"
   ],
   "tactical-ops-src/version.ts": [
     "M",
-    "3ec6d6c507e01e146a0bff8aff638d8faefe6a2d"
+    "7e9d7b34c3b9339793f2a5bf614a8dc525afb06d"
   ],
   "tools/final_rc_css_profile.mjs": [
     "M",
-    "aa6a7fc9487618e36aca88c0d2d1988483d2fdc7"
+    "dd59628dc7e8aac704d4e60e7bd2c7f0d7baec77"
   ],
   "tools/verify_campaign_c11_browser.mjs": [
     "M",
@@ -122,7 +130,7 @@ const approved={
   ],
   "tools/verify_campaign_transmission_browser.mjs": [
     "A",
-    "973e444dccc54d8639ff887ae8ffd11996a0c346"
+    "1b950c1f1ea3d62bfd915318b33d355b97ee907a"
   ]
 };
 const git=(...args)=>execFileSync("git",args,{encoding:"utf8",maxBuffer:32*1024*1024}).trim();
