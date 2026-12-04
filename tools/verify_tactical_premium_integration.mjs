@@ -11,7 +11,7 @@ const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
 /* tools/verify_campaign_origin_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_campaign_origin_provenance.mjs').trim()) {
- const expected='efcff0c5836e2094a82a2e58288e4be552ef35cd';
+ const expected='d05fb23a173b0e38739d8459d95e6f64e856e029';
  assert.equal(git('rev-parse','HEAD:tools/verify_campaign_origin_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--path=tools/verify_campaign_origin_provenance.mjs','tools/verify_campaign_origin_provenance.mjs').trim(),expected);
  const {verifyCandidate}=await import('./verify_campaign_origin_provenance.mjs');

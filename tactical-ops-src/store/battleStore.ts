@@ -1455,9 +1455,12 @@ export const useBattleStore = create<Store>((set, get) => {
       const resumePet = (active?.authority||isOnlineAuthorityRun(active?.runId)) ? active?.combatProfileV2?.pet : current.progression?.equippedPet;
       const commanderSquad = savedSquad && commanderSpawnsForSquad(savedSquad, resumePet)
         ? [...savedSquad] : ["alpha", "ally-02", "ally-03"];
+      // Recover Signal accepts two slots; reopen with the server-frozen roster.
+      const resumeRecover = missionId==="broken-signal-recover" && active?.missionId===missionId &&
+        missionSpawnsForSquad(mission,active.squadIds,resumePet) ? [...active.squadIds] : undefined;
       recoverView=null;
       set({currentRunKey:active?.runId||null,continueRequestId:active?.runId===current.currentRunKey?current.continueRequestId:null});
-      set({ screen: "brief", briefEntry: entry ?? null, selectedTrialLevel:null, trialResult:null, chapterMode:false, currentChapterIntel:null, selectedMissionId: missionId, campaignResult: null, currentCampaignContext: active?.campaignContext || null, selectedDirectiveTier: active?.missionId === missionId ? active.fieldContext?.directiveTier || "standard" : masteryChallenge ? "advanced" : "standard", selectedApproach: active?.missionId === missionId ? active.fieldContext?.approach || "standard" : "standard", fieldResult: null, fieldMilestone: null, missionFirstClear: null, selectedSquadIds: mission.squadCap === 3 ? commanderSquad : [], progressionError: null, identity: identityCache(resolvePlayerIdentity()) });
+      set({ screen: "brief", briefEntry: entry ?? null, selectedTrialLevel:null, trialResult:null, chapterMode:false, currentChapterIntel:null, selectedMissionId: missionId, campaignResult: null, currentCampaignContext: active?.campaignContext || null, selectedDirectiveTier: active?.missionId === missionId ? active.fieldContext?.directiveTier || "standard" : masteryChallenge ? "advanced" : "standard", selectedApproach: active?.missionId === missionId ? active.fieldContext?.approach || "standard" : "standard", fieldResult: null, fieldMilestone: null, missionFirstClear: null, selectedSquadIds: resumeRecover ?? (mission.squadCap === 3 ? commanderSquad : []), progressionError: null, identity: identityCache(resolvePlayerIdentity()) });
     },
     backToHub: () => {
       const current = get();

@@ -886,7 +886,10 @@ function Brief() {
   const baseMission = selectedTrialLevel!==null ? relayPressureMission(selectedTrialLevel,signalTrialRevision(selectedTrialLevel,progression?.signalTrials)) : getMissionDef(selectedMissionId);
   const campaignMission = baseMission?.operationId === DEAD_RELAY.operationId;
   const trialRun = selectedTrialLevel!==null ? progression?.signalTrials?.activeRun : null;
-  const savedRun = selectedTrialLevel!==null ? null : chapterMode ? chapterActive : campaignMission ? campaignRun : field?.activeMissionRun;
+  const recoverRun = baseMission?.missionId==="broken-signal-recover"
+    ? progression?.operations?.["broken-signal"]?.activeMissionRun : undefined;
+  const savedRun = selectedTrialLevel!==null ? null : chapterMode ? chapterActive : campaignMission ? campaignRun :
+    baseMission?.missionId==="broken-signal-recover" ? recoverRun : field?.activeMissionRun;
   const briefPane = useRef<HTMLDivElement>(null);
   useEffect(()=>{if(selectedMissionId==="field-relay-intercept" && savedRun?.runId){setBriefTab("mission");briefPane.current?.scrollTo({top:0});}},[selectedMissionId,savedRun?.runId]);
   const resuming = selectedTrialLevel!==null ? trialRun?.level===selectedTrialLevel : savedRun?.missionId === selectedMissionId && savedRun.squadIds.join(",") === selectedSquadIds.join(",") && (savedRun.fieldContext?.approach || "standard") === selectedApproach && (savedRun.fieldContext?.directiveTier || "standard") === selectedDirectiveTier;
@@ -915,7 +918,9 @@ function Brief() {
   const veteranBrief = veteranOpportunityView(field, mission?.missionId, fieldContext, resuming);
   const deploymentWindow = fieldOp && !selectedCarrierJam && mission ? resuming ? fieldWindow(mission, savedRun?.fieldContext) : currentFieldWindow(mission.missionId, field?.board, field?.region, Date.now(), selectedDirectiveTier, !chapterMode && !savedRun && progression?.vnextStartAvailable === true) : null;
   const twoSlots = Boolean(mission && (fieldOp || campaignMission || mission.objectiveType === "BOSS" || selectedTrialLevel!==null));
-  const baseSpawns = mission ? missionSpawnsForSquad(mission, selectedSquadIds, equippedPet, selectedApproach)
+  const resumeRecover = !chapterMode && resuming && mission?.missionId==="broken-signal-recover";
+  const rosterPet = resumeRecover ? recoverRun?.combatProfileV2?.pet ?? equippedPet : equippedPet;
+  const baseSpawns = mission ? missionSpawnsForSquad(mission, selectedSquadIds, rosterPet, selectedApproach)
     || ((fieldOp || campaignMission) ? missionSpawnsForSquad(mission, ["alpha", "ally-02", "ally-03"], equippedPet)!
       : mission.objectiveType === "RECOVER" ? recoverSpawnsForSquad(["alpha", "ally-02"])! : BROKEN_SIGNAL_COMMANDER_SPAWNS.filter((spawn) => !["ally-02", "ally-03"].includes(spawn.defId))) : encounter.spawns;
   const acceptedBuild = selectedTrialLevel !== null ? trialRun : savedRun;
@@ -1000,7 +1005,7 @@ function Brief() {
   const deployActions = (
     <div className="t-brief-actions t-deploy-actions t-deploy-actions-v29 t-command-action-dock">
       <button type="button" className="t-btn t-btn-ghost" onClick={backToHub}>BACK</button>
-      <button type="button" className="t-btn t-btn-primary" onClick={deploy} disabled={busy || fieldRendSavePending || kodaSavePending || shadowSavePending || (Boolean(mission) && !missionSpawnsForSquad(mission!, selectedSquadIds, equippedPet))}>
+      <button type="button" className="t-btn t-btn-primary" onClick={deploy} disabled={busy || fieldRendSavePending || kodaSavePending || shadowSavePending || (Boolean(mission) && !missionSpawnsForSquad(mission!, selectedSquadIds, rosterPet))}>
         {selectedTrialLevel!==null ? (trialRun ? "RESUME TRIAL" : "DEPLOY TRIAL") : mission?.missionId==="field-relay-intercept" && !resuming ? "LOCK SQUAD · REVIEW FORMATION" : "DEPLOY SQUAD"}
         <ChevronRight className="t-ico" />
       </button>
@@ -1138,7 +1143,7 @@ function Brief() {
             </div>
           ) : null}
 
-          {mission?.objectiveType === "RECOVER" && !fieldOp ? (
+          {mission?.objectiveType === "RECOVER" && !fieldOp && !resumeRecover ? (
             <div className="t-deploy-squad-picker">
               <p>Choose one teammate for this recovery mission.</p>
               <div className="t-brief-actions">

@@ -22,7 +22,7 @@ const approved={
   ],
   "js/tactical_ops.js": [
     "M",
-    "d362db46f5dc90a1584609392bfde89cb32764e0"
+    "a0b050a46c4f1b2fafa3e445eae0ce9e29229107"
   ],
   "tactical-ops-src/data/campaignOriginAuthority.ts": [
     "A",
@@ -42,7 +42,7 @@ const approved={
   ],
   "tactical-ops-src/store/battleStore.ts": [
     "M",
-    "a17dddbd5fac8da87b0e0bf5da97a23323a66249"
+    "04fba506c9aea164196ca81d36324cf247ee3653"
   ],
   "tactical-ops-src/styles.ts": [
     "M",
@@ -50,7 +50,7 @@ const approved={
   ],
   "tactical-ops-src/ui/App.tsx": [
     "M",
-    "be7c5d04e55a5a18aa1d2148bf682c73b16c5916"
+    "38ec047613239b36a7af707033b8a7d11cd913ce"
   ],
   "tactical-ops-src/ui/Battle.tsx": [
     "M",
