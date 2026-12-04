@@ -23,11 +23,11 @@ const approved={
   ],
   "js/boot_loaders.js": [
     "M",
-    "57bdef083fbfdd487076a844eaeb544a53e2ff5d"
+    "3a3c6924b53f529b7c08fec08130659c19cbdbdd"
   ],
   "js/tactical_ops.js": [
     "M",
-    "85de077af311e3af013a27dbc40fc4fcb8d8109b"
+    "3cb510b40fc343faac36c047ef16a65aa19c9f95"
   ],
   "tactical-ops-src/host/campaignC1.ts": [
     "M",
@@ -99,7 +99,7 @@ const approved={
   ],
   "tactical-ops-src/ui/combatHudV3.css": [
     "A",
-    "00309e67f1a25b1d5b4cabea38fab20995d5c783"
+    "92d9d17489a96241c82b41ab4e26729ba19efe6d"
   ],
   "tactical-ops-src/ui/operationV3.css": [
     "A",
@@ -111,11 +111,11 @@ const approved={
   ],
   "tactical-ops-src/version.ts": [
     "M",
-    "d55733e7268c87c8ffe81b8816c818e045820a12"
+    "1fccd856c702a9fb52ee4c1f5bda090c68060889"
   ],
   "tools/final_rc_css_profile.mjs": [
     "M",
-    "bf97b42eb42ace68bb52ee9046ef601ce93482c1"
+    "338a4299acef9c5762e4d8e86d45bc75c5600880"
   ],
   "tools/fixtures/premium-v3/devfresh-open.json": [
     "A",
@@ -195,7 +195,11 @@ const approved={
   ],
   "tools/verify_war_table_v3_browser.mjs": [
     "A",
-    "a5dd01ade1001c0b97c202166650dbcf4c7bff5b"
+    "a861f1ef83cbb882a10bb54d1fd9b15082d3aa3a"
+  ],
+  "tools/verify_wartable_visual_v2.mjs": [
+    "M",
+    "9f6056f8ab8f99d3f68b8ea7b13220eb31a80f22"
   ]
 };
 const git=(...args)=>execFileSync("git",args,{encoding:"utf8",maxBuffer:32*1024*1024}).trim();

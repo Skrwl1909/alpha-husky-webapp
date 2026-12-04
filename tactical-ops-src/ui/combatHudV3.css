@@ -46,7 +46,7 @@
 #tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail .t-hud-card.is-expanded > span.t-hud-v3-kicker,
 #tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail .t-status.is-expanded .t-hud-v3-kicker {display:none}
 #tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail :is(.t-status-name,.t-obj-chip strong) {
-  font-size:clamp(11px,3.05vw,14px);line-height:13px;
+  font-size:clamp(10px,2.85vw,12px);line-height:14px;
 }
 #tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail .t-status .t-hp {
   margin-top:0;
@@ -58,7 +58,14 @@
 #tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail .t-obj-chip {
   gap:0;
 }
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail .t-obj-chip:not(.is-expanded) {
+  /* Fixed track sizes: browser font metrics must not compress the objective text
+     or push the 44px card, board or command dock when a state changes. */
+  padding-block:2px;
+  grid-template-rows:10px 14px 14px;
+}
 #tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail .t-objective-summary {
+  line-height:14px;
   color:#b5d9e3;
 }
 #tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail .t-hud-v3-chevron {

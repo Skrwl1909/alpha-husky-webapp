@@ -42,7 +42,10 @@ const script=readFileSync("tools/verify_tactical_purpose_return_browser.mjs","ut
 const match=script.match(/const entry=`([\s\S]*?)`;\nconst server/);
 assert(match,"canonical browser fixture missing");
 const fixture=match[1];
-const server=await createServer({configFile:false,cacheDir:"node_modules/.vite-wartable-v2",optimizeDeps:{include:["react","react-dom/client","react/jsx-dev-runtime","lucide-react","zustand"]},
+// Virtual test entries are invisible to Vite's dependency discovery scan.
+const cacheDir=mkdtempSync(join(tmpdir(),"wartable-v2-vite-"));
+const server=await createServer({configFile:false,cacheDir,optimizeDeps:{noDiscovery:true,
+ include:["react","react-dom","react-dom/client","react/jsx-runtime","react/jsx-dev-runtime","lucide-react","zustand"]},
  server:{host:"127.0.0.1",port:0},
  plugins:[{name:"wartable-v2-fixture",configureServer(s){s.middlewares.use((req,res,next)=>{
   if(!req.url?.startsWith("/wartable-visual-fixture"))return next();
@@ -100,9 +103,11 @@ try {
  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,reducedMotion:"reduce"});
  await page.goto("http://127.0.0.1:"+server.httpServer.address().port+"/wartable-visual-fixture?mode=command&profile=fresh");
  await page.getByRole("button",{name:/02 OPERATIONS/}).click();
- assert.match(await page.locator(".t-wt-mission-state").innerText(),/AVAILABLE/,"fresh rotation state not faked");
- assert.equal(await page.locator(".t-wt-mission-state").getAttribute("data-availability"),"available");
+ await page.getByRole("button",{name:"Browse Field Ops",exact:true}).click();
+ const freshRotation=page.locator(".t-cd-selected-operation .t-wt-mission-state");
+ assert.match(await freshRotation.innerText(),/AVAILABLE/,"fresh rotation state not faked");
+ assert.equal(await freshRotation.getAttribute("data-availability"),"available");
  await page.close();
  writeFileSync(out+"/results.json",JSON.stringify({cases,notes:"Rendered Chromium and canonical-shaped synthetic account states; no physical device or backend tests."},null,2));
  console.log("PASS War Table Visual V2: 8 real assets, 5 mappings, 4 responsive widths, rendered scenes/emblems, selection/brief/deploy, availability truth");
-}finally{await browser.close();await server.close()}
+}finally{await browser.close();await server.close();rmSync(cacheDir,{recursive:true,force:true});}

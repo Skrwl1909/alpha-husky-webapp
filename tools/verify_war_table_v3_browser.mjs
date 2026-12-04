@@ -1,6 +1,8 @@
 /** Command priority, mode navigation and saved-run handoff in mobile Chromium. */
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
 import { createServer } from "vite";
 import { chromium } from "playwright";
 const captured=JSON.parse(fs.readFileSync(process.env.WAR_TABLE_FIELD_DTO || new URL("./fixtures/premium-v3/field-survival.json",import.meta.url),"utf8")).data;
@@ -58,7 +60,11 @@ window.apiPost=async(path,body)=>{
 store.setState({screen:"war-table",progression,foundationCompleted:true,onboardingEnabled:true,progressionStatus:"ready"});
 createRoot(document.querySelector("#mount")).render(React.createElement(TacticalApp));
 `;
-const server=await createServer({configFile:false,cacheDir:"node_modules/.vite-wartable-v3",
+// The virtual fixture is not discoverable by Vite's HTML scanner. Prebundle
+// its complete browser stack so the first navigation cannot trigger a reload.
+const cacheDir=fs.mkdtempSync(join(tmpdir(),"wartable-v3-vite-"));
+const server=await createServer({configFile:false,cacheDir,optimizeDeps:{noDiscovery:true,
+ include:["react","react-dom","react-dom/client","react/jsx-runtime","react/jsx-dev-runtime","lucide-react","zustand"]},
  server:{host:"127.0.0.1",port:0},plugins:[{name:"wartable-v3",configureServer(v){v.middlewares.use((req,res,next)=>{
   if(!req.url?.startsWith("/?case="))return next();
   res.setHeader("Content-Type","text/html");
@@ -115,4 +121,4 @@ try{
   console.log("PASS",width,scenario,captured&&scenario==="field"?"exact isolated Field DTO":"source fixture");
   await page.close();
  }
-}finally{await browser.close();await server.close();}
+}finally{await browser.close();await server.close();fs.rmSync(cacheDir,{recursive:true,force:true});}
