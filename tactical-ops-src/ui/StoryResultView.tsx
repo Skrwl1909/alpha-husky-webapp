@@ -1,3 +1,4 @@
+import {CampaignLadderResult} from "./CampaignLadder";
 import type {ReactNode} from "react";
 import { TacticalLootReveal } from "./TacticalLootHonors";
 import { parseLootHonors } from "../data/lootHonors";
@@ -46,6 +47,7 @@ export function StoryResultView({
         </div>
         {confirmed ? transmission : null}
         <TacticalLootReveal result={rewards} />
+        {confirmed && runId && missionId ? <CampaignLadderResult key={runId} runId={runId} rewardId={missionId}/> : null}
         {confirmed && atlasPointsGranted===1 ? <p className="t-story-result-unlock">+1 SIGNAL ATLAS POINT · FIRST VERIFIED CLEAR</p> : null}
         {op02Ready ? <p className="t-story-result-unlock">{op02Cleared ? "OP 02 CLEARED" : "OP 02 READY"}</p> : null}
         {confirmed && nextMission ? <div className="t-story-result-next"><small>UP NEXT</small><strong>{nextMission}</strong></div> : null}

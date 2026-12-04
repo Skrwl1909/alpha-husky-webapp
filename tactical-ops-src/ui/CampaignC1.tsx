@@ -1,3 +1,4 @@
+import {CampaignLadderResult} from "./CampaignLadder";
 import {loadC11State} from "../host/campaignC11";
 import {C11PlanningTransmission,C11WarTable} from "./CampaignC11";
 import {useEffect,useLayoutEffect,useState,type ReactNode} from "react";
@@ -79,7 +80,7 @@ function Action({children,disabled,onClick,secondary=false,pressed}:{
     disabled={disabled} onClick={onClick} aria-pressed={pressed}>{children}</button>;
 }
 
-export function C1CampaignCard(){
+export function C1CampaignCard({ladderEnabled=false}:{ladderEnabled?:boolean}={}){
   const offer=useBattleStore(s=>s.progression?.campaignC1Preview);
   const p=useBattleStore(s=>s.c1Preview);
   const deadAir=useBattleStore(s=>s.c11State);
@@ -204,7 +205,8 @@ export function C1CampaignCard(){
           onClick={()=>void mutate("record")}>Acknowledge record</Action>:null}
         {recordReady?<Action secondary disabled={disabled} onClick={()=>setRecordScene(true)}>Watch discovery scene</Action>:null}
         {recordReady&&recordScene?<OP03Cinematic scene="record" onDismiss={()=>setRecordScene(false)}/>:null}
-        <p className="c1v-meta">QA only · No XP, loot, currency or Atlas rewards.</p>
+        {ladderEnabled ? <p className="c1v-meta">First-clear rewards and the Operation Cache are recorded in Campaign Rewards.</p>
+          : <p className="c1v-meta">QA only · No XP, loot, currency or Atlas rewards.</p>}
       </>:null}
     </div>
     {p?<><Route count={count} current={current}/><CinematicArchive preview={p} deadAir={deadAir}/><div className="c1v-tools">
@@ -236,7 +238,8 @@ export function C1CampaignResults(){
         <p>{receipt?(won?"Server-confirmed first clear. Read Unverified Record at the War Table.":"Server-confirmed defeat. Retry from the War Table."):"Only a confirmed server receipt can unlock campaign progress."}</p>
       </Brief>
       {receipt?<CampaignTransmission id={won?"cold-clear":"cold-defeat"} title="Cold Approach" lines={won?OP03_LINES.clear:OP03_LINES.defeat}/>:null}
-      <p className="c1v-meta">Rewards · None</p>
+      {won && receipt ? <CampaignLadderResult key={receipt.runId} runId={receipt.runId} rewardId="cold-approach"
+        fallback={<p className="c1v-meta">Rewards · None</p>}/> : <p className="c1v-meta">Rewards · None</p>}
       {error?<p className="c1v-feedback" role="alert">{error}</p>:null}
       {busy?<p className="c1v-status" role="status">Recording result…</p>:null}
       {!receipt&&!busy?<Action disabled={false} onClick={()=>void settle()}>Retry confirmation</Action>:null}

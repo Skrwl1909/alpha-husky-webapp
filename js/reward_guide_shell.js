@@ -5,6 +5,7 @@
   const ID = "rewardGuideBack";
   const ENTRY = "[data-reward-guide-open]";
   const PATH = "/webapp/reward-catalog/state";
+  const CAMPAIGN_REWARDS_PATH = "/webapp/tactical-foundation/campaign/ladder/state";
   let dialog = null, host = null, active = null;
 
   // Never persist an owner response or pass a target UID. Use the same authenticated
@@ -75,9 +76,9 @@
     return fn;
   }
   async function read(s, path, body) {
-    if (!isCurrent(s) || path !== PATH || !body || Object.keys(body).length)
+    if (!isCurrent(s) || (path !== PATH && path !== CAMPAIGN_REWARDS_PATH) || !body || Object.keys(body).length)
       throw new Error("Inactive reward guide");
-    const raw = await api()(PATH, {});
+    const raw = await api()(path, {});
     if (!isCurrent(s)) {
       if (active === s) close({ restoreFocus: false });
       throw new Error("Inactive reward guide");
@@ -134,7 +135,7 @@
     if (!isCurrent(s)) return;
     renderStatus("Loading Reward Guide…");
     try {
-      const { mountRewardGuide } = await import("/js/reward_guide_v1.js?v=p3c2-1");
+      const { mountRewardGuide } = await import("/js/reward_guide_v1.js?v=campaign-ladder-p1");
       if (!isCurrent(s)) return;
       s.dispose = mountRewardGuide(host, {
         apiPost: (path, body) => read(s, path, body),
