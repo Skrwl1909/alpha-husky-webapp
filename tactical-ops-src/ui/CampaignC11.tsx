@@ -1,3 +1,4 @@
+import {CampaignLadderResult} from "./CampaignLadder";
 import {useLayoutEffect,useState} from "react";
 import {useBattleStore} from "../store/battleStore";
 import {isDeadAirRun,finishC11,loadC11State,type C11State,type SignedReport} from "../host/campaignC11";
@@ -98,6 +99,7 @@ export function DeadAirResults(){
     {receipt?.mode==="CANONICAL"&&receipt.outcome==="defeat"?<CampaignTransmission id={`DA-06_FAILURE:${receipt.runId}`} title="Extraction transmission" lines={C11_LINES["DA-06_FAILURE"]}/>:null}
     {receipt?.mode==="SIMULATION"?<p>Simulation {receipt.outcome==="victory"?"complete":"ended"}. Your recorded operation stays unchanged.</p>:null}
     {canonical?<><CampaignTransmission id={`SR-01:${canonical.runId}`} title="Final transmission" lines={C11_LINES["SR-01"]}/><SignedReportCard report={canonical} showTransmission={false}/></>:null}
+    {canonical ? <CampaignLadderResult key={canonical.runId} runId={canonical.runId} rewardId="dead-air"/> : null}
     {error?<p role="alert">{error}</p>:null}
     {!receipt&&!busy?<button type="button" className="c1v-button" onClick={()=>void settle()}>Retry Dead Air confirmation</button>:null}
     <button type="button" className="c1v-button c1v-secondary" disabled={busy} onClick={back}>Return to War Table</button>

@@ -1,5 +1,6 @@
 /** P3-B player discovery surface. The server is the only reward authority. */
 import { indexRewardCatalog } from "./reward_catalog_v1.js";
+import { LADDER_STATE, OPERATIONS, parseLadderResponse, rewardLine, slotLabel, visibleRewardLabel } from "./campaign_ladder_model.js";
 
 export const GUIDE_PATH = "/webapp/reward-catalog/state";
 const PAGE = 12;
@@ -225,6 +226,42 @@ export function mountRewardGuide(host,{apiPost,onNavigate}={}) {
     root.append(top);
     line(root,"Plan your next objective. Rules are informational; availability and claims remain with the original activity. Unknown is not zero.");
     line(root,`${model.catalog.rewards.length} reward identities · ${model.catalog.sources.length} sources · coverage may be partial`);
+    const guideId=serial;
+
+    // This supplemental catalogue uses the same read-only server projection as the War Table.
+    // An old backend or disabled feature must not interfere with the original guide.
+    void Promise.resolve().then(()=>apiPost(LADDER_STATE,{})).then(raw=>{
+      if(!active||serial!==guideId||!root.contains(tabs))return;
+      const ladder=parseLadderResponse(raw);
+      if(!ladder || (!ladder.enabled && !ladder.rewards.length))return;
+      const group=el("details","rg-row");
+      group.setAttribute("aria-label","Campaign Rewards");
+      const head=el("summary","rg-summary","Campaign Rewards");
+      head.append(badge(ladder.enabled ? "One-time" : "History"));
+      group.append(head);
+      const detail=el("div","rg-detail");
+      line(detail,ladder.enabled ? "Verified first clears and Operation Caches. Claim eligible rewards at the War Table." : "New campaign claims are paused. Confirmed rewards remain yours.");
+      for(const operationId of OPERATIONS){
+        const rows=ladder.rewards.filter(row=>row.operationId===operationId);
+        if(!rows.length)continue;
+        line(detail,"Operation "+operationId.slice(2),"rg-condition");
+        for(const row of rows){
+          const offer=el("div","rg-offer");
+          line(offer,visibleRewardLabel(row),"rg-condition");
+          line(offer,rewardLine(row.receipt?.reward || row.reward,row.receipt?.slot),"rg-grant");
+          if(!row.receipt && row.slots.length)line(offer,"Choose one: "+row.slots.map(slotLabel).join(" / "));
+          line(offer,row.receipt ? "Confirmed" : row.status==="claimable" ? "Ready to claim" : "Preview · not earned");
+          detail.append(offer);
+        }
+      }
+      if(onNavigate)detail.append(button("Open War Table",async()=>{
+        if(active && serial===guideId){
+          try{await onNavigate("war-table");}catch(_){if(active)showStatus("Source screen is unavailable. Try again.",true);}
+        }
+      },"rg-link"));
+      group.append(detail);
+      root.insertBefore(group,tabs);
+    }).catch(()=>{});
     const tabs=el("div","rg-tabs");
     const tabsByView={};
     for(const [view,name] of [["rewards","Find a reward"],["sources","Browse sources"]]){

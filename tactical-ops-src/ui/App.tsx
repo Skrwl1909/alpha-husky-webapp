@@ -1,3 +1,4 @@
+import {CampaignLadder,CampaignLadderResult,useCampaignLadder} from "./CampaignLadder";
 import {CinematicArchive} from "./CinematicArchive";
 import {OriginOpening,OriginResultTransmission,OriginTransmission} from "./CampaignOrigin";
 import {originReadyBrief,originResultBeat} from "../data/campaignOriginAuthority";
@@ -25,7 +26,7 @@ import { buildIdentity } from "./skillEffectView";
 import { availableAtlasUpgrade, HERO_TITLES } from "./signalAtlas/model";
 import { LOCKDOWN_PLANS, DEPLOYMENT_APPROACHES, pressureLabel, pressureEffect, rotationTime, directiveSetLabel, fieldFailureCopy, type FieldResult } from "../data/fieldOps";
 import { g2HoldRevisionForRequest, missionForContext, surviveRevisionForRequest } from "../data/operations";
-import { isRecoverAuthorityRun, type FoundationProgressionState } from "../host/foundationProgression";
+import { isRecoverAuthorityRun, loadFoundationProgression, type FoundationProgressionState } from "../host/foundationProgression";
 import { currentFieldWindow, fieldWindow } from "../data/livingBattlefield";
 import {chapterDisplay,DOCTRINES} from "../data/campaignChapter";
 import {tacticalCareerTruth} from "./tacticalCampaignOrders";
@@ -289,6 +290,15 @@ function WarTable() {
     target?.scrollIntoView({ block: "start", behavior: "auto" });
   }, [deckTab, operationCategory]);
   const showCampaign = operationCategory === null || operationCategory === "campaign";
+  const ladder = useCampaignLadder(deckTab === "command" || (deckTab === "missions" && showCampaign));
+  const syncLadderProgression = () => {
+    const before = useBattleStore.getState().progression;
+    void loadFoundationProgression().then(next=>{
+      const store = useBattleStore.getState();
+      if (store.screen === "war-table" && !store.progressionCommitPending && store.progression === before &&
+          next.revision >= (before?.revision ?? 0)) useBattleStore.setState({progression:next});
+    }).catch(()=>{ /* The confirmed receipt remains visible; manual refresh can recover progression. */ });
+  };
   const showChallenges = operationCategory === null || operationCategory === "challenges";
   const showFieldOps = operationCategory === null || operationCategory === "field-ops";
   const [squadView, setSquadView] = useState<"skillbook" | "mastery">("skillbook");
@@ -413,7 +423,7 @@ function WarTable() {
             {progressionError && !atlasVisible ? <p className="t-wt-error" role="alert">{progressionError}</p> : null}
             {missionFirstClear ? <p className="t-wt-highlight">{firstClearMessage}</p> : null}
           </div>
-          <button className="t-wt-refresh" type="button" disabled={loading} onClick={() => void refresh()} aria-label="Refresh Tactical Ops">
+          <button className="t-wt-refresh" type="button" disabled={loading} onClick={() => { void refresh(); if(deckTab === "command" || (deckTab === "missions" && showCampaign)) void ladder.reload(); }} aria-label="Refresh Tactical Ops">
             {loading ? "SYNCING…" : "REFRESH"}
           </button>
         </header>
@@ -433,7 +443,8 @@ function WarTable() {
           ))}
         </nav>
         {deckTab === "command" ? <div className="t-command-pane t-cdv2-overview" aria-label="Command overview">
-        <C1CampaignCard />
+        <C1CampaignCard ladderEnabled={ladder.state?.enabled}/>
+        <CampaignLadder model={ladder} onClaimed={syncLadderProgression}/>
         <CounterstrikeCard />
         {progression?.lastHowl?.status === "ACTIVE" ? <LastHowlCard /> : null}
         {nextUpgrade ? <section className="t-panel t-command-order t-cdv2-build-card" aria-label="Next target">
@@ -564,7 +575,8 @@ function WarTable() {
         {operationCategory ? <WarTableCategoryHeading category={operationCategory} onBack={() => browseCategory(null)} />
           : <WarTableCategories onBrowse={browseCategory} destination />}
         {showCampaign ? <>
-        <C1CampaignCard />
+        <C1CampaignCard ladderEnabled={ladder.state?.enabled}/>
+        <CampaignLadder model={ladder} onClaimed={syncLadderProgression}/>
         {!progression?.campaignC1Preview&&progression?.completed&&progression.operations?.["broken-signal"]
           ?<CinematicArchive/>:null}
         {operationCategory === "campaign" && progression?.counterstrike ? <CounterstrikeCard /> : null}
@@ -1659,6 +1671,7 @@ function Results() {
           {!chapterMode && fieldOp ? <details className="t-detail"><summary>Challenge objective</summary><p>{mission.challenge?.label}</p></details> : null}
           {originTransmission}
           {campaignConfirmed ? <TacticalLootReveal result={parseLootHonors(campaignConfirmed.lootAndHonors,campaignConfirmed.runId,campaignConfirmed.missionId,campaignConfirmed.victory)} /> : null}
+          {campaignConfirmed?.victory ? <CampaignLadderResult key={campaignConfirmed.runId} runId={campaignConfirmed.runId} rewardId={campaignConfirmed.missionId}/> : null}
           {campaignConfirmed?.prestigeReward ? <OraclePrestigeReveal award={campaignConfirmed.prestigeReward}/> : null}
           {campaignConfirmed ? <section className="t-campaign-result-impact" role="status">
             <span className="t-kicker">WHAT CHANGED</span>
