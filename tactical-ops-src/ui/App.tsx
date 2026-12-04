@@ -1,3 +1,6 @@
+import {CinematicArchive} from "./CinematicArchive";
+import {OriginOpening,OriginResultTransmission,OriginTransmission} from "./CampaignOrigin";
+import {originReadyBrief,originResultBeat} from "../data/campaignOriginAuthority";
 import {DeadAirArrival,DeadAirResults} from "./CampaignC11";
 import {isDeadAirRun} from "../host/campaignC11";
 import {C1CampaignCard,C1CampaignResults,C1ArrivalCinematic} from "./CampaignC1";
@@ -479,6 +482,8 @@ function WarTable() {
             </div>
           </section>;
         })() : <p role="status">Refresh to see available operations.</p>}
+        {!progression?.campaignC1Preview&&progression?.completed&&progression.operations?.["broken-signal"]
+          ?<CinematicArchive/>:null}
         <WarTableCategories onBrowse={browseCategory} />
         {progression?.lastHowl?.status !== "ACTIVE" ? <LastHowlCard /> : null}
         <TacticalHonorsCollection />
@@ -560,6 +565,8 @@ function WarTable() {
           : <WarTableCategories onBrowse={browseCategory} destination />}
         {showCampaign ? <>
         <C1CampaignCard />
+        {!progression?.campaignC1Preview&&progression?.completed&&progression.operations?.["broken-signal"]
+          ?<CinematicArchive/>:null}
         {operationCategory === "campaign" && progression?.counterstrike ? <CounterstrikeCard /> : null}
         {operationCategory === "campaign" && !operation && !deadRelay && !acceptedChapter && !progression?.counterstrike ? <p className="t-wtv2-empty" role="status">Campaign information is not available. Refresh Tactical Ops to sync.</p> : null}
         {operation ? <section className="t-panel t-wt-section" aria-label="Broken Signal story campaign">
@@ -872,10 +879,17 @@ function Brief() {
   const progression = useBattleStore((s) => s.progression);
   const campaignRun = progression?.operations?.[DEAD_RELAY.operationId]?.activeMissionRun;
   const hold = selectedMissionId === "dead-relay-hold" && !chapterMode ? holdBrief(progression) : null;
+  const originBrief = selectedMissionId && selectedTrialLevel===null
+    ? originReadyBrief(progression,selectedMissionId,chapterMode) : undefined;
+  const originAccepted = Object.values(progression?.operations||{}).some(op=>Boolean(op.activeMissionRun)) ||
+    Boolean(progression?.fieldOps?.activeMissionRun||progression?.chapterActiveMission||progression?.signalTrials?.activeRun);
   const baseMission = selectedTrialLevel!==null ? relayPressureMission(selectedTrialLevel,signalTrialRevision(selectedTrialLevel,progression?.signalTrials)) : getMissionDef(selectedMissionId);
   const campaignMission = baseMission?.operationId === DEAD_RELAY.operationId;
   const trialRun = selectedTrialLevel!==null ? progression?.signalTrials?.activeRun : null;
-  const savedRun = selectedTrialLevel!==null ? null : chapterMode ? chapterActive : campaignMission ? campaignRun : field?.activeMissionRun;
+  const recoverRun = baseMission?.missionId==="broken-signal-recover"
+    ? progression?.operations?.["broken-signal"]?.activeMissionRun : undefined;
+  const savedRun = selectedTrialLevel!==null ? null : chapterMode ? chapterActive : campaignMission ? campaignRun :
+    baseMission?.missionId==="broken-signal-recover" ? recoverRun : field?.activeMissionRun;
   const briefPane = useRef<HTMLDivElement>(null);
   useEffect(()=>{if(selectedMissionId==="field-relay-intercept" && savedRun?.runId){setBriefTab("mission");briefPane.current?.scrollTo({top:0});}},[selectedMissionId,savedRun?.runId]);
   const resuming = selectedTrialLevel!==null ? trialRun?.level===selectedTrialLevel : savedRun?.missionId === selectedMissionId && savedRun.squadIds.join(",") === selectedSquadIds.join(",") && (savedRun.fieldContext?.approach || "standard") === selectedApproach && (savedRun.fieldContext?.directiveTier || "standard") === selectedDirectiveTier;
@@ -904,7 +918,9 @@ function Brief() {
   const veteranBrief = veteranOpportunityView(field, mission?.missionId, fieldContext, resuming);
   const deploymentWindow = fieldOp && !selectedCarrierJam && mission ? resuming ? fieldWindow(mission, savedRun?.fieldContext) : currentFieldWindow(mission.missionId, field?.board, field?.region, Date.now(), selectedDirectiveTier, !chapterMode && !savedRun && progression?.vnextStartAvailable === true) : null;
   const twoSlots = Boolean(mission && (fieldOp || campaignMission || mission.objectiveType === "BOSS" || selectedTrialLevel!==null));
-  const baseSpawns = mission ? missionSpawnsForSquad(mission, selectedSquadIds, equippedPet, selectedApproach)
+  const resumeRecover = !chapterMode && resuming && mission?.missionId==="broken-signal-recover";
+  const rosterPet = resumeRecover ? recoverRun?.combatProfileV2?.pet ?? equippedPet : equippedPet;
+  const baseSpawns = mission ? missionSpawnsForSquad(mission, selectedSquadIds, rosterPet, selectedApproach)
     || ((fieldOp || campaignMission) ? missionSpawnsForSquad(mission, ["alpha", "ally-02", "ally-03"], equippedPet)!
       : mission.objectiveType === "RECOVER" ? recoverSpawnsForSquad(["alpha", "ally-02"])! : BROKEN_SIGNAL_COMMANDER_SPAWNS.filter((spawn) => !["ally-02", "ally-03"].includes(spawn.defId))) : encounter.spawns;
   const acceptedBuild = selectedTrialLevel !== null ? trialRun : savedRun;
@@ -989,7 +1005,7 @@ function Brief() {
   const deployActions = (
     <div className="t-brief-actions t-deploy-actions t-deploy-actions-v29 t-command-action-dock">
       <button type="button" className="t-btn t-btn-ghost" onClick={backToHub}>BACK</button>
-      <button type="button" className="t-btn t-btn-primary" onClick={deploy} disabled={busy || fieldRendSavePending || kodaSavePending || shadowSavePending || (Boolean(mission) && !missionSpawnsForSquad(mission!, selectedSquadIds, equippedPet))}>
+      <button type="button" className="t-btn t-btn-primary" onClick={deploy} disabled={busy || fieldRendSavePending || kodaSavePending || shadowSavePending || (Boolean(mission) && !missionSpawnsForSquad(mission!, selectedSquadIds, rosterPet))}>
         {selectedTrialLevel!==null ? (trialRun ? "RESUME TRIAL" : "DEPLOY TRIAL") : mission?.missionId==="field-relay-intercept" && !resuming ? "LOCK SQUAD · REVIEW FORMATION" : "DEPLOY SQUAD"}
         <ChevronRight className="t-ico" />
       </button>
@@ -1070,6 +1086,8 @@ function Brief() {
             </> : null}
             {buildNotes.length ? <section aria-label="Squad tactics"><b>SQUAD TACTICS</b>{buildNotes.map(row => <p key={row}>{row}</p>)}</section> : null}
           </details> : null}
+          {originBrief?.opening?<OriginOpening key={originBrief.opening} scene={originBrief.opening} accepted={originAccepted}/>:null}
+          {originBrief?<OriginTransmission key={originBrief.brief} id={originBrief.brief} autoStart={!originAccepted}/>:null}
         </section>
 
 
@@ -1125,7 +1143,7 @@ function Brief() {
             </div>
           ) : null}
 
-          {mission?.objectiveType === "RECOVER" && !fieldOp ? (
+          {mission?.objectiveType === "RECOVER" && !fieldOp && !resumeRecover ? (
             <div className="t-deploy-squad-picker">
               <p>Choose one teammate for this recovery mission.</p>
               <div className="t-brief-actions">
@@ -1403,6 +1421,11 @@ function Results() {
   const recordedFieldResult = matchingAfterActionReceipt(fieldResult, currentRunKey, selectedMissionId);
   const recordedFieldMilestone = recordedFieldResult && fieldMilestone?.runId === recordedFieldResult.runId ? fieldMilestone : null;
   const recordedCampaignResult = matchingAfterActionReceipt(campaignResult, currentRunKey, selectedMissionId);
+  const originBeat = originResultBeat(progression,currentRunKey,selectedMissionId,
+    recordedCampaignResult,storySave,chapterMode,progressionCommitPending);
+  const originTransmission = originBeat && currentRunKey ? <OriginResultTransmission
+    key={currentRunKey+":"+originBeat} id={originBeat} runId={currentRunKey}/> : null;
+
   const campaignConfirmed = !chapterMode && campaignMission ? recordedCampaignResult : null;
   const recordedChapterResult = chapterMode ? matchingAfterActionReceipt(chapterResult, currentRunKey, selectedMissionId) : null;
   const receipt = chapterMode ? recordedChapterResult : recordedFieldResult || campaignConfirmed;
@@ -1490,7 +1513,7 @@ function Results() {
       mission={mission.name} art={PRESENTATION.resultsPlate}
       lootAndHonors={storySave?.lootAndHonors} atlasPointsGranted={recordedCampaignResult?.atlasPointsGranted} runId={currentRunKey} missionId={selectedMissionId}
       phase={truth.phase} op02Ready={truth.op02Ready} op02Cleared={truth.op02Cleared}
-      nextMission={nextMission} turns={results.turns}
+      nextMission={nextMission} turns={results.turns} transmission={originTransmission}
       squadStanding={results.squadStanding} squadDeployed={results.squadDeployed}
       onAction={() => {
         const current = useBattleStore.getState();
@@ -1634,6 +1657,7 @@ function Results() {
           </div> : null}
 
           {!chapterMode && fieldOp ? <details className="t-detail"><summary>Challenge objective</summary><p>{mission.challenge?.label}</p></details> : null}
+          {originTransmission}
           {campaignConfirmed ? <TacticalLootReveal result={parseLootHonors(campaignConfirmed.lootAndHonors,campaignConfirmed.runId,campaignConfirmed.missionId,campaignConfirmed.victory)} /> : null}
           {campaignConfirmed?.prestigeReward ? <OraclePrestigeReveal award={campaignConfirmed.prestigeReward}/> : null}
           {campaignConfirmed ? <section className="t-campaign-result-impact" role="status">
@@ -1691,6 +1715,12 @@ function Results() {
 function Defeat() {
   const failureReason = useBattleStore((s) => s.battle.failureReason);
   const mission = getMissionDef(useBattleStore((s) => s.selectedMissionId));
+  const commanderDefeat = useBattleStore(s=>s.currentRunKey!==null &&
+    s.originConfirmedCommanderDefeat===s.currentRunKey);
+  const unresolvedCommander=useBattleStore(s=>s.progression?.operations?.["broken-signal"]?.missions["broken-signal-commander"]==="available");
+  const pending=useBattleStore(s=>s.progressionCommitPending);
+  const error=useBattleStore(s=>s.progressionError);
+  const leave=useBattleStore(s=>s.leaveCommanderDefeat);
   const fieldOp = mission?.activity === "FIELD_OP";
   const replay = useBattleStore((s) => s.replay);
   const backToHub = useBattleStore((s) => s.backToHub);
@@ -1703,12 +1733,16 @@ function Defeat() {
             {fieldOp ? `FIELD OP / ${mission.name}` : "Broken Signal"}
           </div>
           <h2 className="t-title">{fieldOp ? "FIELD OP FAILED" : "Operation Failed"}</h2>
+          {commanderDefeat && unresolvedCommander && mission?.missionId==="broken-signal-commander"
+            ? <OriginTransmission id="O1-F03" autoStart={false}/> : null}
           <p style={{ color: "var(--t-muted)", margin: "0 0 1.1rem" }}>{fieldOp ? fieldFailureCopy(failureReason, mission.objectiveType) : "All allied units are down."}</p>
+          {commanderDefeat && pending?<p role="status">Recording defeat…</p>:null}
+          {commanderDefeat && error?<p role="alert">{error}</p>:null}
           <div className="t-brief-actions" style={{ justifyContent: "center" }}>
-            <button type="button" className="t-btn t-btn-primary" onClick={replay}>
+            <button type="button" className="t-btn t-btn-primary" disabled={pending} onClick={()=>commanderDefeat?void leave(true):replay()}>
               <RotateCcw className="t-ico" /> Retry
             </button>
-            <button type="button" className="t-btn" onClick={backToHub}>
+            <button type="button" className="t-btn" disabled={pending} onClick={()=>commanderDefeat?void leave(false):backToHub()}>
               Return
             </button>
           </div>
@@ -1738,7 +1772,7 @@ export function TacticalApp() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (document.querySelector("#tacticalOpsRoot dialog[data-op03-cinematic][open]")) return;
+      if (document.querySelector("#tacticalOpsRoot dialog[data-op03-cinematic][open], #tacticalOpsRoot dialog[data-origin-cinematic][open]")) return;
       const st = useBattleStore.getState();
       const actor = st.battle.units.find((u) => u.id === st.battle.activeId);
       if (e.key === "1" && actor) selectSkill(actor.skillIds[0]);

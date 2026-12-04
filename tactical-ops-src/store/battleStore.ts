@@ -140,6 +140,7 @@ interface UiBattle {
   fieldResult: FieldResult | null;
   fieldMilestone: FieldLegacyMilestone | null;
   campaignResult: CampaignResult | null;
+  originConfirmedCommanderDefeat: string | null;
   chapterResult: ChapterResult | null;
   selectedTrialLevel: number | null;
   trialResult: SignalTrialResult | null;
@@ -234,6 +235,7 @@ interface Store extends UiBattle {
   selectLungeDoctrine: (choice: LungeDoctrine) => Promise<boolean>;
   saveFieldResult: () => Promise<void>;
   saveCampaignResult: () => Promise<void>;
+  leaveCommanderDefeat: (retry: boolean) => Promise<void>;
   saveChapterResult: () => Promise<void>;
   chooseDoctrine: () => Promise<void>;
   openChapterBrief: (entry?: "squad") => void;
@@ -441,7 +443,12 @@ export const useBattleStore = create<Store>((set, get) => {
       if (g !== runGen) return true;
       const selected = getMissionDef(get().selectedMissionId);
       const recordedMission = get().selectedTrialLevel != null || get().chapterMode || selected?.activity === "FIELD_OP" || selected?.operationId === DEAD_RELAY.operationId;
-      set({ screen: recordedMission ? "results" : "defeat", busy: false, banner: null });
+      // Presentation hint only. Commander has a legacy result UI, so bind
+      // defeat dialogue to the actual server terminal snapshot, never a local loss.
+      const runId=get().currentRunKey;
+      const originConfirmedCommanderDefeat=selected?.missionId==="broken-signal-commander" &&
+        !get().chapterMode && runId && recoverView?.runId===runId && recoverView.battle.outcome==="defeat" ? runId : null;
+      set({ screen: recordedMission ? "results" : "defeat", busy: false, banner: null, originConfirmedCommanderDefeat });
       if(get().selectedTrialLevel != null && typeof get().saveTrialResult === "function") void get().saveTrialResult();
       else if(get().chapterMode)void get().saveChapterResult();
       else if (selected?.activity === "FIELD_OP") void get().saveFieldResult();
@@ -843,6 +850,7 @@ export const useBattleStore = create<Store>((set, get) => {
       displayHp: {},
       consequences: [],
       currentRunKey: runKey,
+      originConfirmedCommanderDefeat: null,
       activeRulesetVersion: rulesContract?.rulesetVersion || null,
       currentFieldContext: fieldContext || null,
       fieldResult: null,
@@ -1032,6 +1040,7 @@ export const useBattleStore = create<Store>((set, get) => {
     fieldResult: null,
     fieldMilestone: null,
     campaignResult: null,
+    originConfirmedCommanderDefeat: null,
     chapterResult: null,
     selectedTrialLevel: null,
     trialResult: null,
@@ -1324,6 +1333,39 @@ export const useBattleStore = create<Store>((set, get) => {
           : settlementGuidance(code)});
       }
     },
+    leaveCommanderDefeat: async (retry) => {
+      const s=get(),runId=s.currentRunKey,missionId="broken-signal-commander";
+      if(s.screen!=="defeat" || s.selectedMissionId!==missionId || !runId ||
+         s.originConfirmedCommanderDefeat!==runId || !s.progression || s.progressionCommitPending)return;
+      const requestId=s.continueRequestId||createFoundationRequestId("mission-continue");
+      set({progressionCommitPending:true,continueRequestId:requestId,progressionError:null});
+      const confirm=(canonical:FoundationProgressionState)=>{
+        if(get().currentRunKey!==runId || canonical.revision<(get().progression?.revision??0))return false;
+        const operation=canonical.operations?.["broken-signal"];
+        if(operation?.lastCompletedMissionRunId!==runId || operation.activeMissionRun?.runId===runId)return false;
+        applyCanonicalProgression(canonical);
+        set({progressionCommitPending:false,progressionError:null,originConfirmedCommanderDefeat:null});
+        get().backToHub();
+        if(retry)get().openOperationBrief(missionId);
+        return true;
+      };
+      const settle=(revision:number)=>continueOperationMission(requestId,revision,runId,false,undefined,undefined,
+        s.activeRulesetVersion||undefined,false,true);
+      try {
+        if(confirm((await settle(s.progression.revision)).state))return;
+      } catch(error) {
+        if(get().currentRunKey!==runId)return;
+        let canonical=error instanceof FoundationProgressionError?error.state:null;
+        try{canonical=await loadFoundationProgression();}catch{}
+        if(canonical&&confirm(canonical))return;
+        if(canonical?.operations?.["broken-signal"]?.activeMissionRun?.runId===runId &&
+          canonical.revision!==s.progression.revision){
+          try{if(confirm((await settle(canonical.revision)).state))return;}catch{}
+          try{if(confirm(await loadFoundationProgression()))return;}catch{}
+        }
+      }
+      if(get().currentRunKey===runId)set({progressionCommitPending:false,progressionError:"Defeat not recorded yet. Retry to confirm this attempt."});
+    },
     saveCampaignResult: async () => {
       const current=get(), runId=current.currentRunKey, missionId=current.selectedMissionId;
       if(current.chapterMode||current.screen!=="results"||current.progressionCommitPending||!runId||!missionId||
@@ -1413,9 +1455,12 @@ export const useBattleStore = create<Store>((set, get) => {
       const resumePet = (active?.authority||isOnlineAuthorityRun(active?.runId)) ? active?.combatProfileV2?.pet : current.progression?.equippedPet;
       const commanderSquad = savedSquad && commanderSpawnsForSquad(savedSquad, resumePet)
         ? [...savedSquad] : ["alpha", "ally-02", "ally-03"];
+      // Recover Signal accepts two slots; reopen with the server-frozen roster.
+      const resumeRecover = missionId==="broken-signal-recover" && active?.missionId===missionId &&
+        missionSpawnsForSquad(mission,active.squadIds,resumePet) ? [...active.squadIds] : undefined;
       recoverView=null;
       set({currentRunKey:active?.runId||null,continueRequestId:active?.runId===current.currentRunKey?current.continueRequestId:null});
-      set({ screen: "brief", briefEntry: entry ?? null, selectedTrialLevel:null, trialResult:null, chapterMode:false, currentChapterIntel:null, selectedMissionId: missionId, campaignResult: null, currentCampaignContext: active?.campaignContext || null, selectedDirectiveTier: active?.missionId === missionId ? active.fieldContext?.directiveTier || "standard" : masteryChallenge ? "advanced" : "standard", selectedApproach: active?.missionId === missionId ? active.fieldContext?.approach || "standard" : "standard", fieldResult: null, fieldMilestone: null, missionFirstClear: null, selectedSquadIds: mission.squadCap === 3 ? commanderSquad : [], progressionError: null, identity: identityCache(resolvePlayerIdentity()) });
+      set({ screen: "brief", briefEntry: entry ?? null, selectedTrialLevel:null, trialResult:null, chapterMode:false, currentChapterIntel:null, selectedMissionId: missionId, campaignResult: null, currentCampaignContext: active?.campaignContext || null, selectedDirectiveTier: active?.missionId === missionId ? active.fieldContext?.directiveTier || "standard" : masteryChallenge ? "advanced" : "standard", selectedApproach: active?.missionId === missionId ? active.fieldContext?.approach || "standard" : "standard", fieldResult: null, fieldMilestone: null, missionFirstClear: null, selectedSquadIds: resumeRecover ?? (mission.squadCap === 3 ? commanderSquad : []), progressionError: null, identity: identityCache(resolvePlayerIdentity()) });
     },
     backToHub: () => {
       const current = get();

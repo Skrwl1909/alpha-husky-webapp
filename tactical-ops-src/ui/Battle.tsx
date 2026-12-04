@@ -1,6 +1,7 @@
+import {OriginHoldTransmission} from "./CampaignOrigin";
 import {DEAD_AIR_DISPLAY,DEAD_AIR_ID} from "../host/campaignC11";
 import {C11_LINES} from "../data/op03C11Narrative";
-import {CampaignComms} from "./CampaignC11";
+import {CampaignTransmission} from "./CampaignTransmission";
 import {COLD_ID,COLD_APPROACH_DISPLAY} from "../host/campaignC1";
 import {CounterstrikeSignal} from "./Counterstrike";
 import { CommanderPortrait } from "./PlayerIdentity";
@@ -1024,12 +1025,13 @@ export function BattleScreen() {
           ) : null}
         </div>
       </div>
-      {deadAir&&deadAttempt?.mode==="CANONICAL"&&deadAir.phase!=="extracted"?<details open className="c11-battle-comms" key={deadAir.phase}>
-        <summary>{deadAir.phase==="inspect"?"Approach transmission":deadAir.phase==="pickup"?"Terminal transmission":"Extraction transmission"}</summary>
-        <CampaignComms lines={deadAir.phase==="inspect"?C11_LINES[deadAttempt.planId==="direct-approach"?"DA-01D":"DA-01S"]:
+      {deadAir&&deadAttempt?.mode==="CANONICAL"&&deadAir.phase!=="extracted"?<CampaignTransmission variant="field"
+        id={`DEAD-AIR:${deadAttempt.runId}:${deadAir.phase}`}
+        title={deadAir.phase==="inspect"?"Approach transmission":deadAir.phase==="pickup"?"Terminal transmission":"Extraction transmission"}
+        lines={deadAir.phase==="inspect"?C11_LINES[deadAttempt.planId==="direct-approach"?"DA-01D":"DA-01S"]:
           deadAir.phase==="pickup"?[...C11_LINES["DA-03"],...C11_LINES["DA-04"]]:
-          [...C11_LINES["DA-05"],...C11_LINES[deadAttempt.planId==="direct-approach"?"DA-05D":"DA-05S"]]}/>
-      </details>:null}
+          [...C11_LINES["DA-05"],...C11_LINES[deadAttempt.planId==="direct-approach"?"DA-05D":"DA-05S"]]}/>:null}
+      <OriginHoldTransmission />
       <div className="t-action-feedback" role="status" aria-live="polite" aria-atomic="true">
         {busy ? "Resolving action…" : presentation.targeting ? null
           : ticker && /not accepted|not confirmed|unavailable|cancelled|not legal|cannot act|not available|cooling down|Choose a highlighted|rejected/i.test(ticker) ? ticker : null}

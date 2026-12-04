@@ -60,7 +60,29 @@ try{
  assert.equal(await opening.count(),0);
  await tap("Inspect terminal");
  await page.getByRole("button",{name:"Pick up key",exact:true}).waitFor();
- await page.getByText("The signature checks out. But the report is out of date.",{exact:true}).waitFor();
+ const terminalTransmission=page.locator(".t-battle .ctv2-field");
+ await terminalTransmission.getByText("The signature checks out. But the report is out of date.",{exact:true}).waitFor();
+ // A dedicated live transmission track must not hide the projected board or command dock.
+ const goodFieldLayout=async()=>terminalTransmission.evaluate(el=>{
+   const battle=el.closest(".t-battle"), field=battle.querySelector(".t-field-wrap").getBoundingClientRect();
+   const dock=battle.querySelector(".t-dock").getBoundingClientRect(), comms=el.getBoundingClientRect();
+   const separate=(a,b)=>a.bottom<=b.top+1||b.bottom<=a.top+1||a.right<=b.left+1||b.right<=a.left+1;
+   return field.height>=120&&field.width>0&&dock.height>=44&&comms.height>=44
+     &&dock.bottom<=innerHeight+1&&comms.bottom<=innerHeight+1
+     &&separate(field,comms)&&separate(dock,comms)&&separate(field,dock);
+ });
+ for(const [width,height] of [[320,568],[360,800],[390,844],[430,932],[844,390]]){
+   await page.setViewportSize({width,height});
+   await terminalTransmission.evaluate(el=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+   assert.equal(await goodFieldLayout(),true,`Battle field/transmission/dock overlap or clipping at ${width}×${height}`);
+ }
+ await page.setViewportSize({width:390,height:844});
+ const beforeDialogue=await read();
+ await terminalTransmission.getByRole("button",{name:"Next",exact:true}).click();
+ await terminalTransmission.getByText("And the relay signal?",{exact:true}).waitFor();
+ await terminalTransmission.getByRole("button",{name:"Skip transmission"}).click();
+ await terminalTransmission.getByRole("button",{name:"Replay",exact:true}).click();
+ assert.deepEqual(await read(),beforeDialogue,"field comms must not send combat or mutate saves");
  const pickup=await lawful("dead-air-play?phase=extract");
  assert.equal(pickup.carrierId,"ally-02");
  await page.reload();
