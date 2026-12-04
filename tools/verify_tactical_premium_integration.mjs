@@ -11,7 +11,7 @@ const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
 /* tools/verify_campaign_replay_p2_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_campaign_replay_p2_provenance.mjs').trim()) {
- const expected='3d06d02b562e2a4e0dafbddef8acae5dfbb578a8';
+ const expected='4375d07e4c2575c59e8d5f44825b0bc569923396';
  assert.equal(git('rev-parse','HEAD:tools/verify_campaign_replay_p2_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--path=tools/verify_campaign_replay_p2_provenance.mjs','tools/verify_campaign_replay_p2_provenance.mjs').trim(),expected);
  const {verifyCandidate}=await import('./verify_campaign_replay_p2_provenance.mjs');

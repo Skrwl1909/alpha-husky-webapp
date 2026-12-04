@@ -33,7 +33,7 @@ const approved={
   ],
   "js/tactical_ops.js": [
     "M",
-    "c2c63fc1f6a3343c3660ebe12f3b28fcc0b68c86"
+    "b9fd4efe9dfa53bc8bec7ff50b0c8efc629c50ec"
   ],
   "tactical-ops-src/host/campaignC11.ts": [
     "M",
@@ -69,7 +69,7 @@ const approved={
   ],
   "tactical-ops-src/ui/CampaignReplay.tsx": [
     "A",
-    "de3e404e19763ea39f2075d3152c635f082d4a8c"
+    "b8ec3a85049534c82c2fe2d2c721663df71c81b0"
   ],
   "tactical-ops-src/ui/StoryResultView.tsx": [
     "M",
@@ -89,7 +89,7 @@ const approved={
   ],
   "tools/verify_campaign_replay_browser.mjs": [
     "A",
-    "944b71afd72cfb1f07aa7ebad61cbbedf91fd688"
+    "d59ea8a02f4fa8163de9f1f6ff6b7f6f471df9cc"
   ],
   "tools/verify_campaign_replay_transport.mjs": [
     "A",

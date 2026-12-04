@@ -44,7 +44,6 @@ export function CampaignReplay({model,busy,openReplay,resumeReplay,abandonReplay
  openReplay:(operationId:ReplayOperation,missionId:string,pick:ReplayPick)=>void;resumeReplay:(run:ReplayBinding)=>void;abandonReplay?:(run:ReplayBinding)=>void;}){
  const {state,publish}=model;
  const [choices,setChoices]=useState<Record<string,string>>({});
- const [modes,setModes]=useState<Record<string,ReplayMode>>({});
  const [pending,setPending]=useState("");
  const [message,setMessage]=useState("");
  const [abandon,setAbandon]=useState("");
@@ -61,12 +60,13 @@ export function CampaignReplay({model,busy,openReplay,resumeReplay,abandonReplay
    if(!next||next.pendingGear.some(row=>row.id===id)||confirmed?.pendingId!==id)throw Error("unconfirmed");
    if(alive.current){publish(next);setMessage(confirmed.disposition==="expired"?
     "Equipment expired · +"+confirmed.scrap+" Scrap confirmed.":"Equipment collected · server confirmed.");}
-  }catch(error){if(alive.current)setError(error instanceof FoundationProgressionError&&error.code==="campaign_replay_backpack_full"?
+  }catch(error){if(alive.current)setError(error instanceof FoundationProgressionError&&["campaign_replay_inventory_full","campaign_replay_backpack_full"].includes(error.code)?
    "Backpack full. Free a slot, then retry this item.":"Collection not confirmed. Refresh or retry the same item.");}
   finally{busyRef.current=false;if(alive.current)setPending("");}
  }
  if(!state||(!state.enabled&&!state.activeRun&&!state.pendingGear.length&&!state.receipts.length&&!state.equipmentReceipts.length))return null;
  const reward=state.reward;
+ const mode:ReplayMode=state.remaining?"REPLAY_REWARDED":"TRAINING";
  const running=state.activeRun as ReplayBinding|null;
  const withGear=reward&&state.enabled;
  return <section className="t-panel t-replay" aria-label="Campaign Replay" data-campaign-replay="phase-2">
@@ -94,18 +94,15 @@ export function CampaignReplay({model,busy,openReplay,resumeReplay,abandonReplay
      {reward?<p>Supply progress: {op.supplyWins % reward.runeDustEvery}/{reward.runeDustEvery} · 1 Rune Dust at the next milestone.</p>:null}
      {op.id==="op01"?<p>Signal Commander keeps Loot &amp; Honors; there is no additional replay equipment roll.</p>:null}
      {op.id==="op03"?<p>Replay uses the recorded canonical route, never Tactical Simulation or Cinematic Archive.</p>:null}
-     <label>Replay mode <select aria-label={"Replay mode for "+OP_LABELS[op.id]} disabled={!!running||busy||!state.remaining}
-      value={state.remaining?(modes[op.id]??"REPLAY_REWARDED"):"TRAINING"}
-      onChange={event=>setModes({...modes,[op.id]:event.target.value as ReplayMode})}>
-      {state.remaining>0?<option value="REPLAY_REWARDED">Rewarded Replay</option>:null}<option value="TRAINING">Training</option>
-     </select></label>
+     <p className="t-replay-preview" aria-label={"Replay mode for "+OP_LABELS[op.id]}>
+      <strong>{replayModeLabel(mode)}</strong> · {state.remaining?"This victory can spend one weekly allowance.":"No rewarded wins left this week."}
+     </p>
      <label>Target slot <select aria-label={"Target slot for "+OP_LABELS[op.id]} disabled={!!running||busy}
       value={choices[op.id]??op.defaultTargetSlot??""} onChange={event=>setChoices({...choices,[op.id]:event.target.value})}>
       <option value="">Select slot</option>{op.slots.map(slot=><option key={slot} value={slot}>{title(slot)}</option>)}
      </select><small>The accepted target cannot change during combat.</small></label>
      {op.missions.map(missionId=>{
       const targetSlot=choices[op.id]??op.defaultTargetSlot??"";
-      const mode=state.remaining?(modes[op.id]??"REPLAY_REWARDED"):"TRAINING";
       return <button type="button" key={missionId} className="t-btn" disabled={busy||!!running||!op.slots.includes(targetSlot)}
        onClick={()=>openReplay(op.id,missionId,{mode,targetSlot})}>{replayModeLabel(mode)} · {MISSIONS[missionId]}</button>;
      })}
@@ -113,7 +110,7 @@ export function CampaignReplay({model,busy,openReplay,resumeReplay,abandonReplay
    </details>:null)}
   </div>
   {state.pendingGear.length?<section className="t-replay-pending" aria-label="Pending replay equipment">
-   <h3>Pending equipment</h3><p>Collect within seven days. Uncollected pieces convert to Scrap; expiry is handled by the server.</p>
+   <h3>Pending equipment</h3><p>Collect within 14 days. Uncollected pieces convert to Scrap; expiry is handled by the server.</p>
    {state.pendingGear.map(row=><div key={row.id}><strong>{itemName(row.itemId)}</strong><small>{title(row.slot)} · expires {utc(row.expiresAt)}</small>
     <button type="button" className="t-btn" aria-label={"Collect "+itemName(row.itemId)} disabled={busy||!!pending} onClick={()=>void collect(row.id)}>
       {pending===row.id?"Confirming…":"Collect equipment"}</button></div>)}

@@ -5,7 +5,7 @@ import {chromium} from "playwright";
 import {createServer} from "vite";
 import {REPLAY_PREFIX,REPLAY_STATE,REPLAY_GUIDE,parseReplay,replayBinding} from "../js/campaign_replay_model.js";
 
-const pending={id:"pending-qa",itemId:"test_uncommon",slot:"fangs",expiresAt:1796600000};
+const pending={id:"pending-qa",itemId:"test_uncommon",slot:"fangs",expiresAt:1797709600};
 const base={enabled:true,weekId:2970,available:17,used:12,remaining:5,resetAt:1796600000,gearPity:27,
  weeklyGearDropped:false,winsTotal:41,operations:[
  {id:"op01",unlocked:true,slots:["weapon","fangs","gloves"],supplyWins:4,defaultTargetSlot:"weapon",missions:["broken-signal-breach","broken-signal-commander"]},
@@ -96,9 +96,8 @@ try{
  await panel.getByLabel("Target slot for The Silent Route").selectOption("offhand");
  await panel.getByRole("button",{name:"Rewarded Replay · Dead Air"}).click();
  assert.deepEqual(await page.evaluate(()=>opened),[["op03","silent-route-dead-air",{mode:"REPLAY_REWARDED",targetSlot:"offhand"}]]);
- await panel.getByLabel("Replay mode for Broken Signal").selectOption("TRAINING");
- await panel.getByRole("button",{name:"Training · Signal Commander"}).click();
- assert.deepEqual((await page.evaluate(()=>opened))[1],["op01","broken-signal-commander",{mode:"TRAINING",targetSlot:"weapon"}]);
+ assert.equal(await panel.getByRole("button",{name:"Training · Signal Commander"}).count(),0);
+ await panel.getByText("Collect within 14 days.",{exact:false}).waitFor();
  const collect=panel.getByRole("button",{name:"Collect test uncommon"});
  await collect.click();
  await panel.getByRole("alert").getByText("Collection not confirmed.",{exact:false}).waitFor();
@@ -109,7 +108,9 @@ try{
  await page.goto(url+"?mode=zero");
  await panel.getByText("0 rewarded wins left").waitFor();
  await panel.getByText("Broken Signal",{exact:true}).click();
- assert.equal(await panel.getByLabel("Replay mode for Broken Signal").inputValue(),"TRAINING");
+ await panel.getByLabel("Replay mode for Broken Signal").getByText("Training",{exact:true}).waitFor();
+ await panel.getByRole("button",{name:"Training · Signal Commander"}).click();
+ assert.deepEqual(await page.evaluate(()=>opened),[["op01","broken-signal-commander",{mode:"TRAINING",targetSlot:"weapon"}]]);
  assert.equal(await panel.getByRole("button",{name:"Rewarded Replay · Breach"}).count(),0);
  await page.goto(url+"?mode=active");
  await panel.getByRole("button",{name:"Resume accepted replay"}).click();
