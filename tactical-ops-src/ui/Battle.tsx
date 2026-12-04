@@ -689,7 +689,7 @@ export function BattleScreen() {
   const toggleMute = useBattleStore((s) => s.toggleMute);
   const objective = useBattleStore((s) => s.battle.objective);
   const deadAir=useBattleStore(s=>s.selectedMissionId===DEAD_AIR_ID?s.c11Objective:null);
-  const deadAttempt=useBattleStore(s=>s.c11State?.activeAttempt);
+  const deadAttempt=useBattleStore(s=>s.c11State?.activeAttempt&&s.c11State.activeAttempt.runId===s.currentRunKey&&!s.replayRun?s.c11State.activeAttempt:null);
   const deadMarker=deadAir?.phase==="inspect"?deadAir.terminal:deadAir?.phase==="pickup"?deadAir.key:deadAir?.phase==="extract"?deadAir.extraction:null;
 
   const selectedMission = useBattleStore((s) => s.selectedMissionId);

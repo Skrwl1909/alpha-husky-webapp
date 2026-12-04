@@ -1,3 +1,4 @@
+import {commandOp03Replay,finishOp03Replay,readReplayBinding,resumeOp03Replay,startOp03Replay,type ReplayBinding,type ReplayPick,type ReplayOutcome,type ReplayReceipt} from "../host/campaignReplay";
 import {DEAD_AIR_ID,DEAD_AIR_DISPLAY,isDeadAirRun,loadC11State,loadC11Combat,startC11,commandC11,finishC11,type C11State,type C11Mode,type C11Command,type C11Combat,type C11Receipt,type C11Objective,type C11Interaction} from "../host/campaignC11";
 import type {Plan} from "../host/campaignC1";
 import {COLD_ID,COLD_APPROACH_DISPLAY,isColdRun,loadC1Preview,loadC1Combat,startC1Combat,sendC1Command,finishC1,c1Error,type C1Preview,type C1Receipt} from "../host/campaignC1";
@@ -215,6 +216,13 @@ interface Store extends UiBattle {
   c1ArrivalRunId: string | null; // transient presentation cue, never stored or sent
   c1Receipt: C1Receipt | null;
   c1Error: string | null;
+  replayPick: (ReplayPick&{missionId:string})|null;
+  replayRun: ReplayBinding|null;
+  replayOutcome: ReplayOutcome|null;
+  replayReceipt: ReplayReceipt|null;
+  enterOp03Replay:(missionId:string,pick?:ReplayPick,resume?:ReplayBinding)=>Promise<void>;
+  settleOp03Replay:()=>Promise<void>;
+  abandonOp03Replay:(run:ReplayBinding)=>Promise<void>;
   enterC1: (preview:C1Preview) => Promise<void>;
   settleC1: () => Promise<void>;
   c11State:C11State|null;
@@ -239,7 +247,7 @@ interface Store extends UiBattle {
   saveChapterResult: () => Promise<void>;
   chooseDoctrine: () => Promise<void>;
   openChapterBrief: (entry?: "squad") => void;
-  openOperationBrief: (missionId: string, masteryChallenge?: "relay-lockdown-v1", entry?: "alpha-a2" | "squad", carrierJam?: boolean) => void;
+  openOperationBrief: (missionId: string, masteryChallenge?: "relay-lockdown-v1", entry?: "alpha-a2" | "squad", carrierJam?: boolean, replayPick?: ReplayPick) => void;
   briefEntry: "alpha-a2" | "squad" | null;
   activeRulesetVersion: string | null;
   backToHub: () => void;
@@ -398,6 +406,13 @@ export const useBattleStore = create<Store>((set, get) => {
 
   const finishIfNeeded = async (g: number) => {
     const { battle } = get();
+    const replay=get().replayRun;
+    if(battle.outcome!=="ongoing"&&replay?.operationId==="op03"&&replay.runId===get().currentRunKey){
+      if(g!==runGen)return true;
+      set({screen:"results",busy:false,banner:null,ticker:null,attackingId:null});
+      await get().settleOp03Replay();
+      return true;
+    }
     if(battle.outcome!=="ongoing" && isDeadAirRun(get().currentRunKey)){
       if(g!==runGen)return true;
       set({screen:"results",busy:false,banner:null,ticker:null,attackingId:null});
@@ -552,26 +567,34 @@ export const useBattleStore = create<Store>((set, get) => {
     set({ busy: true, ticker: "Confirming action…" });
     let accepted: RecoverView;
     let deadAir:{state:C11State;view:C11Combat}|null=null;
-    const isDead=isDeadAirRun(view.runId);
+    const replay=current.replayRun?.operationId==="op03"&&current.replayRun.runId===view.runId?current.replayRun:null;
+    const isDead=isDeadAirRun(view.runId)||replay?.missionId===DEAD_AIR_ID;
+    let replayObjective:C11Objective|undefined;
     if(!isDead&&["inspect","pickup","extract"].includes(command.type)){
       if(g===runGen)set({busy:false,ticker:null});
       return;
     }
     try {
-      if(isDead){
+      if(replay){
+        const next=await commandOp03Replay(replay,view,command);
+        accepted=next;replayObjective=next.replayObjective;
+      }else if(isDead){
         deadAir=await commandC11(view as C11Combat,command);
         accepted=deadAir.view;
       }else accepted=await (isColdRun(view.runId) ? sendC1Command(view,command as RecoverCommand) : sendRecoverCommand(view,command as RecoverCommand));
     } catch {
       // A lost response can hide a committed action. Reload the confirmed snapshot.
       try {
-        if(isDead){
+        if(replay){
+          const next=await resumeOp03Replay(replay);
+          accepted=next;replayObjective=next.replayObjective;
+        }else if(isDead){
           deadAir=await loadC11Combat(view.runId);
           accepted=deadAir.view;
         }else accepted=await (isColdRun(view.runId) ? loadC1Combat(view.runId) : loadRecoverBattle(view.runId,current.selectedMissionId??undefined));
       } catch {
         if (g === runGen) {
-          if(isDead||isColdRun(view.runId)){
+          if(replay||isDead||isColdRun(view.runId)){
             set({screen:"war-table",busy:false,ticker:null,c11ArrivalRunId:null,c1Error:"Action not confirmed. Refresh and resume the accepted attempt."});
             void get().loadFoundationProgression();
             return;
@@ -632,7 +655,7 @@ export const useBattleStore = create<Store>((set, get) => {
       set({ enemyScene: null, attackingId: null });
     }
     const battle = recoverDisplay(accepted.battle, current.identity);
-    set({ battle, queue: refreshQueue(battle), threats: accepted.threats, ...(deadAir?{c11State:deadAir.state,c11Objective:deadAir.view.objective}:{}) });
+    set({ battle, queue: refreshQueue(battle), threats: accepted.threats, ...(deadAir?{c11State:deadAir.state,c11Objective:deadAir.view.objective}:replayObjective?{c11Objective:replayObjective}:{}) });
     if (await finishIfNeeded(g)) {
       reportLatency("recover", command.type, receivedAt - startedAt, combatStamp() - receivedAt, combatStamp() - startedAt);
       return;
@@ -875,12 +898,66 @@ export const useBattleStore = create<Store>((set, get) => {
   };
 
   return {
+    replayPick:null,replayRun:null,replayOutcome:null,replayReceipt:null,
+    enterOp03Replay:async(missionId,pick,resumed)=>{
+      const before=get();
+      if(before.busy||before.progressionCommitPending||before.screen!=="war-table"||
+         ![COLD_ID,DEAD_AIR_ID].includes(missionId)||(!pick&& !resumed)||
+         (resumed&&(resumed.operationId!=="op03"||resumed.missionId!==missionId)))return;
+      const g=++runGen;
+      set({busy:true,progressionError:null,c1Error:null});
+      try{
+        const squads=["alpha","ally-02","ally-03"];
+        const state=await loadFoundationProgression();
+        if(g!==runGen)return;
+        const result=resumed?{state,run:resumed,view:await resumeOp03Replay(resumed)}:
+          await startOp03Replay(state.revision,missionId,squads,pick!);
+        if(g!==runGen)return;
+        applyCanonicalProgression(result.state);
+        set({replayPick:null,replayRun:result.run,replayOutcome:null,replayReceipt:null,selectedMissionId:missionId,
+          selectedSquadIds:squads,c11Objective:result.view.replayObjective??null,c11ArrivalRunId:null,c1ArrivalRunId:null,
+          lastHowl:null,chapterMode:false,selectedTrialLevel:null});
+        beginBattle(g,result.view.runId,[],undefined,false,false,null,missionId===DEAD_AIR_ID?DEAD_AIR_DISPLAY:COLD_APPROACH_DISPLAY,
+          undefined,null,null,{rulesetVersion:TACTICAL_VNEXT_RULESET},undefined,result.view);
+      }catch(error){
+        if(g===runGen)set({busy:false,progressionError:c1Error(error)});
+      }
+    },
+    settleOp03Replay:async()=>{
+      const s=get(),run=s.replayRun;
+      if(s.busy||s.screen!=="results"||run?.operationId!=="op03"||s.currentRunKey!==run.runId||s.replayOutcome||!s.progression)return;
+      const g=runGen;
+      set({busy:true,c1Error:null});
+      try{
+        const result=await finishOp03Replay(run,"settle",s.progression.revision);
+        if(g!==runGen)return;
+        applyCanonicalProgression(result.state);
+        set({busy:false,replayOutcome:result.outcome,replayReceipt:result.receipt});
+      }catch(error){
+        if(g===runGen){
+          // A stale revision may follow an independent account update. Refresh
+          // first, but only the same accepted run can be retried.
+          try{const next=await loadFoundationProgression();if(g===runGen)applyCanonicalProgression(next);}catch{}
+          if(g===runGen)set({busy:false,c1Error:c1Error(error)});
+        }
+      }
+    },
+    abandonOp03Replay:async(run)=>{
+      const s=get();
+      if(s.busy||s.screen!=="war-table"||run.operationId!=="op03"||!s.progression)return;
+      const g=runGen;
+      set({busy:true,progressionError:null});
+      try{
+        const result=await finishOp03Replay(run,"abandon",s.progression.revision);
+        if(g===runGen){applyCanonicalProgression(result.state);set({busy:false,replayRun:null});}
+      }catch(error){if(g===runGen)set({busy:false,progressionError:c1Error(error)});}
+    },
     c11State:null,c11Objective:null,c11Receipt:null,c11ArrivalRunId:null,
     enterC11:async(state,selection)=>{
       if(get().busy||get().screen!=="war-table"||!get().progression?.campaignC1Preview)return;
       if(!state.activeAttempt&&!selection)return;
       const g=++runGen;
-      set({busy:true,c1Error:null,c11Receipt:null,c11ArrivalRunId:null});
+      set({busy:true,c1Error:null,c11Receipt:null,c11ArrivalRunId:null,replayPick:null,replayRun:null,replayOutcome:null,replayReceipt:null});
       try{
         const squads=["alpha","ally-02","ally-03"];
         const result=state.activeAttempt?await loadC11Combat(state.activeAttempt.runId):
@@ -913,7 +990,7 @@ export const useBattleStore = create<Store>((set, get) => {
     },
     interactC11:type=>{
       const s=get();
-      if(!s.busy&&isDeadAirRun(s.currentRunKey)&&s.c11Objective?.phase===type)void submitRecover({type});
+      if(!s.busy&&(isDeadAirRun(s.currentRunKey)||s.replayRun?.missionId===DEAD_AIR_ID&&s.replayRun.runId===s.currentRunKey)&&s.c11Objective?.phase===type)void submitRecover({type});
     },
     c1Preview:null,
     c1ArrivalRunId:null,
@@ -922,7 +999,7 @@ export const useBattleStore = create<Store>((set, get) => {
     enterC1:async(preview)=>{
       if(get().busy || get().screen!=="war-table" || !get().progression?.campaignC1Preview)return;
       const g=++runGen;
-      set({busy:true,c1Receipt:null,c1Error:null,c1ArrivalRunId:null});
+      set({busy:true,c1Receipt:null,c1Error:null,c1ArrivalRunId:null,replayPick:null,replayRun:null,replayOutcome:null,replayReceipt:null});
       try{
         const result = preview.resumeRunId ? {preview,view:await loadC1Combat(preview.resumeRunId)} : await startC1Combat(preview);
         if(g!==runGen)return;
@@ -1427,7 +1504,7 @@ export const useBattleStore = create<Store>((set, get) => {
       get().openOperationBrief("field-relay-recovery", undefined, entry);
       set({selectedVeteranChallenge:true,selectedMasteryChallenge:null,screen:"brief",selectedMissionId:"field-relay-recovery",selectedDirectiveTier:"advanced",selectedSquadIds:["alpha","ally-02","ally-03"]});
     },
-    openOperationBrief: (missionId, masteryChallenge, entry, carrierJam = false) => {
+    openOperationBrief: (missionId, masteryChallenge, entry, carrierJam = false, replayPick) => {
       const current = get();
       if(current.busy||current.progressionCommitPending)return;
       const unresolved=unresolvedOperation(current.progression,missionId);
@@ -1445,6 +1522,7 @@ export const useBattleStore = create<Store>((set, get) => {
       }
       const status = mission?.activity === "FIELD_OP" ? "available" : current.progression?.operations?.[mission?.operationId || "broken-signal"]?.missions[missionId] as MissionStatus | undefined;
       if (!current.foundationCompleted || !mission || !status || status === "locked") return;
+      if(replayPick && (status!=="cleared" || mission.activity==="FIELD_OP" || current.progression?.operations?.[mission.operationId]?.status!=="cleared"))return;
       sfx("ui");
       const active = mission.activity === "FIELD_OP" ? current.progression?.fieldOps?.activeMissionRun : current.progression?.operations?.[mission.operationId]?.activeMissionRun;
       if (masteryChallenge && active && active.fieldContext?.masteryChallenge !== masteryChallenge) {
@@ -1459,7 +1537,8 @@ export const useBattleStore = create<Store>((set, get) => {
       const resumeRecover = missionId==="broken-signal-recover" && active?.missionId===missionId &&
         missionSpawnsForSquad(mission,active.squadIds,resumePet) ? [...active.squadIds] : undefined;
       recoverView=null;
-      set({currentRunKey:active?.runId||null,continueRequestId:active?.runId===current.currentRunKey?current.continueRequestId:null});
+      set({currentRunKey:active?.runId||null,continueRequestId:active?.runId===current.currentRunKey?current.continueRequestId:null,
+        replayPick:replayPick?{...replayPick,missionId}:null,replayRun:null,replayOutcome:null,replayReceipt:null});
       set({ screen: "brief", briefEntry: entry ?? null, selectedTrialLevel:null, trialResult:null, chapterMode:false, currentChapterIntel:null, selectedMissionId: missionId, campaignResult: null, currentCampaignContext: active?.campaignContext || null, selectedDirectiveTier: active?.missionId === missionId ? active.fieldContext?.directiveTier || "standard" : masteryChallenge ? "advanced" : "standard", selectedApproach: active?.missionId === missionId ? active.fieldContext?.approach || "standard" : "standard", fieldResult: null, fieldMilestone: null, missionFirstClear: null, selectedSquadIds: resumeRecover ?? (mission.squadCap === 3 ? commanderSquad : []), progressionError: null, identity: identityCache(resolvePlayerIdentity()) });
     },
     backToHub: () => {
@@ -1480,6 +1559,7 @@ export const useBattleStore = create<Store>((set, get) => {
       sfx("ui");
       set({
         c11Receipt:null,c11Objective:null,c11ArrivalRunId:null,c1Receipt:null,c1Error:null,c1ArrivalRunId:null,
+        replayPick:null,replayRun:null,replayOutcome:null,replayReceipt:null,
         screen: get().foundationCompleted && get().progression?.operations?.["broken-signal"] ? "war-table" : "hub",
         battle: emptyBattle(),
         lastHowl: null,
@@ -1581,8 +1661,16 @@ export const useBattleStore = create<Store>((set, get) => {
                 (mission.missionId==="field-relay-intercept" && requestedRuleset===TACTICAL_VNEXT_RULESET && (canonical.fieldOps?.interceptRevisionAvailable===2 || (persisted.chapterMode ? canonical.chapterActiveMission?.rulesContract?.missionRevision : existing?.rulesContract?.missionRevision)===2)) ? 2 :
                 g2HoldRevisionForRequest(mission.missionId,requestedRuleset,canonical.deadRelayHoldRevisionAvailable,existing) ??
                 (!persisted.chapterMode ? surviveRevisionForRequest(mission.missionId, requestedRuleset, canonical.fieldOps?.board, existing) : undefined),
+                !existing && persisted.replayPick?.missionId===mission.missionId ? {
+                  mode:persisted.replayPick.mode,targetSlot:persisted.replayPick.targetSlot} : undefined,
               );
               if (g !== runGen) return;
+              const replayRun=readReplayBinding(started.campaignReplay,started.run);
+              if((started.campaignReplay!=null&&!replayRun)||
+                 (!existing&&persisted.replayPick?.missionId===mission.missionId&&
+                    (!replayRun||replayRun.mode!==persisted.replayPick.mode||replayRun.targetSlot!==persisted.replayPick.targetSlot)))
+                throw new FoundationProgressionError("invalid_campaign_replay_response",started.state);
+              set({replayRun,replayPick:null,replayOutcome:null,replayReceipt:null});
               applyCanonicalProgression(started.state);
               const acceptedMission = missionForContext(mission, started.run.fieldContext, started.run.rulesContract?.missionRevision, started.run.campaignContext);
               // Review the server-frozen Intercept formation before the first turn.
@@ -1828,7 +1916,7 @@ export const useBattleStore = create<Store>((set, get) => {
       })();
     },
     selectRecover: () => {
-      if(isDeadAirRun(get().currentRunKey))return;
+      if(isDeadAirRun(get().currentRunKey)||get().replayRun?.missionId===DEAD_AIR_ID&&get().replayRun?.runId===get().currentRunKey)return;
       const { battle, busy } = get();
       if (busy) return;
       const actor = activeUnit(battle);

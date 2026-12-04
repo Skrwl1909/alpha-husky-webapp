@@ -62,7 +62,7 @@ window.apiPost=async(path,body)=>{
 </script><script src="/js/player_profile.js"></script>
 <script>PlayerProfile.init({apiPost:window.apiPost,tg:Telegram.WebApp})</script>
 <script src="/js/reward_guide_shell.js"></script></body></html>`;
-const files=new Set(["/css/hub_premium.css","/js/player_profile.js","/js/reward_guide_shell.js","/js/reward_guide_v1.js","/js/reward_catalog_v1.js","/js/campaign_ladder_model.js"]);
+const files=new Set(["/css/hub_premium.css","/js/player_profile.js","/js/reward_guide_shell.js","/js/reward_guide_v1.js","/js/reward_catalog_v1.js","/js/campaign_ladder_model.js","/js/campaign_replay_model.js"]);
 const server=createServer((req,res)=>{
   const path=new URL(req.url,"http://localhost").pathname;
   if(path==="/"){res.setHeader("Content-Type","text/html");res.end(html)}

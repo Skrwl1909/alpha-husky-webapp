@@ -1,3 +1,6 @@
+import {CampaignReplay,ReplayResult,useReplay} from "./CampaignReplay";
+import type {ReplayBinding,ReplayOperation,ReplayPick} from "../host/campaignReplay";
+import {replayModeLabel,title as replaySlotLabel} from "../../js/campaign_replay_model.js";
 import {CampaignLadder,CampaignLadderResult,useCampaignLadder} from "./CampaignLadder";
 import {CinematicArchive} from "./CinematicArchive";
 import {OriginOpening,OriginResultTransmission,OriginTransmission} from "./CampaignOrigin";
@@ -291,6 +294,20 @@ function WarTable() {
   }, [deckTab, operationCategory]);
   const showCampaign = operationCategory === null || operationCategory === "campaign";
   const ladder = useCampaignLadder(deckTab === "command" || (deckTab === "missions" && showCampaign));
+  const replayModel = useReplay(deckTab === "command" || (deckTab === "missions" && showCampaign));
+  const replayBusy = useBattleStore(s=>s.busy||s.progressionCommitPending);
+  const launchReplay = (operationId:ReplayOperation,missionId:string,pick:ReplayPick) => {
+    const store=useBattleStore.getState();
+    if(operationId==="op03")void store.enterOp03Replay(missionId,pick).then(()=>replayModel.reload());
+    else store.openOperationBrief(missionId,undefined,undefined,false,pick);
+  };
+  const resumeReplay = (run:ReplayBinding) => {
+    const store=useBattleStore.getState();
+    if(run.operationId==="op03")void store.enterOp03Replay(run.missionId,undefined,run);
+    else store.openOperationBrief(run.missionId,undefined,undefined,false,{mode:run.mode,targetSlot:run.targetSlot});
+  };
+  const replayPanel=<CampaignReplay model={replayModel} busy={replayBusy} openReplay={launchReplay} resumeReplay={resumeReplay}
+    abandonReplay={run=>void useBattleStore.getState().abandonOp03Replay(run).then(()=>replayModel.reload())}/>;
   const syncLadderProgression = () => {
     const before = useBattleStore.getState().progression;
     void loadFoundationProgression().then(next=>{
@@ -423,7 +440,7 @@ function WarTable() {
             {progressionError && !atlasVisible ? <p className="t-wt-error" role="alert">{progressionError}</p> : null}
             {missionFirstClear ? <p className="t-wt-highlight">{firstClearMessage}</p> : null}
           </div>
-          <button className="t-wt-refresh" type="button" disabled={loading} onClick={() => { void refresh(); if(deckTab === "command" || (deckTab === "missions" && showCampaign)) void ladder.reload(); }} aria-label="Refresh Tactical Ops">
+          <button className="t-wt-refresh" type="button" disabled={loading} onClick={() => { void refresh(); if(deckTab === "command" || (deckTab === "missions" && showCampaign)) {void ladder.reload();void replayModel.reload();} }} aria-label="Refresh Tactical Ops">
             {loading ? "SYNCING…" : "REFRESH"}
           </button>
         </header>
@@ -445,6 +462,7 @@ function WarTable() {
         {deckTab === "command" ? <div className="t-command-pane t-cdv2-overview" aria-label="Command overview">
         <C1CampaignCard ladderEnabled={ladder.state?.enabled}/>
         <CampaignLadder model={ladder} onClaimed={syncLadderProgression}/>
+        {replayPanel}
         <CounterstrikeCard />
         {progression?.lastHowl?.status === "ACTIVE" ? <LastHowlCard /> : null}
         {nextUpgrade ? <section className="t-panel t-command-order t-cdv2-build-card" aria-label="Next target">
@@ -577,6 +595,7 @@ function WarTable() {
         {showCampaign ? <>
         <C1CampaignCard ladderEnabled={ladder.state?.enabled}/>
         <CampaignLadder model={ladder} onClaimed={syncLadderProgression}/>
+        {replayPanel}
         {!progression?.campaignC1Preview&&progression?.completed&&progression.operations?.["broken-signal"]
           ?<CinematicArchive/>:null}
         {operationCategory === "campaign" && progression?.counterstrike ? <CounterstrikeCard /> : null}
@@ -891,7 +910,8 @@ function Brief() {
   const progression = useBattleStore((s) => s.progression);
   const campaignRun = progression?.operations?.[DEAD_RELAY.operationId]?.activeMissionRun;
   const hold = selectedMissionId === "dead-relay-hold" && !chapterMode ? holdBrief(progression) : null;
-  const originBrief = selectedMissionId && selectedTrialLevel===null
+  const replayPick=useBattleStore(s=>s.replayPick);
+  const originBrief = !replayPick && selectedMissionId && selectedTrialLevel===null
     ? originReadyBrief(progression,selectedMissionId,chapterMode) : undefined;
   const originAccepted = Object.values(progression?.operations||{}).some(op=>Boolean(op.activeMissionRun)) ||
     Boolean(progression?.fieldOps?.activeMissionRun||progression?.chapterActiveMission||progression?.signalTrials?.activeRun);
@@ -1078,6 +1098,9 @@ function Brief() {
                 : !canStartFieldContracts ? "Contracts require a compatible Field Op."
                 : "Unavailable for this rotation. Refresh the War Table for current eligibility."}</p>
             </div> : null}
+            {replayPick&&replayPick.missionId===mission?.missionId ? <p className="t-brief-purpose-meta">
+              {replayModeLabel(replayPick.mode)} · target {replaySlotLabel(replayPick.targetSlot)} · fixed on server acceptance
+            </p> : null}
             {deploymentWindow ? <p className="t-brief-purpose-meta" data-g4-brief-window="true">{resuming ? "ACCEPTED TIMING · " : ""}{deploymentWindow.text}</p> : null}
             {purpose && !fieldContext.masteryChallenge && !recoverBrief ? <p className="t-brief-purpose-meta"><b>WATCH FOR:</b> {hold?.copy ?? (mission?.missionId === "dead-relay-guardian" ? missionIntel : purpose.tacticalThreat)}</p> : null}
             {mission?.objective?.type==="INTERCEPT" && mission.objective.screenedEscape ? <p className="t-deploy-resume" data-intercept-formation="2"><b>SCREENED COURIER · FORMATION LOCKED</b><br />Rally and pursue for tempo, or use a mobile chase to limit exposure. A southern exit blockade buys time but commits a defender.</p> : mission?.missionId==="field-relay-intercept" && !resuming ? <p className="t-deploy-resume">Lock your squad to review server-confirmed conditions before combat. No turn begins during review.</p> : null}
@@ -1433,8 +1456,9 @@ function Results() {
   const recordedFieldResult = matchingAfterActionReceipt(fieldResult, currentRunKey, selectedMissionId);
   const recordedFieldMilestone = recordedFieldResult && fieldMilestone?.runId === recordedFieldResult.runId ? fieldMilestone : null;
   const recordedCampaignResult = matchingAfterActionReceipt(campaignResult, currentRunKey, selectedMissionId);
-  const originBeat = originResultBeat(progression,currentRunKey,selectedMissionId,
-    recordedCampaignResult,storySave,chapterMode,progressionCommitPending);
+  const acceptedReplay=useBattleStore(s=>s.replayRun&&s.replayRun.runId===s.currentRunKey?s.replayRun:null);
+  const originBeat = !acceptedReplay ? originResultBeat(progression,currentRunKey,selectedMissionId,
+    recordedCampaignResult,storySave,chapterMode,progressionCommitPending) : undefined;
   const originTransmission = originBeat && currentRunKey ? <OriginResultTransmission
     key={currentRunKey+":"+originBeat} id={originBeat} runId={currentRunKey}/> : null;
 
@@ -1523,6 +1547,7 @@ function Results() {
     return <StoryResultView
       title={mission.objectiveType === "BOSS" ? "COMMANDER DOWN" : mission.objectiveType === "RECOVER" ? "SIGNAL RECOVERED" : "BREACH CLEARED"}
       mission={mission.name} art={PRESENTATION.resultsPlate}
+      replayRun={acceptedReplay}
       lootAndHonors={storySave?.lootAndHonors} atlasPointsGranted={recordedCampaignResult?.atlasPointsGranted} runId={currentRunKey} missionId={selectedMissionId}
       phase={truth.phase} op02Ready={truth.op02Ready} op02Cleared={truth.op02Cleared}
       nextMission={nextMission} turns={results.turns} transmission={originTransmission}
@@ -1671,6 +1696,8 @@ function Results() {
           {!chapterMode && fieldOp ? <details className="t-detail"><summary>Challenge objective</summary><p>{mission.challenge?.label}</p></details> : null}
           {originTransmission}
           {campaignConfirmed ? <TacticalLootReveal result={parseLootHonors(campaignConfirmed.lootAndHonors,campaignConfirmed.runId,campaignConfirmed.missionId,campaignConfirmed.victory)} /> : null}
+          {campaignConfirmed&&acceptedReplay?.runId===campaignConfirmed.runId
+            ? <ReplayResult run={acceptedReplay!} confirmed={campaignConfirmed.victory}/> : null}
           {campaignConfirmed?.victory ? <CampaignLadderResult key={campaignConfirmed.runId} runId={campaignConfirmed.runId} rewardId={campaignConfirmed.missionId}/> : null}
           {campaignConfirmed?.prestigeReward ? <OraclePrestigeReveal award={campaignConfirmed.prestigeReward}/> : null}
           {campaignConfirmed ? <section className="t-campaign-result-impact" role="status">
@@ -1765,12 +1792,29 @@ function Defeat() {
   );
 }
 
+function Op03ReplayResult(){
+ const s=useBattleStore();
+ const run=s.replayRun;
+ if(!run||run.operationId!=="op03"||run.runId!==s.currentRunKey)return null;
+ return <section className="t-panel t-wt-section t-replay" aria-label="Operation 03 replay result">
+   <p className="t-kicker">{replayModeLabel(run.mode)} · Operation 03</p>
+   <h2>{s.replayOutcome==="victory"?"Replay secured":s.replayOutcome==="defeat"?"Replay defeated":"Awaiting server record"}</h2>
+   <p>The recorded canonical route remains unchanged.</p>
+   <ReplayResult run={run} confirmed={s.replayOutcome==="victory"} receipt={s.replayReceipt}/>
+   {s.replayOutcome==="defeat"?<p>No campaign replay rewards. Your weekly allowance is unchanged.</p>:null}
+   {s.c1Error?<p role="alert">{s.c1Error}</p>:null}
+   {!s.replayOutcome?<button type="button" className="t-btn" disabled={s.busy} onClick={()=>void s.settleOp03Replay()}>{s.busy?"Recording…":"Retry confirmation"}</button>:null}
+   <button type="button" className="t-btn" disabled={s.busy} onClick={s.backToHub}>Return to War Table</button>
+ </section>;
+}
+
 export function TacticalApp() {
   const [, refreshSpine] = useState(0);
   useEffect(() => firstSession()?.subscribe(() => refreshSpine(n => n + 1)), []);
   const receipt = firstSession()?.view().result;
 
   const screen = useBattleStore((s) => s.screen);
+  const replayOp03=useBattleStore(s=>s.replayRun?.operationId==="op03"&&s.replayRun.runId===s.currentRunKey);
   const lastHowl = useBattleStore((s) => s.lastHowl);
   const selectSkill = useBattleStore((s) => s.selectSkill);
   const skipTurn = useBattleStore((s) => s.skipTurn);
@@ -1812,9 +1856,9 @@ export function TacticalApp() {
       {screen === "hub" ? <Hub /> : null}
       {screen === "war-table" ? <WarTable /> : null}
       {screen === "brief" ? useBattleStore.getState().selectedMissionId===COUNTERSTRIKE_ID ? <CounterstrikeBrief/> : <Brief /> : null}
-      {screen === "battle" ? <><BattleScreen /><DeadAirArrival key={"dead:"+useBattleStore.getState().currentRunKey}/><C1ArrivalCinematic key={useBattleStore.getState().currentRunKey}/></> : null}
+      {screen === "battle" ? <><BattleScreen />{!replayOp03?<><DeadAirArrival key={"dead:"+useBattleStore.getState().currentRunKey}/><C1ArrivalCinematic key={useBattleStore.getState().currentRunKey}/></>:null}</> : null}
       {screen === "sector" ? <Sector /> : null}
-      {screen === "results" ? isDeadAirRun(useBattleStore.getState().currentRunKey) ? <DeadAirResults/> : isColdRun(useBattleStore.getState().currentRunKey) ? <C1CampaignResults/> : useBattleStore.getState().selectedMissionId===COUNTERSTRIKE_ID ? <CounterstrikeResults/> : lastHowl ? <LastHowlResults view={lastHowl} /> : <Results /> : null}
+      {screen === "results" ? replayOp03 ? <Op03ReplayResult/> : isDeadAirRun(useBattleStore.getState().currentRunKey) ? <DeadAirResults/> : isColdRun(useBattleStore.getState().currentRunKey) ? <C1CampaignResults/> : useBattleStore.getState().selectedMissionId===COUNTERSTRIKE_ID ? <CounterstrikeResults/> : lastHowl ? <LastHowlResults view={lastHowl} /> : <Results /> : null}
       {screen === "defeat" ? <Defeat /> : null}
       </>}
     </div>
