@@ -1,6 +1,10 @@
 import {CampaignLadderResult} from "./CampaignLadder";
 import {loadC11State} from "../host/campaignC11";
 import {C11PlanningTransmission,C11WarTable} from "./CampaignC11";
+import {LegacyChapterRecovery} from "./LegacyChapterRecovery";
+import {FoundationProgressionError} from "../host/foundationProgression";
+import {settlementGuidance,unresolvedOperation} from "../host/operationAuthority";
+import {getMissionDef} from "../data/operations";
 import {useEffect,useLayoutEffect,useState,type ReactNode} from "react";
 import {useBattleStore} from "../store/battleStore";
 import {loadC1Preview,openC1Preview,finishC1,compareC1Plan,c1Error,type Plan} from "../host/campaignC1";
@@ -44,7 +48,7 @@ function Scene({name,lazy=false}:{name:keyof typeof art;lazy?:boolean}){
     loading={lazy?"lazy":"eager"} onError={e=>{e.currentTarget.hidden=true;}}/>;
 }
 
-function Header({title,scene,chapter,badge="Operation 03"}:{
+function Header({title,scene,chapter,badge="Campaign"}:{
   title:string;scene:keyof typeof art;chapter?:string;badge?:string;
 }){
   return <header className="c1v-hero">
@@ -59,14 +63,15 @@ function Brief({label,title,children}:{label:string;title:string;children?:React
   return <div className="c1v-brief"><span>{label}</span><h3>{title}</h3>{children}</div>;
 }
 
-function Route({count,current}:{count:number;current:number}){
+function Route({count,current,finalStatusUnknown=false}:{count:number;current:number;finalStatusUnknown?:boolean}){
   return <div className="c1v-route" aria-label="Operation progress">
-    <div className="c1v-route-heading"><span>Operation route</span><strong>{count} / 4 complete</strong></div>
+    <div className="c1v-route-heading"><span>Operation route</span><strong>{finalStatusUnknown ? "2 confirmed · final status unavailable" : `${count} / 4 complete`}</strong></div>
     <ol>{["Cold Approach","Unverified Record","Dead Air","Signed Report"].map((name,i)=>{
       const done=i<count;
       const active=i===current;
-      return <li key={name} data-status={done?"done":active?"current":"locked"} aria-current={active?"step":undefined}>
-        <span>{String(i+1).padStart(2,"0")} · {done?"Done":active?i===2?"Compare":"Current":"Locked"}</span><strong>{name}</strong>
+      const unknown=finalStatusUnknown&&i>=2;
+      return <li key={name} data-status={done?"done":unknown?"locked":active?"current":"locked"} aria-current={active&&!unknown?"step":undefined}>
+        <span>{String(i+1).padStart(2,"0")} · {done?"Done":unknown?"Unconfirmed":active?i===2?"Compare":"Current":"Locked"}</span><strong>{name}</strong>
       </li>;
     })}</ol>
   </div>;
@@ -79,10 +84,14 @@ function Action({children,disabled,onClick,secondary=false,pressed}:{
     disabled={disabled} onClick={onClick} aria-pressed={pressed}>{children}</button>;
 }
 
-export function C1CampaignCard({ladderEnabled=false}:{ladderEnabled?:boolean}={}){
-  const offer=useBattleStore(s=>s.progression?.campaignC1Preview);
+export function C1CampaignCard({ladderEnabled=false,replayResumeAvailable=false,refreshReplay}:{
+  ladderEnabled?:boolean;replayResumeAvailable?:boolean;refreshReplay?:()=>void;
+}={}){
+  const progression=useBattleStore(s=>s.progression);
+  const offer=progression?.campaignC1Preview;
+  const staleRunHint=useBattleStore(s=>s.progressionError===settlementGuidance("run_not_active"));
   const p=useBattleStore(s=>s.c1Preview);
-  const deadAir=useBattleStore(s=>s.c11State);
+  const deadAir=useBattleStore(s=>s.c11State?.campaignRevision===s.c1Preview?.revision?s.c11State:null);
   const error=useBattleStore(s=>s.c1Error);
   const busy=useBattleStore(s=>s.busy);
   const enter=useBattleStore(s=>s.enterC1);
@@ -90,14 +99,25 @@ export function C1CampaignCard({ladderEnabled=false}:{ladderEnabled?:boolean}={}
   const [plan,setPlan]=useState<Plan|null>(null);
   const [confirm,setConfirm]=useState(false);
   const [recordScene,setRecordScene]=useState(false);
+  const [conflictSeen,setConflictSeen]=useState(false);
   const update=useBattleStore.setState;
   const refresh=async()=>{
     setPending(true);
     setPlan(null);setConfirm(false);
     try{
+      // Refresh the Foundation projection as well: it owns accepted runs
+      // outside OP03 and is the only way to reconcile a stale global hint.
+      const store=useBattleStore.getState();
+      refreshReplay?.();
+      await store.loadFoundationProgression();
       const preview=await loadC1Preview();
       update({c1Preview:preview,c1Error:null});
-      if(preview.completed===2)try{update({c11State:await loadC11State()});}catch{update({c11State:null});}
+      if(preview.eligible)try{
+        const status=await loadC11State();
+        update({c11State:status});
+        if(status.availableToStart||status.blockingMode===null)setConflictSeen(false);
+      }catch{update({c11State:null});}
+      else {update({c11State:null});setConflictSeen(false);}
     }
     catch(e){update({c1Error:c1Error(e),c1Preview:null});}
     finally{setPending(false);}
@@ -110,19 +130,28 @@ export function C1CampaignCard({ladderEnabled=false}:{ladderEnabled?:boolean}={}
       .catch(e=>{if(mounted)update({c1Preview:null,c1Error:c1Error(e)});})
       .finally(()=>{if(mounted)setPending(false);});
     return()=>{mounted=false;};
-  },[offer?.version,offer?.activeRunId]);
+  },[offer?.version,offer?.activeRunId,progression?.revision]);
   useEffect(()=>{
-    if(!offer||p?.completed!==2)return;
+    if(!offer||!p?.eligible)return;
     let current=true;
     void loadC11State().then(state=>{if(current)update({c11State:state});})
       .catch(()=>{if(current)update({c11State:null});});
     return()=>{current=false;};
-  },[offer?.version,offer?.activeRunId,p?.completed,p?.revision]);
-  const c11=Boolean(deadAir&&(deadAir.availableToStart||deadAir.activeAttempt||deadAir.canonicalReport));
+  },[offer?.version,offer?.activeRunId,p?.eligible,p?.completed,p?.revision,progression?.revision]);
+  const c11=Boolean(deadAir&&(deadAir.newStartsEnabled||deadAir.availableToStart||deadAir.activeAttempt||deadAir.canonicalReport));
+  const activeHowl=progression?.lastHowl?.status==="ACTIVE" ? progression.lastHowl : null;
+  const pausedHowl=activeHowl?.newStartsEnabled===false;
+  const activeRun=unresolvedOperation(progression);
+  const blockMode=deadAir?.blockingMode;
+  const legacyChapter=progression?.chapterActiveMission?.recovery==="abandon_only";
+  const savedField=blockMode==="field_ops" ? progression?.fieldOps?.activeMissionRun : null;
+  const savedFieldMission=savedField ? getMissionDef(savedField.missionId) : null;
+  const blocked=Boolean(p?.eligible&&!p.resumeRunId&&!deadAir?.activeAttempt&&
+    (blockMode||activeRun||conflictSeen||deadAir?.availabilityReason==="mission_run_active"));
   const recordReady=Boolean(offer&&p?.eligible&&p.opened&&p.completed===1&&p.recordAvailable);
   useEffect(()=>{if(!recordReady)setRecordScene(false);},[recordReady]);
   if(!offer)return null;
-  const disabled=busy||pending;
+  const disabled=busy||pending||Boolean(p&&progression&&p.progressionRevision<progression.revision);
   const mutate=async(action:"open"|"record"|"abandon")=>{
     if(!p||disabled)return;
     setPending(true);setPlan(null);setConfirm(false);update({busy:true,c1Error:null});
@@ -132,6 +161,10 @@ export function C1CampaignCard({ladderEnabled=false}:{ladderEnabled?:boolean}={}
       await useBattleStore.getState().loadFoundationProgression();
     }catch(e){
       update({c1Error:c1Error(e)});
+      if(e instanceof FoundationProgressionError&&e.code==="mission_run_active"){
+        setConflictSeen(true);
+        void useBattleStore.getState().loadFoundationProgression();
+      }
       try{update({c1Preview:await loadC1Preview()});}catch{}
     }finally{update({busy:false});setPending(false);}
   };
@@ -148,18 +181,74 @@ export function C1CampaignCard({ladderEnabled=false}:{ladderEnabled?:boolean}={}
     if(!p||disabled)return;
     setPending(true);setPlan(null);
     try{setPlan(await compareC1Plan(p,id));update({c1Error:null});}
-    catch(e){update({c1Error:c1Error(e)});}
+    catch(e){
+      update({c1Error:c1Error(e)});
+      if(e instanceof FoundationProgressionError&&e.code==="mission_run_active"){
+        setConflictSeen(true);
+        void useBattleStore.getState().loadFoundationProgression();
+        try{update({c11State:await loadC11State()});}catch{}
+      }
+    }
     finally{setPending(false);}
   };
+
+  const resumeBlocker=()=>{
+    const store=useBattleStore.getState(), canonical=store.progression;
+    if(canonical?.lastHowl?.status==="ACTIVE"&&canonical.lastHowl.runId) {
+      void store.openLastHowl("state",canonical.lastHowl.runId);return;
+    }
+    if(canonical?.signalTrials?.activeRun){store.openTrialBrief(canonical.signalTrials.activeRun.level);return;}
+    if(canonical?.chapterActiveMission){store.openChapterBrief();return;}
+    if(canonical?.counterstrike?.activeRunId){store.openCounterstrikeBrief();return;}
+    if(blockMode==="campaign_replay"){
+      const resume=document.querySelector<HTMLButtonElement>("#tacticalOpsRoot [data-campaign-replay-resume]");
+      if(resume){resume.scrollIntoView({block:"center"});resume.focus({preventScroll:true});return;}
+      void refresh();return;
+    }
+    const run=unresolvedOperation(canonical);
+    if(run&&getMissionDef(run.missionId)){store.openOperationBrief(run.missionId);return;}
+    void refresh();
+  };
+  const visibleBlocker=blockMode==="campaign_replay"?replayResumeAvailable:
+    Boolean(activeHowl||progression?.signalTrials?.activeRun||progression?.chapterActiveMission||
+      progression?.counterstrike?.activeRunId||(activeRun&&getMissionDef(activeRun.missionId)));
+  const blockedCopy=activeHowl||blockMode==="last_howl"
+    ? pausedHowl ? "Your paused Last Howl run is still active. Review it to choose whether to keep or abandon it."
+      : "A Last Howl run is already active. Resolve it before starting a campaign mission."
+    : blockMode==="campaign_replay"&&!replayResumeAvailable
+      ? "The server reports an unresolved campaign replay. Refresh the War Table to check its resume status."
+      : savedFieldMission
+        ? `Field Ops · ${savedFieldMission.name} is still active. Open its saved brief to resume with the accepted squad.`
+        : "A server-accepted attempt is still active. Resolve it before starting another mission.";
+  const unavailableCopy=deadAir?.availabilityReason==="campaign_combat_unavailable"
+    ? "Dead Air combat is temporarily unavailable. Refresh to check again."
+    : deadAir?.availabilityReason==="feature_disabled"
+      ? "New Dead Air deployments are currently unavailable. You can still compare approaches."
+      : deadAir?.availabilityReason==="campaign_predecessor_missing"
+        ? "Secure The Dead Relay to unlock Dead Air."
+        : deadAir?.availabilityReason==="campaign_beat_locked"
+          ? "Dead Air is not ready for deployment yet. Refresh campaign to check your recorded steps."
+          : "Dead Air deployment is not currently available. Refresh campaign to check again.";
 
   return <section className="t-panel t-wt-section c1v" data-campaign-c1="preview"
     data-tone={record?"record":"field"} aria-label="The Silent Route">
     <Header title={title} scene={scene} chapter={current>=0?String(current+1).padStart(2,"0"):undefined}
-      badge={deadAir?.canonicalReport?"Operation complete":p?.resumeRunId||deadAir?.activeAttempt?"In progress":compare&&!c11?"Recon recorded":"Campaign"}/>
+      badge={deadAir?.canonicalReport?"Operation complete":c11?"Operation 03":compare&&!deadAir?"Status not confirmed":p?.completed===2?"Planning":"Campaign"}/>
     <div className="c1v-body">
       {error?<p className="c1v-feedback" role="alert">{error}</p>:null}
-      {pending?<p className="c1v-status" role="status">Checking campaign progress…</p>:null}
-      {!p&&!pending?<><Brief label="Campaign status" title="Campaign unavailable"><p>Refresh to see your latest operation status.</p></Brief>
+      {pending?<p className="c1v-status" role="status">Syncing campaign…</p>:null}
+      {blocked?<Brief label="Accepted run" title="Resolve your saved attempt first">
+        {legacyChapter ? <LegacyChapterRecovery disabled={busy||pending}/> : <>
+          <p>{blockedCopy}</p>
+          <Action secondary disabled={disabled} onClick={resumeBlocker}>
+            {pausedHowl?"Review paused Last Howl":activeHowl?"Resume Last Howl":visibleBlocker?"Review accepted run":"Refresh War Table and campaign"}
+          </Action>
+        </>}
+      </Brief>:(!p?.opened&&staleRunHint?<Brief label="Refresh required" title="Check your last recorded attempt">
+        <p>Refresh your War Table and campaign state before opening a new operation.</p>
+        <Action secondary disabled={disabled} onClick={()=>void refresh()}>Refresh War Table and campaign</Action>
+      </Brief>:null)}
+      {!p&&!pending?<><Brief label="Campaign status" title="Campaign unavailable"><p>Refresh to recover the latest operation status.</p></Brief>
         <Action disabled={disabled} onClick={()=>void refresh()}>Refresh campaign</Action></>:null}
       {p?<>
         {!p.eligible?<Brief label="Operation locked" title="Complete The Dead Relay first"><p>Secure Operation 02 to open this route.</p></Brief>:null}
@@ -176,39 +265,39 @@ export function C1CampaignCard({ladderEnabled=false}:{ladderEnabled?:boolean}={}
         </Brief>:null}
         {recordReady?<CampaignTransmission id="record-discovery" title="Unverified Record" lines={OP03_LINES.record}/>:null}
         {compare&&!deadAir?.canonicalReport&&!deadAir?.activeAttempt?<>{c11&&deadAir?<C11PlanningTransmission state={deadAir}/>:null}<Brief label={c11?"Deployment planning":"Planning only"} title={c11?"Choose an approach":"Two approaches. No deployment."}>
-          <p>Record acknowledged. Compare the approaches before choosing one.</p></Brief>
+          <p>{blocked?"A saved attempt must be resolved before planning another deployment.":"Record acknowledged. Compare the approaches before choosing one."}</p></Brief>
           <div className="c1v-plans">{plans.map(item=><div className="c1v-plan" key={item.id} data-viewed={plan===item.id}>
             <div className="c1v-plan-art"><Scene name={item.art} lazy/></div>
             <div className="c1v-plan-body"><h3>{item.name}</h3><p>{item.copy}</p>
-              <Action secondary disabled={disabled||!p.enabled} pressed={plan===item.id}
+              <Action secondary disabled={disabled||!p.enabled||blocked} pressed={plan===item.id}
                 onClick={()=>void choosePlan(item.id)}>Compare {item.label}</Action></div>
           </div>)}</div>
-          {plan?<p className="c1v-status" role="status">{plan==="direct-approach"?"DIRECT":"STAGED"} · Approach reviewed. No attempt has started.</p>:null}
-          {!c11?<><p className="c1v-lock-note">Dead Air is not available to deploy.</p>
+          {plan?<p className="c1v-status" role="status">{plan==="direct-approach"?"DIRECT":"STAGED"} · Comparison verified by server. Not accepted.</p>:null}
+          {!deadAir?.availableToStart&&!blocked?<><p className="c1v-lock-note">{unavailableCopy}</p>
           <aside className="c1v-report" aria-label="Signed Report locked">
             <div className="c1v-report-art"><Scene name="report" lazy/></div>
             <span><strong>Signed Report</strong><small>Locked · Requires a verified Dead Air encounter.</small></span>
           </aside></>:null}
         </>:null}
-        {compare&&c11&&deadAir?<C11WarTable state={deadAir} selected={plan} disabled={disabled}/>:null}
-        {!p.opened&&p.eligible?<Action disabled={disabled||!p.enabled} onClick={()=>void mutate("open")}>Open operation</Action>:null}
+        {compare&&c11&&deadAir?<C11WarTable state={deadAir} selected={plan} disabled={disabled||blocked}/>:null}
+        {!p.opened&&p.eligible?<Action disabled={disabled||!p.enabled||blocked||staleRunHint} onClick={()=>void mutate("open")}>Open operation</Action>:null}
         {p.resumeRunId?<><Action disabled={disabled} onClick={()=>void enter(p)}>Resume Cold Approach</Action>
           {confirm?<div className="c1v-confirm"><p>Abandon this attempt? Its combat progress will be lost; campaign progress is unchanged.</p>
             <div className="c1v-action-row"><Action secondary disabled={disabled} onClick={()=>setConfirm(false)}>Keep attempt</Action>
               <Action secondary disabled={disabled} onClick={()=>void mutate("abandon")}>Confirm abandon</Action></div>
           </div>:<Action secondary disabled={disabled} onClick={()=>setConfirm(true)}>Abandon attempt</Action>}</>:null}
-        {p.opened&&p.completed===0&&!p.resumeRunId?<><Action disabled={disabled||!p.startAvailable}
+        {p.opened&&p.completed===0&&!p.resumeRunId?<><Action disabled={disabled||!p.startAvailable||blocked}
           onClick={()=>void enter(p)}>Deploy Cold Approach</Action>
-          {!p.startAvailable?<p className="c1v-lock-note">{!p.enabled?"Deployment is unavailable.":!p.workerAvailable?"Deployment is temporarily unavailable.":"Resolve any existing operation before starting."}</p>:null}</>:null}
-        {p.completed===1?<Action disabled={disabled||!p.recordAvailable}
+          {!p.startAvailable&&!blocked?<p className="c1v-lock-note">{!p.enabled?"Deployment is unavailable.":!p.workerAvailable?"Combat worker unavailable.":"Resolve any existing operation before starting."}</p>:null}</>:null}
+        {p.completed===1?<Action disabled={disabled||!p.recordAvailable||blocked}
           onClick={()=>void mutate("record")}>Acknowledge record</Action>:null}
         {recordReady?<Action secondary disabled={disabled} onClick={()=>setRecordScene(true)}>Watch discovery scene</Action>:null}
         {recordReady&&recordScene?<OP03Cinematic scene="record" onDismiss={()=>setRecordScene(false)}/>:null}
-        {ladderEnabled ? <p className="c1v-meta">Find first-clear rewards and the Operation Cache in Campaign Rewards.</p>
+        {ladderEnabled ? <p className="c1v-meta">First-clear rewards and the Operation Cache are recorded in Campaign Rewards.</p>
           : <p className="c1v-meta">No campaign rewards are available for this operation right now.</p>}
       </>:null}
     </div>
-    {p?<><Route count={count} current={current}/><div className="c1v-tools">
+    {p?<><Route count={count} current={current} finalStatusUnknown={compare&&!deadAir}/><div className="c1v-tools">
       <Action secondary disabled={disabled} onClick={()=>void refresh()}>Refresh campaign</Action>
     </div></>:null}
   </section>;
@@ -232,9 +321,9 @@ export function C1CampaignResults(){
     <Header title={receipt?(won?"Approach secured":"Attempt defeated"):"Cold Approach"}
       scene={receipt?(won?"victory":"defeat"):"cold"} chapter="01"/>
     <div className="c1v-body">
-      <Brief label="After-action report" title={receipt?(won?"Victory confirmed":"Defeat confirmed"):"Confirming the result"}>
+      <Brief label="After-action report" title={receipt?(won?"Victory confirmed":"Defeat confirmed"):"Combat ended · Confirming result"}>
         <p>Round {battle.round} · {battle.units.filter(u=>u.team==="ally"&&!u.defeated).length} allies standing</p>
-        <p>{receipt?(won?"First clear recorded. Find Unverified Record at the War Table.":"Defeat recorded. You can try again from the War Table."):"Campaign progress will update after the result is confirmed."}</p>
+        <p>{receipt?(won?"Server-confirmed first clear. Read Unverified Record at the War Table.":"Server-confirmed defeat. Retry from the War Table."):"Only a confirmed server receipt can unlock campaign progress."}</p>
       </Brief>
       {receipt?<CampaignTransmission id={won?"cold-clear":"cold-defeat"} title="Cold Approach" lines={won?OP03_LINES.clear:OP03_LINES.defeat}/>:null}
       {won && receipt ? <CampaignLadderResult key={receipt.runId} runId={receipt.runId} rewardId="cold-approach"

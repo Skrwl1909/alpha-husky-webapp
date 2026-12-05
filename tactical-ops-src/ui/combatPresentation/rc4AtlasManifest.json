@@ -1,0 +1,507 @@
+{
+  "version": 1,
+  "format": "webp",
+  "cellWidth": 144,
+  "cellHeight": 160,
+  "directions": [
+    "front",
+    "left",
+    "back",
+    "right"
+  ],
+  "groundAnchor": [
+    0.5,
+    0.755
+  ],
+  "cameraElevation": 46.5,
+  "sourceFPS": 30,
+  "sources": {
+    "alpha": [
+      "ALPHA_RIG_RC4_RUNTIME.glb",
+      "74eb68f82f9b5ea74a86a989920902943470003d89b57d35c28fe2212768f7ff"
+    ],
+    "hound": [
+      "HOUND_BULWARK_RIG_RC4_RUNTIME.glb",
+      "26cdcdd3a7c315b54d1d9039555882839d14b119652e3d606a87309a1ca875cb"
+    ]
+  },
+  "clips": {
+    "alpha-strike": {
+      "file": "alpha-strike.webp",
+      "family": "alpha",
+      "sourceTrack": "ALPHA_STRIKE",
+      "sourceLastFrame": 23,
+      "columns": 7,
+      "rows": 4,
+      "sourceFrames": [
+        0,
+        3,
+        5,
+        9,
+        11,
+        16,
+        23
+      ],
+      "contactFrame": 3,
+      "anticipationFrames": [
+        0,
+        1,
+        2
+      ],
+      "recoveryFrames": [
+        4,
+        5,
+        6
+      ],
+      "kind": "attack",
+      "projectedPoseMarkers": {
+        "front": {
+          "tip": [
+            0.75154,
+            0.63015
+          ],
+          "target": [
+            0.52167,
+            0.54591
+          ]
+        },
+        "left": {
+          "tip": [
+            0.13081,
+            0.55334
+          ],
+          "target": [
+            0.4398,
+            0.52076
+          ]
+        },
+        "back": {
+          "tip": [
+            0.24846,
+            0.14811
+          ],
+          "target": [
+            0.47833,
+            0.46731
+          ]
+        },
+        "right": {
+          "tip": [
+            0.86919,
+            0.22491
+          ],
+          "target": [
+            0.5602,
+            0.49246
+          ]
+        }
+      },
+      "minimumContactSilhouetteDelta": 0.4389,
+      "width": 1008,
+      "height": 640,
+      "bytes": 43906,
+      "sha256": "b513a6fc0963af008ec00fadaa2983ca82bc637cf35e8e51124f919ecc5e37f2",
+      "opaqueBounds": [
+        17,
+        23,
+        127,
+        146
+      ]
+    },
+    "alpha-rend": {
+      "file": "alpha-rend.webp",
+      "family": "alpha",
+      "sourceTrack": "ALPHA_REND",
+      "sourceLastFrame": 29,
+      "columns": 7,
+      "rows": 4,
+      "sourceFrames": [
+        0,
+        4,
+        7,
+        12,
+        16,
+        23,
+        29
+      ],
+      "contactFrame": 3,
+      "anticipationFrames": [
+        0,
+        1,
+        2
+      ],
+      "recoveryFrames": [
+        4,
+        5,
+        6
+      ],
+      "kind": "attack",
+      "projectedPoseMarkers": {
+        "front": {
+          "tip": [
+            0.9181,
+            0.55093
+          ],
+          "target": [
+            0.54023,
+            0.54272
+          ]
+        },
+        "left": {
+          "tip": [
+            0.31256,
+            0.70151
+          ],
+          "target": [
+            0.44936,
+            0.53593
+          ]
+        },
+        "back": {
+          "tip": [
+            0.0819,
+            0.30619
+          ],
+          "target": [
+            0.45977,
+            0.4766
+          ]
+        },
+        "right": {
+          "tip": [
+            0.68744,
+            0.1556
+          ],
+          "target": [
+            0.55064,
+            0.4834
+          ]
+        }
+      },
+      "minimumContactSilhouetteDelta": 0.4166,
+      "width": 1008,
+      "height": 640,
+      "bytes": 43326,
+      "sha256": "1e44cec1f285eaefc6a735e095cb44fb909f1f060bf2c941df52456dbe142762",
+      "opaqueBounds": [
+        11,
+        24,
+        133,
+        144
+      ]
+    },
+    "hound-bulwark-hit": {
+      "file": "hound-bulwark-hit.webp",
+      "family": "hound",
+      "sourceTrack": "HOUND_HIT",
+      "sourceLastFrame": 17,
+      "columns": 5,
+      "rows": 4,
+      "sourceFrames": [
+        3,
+        6,
+        8,
+        12,
+        17
+      ],
+      "contactFrame": 0,
+      "anticipationFrames": [],
+      "recoveryFrames": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "impact",
+      "projectedPoseMarkers": {
+        "front": {
+          "tip": [
+            0.51599,
+            0.64456
+          ],
+          "target": [
+            0.50863,
+            0.62147
+          ]
+        },
+        "left": {
+          "tip": [
+            0.17365,
+            0.44195
+          ],
+          "target": [
+            0.228,
+            0.44953
+          ]
+        },
+        "back": {
+          "tip": [
+            0.48401,
+            0.21845
+          ],
+          "target": [
+            0.49137,
+            0.26632
+          ]
+        },
+        "right": {
+          "tip": [
+            0.82635,
+            0.42107
+          ],
+          "target": [
+            0.772,
+            0.43827
+          ]
+        }
+      },
+      "minimumContactSilhouetteDelta": 0.366,
+      "width": 720,
+      "height": 640,
+      "bytes": 51136,
+      "sha256": "e151d6f3bb687cb127da319f5ff04bfecafa4a8fd4041ba661cb1a57f11e75db",
+      "opaqueBounds": [
+        13,
+        32,
+        131,
+        149
+      ]
+    },
+    "hound-bulwark-down": {
+      "file": "hound-bulwark-down.webp",
+      "family": "hound",
+      "sourceTrack": "HOUND_DOWN",
+      "sourceLastFrame": 30,
+      "columns": 6,
+      "rows": 4,
+      "sourceFrames": [
+        5,
+        9,
+        14,
+        20,
+        25,
+        30
+      ],
+      "contactFrame": 0,
+      "anticipationFrames": [],
+      "recoveryFrames": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "kind": "impact",
+      "projectedPoseMarkers": {
+        "front": {
+          "tip": [
+            0.46045,
+            0.66701
+          ],
+          "target": [
+            0.46371,
+            0.6405
+          ]
+        },
+        "left": {
+          "tip": [
+            0.16243,
+            0.42081
+          ],
+          "target": [
+            0.21842,
+            0.43298
+          ]
+        },
+        "back": {
+          "tip": [
+            0.53955,
+            0.22625
+          ],
+          "target": [
+            0.53629,
+            0.27284
+          ]
+        },
+        "right": {
+          "tip": [
+            0.83757,
+            0.47245
+          ],
+          "target": [
+            0.78158,
+            0.48036
+          ]
+        }
+      },
+      "minimumContactSilhouetteDelta": 0.3844,
+      "width": 864,
+      "height": 640,
+      "bytes": 62396,
+      "sha256": "fe639dbd18b3551c6b878394a25cb019d937799cc2236801e1d49f5814c8a326",
+      "opaqueBounds": [
+        14,
+        33,
+        130,
+        157
+      ]
+    },
+    "alpha-hit": {
+      "file": "alpha-hit.webp",
+      "family": "alpha",
+      "sourceTrack": "ALPHA_HIT",
+      "sourceLastFrame": 19,
+      "columns": 5,
+      "rows": 4,
+      "sourceFrames": [
+        3,
+        6,
+        10,
+        14,
+        19
+      ],
+      "contactFrame": 0,
+      "anticipationFrames": [],
+      "recoveryFrames": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "kind": "impact",
+      "projectedPoseMarkers": {
+        "front": {
+          "tip": [
+            0.73056,
+            0.64362
+          ],
+          "target": [
+            0.51929,
+            0.51054
+          ]
+        },
+        "left": {
+          "tip": [
+            0.51131,
+            0.80152
+          ],
+          "target": [
+            0.45054,
+            0.49084
+          ]
+        },
+        "back": {
+          "tip": [
+            0.26944,
+            0.65838
+          ],
+          "target": [
+            0.48071,
+            0.44595
+          ]
+        },
+        "right": {
+          "tip": [
+            0.48869,
+            0.50048
+          ],
+          "target": [
+            0.54946,
+            0.46565
+          ]
+        }
+      },
+      "minimumContactSilhouetteDelta": 0.3819,
+      "width": 720,
+      "height": 640,
+      "bytes": 28408,
+      "sha256": "5b5febd322fce96c5d70ecc3416c98bfffa638ba3ab4bd00549ddf4dde0a784f",
+      "opaqueBounds": [
+        38,
+        33,
+        106,
+        140
+      ]
+    },
+    "hound-bulwark-attack": {
+      "file": "hound-bulwark-attack.webp",
+      "family": "hound",
+      "sourceTrack": "HOUND_ATTACK",
+      "sourceLastFrame": 21,
+      "columns": 6,
+      "rows": 4,
+      "sourceFrames": [
+        0,
+        4,
+        7,
+        11,
+        15,
+        21
+      ],
+      "contactFrame": 3,
+      "anticipationFrames": [
+        0,
+        1,
+        2
+      ],
+      "recoveryFrames": [
+        4,
+        5
+      ],
+      "kind": "attack",
+      "projectedPoseMarkers": {
+        "front": {
+          "tip": [
+            0.5,
+            0.8536
+          ],
+          "target": [
+            0.5,
+            0.80145
+          ]
+        },
+        "left": {
+          "tip": [
+            0.13534,
+            0.61554
+          ],
+          "target": [
+            0.17246,
+            0.58762
+          ]
+        },
+        "back": {
+          "tip": [
+            0.5,
+            0.37747
+          ],
+          "target": [
+            0.5,
+            0.37379
+          ]
+        },
+        "right": {
+          "tip": [
+            0.86466,
+            0.61554
+          ],
+          "target": [
+            0.82754,
+            0.58762
+          ]
+        }
+      },
+      "minimumContactSilhouetteDelta": 0.2349,
+      "width": 864,
+      "height": 640,
+      "bytes": 58662,
+      "sha256": "2647e1e04a55e81f6cc84f1e749770de81703166f9e5d0b264a021cfbcd5fd1d",
+      "opaqueBounds": [
+        14,
+        33,
+        130,
+        154
+      ]
+    }
+  }
+}

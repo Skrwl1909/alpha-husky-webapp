@@ -636,6 +636,12 @@
       label = "Inspect recovered gear";
     } else if (state.state === "COMPLETED") {
       const completion = state.completion || {};
+      // The loadout compares item bonuses, while the receipt stores full
+      // character totals. Display the confirmed equip gain rather than
+      // comparing two different Strength baselines.
+      const strengthGain = completion.completed === true && completion.statKey === "strength" &&
+        Number.isSafeInteger(completion.delta) && completion.delta > 0 &&
+        completion.after - completion.before === completion.delta ? completion.delta : 0;
       const progression = state.progressionReward || {};
       const xp = Number(progression.xp || 0);
       const bones = Number(progression.bones || 0);
@@ -645,7 +651,7 @@
       copy = "What you recover matters. Use it.";
       detail = `${xp > 0 && bones > 0 ? `<div class="ob-note"><strong>+${escapeHtml(xp)} EXP &middot; +${escapeHtml(bones)} Bones</strong></div>` : ""}
         <div class="ob-note"><strong>${escapeHtml(reward.displayName || "Rustfang Fangs")} equipped</strong></div>
-        <div class="ob-note ob-gain"><strong>Strength: ${escapeHtml(completion.before)} → ${escapeHtml(completion.after)}</strong></div>`;
+        ${strengthGain ? `<div class="ob-note ob-gain"><strong>Strength +${strengthGain}</strong></div>` : ""}`;
       action = "next";
       label = "Enter Your First Battle";
     }

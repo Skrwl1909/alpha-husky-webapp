@@ -5,7 +5,13 @@
  */
 import { attachGlobal, API, VERSION } from "./bootstrap";
 import * as Combat from "../combat";
+import {setCombatPresentationAB} from "../ui/combatPresentation/observer";
 
+import {disableOptionalCombatArt} from "../ui/combatPresentation/atlas";
+
+// Keep confirmed traversal active; the private art package is not in this release.
+disableOptionalCombatArt();
+setCombatPresentationAB(true,false);
 const api = attachGlobal();
 
 try {
