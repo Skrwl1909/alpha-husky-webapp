@@ -437,8 +437,11 @@ try{
   await page.getByRole('alert').waitFor({state:'detached'});
   await page.getByRole('button',{name:'03 SQUAD',exact:true}).click();
   await page.keyboard.press('Escape');
-  assert.equal(await page.locator('.tsa-root').count(),0,'Escape outside confirmation retains the host close behavior');
-  assert.equal(await page.evaluate(()=>window.TacticalOps.getState().open),false);
+  assert.equal(await page.locator('.tsa-root').count(),0,'Escape outside confirmation closes only the Atlas');
+  assert.equal(await page.evaluate(()=>window.TacticalOps.getState().open),true,'First Escape returns to the War Table');
+  assert.equal(await page.getByRole('button',{name:'01 COMMAND',exact:true}).getAttribute('aria-pressed'),'true');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(()=>window.TacticalOps.getState().open),false,'Second Escape retains the host close behavior');
   results.push({runtime,dialogEscape:true,hostEscape:true,canonicalFailureCodes:true,noRetry:true,canonicalPurchase:true,oneTimeRespec:true});
  }
  // A lost purchase response is followed by a state read, never another write.

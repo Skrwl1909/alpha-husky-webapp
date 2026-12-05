@@ -20,6 +20,7 @@ jobs:
       - run: npm ci
       - run: npm run build:tactical-ops && git diff --exit-code -- js/tactical_ops.js js/boot_loaders.js
       - run: node tools/verify_war_table_v3_browser.mjs
+      - run: node tools/verify_op03_rc2_exact_dto_browser.mjs
       - run: node tools/verify_premium_v3_combat_hud.mjs
       - run: node tools/verify_campaign_transmission_browser.mjs
       - run: node tools/verify_campaign_ladder_browser.mjs

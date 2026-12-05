@@ -5566,11 +5566,29 @@ body.missions-open{
     --ah-panel: rgba(10,12,16,.62);
   }
 
+  :root{
+    --ah-primary-nav-height:74px;
+    --ah-primary-nav-bottom:calc(12px + var(--ah-inset-bottom));
+  }
+
+  /* The open map occupies its own viewport above the primary navigation. */
+  #mapBack.is-map-active{
+    bottom:calc(var(--ah-primary-nav-height) + var(--ah-primary-nav-bottom) + 14px);
+  }
+  #mapBack.is-map-active > .map-wrap,
+  #mapBack.is-map-active .map-card{
+    height:100%;
+    max-height:100%;
+  }
+  html:has(#mapBack.is-map-active[style*="display: flex"]) #ahBottomNav{
+    z-index:9002;
+  }
+
   .ah-bottomnav{
     position: fixed;
     left: 14px; right: 14px;
-    bottom: calc(12px + var(--ah-inset-bottom));
-    height: 74px;
+    bottom:var(--ah-primary-nav-bottom);
+    height:var(--ah-primary-nav-height);
 
     padding: 10px;
     display: grid;
@@ -5683,7 +5701,8 @@ body.missions-open{
   }
 
   @media (max-width: 360px){
-    .ah-bottomnav{ height: 70px; padding: 9px; }
+    :root{ --ah-primary-nav-height:70px; }
+    .ah-bottomnav{ padding: 9px; }
     .ah-navbtn .ah-lbl{ font-size: 10px; }
   }
 
@@ -8839,10 +8858,13 @@ function closeFaqModal(){
         };
 
         // BottomNav click
-        $('#ahBottomNav')?.addEventListener('click', (e)=>{
+        $('#ahBottomNav')?.addEventListener('click', async (e)=>{
           const b = e.target.closest('.ah-navbtn');
           if(!b) return;
           const key = b.getAttribute('data-go');
+          if (key && key !== 'map' && mapShellIsVisible()) {
+            await closeMapCanonical({ source: 'primary-navigation' });
+          }
           actionMap[key]?.();
         });
 
@@ -9076,6 +9098,13 @@ async function getInitDataSafe(timeoutMs = 800) {
   return window.Telegram?.WebApp?.initData || "";
 }
 
+// Bound only read-only state reads used by the first-session Hub and My Pets.
+const FIRST_SESSION_READ_DEADLINES = new Set([
+  "/webapp/tutorial/state", "/webapp/campaign/state", "/webapp/cta/state",
+  "/webapp/missions/state", "/webapp/tactical-foundation/state",
+  "/webapp/mystats/state", "/webapp/pets/state", "/webapp/forge/state",
+  "/webapp/quests/state", "/webapp/skins"
+]);
 async function apiPostRaw(path, payload){
   // Standalone Android SecureSession: do not attach Telegram initData (prevents BAD_HASH spam).
   const sessionToken = String(window.__ahAlphaAccountSession?.sessionToken || window.__ahAlphaAccountSession?.session_token || "").trim();
@@ -9091,16 +9120,24 @@ async function apiPostRaw(path, payload){
   if (sessionToken) bodyObj.session_token = sessionToken;
   else if (init_data) bodyObj.init_data = init_data;
 
-  const res = await fetch(api(path), {
-    method: "POST",
-    headers,
-    body: JSON.stringify(bodyObj)
-  });
-
-
-  const data = await res.json().catch(()=> ({}));
-  if (!res.ok) throw Object.assign(new Error(data.reason || res.statusText), { status: res.status, data });
-  return data;
+  const controller = FIRST_SESSION_READ_DEADLINES.has(normalizeApiPath(path)) ? new AbortController() : null;
+  const timeout = controller ? window.setTimeout(() => controller.abort(), 8000) : null;
+  try {
+    const res = await fetch(api(path), {
+      method: "POST",
+      headers,
+      body: JSON.stringify(bodyObj),
+      ...(controller ? { signal: controller.signal } : {})
+    });
+    const data = await res.json().catch((error) => {
+      if (controller?.signal.aborted) throw error;
+      return {};
+    });
+    if (!res.ok) throw Object.assign(new Error(data.reason || res.statusText), { status: res.status, data });
+    return data;
+  } finally {
+    if (timeout !== null) window.clearTimeout(timeout);
+  }
 }
 
 const READ_ONLY_STATE_DEDUPE_PATHS = new Set([
@@ -9401,7 +9438,7 @@ document.addEventListener("click", async (e) => {
         const MAP_ZOOM_PRESETS = Object.freeze([0.55, 0.75, 1.0, 1.25]);
         const MAP_MIN_SAFE_ZOOM = 0.45;
         const MAP_FIT_PADDING_PX = 12;
-        const MAP_DATA_VERSION = "dead-relay-marker-v1";
+        const MAP_DATA_VERSION = "first-session-dojo-label-v1";
         const MAP_ZOOM_STORAGE_KEY = "alpha_husky_regions_map_zoom_v1";
         let MAP_ZOOM_LEVELS = [...MAP_ZOOM_PRESETS];
         const MAP_MOBILE_MEDIA = window.matchMedia("(max-width: 640px)");
@@ -13098,12 +13135,12 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 <script>document.write('<script src="js/field_record.js?service=1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script src="js/mailbox.js?v=WEBAPP_VER"></script>
 <script>document.write('<script src="js/campaign.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
-<script>document.write('<script src="js/story_delivery.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-ftue-tactical-open-20261011') + '"><\/script>');</script>
+<script>document.write('<script src="js/story_delivery.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-session-closure-v1') + '"><\/script>');</script>
 <script src="/js/updates.js?v=WEBAPP_VER"></script>
 <link rel="stylesheet" href="/css/phantom_echo.css?v=pe-p0a-1">
 <script src="js/pet_sprite.js?v=WEBAPP_VER"></script>
 <script>document.write('<script src="' + window.location.origin + '/js/phantom_echo.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-pe-p0a-1') + '"><\/script>');</script>
-<script>document.write('<script src="' + window.location.origin + '/js/mypets.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-pe-p0a-1') + '"><\/script>');</script>
+<script>document.write('<script src="' + window.location.origin + '/js/mypets.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-session-pets-v1') + '"><\/script>');</script>
 <script src="js/pet_quick_actions.js?v=WEBAPP_VER"></script>
 <script src="js/howl_treasury.js?v=2026-06-02-bluemoon-end-2"></script>
 <script src="/js/toast_manager.js?v=2026-06-20-progress-toasts-v1-2-reward-feedback"></script>
@@ -13141,8 +13178,8 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 </script>
 <script>document.write('<script src="/js/scout_comms.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-scout-portrait-p1') + '"><\/script>');</script>
 <script>document.write('<script src="js/first_signal_v2.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-signal-v2-overlay-fix-pr91') + '"><\/script>');</script>
-<script>document.write('<script src="js/onboarding.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
-<script>document.write('<script src="js/callsign.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
+<script>document.write('<script src="js/onboarding.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-session-closure-v1') + '"><\/script>');</script>
+<script>document.write('<script src="js/callsign.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-session-closure-v1') + '"><\/script>');</script>
 <script>document.write('<script src="js/awakening.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <link rel="stylesheet" href="/css/faction_chamber.css?v=faction-identity-v1">
 <script>document.write('<script src="/js/faction_identity.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
@@ -13577,14 +13614,14 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 </script>
   
 <script>document.write('<script src="/js/living_world.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
-<script>document.write('<script src="/js/hub_premium.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-hub-navbar-v3-chrome-v1"><\/script>');</script>
+<script>document.write('<script src="/js/hub_premium.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-first-session-hub-v1"><\/script>');</script>
 <script>document.write('<script src="/js/reward_guide_shell.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-p3c2"><\/script>');</script>
 <script>document.write('<script src="/js/home_nav.js?v=navbar-v3-20261014-' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="/js/discovery_guide.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="/js/scout_guide.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="/js/first_session_spine.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="/js/ftue_growth_p3.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-ftue-growth-p3') + '"><\/script>');</script>
-<script>document.write('<script src="/js/scout_guidance_p2.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-ftue-guidance-p2') + '"><\/script>');</script>
+<script>document.write('<script src="/js/scout_guidance_p2.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-session-guidance-v1') + '"><\/script>');</script>
 <script>document.write('<script src="/js/active_pursuit.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="/js/guided_navigation.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-ftue-bloodmoon-pr92') + '"><\/script>');</script>
 <script>document.write('<script src="/js/contextual_discovery.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>

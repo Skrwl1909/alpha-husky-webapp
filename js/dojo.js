@@ -151,7 +151,7 @@ button.ghost{background:#0f1420;border:1px solid #1e2a3d;color:#cfe3ff;padding:1
         <div class="fx-head">
           <div>
             <div class="eyebrow">Training</div>
-            <div class="fx-title">Testnet Wastes — Dojo <span class="badge">Zero-risk</span></div>
+            <div class="fx-title">Training Dojo <span class="badge">Zero-risk</span></div>
           </div>
           <button class="fx-btn" id="dj-x" type="button">Close</button>
         </div>
