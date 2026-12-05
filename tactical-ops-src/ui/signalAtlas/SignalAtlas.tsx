@@ -369,7 +369,7 @@ export function LegacySignalAtlas({ onClose, onOpenMastery, target }: { onClose:
   </section>;
 
   const content = <section ref={atlasRef} className={`tsa-root tsa-immersive tsa-v3 ${alpha ? "tsa-alpha" : ""}`} data-atlas-view={view} style={alpha ? alphaAtlasArt : atlasArt} inert={Boolean(confirm)} aria-busy={unavailable} aria-label="Signal Atlas character Skillbook" data-tactical-escape-owner tabIndex={-1}
-    onKeyDown={event=>{if(event.key!=="Escape")return;event.preventDefault();event.stopPropagation();onClose();}}>
+    onKeyDown={event=>{if(event.key!=="Escape"||confirm)return;event.preventDefault();event.stopPropagation();onClose();}}>
     <header className="tsa-header">
       <div><span className="tsa-eyebrow">{alpha ? "ALPHA / PACK LEADER" : "SQUAD / CHARACTER DEVELOPMENT"}</span>
         <h2>SIGNAL ATLAS</h2></div>

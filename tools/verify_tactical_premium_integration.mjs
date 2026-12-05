@@ -11,7 +11,7 @@ const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
 /* tools/verify_first_session_closure_v1_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_first_session_closure_v1_provenance.mjs').trim()) {
- const expected='a4337b4f6a6cc7cec9acb5726ff4eba239eb29a1';
+ const expected='d072e7141b236ca841bc65373b91ffa600423c77';
  assert.equal(git('rev-parse','HEAD:tools/verify_first_session_closure_v1_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--path=tools/verify_first_session_closure_v1_provenance.mjs','tools/verify_first_session_closure_v1_provenance.mjs').trim(),expected);
  const {verifyCandidate}=await import('./verify_first_session_closure_v1_provenance.mjs');

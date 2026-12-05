@@ -9,6 +9,7 @@ const OWNER="tools/verify_tactical_premium_integration.mjs";
 const HELPER="tools/verify_first_session_closure_v1_provenance.mjs";
 const ANCHOR="/* tools/verify_tactical_premium_experience_v3_provenance.mjs */";
 const approved={
+  "tools/verify_tactical_signal_atlas_default_browser.mjs": ["M","899ab60da980cb7aba548c30156f14a500dde54c"],
   ".github/workflows/first-session-closure-v1.yml": [
     "A",
     "0db17faa4b3986f0e2fe7a941bc989a0e36bc737"
@@ -55,7 +56,7 @@ const approved={
   ],
   "js/tactical_ops.js": [
     "M",
-    "8d95aa5d3e609da28d8dd953c2e73a52660ef80c"
+    "29ffabad86e024c8d4d64e1718eee6841cc84208"
   ],
   "map.json": [
     "M",
@@ -95,11 +96,11 @@ const approved={
   ],
   "tactical-ops-src/ui/signalAtlas/SignalAtlas.tsx": [
     "M",
-    "1d8b4cce0d0c39027b445c1a81043a506cb3cfc4"
+    "869b8f7a272ab2b80f19187f2e87d06a5458ef66"
   ],
   "tactical-ops-src/ui/signalAtlas/SpecializationAtlas.tsx": [
     "M",
-    "b570978d5b2c929272fde27a5d15e8e2ddc70663"
+    "c2bf71db2cd20bc15767b799bbe1293673e5d876"
   ],
   "tactical-ops-src/version.ts": [
     "M",
@@ -107,7 +108,7 @@ const approved={
   ],
   "tools/final_rc_css_profile.mjs": [
     "M",
-    "e320f24bbb00d2f78cdf2cb81cf8fd9bbaaeaa9c"
+    "c502a3b5a0eef96d24bbeb0094e50ed5691555fd"
   ],
   "tools/verify_first_session_atlas_map_browser.mjs": [
     "A",
