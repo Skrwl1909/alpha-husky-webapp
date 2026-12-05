@@ -205,7 +205,8 @@ export function LegacySignalAtlas({ onClose, onOpenMastery, target }: { onClose:
     const wasInert=host?.inert ?? false;
     const previousAriaHidden=host?.getAttribute("aria-hidden") ?? null;
     document.body.style.overflow="hidden";
-    atlasRef.current?.querySelector<HTMLButtonElement>(".tsa-immersive-close")?.focus({preventScroll:true});
+    const atlas=atlasRef.current;
+    (atlas?.querySelector<HTMLButtonElement>(".tsa-immersive-close:not(:disabled)") ?? atlas)?.focus({preventScroll:true});
     if(host){
       host.inert=true;
       host.setAttribute("aria-hidden","true");
@@ -367,7 +368,8 @@ export function LegacySignalAtlas({ onClose, onOpenMastery, target }: { onClose:
     </div>
   </section>;
 
-  const content = <section ref={atlasRef} className={`tsa-root tsa-immersive tsa-v3 ${alpha ? "tsa-alpha" : ""}`} data-atlas-view={view} style={alpha ? alphaAtlasArt : atlasArt} inert={Boolean(confirm)} aria-busy={unavailable} aria-label="Signal Atlas character Skillbook">
+  const content = <section ref={atlasRef} className={`tsa-root tsa-immersive tsa-v3 ${alpha ? "tsa-alpha" : ""}`} data-atlas-view={view} style={alpha ? alphaAtlasArt : atlasArt} inert={Boolean(confirm)} aria-busy={unavailable} aria-label="Signal Atlas character Skillbook" data-tactical-escape-owner tabIndex={-1}
+    onKeyDown={event=>{if(event.key!=="Escape"||confirm)return;event.preventDefault();event.stopPropagation();onClose();}}>
     <header className="tsa-header">
       <div><span className="tsa-eyebrow">{alpha ? "ALPHA / PACK LEADER" : "SQUAD / CHARACTER DEVELOPMENT"}</span>
         <h2>SIGNAL ATLAS</h2></div>

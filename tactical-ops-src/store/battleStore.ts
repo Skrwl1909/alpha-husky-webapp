@@ -56,6 +56,8 @@ import { confirmedPathfinderMove, confirmedSkillMoment, type CombatMoment } from
 import { spriteEvents, pathfinderFx, fx, combatFxContactMs, type CombatFx } from "../ui/combatFxAtlas";
 import {confirmedHitConsequence,confirmedCounterConsequence,type CombatConsequence} from "../ui/combatConsequences";
 import {enemyScene, type EnemyScene} from "../ui/enemyAttackPresentation";
+import { confirmCombatPresentationContact, endCombatPresentation, observeConfirmedCombatFrame, observeConfirmedPresentation,
+  readCombatPresentation, type CombatFrameKey } from "../ui/combatPresentation/observer";
 import { newS3Proof, recordS3Skill, recordS3Hold, type S3CombatProof } from "../ui/s3CombatProof";
 import {
   DEFAULT_ONBOARDING_STAGE,
@@ -258,6 +260,7 @@ interface Store extends UiBattle {
   selectCell: (c: number, r: number) => void;
   selectSkill: (skillId: string) => void;
   selectTarget: (id: string) => void;
+  reportTargetingMiss: () => void;
   selectRecover: () => void;
   selectRecoverTeammate: (unitId: string) => void;
   toggleCommanderTeammate: (unitId: string) => void;
@@ -345,7 +348,7 @@ export const useBattleStore = create<Store>((set, get) => {
     if (alpha) pushFloat(alpha.id, event.text, "info");
   }
 
-  const playEvents = async (events: BattleEvent[], g: number) => {
+  const playEvents = async (events: BattleEvent[], g: number, experimentalContact?: CombatFrameKey) => {
     if (g !== runGen) return;
     set(s => ({ s3CombatProof: recordFieldcraft(s.s3CombatProof,events) }));
     const contactId = get().pendingContactFxId;
@@ -368,6 +371,7 @@ export const useBattleStore = create<Store>((set, get) => {
         set({ banner: null });
       }
       if (ev.type === "damage" && ev.unitId && ev.text) {
+        if (experimentalContact) confirmCombatPresentationContact(experimentalContact, ev.unitId);
         showConsequence(confirmedHitConsequence(ev,get().battle.units,get().displayHp),g);
         revealHp(ev);
         sfx("hit");
@@ -570,6 +574,7 @@ export const useBattleStore = create<Store>((set, get) => {
     set({ busy: true, ticker: "Confirming action…" });
     let accepted: RecoverView;
     let deadAir:{state:C11State;view:C11Combat}|null=null;
+    let acceptedCommandResponse=false;
     const replay=current.replayRun?.operationId==="op03"&&current.replayRun.runId===view.runId?current.replayRun:null;
     const isDead=isDeadAirRun(view.runId)||replay?.missionId===DEAD_AIR_ID;
     let replayObjective:C11Objective|undefined;
@@ -585,6 +590,7 @@ export const useBattleStore = create<Store>((set, get) => {
         deadAir=await commandC11(view as C11Combat,command);
         accepted=deadAir.view;
       }else accepted=await (isColdRun(view.runId) ? sendC1Command(view,command as RecoverCommand) : sendRecoverCommand(view,command as RecoverCommand));
+      acceptedCommandResponse=true;
     } catch {
       // A lost response can hide a committed action. Reload the confirmed snapshot.
       try {
@@ -621,21 +627,41 @@ export const useBattleStore = create<Store>((set, get) => {
     const receivedAt = combatStamp();
     recoverView = accepted;
     if(accepted.counterstrike)set({counterstrikeRadio:accepted.counterstrike.radio,counterstrikeResult:accepted.counterstrike.result});
-    for (const frame of accepted.frames ?? []) {
+    // A restored state or repeated response must not replay an experimental clip.
+    const experimentalRun = acceptedCommandResponse && readCombatPresentation().enabled && !replay &&
+      accepted.runId === view.runId && accepted.revision === view.revision + 1;
+    for (const [frameIndex, frame] of (accepted.frames ?? []).entries()) {
+      const experimentalKey = experimentalRun ? {runId:accepted.runId,revision:accepted.revision,frameIndex} : undefined;
       const before = get().battle;
       const actor = activeUnit(before);
       const battle = recoverDisplay(frame.battle, current.identity);
       const skill = frame.skillId;
-      const scene = skill && actor?.team === "enemy" ? enemyScene(actor, skill, frame.events, before.units, impactSeq++) : null;
+      const traversals=experimentalKey && globalThis.CSS?.supports("translate","0px 0px") && typeof Element!=="undefined" && typeof Element.prototype.animate==="function" ?observeConfirmedPresentation({...experimentalKey,
+        missionId:current.selectedMissionId,before,after:battle,events:frame.events,
+        skillId:skill??null,interrupted:Boolean(frame.interrupted),contactMs:0}):[];
+      const attackPath=skill&&actor?traversals.find(move=>move.unitId===actor.id):undefined;
+      const attackActor=attackPath&&actor?{...actor,...attackPath.to}:actor;
+      const scene = skill && attackActor?.team === "enemy" ? enemyScene(attackActor, skill, frame.events, before.units, impactSeq++) : null;
       stageHp(before, frame.events);
       set({ battle, queue: refreshQueue(battle), threats: frame.threats,
-        attackingId: skill ? actor?.id ?? null : null, ...(skill ? {lastActionSkillId: skill} : {}) });
-      if (skill && actor?.team === "ally") {
-        const effects = spriteEvents(actor, skill, frame.events, impactSeq++, Boolean(frame.interrupted));
+        attackingId: skill && !attackPath ? actor?.id ?? null : null, ...(skill ? {lastActionSkillId: skill} : {}) });
+      // Hybrid move+strike frame: finish the short presentation prelude before
+      // starting the existing contact clock. Nonattacking moves add no delay.
+      if(attackPath){
+        await wait(attackPath.durationMs);
+        if(g!==runGen)return;
+        set({attackingId:attackActor?.id??null});
+      }
+      if (skill && attackActor?.team === "ally") {
+        const effects = spriteEvents(attackActor, skill, frame.events, impactSeq++, Boolean(frame.interrupted));
         publishFx(effects, g);
+        if (experimentalKey) observeConfirmedCombatFrame({...experimentalKey,missionId:current.selectedMissionId,
+          before,after:battle,events:frame.events,skillId:skill,interrupted:Boolean(frame.interrupted),
+          contactMs:combatFxContactMs(effects),allowDefaultAlpha:!current.identity.skinKey?.trim()&&
+            !current.identity.skinUrl?.trim()&&current.identity.source!=="skin"&&current.identity.source!=="character-image"});
         if (!(await waitForContact(effects, g))) return;
-        publishMoment(confirmedSkillMoment(actor, skill, frame.events, impactSeq++, Boolean(frame.interrupted)), g);
-        if(!isDead)set({ s3CombatProof: recordS3Skill(get().s3CombatProof, actor, skill,
+        publishMoment(confirmedSkillMoment(attackActor, skill, frame.events, impactSeq++, Boolean(frame.interrupted)), g);
+        if(!isDead)set({ s3CombatProof: recordS3Skill(get().s3CombatProof, attackActor, skill,
           command.type === "skill" ? command.targetId : undefined, frame.events, Boolean(frame.interrupted), before) });
         if (frame.interrupted && command.type === "skill" && command.targetId) {
           showConsequence(confirmedCounterConsequence(true, command.targetId, frame.events), g);
@@ -653,8 +679,9 @@ export const useBattleStore = create<Store>((set, get) => {
         publishFx([fx("objective_recover", impactSeq++, undefined, battle.objective.terminal)], g);
       }
       if (!(await showEnemyScene(scene, g))) return;
-      await playEvents(frame.events, g);
+      await playEvents(frame.events, g, experimentalKey);
       if (g !== runGen) return;
+      if (experimentalKey) endCombatPresentation(experimentalKey.runId);
       set({ enemyScene: null, attackingId: null });
     }
     const battle = recoverDisplay(accepted.battle, current.identity);
@@ -1564,7 +1591,8 @@ export const useBattleStore = create<Store>((set, get) => {
       if (masteryChallenge && (missionId !== "field-relay-hold" || current.progression?.fieldOps?.masteryPath?.unlockedChallenge !== masteryChallenge)) return;
       if (carrierJam && (missionId !== "field-relay-recovery" || !current.progression?.fieldOps?.carrierJamAvailable ||
           current.progression.fieldOps.activeMissionRun || !current.progression.vnextStartAvailable)) return;
-      const firstUpgradeSupply = current.progression?.fieldOps?.firstUpgradeSupplyMissionId === missionId;
+      const firstUpgradeSupply = current.progression?.fieldOps?.firstUpgradeSupplyMissionId === missionId ||
+        current.progression?.fieldOps?.firstRecoverySupplyMissionId === missionId;
       if (mission?.activity === "FIELD_OP" && !masteryChallenge && !carrierJam && !firstUpgradeSupply && !current.progression?.fieldOps?.board?.activeMissionIds.includes(missionId) && !(current.selectedVeteranChallenge && missionId==="field-relay-recovery" && (current.progression?.fieldOps?.commander?.rank||0)>=4) && current.progression?.fieldOps?.activeMissionRun?.missionId !== missionId) {
         set({ screen: "war-table", progressionError: "That Field Op is no longer active. Choose one of the current three missions.", selectedMissionId: null });
         return;
@@ -1859,7 +1887,7 @@ export const useBattleStore = create<Store>((set, get) => {
         return;
       }
       if (battle.mode === "targeting") {
-        set({ battle: { ...battle, mode: "selected", actionSkillId: null }, ticker: "Targeting cancelled." });
+        get().reportTargetingMiss();
         return;
       }
       const actor = activeUnit(battle);
@@ -1884,7 +1912,7 @@ export const useBattleStore = create<Store>((set, get) => {
       const skill = resolveGrowthSkill(getSkill(skillId), actor.growth);
       if ((actor.cooldowns[skillId] ?? 0) > 0) return;
       if (battle.mode === "targeting" && battle.actionSkillId === skillId) {
-        set({ battle: { ...battle, mode: "selected", actionSkillId: null } });
+        get().cancel();
         return;
       }
       sfx("select");
@@ -1919,6 +1947,13 @@ export const useBattleStore = create<Store>((set, get) => {
             ? "No legal target for this skill. Reposition or cancel aiming."
             : skill.desc,
       });
+    },
+    reportTargetingMiss: () => {
+      const { battle, busy, screen } = get();
+      if (busy || screen !== "battle" || battle.mode !== "targeting" || !battle.actionSkillId) return;
+      // Field edges are not targets. Keep the armed skill, and do not submit
+      // a move, nearest-target guess, or any other command on this input.
+      set({ ticker: skillFailureGuidance("need-target") });
     },
     selectTarget: (id: string) => {
       const { battle, busy } = get();
@@ -2044,7 +2079,7 @@ export const useBattleStore = create<Store>((set, get) => {
       const { battle, busy } = get();
       if (busy) return;
       if (battle.mode === "targeting") {
-        set({ battle: { ...battle, mode: "selected", actionSkillId: null } });
+        set({ battle: { ...battle, mode: "selected", actionSkillId: null }, ticker: "Targeting cancelled." });
         return;
       }
       set({ battle: { ...battle, inspectId: null } });

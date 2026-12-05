@@ -34,7 +34,8 @@ check("Stats location matches real Character → Stats → Build", () => {
   assert.ok(code.includes("unspent points"));
 });
 check("Pets and Forge guidance do not promise unavailable purchases", () => {
-  assert.ok(code.includes("No companion yet?"));
+  assert.ok(code.includes("Choose your active companion here."));
+  assert.ok(!code.includes("No companion yet?"), "Do not suggest the roster is empty before it loads");
   assert.ok(code.includes("material cost"));
   assert.ok(code.includes("no need to upgrade right now"));
 });

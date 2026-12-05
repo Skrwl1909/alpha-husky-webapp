@@ -116,8 +116,12 @@
       nextMoveState.foundation = null;
       var cta = await global.CTA.refresh({ strict: true });
       if (!cta) return false;
-      await refreshNextMoveState();
-      await global.FtueGrowthP3?.refreshOnReturn?.();
+      // Optional discovery reads are independent; neither can invalidate an
+      // already confirmed campaign/tutorial/CTA refresh.
+      await Promise.allSettled([
+        Promise.resolve().then(refreshNextMoveState),
+        Promise.resolve().then(async () => await global.FtueGrowthP3?.refreshOnReturn?.())
+      ]);
       returnReady = true;
       return true;
     }).catch(function () { return false; }).finally(function () {

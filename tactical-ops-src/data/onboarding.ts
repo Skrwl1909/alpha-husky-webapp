@@ -59,7 +59,7 @@ export const ENCOUNTER_ALLY_KODA: EncounterDef = {
   steps: ["Move Alpha close enough to strike.", "Use CNC to attack enemies farther away."],
   next: "full-broken-signal",
   resultsTitle: "SQUAD LINK ESTABLISHED",
-  resultsNote: "Full operation ready.",
+  resultsNote: "Full-squad training drill ready.",
   spawns: [
     { defId: "alpha", id: "alpha", c: 2, r: 2 },
     { defId: "ally-02", id: "ally-02", c: 1, r: 0 },
@@ -70,12 +70,12 @@ export const ENCOUNTER_ALLY_KODA: EncounterDef = {
 
 export const ENCOUNTER_FULL: EncounterDef = {
   id: "full-broken-signal",
-  operationName: "BROKEN SIGNAL",
-  objective: "Defeat the hostile squad to complete Broken Signal.",
+  operationName: "BROKEN SIGNAL — FULL-SQUAD DRILL",
+  objective: "Defeat the hostile squad to finish Tactical Foundation.",
   teaching: "Alpha fights up close, CNC attacks from range, and Shadow supports the pack.",
   steps: ["Use Alpha and CNC to pressure hostiles.", "Keep the squad standing with Shadow\u0027s support."],
   next: null,
-  resultsTitle: "OPERATION COMPLETE",
+  resultsTitle: "FULL-SQUAD DRILL COMPLETE",
   resultsNote: "Hostile force eliminated.",
   spawns: BROKEN_SIGNAL_SPAWNS,
 };

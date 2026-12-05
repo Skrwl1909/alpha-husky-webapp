@@ -13,10 +13,10 @@ import { relayPressureMission } from "../data/relayPressure";
 import { signalTrialRevision } from "../data/signalTrials";
 import { resolveCurrentEncounter } from "../data/onboarding";
 import { foundationBattleGuidance } from "./playerGuidance";
-import { Profiler, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Profiler, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { Axe, ChevronDown, ChevronsRight, Crosshair, HeartPulse, LogOut, PawPrint, Shield, Slash, Swords, Target, Volume2, VolumeX } from "lucide-react";
-import { useBattleStore, moveCellsNow } from "../store/battleStore";
-import { fieldPercent, cellKey, chebyshev } from "../combat/movement";
+import { useBattleStore, moveCellsNow, skillFailureGuidance } from "../store/battleStore";
+import { fieldPercent, fieldPercentForGrid, cellKey, chebyshev } from "../combat/movement";
 import { availableSkills } from "../combat/skills";
 import { getSkill } from "../data/skills";
 import { getActionPresentation, RECOVER_PRESENTATION, type ActionArchetype } from "./actionPresentation";
@@ -30,6 +30,10 @@ import { FALLBACK_SPRITE, OPERATION } from "../data/units";
 import { houndAttackPose, houndView } from "./houndDirectional";
 import { unitVisualStyle, meleeContactPosition, UNIT_VISUAL } from "./unitVisual";
 import { MotionActor, preloadAttackSheets } from "./MotionActor";
+import { RC4Atlas, useRC4CombatPresentation } from "./combatPresentation/RC4Atlas";
+import { resetCombatPresentation,readCombatPresentation,subscribeCombatPresentation,preloadCombatPresentationAssets } from "./combatPresentation/observer";
+import { traversalFacing, type ConfirmedTraversal } from "./combatPresentation/motion";
+import { rc4GroundOrigin, rc4GroundTransform } from "./combatPresentation/atlas";
 import type { PlayerIdentity } from "../host/identity";
 import { isMuted, setMuted as persistMute, unlockAudio, sfx } from "../audio";
 import type { CombatUnit, StatusType } from "../combat/types";
@@ -184,6 +188,8 @@ function Token({
   hitFrom,
   attackPose,
   attackPoseMirrored = false,
+  rc4Reaction,
+  traversal,
 }: {
   unit: CombatUnit;
   selected: boolean;
@@ -203,7 +209,10 @@ function Token({
   hitFrom?: FacingCell;
   attackPose?: string | null;
   attackPoseMirrored?: boolean;
+  rc4Reaction?: NonNullable<ReturnType<typeof useRC4CombatPresentation>> | null;
+  traversal?: ConfirmedTraversal;
 }) {
+  const tokenRef=useRef<HTMLDivElement>(null);
   const pos = fieldPercent(unit.c, unit.r);
   const hp = shownHp ?? unit.hp;
   const inspectUnit = useBattleStore((s) => s.inspectUnit);
@@ -264,8 +273,51 @@ function Token({
     }, 280);
     return () => window.clearTimeout(timer);
   }, [directional, unit.c, unit.r]);
+  const [pathFacing,setPathFacing]=useState<Facing>();
+  const playedTraversal=useRef<ConfirmedTraversal | undefined>(undefined);
+  useLayoutEffect(() => {
+    setPathFacing(undefined);
+    const token=tokenRef.current;
+    if(!traversal||playedTraversal.current===traversal||!token||traversal.to.c!==unit.c||traversal.to.r!==unit.r||unit.defeated||attacking)return;
+    const media=window.matchMedia("(prefers-reduced-motion: reduce)");
+    if(media.matches)return;
+    const field=token.offsetParent;
+    if(!(field instanceof HTMLElement)||!field.clientWidth||!field.clientHeight)return;
+    const origin=fieldPercentForGrid(unit.c,unit.r,traversal.columns,traversal.rows);
+    const frames=traversal.path.map((cell,i)=>{
+      const step=fieldPercentForGrid(cell.c,cell.r,traversal.columns,traversal.rows);
+      const x=(step.x-origin.x)*field.clientWidth/100, y=(step.y-origin.y)*field.clientHeight/100;
+      return {translate:x+"px "+y+"px",offset:i/(traversal.path.length-1)};
+    });
+    const transition=token.style.transition;
+    token.style.transition="opacity .28s, filter .2s";
+    let animation:Animation;
+    try{animation=token.animate(frames,{duration:traversal.durationMs,easing:"linear",fill:"none"});}
+    catch{token.style.transition=transition;return;}
+    playedTraversal.current=traversal;
+    token.dataset.motionPath=traversal.path.map(p=>p.c+","+p.r).join(";");
+    const facing=traversal.path.slice(1).map((step,i)=>traversalFacing(traversal.path[i],step));
+    setPathFacing(facing[0]);
+    const timers=facing.slice(1).map((dir,i)=>window.setTimeout(()=>setPathFacing(dir),traversal.durationMs*(i+1)/facing.length));
+    const restore=()=>{
+      delete token.dataset.motionPath;
+      token.style.transition=transition;
+      timers.forEach(window.clearTimeout);
+    };
+    const snap=()=>{animation.cancel();restore();setPathFacing(undefined);};
+    animation.onfinish=()=>{restore();setPathFacing(undefined);};
+    media.addEventListener?.("change",snap);
+    window.addEventListener("resize",snap);
+    window.addEventListener("pagehide",snap);
+    return ()=>{
+      restore();animation.cancel();
+      media.removeEventListener?.("change",snap);
+      window.removeEventListener("resize",snap);
+      window.removeEventListener("pagehide",snap);
+    };
+  }, [traversal,unit.c,unit.r,unit.defeated,attacking]);
   const lookAt = facingTarget ?? idleTarget;
-  const facing = moveFacing ?? (lookAt ? facingToward(unit, lookAt, lastFacing) : lastFacing);
+  const facing = pathFacing ?? moveFacing ?? (lookAt ? facingToward(unit, lookAt, lastFacing) : lastFacing);
   useLayoutEffect(() => {
     if (directional) setLastFacing(facing);
   }, [directional, facing]);
@@ -278,6 +330,7 @@ function Token({
   return (
     <>
     <div
+      ref={tokenRef}
       className={className}
       style={{ left: `${pos.x}%`, top: `${pos.y}%`, ...unitVisualStyle(unit), zIndex: 4 + unit.r * 4 + (selected ? 2 : 0),
         "--motion-recoil-x": `${recoilX}px`, "--motion-recoil-y": `${recoilY}px` } as CSSProperties}
@@ -292,13 +345,15 @@ function Token({
       ) : null}
       {fieldLabel && !unit.defeated ? <span className={`t-enemy-archetype t-archetype-${fieldLabel.toLowerCase().replaceAll(" ", "-")}`}>{fieldLabel}</span> : null}
       {directionalAlpha && !artFailed ? <span className="t-alpha-ground-shadow" aria-hidden="true" /> : null}
-      <img className={`body${attackPose ? " t-enemy-ranged-pose" : ""}${attackPoseMirrored ? " is-mirrored" : ""}`} src={src} alt="" draggable={false} onError={e => {
+      <img className={`body${attackPose ? " t-enemy-ranged-pose" : ""}${attackPoseMirrored ? " is-mirrored" : ""}`} src={src} alt="" draggable={false} style={rc4Reaction?.target ? {visibility:"hidden"} : undefined} onError={e => {
         if (attackPose) {
           e.currentTarget.onerror = null;
           e.currentTarget.classList.remove("t-enemy-ranged-pose", "is-mirrored");
           e.currentTarget.src = baseSrc;
         } else if (!artFailed && (directionalAlpha || directionalHound)) setArtFailed(true);
       }} />
+      {rc4Reaction?.target ? <RC4Atlas active={rc4Reaction} clip={rc4Reaction.target} direction={rc4Reaction.targetFacing}
+        style={{position:"absolute",left:"50%",top:"100%",transform:rc4GroundTransform,width:"165%"}} /> : null}
       {hp<=0 ? null : (
         <div className="t-plate">
           <div className="t-plate-name">
@@ -705,6 +760,13 @@ export function BattleScreen() {
   const deadMarker=deadAir?.phase==="inspect"?deadAir.terminal:deadAir?.phase==="pickup"?deadAir.key:deadAir?.phase==="extract"?deadAir.extraction:null;
 
   const selectedMission = useBattleStore((s) => s.selectedMissionId);
+  const presentationRun = useBattleStore(s=>s.currentRunKey);
+  const rc4 = useRC4CombatPresentation(selectedMission===DEAD_AIR_ID?presentationRun:null);
+  const presentationMotion=useSyncExternalStore(subscribeCombatPresentation,readCombatPresentation,readCombatPresentation);
+  useEffect(() => {
+    if(presentationMotion.enabled && selectedMission===DEAD_AIR_ID && presentationRun)void preloadCombatPresentationAssets();
+    return () => {if(presentationRun)resetCombatPresentation(presentationRun);};
+  },[selectedMission,presentationRun,presentationMotion.enabled]);
   const mission = selectedMission===DEAD_AIR_ID?DEAD_AIR_DISPLAY:selectedMission===COLD_ID?COLD_APPROACH_DISPLAY:getMissionDef(selectedMission);
   const onboardingEnabled = useBattleStore((s) => s.onboardingEnabled);
   const onboardingStageId = useBattleStore((s) => s.onboardingStageId);
@@ -733,6 +795,12 @@ export function BattleScreen() {
   const moveTo = trace && fieldPercent(trace.to.c, trace.to.r);
   const activeSkill = actionSkillId ? getSkill(actionSkillId) : null;
   const aimedSkill = actor && actionSkillId ? availableSkills(battle, actor).find(skill => skill.id === actionSkillId) : null;
+  const targetingFeedback = !presentation.targeting ? null
+    : ticker === skillFailureGuidance("need-target") || ticker === skillFailureGuidance("invalid-target")
+      ? presentation.targetIds.length
+        ? ticker === skillFailureGuidance("need-target") ? "Missed. Choose a highlighted target." : "Not legal. Choose a highlighted target."
+        : "No legal target here. Cancel aiming to reposition."
+      : null;
   const aimedEffect = actor && aimedSkill ? skillEffectView(aimedSkill, actor.growth,
     aimedSkill.cooldownMax + supportCooldownExtra(battle.directive, actor, aimedSkill)) : null;
   const focusPresentation = activeSkill ? getActionPresentation(activeSkill) : null;
@@ -772,10 +840,10 @@ export function BattleScreen() {
       <div className="t-field-wrap">
         <div
           className="t-field"
-          onPointerDown={(e) => {
-            if (busy) return;
-            if (e.target !== e.currentTarget) return;
-            cancel();
+          onClick={(e) => {
+            if (busy || e.target !== e.currentTarget) return;
+            if (presentation.targeting) useBattleStore.getState().reportTargetingMiss();
+            else cancel();
           }}
         >
           {lastHowl
@@ -784,7 +852,8 @@ export function BattleScreen() {
           <div className="t-field-grade" />
           <div className="t-vignette" />
           <div className={`t-command-cue${combatMoment ? " t-master-moment-cue" : ""}`} role="status" aria-live="polite" aria-atomic="true">
-            <p><strong><span className="t-hud-v3-state" aria-hidden="true" />{presentation.title}</strong><span>{presentation.detail}</span></p>
+            <p><strong><span className="t-hud-v3-state" aria-hidden="true" />{presentation.title}</strong><span>{presentation.mode === "REACT" ? presentation.detail : targetingFeedback ?? presentation.detail}</span></p>
+            {presentation.mode === "REACT" && targetingFeedback ? <small>{targetingFeedback}</small> : null}
             {presentation.mode === "REACT" && presentation.threatenedAllyNames.length
               ? <small className="t-p2-threat-readout">AT RISK · {presentation.threatenedAllyNames.join(" / ")}</small> : null}
             {presentation.targeting && aimedEffect ? <small>{[aimedEffect.geometry, ...aimedEffect.effects].join(" · ")}</small> : null}
@@ -916,6 +985,8 @@ export function BattleScreen() {
                   hitFrom={hitFrom}
                   attackPose={rangedPose}
                   attackPoseMirrored={!!rangedPose && enemyFacing === "left"}
+                  traversal={presentationMotion.traversals[u.id]?.runId===presentationRun?presentationMotion.traversals[u.id]:undefined}
+                  rc4Reaction={rc4?.phase === "contact" && rc4.targetId === u.id && impactId === u.id ? rc4 : null}
                   inspecting={u.id === inspectId}
                   signalCarrier={u.id === signalCarrierId}
                   interceptTarget={objective?.type === "INTERCEPT" && u.id === objective.targetId}
@@ -965,7 +1036,11 @@ export function BattleScreen() {
             return <div key={"travel-"+effect.id} className={`t-choreo-travel ${ranged?"ranged":"melee"}`}
               style={{"--from-x":from.x+"%","--from-y":from.y+"%","--to-x":contact.x,"--to-y":contact.y, "--travel-ms":effect.durationMs+"ms"} as CSSProperties} aria-hidden="true">
               {ranged?<svg className="t-choreo-line" viewBox="0 0 100 100" preserveAspectRatio="none"><line x1={from.x} y1={from.y} x2={to.x} y2={to.y}/></svg>:
-                <MotionActor unit={performer} className={`t-choreo-actor t-motion-actor t-motion-${roleClass(performer) || "ally"}`}
+                rc4 && rc4.actorId === performer.id && rc4.targetId === effect.targetId &&
+                  effect.name === rc4.attacker.replace("-", "_") && allowDirectional(performer,identity)
+                ? <RC4Atlas active={rc4} clip={rc4.attacker} direction={rc4.attackerFacing} className="t-choreo-actor"
+                    style={{...unitVisualStyle(performer,1.65),transform:rc4GroundTransform,transformOrigin:rc4GroundOrigin}} />
+                : <MotionActor unit={performer} className={`t-choreo-actor t-motion-actor t-motion-${roleClass(performer) || "ally"}`}
                   sheet={effect.name === "alpha_strike" && allowDirectional(performer,identity) && ["left","right"].includes(facingToward(effect.from,receiver,"front")) ? "alpha" : undefined}
                   mirrored={effect.name === "alpha_strike" && allowDirectional(performer,identity) && facingToward(effect.from,receiver,"front") === "left"}
                   src={allowDirectional(performer,identity) ? alphaView(facingToward(effect.from,receiver,"front")) : houndView(performer,facingToward(effect.from,receiver,"front")) || performer.attackSprite || performer.sprite}
