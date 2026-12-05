@@ -74,7 +74,7 @@
     },
     "testnet_wastes": {
       "id": "testnet_wastes",
-      "name": "Testnet Wastes",
+      "name": "The Wastes",
       "desc": "Unstable, experimental lands of high risk and higher reward.",
       "unlock": { "type": "free" },
       "lockedReason": null
@@ -507,7 +507,7 @@
     },
     {
       "id": "testnet_wastes_dojo",
-      "name": "Testnet Wastes — Dojo",
+      "name": "Training Dojo",
       "region": "testnet_wastes",
       "x": 90,
       "y": 72,

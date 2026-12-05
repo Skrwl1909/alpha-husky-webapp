@@ -4,7 +4,7 @@
   const KEY = "ah.ftue.scoutGuidanceP2.v1";
   const STEPS = [
     { id: "stats", hub: "Your build is growing. Good. The Pack needs strong members. Find your attributes under Character → Stats → Build.", inside: "These are your attributes. If you have unspent points, + lets you choose where to grow." },
-    { id: "pets", hub: "You don't have to face everything alone. Character → Pets shows the companions you have.", inside: "An active companion fights alongside you and strengthens your build. No companion yet? You can come back later." },
+    { id: "pets", hub: "You don't have to face everything alone. Character → Pets shows the companions you have.", inside: "An active companion fights alongside you and strengthens your build. Choose your active companion here." },
     { id: "forge", hub: "Gear can grow with you. The Worksmith Forge lets you inspect upgrades when you have the materials.", inside: "Check the upgrade preview and material cost before deciding. There's no need to upgrade right now." }
   ];
   let saved = { seenHub: [], seenInside: [], dismissed: [] }, lastRoot = null;

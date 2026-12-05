@@ -9,6 +9,14 @@ const heads=['02908d0c2e9d65c16efc406cff3fae3f6316cade','de5a506d1142b2c61eb8fd8
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1024});
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
+/* tools/verify_first_session_closure_v1_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_first_session_closure_v1_provenance.mjs').trim()) {
+ const expected='d072e7141b236ca841bc65373b91ffa600423c77';
+ assert.equal(git('rev-parse','HEAD:tools/verify_first_session_closure_v1_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_first_session_closure_v1_provenance.mjs','tools/verify_first_session_closure_v1_provenance.mjs').trim(),expected);
+ const {verifyCandidate}=await import('./verify_first_session_closure_v1_provenance.mjs');
+ verifyCandidate(expected);process.exit(0);
+}
 /* tools/verify_tactical_premium_experience_v3_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_tactical_premium_experience_v3_provenance.mjs').trim()) {
  const expected='ea141fff18a95a114c359376926619b3f229100b';

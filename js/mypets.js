@@ -5,6 +5,17 @@
   let _dbg = false;
   let _inited = false;
   let _backHandler = null;
+  let _view = 0;
+  let _renderVersion = 0;
+  let _opening = null;
+  const _boundButtons = new WeakSet();
+
+  function getApiPost() {
+    // Character → Pets and Equipped → Manage pet can open the eagerly loaded
+    // module before its launcher has initialized it. Use the same canonical
+    // client, which already selects the correct guest/Telegram session.
+    return _apiPost || window.apiPost || window.S?.apiPost || null;
+  }
 
   const PET_STAT_ORDER = [
     ["str", "STR"],
@@ -192,6 +203,7 @@
     el.addEventListener("click", (e) => {
       if (e.target === el) close();
       if (e.target?.closest?.("[data-close]")) close();
+      if (e.target?.closest?.("[data-pets-retry]")) void open();
     });
 
     document.body.appendChild(el);
@@ -233,16 +245,23 @@
   async function loadState() {
     const list = document.getElementById("mypetsList");
     if (!list) return null;
-    list.innerHTML = "Loading...";
-
-    const res = await _apiPost("/webapp/pets/state", { run_id: runId("mypets_state") });
-    log("raw res", res);
-
-    if (!res || !res.ok) {
-      list.innerHTML = `<div class="petErr">Failed to load pets.</div>`;
+    const view = _view;
+    list.innerHTML = '<div role="status">Loading pets…</div>';
+    try {
+      const post = getApiPost();
+      if (typeof post !== "function") throw new Error("Pet connection unavailable");
+      const res = await post("/webapp/pets/state", { run_id: runId("mypets_state") });
+      log("raw res", res);
+      const state = res?.pets;
+      if (res?.ok !== true || !state || typeof state.pets !== "object" || state.pets === null
+          || Array.isArray(state.pets)) throw new Error("Pet state unavailable");
+      return view === _view ? state : null;
+    } catch (error) {
+      log("pets state unavailable", error);
+      if (view === _view) list.innerHTML = '<div class="petErr" role="status">Could not load your pets.</div>' +
+        '<button type="button" class="petBtn" data-pets-retry>Retry</button>';
       return null;
     }
-    return res.pets || null;
   }
 
   function toArray(state) {
@@ -275,7 +294,7 @@
   function disableListButtons(list, disabled) {
     if (!list) return;
     qa("[data-set], [data-stat-add], [data-echo]", list).forEach((btn) => {
-      btn.disabled = !!disabled;
+      btn.disabled = !!disabled || (btn.hasAttribute("data-set") && btn.closest(".petRow")?.classList.contains("active"));
     });
   }
 
@@ -289,6 +308,7 @@
   function render(state) {
     const list = document.getElementById("mypetsList");
     if (!list) return;
+    ++_renderVersion;
 
     const activeId = state?.activePetId || null;
     const items = toArray(state);
@@ -331,7 +351,7 @@
         ? `<div class="petDebug">${escapeHtml(`petKey=${pet.pet_key || pet.type || ""} | petName=${pet.name || ""} | resolvedPetKey=${pet.resolvedPetKey || pet.pet_key || pet.type || ""} | hasSpriteMeta=${hasSpriteMeta} | spriteUrl=${pet.spriteSheetUrl ? "yes" : "no"} | PetSprite=${window.PetSprite ? "yes" : "no"}`)}</div>`
         : "";
 
-      const artwork = img ? `<img class="petImg" src="${img}" alt="${escapeHtml(pet.name || "Pet")}" />` : `<div class="petImg"></div>`;
+      const artwork = img ? `<img class="petImg" src="${escapeHtml(img)}" alt="${escapeHtml(pet.name || "Pet")}" />` : `<div class="petImg"></div>`;
       return `
         <div class="petRow ${isActive ? "active" : ""}" data-row="${escapeHtml(pet.id)}">
           ${echoReady ? `<div class="petArt ${echoActive ? "pe-equipped" : ""}">${artwork}</div>` : artwork}
@@ -396,12 +416,17 @@
   }
 
   async function setActive(petId) {
-    if (!_apiPost) return;
+    const post = getApiPost();
+    if (typeof post !== "function") return;
 
     const list = document.getElementById("mypetsList");
+    const view = _view;
     disableListButtons(list, true);
 
-    const res = await _apiPost("/webapp/pets/set", { petId, run_id: runId("mypets_set") });
+    const res = await Promise.resolve().then(
+      () => post("/webapp/pets/set", { petId, run_id: runId("mypets_set") })
+    ).catch(() => null);
+    if (view !== _view) return;
     if (!res || !res.ok) {
       toast("Failed to set active pet.");
       disableListButtons(list, false);
@@ -416,16 +441,19 @@
   }
 
   async function spendStatPoint(petId, statKey) {
-    if (!_apiPost) return;
+    const post = getApiPost();
+    if (typeof post !== "function") return;
 
     const list = document.getElementById("mypetsList");
+    const view = _view;
     disableListButtons(list, true);
 
-    const res = await _apiPost("/webapp/pet/stat", {
+    const res = await Promise.resolve().then(() => post("/webapp/pet/stat", {
       petId,
       statKey,
       run_id: runId("mypets_stat")
-    });
+    })).catch(error => error?.data || null);
+    if (view !== _view) return;
 
     if (!res || !res.ok) {
       const reason = String(res?.reason || "").toUpperCase();
@@ -444,15 +472,36 @@
     if (state) { window.FtueGrowthP3?.observePets?.(state); render(state); }
   }
 
-  async function open() {
+  function open() {
     ensureStyles();
-    ensureModal().style.display = "block";
-    showBack();
-    const [state] = await Promise.all([loadState(), window.PhantomEcho?.load?.() || Promise.resolve(null)]);
-    if (state) { window.FtueGrowthP3?.observePets?.(state); render(state); }
+    const modal = ensureModal();
+    if (modal.style.display !== "block") {
+      modal.style.display = "block";
+      showBack();
+    }
+    if (_opening) return _opening;
+    const view = ++_view;
+    const post = getApiPost();
+    if (typeof post === "function") window.PhantomEcho?.init?.({ apiPost: post });
+    // Cosmetic Echo data must never hold the confirmed companion roster open.
+    const echo = Promise.resolve().then(() => window.PhantomEcho?.load?.()).catch(() => null);
+    const task = loadState().then(state => {
+      if (!state || view !== _view) return false;
+      window.FtueGrowthP3?.observePets?.(state);
+      render(state);
+      const version = _renderVersion;
+      void echo.then(data => {
+        if (data && view === _view && version === _renderVersion) render(state);
+      });
+      return true;
+    }).finally(() => { if (_opening === task) _opening = null; });
+    _opening = task;
+    return task;
   }
 
   function close() {
+    ++_view;
+    _opening = null;
     const el = document.getElementById("mypetsModal");
     if (el) el.style.display = "none";
     window.PhantomEcho?.close?.();
@@ -464,7 +513,8 @@
     if (!btn) {
       btn = qa("button.btn").find((b) => (b.textContent || "").trim().toLowerCase() === "mypets");
     }
-    if (!btn) return;
+    if (!btn || _boundButtons.has(btn)) return;
+    _boundButtons.add(btn);
 
     try {
       btn.disabled = false;
