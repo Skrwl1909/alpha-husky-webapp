@@ -47,6 +47,7 @@ import {
   type CampaignReport,
   type ChapterResult,
   chooseTacticalDoctrine,
+  abandonLegacyChapterRun,
   startSignalTrial,
   continueSignalTrial,
 } from "../host/foundationProgression";
@@ -247,6 +248,7 @@ interface Store extends UiBattle {
   saveChapterResult: () => Promise<void>;
   chooseDoctrine: () => Promise<void>;
   openChapterBrief: (entry?: "squad") => void;
+  abandonChapterRecovery: (runId: string) => Promise<boolean>;
   openOperationBrief: (missionId: string, masteryChallenge?: "relay-lockdown-v1", entry?: "alpha-a2" | "squad", carrierJam?: boolean, replayPick?: ReplayPick) => void;
   briefEntry: "alpha-a2" | "squad" | null;
   activeRulesetVersion: string | null;
@@ -497,7 +499,7 @@ export const useBattleStore = create<Store>((set, get) => {
       activeRulesetVersion: TACTICAL_VNEXT_RULESET, busy: false, progressionError: null,
       ticker: null, banner: null, attackingId: null, combatMoment: null, combatFx: [], enemyScene: null, pendingContactFxId: null, displayHp: {},
       ...(progression?.lastHowl ? { progression: { ...progression,
-        lastHowl: { runId: view.runId, status: view.status, best: view.best, ...(view.acceptedPower ? {acceptedPower: view.acceptedPower} : {}) } } } : {}),
+        lastHowl: { ...progression.lastHowl, runId: view.runId, status: view.status, best: view.best, acceptedPower: view.acceptedPower ?? null } } } : {}),
     });
   };
 
@@ -508,7 +510,8 @@ export const useBattleStore = create<Store>((set, get) => {
   };
   const submitLastHowl = async (command: RecoverCommand | { type: "abandon" }) => {
     const { lastHowl: view, busy, screen, identity } = get();
-    if (screen !== "battle" || busy || view?.status !== "ACTIVE") return;
+    if (screen !== "battle" || busy || view?.status !== "ACTIVE" ||
+        (command.type !== "abandon" && get().progression?.lastHowl?.newStartsEnabled === false)) return;
     const g = ++runGen;
     const startedAt = combatStamp();
     set({ busy: true, progressionError: null, ticker: "Confirming action…" });
@@ -805,6 +808,7 @@ export const useBattleStore = create<Store>((set, get) => {
     await continueLoop(g);
   };
 
+  let chapterRecoveryRequest: {runId:string;revision:number;requestId:string} | null=null;
   const applyCanonicalProgression = (progression: FoundationProgressionState) => {
     const stage = stageFromProgression(progression);
     set({
@@ -1050,7 +1054,8 @@ export const useBattleStore = create<Store>((set, get) => {
     screen: "hub",
     lastHowl: null,
     openLastHowl: async (action, runId) => {
-      if (get().busy || !get().progression?.lastHowl) return;
+      const summary = get().progression?.lastHowl;
+      if (get().busy || !summary || (action === "start" && summary.newStartsEnabled === false)) return;
       const g = ++runGen;
       set({ busy: true, progressionError: null });
       try {
@@ -1153,18 +1158,25 @@ export const useBattleStore = create<Store>((set, get) => {
       });
     },
     loadFoundationProgression: async () => {
-      set({ progressionStatus: "loading", progressionError: null });
+      const oldError = get().progressionError;
+      const staleRunHint = oldError === settlementGuidance("run_not_active") ? oldError : null;
+      // A failed refresh is not evidence that a stale-run warning has resolved.
+      set({ progressionStatus: "loading", progressionError: staleRunHint });
       try {
         const progression = await loadFoundationProgression();
+        if (staleRunHint && progression.revision < (get().progression?.revision ?? 0)) {
+          set({ progressionStatus: "error", progressionError: staleRunHint });
+          return;
+        }
         applyCanonicalProgression(progression);
         if (!get().lastHowl && !((isColdRun(get().currentRunKey)||isDeadAirRun(get().currentRunKey)) && ["battle","results"].includes(get().screen)) && progression.completed && progression.operations?.["broken-signal"]) set({ screen: "war-table" });
       } catch (error) {
         const reason = error instanceof FoundationProgressionError ? error.code : "progression_request_failed";
         const canonical = error instanceof FoundationProgressionError ? error.state : null;
-        if (canonical) applyCanonicalProgression(canonical);
+        if (canonical && !staleRunHint) applyCanonicalProgression(canonical);
         set({
-          progressionStatus: canonical ? "ready" : "error",
-          progressionError: reason,
+          progressionStatus: canonical && !staleRunHint ? "ready" : "error",
+          progressionError: staleRunHint ?? reason,
         });
       }
     },
@@ -1307,14 +1319,51 @@ export const useBattleStore = create<Store>((set, get) => {
       const missionId=["field-relay-recovery","field-relay-intercept","dead-relay-courier"][chapter.completedMissionIds.length];
       if(!missionId)return;
       const active=current.progression?.chapterActiveMission;
+      if (!chapter.activeRunId && missionId==="field-relay-recovery" && current.progression?.chapterRelayStartsDisabled) {
+        set({progressionError:"Ghost Signal Relay Recovery is not available. Field Ops Relay Recovery is a separate mission."});
+        return;
+      }
       if(chapter.activeRunId && (!active||active.runId!==chapter.activeRunId||active.missionId!==missionId)){
         set({progressionError:"Saved chapter run could not be restored. Refresh Tactical Ops."});return;
       }
       const currentSquad=active?.squadIds||["alpha","ally-02","ally-03"];
-      set({screen:"brief",briefEntry:entry ?? null,chapterMode:true,selectedCarrierJam:false,selectedMasteryChallenge:null,selectedMissionId:missionId,selectedSquadIds:currentSquad,
+      set({screen:"brief",briefEntry:entry ?? null,chapterMode:true,selectedCarrierJam:false,selectedMasteryChallenge:null,selectedVeteranChallenge:false,
+        selectedTrialLevel:null,trialResult:null,replayPick:null,replayRun:null,replayOutcome:null,replayReceipt:null,
+        selectedMissionId:missionId,selectedSquadIds:[...currentSquad],
         selectedApproach:active?.fieldContext?.approach||"standard",
         selectedDirectiveTier:active?.fieldContext?.directiveTier||"standard",
         currentCampaignContext:null,chapterResult:null,campaignResult:null,fieldResult:null,fieldMilestone:null,progressionError:null});
+    },
+    abandonChapterRecovery: async (runId) => {
+      const current=get(), progression=current.progression;
+      const active=progression?.chapterActiveMission;
+      if (current.busy || current.progressionCommitPending || current.progressionStatus!=="ready" ||
+          !progression || active?.runId!==runId || active.recovery!=="abandon_only" ||
+          progression.tacticalChapter?.activeRunId!==runId || !["brief","war-table"].includes(current.screen)) return false;
+      const revision=progression.revision;
+      const cached=chapterRecoveryRequest;
+      const requestId=cached?.runId===runId&&cached.revision===revision
+        ? cached.requestId : createFoundationRequestId("chapter-abandon");
+      chapterRecoveryRequest={runId,revision,requestId};
+      const generation=runGen;
+      set({progressionCommitPending:true,progressionError:null});
+      try {
+        const next=await abandonLegacyChapterRun(requestId,revision,runId);
+        if (runGen!==generation || get().progression?.chapterActiveMission?.runId!==runId ||
+            next.revision<(get().progression?.revision??0)) return false;
+        chapterRecoveryRequest=null;
+        const leaveBrief=get().screen==="brief";
+        applyCanonicalProgression(next);
+        if(leaveBrief)get().backToHub();
+        return true;
+      } catch {
+        if (runGen===generation && get().progression?.chapterActiveMission?.runId===runId)
+          set({progressionError:"Abandonment was not confirmed. Retry the same action or refresh the War Table."});
+        return false;
+      } finally {
+        if (runGen===generation && get().progressionCommitPending &&
+            get().progression?.chapterActiveMission?.runId===runId) set({progressionCommitPending:false});
+      }
     },
     saveChapterResult: async () => {
       const s=get(),mission=getMissionDef(s.selectedMissionId);
@@ -1581,6 +1630,7 @@ export const useBattleStore = create<Store>((set, get) => {
     },
     deploy: () => {
       if (get().busy || get().progressionCommitPending) return;
+      if(get().chapterMode && get().progression?.chapterActiveMission?.recovery==="abandon_only") return;
       if (get().kodaSavePending || get().shadowSavePending || get().fieldRendSavePending) return;
       const g = ++runGen;
       const persisted = get();

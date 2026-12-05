@@ -42,6 +42,8 @@ export type LastHowlView = Omit<RecoverView, "token"> & {
 };
 
 export type LastHowlSummary = {
+  newStartsEnabled?: boolean;
+  availabilityReason?: "feature_disabled" | null;
   status: LastHowlView["status"] | null;
   runId: string | null;
   best: LastHowlScore | null;

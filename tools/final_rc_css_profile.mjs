@@ -103,7 +103,7 @@ export function finalRcCssPlugin(root){
 }
 export function verifyFinalRcRuntime(root){
  for(const [path,hash] of Object.entries({
-  'js/tactical_ops.js':'3faff127b6f74451590d1270767b95c70b24797e8b39ee186ea076b54f6c7137',
-  'js/boot_loaders.js':'46e38a8bab6594f466f47260c0c9a448545b87492b9b09b09311ff128ebdfa26'
+  'js/tactical_ops.js':'759fd78dea33d6e496d81954a3a7b936c96f90ed65f2a2dec47f64575d8fae72',
+  'js/boot_loaders.js':'07cff93f55ced80bcbb87b1954768b1393185e0348bf2c84c0ba72b9ff6ab117'
  }))if(sha(readFileSync(resolve(root,path)))!==hash)throw Error('STOP: runtime differs from reviewed production acceptance '+path);
 }

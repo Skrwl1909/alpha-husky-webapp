@@ -1,3 +1,4 @@
+import { LegacyChapterRecovery } from "./LegacyChapterRecovery";
 import {CampaignReplay,ReplayResult,useReplay} from "./CampaignReplay";
 import type {ReplayBinding,ReplayOperation,ReplayPick} from "../host/campaignReplay";
 import {replayModeLabel,title as replaySlotLabel} from "../../js/campaign_replay_model.js";
@@ -70,7 +71,7 @@ import { applyIdentityToAlpha } from "../host/identity";
 import { CommanderPortrait, PlayerIdentityCard, portraitFallback } from "./PlayerIdentity";
 import { operationArtwork, type ArtMission } from "./operationArtwork";
 import { confirmedRunCombatPower } from "./runCombatPower";
-import { authoritySupported, campaignObjective } from "../host/operationAuthority";
+import { authoritySupported, campaignObjective, unresolvedOperation } from "../host/operationAuthority";
 import { WarTableArt, WarTableCategories, WarTableCategoryHeading, WarTablePlate, type WarTableCategory } from "./WarTableVisual";
 
 const PRESENTATION = {
@@ -339,7 +340,7 @@ function WarTable() {
   const contracts = field?.fieldContracts;
   const nextContract = nextFieldContract(field);
   const purposeRoute = commandPurpose(progression);
-  const chapterStartsPaused=(progression as (FoundationProgressionState&{chapterRelayStartsDisabled?:boolean})|null)?.chapterRelayStartsDisabled;
+  const chapterStartsPaused=progression?.chapterRelayStartsDisabled;
   const primaryPurpose = chapterStartsPaused && purposeRoute.primary?.chapter && !purposeRoute.primary.resume &&
     purposeRoute.primary.missionId==="field-relay-recovery" ? null : purposeRoute.primary;
   const nextUpgrade = primaryPurpose?.resume ? null : availableAtlasUpgrade(progression);
@@ -348,6 +349,10 @@ function WarTable() {
   const campaignCareer = tacticalCareerTruth(progression);
   const acceptedChapter = progression?.tacticalChapter;
   const chapterView = acceptedChapter ? chapterDisplay(acceptedChapter) : null;
+  const chapterRelayPaused = chapterStartsPaused && !acceptedChapter?.activeRunId && chapterView?.nextMissionId === "field-relay-recovery";
+  const alternateFieldRelay = chapterRelayPaused && !unresolvedOperation(progression) &&
+    field?.board?.activeMissionIds.includes("field-relay-recovery") && field.board.nextRotationAt * 1000 > Date.now() &&
+    authoritySupported(progression,"field-relay-recovery");
   const refresh = useBattleStore((s) => s.loadFoundationProgression);
   const loading = useBattleStore((s) => s.progressionStatus === "loading");
   const [op03, setOp03] = useState<{preview:C1Preview;deadAir:C11State|null;revision:number}|null>(null);
@@ -687,14 +692,21 @@ function WarTable() {
             <div key={id}><strong>{id} · {def.title}</strong><p>{def.copy}</p>{id==="RECON" ? <button type="button" className="t-btn t-btn-primary" disabled={loading||chapterSaving} onClick={()=>void chooseDoctrine()}>COMMIT TO GHOST SIGNAL</button> : <small>Future doctrine · not yet operational</small>}</div>)) :
             <><strong>{chapterView.stage} / {chapterView.total} MISSIONS COMPLETE</strong>
             <p>{chapterView.nextMissionName ? `NEXT · ${chapterView.nextMissionName}` : "CHAPTER COMPLETE"}</p></>}</div>
-          {acceptedChapter.status==="ACTIVE" && acceptedChapter.doctrine==="RECON" && (acceptedChapter.activeRunId || !chapterStartsPaused || chapterView.stage!==0) ? <button type="button" className="t-btn t-btn-primary" disabled={loading||chapterSaving} onClick={() => openChapterBrief()}>{acceptedChapter.activeRunId?"RESUME CHAPTER RUN":"DEPLOY NEXT CHAPTER OP"}</button>:null}
+          {acceptedChapter.status==="ACTIVE" && acceptedChapter.doctrine==="RECON" ?
+            progression?.chapterActiveMission?.recovery==="abandon_only" ? <LegacyChapterRecovery/> :
+            chapterRelayPaused ? <>
+              <p>Ghost Signal Relay Recovery is paused. The separate Field Op does not advance this chapter.</p>
+              {alternateFieldRelay ? <button type="button" className="t-btn" disabled={loading||chapterSaving}
+                onClick={()=>openOperationBrief("field-relay-recovery")}>View Relay Recovery Field Op</button> : null}
+            </> : <button type="button" className="t-btn t-btn-primary" disabled={loading||chapterSaving}
+              onClick={() => openChapterBrief()}>{acceptedChapter.activeRunId?"RESUME CHAPTER RUN":"NEXT CHAPTER MISSION"}</button>:null}
           {acceptedChapter.status==="COMPLETED"?<strong>{acceptedChapter.intelConsumedByRunId?"INTEL DEPLOYED IN AN ACCEPTED RUN":"RECON INTEL READY · DELAY NEXT ELIGIBLE REINFORCEMENT"}</strong>:null}
           <p>{chapterView.consequence}</p>
           <small>{acceptedChapter.status === "AVAILABLE" ? "Doctrine selection becomes playable only after the server exposes a verified choice action. No client-only selection." : "Mission progress advances only on the next accepted server receipt. Existing Field Ops can still be played normally."}</small>
         </section> : null}
 
         {deadRelay?.status !== "cleared" || operationCategory === "campaign" ? deadRelayCampaign : null}
-        <C1CampaignCard ladderEnabled={ladder.state?.enabled}/>
+        <C1CampaignCard ladderEnabled={ladder.state?.enabled} replayResumeAvailable={Boolean(replayModel.state?.activeRun)} refreshReplay={()=>void replayModel.reload()}/>
         <CampaignLadder model={ladder} onClaimed={syncLadderProgression}/>
         {replayPanel}
         </> : null}
@@ -1097,13 +1109,14 @@ function Brief() {
   const trainingSteps = !mission && onboardingEnabled ? encounter.steps : [];
   const rewardTruth = purpose?.rewardEligibility;
   const missionVisual = mission ? missionPresentation(mission) : { art: PRESENTATION.operationPlate, tone: "assault", label: "TACTICAL OPS" };
+  const chapterRecovery = chapterMode && chapterActive?.recovery === "abandon_only";
   const deployActions = (
     <div className="t-brief-actions t-deploy-actions t-deploy-actions-v29 t-command-action-dock">
       <button type="button" className="t-btn t-btn-ghost" onClick={backToHub}>BACK</button>
-      <button type="button" className="t-btn t-btn-primary" onClick={deploy} disabled={busy || fieldRendSavePending || kodaSavePending || shadowSavePending || (Boolean(mission) && !missionSpawnsForSquad(mission!, selectedSquadIds, rosterPet))}>
-        {selectedTrialLevel!==null ? (trialRun ? "RESUME TRIAL" : "DEPLOY TRIAL") : mission?.missionId==="field-relay-intercept" && !resuming ? "LOCK SQUAD · REVIEW FORMATION" : "DEPLOY SQUAD"}
+      {chapterRecovery ? <LegacyChapterRecovery /> : <button type="button" className="t-btn t-btn-primary" onClick={deploy} disabled={busy || fieldRendSavePending || kodaSavePending || shadowSavePending || (Boolean(mission) && !missionSpawnsForSquad(mission!, selectedSquadIds, rosterPet))}>
+        {selectedTrialLevel!==null ? (trialRun ? "RESUME TRIAL" : "DEPLOY TRIAL") : mission?.missionId==="field-relay-intercept" && !resuming ? "LOCK SQUAD · REVIEW FORMATION" : resuming && mission?.missionId==="field-squad-survival" ? "RESUME SQUAD SURVIVAL" : "DEPLOY SQUAD"}
         <ChevronRight className="t-ico" />
-      </button>
+      </button>}
     </div>
   );
   return (

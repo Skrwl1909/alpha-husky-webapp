@@ -16,7 +16,9 @@ type Cell={c:number;r:number};
 export type C11Objective={phase:"inspect"|"pickup"|"extract"|"extracted";carrierId:string|null;terminal:Cell;key:Cell|null;extraction:Cell|null};
 export type C11Attempt={runId:string;planId:Plan;mode:C11Mode};
 export type SignedReport={operationId:"silent-route";runId:string;planId:Plan;carrierId:string;receiptId:string;reportStatus:"SIGNED";routeStatus:"UNVERIFIED";recordStatus:"AUTHENTIC_OUTDATED";observation:"NO_BLACKGLASS_RELAY_SIGNAL";cause:"UNKNOWN"};
-export type C11State={version:2;availableToStart:boolean;simulationStartAvailable:boolean;simulationPlanId:Plan|null;activeAttempt:C11Attempt|null;canonicalReport:SignedReport|null;progressionRevision:number;campaignRevision:number;cleared:boolean;rewardPolicy:"NONE"};
+export type C11AvailabilityReason = "feature_disabled" | "mission_run_active" | "campaign_combat_unavailable" | "campaign_predecessor_missing" | "campaign_beat_locked";
+export type C11BlockingMode = "foundation" | "tactical_chapter" | "signal_trial" | "field_ops" | "counterstrike" | "campaign_operation" | "last_howl" | "campaign_c1" | "campaign_replay";
+export type C11State={version:2;newStartsEnabled?:boolean;workerAvailable?:boolean;availabilityReason?:C11AvailabilityReason|null;blockingMode?:C11BlockingMode|null;availableToStart:boolean;simulationStartAvailable:boolean;simulationPlanId:Plan|null;activeAttempt:C11Attempt|null;canonicalReport:SignedReport|null;progressionRevision:number;campaignRevision:number;cleared:boolean;rewardPolicy:"NONE"};
 type C11Action="DEAD_AIR_START"|"DEAD_AIR_CLEAR"|"DEAD_AIR_DEFEAT"|"DEAD_AIR_ABANDON"|"DEAD_AIR_SIMULATION_COMPLETE";
 export type C11Receipt=C11Attempt&{requestId:string;action:C11Action;outcome:"active"|"victory"|"defeat"|"abandoned";campaignRevision:number;progressionRevision:number;rewardPolicy:"NONE"};
 export type C11Combat=RecoverView&{objective:C11Objective};
@@ -31,8 +33,17 @@ const mode=(v:unknown):v is C11Mode=>v==="CANONICAL"||v==="SIMULATION";
 const cell=(v:unknown):v is Cell=>Boolean(v&&typeof v==="object"&&nat((v as Cell).c)&&nat((v as Cell).r)&&(v as Cell).c<16&&(v as Cell).r<16);
 const post=(action:string,body:Record<string,unknown>={})=>request("/webapp/tactical-foundation/campaign/dead-air/"+action,{campaignVersion:2,...body});
 
+const blockModes = ["foundation","tactical_chapter","signal_trial","field_ops","counterstrike","campaign_operation","last_howl","campaign_c1","campaign_replay"];
+const reasons = ["feature_disabled","mission_run_active","campaign_combat_unavailable","campaign_predecessor_missing","campaign_beat_locked"];
 function parseState(raw:Record<string,unknown>):C11State{
   const d=asRecord(raw.deadAir);
+  // Legacy v2 projections did not explain why a run cannot start. Do not
+  // interpret missing availability metadata as an OFF flag.
+  const hasAvailability = ["newStartsEnabled","workerAvailable","availabilityReason","blockingMode"].some(key=>key in d);
+  if(hasAvailability&&(typeof d.newStartsEnabled!=="boolean"||typeof d.workerAvailable!=="boolean"||
+      !(d.availabilityReason===null||reasons.includes(d.availabilityReason))||
+      !(d.blockingMode===null||blockModes.includes(d.blockingMode))||
+      ((d.availableToStart||d.simulationStartAvailable)&&(!d.newStartsEnabled||!d.workerAvailable||d.availabilityReason!==null||d.blockingMode!==null))))fail();
   if(d.version!==2||d.rewardPolicy!=="NONE"||!nat(d.progressionRevision)||!nat(d.campaignRevision)||
     typeof d.availableToStart!=="boolean"||typeof d.simulationStartAvailable!=="boolean"||typeof d.cleared!=="boolean"||
     !(d.simulationPlanId===null||plan(d.simulationPlanId)))fail();
