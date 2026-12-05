@@ -34,6 +34,7 @@ try{
  const cinematic=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,reducedMotion:"no-preference"});
  cinematic.on("pageerror",e=>errors.push(e.message));
  await cinematic.goto(api+"/counterstrike-fixture");
+ await cinematic.getByRole("button",{name:"Browse Challenges",exact:true}).click();
  await cinematic.getByRole("button",{name:"VIEW FALSE RELAY BRIEF",exact:true}).click();
  await cinematic.locator('[data-story-intro="playing"]').waitFor();
  assert(await cinematic.locator(".t-false-relay-art").evaluate(img=>img.complete&&img.naturalWidth>0),"story key art loaded");
@@ -50,6 +51,7 @@ try{
  await cinematic.locator('[data-story-intro="playing"]').waitFor();
  await cinematic.getByRole("button",{name:"Skip False Relay introduction"}).click();
  await cinematic.getByRole("button",{name:"BACK TO WAR TABLE"}).click();
+ await cinematic.getByRole("button",{name:"Browse Challenges",exact:true}).click();
  await cinematic.getByRole("button",{name:"VIEW FALSE RELAY BRIEF",exact:true}).click();
  assert.equal(await cinematic.locator('[data-story-intro="playing"]').count(),0,"repeat brief never forces intro");
  await cinematic.close();
@@ -59,6 +61,7 @@ try{
  const desktop=await browser.newPage({viewport:{width:294,height:450},reducedMotion:"reduce"});
  desktop.on("pageerror",e=>errors.push(e.message));
  await desktop.goto(api+"/counterstrike-fixture");
+ await desktop.getByRole("button",{name:"Browse Challenges",exact:true}).click();
  await desktop.getByRole("button",{name:"VIEW FALSE RELAY BRIEF",exact:true}).click();
  const desktopBrief=desktop.getByRole("region",{name:"False Relay mission brief"});
  const desktopDeploy=desktop.getByRole("button",{name:"DEPLOY FALSE RELAY",exact:true});
@@ -88,7 +91,8 @@ try{
   const page=await browser.newPage({viewport:{width,height:width===320?568:844},hasTouch:true,reducedMotion:"reduce"});
   page.on("pageerror",e=>errors.push(e.message));
   await page.goto("http://127.0.0.1:"+server.httpServer.address().port+"/counterstrike-fixture");
-  await page.getByRole("button",{name:"VIEW FALSE RELAY BRIEF",exact:true}).click();
+  await page.getByRole("button",{name:"Browse Challenges",exact:true}).click();
+ await page.getByRole("button",{name:"VIEW FALSE RELAY BRIEF",exact:true}).click();
   const brief=page.getByRole("region",{name:"False Relay mission brief"});
   await page.getByRole("button",{name:"DEPLOY FALSE RELAY",exact:true}).waitFor();
   assert.equal(await page.locator('[data-story-intro="playing"]').count(),0,"reduced-motion keeps brief accessible");
@@ -131,7 +135,7 @@ try{
    if(i<commands.length-1)await ready();
    if(i===8){
     await page.reload();
-    await page.getByRole("button",{name:"RESUME FALSE RELAY",exact:true}).click();
+    await page.locator("[data-saved-mode=counterstrike] button").click();
     await page.getByRole("button",{name:"RESUME ACCEPTED RUN",exact:true}).click();await ready();await monitorWaves();
    }
    if(i===12)await page.screenshot({path:out+"/"+width+"-battle.png"});

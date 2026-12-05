@@ -34,12 +34,14 @@ try {
       const page=await browser.newPage({viewport:{width,height},hasTouch:true,reducedMotion:'reduce'});
       const errors=[];page.on('pageerror',e=>errors.push(e.message));
       await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/g3-fixture?profile='+profile);
-      await page.locator('[data-primary-purpose]').waitFor();
+      const command=page.locator(profile==='resume'?'[data-saved-mode=field]':'[data-primary-purpose]');
+      await command.waitFor();
       assert.deepEqual(errors,[]);
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'command overflow');
       const expected=profile==='eligible'?'field-relay-hold':profile==='resume'?'field-relay-recovery':'field-squad-survival';
-      assert.equal(await page.locator('[data-primary-purpose]').getAttribute('data-purpose-mission'),expected);
-      const action=page.locator('[data-primary-purpose] .t-btn-primary');
+      if(profile==='resume')assert.match(await command.innerText(),/Relay Recovery/i);
+      else assert.equal(await command.getAttribute('data-purpose-mission'),expected);
+      const action=command.locator('.t-btn-primary');
       assert.equal(await page.locator('.t-command-pane .t-btn-primary').count(),1,'one primary command CTA');
       if(width===412&&profile==='claimed')await page.screenshot({path:out+'/412-claimed-command-first-view.png'});
       await action.scrollIntoViewIfNeeded();

@@ -11,18 +11,22 @@ const planName=(plan:Plan)=>plan==="direct-approach"?"Direct":"Staged";
 const bearerName=(id:string)=>({"alpha":"Howler","ally-02":"CNC","ally-03":"Shadow"} as Record<string,string>)[id]??id;
 
 export function SignedReportCard({report,showTransmission=true}:{report:SignedReport;showTransmission?:boolean}){
-  return <section className="c11-report" aria-label="Signed Report">
+  return <section className="c11-report c11-evidence-card" aria-label="Signed Report">
     <h3>Signed Report</h3>
     <div className="c11-report-status"><strong>REPORT · SIGNED</strong><strong>ROUTE · UNVERIFIED</strong></div>
-    <p>Report signed. Route remains unverified.</p>
-    <dl>
-      <div><dt>Operation</dt><dd>03 · The Silent Route</dd></div>
-      <div><dt>Approach</dt><dd>{planName(report.planId)}</dd></div>
-      <div><dt>Recovered record</dt><dd>Authentic signature · Outdated report</dd></div>
-      <div><dt>Signal observation</dt><dd>No relay signal from Blackglass Reach at inspected terminal</dd></div>
-      <div><dt>Key recovery</dt><dd>Recovered · Bearer extracted ({bearerName(report.carrierId)})</dd></div>
-      <div><dt>Cause</dt><dd>Unknown</dd></div>
-    </dl>
+    <p className="c11-extraction">Recovered · Bearer extracted ({bearerName(report.carrierId)})</p>
+    <details className="c11-evidence">
+      <summary>Report evidence and receipt</summary>
+      <dl>
+        <div><dt>Operation</dt><dd>03 · The Silent Route</dd></div>
+        <div><dt>Approach</dt><dd>{planName(report.planId)}</dd></div>
+        <div><dt>Recovered record</dt><dd>Authentic signature · Outdated report</dd></div>
+        <div><dt>Signal observation</dt><dd>No relay signal from Blackglass Reach at inspected terminal</dd></div>
+        <div><dt>Cause</dt><dd>Unknown</dd></div>
+        <div><dt>Report receipt ID</dt><dd><code>{report.receiptId}</code></dd></div>
+        <div><dt>Run ID</dt><dd><code>{report.runId}</code></dd></div>
+      </dl>
+    </details>
     {showTransmission?<CampaignTransmission id={`SR-01:${report.runId}`} title="Final transmission" lines={C11_LINES["SR-01"]} autoStart={false}/>:null}
   </section>;
 }
@@ -92,16 +96,23 @@ export function DeadAirResults(){
   const back=useBattleStore(s=>s.backToHub);
   const receipt=r?.runId===run&&isDeadAirRun(run)?r:null;
   const canonical=receipt?.action==="DEAD_AIR_CLEAR"&&report?.runId===run?report:null;
-  return <section className="t-panel c1v c11-report" aria-label="Dead Air result">
-    <p className="ctv2-context-label">Operation status</p>
-    <h2>Dead Air</h2>
-    {!receipt?<p role="status">Outcome not confirmed. Reconnect to recover the operation state.</p>:null}
-    {receipt?.mode==="CANONICAL"&&receipt.outcome==="defeat"?<CampaignTransmission id={`DA-06_FAILURE:${receipt.runId}`} title="Extraction transmission" lines={C11_LINES["DA-06_FAILURE"]}/>:null}
-    {receipt?.mode==="SIMULATION"?<p>Simulation {receipt.outcome==="victory"?"complete":"ended"}. Your recorded operation stays unchanged.</p>:null}
-    {canonical?<><CampaignTransmission id={`SR-01:${canonical.runId}`} title="Final transmission" lines={C11_LINES["SR-01"]}/><SignedReportCard report={canonical} showTransmission={false}/></>:null}
-    {canonical ? <CampaignLadderResult key={canonical.runId} runId={canonical.runId} rewardId="dead-air"/> : null}
-    {error?<p role="alert">{error}</p>:null}
-    {!receipt&&!busy?<button type="button" className="c1v-button" onClick={()=>void settle()}>Retry Dead Air confirmation</button>:null}
-    <button type="button" className="c1v-button c1v-secondary" disabled={busy} onClick={back}>Return to War Table</button>
+  return <section className="c1v c11-terminal" aria-label="Dead Air result">
+    <div className="c11-terminal-body">
+      <header className="c11-terminal-heading">
+        <p className="ctv2-context-label">Operation status</p>
+        <h2>Dead Air</h2>
+      </header>
+      {!receipt?<p role="status">Outcome not confirmed. Reconnect to recover the operation state.</p>:null}
+      {receipt?.mode==="CANONICAL"&&receipt.outcome==="defeat"?<CampaignTransmission id={`DA-06_FAILURE:${receipt.runId}`} title="Extraction transmission" lines={C11_LINES["DA-06_FAILURE"]}/>:null}
+      {receipt?.mode==="SIMULATION"?<p>Simulation {receipt.outcome==="victory"?"complete":"ended"}. Your recorded operation stays unchanged.</p>:null}
+      {canonical?<><SignedReportCard report={canonical} showTransmission={false}/>
+        <CampaignLadderResult key={canonical.runId} runId={canonical.runId} rewardId="dead-air" discloseReceipt/>
+        <CampaignTransmission id={`SR-01:${canonical.runId}`} title="Final transmission" lines={C11_LINES["SR-01"]}/></>:null}
+      {error?<p role="alert">{error}</p>:null}
+      {!receipt&&!busy?<button type="button" className="c1v-button" onClick={()=>void settle()}>Retry Dead Air confirmation</button>:null}
+    </div>
+    <footer className="c11-terminal-footer">
+      <button type="button" className="c1v-button c1v-secondary" disabled={busy} onClick={back}>Return to War Table</button>
+    </footer>
   </section>;
 }

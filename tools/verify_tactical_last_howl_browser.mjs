@@ -126,9 +126,14 @@ try {
     await page.getByRole("heading", { name: "TACTICAL OPS", exact: true }).waitFor().catch(error => {
       throw Error(`War Table failed to mount: ${errors.join("\n")}`, { cause: error });
     });
-    assert.equal(await page.getByRole("region", { name: "Last Howl" }).count(), 0);
+    assert.equal(await page.getByRole("region", { name: "Last Howl", exact: true }).count(), 0);
     await page.goto(url);
-    const operation = page.getByRole("region", { name: "Last Howl" });
+    const openLastHowl = () => page.getByRole("button", { name: "Browse Last Howl", exact: true }).click();
+    assert.equal(await page.getByRole("region", { name: "Last Howl", exact: true }).count(), 0, "Command is not a mode detail page");
+    const priority = page.locator('.t-cdv2-overview [data-primary-purpose="true"]');
+    if(await priority.count()) assert((await priority.boundingBox()).y < (await page.getByRole("button",{name:"Browse Last Howl",exact:true}).boundingBox()).y, "next action above optional mode");
+    await openLastHowl();
+    const operation = page.getByRole("region", { name: "Last Howl", exact: true });
     await operation.waitFor();
     assert.equal(await operation.getAttribute("data-run-status"), "ready");
     assert.equal(await operation.getByText("BEST WAVES", { exact: true }).count(), 1);
@@ -142,12 +147,6 @@ try {
     assert(deployRect && deployRect.height >= 44 && deployRect.width >= 110, "primary deploy action must be touch-sized");
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "COMMAND must not horizontally overflow");
     assert(await operation.evaluate(element => element.scrollWidth <= element.clientWidth + 1), "operation card content must fit mobile width");
-    const regularMission = page.locator('.t-cdv2-overview [data-primary-purpose="true"]');
-    if (await regularMission.count()) {
-      const missionBox = await regularMission.boundingBox();
-      const howlBox = await operation.boundingBox();
-      assert(missionBox && howlBox && missionBox.y < howlBox.y, "normal COMMAND prioritizes the next actionable mission above optional Last Howl");
-    }
     await page.screenshot({ path: `${commandEvidence}/${width}-command-ready.png`, fullPage: true, animations: "disabled" });
     await deploy.scrollIntoViewIfNeeded();
     assert(await deploy.evaluate(button => {
@@ -171,15 +170,13 @@ try {
     assert((await field.boundingBox()).y >= (await hud.boundingBox()).y + (await hud.boundingBox()).height - 1);
     await hud.getByRole("button", { name: "EXIT", exact: true }).click();
     await page.reload();
-    assert.equal(await operation.getAttribute("data-run-status"), "active");
-    await operation.getByText("Resume with the build saved at deployment.").waitFor();
-    if (await regularMission.count()) {
-      const missionBox = await regularMission.boundingBox();
-      const howlBox = await operation.boundingBox();
-      assert(missionBox && howlBox && howlBox.y < missionBox.y, "active Last Howl RESUME has priority above unaccepted missions");
-    }
+    const saved=page.locator('[data-saved-mode="howl"]');
+    await saved.waitFor();
+    assert.equal(await page.locator("[data-primary-purpose]").count(),0,"saved Last Howl replaces the unaccepted recommendation");
+    const action=saved.getByRole("button",{name:"Resume Last Howl",exact:true});
+    assert((await action.boundingBox()).height>=44,"resume stays touch sized");
     await page.screenshot({ path: `${commandEvidence}/${width}-command-active.png`, fullPage: true, animations: "disabled" });
-    await page.getByRole("button", { name: "RESUME", exact: true }).click();
+    await action.click();
     await hud.waitFor();
     await page.keyboard.press("s");
     const results = page.locator(".t-last-howl-results");
@@ -198,6 +195,7 @@ try {
     assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.lastHowl).active.status), "ABANDONED");
     await page.evaluate(() => sessionStorage.clear());
     await page.goto(url + "?wide");
+    await openLastHowl();
     await page.getByRole("button", { name: "DEPLOY", exact: true }).click();
     const lunge = page.getByRole("button", { name: /^A2 WIDE LUNGE/ });
     assert.match(await lunge.getAttribute("aria-label"), /Range 1 · Radius 1.*1× per target instead of 1\.55×/);
@@ -207,6 +205,7 @@ try {
     await page.waitForFunction(() => window.receivedHits === 2);
     await page.evaluate(() => sessionStorage.clear());
     await page.goto(url + "?scent");
+    await openLastHowl();
     await page.getByRole("button", {name:"DEPLOY",exact:true}).click();
     await page.getByRole("button", {name:/^A1 STRIKE/}).tap();
     await page.getByRole("button", {name:/Legal target$/}).first().tap();
@@ -217,6 +216,7 @@ try {
     await page.screenshot({path:`artifacts/blood-scent/${width}-activation.png`});
     await page.evaluate(() => sessionStorage.clear());
     await page.goto(url + "?link");
+    await openLastHowl();
     await page.getByRole("button",{name:"DEPLOY",exact:true}).click();
     await page.getByRole("button",{name:/^A3 HOWL/}).tap();
     const linkFeedback = page.locator(".t-float").filter({hasText:"PACK LINK"});

@@ -49,12 +49,13 @@ try{
     await page.screenshot({path:out+'/'+width+'-'+profile+'-'+mode+'.png',fullPage:true});
     if(mode==='command'){
      assert.equal(await page.locator('[data-lockdown-completion]').count(),hasClearForTest(profile)?1:0,'War Table uses persistent proof only');
-     assert.equal(await page.locator('[data-primary-purpose]').count(),1);
+     const command=page.locator(profile==='resume'?'[data-saved-mode=field]':'[data-primary-purpose]');
+     assert.equal(await command.count(),1);
      const ids=await page.locator('[data-purpose-mission]').evaluateAll(es=>es.map(e=>e.dataset.purposeMission));assert.equal(ids.length,new Set(ids).size,'duplicate recommendations');
      if(profile==='locked')assert.match(await page.locator('[data-primary-purpose]').innerText(),/RELAY MASTERY · 0\/1/);
      if(profile==='unlocked')assert.match(await page.locator('[data-primary-purpose]').innerText(),/RELAY LOCKDOWN/);
      if(profile==='old-backend')assert.equal(await page.locator('[data-mastery-progress]').count(),0,'old backend offers no unsupported unlock');
-     await page.locator('[data-primary-purpose] button').click();assert.equal(await page.evaluate(()=>fixture.store.getState().screen),'brief');
+     await command.locator('button').click();assert.equal(await page.evaluate(()=>fixture.store.getState().screen),'brief');
      if(profile==='unlocked'||profile==='resume'){
       assert.equal(await page.evaluate(()=>fixture.store.getState().selectedMasteryChallenge),'relay-lockdown-v1');
       assert.match(await page.getByLabel('Mission overview',{exact:true}).innerText(),/Hold the exact relay tile/i);assert.match(await page.getByLabel('Mission overview',{exact:true}).innerText(),/Adjacent allies cannot hold/);

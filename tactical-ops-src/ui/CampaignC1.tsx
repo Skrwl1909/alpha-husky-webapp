@@ -7,7 +7,6 @@ import {loadC1Preview,openC1Preview,finishC1,compareC1Plan,c1Error,type Plan} fr
 
 import {OP03Cinematic} from "./OP03Cinematic";
 import {CampaignTransmission} from "./CampaignTransmission";
-import {CinematicArchive} from "./CinematicArchive";
 import {OP03_LINES} from "../data/op03Narrative";
 
 export function C1ArrivalCinematic(){
@@ -45,7 +44,7 @@ function Scene({name,lazy=false}:{name:keyof typeof art;lazy?:boolean}){
     loading={lazy?"lazy":"eager"} onError={e=>{e.currentTarget.hidden=true;}}/>;
 }
 
-function Header({title,scene,chapter,badge="QA Preview"}:{
+function Header({title,scene,chapter,badge="Operation 03"}:{
   title:string;scene:keyof typeof art;chapter?:string;badge?:string;
 }){
   return <header className="c1v-hero">
@@ -154,45 +153,45 @@ export function C1CampaignCard({ladderEnabled=false}:{ladderEnabled?:boolean}={}
   };
 
   return <section className="t-panel t-wt-section c1v" data-campaign-c1="preview"
-    data-tone={record?"record":"field"} aria-label="The Silent Route QA">
+    data-tone={record?"record":"field"} aria-label="The Silent Route">
     <Header title={title} scene={scene} chapter={current>=0?String(current+1).padStart(2,"0"):undefined}
-      badge={deadAir?.canonicalReport?"Operation complete":c11?"Operation 03":p?.completed===2?"QA slice complete":"QA Preview"}/>
+      badge={deadAir?.canonicalReport?"Operation complete":p?.resumeRunId||deadAir?.activeAttempt?"In progress":compare&&!c11?"Recon recorded":"Campaign"}/>
     <div className="c1v-body">
       {error?<p className="c1v-feedback" role="alert">{error}</p>:null}
-      {pending?<p className="c1v-status" role="status">Syncing campaign…</p>:null}
-      {!p&&!pending?<><Brief label="Campaign status" title="Campaign unavailable"><p>Refresh to recover the latest operation status.</p></Brief>
+      {pending?<p className="c1v-status" role="status">Checking campaign progress…</p>:null}
+      {!p&&!pending?<><Brief label="Campaign status" title="Campaign unavailable"><p>Refresh to see your latest operation status.</p></Brief>
         <Action disabled={disabled} onClick={()=>void refresh()}>Refresh campaign</Action></>:null}
       {p?<>
         {!p.eligible?<Brief label="Operation locked" title="Complete The Dead Relay first"><p>Secure Operation 02 to open this route.</p></Brief>:null}
         {!p.opened&&p.eligible?<Brief label="Operation briefing" title="Beyond the Dead Relay"><p>An isolated terminal lies beyond a guarded approach.</p>
-          {!p.enabled?<p>QA preview disabled.</p>:null}</Brief>:null}
+          {!p.enabled?<p>Deployment is unavailable.</p>:null}</Brief>:null}
         {(cold||p.resumeRunId)&&!record&&!compare?<><Brief
           label={p.resumeRunId?"Attempt in progress":"Mission objective"}
           title={p.resumeRunId?"Your squad is still in the field":"Eliminate the patrol"}>
           <p>{p.resumeRunId?"Return to the same attempt.":"Clear the local approach. The rest of the route remains unverified."}</p>
-        </Brief><p className="c1v-squad">Fixed QA squad <strong>Alpha / CNC / Shadow</strong></p></>:null}
+        </Brief><p className="c1v-squad">Squad <strong>Howler / CNC / Shadow</strong></p></>:null}
         {ready&&current===0&&!p.resumeRunId?<CampaignTransmission id="cold-prologue" title="Cold Approach" lines={OP03_LINES.prologue}/>:null}
         {record?<Brief label="Record available" title="The record points to an isolated terminal">
           <p>Its authenticity, timing and meaning remain unverified. Acknowledging the record does not verify the signal or route.</p>
         </Brief>:null}
         {recordReady?<CampaignTransmission id="record-discovery" title="Unverified Record" lines={OP03_LINES.record}/>:null}
         {compare&&!deadAir?.canonicalReport&&!deadAir?.activeAttempt?<>{c11&&deadAir?<C11PlanningTransmission state={deadAir}/>:null}<Brief label={c11?"Deployment planning":"Planning only"} title={c11?"Choose an approach":"Two approaches. No deployment."}>
-          <p>Acknowledged · server-confirmed. Compare the trade-offs without accepting a plan.</p></Brief>
+          <p>Record acknowledged. Compare the approaches before choosing one.</p></Brief>
           <div className="c1v-plans">{plans.map(item=><div className="c1v-plan" key={item.id} data-viewed={plan===item.id}>
             <div className="c1v-plan-art"><Scene name={item.art} lazy/></div>
             <div className="c1v-plan-body"><h3>{item.name}</h3><p>{item.copy}</p>
               <Action secondary disabled={disabled||!p.enabled} pressed={plan===item.id}
                 onClick={()=>void choosePlan(item.id)}>Compare {item.label}</Action></div>
           </div>)}</div>
-          {plan?<p className="c1v-status" role="status">{plan==="direct-approach"?"DIRECT":"STAGED"} · Comparison verified by server. Not accepted.</p>:null}
-          {!c11?<><p className="c1v-lock-note">Dead Air deployment locked in C1.0.</p>
+          {plan?<p className="c1v-status" role="status">{plan==="direct-approach"?"DIRECT":"STAGED"} · Approach reviewed. No attempt has started.</p>:null}
+          {!c11?<><p className="c1v-lock-note">Dead Air is not available to deploy.</p>
           <aside className="c1v-report" aria-label="Signed Report locked">
             <div className="c1v-report-art"><Scene name="report" lazy/></div>
             <span><strong>Signed Report</strong><small>Locked · Requires a verified Dead Air encounter.</small></span>
           </aside></>:null}
         </>:null}
         {compare&&c11&&deadAir?<C11WarTable state={deadAir} selected={plan} disabled={disabled}/>:null}
-        {!p.opened&&p.eligible?<Action disabled={disabled||!p.enabled} onClick={()=>void mutate("open")}>Open campaign preview</Action>:null}
+        {!p.opened&&p.eligible?<Action disabled={disabled||!p.enabled} onClick={()=>void mutate("open")}>Open operation</Action>:null}
         {p.resumeRunId?<><Action disabled={disabled} onClick={()=>void enter(p)}>Resume Cold Approach</Action>
           {confirm?<div className="c1v-confirm"><p>Abandon this attempt? Its combat progress will be lost; campaign progress is unchanged.</p>
             <div className="c1v-action-row"><Action secondary disabled={disabled} onClick={()=>setConfirm(false)}>Keep attempt</Action>
@@ -200,16 +199,16 @@ export function C1CampaignCard({ladderEnabled=false}:{ladderEnabled?:boolean}={}
           </div>:<Action secondary disabled={disabled} onClick={()=>setConfirm(true)}>Abandon attempt</Action>}</>:null}
         {p.opened&&p.completed===0&&!p.resumeRunId?<><Action disabled={disabled||!p.startAvailable}
           onClick={()=>void enter(p)}>Deploy Cold Approach</Action>
-          {!p.startAvailable?<p className="c1v-lock-note">{!p.enabled?"QA preview disabled.":!p.workerAvailable?"Combat worker unavailable.":"Resolve any existing operation before starting."}</p>:null}</>:null}
+          {!p.startAvailable?<p className="c1v-lock-note">{!p.enabled?"Deployment is unavailable.":!p.workerAvailable?"Deployment is temporarily unavailable.":"Resolve any existing operation before starting."}</p>:null}</>:null}
         {p.completed===1?<Action disabled={disabled||!p.recordAvailable}
           onClick={()=>void mutate("record")}>Acknowledge record</Action>:null}
         {recordReady?<Action secondary disabled={disabled} onClick={()=>setRecordScene(true)}>Watch discovery scene</Action>:null}
         {recordReady&&recordScene?<OP03Cinematic scene="record" onDismiss={()=>setRecordScene(false)}/>:null}
-        {ladderEnabled ? <p className="c1v-meta">First-clear rewards and the Operation Cache are recorded in Campaign Rewards.</p>
-          : <p className="c1v-meta">QA only · No XP, loot, currency or Atlas rewards.</p>}
+        {ladderEnabled ? <p className="c1v-meta">Find first-clear rewards and the Operation Cache in Campaign Rewards.</p>
+          : <p className="c1v-meta">No campaign rewards are available for this operation right now.</p>}
       </>:null}
     </div>
-    {p?<><Route count={count} current={current}/><CinematicArchive preview={p} deadAir={deadAir}/><div className="c1v-tools">
+    {p?<><Route count={count} current={current}/><div className="c1v-tools">
       <Action secondary disabled={disabled} onClick={()=>void refresh()}>Refresh campaign</Action>
     </div></>:null}
   </section>;
@@ -233,9 +232,9 @@ export function C1CampaignResults(){
     <Header title={receipt?(won?"Approach secured":"Attempt defeated"):"Cold Approach"}
       scene={receipt?(won?"victory":"defeat"):"cold"} chapter="01"/>
     <div className="c1v-body">
-      <Brief label="After-action report" title={receipt?(won?"Victory confirmed":"Defeat confirmed"):"Combat ended · Confirming result"}>
+      <Brief label="After-action report" title={receipt?(won?"Victory confirmed":"Defeat confirmed"):"Confirming the result"}>
         <p>Round {battle.round} · {battle.units.filter(u=>u.team==="ally"&&!u.defeated).length} allies standing</p>
-        <p>{receipt?(won?"Server-confirmed first clear. Read Unverified Record at the War Table.":"Server-confirmed defeat. Retry from the War Table."):"Only a confirmed server receipt can unlock campaign progress."}</p>
+        <p>{receipt?(won?"First clear recorded. Find Unverified Record at the War Table.":"Defeat recorded. You can try again from the War Table."):"Campaign progress will update after the result is confirmed."}</p>
       </Brief>
       {receipt?<CampaignTransmission id={won?"cold-clear":"cold-defeat"} title="Cold Approach" lines={won?OP03_LINES.clear:OP03_LINES.defeat}/>:null}
       {won && receipt ? <CampaignLadderResult key={receipt.runId} runId={receipt.runId} rewardId="cold-approach"

@@ -1,0 +1,125 @@
+/* Tactical Ops V3: shared briefing and after-action presentation. */
+#tacticalOpsRoot {
+  --pv3-canvas: #091520;
+  --pv3-ice: #a7e3ed;
+  --pv3-amber: #dfb983;
+  --pv3-type: #eff8fa;
+  --pv3-muted: #bacdd6;
+  --pv3-edge: #4a7182;
+  --pv3-safe-top: max(var(--ah-chrome-top, 0px), var(--t-safe-top, 0px),
+    calc(max(env(safe-area-inset-top, 0px), var(--tg-safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px)));
+  --pv3-safe-bottom: max(var(--ah-safe-bottom, 0px),
+    calc(max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px)) + var(--tg-content-safe-area-inset-bottom, 0px)));
+}
+#tacticalOpsRoot .t-op-v3-brief {
+  scroll-padding-block: max(16px, var(--pv3-safe-top)) max(18px, var(--pv3-safe-bottom));
+  overscroll-behavior: contain;
+}
+#tacticalOpsRoot .t-op-v3-brief .t-op-v3-plate {
+  border-bottom-color: var(--pv3-edge);
+}
+#tacticalOpsRoot .t-op-v3-brief .t-deploy-hero-copy .t-kicker {
+  display: block; color: var(--pv3-ice); font-size: 10px; line-height: 1.45;
+}
+#tacticalOpsRoot .t-op-v3-brief .t-op-v3-prep {
+  --prep-inset: clamp(7px, 2vw, 12px);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  padding: 4px var(--prep-inset);
+  border-block: 1px solid #4664778c;
+  background: linear-gradient(180deg, #132a37, #081722);
+}
+#tacticalOpsRoot .t-op-v3-brief .t-op-v3-prep button {
+  min-width: 0; min-height: 48px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent; color: var(--pv3-muted);
+  text-align: center; justify-items: center;
+  padding: 3px 1px;
+}
+#tacticalOpsRoot .t-op-v3-brief .t-op-v3-prep button span { font-size: 9px; letter-spacing: .12em; }
+#tacticalOpsRoot .t-op-v3-brief .t-op-v3-prep button strong {
+  font-size: clamp(10px, 2.55vw, 13px); line-height: 1.18; white-space: normal; letter-spacing: .03em;
+}
+#tacticalOpsRoot .t-op-v3-brief .t-op-v3-prep button.is-current {
+  border-color: #628c9a;
+  color: var(--pv3-type);
+  background: linear-gradient(180deg, #224657, #102a39);
+  box-shadow: inset 0 -2px var(--pv3-ice);
+}
+#tacticalOpsRoot .t-op-v3-prep button:focus-visible,
+#tacticalOpsRoot .t-op-v3-brief .t-brief-details > summary:focus-visible,
+#tacticalOpsRoot .t-op-v3-plate button:focus-visible {
+  outline: 2px solid var(--pv3-ice);
+  outline-offset: -2px;
+}
+#tacticalOpsRoot .t-op-v3-brief .t-deploy-overview .t-deploy-summary-main > strong {
+  color: var(--pv3-type); font-size: clamp(15px, 4vw, 20px); line-height: 1.27;
+}
+#tacticalOpsRoot .t-op-v3-brief .t-brief-details > summary { min-height: 44px; align-content: center; }
+#tacticalOpsRoot .t-op-v3-result-copy { position: relative; z-index: 1; width: 100%; min-width: 0; }
+#tacticalOpsRoot .t-op-v3-result-copy .t-kicker { display: block; line-height: 1.38; }
+#tacticalOpsRoot .t-op-v3-record { border-inline-start: 2px solid var(--pv3-edge); }
+#tacticalOpsRoot .t-op-v3-record[data-record-state="confirmed"] { border-inline-start-color: var(--pv3-ice); }
+#tacticalOpsRoot .t-op-v3-record[data-record-state="failed"] { border-inline-start-color: var(--pv3-amber); }
+#tacticalOpsRoot .t-op-v3-record > div { min-width: 0; }
+#tacticalOpsRoot .t-results-overlay:has(.t-op-v3-plate) {
+  padding-top: max(12px, var(--pv3-safe-top)); padding-bottom: max(12px, var(--pv3-safe-bottom));
+}
+#tacticalOpsRoot .t-story-result-root:has(.t-op-v3-plate) {
+  scroll-padding-block: max(14px, var(--pv3-safe-top)) max(14px, var(--pv3-safe-bottom));
+}
+@media(prefers-reduced-motion: reduce) {
+  #tacticalOpsRoot .t-op-v3-prep button,
+  #tacticalOpsRoot .t-op-v3-plate { transition: none; }
+}
+/* The base #tacticalOpsRoot summary rule is 36px; pin thumb targets at 44px. */
+#tacticalOpsRoot details.t-ladder > summary,
+#tacticalOpsRoot .t-replay summary { min-height: 44px; }
+
+/* Terminal records: keep Return outside the scrolling evidence column and
+   reserve the safe strip for Telegram's system controls. */
+#tacticalOpsRoot .c11-terminal {
+  --pv3-edge-left: max(var(--ah-safe-left, 0px), calc(max(env(safe-area-inset-left, 0px), var(--tg-safe-area-inset-left, 0px)) + var(--tg-content-safe-area-inset-left, 0px)));
+  --pv3-edge-right: max(var(--ah-safe-right, 0px), calc(max(env(safe-area-inset-right, 0px), var(--tg-safe-area-inset-right, 0px)) + var(--tg-content-safe-area-inset-right, 0px)));
+  flex: 1 1 0; display: grid; grid-template-rows: minmax(0, 1fr) auto;
+  align-self: center; width: min(100%, 48rem); min-height: 0;
+  background: radial-gradient(ellipse at 0 0, #20353f, var(--pv3-canvas) 66%);
+}
+#tacticalOpsRoot .c11-terminal-body {
+  display: grid; align-content: start; min-height: 0; gap: 10px;
+  padding: calc(12px + var(--pv3-safe-top)) max(12px, var(--pv3-edge-right)) 12px max(12px, var(--pv3-edge-left));
+  scroll-padding-block: calc(12px + var(--pv3-safe-top)) 10px;
+  overflow: auto; overscroll-behavior: contain;
+}
+#tacticalOpsRoot .c11-terminal-heading h2 {
+  margin: 4px 0 0; color: var(--pv3-type);
+  font: 750 clamp(24px, 7vw, 34px)/1.08 var(--t-font-display, system-ui);
+}
+#tacticalOpsRoot .c11-evidence-card { padding: 9px; gap: 6px; }
+#tacticalOpsRoot .c11-evidence-card h3 { margin: 0; font-size: 1.06rem; }
+#tacticalOpsRoot .c11-extraction { color: var(--pv3-muted); font-size: .88rem; }
+#tacticalOpsRoot .c11-evidence {
+  min-width: 0; margin: 0; border-block-start: 1px solid #4a718273;
+}
+#tacticalOpsRoot .c11-evidence > summary {
+  cursor: pointer; align-content: center; min-height: 44px;
+  color: var(--pv3-ice); font-weight: 700; overflow-wrap: anywhere;
+}
+#tacticalOpsRoot .c11-evidence > summary:focus-visible {
+  outline: 2px solid var(--pv3-ice); outline-offset: -2px;
+}
+#tacticalOpsRoot .c11-evidence > dl { padding-block-end: 8px; }
+#tacticalOpsRoot .c11-evidence code { overflow-wrap: anywhere; }
+#tacticalOpsRoot .c11-reward-copy { display: grid; gap: 2px; }
+#tacticalOpsRoot .c11-terminal-footer {
+  padding: 5px max(12px, var(--pv3-edge-right)) calc(7px + var(--pv3-safe-bottom)) max(12px, var(--pv3-edge-left));
+  background: #0d1b25; border-block-start: 1px solid var(--pv3-edge);
+}
+#tacticalOpsRoot .c11-terminal-footer button { margin: 0; }
+#tacticalOpsRoot .t-war-table-visual-v3:has(> .t-command-pane[aria-label="Legacy records"]) {
+  scroll-padding-block: max(88px, calc(12px + var(--pv3-safe-top))) calc(12px + var(--pv3-safe-bottom));
+  padding-block-end: calc(16px + var(--pv3-safe-bottom));
+}
+#tacticalOpsRoot .c1v-film { --film-bottom: var(--pv3-safe-bottom); }

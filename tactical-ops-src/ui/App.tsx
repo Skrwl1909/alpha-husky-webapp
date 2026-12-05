@@ -6,15 +6,17 @@ import {CinematicArchive} from "./CinematicArchive";
 import {OriginOpening,OriginResultTransmission,OriginTransmission} from "./CampaignOrigin";
 import {originReadyBrief,originResultBeat} from "../data/campaignOriginAuthority";
 import {DeadAirArrival,DeadAirResults} from "./CampaignC11";
-import {isDeadAirRun} from "../host/campaignC11";
+import {isDeadAirRun,loadC11State,type C11State} from "../host/campaignC11";
 import {C1CampaignCard,C1CampaignResults,C1ArrivalCinematic} from "./CampaignC1";
-import {isColdRun} from "../host/campaignC1";
+import {isColdRun,loadC1Preview,type C1Preview} from "../host/campaignC1";
+import {WarTableAccepted,warTableSavedActions,type SavedAction} from "./WarTableCommand";
 import {CounterstrikeCard,CounterstrikeBrief,CounterstrikeResults} from "./Counterstrike";
 import {COUNTERSTRIKE_ID} from "../data/counterstrike";
 import { getHost } from "../host/bridge";
 import { LastHowlCard, LastHowlResults } from "./LastHowl";
 import { FieldOpResults, SpecialFieldOpResults } from "./FieldOpResults";
 import { StoryResultView } from "./StoryResultView";
+import { MissionPreparation, OperationPlate } from "./OperationPresentation";
 import { TacticalLootReveal, TacticalHonorsCollection, OraclePrestigeReveal } from "./TacticalLootHonors";
 import { parseLootHonors } from "../data/lootHonors";
 import { storyResultTruth } from "./storyResultTruth";
@@ -292,8 +294,8 @@ function WarTable() {
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: "start", behavior: "auto" });
   }, [deckTab, operationCategory]);
-  const showCampaign = operationCategory === null || operationCategory === "campaign";
-  const ladder = useCampaignLadder(deckTab === "command" || (deckTab === "missions" && showCampaign));
+  const showCampaign = operationCategory === "campaign";
+  const ladder = useCampaignLadder(deckTab === "missions" && showCampaign);
   const replayModel = useReplay(deckTab === "command" || (deckTab === "missions" && showCampaign));
   const replayBusy = useBattleStore(s=>s.busy||s.progressionCommitPending);
   const launchReplay = (operationId:ReplayOperation,missionId:string,pick:ReplayPick) => {
@@ -316,8 +318,8 @@ function WarTable() {
           next.revision >= (before?.revision ?? 0)) useBattleStore.setState({progression:next});
     }).catch(()=>{ /* The confirmed receipt remains visible; manual refresh can recover progression. */ });
   };
-  const showChallenges = operationCategory === null || operationCategory === "challenges";
-  const showFieldOps = operationCategory === null || operationCategory === "field-ops";
+  const showChallenges = operationCategory === "challenges";
+  const showFieldOps = operationCategory === "field-ops";
   const [squadView, setSquadView] = useState<"skillbook" | "mastery">("skillbook");
   const [atlasTarget, setAtlasTarget] = useState<ReturnType<typeof availableAtlasUpgrade>>(null);
   const atlasVisible = deckTab === "squad" && squadView === "skillbook";
@@ -337,7 +339,9 @@ function WarTable() {
   const contracts = field?.fieldContracts;
   const nextContract = nextFieldContract(field);
   const purposeRoute = commandPurpose(progression);
-  const primaryPurpose = purposeRoute.primary;
+  const chapterStartsPaused=(progression as (FoundationProgressionState&{chapterRelayStartsDisabled?:boolean})|null)?.chapterRelayStartsDisabled;
+  const primaryPurpose = chapterStartsPaused && purposeRoute.primary?.chapter && !purposeRoute.primary.resume &&
+    purposeRoute.primary.missionId==="field-relay-recovery" ? null : purposeRoute.primary;
   const nextUpgrade = primaryPurpose?.resume ? null : availableAtlasUpgrade(progression);
   const veteranView = veteranOpportunityView(field);
   const openPurpose = openPurposeBrief;
@@ -346,6 +350,68 @@ function WarTable() {
   const chapterView = acceptedChapter ? chapterDisplay(acceptedChapter) : null;
   const refresh = useBattleStore((s) => s.loadFoundationProgression);
   const loading = useBattleStore((s) => s.progressionStatus === "loading");
+  const [op03, setOp03] = useState<{preview:C1Preview;deadAir:C11State|null;revision:number}|null>(null);
+  const [op03Sync, setOp03Sync] = useState(0);
+  const [op03Error, setOp03Error] = useState<string|null>(null);
+  const offer = progression?.campaignC1Preview;
+  const revision = progression?.revision;
+  useEffect(() => {
+    if (deckTab !== "command" || !offer || revision === undefined) return;
+    let current = true;
+    void loadC1Preview().then(async preview => {
+      if (!current) return;
+      setOp03({preview,deadAir:null,revision});
+      if (preview.eligible && preview.completed===2) {
+        try {
+          const deadAir=await loadC11State();
+          if(current&&deadAir.campaignRevision===preview.revision)setOp03({preview,deadAir,revision});
+        } catch { /* The existing Campaign destination shows failed reads and retry. */ }
+      }
+    }).catch(() => { if (current) setOp03(null); });
+    return () => { current = false; };
+  }, [deckTab,offer?.version,offer?.activeRunId,revision,op03Sync]);
+  const checked=offer&&op03?.revision===revision ? op03 : null;
+  const accepted=warTableSavedActions(progression,checked?.preview??null,checked?.deadAir??null,replayModel.state?.activeRun);
+  const c1 = checked?.preview;
+  const nextCampaign = c1?.eligible && !checked?.deadAir?.canonicalReport
+    ? !c1.opened && c1.enabled ? { title: "The Silent Route", detail: "A signal beyond The Dead Relay opens a new route." }
+    : c1.completed === 0 && c1.startAvailable ? { title: "Cold Approach", detail: "Clear the patrol and secure the approach." }
+    : c1.completed === 1 && c1.recordAvailable ? { title: "Unverified Record", detail: "Read the recovered record before going farther." }
+    : checked?.deadAir?.availableToStart ? { title: "Dead Air", detail: "Choose how your squad approaches the terminal." }
+    : null
+    : null;
+
+  const selectSaved=(row:SavedAction)=>{
+    if (loading || replayBusy) return;
+    const store=useBattleStore.getState();
+    switch(row.mode){
+      case "foundation": store.openBrief();break;
+      case "chapter": store.openChapterBrief();break;
+      case "field": case "story": if(row.missionId)store.openOperationBrief(row.missionId);break;
+      case "trial": if(row.trial)store.openTrialBrief(row.trial);break;
+      case "counterstrike": store.openCounterstrikeBrief();break;
+      case "howl": void store.openLastHowl("state",row.id);break;
+      case "replay": {
+        const run=replayModel.state?.activeRun;
+        if(run?.runId===row.id)resumeReplay(run);
+        break;
+      }
+      case "cold": case "dead-air": {
+        if(!checked){browseCategory("campaign");return;}
+        setOp03Error(null);
+        const enter=row.mode==="cold" ? store.enterC1(checked.preview) :
+          checked.deadAir&&checked.deadAir.activeAttempt?.runId===row.id ? store.enterC11(checked.deadAir) : null;
+        if(!enter){browseCategory("campaign");return;}
+        void enter.then(()=>{
+          const state=useBattleStore.getState();
+          if (state.screen==="war-table"&&state.c1Error) { setOp03Error(state.c1Error);setOp03Sync(sync=>sync+1); }
+        });
+        break;
+      }
+      case "op03-status": browseCategory("campaign");break;
+    }
+  };
+
 
   useEffect(() => {
     if (!field?.board) return;
@@ -403,7 +469,7 @@ function WarTable() {
               <div><span className="t-kicker">NEXT STORY MISSION</span><strong>{getMissionDef(deadRelayNextMissionId)?.name || "THE DEAD RELAY"}</strong></div>
               <button className="t-btn t-btn-primary t-wt-campaign-cta" type="button" disabled={loading || !authoritySupported(progression, deadRelayNextMissionId)}
                 onClick={() => openOperationBrief(deadRelayNextMissionId)}>
-                {!authoritySupported(progression, deadRelayNextMissionId) ? "SERVER SUPPORT REQUIRED" : deadRelay.activeMissionRun?.missionId ? "RESUME CAMPAIGN" : "CONTINUE CAMPAIGN"}
+                {!authoritySupported(progression, deadRelayNextMissionId) ? "UNAVAILABLE" : deadRelay.activeMissionRun?.missionId ? "RESUME CAMPAIGN" : "CONTINUE CAMPAIGN"}
               </button>
             </div>
           ) : null}
@@ -419,18 +485,18 @@ function WarTable() {
                 <strong>{mission.name}</strong>
                 <small>{status === "cleared" ? "CLEARED" : status === "available" ? "AVAILABLE" : "LOCKED"}</small>
                 <button type="button" className="t-btn" disabled={loading || status === "locked" || !authoritySupported(progression, id)}
-                  onClick={() => openOperationBrief(id)}>{status === "locked" ? "LOCKED" : !authoritySupported(progression, id) ? "SERVER SUPPORT REQUIRED" : active ? "RESUME" : status === "cleared" ? "REPLAY" : "VIEW BRIEF"}</button>
+                  onClick={() => openOperationBrief(id)}>{status === "locked" ? "LOCKED" : !authoritySupported(progression, id) ? "UNAVAILABLE" : active ? "RESUME" : status === "cleared" ? "REPLAY" : "VIEW BRIEF"}</button>
               </div>;
             })}
           </div>
-          <small>Online battles resume from the last confirmed server action.</small>
+          <small>Your saved missions resume from the last recorded action.</small>
         </section> : null;
 
   return (
     <div className="t-fill">
       <Background dim={0.5} art={PRESENTATION.startHero} className="t-bg-hero" />
       <div className="t-vignette" />
-      <div ref={deckRef} className="t-brief t-war-table-premium t-war-table-v29 t-command-art-shell t-premium-ux t-command-deck-v3 t-command-deck-v4 t-war-table-visual-v2" style={{ maxWidth: "64rem" }}>
+      <div ref={deckRef} className="t-brief t-war-table-premium t-war-table-v29 t-command-art-shell t-premium-ux t-command-deck-v3 t-command-deck-v4 t-war-table-visual-v2 t-war-table-visual-v3" style={{ maxWidth: "64rem" }}>
         <header className="t-panel t-wt-hero t-wt-hero-compact t-wtv2-hero">
           <WarTableArt asset="command" eager />
           <div className="t-wt-branding">
@@ -440,7 +506,7 @@ function WarTable() {
             {progressionError && !atlasVisible ? <p className="t-wt-error" role="alert">{progressionError}</p> : null}
             {missionFirstClear ? <p className="t-wt-highlight">{firstClearMessage}</p> : null}
           </div>
-          <button className="t-wt-refresh" type="button" disabled={loading} onClick={() => { void refresh(); if(deckTab === "command" || (deckTab === "missions" && showCampaign)) {void ladder.reload();void replayModel.reload();} }} aria-label="Refresh Tactical Ops">
+          <button className="t-wt-refresh" type="button" disabled={loading} onClick={() => { void refresh(); if(deckTab === "command"){void replayModel.reload();setOp03Error(null);setOp03Sync(sync=>sync+1);} else if(deckTab === "missions" && showCampaign) {void ladder.reload();void replayModel.reload();} }} aria-label="Refresh Tactical Ops">
             {loading ? "SYNCING…" : "REFRESH"}
           </button>
         </header>
@@ -460,12 +526,13 @@ function WarTable() {
           ))}
         </nav>
         {deckTab === "command" ? <div className="t-command-pane t-cdv2-overview" aria-label="Command overview">
-        <C1CampaignCard ladderEnabled={ladder.state?.enabled}/>
-        <CampaignLadder model={ladder} onClaimed={syncLadderProgression}/>
-        {replayPanel}
-        <CounterstrikeCard />
-        {progression?.lastHowl?.status === "ACTIVE" ? <LastHowlCard /> : null}
-        {nextUpgrade ? <section className="t-panel t-command-order t-cdv2-build-card" aria-label="Next target">
+        {op03Error?<p className="t-wt-error" role="alert">{op03Error}</p>:null}
+        <WarTableAccepted actions={accepted} busy={loading||replayBusy} onSelect={selectSaved}/>
+        {!accepted.length ? <>{nextCampaign ? <section className="t-panel t-wtv3-next" aria-label="Recommended next operation">
+          <span className="t-wtv2-eyebrow">STORY CAMPAIGN · OPERATION 03</span><h2>{nextCampaign.title}</h2>
+          <p>{nextCampaign.detail}</p>
+          <button type="button" className="t-btn t-btn-primary" onClick={()=>browseCategory("campaign")}>View campaign <ChevronRight className="t-ico"/></button>
+        </section> : nextUpgrade ? <section className="t-panel t-command-order t-cdv2-build-card" aria-label="Next target">
           <div className="t-cdv2-build-icon" aria-hidden="true"><img src={tacticalActionImageForSkill(nextUpgrade.skillId) || ""} alt="" decoding="async" onError={e=>{e.currentTarget.hidden=true;}} /></div>
           <div className="t-cdv2-build-copy">
             <div className="t-kicker">NEXT BUILD DECISION · SIGNAL ATLAS</div>
@@ -510,12 +577,13 @@ function WarTable() {
               </button>
             </div>
           </section>;
-        })() : <p role="status">Refresh to see available operations.</p>}
-        {!progression?.campaignC1Preview&&progression?.completed&&progression.operations?.["broken-signal"]
-          ?<CinematicArchive/>:null}
+        })() : checked?.preview.eligible ? <section className="t-panel t-wtv3-next" aria-label="Recommended next operation">
+          <span className="t-wtv2-eyebrow">STORY CAMPAIGN · OPERATION 03</span><h2>The Silent Route</h2>
+          <p>Review your next mission and campaign progress.</p>
+          <button type="button" className="t-btn t-btn-primary" onClick={()=>browseCategory("campaign")}>View campaign <ChevronRight className="t-ico"/></button>
+        </section> : <p role="status">Choose an operation or refresh to check the latest orders.</p>}
+        </> : null}
         <WarTableCategories onBrowse={browseCategory} />
-        {progression?.lastHowl?.status !== "ACTIVE" ? <LastHowlCard /> : null}
-        <TacticalHonorsCollection />
         <section className="t-command-progress t-cdv2-command-status" aria-label="Commander progress" data-veteran-career={veteranCareer ? "true" : undefined}>
           <div className="t-cdv2-commander-seal" aria-hidden="true">{commanderRank || "—"}</div>
           <div className="t-cdv2-commander-info"><span className="t-kicker">COMMANDER STATUS · SERVICE RECORD</span>
@@ -554,12 +622,6 @@ function WarTable() {
             </div>
           </div>
         </section>
-        {trials?.enabled ? <section className="t-panel t-field-contract" aria-label="Signal Trials" data-signal-trials="true">
-          <div className="t-kicker">SIGNAL TRIALS · RELAY PRESSURE</div>
-          <h2 className="t-title">{trials.highestCleared}/6 LEVELS CLEARED</h2>
-          <p>Hold the relay under pressure. Contest → Flank → Reposition. Each level changes the tactical decision; no extra currency or rewards.</p>
-          <button className="t-btn t-btn-primary" type="button" disabled={loading} onClick={()=>openTrialBrief(trials.activeRun?.level || Math.min(6,trials.highestCleared+1))}>{trials.activeRun ? `RESUME TRIAL ${trials.activeRun.level}` : trials.highestCleared===6 ? "REPLAY TRIAL 6" : `PLAY TRIAL ${trials.highestCleared+1}`}</button>
-        </section> : null}
         {contracts?.enabled || contracts?.honor ? <details className="t-purpose-memory t-command-records t-cd-records" aria-label="Field Contracts">
           <summary>FIELD CONTRACTS <span>{contracts.completed.length}/3</span></summary><div className="t-cd-record-body">
           <strong>{contracts.honor ? `Field Honor · ${FIELD_HONOR}` : contracts.sidegrade ? "Next reward · Field Tested honor" : "2 contracts unlock Reach Rend"}</strong>
@@ -593,13 +655,7 @@ function WarTable() {
         {operationCategory ? <WarTableCategoryHeading category={operationCategory} onBack={() => browseCategory(null)} />
           : <WarTableCategories onBrowse={browseCategory} destination />}
         {showCampaign ? <>
-        <C1CampaignCard ladderEnabled={ladder.state?.enabled}/>
-        <CampaignLadder model={ladder} onClaimed={syncLadderProgression}/>
-        {replayPanel}
-        {!progression?.campaignC1Preview&&progression?.completed&&progression.operations?.["broken-signal"]
-          ?<CinematicArchive/>:null}
-        {operationCategory === "campaign" && progression?.counterstrike ? <CounterstrikeCard /> : null}
-        {operationCategory === "campaign" && !operation && !deadRelay && !acceptedChapter && !progression?.counterstrike ? <p className="t-wtv2-empty" role="status">Campaign information is not available. Refresh Tactical Ops to sync.</p> : null}
+        {operationCategory === "campaign" && !operation && !deadRelay && !acceptedChapter && !offer ? <p className="t-wtv2-empty" role="status">Campaign status is unavailable. Refresh the War Table to try again.</p> : null}
         {operation ? <section className="t-panel t-wt-section" aria-label="Broken Signal story campaign">
           <div className="t-wt-section-head">
             <div><span className="t-kicker">STORY CAMPAIGN · OPERATION 01</span><h2 className="t-title">BROKEN SIGNAL</h2></div>
@@ -618,26 +674,29 @@ function WarTable() {
                 <strong>{mission.name}</strong>
                 <small>{accepted ? "ACCEPTED" : status === "cleared" ? "CLEARED" : status === "available" ? "AVAILABLE" : "LOCKED"}</small>
                 <button className="t-btn" type="button" disabled={loading || !playable || Boolean(operation.activeMissionRun && !accepted)} onClick={() => openOperationBrief(id)}>
-                  {accepted ? "RESUME" : status === "locked" ? "LOCKED" : !supported ? "SERVER SUPPORT REQUIRED" : status === "cleared" ? "REPLAY" : "VIEW BRIEF"}
+                  {accepted ? "RESUME" : status === "locked" ? "LOCKED" : !supported ? "UNAVAILABLE" : status === "cleared" ? "REPLAY" : "VIEW BRIEF"}
                 </button>
               </div>;
             })}
           </div>
         </section> : null}
         {acceptedChapter && chapterView ? <section className="t-panel t-chapter-readout" aria-label="Server accepted doctrine chapter">
-          <div className="t-kicker">CAMPAIGN CHAPTER · SERVER RECORDED</div>
+          <div className="t-kicker">GHOST SIGNAL · CAMPAIGN CHAPTER</div>
           <h2 className="t-title">{chapterView.title}</h2>
           <div className="t-chapter-steps">{acceptedChapter.status === "AVAILABLE" ? (Object.entries(DOCTRINES).map(([id,def]) =>
             <div key={id}><strong>{id} · {def.title}</strong><p>{def.copy}</p>{id==="RECON" ? <button type="button" className="t-btn t-btn-primary" disabled={loading||chapterSaving} onClick={()=>void chooseDoctrine()}>COMMIT TO GHOST SIGNAL</button> : <small>Future doctrine · not yet operational</small>}</div>)) :
-            <><strong>{chapterView.stage} / {chapterView.total} OPERATIONS VERIFIED</strong>
+            <><strong>{chapterView.stage} / {chapterView.total} MISSIONS COMPLETE</strong>
             <p>{chapterView.nextMissionName ? `NEXT · ${chapterView.nextMissionName}` : "CHAPTER COMPLETE"}</p></>}</div>
-          {acceptedChapter.status==="ACTIVE" && acceptedChapter.doctrine==="RECON" ? <button type="button" className="t-btn t-btn-primary" disabled={loading||chapterSaving} onClick={() => openChapterBrief()}>{acceptedChapter.activeRunId?"RESUME CHAPTER RUN":"DEPLOY NEXT CHAPTER OP"}</button>:null}
+          {acceptedChapter.status==="ACTIVE" && acceptedChapter.doctrine==="RECON" && (acceptedChapter.activeRunId || !chapterStartsPaused || chapterView.stage!==0) ? <button type="button" className="t-btn t-btn-primary" disabled={loading||chapterSaving} onClick={() => openChapterBrief()}>{acceptedChapter.activeRunId?"RESUME CHAPTER RUN":"DEPLOY NEXT CHAPTER OP"}</button>:null}
           {acceptedChapter.status==="COMPLETED"?<strong>{acceptedChapter.intelConsumedByRunId?"INTEL DEPLOYED IN AN ACCEPTED RUN":"RECON INTEL READY · DELAY NEXT ELIGIBLE REINFORCEMENT"}</strong>:null}
           <p>{chapterView.consequence}</p>
           <small>{acceptedChapter.status === "AVAILABLE" ? "Doctrine selection becomes playable only after the server exposes a verified choice action. No client-only selection." : "Mission progress advances only on the next accepted server receipt. Existing Field Ops can still be played normally."}</small>
         </section> : null}
 
         {deadRelay?.status !== "cleared" || operationCategory === "campaign" ? deadRelayCampaign : null}
+        <C1CampaignCard ladderEnabled={ladder.state?.enabled}/>
+        <CampaignLadder model={ladder} onClaimed={syncLadderProgression}/>
+        {replayPanel}
         </> : null}
         {showChallenges ? <>
         {operationCategory === "challenges" ? <section className="t-panel t-wtv2-challenge-access" aria-label="Field challenges">
@@ -650,7 +709,9 @@ function WarTable() {
             <button type="button" className="t-btn" onClick={() => { setOperationCategory(null); setDeckTab("command"); deckRef.current?.scrollTo({ top: 0 }); }}>COMMAND RECORDS</button>
           </div>
         </section> : null}
-        {trials?.enabled ? <section className="t-panel t-wt-section" aria-label="Relay Pressure levels">
+        <CounterstrikeCard />
+        {progression?.lastHowl ? <LastHowlCard /> : null}
+        {trials?.enabled || trials?.activeRun ? <section className="t-panel t-wt-section" aria-label="Relay Pressure levels">
           <div className="t-wt-section-head"><div><span className="t-kicker">SIX TACTICAL TESTS</span><h2 className="t-title">SIGNAL TRIALS</h2></div><strong>{trials.highestCleared}/6</strong></div>
           <div className="t-brief-grid t-wt-canon-grid">{Array.from({length:6},(_,i)=>i+1).map(level=>{
             const mission=relayPressureMission(level,signalTrialRevision(level,trials));
@@ -669,7 +730,7 @@ function WarTable() {
             <span className="t-cd-live-count">{activeMissionIds.length} ACTIVE</span>
           </div>
           {carrierJamEntry}
-          {operationCategory === "field-ops" && !activeMissionDefs.length ? <p className="t-wtv2-empty" role="status">No active Field Ops in the current board. Refresh to sync the rotation.</p> : null}
+          {operationCategory === "field-ops" && !activeMissionDefs.length ? <p className="t-wtv2-empty" role="status">No Field Ops on the board. Refresh to check the rotation.</p> : null}
           <nav className="t-op-selector" aria-label="Select a Field Op">
             {activeMissionDefs.map((mission, index) => (
               <button key={mission.missionId} type="button" aria-pressed={(selectedFieldOp && activeMissionIds.includes(selectedFieldOp) ? selectedFieldOp : activeMissionIds[0]) === mission.missionId}
@@ -750,8 +811,10 @@ function WarTable() {
 
 
         </div> : null}
-        {deckTab === "archive" ? <div className="t-command-pane" aria-label="Legacy records and test settings">
+        {deckTab === "archive" ? <div className="t-command-pane" aria-label="Legacy records">
         <WarTablePlate plate="legacy" />
+        <CinematicArchive />
+        <TacticalHonorsCollection />
         <CounterstrikeCard archive />
         {deadRelay?.status === "cleared" ? deadRelayCampaign : null}
 
@@ -780,7 +843,7 @@ function WarTable() {
                   <strong>{mission.name}</strong>
                   <small>{status === "cleared" ? "CLEARED" : status === "available" ? "AVAILABLE" : "LOCKED"}</small>
                   <button type="button" className="t-btn" disabled={!isPlayable} onClick={() => openOperationBrief(missionId)}>
-                    {!supported && status !== "locked" ? "SERVER SUPPORT REQUIRED" : status === "cleared" ? "REPLAY" : status === "available" ? "VIEW BRIEF" : "LOCKED"}
+                    {!supported && status !== "locked" ? "UNAVAILABLE" : status === "cleared" ? "REPLAY" : status === "available" ? "VIEW BRIEF" : "LOCKED"}
                   </button>
                 </div>
               );
@@ -1046,30 +1109,13 @@ function Brief() {
   return (
     <div className="t-fill">
       <Background dim={0.58} />
-      <div ref={briefPane} className={`t-brief t-deployment t-deployment-v29 t-command-art-shell t-premium-ux${briefTab === "loadout" ? " t-loadout-active" : ""}`}>
-        <header className={`t-deploy-hero t-deploy-hero-v29 t-command-brief-hero t-mission-tone-${missionVisual.tone}`}>
-          {mission ? <OperationScene mission={mission} fallback={missionVisual.art} eager /> : <img src={missionVisual.art} alt="" aria-hidden="true" />}
-          <span className="t-wt-brief-emblem" aria-hidden="true">{mission ? <MissionEmblem mission={mission} /> : null}</span>
-          <div className="t-deploy-hero-copy">
-            <div className="t-kicker">{selectedTrialLevel!==null ? `SIGNAL TRIAL ${selectedTrialLevel}/6` : fieldOp ? "FIELD OPS" : "TACTICAL OPS"} / MISSION BRIEF</div>
-            <h1 className="t-title">{title}</h1>
-          </div>
-        </header>
-
-
-        <nav className="t-command-nav t-deploy-command-nav t-command-framed-nav" aria-label="Mission preparation sections">
-          {([
-            ["mission", "01", "MISSION"],
-            ["squad", "02", "SQUAD"],
-            ["loadout", "03", "LOADOUT"],
-            ["intel", "04", "INTEL"],
-          ] as const).map(([id, index, label]) => (
-            <button type="button" key={id} className={briefTab === id ? "is-current" : ""}
-              aria-pressed={briefTab === id} onClick={() => setBriefTab(id)}>
-              <span>{index}</span><strong>{label}</strong>
-            </button>
-          ))}
-        </nav>
+      <div ref={briefPane} className={`t-brief t-deployment t-deployment-v29 t-command-art-shell t-premium-ux t-op-v3-brief${briefTab === "loadout" ? " t-loadout-active" : ""}`}>
+        <OperationPlate frame={`t-deploy-hero t-deploy-hero-v29 t-command-brief-hero t-mission-tone-${missionVisual.tone}`}
+          context={selectedTrialLevel!==null ? `SIGNAL TRIAL ${selectedTrialLevel}/6 · BRIEFING` : fieldOp ? "FIELD OPS · BRIEFING" : "TACTICAL OPS · BRIEFING"}
+          title={title} large
+          art={mission ? <OperationScene mission={mission} fallback={missionVisual.art} eager /> : <img src={missionVisual.art} alt="" aria-hidden="true" />}
+          badge={<span className="t-wt-brief-emblem" aria-hidden="true">{mission ? <MissionEmblem mission={mission} /> : null}</span>}/>
+        <MissionPreparation current={briefTab} onSelect={setBriefTab}/>
         {briefTab === "mission" ? <div className="t-command-pane t-deploy-command-pane" aria-label="Mission objective and rewards">
         {recruitMoment ? <div className="t-recruit-moment">{recruitMoment}</div> : null}
 
@@ -1082,7 +1128,7 @@ function Brief() {
               <button type="button" className="t-btn" disabled={busy} onClick={() => useBattleStore.getState().openOperationBrief(mission.missionId, undefined, undefined, true)}>Try Carrier Jam</button> : null}
             {selectedCarrierJam ? <p className="t-brief-purpose-meta">{mission?.squadHint} Recorded practice · no rewards.</p> : null}
             {quickRecover ? <p className="t-brief-purpose-meta">Get within range (normally 1 tile). {mission?.directive?.recoverEveryRounds ? `Signal opens every ${mission.directive.recoverEveryRounds} rounds. ` : ""}Recover before acting.</p> : null}
-            {selectedTrialLevel!==null ? <p className="t-brief-purpose-meta"><b>TACTICAL HINT:</b> {mission?.squadHint} {trialRun?"This accepted run restarts at round 1 with the frozen squad.":""}</p> : null}
+            {selectedTrialLevel!==null ? <p className="t-brief-purpose-meta"><b>TACTICAL HINT:</b> {mission?.squadHint} {trialRun?"Resume at round 1 with your original squad.":""}</p> : null}
             {trainingSteps.length ? (
               <ol className="t-training-steps" aria-label="How to complete this training">
                 {trainingSteps.map((step, index) => <li key={step}><span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span><p>{step}</p></li>)}
@@ -1093,13 +1139,13 @@ function Brief() {
             {fieldContract ? <div className="t-field-contract" aria-label="Mission contract">
               <div className="t-kicker">FIELD CONTRACT · {fieldContract.name}</div>
               <p>{contractCompleted ? "Completed · permanent record" : contractEligible ? fieldContract.objective
-                : resuming ? "This accepted run does not count toward Field Contracts."
-                : savedRun ? "Finish the accepted Field Op before starting a contract run."
-                : !canStartFieldContracts ? "Contracts require a compatible Field Op."
-                : "Unavailable for this rotation. Refresh the War Table for current eligibility."}</p>
+                : resuming ? "This run does not count toward Field Contracts."
+                : savedRun ? "Finish your current Field Op before starting a contract run."
+                : !canStartFieldContracts ? "This Field Op does not support contracts."
+                : "Not available on the current rotation."}</p>
             </div> : null}
             {replayPick&&replayPick.missionId===mission?.missionId ? <p className="t-brief-purpose-meta">
-              {replayModeLabel(replayPick.mode)} · target {replaySlotLabel(replayPick.targetSlot)} · fixed on server acceptance
+              {replayModeLabel(replayPick.mode)} · Target: {replaySlotLabel(replayPick.targetSlot)}
             </p> : null}
             {deploymentWindow ? <p className="t-brief-purpose-meta" data-g4-brief-window="true">{resuming ? "ACCEPTED TIMING · " : ""}{deploymentWindow.text}</p> : null}
             {purpose && !fieldContext.masteryChallenge && !recoverBrief ? <p className="t-brief-purpose-meta"><b>WATCH FOR:</b> {hold?.copy ?? (mission?.missionId === "dead-relay-guardian" ? missionIntel : purpose.tacticalThreat)}</p> : null}
@@ -1525,7 +1571,7 @@ function Results() {
     const next=verified?.victory ? Math.min(6,selectedTrialLevel+1) : selectedTrialLevel;
     return <div className="t-fill"><Background dim={0.6}/><div className="t-overlay t-results-overlay"><div className={`t-modal t-panel t-results ${results.victory?"is-victory":"is-failure"}`} data-signal-trial-result={selectedTrialLevel}>
       <span className="t-kicker">SIGNAL TRIAL {selectedTrialLevel}/6 · RELAY PRESSURE</span><h2 className="t-title">{verified ? verified.victory ? "TRIAL CLEARED" : "TRIAL FAILED" : "RECORDING TRIAL"}</h2>
-      <p>{verified ? verified.victory ? `Level ${selectedTrialLevel} recorded. ${selectedTrialLevel<6?"Next pressure level unlocked.":"All six Trials cleared."}` : verified.failureReason==="DEADLINE" ? "The relay was not secured before the deadline. Reposition earlier and protect the holder." : "Your squad fell before securing the relay." : "The result must be recorded by the server before advancing."}</p>
+      <p>{verified ? verified.victory ? `Level ${selectedTrialLevel} recorded. ${selectedTrialLevel<6?"Next pressure level unlocked.":"All six Trials cleared."}` : verified.failureReason==="DEADLINE" ? "The relay was not secured before the deadline. Reposition earlier and protect the holder." : "Your squad fell before securing the relay." : "Save this result to unlock the next trial."}</p>
       <p>Turns: {results.turns} · Squad standing: {results.squadStanding}/{results.squadDeployed} · No currency or Commander rewards.</p>
       {verified ? <div className="t-brief-actions"><button className="t-btn t-btn-primary" type="button" onClick={()=>continueOnboarding(verified.victory)}>{verified.victory ? selectedTrialLevel===6 ? "REPLAY FINAL TRIAL" : `NEXT TRIAL ${next}` : "RETRY TRIAL"}</button><button className="t-btn" type="button" onClick={backToHub}>WAR TABLE</button></div> : <button className="t-btn t-btn-primary" type="button" disabled={progressionCommitPending} onClick={()=>void saveTrialResult()}>{progressionCommitPending?"RECORDING…":"RETRY RECORDING"}</button>}
       {progressionError ? <p role="alert">{progressionError}</p>:null}
@@ -1601,7 +1647,7 @@ function Results() {
         <MasteryFeedback changes={recordedFieldResult.masteryChanges} victory={recordedFieldResult.victory} />
         {progression?.playerGrowth && results.victory && progression.playerGrowth.earnedPoints > progression.playerGrowth.spentPoints ? <p>{progression.playerGrowth.earnedPoints - progression.playerGrowth.spentPoints} SKILL POINTS AVAILABLE · Total unspent balance, not points earned this run. Open the War Table Skillbook to spend them.</p> : null}
       </details> : null}
-      <details className="t-detail"><summary>Combat report · this device</summary>
+      <details className="t-detail"><summary>Combat details</summary>
         {buildProof}
         <PlayerIdentityCard />
         <dl className="t-stats"><div><dt>Turns</dt><dd>{results.turns}</dd></div><div><dt>Eliminated</dt><dd>{results.hostilesEliminated}</dd></div><div><dt>Squad standing</dt><dd>{results.squadStanding} / {results.squadDeployed}</dd></div><div><dt>Damage taken</dt><dd>{results.damageTaken}</dd></div></dl>

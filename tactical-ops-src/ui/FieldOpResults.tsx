@@ -12,6 +12,7 @@ import { tacticalActionImageForSkill } from "./tacticalActionIcons";
 import { getHost, type ForgeUpgrade } from "../host/bridge";
 import { TacticalLootReveal, TacticalHonorsCollection } from "./TacticalLootHonors";
 import { parseLootHonors } from "../data/lootHonors";
+import { OperationPlate, OperationRecord } from "./OperationPresentation";
 
 function LegacyRewardReveal({milestone}:{milestone:FieldLegacyMilestone|null}) {
   if (!milestone || milestone.status==="UNAVAILABLE") return null;
@@ -149,19 +150,13 @@ export function FieldOpResults({ victory, missionName, plate, receipt, milestone
         {primaryAction}
         <small>{missionName} · {contractName(award.id)} completed · {award.count}/3</small>
       </div>
-    </section> : <header className={`t-outcome-hero${victory ? " t-fr-triumph" : ""}`}>
-      <img className="t-results-plate" src={plate} alt="" aria-hidden="true" />
-      {victory ? <span className="t-fr-triumph-emblem" aria-hidden="true"><ShieldCheck /></span> : null}
-      <div className="t-kicker">{missionName}</div>
-      <h2 className="t-title">{victory ? "VICTORY" : "DEFEAT"}</h2>
-      {confirmedBeat ? <button type="button" className="t-fr-skip-beat" onClick={() => setConfirmedBeat(false)} aria-label="Skip victory animation">SKIP ANIMATION</button> : null}
-      {!victory ? <p className="t-fr-outcome">{failure}</p> : null}
-    </header>}
-    <div className="t-fr-record" role="status" aria-live="polite" aria-atomic="true">
-      {receipt ? <Check aria-hidden="true" /> : state === "failed" ? <AlertTriangle aria-hidden="true" /> : <Shield aria-hidden="true" />}
-      <div><strong>{receipt ? "SERVER RECORDED" : pending ? "RECORDING RESULT…" : error ? "RECORDING FAILED" : "RESULT NOT RECORDED"}</strong>
-        <p>{receipt ? "Receipt-confirmed progress below." : pending ? "Waiting for confirmation. Earnings are not confirmed yet." : "Earnings are not confirmed. Retry saving this result."}</p></div>
-    </div>
+    </section> : <OperationPlate frame={`t-outcome-hero${victory ? " t-fr-triumph" : ""}`} title={victory ? "VICTORY" : "DEFEAT"}
+        context={missionName} art={<img className="t-results-plate" src={plate} alt="" aria-hidden="true" />}
+        badge={victory ? <span className="t-fr-triumph-emblem" aria-hidden="true"><ShieldCheck /></span> : null}>
+        {confirmedBeat ? <button type="button" className="t-fr-skip-beat" onClick={() => setConfirmedBeat(false)} aria-label="Skip victory animation">SKIP ANIMATION</button> : null}
+        {!victory ? <p className="t-fr-outcome">{failure}</p> : null}
+      </OperationPlate>}
+    <OperationRecord state={state} icon={receipt ? <Check aria-hidden="true" /> : state === "failed" ? <AlertTriangle aria-hidden="true" /> : <Shield aria-hidden="true" />} />
     {state === "failed" ? <p className="t-fr-error" role="alert">{error}</p> : null}
     {receipt && enhanced.state !== "confirmed" ? <section className="t-fr-consequence" aria-label="Character payout">
       <span className="t-kicker">{payout ? "CONFIRMED PAYOUT" : tacticalOnly ? "TACTICAL RESULT" : "CHARACTER PAYOUT"}</span>
@@ -185,7 +180,6 @@ export function FieldOpResults({ victory, missionName, plate, receipt, milestone
       <strong>+8 SCRAP</strong>
       <p>Rustfang Fangs · ★2 in Forge.</p>
     </section> : null}
-    {payout && !pending ? <NextForgeUpgrade key={payout.runId} /> : null}
     {receipt?.victory ? <LegacyRewardReveal milestone={milestone} /> : null}
     {award && !reachReward ? <section className="t-fr-consequence t-field-contract" aria-label="Confirmed field contract">
       <div className="t-kicker">{contractName(award.id)} completed · {award.count}/3</div>
@@ -209,6 +203,7 @@ export function FieldOpResults({ victory, missionName, plate, receipt, milestone
     </section> : null}
     {receipt && !reachReward ? <div className="t-fr-next"><span className="t-kicker">WHAT’S NEXT</span>{nextObjective ? <p>{nextObjective}</p> : null}</div> : null}
     {!reachReward ? primaryAction : null}
+    {payout && !pending ? <NextForgeUpgrade key={payout.runId} /> : null}
     {receipt ? <details className="t-fr-ledger">
       <summary><span>MISSION RECORD</span><small>Commander · Veteran · Mastery · Rewards</small></summary>
       <section className="t-fr-earned" aria-label="Confirmed mission earnings">
@@ -264,18 +259,11 @@ export function SpecialFieldOpResults({ victory, missionName, plate, receipt, mi
   return <div className={`t-modal t-panel t-results t-field-results t-special-field-results ${victory ? "is-victory" : "is-failure"}`}
     data-special-result={kind} data-recording={state}
     data-milestone={newLockdownMilestone ? "confirmed" : undefined}>
-    <header className="t-outcome-hero">
-      <img className="t-results-plate" src={plate} alt="" aria-hidden="true" />
-      <div className="t-kicker">{missionName}</div>
-      <h2 className="t-title">{victory ? "VICTORY" : "DEFEAT"}</h2>
+    <OperationPlate frame="t-outcome-hero" title={victory ? "VICTORY" : "DEFEAT"} context={missionName}
+      art={<img className="t-results-plate" src={plate} alt="" aria-hidden="true" />}>
       {!victory ? <p className="t-fr-outcome">{failure}</p> : null}
-    </header>
-    <div className="t-fr-record" role="status" aria-live="polite" aria-atomic="true">
-      {receipt ? <Check aria-hidden="true" /> : state === "failed" ? <AlertTriangle aria-hidden="true" /> : <Shield aria-hidden="true" />}
-      <div><strong>{receipt ? "SERVER RECORDED" : pending ? "RECORDING RESULT…" : error ? "RECORDING FAILED" : "RESULT NOT RECORDED"}</strong>
-        <p>{receipt ? "Accepted mission receipt confirmed." : pending ? "Waiting for the server receipt; no saved progress confirmed." :
-          "The local result has not been saved. Retry recording."}</p></div>
-    </div>
+    </OperationPlate>
+    <OperationRecord state={state} icon={receipt ? <Check aria-hidden="true" /> : state === "failed" ? <AlertTriangle aria-hidden="true" /> : <Shield aria-hidden="true" />} />
     {state === "failed" ? <p className="t-fr-error" role="alert">{error}</p> : null}
     {receipt ? <>
       <section className="t-special-achievement" aria-label="Server-confirmed special operation result">

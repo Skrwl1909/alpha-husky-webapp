@@ -14,7 +14,7 @@ import { signalTrialRevision } from "../data/signalTrials";
 import { resolveCurrentEncounter } from "../data/onboarding";
 import { foundationBattleGuidance } from "./playerGuidance";
 import { Profiler, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { Axe, ChevronsRight, Crosshair, HeartPulse, LogOut, PawPrint, Shield, Slash, Swords, Target, Volume2, VolumeX } from "lucide-react";
+import { Axe, ChevronDown, ChevronsRight, Crosshair, HeartPulse, LogOut, PawPrint, Shield, Slash, Swords, Target, Volume2, VolumeX } from "lucide-react";
 import { useBattleStore, moveCellsNow } from "../store/battleStore";
 import { fieldPercent, cellKey, chebyshev } from "../combat/movement";
 import { availableSkills } from "../combat/skills";
@@ -383,9 +383,10 @@ function StatusStrip() {
   const acceptedText = acceptedStats ? `SERVER-LOCKED ${powerLabel} · MAX HP ${acceptedStats.hp} · ATK ${acceptedStats.atk} · DEF ${acceptedStats.def} · SPD ${acceptedStats.spd} · ` : "";
   const detail = `${acceptedText}${inspected && inspected.id !== unit.id ? `${inspected.name} ${displayHp[inspected.id] ?? inspected.hp}/${inspected.maxHp} HP · ` : ""}${statusNames ? `${statusNames} · ` : ""}LIVE ATK ${atk} · DEF ${defn} · SPD ${effectiveSpd(unit)} · MOV ${unit.move}${kit ? ` · ${kit}` : ""}`;
   return (
-    <button type="button" className={`t-status t-hud-card ${expanded ? "is-expanded" : ""} ${unit.team}${isAlpha ? " is-alpha" : ""}`} onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} aria-label={`Acting unit: ${unit.name}, ${hp} of ${unit.maxHp} HP. ${expanded ? detail + ". Tap to close details" : `${acceptedStats ? `Server-confirmed ${powerLabel} power. ` : ""}${statusNames ? statusNames + ". " : ""}Toggle combat details`}`}>
+    <button type="button" title={expanded ? detail : undefined} className={`t-status t-hud-card ${expanded ? "is-expanded" : ""} ${unit.team}${isAlpha ? " is-alpha" : ""}`} onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} aria-label={`Acting unit: ${unit.name}, ${hp} of ${unit.maxHp} HP. ${expanded ? detail + ". Tap to close details" : `${acceptedStats ? `Server-confirmed ${powerLabel} power. ` : ""}${statusNames ? statusNames + ". " : ""}Toggle combat details`}`}>
       <HudPortrait key={unit.id} unit={unit} />
       <div className="t-status-main">
+        <small className="t-hud-v3-kicker">{unit.team === "enemy" ? "Enemy acting" : activeId ? "Acting unit" : "Squad"}</small>
         <div className="t-status-head">
           <div className="t-status-name">{unit.name}</div>
           {acceptedStats ? <span className="t-run-power-chip" title={`Server-frozen ${powerLabel} for this accepted run`}>{powerLabel}</span> : null}
@@ -416,6 +417,7 @@ function StatusStrip() {
           </div>
         ) : null}
       </div>
+      <ChevronDown className="t-hud-v3-chevron" aria-hidden="true" />
       <span className="t-status-detail">{detail}</span>
       <dl className="t-status-stats">
         <div>
@@ -465,9 +467,17 @@ function ObjectiveChip() {
   if(deadRun&&deadAir){
     const goal={inspect:"Inspect the terminal",pickup:"Recover the key",extract:"Extract the bearer",extracted:"Bearer extracted"}[deadAir.phase];
     const bearer=deadAir.carrierId?battle.units.find(u=>u.id===deadAir.carrierId):null;
-    return <div className="t-obj-chip t-hud-card c11-obj" aria-label={"Mission objective: "+goal}>
-      <strong>{goal}</strong>{bearer?<span className="t-objective-summary c11-bearer">Key bearer: {bearer.name}</span>:null}
-    </div>;
+    const instruction = {inspect:"Move next to the terminal, then inspect.",pickup:"Move onto the key tile, then take the key.",extract:"Move the key bearer onto the extraction tile.",extracted:"Wait for the server to confirm the result."}[deadAir.phase];
+    const detail = bearer ? `${bearer.name} has the key. ${instruction}` : instruction;
+    return <button type="button" className={`t-obj-chip t-hud-card c11-obj ${expanded ? "is-expanded" : ""}`}
+      onClick={() => setExpanded((value) => !value)} aria-expanded={expanded}
+      title={expanded ? detail : undefined} aria-label={`Mission objective: ${goal}. ${expanded ? detail : "Tap for details."}`}>
+      <span className="t-hud-v3-kicker">Mission objective</span>
+      <strong>{goal}</strong>
+      <span className={`t-objective-summary${bearer ? " c11-bearer" : ""}`}>{bearer ? `Key bearer: ${bearer.name}` : deadAir.phase === "inspect" ? "Find the marked terminal" : deadAir.phase === "pickup" ? "Reach the marked key tile" : deadAir.phase === "extracted" ? "Awaiting confirmation" : "Reach the extraction tile"}</span>
+      <span className="t-objective-detail">{detail}</span>
+      <ChevronDown className="t-hud-v3-chevron" aria-hidden="true" />
+    </button>;
   }
   if (!rulesText && !mission?.challenge && !objective && !training) return null;
   const jammed = objective?.type === "RECOVER" && !recoverSignalOpen(battle);
@@ -514,10 +524,12 @@ function ObjectiveChip() {
     : objective?.type === "INTERCEPT" ? liveGoal === "COURIER STOPPED" ? liveGoal : "BEFORE THE EXIT"
     : directive.status;
   return (
-    <button type="button" className={`t-obj-chip t-hud-card ${training ? "is-training" : ""} ${expanded ? "is-expanded" : ""}`} onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} aria-label={`Mission objective: ${liveGoal || title}. ${expanded ? detail + " Tap to close details." : (trainingCue?.title || directive.status) + ". Tap for details."}`}>
+    <button type="button" title={expanded ? detail : undefined} className={`t-obj-chip t-hud-card ${training ? "is-training" : ""} ${expanded ? "is-expanded" : ""}`} onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} aria-label={`Mission objective: ${liveGoal || title}. ${expanded ? detail + " Tap to close details." : (trainingCue?.title || directive.status) + ". Tap for details."}`}>
+      <span className="t-hud-v3-kicker">{training ? "Training objective" : "Mission objective"}</span>
       <strong>{heading}</strong>
       <span className="t-objective-summary" key={heading + summary} data-objective-state={objective?.type === "HOLD" ? summary : undefined}>{summary}</span>
       <span className="t-objective-detail">{detail}</span>
+      <ChevronDown className="t-hud-v3-chevron" aria-hidden="true" />
       <span className="t-objective-directive">{directive.status}</span>
       <small className="t-objective-action">{directive.action}</small>
       {packBoughtTime ? <small data-player-voice-hound="true">HOUND HELD BACK! · ARRIVES ROUND {activeHound!.triggerRound}</small> : null}
@@ -566,7 +578,7 @@ function SkillHud({ actionStates, usedSkillId }: { actionStates: ReturnType<type
     );
   }
   return (
-    <div className={`t-actions${recoveryMission ? " has-obj" : ""}`}>
+    <div className={`t-actions${recoveryMission || op && op !== "extracted" ? " has-obj" : ""}`} aria-label="Combat actions">
       {([0, 1, 2] as const).map((i) => {
         const sk = skills[i];
         const on = battle.actionSkillId && sk && battle.actionSkillId === sk.id;
@@ -608,7 +620,7 @@ function SkillHud({ actionStates, usedSkillId }: { actionStates: ReturnType<type
       {op&&op!=="extracted"?<button type="button" className={`t-act t-act-obj ${deadReady?"on":"cooling"}`}
         aria-label={op==="inspect"?"Inspect terminal":op==="pickup"?"Pick up key":"Extract bearer"}
         disabled={!deadReady} onClick={()=>{unlockAudio();interact(op);}}>
-        <span className="slot">OBJ</span><ActionArt src={tacticalActionImageForCommand("recover")} archetype={RECOVER_PRESENTATION.archetype}/>
+        <span className="t-act-keyline" aria-hidden="true"><span className="slot">OBJ</span></span><ActionArt src={tacticalActionImageForCommand("recover")} archetype={RECOVER_PRESENTATION.archetype}/>
         <span className="name">{op==="inspect"?"INSPECT":op==="pickup"?"TAKE KEY":"EXTRACT"}</span>
         <span className="meta">{deadReady?"READY":op==="extract"?"BEARER ONLY":"REACH TARGET"}</span>
       </button>:null}
@@ -745,7 +757,7 @@ export function BattleScreen() {
       if (import.meta.env.DEV) console.info("[Tactical UX render]", { phase, reactRenderMs: Math.round(duration * 10) / 10 });
     }}>
     <div
-      className={`t-battle${training ? " is-foundation-training" : ""}${BATTLEFIELD_VNEXT_PREVIEW ? " battlefield-vnext-preview" : ""}${focusPresentation ? ` is-focusing focus-${focusPresentation.targetClass} effect-${focusPresentation.effectClass}` : ""}`}
+      className={`t-battle t-combat-hud-v3${training ? " is-foundation-training" : ""}${BATTLEFIELD_VNEXT_PREVIEW ? " battlefield-vnext-preview" : ""}${focusPresentation ? ` is-focusing focus-${focusPresentation.targetClass} effect-${focusPresentation.effectClass}` : ""}`}
       data-projection="relay-overhead-v1"
       data-impact-kind={impactPresentation?.effectClass || "damage"}
       data-decision={presentation.mode}
@@ -753,8 +765,9 @@ export function BattleScreen() {
     >
       <CounterstrikeSignal/>
       <header className="t-top t-battle-hud-rail" data-last-howl={lastHowl ? "true" : undefined} aria-label="Battle status and mission">
+        {!lastHowl ? <ObjectiveChip /> : null}
         <StatusStrip />
-        {lastHowl ? <LastHowlHud view={lastHowl} /> : <ObjectiveChip />}
+        {lastHowl ? <LastHowlHud view={lastHowl} /> : null}
       </header>
       <div className="t-field-wrap">
         <div
@@ -771,7 +784,7 @@ export function BattleScreen() {
           <div className="t-field-grade" />
           <div className="t-vignette" />
           <div className={`t-command-cue${combatMoment ? " t-master-moment-cue" : ""}`} role="status" aria-live="polite" aria-atomic="true">
-            <p><strong>{presentation.title}</strong><span>{presentation.detail}</span></p>
+            <p><strong><span className="t-hud-v3-state" aria-hidden="true" />{presentation.title}</strong><span>{presentation.detail}</span></p>
             {presentation.mode === "REACT" && presentation.threatenedAllyNames.length
               ? <small className="t-p2-threat-readout">AT RISK · {presentation.threatenedAllyNames.join(" / ")}</small> : null}
             {presentation.targeting && aimedEffect ? <small>{[aimedEffect.geometry, ...aimedEffect.effects].join(" · ")}</small> : null}
@@ -1036,7 +1049,7 @@ export function BattleScreen() {
         {busy ? "Resolving action…" : presentation.targeting ? null
           : ticker && /not accepted|not confirmed|unavailable|cancelled|not legal|cannot act|not available|cooling down|Choose a highlighted|rejected/i.test(ticker) ? ticker : null}
       </div>
-      <footer className={`t-dock${objective?.type === "RECOVER" && !objective.completed ? " has-recovery" : ""}`}>
+      <footer className={`t-dock${objective?.type === "RECOVER" && !objective.completed ? " has-recovery" : ""}`} aria-label="Command dock">
         <button
           type="button"
           className="t-icon-btn"

@@ -230,6 +230,7 @@ try {
     await page.getByRole("button",{name:"BACK",exact:true}).tap();
     await page.evaluate(() => fixture.apply());
     await page.getByRole("button",{name:/OPERATIONS/}).tap();
+    await page.getByRole("button",{name:"Browse Field Ops",exact:true}).tap();
     await page.getByRole("region",{name:"Current Field Ops"}).getByRole("button",{name:"VIEW BRIEF"}).tap();
     await loadoutTab.tap();
     assert.equal(await reach.getAttribute("aria-pressed"),"true","canonical selection survives reopening");
@@ -276,7 +277,7 @@ try {
       assert(dealt.damage > 0 && dealt.bleed,"A2 hits and applies Bleed from two cells");
     }
     await page.evaluate(() => fixture.store.getState().backToHub());
-    await page.locator("[data-primary-purpose] button").tap();
+    await page.locator("[data-saved-mode=field] button").tap();
     await loadoutTab.tap();
     assert.match(await loadout.innerText(),/Locked for current run.*Finish the accepted Field Op/s);
     assert.equal(await reach.getAttribute("aria-pressed"),"true");
@@ -296,7 +297,7 @@ try {
     await page.getByRole("button",{name:/^NEXT:/}).tap();
     assert.equal(await page.evaluate(() => fixture.store.getState().screen),"brief");
     await page.evaluate(() => fixture.legacyBrief());
-    assert.match(await contract.innerText(),/Finish the accepted Field Op/);
+    assert.match(await contract.innerText(),/Finish your current Field Op/);
     await page.getByLabel("Mission preparation sections").getByRole("button",{name:/LOADOUT/}).tap();
     assert.match(await loadout.innerText(),/Locked for current run/);
     assert(await reach.isDisabled());

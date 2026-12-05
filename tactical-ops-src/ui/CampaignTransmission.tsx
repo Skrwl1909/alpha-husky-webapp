@@ -1,4 +1,5 @@
 import {useEffect,useId,useRef,useState} from "react";
+import {ArrowRight,Check,Play,RotateCcw,Volume2,VolumeX} from "lucide-react";
 import type {StoryLine} from "../data/op03Narrative";
 
 /** Presentation only: no store, mission API, identity or progression access. */
@@ -60,6 +61,22 @@ function SpeakerMark({speaker}:{speaker:StoryLine["speaker"]}){
   </svg>;
 }
 
+const formatLine=(line:number)=>String(line).padStart(2,"0");
+function ChannelTitle({title,titleId}:{title:string;titleId:string}){
+  return <div className="ctv2-heading">
+    <span className="ctv2-tag"><i aria-hidden="true"/>Transmission</span>
+    <h3 id={titleId}>{title}</h3>
+  </div>;
+}
+function SignalProgress({at,total}:{at:number;total:number}){
+  return <div className="ctv2-progress" role="img" aria-label={`Line ${at+1} of ${total}`}>
+    <span className="ctv2-step" aria-hidden="true"><b>{formatLine(at+1)}</b> / {formatLine(total)}</span>
+    <span className="ctv2-track" aria-hidden="true">
+      {Array.from({length:total},(_,slot)=><i key={slot} data-state={slot===at?"current":slot<at?"read":"ahead"}/>)}
+    </span>
+  </div>;
+}
+
 function TransmissionBody({id,title,lines,variant="full",autoStart=true,replay=true,onComplete}:CampaignTransmissionProps){
   const titleId=useId();
   const [at,setAt]=useState(autoStart?0:-1);
@@ -102,33 +119,36 @@ function TransmissionBody({id,title,lines,variant="full",autoStart=true,replay=t
   if(!line){
     if(!replay&&hasPlayed)return null;
     return <section className={`ctv2 ctv2-${variant} ctv2-rest`} aria-labelledby={titleId} data-campaign-transmission={id}>
-      <div className="ctv2-header"><span className="ctv2-tag">Transmission</span><h3 id={titleId}>{title}</h3></div>
-      <button type="button" ref={controls} className="ctv2-button" onClick={e=>listen(e.detail===0)}>{hasPlayed?"Replay":"Listen"}</button>
+      <ChannelTitle title={title} titleId={titleId}/>
+      <button type="button" ref={controls} className="ctv2-button ctv2-replay" onClick={e=>listen(e.detail===0)}>
+        {hasPlayed?<RotateCcw aria-hidden="true"/>:<Play aria-hidden="true"/>}{hasPlayed?"Replay":"Listen"}
+      </button>
     </section>;
   }
   return <section className={`ctv2 ctv2-${variant}`} aria-labelledby={titleId}
     data-campaign-transmission={id} data-speaker={line.speaker}>
     <header className="ctv2-header">
-      <span className="ctv2-tag">Transmission</span>
-      <h3 id={titleId}>{title}</h3>
-      <span className="ctv2-step" aria-label={`Line ${at+1} of ${lines.length}`}>{String(at+1).padStart(2,"0")} / {String(lines.length).padStart(2,"0")}</span>
+      <ChannelTitle title={title} titleId={titleId}/>
+      <SignalProgress at={at} total={lines.length}/>
     </header>
     <div aria-live="polite" aria-atomic="true" className="ctv2-message" lang="en">
       <SpeakerMark key={line.speaker} speaker={line.speaker}/>
       <div className="ctv2-copy">
         <strong>{line.speaker==="COMMS"?"Pack Comms":"Howler"}</strong>
-        <p>{line.en}</p>
+        <p key={at}>{line.en}</p>
       </div>
       <div key={at} className="ctv2-wave" aria-hidden="true"><i/><i/><i/><i/></div>
     </div>
     <footer className="ctv2-actions">
-      <button type="button" className="ctv2-button" aria-pressed={sound} aria-label="Transmission sound" onClick={toggleSound}>Sound {sound?"on":"off"}</button>
+      <button type="button" className="ctv2-button ctv2-sound" aria-pressed={sound} aria-label="Transmission sound" onClick={toggleSound}>
+        {sound?<Volume2 aria-hidden="true"/>:<VolumeX aria-hidden="true"/>}Sound {sound?"on":"off"}
+      </button>
       <button type="button" className="ctv2-button ctv2-skip" aria-label="Skip transmission" onClick={e=>complete("skip",e.detail===0)}>Skip</button>
       <button type="button" ref={controls} className="ctv2-button ctv2-next" onClick={e=>{
         if(at+1===lines.length){complete("complete",e.detail===0);return;}
         if(sound)playChannelTick();
         setAt(at+1);
-      }}>{at+1===lines.length?"Finish":"Next"}</button>
+      }}>{at+1===lines.length?"Finish":"Next"}{at+1===lines.length?<Check aria-hidden="true"/>:<ArrowRight aria-hidden="true"/>}</button>
     </footer>
   </section>;
 }

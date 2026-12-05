@@ -53,7 +53,7 @@ try{
    await tactics.locator('summary').click();
    assert(await tactics.getByText(/ALPHA:|SHADOW:|CNC:/).first().isVisible(),'Real build notes remain accessible');
   } else {
-   await page.getByText('Combat report · this device',{exact:true}).click();
+   await page.getByText('Combat details',{exact:true}).click();
    assert(await page.getByText('YOUR BUILD MATTERED',{exact:true}).isVisible());
    assert(await page.getByText(/SHADOW: GUARD prevented 8 damage/).isVisible());
    await page.screenshot({path:out+'/'+width+'-results-observed.png',fullPage:true});

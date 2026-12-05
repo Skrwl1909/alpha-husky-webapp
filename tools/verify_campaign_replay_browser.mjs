@@ -84,6 +84,8 @@ try{
  await panel.getByText("Broken Signal",{exact:true}).click();
  await panel.getByText("The Silent Route",{exact:true}).click();
  await panel.getByText("Supply progress: 4/5", {exact:false}).waitFor();
+ assert.equal(await panel.getByText("27 / 30 eligible rolls",{exact:false}).isVisible(),false);
+ await panel.getByText("Rewards & weekly rules",{exact:true}).click();
  await panel.getByText("27 / 30 eligible rolls",{exact:false}).waitFor();
  assert.equal(await panel.getByText("The Dead Relay",{exact:true}).count(),0);
  for(const width of [320,360,390,430]){

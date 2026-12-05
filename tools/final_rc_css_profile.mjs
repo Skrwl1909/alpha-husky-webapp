@@ -7,9 +7,11 @@ import {relative,resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const PROFILE={
+  "tactical-ops-src/ui/combatHudV3.css": {"sha256":"95d8dd9804451a43d4ca4607f62d90d10f1943946c505ee42b72bf66e30c4dcf","eol":"LF"},
+  "tactical-ops-src/ui/operationV3.css": {"sha256":"e70e393f6ba049c59bfca65f2332f70bc68def2b8f6049df519ab11e9f68e02a","eol":"LF"},
   "tactical-ops-src/ui/campaignReplay.css": {"sha256":"0f6bfc4fbdaab543d1136ab3c63c7780ef421bcd61edb5ec4546abd813c6f957","eol":"LF"},
-  "tactical-ops-src/ui/campaignLadder.css": {"sha256":"640edcb2a5cfbf522410619742aadf39166e93622c526423e0a84d13d89d2b90","eol":"LF"},
-  "tactical-ops-src/ui/campaignTransmission.css": {"sha256":"411bfad8114e2a39713b2471cf6d6505af3b7080a9d219b3c2e7b79a744bd2f3","eol":"LF"},
+  "tactical-ops-src/ui/campaignLadder.css": {"sha256":"f5e4cbea1cbcef3a32b1f84931a92427af6ed4d12879656fa5e79aa1ac3ca421","eol":"LF"},
+  "tactical-ops-src/ui/campaignTransmission.css": {"sha256":"08f84336c8b4a2e677ed4855748031b9ea26c1a0e080dc72b254210f0c974da0","eol":"LF"},
   "tactical-ops-src/ui/op03Cinematic.css": {"sha256":"20759a34767b1da987c45af63efac9c929b500e6559e222cc9e9d6ef4be50358","eol":"LF"},
   "tactical-ops-src/ui/campaignC1Visual.css": {"sha256":"3cf73499afe7b5ee03dd11fc82dd646ff578847aae4d2027865c1f0f0d78b41c","eol":"LF"},
   "tactical-ops-src/ui/signalAtlas/signalAtlasV3.css": {"sha256": "f3ef8739378438ff288e58d40b27757eefa617b39169517ffc1a62a9738d6641", "eol":"LF"},
@@ -83,7 +85,7 @@ const PROFILE={
     "eol": "CRLF"
   },
   "tactical-ops-src/ui/warTableVisual.css": {
-    "sha256": "3e3c48099da943af180cb80d459cf4cf368fccd310d8e90ecc101c43d2ee3a98",
+    "sha256": "e5150fa1bd48e3502fdff0c928c78e96080af947a79d0636757a8447c11678d3",
     "eol": "LF"
   }
 };
