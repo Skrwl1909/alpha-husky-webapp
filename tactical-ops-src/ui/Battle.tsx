@@ -15,7 +15,7 @@ import { resolveCurrentEncounter } from "../data/onboarding";
 import { foundationBattleGuidance } from "./playerGuidance";
 import { Profiler, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Axe, ChevronDown, ChevronsRight, Crosshair, HeartPulse, LogOut, PawPrint, Shield, Slash, Swords, Target, Volume2, VolumeX } from "lucide-react";
-import { useBattleStore, moveCellsNow } from "../store/battleStore";
+import { useBattleStore, moveCellsNow, skillFailureGuidance } from "../store/battleStore";
 import { fieldPercent, cellKey, chebyshev } from "../combat/movement";
 import { availableSkills } from "../combat/skills";
 import { getSkill } from "../data/skills";
@@ -733,6 +733,12 @@ export function BattleScreen() {
   const moveTo = trace && fieldPercent(trace.to.c, trace.to.r);
   const activeSkill = actionSkillId ? getSkill(actionSkillId) : null;
   const aimedSkill = actor && actionSkillId ? availableSkills(battle, actor).find(skill => skill.id === actionSkillId) : null;
+  const targetingFeedback = !presentation.targeting ? null
+    : ticker === skillFailureGuidance("need-target") || ticker === skillFailureGuidance("invalid-target")
+      ? presentation.targetIds.length
+        ? ticker === skillFailureGuidance("need-target") ? "Missed. Choose a highlighted target." : "Not legal. Choose a highlighted target."
+        : "No legal target here. Cancel aiming to reposition."
+      : null;
   const aimedEffect = actor && aimedSkill ? skillEffectView(aimedSkill, actor.growth,
     aimedSkill.cooldownMax + supportCooldownExtra(battle.directive, actor, aimedSkill)) : null;
   const focusPresentation = activeSkill ? getActionPresentation(activeSkill) : null;
@@ -772,10 +778,10 @@ export function BattleScreen() {
       <div className="t-field-wrap">
         <div
           className="t-field"
-          onPointerDown={(e) => {
-            if (busy) return;
-            if (e.target !== e.currentTarget) return;
-            cancel();
+          onClick={(e) => {
+            if (busy || e.target !== e.currentTarget) return;
+            if (presentation.targeting) useBattleStore.getState().reportTargetingMiss();
+            else cancel();
           }}
         >
           {lastHowl
@@ -784,7 +790,8 @@ export function BattleScreen() {
           <div className="t-field-grade" />
           <div className="t-vignette" />
           <div className={`t-command-cue${combatMoment ? " t-master-moment-cue" : ""}`} role="status" aria-live="polite" aria-atomic="true">
-            <p><strong><span className="t-hud-v3-state" aria-hidden="true" />{presentation.title}</strong><span>{presentation.detail}</span></p>
+            <p><strong><span className="t-hud-v3-state" aria-hidden="true" />{presentation.title}</strong><span>{presentation.mode === "REACT" ? presentation.detail : targetingFeedback ?? presentation.detail}</span></p>
+            {presentation.mode === "REACT" && targetingFeedback ? <small>{targetingFeedback}</small> : null}
             {presentation.mode === "REACT" && presentation.threatenedAllyNames.length
               ? <small className="t-p2-threat-readout">AT RISK · {presentation.threatenedAllyNames.join(" / ")}</small> : null}
             {presentation.targeting && aimedEffect ? <small>{[aimedEffect.geometry, ...aimedEffect.effects].join(" · ")}</small> : null}

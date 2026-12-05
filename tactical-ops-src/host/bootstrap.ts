@@ -287,7 +287,7 @@ function showBrowserExit(): void {
 function onKey(e: KeyboardEvent): void {
   if (!M.isOpen || e.key !== "Escape") return;
   // Open modals own Escape before the surrounding host can close.
-  if (document.querySelector('.tsa-dialog[aria-modal="true"], #tacticalOpsRoot dialog[data-op03-cinematic][open], #tacticalOpsRoot dialog[data-origin-cinematic][open]')) return;
+  if (document.querySelector('.tsa-dialog[aria-modal="true"], [data-tactical-escape-owner], #tacticalOpsRoot dialog[data-op03-cinematic][open], #tacticalOpsRoot dialog[data-origin-cinematic][open]')) return;
   const t = useBattleStore.getState();
   if (t.screen === "battle" && t.battle.mode === "targeting") {
     t.cancel();

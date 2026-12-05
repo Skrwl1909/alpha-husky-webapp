@@ -13,6 +13,7 @@
   let syncToken = 0;
   let initialized = false;
   let clickTimer = 0;
+  const SIGNAL_WAIT_MS = 9000;
 
   // Read-only inventory attention. Never infer a drop from visual cosmetics.
   const INV_SEEN_PREFIX = "ah.hub.v2.inventorySeen.v1.";
@@ -181,10 +182,12 @@
     if (!element) return;
     root.dataset.signalReady = kind === "ready" ? "1" : "0";
     element.dataset.state = kind;
-    if (btn) btn.hidden = kind !== "error";
+    if (btn) btn.hidden = kind !== "error" && kind !== "slow";
     const message = element.querySelector("span:not(.ahn-loading-wave)");
     if (message) message.textContent = kind === "error"
-      ? "Could not sync the current signal." : "Synchronizing current signal…";
+      ? "Could not sync the current signal."
+      : kind === "slow" ? "Signal is taking longer than usual. You can still open systems."
+        : "Synchronizing current signal…";
     element.setAttribute("aria-hidden", kind === "ready" ? "true" : "false");
   }
 
@@ -195,6 +198,9 @@
     // Never show the cached story objective before the canonical server refresh.
     // StoryDelivery handles reentry state, campaign, CTA, FTUE and next moves.
     let success = false;
+    const deadline = window.setTimeout(() => {
+      if (seq === syncToken && isOpen()) signalStatus("slow");
+    }, SIGNAL_WAIT_MS);
     try {
       if (typeof window.StoryDelivery?.refreshReturn === "function") {
         success = (await window.StoryDelivery.refreshReturn()) === true;
@@ -204,6 +210,8 @@
       }
     } catch (err) {
       console.warn("[HubNetworkV2] signal refresh unavailable", err);
+    } finally {
+      window.clearTimeout(deadline);
     }
     if (seq !== syncToken || !isOpen()) return false;
     syncStoryPriority();
@@ -311,6 +319,9 @@
     window.addEventListener("ah:inventory-viewed", onInventoryViewed);
     window.addEventListener("ah:session-state-changed", () => {
       if (isOpen()) void refreshInventoryAttention();
+    });
+    window.addEventListener("ah:browser-guest-ready", () => {
+      if (isOpen()) void syncCanonicalSignal();
     });
     // Never store a fake node availability. Only the real destination decides.
   }

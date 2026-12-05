@@ -256,6 +256,7 @@ interface Store extends UiBattle {
   selectCell: (c: number, r: number) => void;
   selectSkill: (skillId: string) => void;
   selectTarget: (id: string) => void;
+  reportTargetingMiss: () => void;
   selectRecover: () => void;
   selectRecoverTeammate: (unitId: string) => void;
   toggleCommanderTeammate: (unitId: string) => void;
@@ -1515,7 +1516,8 @@ export const useBattleStore = create<Store>((set, get) => {
       if (masteryChallenge && (missionId !== "field-relay-hold" || current.progression?.fieldOps?.masteryPath?.unlockedChallenge !== masteryChallenge)) return;
       if (carrierJam && (missionId !== "field-relay-recovery" || !current.progression?.fieldOps?.carrierJamAvailable ||
           current.progression.fieldOps.activeMissionRun || !current.progression.vnextStartAvailable)) return;
-      const firstUpgradeSupply = current.progression?.fieldOps?.firstUpgradeSupplyMissionId === missionId;
+      const firstUpgradeSupply = current.progression?.fieldOps?.firstUpgradeSupplyMissionId === missionId ||
+        current.progression?.fieldOps?.firstRecoverySupplyMissionId === missionId;
       if (mission?.activity === "FIELD_OP" && !masteryChallenge && !carrierJam && !firstUpgradeSupply && !current.progression?.fieldOps?.board?.activeMissionIds.includes(missionId) && !(current.selectedVeteranChallenge && missionId==="field-relay-recovery" && (current.progression?.fieldOps?.commander?.rank||0)>=4) && current.progression?.fieldOps?.activeMissionRun?.missionId !== missionId) {
         set({ screen: "war-table", progressionError: "That Field Op is no longer active. Choose one of the current three missions.", selectedMissionId: null });
         return;
@@ -1809,7 +1811,7 @@ export const useBattleStore = create<Store>((set, get) => {
         return;
       }
       if (battle.mode === "targeting") {
-        set({ battle: { ...battle, mode: "selected", actionSkillId: null }, ticker: "Targeting cancelled." });
+        get().reportTargetingMiss();
         return;
       }
       const actor = activeUnit(battle);
@@ -1834,7 +1836,7 @@ export const useBattleStore = create<Store>((set, get) => {
       const skill = resolveGrowthSkill(getSkill(skillId), actor.growth);
       if ((actor.cooldowns[skillId] ?? 0) > 0) return;
       if (battle.mode === "targeting" && battle.actionSkillId === skillId) {
-        set({ battle: { ...battle, mode: "selected", actionSkillId: null } });
+        get().cancel();
         return;
       }
       sfx("select");
@@ -1869,6 +1871,13 @@ export const useBattleStore = create<Store>((set, get) => {
             ? "No legal target for this skill. Reposition or cancel aiming."
             : skill.desc,
       });
+    },
+    reportTargetingMiss: () => {
+      const { battle, busy, screen } = get();
+      if (busy || screen !== "battle" || battle.mode !== "targeting" || !battle.actionSkillId) return;
+      // Field edges are not targets. Keep the armed skill, and do not submit
+      // a move, nearest-target guess, or any other command on this input.
+      set({ ticker: skillFailureGuidance("need-target") });
     },
     selectTarget: (id: string) => {
       const { battle, busy } = get();
@@ -1994,7 +2003,7 @@ export const useBattleStore = create<Store>((set, get) => {
       const { battle, busy } = get();
       if (busy) return;
       if (battle.mode === "targeting") {
-        set({ battle: { ...battle, mode: "selected", actionSkillId: null } });
+        set({ battle: { ...battle, mode: "selected", actionSkillId: null }, ticker: "Targeting cancelled." });
         return;
       }
       set({ battle: { ...battle, inspectId: null } });

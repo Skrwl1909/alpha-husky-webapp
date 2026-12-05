@@ -107,7 +107,13 @@
     S.back = back;
 
     const input = back.querySelector("[data-callsign-input]");
-    input.value = current;
+    // Don't quietly make the temporary mobile account label the identity a
+    // new browser guest chooses. Keep Telegram/synced and actual names intact.
+    const guest = global.AlphaBrowserGuestV1;
+    const isGuestPlaceholder = guest?.active && guest.hasSession?.() && guest.authMode?.() === "guest" &&
+      /^mobile player$/i.test(current);
+    input.value = isGuestPlaceholder ? "" : current;
+    if (isGuestPlaceholder) input.placeholder = "Choose your callsign";
     back.querySelector("[data-callsign-confirm]").addEventListener("click", submit);
     input.addEventListener("keydown", (event) => {
       if (event.key === "Enter") {

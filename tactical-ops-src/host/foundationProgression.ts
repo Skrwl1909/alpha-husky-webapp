@@ -76,6 +76,7 @@ export interface FoundationProgressionState {
 export interface FieldOpsProgression {
   fieldContracts?: FieldContracts;
   firstUpgradeSupplyMissionId?: "field-relay-recovery";
+  firstRecoverySupplyMissionId?: "field-relay-recovery";
   veteranOpportunity?: VeteranOpportunity;
   interceptRevisionAvailable?: 2;
   veteranProgressionAvailable?: boolean;
@@ -340,6 +341,7 @@ export function parseState(raw: unknown): FoundationProgressionState | null {
     if (!parsed) return null;
     state.fieldOps = { records, activeMissionRun: parsed.field.activeMissionRun, lastCompletedMissionRunId: parsed.field.lastCompletedMissionRunId };
     if (field.firstUpgradeSupplyMissionId === "field-relay-recovery") state.fieldOps.firstUpgradeSupplyMissionId = field.firstUpgradeSupplyMissionId;
+    if (field.firstRecoverySupplyMissionId === "field-relay-recovery") state.fieldOps.firstRecoverySupplyMissionId = field.firstRecoverySupplyMissionId;
     if (field.interceptRevisionAvailable === 2) state.fieldOps.interceptRevisionAvailable = 2;
     if (field.veteranProgressionAvailable === true) {
       const veteran = parseVeteran(field.veteranCareer);

@@ -44,7 +44,9 @@ import { useEffect, useRef, useState } from "react";
 import { firstSession, type FirstResultReceipt } from "../host/firstSession";
 import { ChevronRight, PawPrint, RotateCcw } from "lucide-react";
 import { useBattleStore } from "../store/battleStore";
-import { BATTLEFIELD_LAB_KEY, BATTLEFIELD_VNEXT_PREVIEW } from "../combat/types";
+import { BATTLEFIELD_LAB_KEY } from "../combat/types";
+import { firstRewardOpportunity } from "./firstRewardOpportunity";
+import { rewardLine } from "../../js/campaign_ladder_model.js";
 import { loadMuted, setMuted, unlockAudio } from "../audio";
 import { OPERATION, UNIT_DEFS } from "../data/units";
 import { SKILLS, getSkill } from "../data/skills";
@@ -294,8 +296,11 @@ function WarTable() {
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: "start", behavior: "auto" });
   }, [deckTab, operationCategory]);
+  const progression = useBattleStore((s) => s.progression);
   const showCampaign = operationCategory === "campaign";
-  const ladder = useCampaignLadder(deckTab === "missions" && showCampaign);
+  const firstReward = firstRewardOpportunity(progression);
+  const ladder = useCampaignLadder((deckTab === "missions" && showCampaign) ||
+    (deckTab === "command" && Boolean(firstReward)));
   const replayModel = useReplay(deckTab === "command" || (deckTab === "missions" && showCampaign));
   const replayBusy = useBattleStore(s=>s.busy||s.progressionCommitPending);
   const launchReplay = (operationId:ReplayOperation,missionId:string,pick:ReplayPick) => {
@@ -324,7 +329,6 @@ function WarTable() {
   const [atlasTarget, setAtlasTarget] = useState<ReturnType<typeof availableAtlasUpgrade>>(null);
   const atlasVisible = deckTab === "squad" && squadView === "skillbook";
   const [selectedFieldOp, setSelectedFieldOp] = useState<string | null>(null);
-  const progression = useBattleStore((s) => s.progression);
   const openOperationBrief = useBattleStore((s) => s.openOperationBrief);
   const chooseDoctrine = useBattleStore((s) => s.chooseDoctrine);
   const openTrialBrief = useBattleStore((s) => s.openTrialBrief);
@@ -339,10 +343,32 @@ function WarTable() {
   const contracts = field?.fieldContracts;
   const nextContract = nextFieldContract(field);
   const purposeRoute = commandPurpose(progression);
+  const breachPreview = ladder.state?.enabled ? ladder.state.rewards.find(
+    row => row.id === "broken-signal-breach" && row.kind === "first-clear" && row.status === "locked"
+  ) : null;
+  const firstRewardBreach = [breachPreview ? rewardLine(breachPreview.reward) : "",
+    firstReward?.breachAtlas && !breachPreview?.reward.atlasPoints ? "+1 Signal Atlas point" : ""].filter(Boolean).join(" · ");
+  const openFirstReward = (action: PurposeAction) => {
+    const store = useBattleStore.getState();
+    const current = firstRewardOpportunity(store.progression);
+    const match = [current?.primary, current?.breach].find(next => next?.missionId === action.missionId);
+    if (store.screen === "war-table" && store.progressionStatus === "ready" && match) {
+      openPurposeBrief(match);
+    } else if (store.progressionStatus !== "loading") {
+      void refresh();
+    }
+  };
+  const labPreferred = (() => {
+    try {
+      return new URLSearchParams(window.location.search).get("tacticalBattlefieldVNext") === "1" ||
+        window.localStorage.getItem(BATTLEFIELD_LAB_KEY) === "10x7";
+    } catch (_) { return false; }
+  })();
+  const showLab = labPreferred || (window as Window & { DevFresh?: { isActive?: () => boolean } }).DevFresh?.isActive?.() === true;
   const chapterStartsPaused=(progression as (FoundationProgressionState&{chapterRelayStartsDisabled?:boolean})|null)?.chapterRelayStartsDisabled;
-  const primaryPurpose = chapterStartsPaused && purposeRoute.primary?.chapter && !purposeRoute.primary.resume &&
-    purposeRoute.primary.missionId==="field-relay-recovery" ? null : purposeRoute.primary;
-  const nextUpgrade = primaryPurpose?.resume ? null : availableAtlasUpgrade(progression);
+  const primaryPurpose = firstReward?.primary ?? (chapterStartsPaused && purposeRoute.primary?.chapter && !purposeRoute.primary.resume &&
+    purposeRoute.primary.missionId==="field-relay-recovery" ? null : purposeRoute.primary);
+  const nextUpgrade = firstReward || primaryPurpose?.resume ? null : availableAtlasUpgrade(progression);
   const veteranView = veteranOpportunityView(field);
   const openPurpose = openPurposeBrief;
   const campaignCareer = tacticalCareerTruth(progression);
@@ -528,7 +554,7 @@ function WarTable() {
         {deckTab === "command" ? <div className="t-command-pane t-cdv2-overview" aria-label="Command overview">
         {op03Error?<p className="t-wt-error" role="alert">{op03Error}</p>:null}
         <WarTableAccepted actions={accepted} busy={loading||replayBusy} onSelect={selectSaved}/>
-        {!accepted.length ? <>{nextCampaign ? <section className="t-panel t-wtv3-next" aria-label="Recommended next operation">
+        {!accepted.length ? <>{nextCampaign && !firstReward ? <section className="t-panel t-wtv3-next" aria-label="Recommended next operation">
           <span className="t-wtv2-eyebrow">STORY CAMPAIGN · OPERATION 03</span><h2>{nextCampaign.title}</h2>
           <p>{nextCampaign.detail}</p>
           <button type="button" className="t-btn t-btn-primary" onClick={()=>browseCategory("campaign")}>View campaign <ChevronRight className="t-ico"/></button>
@@ -551,13 +577,14 @@ function WarTable() {
           const contract = !primaryPurpose.resume && primaryPurpose.title === nextContract?.title ? nextContract : null;
           const window = !primaryPurpose.resume && recommendedMission.activity === "FIELD_OP"
             ? currentFieldWindow(recommendedMission.missionId, field?.board, field?.region, Date.now(), primaryPurpose.tier, !primaryPurpose.chapter && progression?.vnextStartAvailable === true) : null;
-          return <section className={`t-panel t-wt-feature t-wt-next-op t-command-mission-feature t-command-order t-mission-tone-${visual.tone}`} aria-label="Recommended next operation" data-primary-purpose="true" data-purpose-mission={recommendedMission.missionId}>
+          return <section className={`t-panel t-wt-feature t-wt-next-op t-command-mission-feature t-command-order t-mission-tone-${visual.tone}`} aria-label="Recommended next operation" data-primary-purpose="true" data-purpose-mission={recommendedMission.missionId}
+            data-first-reward-opportunity={firstReward?.primary.missionId}>
             <div className="t-wt-feature-art">
               <OperationScene mission={recommendedMission} fallback={visual.art} eager />
               <span className="t-wt-art-label"><MissionEmblem mission={recommendedMission} />{visual.label}</span>
             </div>
             <div className="t-wt-feature-copy">
-              <div className="t-kicker t-cd-operation-label">{primaryPurpose.resume ? "ACCEPTED OPERATION" : "NEXT OPERATION"}</div>
+              <div className="t-kicker t-cd-operation-label">{firstReward ? "TACTICAL FOUNDATION COMPLETE · WHAT’S NEXT" : primaryPurpose.resume ? "ACCEPTED OPERATION" : "NEXT OPERATION"}</div>
               <h2>{recommendedMission.name}</h2>
               <p className="t-wt-objective">{contract?.reason ?? recommendedPurpose?.objectiveText}</p>
               <div className="t-command-order-value">
@@ -568,13 +595,22 @@ function WarTable() {
                   : primaryPurpose.resume ? isRecoverAuthorityRun(recommendedAccepted?.runId)
                     ? "Resume from your last confirmed action." : "Resume with the accepted squad from round 1." : primaryPurpose.reason}</p>
               </div>
+              {firstReward?.breach && firstRewardBreach ? <p className="t-brief-purpose-meta">
+                Breach first-clear preview: {firstRewardBreach}.
+              </p> : null}
               {window ? <p className="t-brief-purpose-meta" data-g4-command-window="true">{window.text}</p> : null}
             </div>
             <div className="t-wt-feature-cta">
-              <button className="t-btn t-btn-primary t-wt-main-cta t-command-hero-cta" type="button" disabled={loading} onClick={() => openPurpose(primaryPurpose)}>
-                {primaryPurpose.resume ? "RESUME OP" : primaryPurpose.tier === "advanced" ? "REVIEW ADVANCED" : "VIEW BRIEF"}
+              <button className="t-btn t-btn-primary t-wt-main-cta t-command-hero-cta" type="button" disabled={loading}
+                  onClick={() => firstReward ? openFirstReward(primaryPurpose) : openPurpose(primaryPurpose)}>
+                {firstReward ? firstReward.breach === firstReward.primary ? "View Breach brief" : "View Relay Recovery brief"
+                  : primaryPurpose.resume ? "RESUME OP" : primaryPurpose.tier === "advanced" ? "REVIEW ADVANCED" : "VIEW BRIEF"}
                 <ChevronRight className="t-ico" />
               </button>
+              {firstReward?.breach && firstReward.breach !== firstReward.primary
+                ? <button type="button" className="t-btn" disabled={loading} onClick={() => openFirstReward(firstReward.breach!)}>
+                  View Breach brief
+                </button> : null}
             </div>
           </section>;
         })() : checked?.preview.eligible ? <section className="t-panel t-wtv3-next" aria-label="Recommended next operation">
@@ -860,15 +896,15 @@ function WarTable() {
           </details>
         ) : null}
 
-        <section className="t-panel t-wt-battlefield-lab" aria-label="Battlefield Lab testing mode">
+        {showLab ? <section className="t-panel t-wt-battlefield-lab" aria-label="Battlefield Lab testing mode">
           <div>
             <span className="t-kicker">BATTLEFIELD LAB · DEVICE TEST</span>
-            <strong>{BATTLEFIELD_VNEXT_PREVIEW ? "10 × 7 · EXPERIMENTAL" : "8 × 5 · CURRENT"}</strong>
+            <strong>{labPreferred ? "10 × 7 · EXPERIMENTAL" : "8 × 5 · CURRENT"}</strong>
             <p>Compare real missions with your signed-in Alpha account. This setting changes only the battlefield on this device. It does not reset or replace your account.</p>
           </div>
-          <button type="button" className="t-btn" aria-label={BATTLEFIELD_VNEXT_PREVIEW ? "Switch to current 8 by 5 battlefield" : "Switch to experimental 10 by 7 battlefield"} onClick={() => {
+          <button type="button" className="t-btn" aria-label={labPreferred ? "Switch to current 8 by 5 battlefield" : "Switch to experimental 10 by 7 battlefield"} onClick={() => {
             try {
-              if (BATTLEFIELD_VNEXT_PREVIEW) {
+              if (labPreferred) {
                 window.localStorage.removeItem(BATTLEFIELD_LAB_KEY);
                 // Also remove a legacy URL preview override, if present.
                 const url = new URL(window.location.href);
@@ -883,9 +919,9 @@ function WarTable() {
               window.location.reload();
             } catch (_) { window.alert("Could not save the test mode on this device."); }
           }}>
-            {BATTLEFIELD_VNEXT_PREVIEW ? "USE 8 × 5" : "TEST 10 × 7"}
+            {labPreferred ? "USE 8 × 5" : "TEST 10 × 7"}
           </button>
-        </section>
+        </section> : null}
 
 
         </div> : null}
@@ -1432,6 +1468,7 @@ function Sector() {
   const dismiss = useBattleStore((s) => s.dismissSector);
   const bossObjective = useBattleStore((s) => s.battle.objective?.type === "BOSS");
   const fieldOp = useBattleStore((s) => getMissionDef(s.selectedMissionId)?.activity === "FIELD_OP");
+  const training = useBattleStore((s) => s.onboardingEnabled && !s.selectedMissionId && !s.selectedTrialLevel && !s.chapterMode);
   useEffect(() => {
     let id = 0;
     const t0 = performance.now();
@@ -1447,8 +1484,8 @@ function Sector() {
       <Background dim={0.5} />
       <div className="t-overlay" style={{ background: "rgb(10 12 16 / 0.45)" }}>
         <div className="t-modal t-panel">
-          <div className="t-kicker">{fieldOp ? "FIELD OP" : "Operation"}</div>
-          <h2 className="t-title">{fieldOp ? "Objective Complete" : "Sector Secured"}</h2>
+          <div className="t-kicker">{fieldOp ? "FIELD OP" : training ? "Training" : "Operation"}</div>
+          <h2 className="t-title">{fieldOp ? "Objective Complete" : training ? "Training objective secured" : "Sector Secured"}</h2>
           <p style={{ color: "var(--t-muted)", margin: "0 0 1.1rem" }}>{fieldOp ? "Mission objective achieved. Review Results to save this clear." : bossObjective ? "BRUTE LEADER defeated. Commander signal broken." : "Hostile force eliminated."}</p>
           <button type="button" className="t-btn t-btn-primary" onClick={dismiss}>
             Continue
@@ -1583,6 +1620,8 @@ function Results() {
     mission?.objectiveType || "", receipt && "squadStanding" in receipt && receipt.squadStanding != null ? receipt.squadStanding : results.squadStanding,
     receipt && "squadDeployed" in receipt && receipt.squadDeployed != null ? receipt.squadDeployed : results.squadDeployed);
   const operationVictory = foundationCompleted && Boolean(mission) && results.victory;
+  const trainingVictory = onboardingEnabled && !foundationCompleted && !mission && results.victory;
+  const finalTrainingVictory = trainingVictory && encounter.id === "full-broken-signal";
   const sessionVictory = (onboardingEnabled && !foundationCompleted && results.victory) || operationVictory;
   const hasNext = sessionVictory && encounter.next != null;
   const isFirstClear = operationVictory && progression?.operations?.[mission?.operationId || BROKEN_SIGNAL.operationId]?.missions[mission?.missionId || ""] === "available";
@@ -1723,10 +1762,15 @@ function Results() {
         <div className={`t-modal t-panel t-results ${campaignVictory ? "is-victory" : "is-failure"}`}>
           <header className="t-outcome-hero"><img className="t-results-plate" src={campaignVictory ? PRESENTATION.resultsPlate : PRESENTATION.operationPlate} alt="" aria-hidden="true" /><span className="t-outcome-stamp">{campaignVictory ? "MISSION SECURED" : "MISSION LOST"}</span>
           <div className="t-kicker">{fieldOp ? `FIELD OP / ${mission.name}` : (campaignConfirmed || operationVictory) && mission ? mission.name : sessionVictory ? encounter.operationName : "Broken Signal"}</div>
-          <h2 className="t-title">{recordedFieldResult?.masteryChallenge ? results.victory ? 'RELAY LOCKDOWN COMPLETE' : 'RELAY LOCKDOWN FAILED' : campaignConfirmed ? campaignVictory ? "VICTORY" : "DEFEAT" : campaignMission ? results.victory ? mission?.objectiveType === "BOSS" ? "DEAD RELAY SECURED" : "OBJECTIVE SECURED" : "MISSION FAILED" : fieldOp ? results.victory ? "FIELD OP COMPLETE" : "FIELD OP FAILED" : operationVictory ? mission?.objectiveType === "BOSS" ? "SIGNAL COMMANDER DOWN" : mission?.objectiveType === "RECOVER" ? "OBJECTIVE COMPLETE" : isFirstClear ? "BREACH CLEARED" : "BREACH REPLAY COMPLETE" : sessionVictory ? encounter.resultsTitle : "Operation Complete"}</h2></header>
+          <h2 className="t-title">{recordedFieldResult?.masteryChallenge ? results.victory ? 'RELAY LOCKDOWN COMPLETE' : 'RELAY LOCKDOWN FAILED' : campaignConfirmed ? campaignVictory ? "VICTORY" : "DEFEAT" : campaignMission ? results.victory ? mission?.objectiveType === "BOSS" ? "DEAD RELAY SECURED" : "OBJECTIVE SECURED" : "MISSION FAILED" : fieldOp ? results.victory ? "FIELD OP COMPLETE" : "FIELD OP FAILED" : operationVictory ? mission?.objectiveType === "BOSS" ? "SIGNAL COMMANDER DOWN" : mission?.objectiveType === "RECOVER" ? "OBJECTIVE COMPLETE" : isFirstClear ? "BREACH CLEARED" : "BREACH REPLAY COMPLETE" : trainingVictory ? encounter.resultsTitle : results.victory ? "BATTLE WON" : "BATTLE LOST"}</h2></header>
           {sessionVictory ? (
             <p style={{ color: "var(--t-muted)", margin: "0 0 1.1rem" }}>{fieldOp ? null : operationVictory ? mission?.objectiveType === "RECOVER" ? isFirstClear ? "Continue to unlock SIGNAL COMMANDER." : "SIGNAL RECOVERED." : mission?.objectiveType === "ELIMINATE" ? isFirstClear ? "RECOVER AVAILABLE." : null : null : encounter.resultsNote}</p>
           ) : null}
+          {trainingVictory ? <p className="t-brief-purpose-meta">
+            {finalTrainingVictory
+              ? "This was a training win, not a campaign clear. Save it to see your next eligible reward at the War Table."
+              : "Training teaches combat. Campaign and Field Ops rewards come after Tactical Foundation."}
+          </p> : null}
           {operationVictory && mission?.missionId === "broken-signal-breach" ? <p style={{ color: routingTraceAcquired || progression?.intel?.routingTrace ? "var(--t-accent)" : "var(--t-faint)", margin: "0 0 0.8rem" }}>ROUTING TRACE — {routingTraceAcquired || progression?.intel?.routingTrace ? "ACQUIRED" : "MISSED"}</p> : null}
           {operationVictory && !campaignMission && !chapterMode && mission?.objectiveType === "BOSS" ? <p style={{ color: "var(--t-accent)", margin: "0 0 0.8rem" }}>{isFirstClear ? mission.resultsCopy : progression?.operations?.[DEAD_RELAY.operationId] ? "BROKEN SIGNAL CLEARED · THE DEAD RELAY CAMPAIGN AVAILABLE" : "BROKEN SIGNAL remains CLEARED · ARCHIVE AVAILABLE · NEXT OPERATION SLOT EMPTY / UNASSIGNED"}</p> : null}
           {chapterMode ? <div className="t-panel" role="status">
@@ -1772,11 +1816,11 @@ function Results() {
             ) : sessionVictory ? (
               <>
                 <button type="button" className="t-btn t-btn-primary" onClick={() => continueOnboarding()} disabled={progressionCommitPending}>
-                  {progressionCommitPending ? "Saving…" : fieldOp ? "Save clear / Field Ops" : operationVictory || hasNext ? "Continue" : "Return to Tactical Ops"}
-                  {operationVictory || hasNext ? <ChevronRight className="t-ico" /> : null}
+                  {progressionCommitPending ? "Saving…" : fieldOp ? "Save clear / Field Ops" : finalTrainingVictory ? "Save training & view War Table" : operationVictory || hasNext ? "Continue" : "Return to Tactical Ops"}
+                  {finalTrainingVictory || operationVictory || hasNext ? <ChevronRight className="t-ico" /> : null}
                 </button>
                 <button type="button" className="t-btn" onClick={replay} disabled={progressionCommitPending}>
-                  {fieldOp ? "Save clear / Replay" : operationVictory ? "REPLAY" : "Replay this drill"}
+                  {fieldOp ? "Save clear / Replay" : trainingVictory ? "Replay training drill" : "Replay mission"}
                 </button>
               </>
             ) : (
