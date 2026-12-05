@@ -23,11 +23,11 @@ const approved={
   ],
   "js/boot_loaders.js": [
     "M",
-    "3a3c6924b53f529b7c08fec08130659c19cbdbdd"
+    "4b4fc51f6089cce30e2d767e6b3446b8b9c8d343"
   ],
   "js/tactical_ops.js": [
     "M",
-    "3cb510b40fc343faac36c047ef16a65aa19c9f95"
+    "c8360c7c205c6d0492edad8ae5487d57a52e8205"
   ],
   "tactical-ops-src/host/campaignC1.ts": [
     "M",
@@ -99,7 +99,7 @@ const approved={
   ],
   "tactical-ops-src/ui/combatHudV3.css": [
     "A",
-    "92d9d17489a96241c82b41ab4e26729ba19efe6d"
+    "2b8443c726bfa9a51c65d66e3e6d38a64e508c0c"
   ],
   "tactical-ops-src/ui/operationV3.css": [
     "A",
@@ -111,11 +111,11 @@ const approved={
   ],
   "tactical-ops-src/version.ts": [
     "M",
-    "1fccd856c702a9fb52ee4c1f5bda090c68060889"
+    "ff6e93d6a5867d21b6c1f6fad4ee42eaa5b58a77"
   ],
   "tools/final_rc_css_profile.mjs": [
     "M",
-    "338a4299acef9c5762e4d8e86d45bc75c5600880"
+    "32f78df498bcf3bd56f6b2b8bbc33a3fec21df74"
   ],
   "tools/fixtures/premium-v3/devfresh-open.json": [
     "A",
