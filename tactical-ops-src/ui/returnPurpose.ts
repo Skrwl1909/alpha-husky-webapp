@@ -66,7 +66,13 @@ export function commandPurpose(p: FoundationProgressionState | null | undefined)
   if (primary && saved?.fieldContext?.masteryChallenge) primary.masteryChallenge = saved.fieldContext.masteryChallenge;
   if (p.tacticalChapter?.status === 'ACTIVE' && p.tacticalChapter.doctrine === 'RECON' && (!saved || saved === p.chapterActiveMission)) {
     const id = chapterNextMission(p.tacticalChapter);
-    if (id) primary = { ...action(id, saved ? 'FINISH YOUR ACCEPTED CHAPTER RUN' : 'CONTINUE GHOST SIGNAL', 'Complete the next chapter objective. Chapter progress and Intel advance only on an accepted server result.', saved?.fieldContext?.directiveTier || 'standard', Boolean(saved)), chapter: true };
+    const recoverOnly = p.chapterActiveMission?.recovery === "abandon_only";
+    if (id && (saved || id !== "field-relay-recovery" || !p.chapterRelayStartsDisabled)) {
+      primary = {...action(id, recoverOnly ? "REVIEW SAVED CHAPTER ATTEMPT" : saved ? "FINISH YOUR ACCEPTED CHAPTER RUN" : "CONTINUE GHOST SIGNAL",
+        recoverOnly ? "This saved attempt has no server combat to resume. Review it without starting a new run."
+          : "Complete the next chapter objective. Chapter progress and Intel advance only on an accepted server result.",
+        saved?.fieldContext?.directiveTier || "standard", Boolean(saved)),chapter:true};
+    }
   }
   if (!primary && !p.signalTrials?.activeRun) primary = firstUpgradeSupplyGoal(f);
   if (!primary) for (const op of [BROKEN_SIGNAL, DEAD_RELAY]) {

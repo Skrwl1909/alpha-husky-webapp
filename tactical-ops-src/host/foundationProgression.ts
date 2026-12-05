@@ -62,7 +62,8 @@ export interface FoundationProgressionState {
   signalTrials?: SignalTrialProgress;
   /** Read-only optional V1 from authoritative backend; absent = no new campaign UI. */
   tacticalChapter?: ChapterSnapshot;
-  chapterActiveMission?: OperationMissionRun;
+  chapterRelayStartsDisabled?: true;
+  chapterActiveMission?: OperationMissionRun & { recovery?: "abandon_only" };
   operations?: Record<string, OperationProgressionState>;
   campaignIntel?: { "dead-relay": { courierTraceAcquired: boolean } };
   intel?: { routingTrace: boolean; commanderProfile: boolean };
@@ -389,6 +390,7 @@ export function parseState(raw: unknown): FoundationProgressionState | null {
     const chapter=parseChapterSnapshot(value.tacticalChapter);
     if(!chapter)return null;
     state.tacticalChapter=chapter;
+    if (value.chapterRelayStartsDisabled===true) state.chapterRelayStartsDisabled=true;
     if (value.chapterActiveMission != null) {
       const active = value.chapterActiveMission as Record<string, unknown>;
       if (!active || typeof active !== "object" || Array.isArray(active) ||
@@ -404,6 +406,7 @@ export function parseState(raw: unknown): FoundationProgressionState | null {
       state.chapterActiveMission = {runId:active.runId,missionId:active.missionId,
         squadIds:[...active.squadIds],rulesContract:contract,
         chapterContext:parseChapterContext(active.chapterContext),
+        ...(active.recovery==="abandon_only"&&active.missionId==="field-relay-recovery"?{recovery:"abandon_only" as const}:{}),
         packMastery:parsePackMastery(active.packMastery),
         tacticalProfile:parseTacticalProfile(active.tacticalProfile),
         ...(active.playerGrowth!=null?{playerGrowth:requireRunGrowth(active.playerGrowth)}:{}),
@@ -593,6 +596,16 @@ export async function request(path: string, body: Record<string, unknown> = {}):
 function responseState(response: Record<string, unknown>): FoundationProgressionState {
   const state = parseState(response.data);
   if (!state) throw new FoundationProgressionError("invalid_progression_response");
+  return state;
+}
+
+export async function abandonLegacyChapterRun(requestId: string, expectedRevision: number, runId: string): Promise<FoundationProgressionState> {
+  const reply = await request("/webapp/tactical-foundation/chapter/mission/abandon", { requestId, expectedRevision, runId });
+  const state = responseState(reply);
+  if (reply.abandoned !== true || reply.runId !== runId || state.revision <= expectedRevision ||
+      !state.tacticalChapter || state.tacticalChapter.activeRunId === runId || state.chapterActiveMission?.runId === runId) {
+    throw new FoundationProgressionError("invalid_progression_response");
+  }
   return state;
 }
 
@@ -821,7 +834,7 @@ export async function savePackMastery(requestId: string, expectedRevision: numbe
   return responseState(await request("/webapp/tactical-foundation/pack-mastery", { requestId, expectedRevision, unitId, choice }));
 }
 
-export function createFoundationRequestId(prefix: "start" | "continue" | "mission-start" | "mission-continue" | "chapter-choose" | "chapter-start" | "chapter-continue" | "koda-sidegrade" | "shadow-sidegrade" | "pack-mastery" | "growth-upgrade" | "growth-respec" | "lunge-doctrine" | "field-rend"): string {
+export function createFoundationRequestId(prefix: "start" | "continue" | "mission-start" | "mission-continue" | "chapter-choose" | "chapter-start" | "chapter-continue" | "chapter-abandon" | "koda-sidegrade" | "shadow-sidegrade" | "pack-mastery" | "growth-upgrade" | "growth-respec" | "lunge-doctrine" | "field-rend"): string {
   const random = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
     ? crypto.randomUUID()
     : String(Date.now()) + "-" + Math.random().toString(36).slice(2);
