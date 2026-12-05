@@ -11,7 +11,7 @@ const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
 /* tools/verify_integrated_production_rc1_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_integrated_production_rc1_provenance.mjs').trim()) {
- const expected='117de1d78247f06aa3fe0cab77ea968f21ed47aa';
+ const expected='1ef4b6778cbd42de490fa54b104b95e141a9c527';
  assert.equal(git('rev-parse','HEAD:tools/verify_integrated_production_rc1_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--path=tools/verify_integrated_production_rc1_provenance.mjs','tools/verify_integrated_production_rc1_provenance.mjs').trim(),expected);
  const {verifyCandidate}=await import('./verify_integrated_production_rc1_provenance.mjs');

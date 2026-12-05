@@ -1,8 +1,9 @@
 import type { RC4Clip } from "./observer";
-import manifest from "../../../images/tactical_ops/combat_presentation_rc4/manifest.json";
+// Select only runtime geometry; the full authored manifest remains available to QA.
+import { cellWidth, cellHeight, directions, groundAnchor } from "./rc4AtlasManifest.json";
 
-export const rc4GroundTransform = `translate(${-manifest.groundAnchor[0]*100}%,${-manifest.groundAnchor[1]*100}%)`;
-export const rc4GroundOrigin = `${manifest.groundAnchor[0]*100}% ${manifest.groundAnchor[1]*100}%`;
+export const rc4GroundTransform = `translate(${-groundAnchor[0]*100}%,${-groundAnchor[1]*100}%)`;
+export const rc4GroundOrigin = `${groundAnchor[0]*100}% ${groundAnchor[1]*100}%`;
 
 const root="/images/tactical_ops/combat_presentation_rc4/";
 export const RC4_ATLAS = {
@@ -27,7 +28,7 @@ export async function preloadCombatPresentationAssets():Promise<void> {
     const expected=RC4_ATLAS[clip];
     const promise=new Promise<boolean>(resolve=>{
       image.onload=()=>{
-        if(image.naturalWidth!==manifest.cellWidth*expected.columns||image.naturalHeight!==manifest.cellHeight*manifest.directions.length){resolve(false);return;}
+        if(image.naturalWidth!==cellWidth*expected.columns||image.naturalHeight!==cellHeight*directions.length){resolve(false);return;}
         const ok=()=>{ready.add(clip);resolve(true);};
         if(typeof image.decode==="function") image.decode().then(ok,()=>resolve(false));
         else ok();
