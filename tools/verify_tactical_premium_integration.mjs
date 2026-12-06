@@ -9,6 +9,14 @@ const heads=['02908d0c2e9d65c16efc406cff3fae3f6316cade','de5a506d1142b2c61eb8fd8
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1024});
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
+/* tools/verify_unified_combat_units_rc2_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_unified_combat_units_rc2_provenance.mjs').trim()) {
+ const expected='555e7fd096b7617abf1b53273b504f954c800295';
+ assert.equal(git('rev-parse','HEAD:tools/verify_unified_combat_units_rc2_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_unified_combat_units_rc2_provenance.mjs','tools/verify_unified_combat_units_rc2_provenance.mjs').trim(),expected);
+ const {verifyCandidate}=await import('./verify_unified_combat_units_rc2_provenance.mjs');
+ verifyCandidate(expected);process.exit(0);
+}
 /* tools/verify_integrated_production_rc1_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_integrated_production_rc1_provenance.mjs').trim()) {
  const expected='1ef4b6778cbd42de490fa54b104b95e141a9c527';
