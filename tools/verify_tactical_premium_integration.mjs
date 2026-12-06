@@ -11,7 +11,7 @@ const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
 /* tools/verify_tactical_default_scale_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_tactical_default_scale_provenance.mjs').trim()) {
- const expected='35db7997b911519996f929f7bc53a27aec931e4e';
+ const expected='631117d755e0a4bd7c31654e4ecf336455b5134e';
  assert.equal(git('rev-parse','HEAD:tools/verify_tactical_default_scale_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--path=tools/verify_tactical_default_scale_provenance.mjs','tools/verify_tactical_default_scale_provenance.mjs').trim(),expected);
  const {verifyCandidate}=await import('./verify_tactical_default_scale_provenance.mjs');
