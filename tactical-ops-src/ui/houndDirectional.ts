@@ -15,12 +15,18 @@ const known = new Set<string>(HOUND_VISUAL_ARCHETYPES);
 export function houndView(
   unit: Pick<CombatUnit, "team" | "role" | "archetype">,
   facing: HoundFacing,
+  correctFacing = false,
 ): string | null {
   const role = unit.role;
   const archetype = unit.archetype;
   if (unit.team !== "enemy" || role !== "hostile" || !archetype || !known.has(archetype)) return null;
   if (!["front", "back", "left", "right"].includes(facing)) return null;
-  return `/images/tactical_ops/hounds/hound_${(archetype as VisualHound).toLowerCase()}_${facing}.webp`;
+  // Original Disruptor lateral filenames are reversed. The B renderer uses
+  // observed muzzle orientation; preserve the original paths for baseline A.
+  const view = correctFacing && archetype === "DISRUPTOR"
+    ? facing === "right" ? "left" : facing === "left" ? "right" : facing
+    : facing;
+  return `/images/tactical_ops/hounds/hound_${(archetype as VisualHound).toLowerCase()}_${view}.webp`;
 }
 
 /** Optional attack key poses. The source hound art remains the fallback for

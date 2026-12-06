@@ -24,12 +24,21 @@ export function preloadAttackSheets() {
   for (const sheet of Object.values(ATTACK_SHEETS)) void load(sheet.src);
 }
 
-export function MotionActor({unit, className, src, fallback, sheet, mirrored=false, phase=37, poseScale=1}: {
+export function MotionActor({unit, className, src, fallback, sheet, mirrored=false, phase=37, poseScale=1, contactPose, contactPoseMirrored=false, contactPoseScale=1, sourceArchetype, contact=false}: {
   unit:CombatUnit; className:string; src:string; fallback:string;
   sheet?:AttackSheet; mirrored?:boolean; phase?:37|42|49; poseScale?:number;
+  contactPose?:string; contactPoseMirrored?:boolean; contactPoseScale?:number;
+  sourceArchetype?:string; contact?:boolean;
 }) {
   const atlas = sheet ? ATTACK_SHEETS[sheet] : undefined;
   const [ready, setReady] = useState(false);
+  const [readyContact, setReadyContact] = useState<string>();
+  useEffect(() => {
+    let active = true;
+    if (contactPose) void load(contactPose).then(ok => {if (active && ok) setReadyContact(contactPose);});
+    return () => { active = false; };
+  },[contactPose]);
+  const showContact = !!contactPose && readyContact === contactPose && contact && !ready;
   useEffect(() => {
     let active=true;
     setReady(false);
@@ -43,9 +52,13 @@ export function MotionActor({unit, className, src, fallback, sheet, mirrored=fal
     "--sheet-mirror":mirrored?-1:1,
   } as CSSProperties;
   return <div className={`${className} t-grounded-actor${ready ? " has-frames" : ""}`} style={style}
-    data-motion-unit={unit.id} data-sheet={ready ? sheet : undefined} aria-hidden="true">
-    <img className={`t-motion-fallback${mirrored && !sheet ? " is-mirrored" : ""}`} src={src} alt="" draggable={false}
+    data-motion-unit={unit.id} data-hound={sourceArchetype}
+    data-unit-pose={sourceArchetype ? (contact ? "contact" : "windup") : undefined} data-sheet={ready ? sheet : undefined} aria-hidden="true">
+    <img className={`t-motion-fallback${mirrored && !sheet ? " is-mirrored" : ""}`} src={src} alt="" draggable={false} style={showContact ? {visibility:"hidden"} : undefined}
       onError={e=>{e.currentTarget.onerror=null;e.currentTarget.classList.remove("is-mirrored");e.currentTarget.src=fallback;}} />
+    {showContact ? <img className="t-hound-contact-pose" alt="" draggable={false} src={contactPose}
+      data-hound-key-pose={sourceArchetype} onError={()=>setReadyContact(undefined)}
+      style={{width:`${contactPoseScale*100}%`,scale:contactPoseMirrored?"-1 1":undefined}}/> : null}
     {atlas ? <span className={`t-attack-frames t-contact-${phase}`} style={{backgroundImage:`url("${atlas.src}")`}} /> : null}
   </div>;
 }

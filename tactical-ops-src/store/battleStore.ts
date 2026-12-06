@@ -303,7 +303,15 @@ export const useBattleStore = create<Store>((set, get) => {
     });
   };
   const showEnemyScene = async (scene:EnemyScene|null,g:number) => {
-    if(scene){set({enemyScene:scene});await wait(scene.contactMs);}
+    if(scene){
+      set({enemyScene:scene});
+      await wait(scene.contactMs);
+      // Render-only flag inside the same accepted event/contact clock. No
+      // separate wait, no prediction, and no replay after generation changes.
+      if (scene.houndPulse && g === runGen && get().enemyScene?.id === scene.id) {
+        set({enemyScene:{...scene,contactReleased:true}});
+      }
+    }
     return g===runGen;
   };
   const waitForContact = async (effects: CombatFx[], g: number): Promise<boolean> => {
