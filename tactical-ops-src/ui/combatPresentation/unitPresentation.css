@@ -1,0 +1,87 @@
+/* 2.5D skin art is a visual overlay on the existing battlefield anchors. */
+#tacticalOpsRoot .t-skinned-actor {
+  display: block;
+  width: 100%;
+  aspect-ratio: 128 / 184;
+  height: auto;
+  pointer-events: none;
+  filter: drop-shadow(0 -1px .65px #c7e9f05a) drop-shadow(0 2px 2px #050b12cf);
+}
+#tacticalOpsRoot .t-token.has-battle-skin::before {
+  content: ""; position: absolute; inset: auto 15% -2px; height: 6px;
+  border-radius: 50%; background: radial-gradient(ellipse, #07121ae8, transparent 74%);
+  pointer-events: none;
+}
+#tacticalOpsRoot .t-token.travel-ghost .t-skinned-actor { visibility: hidden; }
+#tacticalOpsRoot .t-token.has-battle-skin.defeated.hit-reacting {
+  animation: t-skinned-fade 355ms linear both;
+}
+@keyframes t-skinned-fade {0%, 65% {opacity: 1} 100% {opacity: 0}}
+#tacticalOpsRoot .t-choreo-travel .t-skinned-actor {
+  transform: translate(-50%, -98%);
+  transform-origin: 50% 98%;
+}
+@media (prefers-reduced-motion: reduce) {
+  #tacticalOpsRoot .t-token.travel-ghost .t-skinned-actor { visibility: visible; }
+  #tacticalOpsRoot .t-token.has-battle-skin.defeated.hit-reacting { animation: none; }
+}
+
+/* HOUND art stays on the existing visual anchors. The raw pose kit and the
+   Skirmisher's existing frame strip are reused, not re-rendered. */
+#tacticalOpsRoot .t-battle .t-grounded-actor img.t-hound-contact-pose {
+  position:absolute; display:block; pointer-events:none; left:50%; top:auto; bottom:0;
+  height:auto; min-width:0; max-width:none; transform:translateX(-50%); transform-origin:center;
+  rotate:none; animation:none; filter:drop-shadow(0 2px 3px #060b10c9);
+}
+#tacticalOpsRoot .t-token [data-hound="COURIER"] {--gait-bob:2.3px;--gait-roll:3deg;--gait-squash:.95}
+#tacticalOpsRoot .t-token [data-hound="BULWARK"] {--gait-bob:1.05px;--gait-roll:1.1deg;--gait-squash:.975}
+#tacticalOpsRoot .t-token [data-hound="DISRUPTOR"] {--gait-bob:1.25px;--gait-roll:1.5deg;--gait-squash:.98}
+#tacticalOpsRoot .t-token [data-hound="MARKSMAN"] {--gait-bob:1.15px;--gait-roll:1.25deg;--gait-squash:.98}
+#tacticalOpsRoot .t-token [data-hound="SKIRMISHER"] {--gait-bob:2px;--gait-roll:2.5deg;--gait-squash:.955}
+#tacticalOpsRoot .t-token:not(.travel-ghost) img[data-hound][data-unit-pose="stride"] {
+  transform-origin:50% 94%;
+  animation:t-hound-step 220ms cubic-bezier(.3,.65,.4,1) infinite;
+}
+@keyframes t-hound-step {
+  0%,100% { transform:none; }
+  27% { transform:scale(1.025,var(--gait-squash)); }
+  56% { transform:translateY(calc(-1 * var(--gait-bob))) rotate(var(--gait-roll)); }
+  77% { transform:translateY(-.5px); }
+}
+#tacticalOpsRoot .t-token:not(.travel-ghost) img[data-hound][data-unit-pose="jam"] {
+  transform-origin:50% 92%;
+  animation:t-hound-jam 420ms ease-out both;
+}
+@keyframes t-hound-jam {
+  0%,100% {transform:none;}
+  42% {transform:scale(.98,1.055);filter:brightness(1.14) drop-shadow(0 0 3px #a985d4a0);}
+}
+#tacticalOpsRoot .t-token img[data-hound][data-unit-pose="aim"] {
+  animation:t-hound-aim 240ms ease-out both; transform-origin:50% 93%;
+}
+@keyframes t-hound-aim {0% {transform:none;}100% {transform:scale(1.036,.94);}}
+#tacticalOpsRoot .t-token img[data-hound][data-unit-pose="fire"] {
+  animation:t-hound-fire 230ms ease-out both; transform-origin:50% 93%;
+}
+@keyframes t-hound-fire {0% {transform:scale(1.055,.92);}55%,100% {transform:none;}}
+@media (prefers-reduced-motion: reduce) {
+  #tacticalOpsRoot .t-token img[data-hound] {animation:none!important;}
+}
+
+/* Authored lateral HOUND poses sit above the retained body box, anchored
+   to the same paws. Never stretch that box or the separate hit target. */
+#tacticalOpsRoot .t-token .t-hound-keypose.is-ready[data-hound-extra-pose="disruptor-pulse"] ~ img.t-hound-key-base,
+#tacticalOpsRoot .t-token[data-motion-path] .t-hound-keypose.is-ready[data-hound-extra-pose="courier-sprint"] ~ img.t-hound-key-base {visibility:hidden;}
+#tacticalOpsRoot .t-token .t-hound-keypose {
+  position:absolute;left:50%;bottom:0;width:128%;height:auto;visibility:hidden;
+  transform:translate(-50%,2%);pointer-events:none;
+  filter:brightness(1.13) drop-shadow(0 -.7px .8px rgba(226,205,186,.45)) drop-shadow(0 1px 1px #151017);
+}
+#tacticalOpsRoot .t-token .t-hound-keypose.is-ready[data-hound-extra-pose="disruptor-pulse"],
+#tacticalOpsRoot .t-token[data-motion-path] .t-hound-keypose.is-ready[data-hound-extra-pose="courier-sprint"] {visibility:visible;}
+#tacticalOpsRoot .t-token .t-hound-keypose[data-hound-extra-pose="courier-sprint"] {width:148%;transform:translateX(-50%);}
+#tacticalOpsRoot .t-token .t-hound-keypose.is-mirrored {scale:-1 1;}
+@media(prefers-reduced-motion:reduce){
+  #tacticalOpsRoot .t-token .t-hound-keypose {display:none;}
+  #tacticalOpsRoot .t-token img.t-hound-key-base {visibility:visible!important;}
+}

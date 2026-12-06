@@ -19,6 +19,7 @@ export interface PlayerIdentity {
   unitName: string;
   nickname: string;
   skinKey: string;
+  equippedBattleSkinKey?: string;
   skinName: string;
   skinUrl: string;
   cosmetic: CosmeticPresentation;
@@ -267,6 +268,7 @@ function makeIdentity(partial?: Partial<PlayerIdentity>): PlayerIdentity {
     unitName: partial?.unitName || "ALPHA",
     nickname: partial?.nickname || "",
     skinKey: partial?.skinKey || "",
+    equippedBattleSkinKey: partial?.equippedBattleSkinKey || "",
     skinName,
     skinUrl: partial?.skinUrl || "",
     cosmetic: partial?.cosmetic || {skinUrl:"",frameKey:"",frameUrl:"",glowUrl:"",sweepUrl:"",
@@ -325,6 +327,12 @@ export function resolvePlayerIdentity(): PlayerIdentity {
     unitName,
     nickname,
     skinKey: hero.key,
+    // Battle assets require a canonical equipped profile key, not a URL or preview image.
+    equippedBattleSkinKey: stale ? "" : typeof profile.tacticalEquippedSkinKey === "string"
+      ? normKey(profile.tacticalEquippedSkinKey)
+      : profile.skin === null && w?.__ahAlphaAccountSession && w.__AH_PROFILE_SESSION_REF__ === w.__ahAlphaAccountSession
+        ? "default"
+        : normKey(firstText((profile.skin as AnyRec)?.key, (profile.activeSkin as AnyRec)?.key, profile.skinKey, profile.skin_key)),
     skinName: hero.name || (hero.key ? hero.key.replace(/_+/g, " ") : ""),
     skinUrl,
     cosmetic,

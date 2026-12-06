@@ -11182,6 +11182,10 @@ async function loadProfile() {
         avatarKey: p?.avatar?.key || PROFILE.avatarKey || "",
         profileAvatar: avatarImg,
         skin: p?.skin || PROFILE.skin || null,
+        // Tactical art relies on the authenticated profile payload, not the portrait URL.
+        tacticalEquippedSkinKey: Object.prototype.hasOwnProperty.call(p, "skin")
+          ? (p.skin === null ? "default" : (typeof p.skin === "object" && typeof p.skin?.key === "string" ? p.skin.key : ""))
+          : undefined,
         skinKey: PROFILE.skinKey || "",
         activeSkin: p?.skin || PROFILE.skin || null,
         weeklyAura: p?.weeklyAura || p?.activeAura || null,
