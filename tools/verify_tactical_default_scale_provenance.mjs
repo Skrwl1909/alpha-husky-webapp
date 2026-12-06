@@ -13,27 +13,27 @@ const ANCHOR='/* tools/verify_unified_combat_units_rc2_provenance.mjs */';
 const APPROVED={
  "js/boot_loaders.js": [
   "M",
-  "704b7800158bf25d6773daf65dcd9f72590a6bc5"
+  "d9e23e85bb1bf56a202c9d38f4fb00bce2e905de"
  ],
  "js/tactical_ops.js": [
   "M",
-  "fa2055c7f61c236515de9a202398e777327b96d5"
+  "a340032ceaa21bf51f85ad5bcb9b73627019e00d"
  ],
  "tactical-ops-src/ui/combatPresentation/unitPresentation.css": [
   "M",
-  "4044ca9ef7879f2640d6857dc6593ffa1cb13c22"
+  "ba3ef4eb8b7b38e804e3bba9cfdb41c5bb03abe4"
  ],
  "tactical-ops-src/version.ts": [
   "M",
-  "e8ebee87b270849e9a874b4f1f7e680d85563fd4"
+  "c1add3121db990e53faffc99726d587e66d556f2"
  ],
  "tools/final_rc_css_profile.mjs": [
   "M",
-  "9fccdb911bb87c69210c2ab030a4ff1d506ccf9d"
+  "6a3fdc186a8d4f07daa2ce79137ef1d04d09f454"
  ],
  "tools/verify_tactical_default_scale_browser.mjs": [
   "A",
-  "b640f4e7d1db30d7d6efbb4d3cc0f990dd282b98"
+  "b65ceb41fc78565c5f071a52927b1393d6adaf95"
  ]
 };
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:32*1024*1024}).trim();

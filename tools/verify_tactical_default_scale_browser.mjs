@@ -33,19 +33,42 @@ try {
   });
   const patched = await read();
   const baseline = await page.addStyleTag({content:`
-   #tacticalOpsRoot .t-token .t-skinned-actor {transform:none!important}
-   #tacticalOpsRoot .t-battle .t-token>.t-p2-active-marker {top:-15px!important;bottom:auto!important}`});
+   #tacticalOpsRoot .t-token .t-skinned-actor {--t-default-art-scale:1.38!important}
+   #tacticalOpsRoot .t-battle .t-token>.t-p2-active-marker {bottom:138%!important}`});
   const original=await read();
   if(out&&width===390)await page.screenshot({path:resolve(out,'default-before.png')});
   await baseline.evaluate(node=>node.remove());
   if(out&&width===390)await page.screenshot({path:resolve(out,'default-after.png')});
   for(const key of ['token','board','units','cells','real'])assert.deepEqual(patched[key],original[key],key);
-  for(const dim of ['width','height'])close(patched.art[dim]/original.art[dim],1.38,dim);
+  for(const dim of ['width','height'])close(patched.art[dim]/original.art[dim],1.62/1.38,dim);
   close(patched.feet.x,original.feet.x,'foot x');
   close(patched.feet.y,original.feet.y,'foot y');
   assert.equal(patched.pointerEvents,'none');
   if(patched.activeBottom!=null)assert(patched.activeBottom<=patched.art.y+patched.art.height*patched.top/184,
    JSON.stringify({active:patched.activeBottom,art:patched.art,top:patched.top,token:patched.token}));
+  // Compare visible pixels, accounting for each token's different board-row perspective.
+  const heightRatio = await page.evaluate(async () => {
+   const art=document.querySelector('.t-token.alpha canvas');
+   const allies=[...document.querySelectorAll('.t-token.ally:not(.alpha):not(.pet-actor) img.body')];
+   const visibleShare = canvas => {
+    const {width,height}=canvas,{data}=canvas.getContext('2d').getImageData(0,0,width,height);
+    let low=height,high=-1;
+    for(let i=3;i<data.length;i+=4)if(data[i]>32){const y=Math.floor((i-3)/4/width);low=Math.min(low,y);high=Math.max(high,y);}
+    return (high-low+1)/height;
+   };
+   const depth = el=>new DOMMatrix(getComputedStyle(el.closest('.t-token')).transform).a || 1;
+   const allyHeights=await Promise.all(allies.map(async img=>{
+    await img.decode();
+    const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
+    c.getContext('2d').drawImage(img,0,0);
+    return img.getBoundingClientRect().height * visibleShare(c) / depth(img);
+   }));
+   if(allyHeights.length!==2)throw Error('Two humanoid companions required for comparison');
+   return art.getBoundingClientRect().height * visibleShare(art) / depth(art) /
+    (allyHeights.reduce((sum,v)=>sum+v,0)/allyHeights.length);
+  });
+  assert(heightRatio>=1.03&&heightRatio<=1.28,`player-to-humanoid-squad visible height: ${heightRatio}`);
+  console.log(`  ${width}px: player visible height ${(100*heightRatio).toFixed(1)}% of squad mean at matched depth`);
   await page.evaluate(()=>window.QA.equipForQA('lunarhowl'));
   await page.locator('.t-token.alpha canvas[data-unit-skin="lunarhowl"]').waitFor();
   assert.deepEqual(await read(),patched,'Lunar Howl uses exactly the same fit as Default');
@@ -73,7 +96,7 @@ try {
        const fit=tx(probe), a=box(probe);
        probe.dataset.unitSkin='frostborn';
        const ref=tx(probe), b=box(probe);
-       if(!near(fit.a,1.38)||!near(fit.d,1.38)||!near(ref.a,1)||!near(ref.d,1)||
+       if(!near(fit.a,1.62)||!near(fit.d,1.62)||!near(ref.a,1)||!near(ref.d,1)||
          !near(a.x+a.width/2,b.x+b.width/2)||!near(a.y+.98*a.height,b.y+.98*b.height))
         throw Error('attack transform/anchor: '+skin+' '+facing+' '+frame);
        cases++;
@@ -85,6 +108,6 @@ try {
   });
   assert.equal(canvasChecks,160);
   await page.close();
-  console.log(`PASS ${width}px: Default/Lunar uniform +38%; unchanged feet, allies, board, controls and state; ${canvasChecks} attack-layer frame checks`);
+  console.log(`PASS ${width}px: Default/Lunar uniform +17.4% vs deployed scale; unchanged feet, allies, board, controls and state; ${canvasChecks} attack-layer frame checks`);
  }
 }finally{await browser.close();}
