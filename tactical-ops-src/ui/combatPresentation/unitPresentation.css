@@ -25,7 +25,7 @@
    painted canvas around its authored floor line (180/184), not the token,
    target or ground ring. The attack layer keeps its own travel animation. */
 #tacticalOpsRoot .t-skinned-actor:is([data-unit-skin="default"], [data-unit-skin="lunarhowl"]) {
-  --t-default-art-scale: 1.38;
+  --t-default-art-scale: 1.62;
   transform: scale(var(--t-default-art-scale));
   transform-origin: 50% 97.826087%;
 }
@@ -35,7 +35,7 @@
 }
 #tacticalOpsRoot .t-battle .t-token:has(> .t-skinned-actor:is([data-unit-skin="default"], [data-unit-skin="lunarhowl"])) > .t-p2-active-marker {
   top: auto;
-  bottom: 138%;
+  bottom: 162%;
 }
 @media (prefers-reduced-motion: reduce) {
   #tacticalOpsRoot .t-token.travel-ghost .t-skinned-actor { visibility: visible; }
