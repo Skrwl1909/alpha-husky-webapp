@@ -30,6 +30,7 @@ import { FALLBACK_SPRITE, OPERATION } from "../data/units";
 import { houndAttackPose, houndView } from "./houndDirectional";
 import { unitVisualStyle, meleeContactPosition, UNIT_VISUAL } from "./unitVisual";
 import { MotionActor, preloadAttackSheets } from "./MotionActor";
+import { ConfirmedHitAccent, deadAirFeelEnabled } from "./combatPresentation/DeadAirFeel";
 import { HoundKeyPoseLayer, useHoundKeyPose } from "./combatPresentation/HoundKeyPose";
 import { SkinnedActor, isPlayerVisualSlot, useBattleSkinArt, useUnifiedHoundArt, type BattleSkin } from "./combatPresentation/SkinnedActor";
 import { RC4Atlas, useRC4CombatPresentation } from "./combatPresentation/RC4Atlas";
@@ -848,6 +849,12 @@ export function BattleScreen() {
   const allyTurn = presentation.interactive;
   const impact = units.find((u) => u.id === impactId);
   const impactPos = impact ? fieldPercent(impact.c, impact.r) : null;
+  const feelB=!!deadAir&&deadAttempt?.mode==="CANONICAL"&&deadAttempt.planId==="staged-approach"&&deadAirFeelEnabled();
+  const feelDamage=feelB&&impactKey>0 ? floats.find(f=>f.unitId===impactId&&f.kind==="dmg") : null;
+  const feelFrom=feelDamage&&impact ? combatFx.find(f=>f.targetId===impactId)?.from ?? enemyScene?.from : null;
+  const feelOrigin=feelFrom ? fieldPercent(feelFrom.c,feelFrom.r) : null;
+  const feelAngle=feelOrigin&&impactPos ? Math.atan2((impactPos.y-feelOrigin.y)*1.42,impactPos.x-feelOrigin.x)*180/Math.PI : -20;
+
   useEffect(() => {
     if (!presentation.targeting || busy) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -864,7 +871,7 @@ export function BattleScreen() {
       if (import.meta.env.DEV) console.info("[Tactical UX render]", { phase, reactRenderMs: Math.round(duration * 10) / 10 });
     }}>
     <div
-      className={`t-battle t-combat-hud-v3${training ? " is-foundation-training" : ""}${BATTLEFIELD_VNEXT_PREVIEW ? " battlefield-vnext-preview" : ""}${focusPresentation ? ` is-focusing focus-${focusPresentation.targetClass} effect-${focusPresentation.effectClass}` : ""}`}
+      className={`t-battle t-combat-hud-v3${feelB ? " t-feel-b" : ""}${training ? " is-foundation-training" : ""}${BATTLEFIELD_VNEXT_PREVIEW ? " battlefield-vnext-preview" : ""}${focusPresentation ? ` is-focusing focus-${focusPresentation.targetClass} effect-${focusPresentation.effectClass}` : ""}`}
       data-projection="relay-overhead-v1"
       data-impact-kind={impactPresentation?.effectClass || "damage"}
       data-decision={presentation.mode}
@@ -1161,6 +1168,9 @@ export function BattleScreen() {
               <Crosshair aria-hidden="true"/><span>{unit.name}<small>{unit.hp}/{unit.maxHp} HP</small></span>
             </button>; })}
           </div> : null}
+          {feelDamage&&impactPos ? <ConfirmedHitAccent key={feelDamage.id} x={impactPos.x} y={impactPos.y-4}
+            angle={feelAngle} kind={lastActionSkillId==="alpha-strike"?"strike":lastActionSkillId==="alpha-rend"?"rend":"enemy"}
+            finisher={!!feelDamage.defeatText} /> : null}
           {impactPos && presentation.showFallbackImpact ? (
             <div
               key={impactKey}

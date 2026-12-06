@@ -10,7 +10,8 @@ import {build,createServer} from "vite";
 import {chromium} from "playwright";
 const tapePath=process.env.COMBAT_TAPE||"tools/fixtures/combat-presentation/dead-air-direct.json";
 const tape=JSON.parse(fs.readFileSync(tapePath,"utf8"));
-const newHoundPoses=process.env.COMBAT_QA_HOUND_POSES==="1";
+const feelAB=process.env.COMBAT_QA_FEEL==="1";
+const newHoundPoses=feelAB||process.env.COMBAT_QA_HOUND_POSES==="1";
 const rc2=newHoundPoses||process.env.COMBAT_QA_RC2==="1";
 const unified=rc2||process.env.COMBAT_QA_UNIFIED==="1";
 const frostborn=unified||process.env.COMBAT_QA_FROSTBORN==="1";
@@ -62,19 +63,21 @@ import {setUnitPresentationComparison} from "/tactical-ops-src/ui/combatPresenta
 import {setHoundKeyPoseComparison} from "/tactical-ops-src/ui/combatPresentation/HoundKeyPose.tsx";
 import {resolvePlayerIdentity} from "/tactical-ops-src/host/identity.ts";
 import {disableOptionalCombatArt} from "/tactical-ops-src/ui/combatPresentation/atlas.ts";
+import {enableDeadAirFeel} from "/tactical-ops-src/ui/combatPresentation/DeadAirFeel.tsx";
 if (${productionFallback} || ${frostborn}) disableOptionalCombatArt();
 const params=new URLSearchParams(location.search);
 const variant=params.get("variant")==="B";
 setCombatPresentationAB(${frostborn} || variant);
-setHoundKeyPoseComparison(!${newHoundPoses} || !variant);
+setHoundKeyPoseComparison(!${feelAB} && (!${newHoundPoses} || !variant));
+if (${feelAB} && variant) enableDeadAirFeel();
 if (${frostborn}) {
-  const kind=params.get("skin")||"frostborn";
+  const kind=params.get("skin")||(${feelAB}?"default":"frostborn");
   window.__ahAlphaAccountSession="frostborn-isolated-session";
   window.__AH_PROFILE_SESSION_REF__=kind==="stale"?"old-session":window.__ahAlphaAccountSession;
   window.__PROFILE__=kind==="default"?{skin:null,tacticalEquippedSkinKey:"default"}:
    {skin:{key:kind==="stale"?"frostborn":kind}};
   const newDefault=kind==="default"||kind==="lunarhowl";
-  setUnitPresentationComparison(!variant && (${rc2}?newDefault:(!${unified} || kind!=="frostborn")), !${rc2} && (!${unified} || !variant));
+  setUnitPresentationComparison(!${feelAB} && !variant && (${rc2}?newDefault:(!${unified} || kind!=="frostborn")), !${rc2} && (!${unified} || !variant));
 }
 const tape=${JSON.stringify(tape)};
 const tapeSteps=tape.steps.filter(x=>x.action==="command");
@@ -178,6 +181,8 @@ if (${frostborn}) {
         hounds:[...document.querySelectorAll("[data-hound]")].map(n=>[n.dataset.hound,n.dataset.unitPose??null,n.dataset.facing??null,n.dataset.houndKeyPose??null]),
         houndExtras:[...document.querySelectorAll(".t-hound-keypose.is-ready")].filter(n=>getComputedStyle(n).display!=="none").map(n=>[n.dataset.houndExtraPose,n.dataset.facing]),
         contactReleased:!!s.enemyScene?.contactReleased, houndPulse:!!s.enemyScene?.houndPulse,
+        feel:[...document.querySelectorAll(".t-feel-contact")].filter(n=>getComputedStyle(n).display!=="none").map(n=>n.className),
+        feelDamage:(s.floats??[]).some(f=>f.kind==="dmg"&&f.unitId===s.impactId),
         scene:s.enemyScene?.style??null, sceneTarget:s.enemyScene?.targetId??null,
         pending:s.pendingContactFxId,alphaHp:s.displayHp.alpha??s.battle.units.find(u=>u.id==="alpha")?.hp,revision:s.battle.turn});
     }
@@ -197,7 +202,7 @@ function guideHtml(){
     const target=before.units.find(u=>u.id===cmd.targetId)?.name;
     return "<li>"+esc(actor+" · "+(cmd.type==="move"?`Move to ${cmd.c},${cmd.r}`:cmd.type==="skill"?`${cmd.skillId.replace(/^(alpha|koda|shadow)-/,"").replaceAll("-"," ")}${target?" → "+target:""}`:cmd.type))+"</li>";
    }).join("");
-   return ('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{background:#131d25;color:#fff;font:16px/1.45 system-ui;max-width:42rem;margin:2rem auto;padding:0 1rem}a{color:#8ee8ff}li{margin:.24rem 0}</style><h1>Dead Air · A/B</h1><p>Local, constrained recording of one verified Dead Air run, not a general combat server. Follow the same moves in each tab. An off-tape action is refused without advancing the run. Skip each field transmission when needed. Refreshing an A or B tab restarts the recorded run.</p><p><a target="_blank" href="/battle.html?variant=A&amp;manual=1">Play A · original</a> · <a target="_blank" href="/battle.html?variant=B&amp;manual=1">Play B · ' +(unified?"Unified Combat Units":frostborn?"Frostborn 2.5D":"RC4")+'</a></p><ol>'+list+'</ol>');
+   return ('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{background:#131d25;color:#fff;font:16px/1.45 system-ui;max-width:42rem;margin:2rem auto;padding:0 1rem}a{color:#8ee8ff}li{margin:.24rem 0}</style><h1>Dead Air · A/B</h1><p>Local, constrained recording of one verified Dead Air run, not a general combat server. Follow the same moves in each tab. An off-tape action is refused without advancing the run. Skip each field transmission when needed. Refreshing an A or B tab restarts the recorded run.</p><p><a target="_blank" href="/battle.html?variant=A&amp;manual=1">A · Production look</a> · <a target="_blank" href="/battle.html?variant=B&amp;manual=1">B · ' +(feelAB?"Clear contact":unified?"Unified Combat Units":frostborn?"Frostborn 2.5D":"RC4")+'</a></p><ol>'+list+'</ol>');
 }
 const exportDir=process.env.COMBAT_QA_EXPORT;
 if(exportDir){
@@ -323,13 +328,14 @@ try{
   await page.evaluate(()=>QA.begin());
   try{await page.locator(".t-field").waitFor();}catch(error){console.error("ENTRY",await page.evaluate(()=>({screen:QA.state().screen,error:QA.store.getState().c1Error,calls:QA.calls,errors:QA.errors})),errors);throw error;}
   assert.equal(await page.locator(".t-grid > *").count(),70,"10 x 7 authoritative board");
+  if(feelAB) assert.equal(await page.locator(".t-feel-b").count(),v==="B"&&start.request.planId==="staged-approach"?1:0,"production scope: only B canonical Staged");
   await page.locator(".t-cell.move").first().waitFor();
   const firstUsableMs=await page.evaluate(()=>performance.now());
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,"battle does not overflow the viewport");
   const initial=await page.evaluate(()=>QA.state());
   const oldSkin=["frostborn","bloodmoon_whisper"].includes(skin);
   const baseSkin=rc2&&["default","lunarhowl"].includes(skin);
-  const skinExpected=frostborn&&((oldSkin&&(v==="B"||(unified&&skin==="frostborn")||rc2))||(baseSkin&&v==="B"));
+  const skinExpected=frostborn&&((oldSkin&&(v==="B"||(unified&&skin==="frostborn")||rc2))||(baseSkin&&(v==="B"||feelAB)));
   const expectFrost=skinExpected&&!blocked;
   if(expectFrost) {
     await page.locator(`.t-token.alpha [data-unit-skin="${skin}"]`).waitFor();
@@ -489,12 +495,18 @@ try{
     }
     assert(rendered.filter(x=>x.authored).every(x=>x.facing==="right"),"authored keypose must not appear in a different direction");
     const authored=[...new Set(rendered.map(x=>x.authored).filter(Boolean))];
+    const hits=samples.filter(s=>s.feel?.length);
+    if(feelAB) {
+      assert(hits.every(x=>x.impact&&x.feelDamage),"presentation accent without a confirmed damage event");
+      if(v==="A"||motion==="reduce")assert.equal(hits.length,0,"A and reduced motion have no experimental flash");
+      else { assert(hits.some(x=>x.feel.some(y=>y.includes("feel-strike"))),"strike accent"); assert(hits.some(x=>x.feel.some(y=>y.includes("feel-rend"))),"rend accent"); }
+    }
     const houndPoses={}, contactArt={};
     const pulses=samples.filter(x=>x.houndExtras.some(([pose])=>pose==="disruptor-pulse"));
     assert(pulses.every(x=>x.contactReleased&&x.houndPulse&&x.houndExtras.every(([,facing])=>facing==="left"||facing==="right")),
       "extra Pulse image outside confirmed lateral release");
     if(newHoundPoses&&start.request.planId==="staged-approach"){
-      if(v==="B"&&!blockedPose&&motion!=="reduce")assert(pulses.length>0,"missing visible Pulse at confirmed Disruptor contact");
+      if((v==="B"||feelAB)&&!blockedPose&&motion!=="reduce")assert(pulses.length>0,"missing visible Pulse at confirmed Disruptor contact");
       else assert.equal(pulses.length,0,"A, blocked or reduced must use the baseline");
     }
     for(const sample of samples)for(const [name,pose,,keyPose] of sample.hounds){
@@ -510,7 +522,7 @@ try{
     }
     const deltas=samples.slice(1).map((s,i)=>s.at-samples[i].at).sort((a,b)=>a-b);
     frostSummary={skin, authored, assetRequests:skinRequests.length, samples:samples.length,
-      newDisruptorPulseSamples:pulses.length, capturedKeyPoseSamples:contactArt, hounds:Object.fromEntries(Object.entries(houndPoses).map(([name,poses])=>[name,[...poses]])),
+      newDisruptorPulseSamples:pulses.length, contactAccentSamples:hits.length, capturedKeyPoseSamples:contactArt, hounds:Object.fromEntries(Object.entries(houndPoses).map(([name,poses])=>[name,[...poses]])),
       rafSampleMs:{p50:deltas[Math.floor(.5*deltas.length)],p95:deltas[Math.floor(.95*deltas.length)],max:deltas.at(-1)},
       directions:[...new Set(rendered.map(x=>x.facing))],
       poses:[...new Set(rendered.map(x=>x.pose))], movementFrames:[...new Set(rendered.filter(x=>x.pose==="stride").map(x=>x.frame))]};

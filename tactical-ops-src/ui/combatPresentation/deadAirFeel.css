@@ -1,0 +1,117 @@
+/* Local B only. UI geometry, active-cell state, hit targets and timing stay put. */
+#tacticalOpsRoot .t-battle.t-feel-b .t-cell.move:not([data-threatened]):not(:hover):not(:focus-visible)::after {
+ width:8px;height:8px;background:#173e49c9;border-color:#9adce4;box-shadow:0 0 0 1px #08151ce0;
+}
+#tacticalOpsRoot .t-battle.t-feel-b .t-token:not(.hit-reacting):not(.defeated) :is(img.body,canvas.t-skinned-actor) {
+ filter:brightness(1.13) contrast(1.05) drop-shadow(0 -1px .85px #cfefff63) drop-shadow(0 2px 2px #000d);
+}
+#tacticalOpsRoot .t-battle.t-feel-b .t-token.active:not(.hit-reacting) :is(img.body,canvas.t-skinned-actor) {
+ filter:brightness(1.2) contrast(1.06) drop-shadow(0 -1px 1px #d3f4ff8c) drop-shadow(0 2px 2px #000d);
+}
+#tacticalOpsRoot .t-battle.t-feel-b .t-token.active .t-ring {
+ filter:drop-shadow(0 0 3px #3eb9d6b0);
+}
+/* Golden beats: coiled stance, fast closure, contact (existing 37%), follow-through,
+   planted return. RC4 ALPHA_STRIKE 9 -> 11 is the short follow-through interval. */
+#tacticalOpsRoot .t-battle.t-feel-b .t-choreo-travel.melee .t-skinned-actor {
+ animation-name:t-feel-player-reach;
+}
+@keyframes t-feel-player-reach {
+ 0% {left:var(--from-x);top:var(--from-y);scale:1;rotate:0deg}
+ 16% {left:var(--from-x);top:var(--from-y);scale:1.05 .86;rotate:-4deg}
+ 25% {left:var(--from-x);top:var(--from-y);scale:.97 1.02;rotate:-2deg}
+ 37% {left:var(--to-x);top:var(--to-y);scale:1.12 .98;rotate:4deg}
+ 46% {left:var(--to-x);top:var(--to-y);scale:1.05 .94;rotate:6deg}
+ 64% {left:var(--to-x);top:var(--to-y);scale:1;rotate:0deg}
+ 95%,100% {left:var(--from-x);top:var(--from-y);scale:1;rotate:0deg}
+}
+/* Rend only: load the existing stance, close in one short beat, then keep
+   the authored contact pose planted. The original contact point at 37%
+   and travel duration are unchanged; Strike keeps t-feel-player-reach. */
+#tacticalOpsRoot .t-battle.t-feel-b .t-choreo-travel.melee .t-skinned-actor[data-unit-pose="rend"] {
+ animation-name:t-feel-rend-plant;
+}
+@keyframes t-feel-rend-plant {
+ 0% {left:var(--from-x);top:var(--from-y);scale:1;rotate:0deg}
+ 19% {left:var(--from-x);top:var(--from-y);scale:1.04 .90;rotate:-4deg}
+ 27% {left:var(--from-x);top:var(--from-y);scale:1.015 .94;rotate:-2deg;animation-timing-function:cubic-bezier(.54,.04,.56,1)}
+ 37%,57% {left:var(--to-x);top:var(--to-y);scale:1;rotate:0deg}
+ 63% {left:var(--to-x);top:var(--to-y);scale:1.015 .94;rotate:-2deg;animation-timing-function:cubic-bezier(.35,.05,.54,1)}
+ 85%,100% {left:var(--from-x);top:var(--from-y);scale:1;rotate:0deg}
+}
+/* Retarget the RC4 HOUND_HIT peak (4/17), counter-motion and return onto the
+   live Bulwark sprite. HOUND_DOWN pre-drop 5/30, settled 24/30. No model swaps. */
+#tacticalOpsRoot .t-battle.t-feel-b .t-token.hit-reacting:not(.defeated) img[data-hound="BULWARK"] {
+ animation:t-feel-bulwark-recoil 290ms linear both!important;transform-origin:50% 94%;
+}
+@keyframes t-feel-bulwark-recoil {
+ 0% {transform:translate(0,0);filter:brightness(1.2)}
+ 23.5% {transform:translate(calc(var(--motion-recoil-x,4px)*.86),calc(var(--motion-recoil-y,0px)*.46)) rotate(-6deg) scale(.99,1.105);filter:brightness(1.58) drop-shadow(0 0 3px #f7dcb6)}
+ 58.8% {transform:translate(calc(var(--motion-recoil-x,4px)*-.27),0) rotate(2deg) scale(1.02,.94);filter:brightness(1.09)}
+ 100% {transform:translate(0,0);filter:brightness(1.03)}
+}
+#tacticalOpsRoot .t-battle.t-feel-b .t-token.hit-reacting.defeated img[data-hound="BULWARK"] {
+ animation:t-feel-bulwark-down 345ms linear both!important;transform-origin:50% 96%;
+}
+@keyframes t-feel-bulwark-down {
+ 0% {opacity:1;transform:none}
+ 16.7% {opacity:1;transform:rotate(-5deg) scale(.99,1.08)}
+ 36.7% {opacity:1;transform:rotate(12deg) scale(1.08,.72)}
+ 80% {opacity:.76;transform:rotate(16deg) scale(1.11,.39)}
+ 100% {opacity:.25;transform:rotate(16deg) scale(1.11,.39)}
+}
+/* A single local flash, never over the HUD or a pointer target. Added only
+   when the displayed damage float and impact target share a confirmed beat. */
+#tacticalOpsRoot .t-feel-contact {
+ --feel-hot:#ffe1a6;--feel-edge:#ff9e48;pointer-events:none;position:absolute;z-index:18;
+ width:64px;height:58px;transform:translate(-50%,-50%);isolation:isolate;
+}
+#tacticalOpsRoot .t-feel-rend {--feel-hot:#ffd8cb;--feel-edge:#ff7770}
+#tacticalOpsRoot .t-feel-enemy {--feel-hot:#d8f8ff;--feel-edge:#71cced;width:48px;height:44px}
+#tacticalOpsRoot .t-feel-spark {
+ display:block;width:100%;height:100%;overflow:visible;pointer-events:none;
+ transform:rotate(var(--feel-angle));transform-origin:center;
+ animation:t-feel-cutbeat 210ms cubic-bezier(.18,.61,.35,1) both;
+}
+#tacticalOpsRoot .t-feel-cut {stroke:var(--feel-hot);stroke-width:2.7;stroke-linecap:round;filter:drop-shadow(0 0 2px var(--feel-edge))}
+#tacticalOpsRoot .t-feel-fragments {stroke:var(--feel-edge);stroke-width:1.5;stroke-linecap:round}
+#tacticalOpsRoot .t-feel-contact.t-feel-finisher .t-feel-cut {stroke-width:3.5}
+#tacticalOpsRoot .t-feel-dust {
+ position:absolute;inset:25% 14% -1%;border:1px solid #e3cbab76;border-radius:50%;
+ box-shadow:0 0 4px #eed3a638;animation:t-feel-ground 220ms ease-out both;
+}
+@keyframes t-feel-cutbeat {0%{opacity:1;scale:.76}34%{opacity:.96;scale:1}100%{opacity:0;scale:1.11}}
+@keyframes t-feel-ground {0%{opacity:.62;scale:.62 .48}100%{opacity:0;scale:1.25 .65}}
+#tacticalOpsRoot .t-battle.t-feel-b .t-float.dmg {
+ color:#fff2d5;text-shadow:0 1px 3px #100b0a,0 0 5px #100b0a,0 0 9px #ffa36963;
+}
+@media (prefers-reduced-motion:reduce) {
+ #tacticalOpsRoot .t-battle.t-feel-b :is(.t-choreo-actor,.t-token img[data-hound="BULWARK"]) {
+  animation:none!important;
+ }
+ #tacticalOpsRoot .t-feel-contact {display:none}
+}
+
+/* Iteration after review at 390px: the old glowing objective was reading
+   ahead of the squad and the first contact stacked two competing slashes. */
+#tacticalOpsRoot .t-battle.t-feel-b .t-field-art {opacity:.84}
+#tacticalOpsRoot .t-battle.t-feel-b .t-terminal {
+ width:44px;height:44px;border-width:1px;border-color:#82d8e8;
+ box-shadow:0 0 0 2px #0a1c24,0 0 10px #60bed946;animation:none;
+ background:#0a1b25ea;
+}
+#tacticalOpsRoot .t-battle.t-feel-b .t-terminal .t-objective-marker-art {width:44px;bottom:52%}
+#tacticalOpsRoot .t-battle.t-feel-b .t-terminal span {
+ position:absolute;bottom:5px;font-size:8px;letter-spacing:.06em;
+}
+#tacticalOpsRoot .t-battle.t-feel-b .t-token.directional-hound:not(.hit-reacting):not(.defeated) img.body {
+ scale:1.12;transform-origin:50% 95%;
+}
+#tacticalOpsRoot .t-battle.t-feel-b .t-feel-contact.t-feel-finisher {
+ width:78px;height:66px;
+}
+@media (prefers-reduced-motion:no-preference) {
+ #tacticalOpsRoot .t-battle.t-feel-b .t-field:has(> .t-feel-contact:is(.t-feel-strike,.t-feel-rend)) > .t-sprite-fx:is(.fx-strike,.fx-rend) {
+  visibility:hidden;
+ }
+}

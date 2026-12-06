@@ -33,3 +33,9 @@ jobs:
       - run: node tools/combat_presentation_qa/verify_survival_motion.mjs
         env:
           MOTION_SURVIVAL_QA_OUT: artifacts/combat-motion-survival
+      - run: node tools/combat_presentation_qa/verify_ab.mjs
+        env:
+          COMBAT_TAPE: tools/fixtures/combat-presentation/dead-air-staged.json
+          COMBAT_QA_OUT: artifacts/dead-air-combat-presentation-v1
+          COMBAT_QA_FEEL: '1'
+          COMBAT_VARIANTS: '[{"v":"A","w":390,"skin":"default"},{"v":"B","w":390,"skin":"default"},{"v":"B","w":320,"skin":"default","motion":"reduce","rejoin":true}]'
