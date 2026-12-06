@@ -9,6 +9,14 @@ const heads=['02908d0c2e9d65c16efc406cff3fae3f6316cade','de5a506d1142b2c61eb8fd8
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1024});
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
+/* tools/verify_tactical_default_scale_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_tactical_default_scale_provenance.mjs').trim()) {
+ const expected='c793d8cd10f50077804138eddc1fc718716c8230';
+ assert.equal(git('rev-parse','HEAD:tools/verify_tactical_default_scale_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_tactical_default_scale_provenance.mjs','tools/verify_tactical_default_scale_provenance.mjs').trim(),expected);
+ const {verifyCandidate}=await import('./verify_tactical_default_scale_provenance.mjs');
+ verifyCandidate(expected);process.exit(0);
+}
 /* tools/verify_unified_combat_units_rc2_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_unified_combat_units_rc2_provenance.mjs').trim()) {
  const expected='555e7fd096b7617abf1b53273b504f954c800295';
