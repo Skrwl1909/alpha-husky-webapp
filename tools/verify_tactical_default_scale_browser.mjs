@@ -40,7 +40,7 @@ try {
   await baseline.evaluate(node=>node.remove());
   if(out&&width===390)await page.screenshot({path:resolve(out,'default-after.png')});
   for(const key of ['token','board','units','cells','real'])assert.deepEqual(patched[key],original[key],key);
-  for(const dim of ['width','height'])close(patched.art[dim]/original.art[dim],1.62/1.38,dim);
+  for(const dim of ['width','height'])close(patched.art[dim]/original.art[dim],1.4,dim);
   close(patched.feet.x,original.feet.x,'foot x');
   close(patched.feet.y,original.feet.y,'foot y');
   assert.equal(patched.pointerEvents,'none');
@@ -67,7 +67,7 @@ try {
    return art.getBoundingClientRect().height * visibleShare(art) / depth(art) /
     (allyHeights.reduce((sum,v)=>sum+v,0)/allyHeights.length);
   });
-  assert(heightRatio>=1.03&&heightRatio<=1.28,`player-to-humanoid-squad visible height: ${heightRatio}`);
+  assert(heightRatio>=1.37&&heightRatio<=1.46,`player-to-humanoid-squad visible height: ${heightRatio}`);
   console.log(`  ${width}px: player visible height ${(100*heightRatio).toFixed(1)}% of squad mean at matched depth`);
   await page.evaluate(()=>window.QA.equipForQA('lunarhowl'));
   await page.locator('.t-token.alpha canvas[data-unit-skin="lunarhowl"]').waitFor();
@@ -96,7 +96,7 @@ try {
        const fit=tx(probe), a=box(probe);
        probe.dataset.unitSkin='frostborn';
        const ref=tx(probe), b=box(probe);
-       if(!near(fit.a,1.62)||!near(fit.d,1.62)||!near(ref.a,1)||!near(ref.d,1)||
+       if(!near(fit.a,1.932)||!near(fit.d,1.932)||!near(ref.a,1)||!near(ref.d,1)||
          !near(a.x+a.width/2,b.x+b.width/2)||!near(a.y+.98*a.height,b.y+.98*b.height))
         throw Error('attack transform/anchor: '+skin+' '+facing+' '+frame);
        cases++;
@@ -108,6 +108,6 @@ try {
   });
   assert.equal(canvasChecks,160);
   await page.close();
-  console.log(`PASS ${width}px: Default/Lunar uniform +17.4% vs deployed scale; unchanged feet, allies, board, controls and state; ${canvasChecks} attack-layer frame checks`);
+  console.log(`PASS ${width}px: Default/Lunar uniform +40% vs first phone-tested fit; unchanged feet, allies, board, controls and state; ${canvasChecks} attack-layer frame checks`);
  }
 }finally{await browser.close();}
