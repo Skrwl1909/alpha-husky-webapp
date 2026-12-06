@@ -7,11 +7,14 @@ import { attachGlobal, API, VERSION } from "./bootstrap";
 import * as Combat from "../combat";
 import {setCombatPresentationAB} from "../ui/combatPresentation/observer";
 
+import {enableDeadAirFeel} from "../ui/combatPresentation/DeadAirFeel";
 import {disableOptionalCombatArt} from "../ui/combatPresentation/atlas";
 
 // Keep confirmed traversal active; the private art package is not in this release.
 disableOptionalCombatArt();
 setCombatPresentationAB(true,false);
+// The battle view further limits this visual pass to live canonical Dead Air Staged.
+enableDeadAirFeel();
 const api = attachGlobal();
 
 try {
