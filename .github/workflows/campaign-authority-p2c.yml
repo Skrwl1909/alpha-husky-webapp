@@ -20,5 +20,7 @@ jobs:
       - run: node tools/verify_campaign_authority_client.mjs
       - run: node tools/build_campaign_authority.mjs artifacts/campaign-authority
       - run: echo '8bf0622315360d8ba96b8d1f125e5c75b58d7de2d0a0ded9d0024e53cc1e8384  artifacts/campaign-authority/tactical_campaign_authority_v1.cjs' | sha256sum -c -
+      - run: node tools/build_campaign_authority.mjs artifacts/campaign-authority --relay-target-lock
+      - run: echo 'fd6fb0a43fa85aad9c0205b1cc0f29b37e09350acaaca28e84228e70534a1edf  artifacts/campaign-authority/tactical_campaign_relay_target_lock_v1.cjs' | sha256sum -c -
       - run: node tools/verify_reward_catalog_v1.mjs && node tools/verify_reward_guide_v1.mjs
       - run: npm run build:tactical-ops && git diff --exit-code -- js/tactical_ops.js js/boot_loaders.js

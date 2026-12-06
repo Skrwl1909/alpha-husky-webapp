@@ -9,6 +9,9 @@ async function main() {
     if (text.length > 256_000) throw Error("recover_input_too_large");
   }
   const { encounter, snapshot, command } = JSON.parse(text);
+  if (import.meta.env.ALPHA_RELAY_TARGET_LOCK_WORKER === "enabled" &&
+      (encounter.missionId !== "dead-relay-hold" || encounter.rulesContract?.missionRevision !== 2))
+    throw Error("invalid_relay_target_lock_encounter");
   process.stdout.write(JSON.stringify(stepCampaign(encounter, snapshot, command)));
 }
 

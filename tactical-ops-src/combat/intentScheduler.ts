@@ -73,7 +73,9 @@ function forecast(state: BattleState, enemyId: string, action: AiAction, sequenc
   const objective = state.objective;
   const tracksTarget = (objective?.type === "INTERCEPT" && objective.screenedEscape)
     || (objective?.type === "SURVIVE" && objective.trackingMarksman);
-  const tracking = tracksTarget === true && action.type === "skill" && definition?.id === "hound-aim" && !!target;
+  const tracksAim = import.meta.env.ALPHA_RELAY_TARGET_LOCK_WORKER === "enabled"
+    ? tracksTarget === true || objective?.type === "HOLD" : tracksTarget === true;
+  const tracking = tracksAim && action.type === "skill" && definition?.id === "hound-aim" && !!target;
   const anchor = target ? tile(target) : skill?.cell ? tile(skill.cell) : action.type === "move" ? tile(action.to) : tile(enemy);
   const impactTiles: Cell[] = definition && ["AREA_RADIUS", "ENEMY_AOE"].includes(definition.targetType)
     ? Array.from({ length: GRID_COLS * GRID_ROWS }, (_, i) => ({ c: i % GRID_COLS, r: Math.floor(i / GRID_COLS) }))
