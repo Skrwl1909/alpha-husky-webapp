@@ -15,7 +15,7 @@
   }
   const state = {
     open: false, view: 0, read: 0, tab: "duel", selectedPetId: "", model: null, compatibility: false,
-    loading: false, pending: null, busy: false, note: "", onReturn: null, battle: null, battleSeenId: null,
+    loading: false, pending: null, busy: false, note: "", onReturn: null, returnLabel: "", navStack: false, battle: null, battleSeenId: null,
     queueDeadline: null, queueBaseline: null, queueTimer: 0, poll: 0, timer: 0, step: 0, playing: false, sprites: [], overflow: "",
     opener: null, back: null, reviewKey: null
   };
@@ -222,25 +222,38 @@
     state.sprites.splice(0).forEach(sprite => sprite.destroy?.());
   }
 
-  function close({returnToHost = false} = {}) {
-    if (!state.open) return;
-    if (state.busy) {
-      setNote("Waiting for the server to confirm. Stay here to keep your action safe.");
-      return;
-    }
+  function canClose() {
+    if (!state.busy) return true;
+    setNote("Waiting for the server to confirm. Stay here to keep your action safe.");
+    return false;
+  }
+
+  function close({returnToHost = true} = {}) {
+    if (!state.open || !canClose()) return false;
     const callback = state.onReturn;
     const opener = state.opener;
     state.onReturn = null; state.open = false; state.view++; state.read++;
     pause(); clearTimers(); destroySprites();
     root().hidden = true;
     document.body.style.overflow = state.overflow;
-    try {
-      if (state.back) tg?.BackButton?.offClick(state.back);
-      tg?.BackButton?.hide();
-    } catch (_) {}
+    if (state.navStack) w.navClose?.("petArenaModal");
+    else {
+      try {
+        if (state.back) tg?.BackButton?.offClick(state.back);
+        tg?.BackButton?.hide();
+      } catch (_) {}
+    }
+    state.navStack = false;
     state.back = null;
-    if (returnToHost && callback) void Promise.resolve().then(callback).catch(() => {});
+    if (returnToHost && callback) void Promise.resolve().then(callback).catch(error => console.warn("[Arena] Could not return", error));
     else if (opener?.isConnected) opener.focus?.({preventScroll:true});
+    return true;
+  }
+
+  function returnButton() {
+    return state.onReturn
+      ? `<button type="button" data-pa-return${state.busy ? " disabled" : ""}>Back to ${e(state.returnLabel)}</button>`
+      : "";
   }
 
   async function open(options = {}) {
@@ -254,11 +267,16 @@
       state.overflow = document.body.style.overflow;
       document.body.style.overflow = "hidden";
       root().hidden = false;
-      try { state.back = () => close(); tg?.BackButton?.onClick(state.back); tg?.BackButton?.show(); } catch (_) {}
+      state.navStack = typeof w.navOpen === "function" && typeof w.navClose === "function";
+      if (state.navStack) w.navOpen("petArenaModal", {isOpen: () => state.open, canClose, close: () => close(), fallback:false});
+      else {
+        try { state.back = () => close(); tg?.BackButton?.onClick(state.back); tg?.BackButton?.show(); } catch (_) {}
+      }
     }
     state.view++; state.read++;
     pause(); clearTimers(); destroySprites();
     state.onReturn = typeof options.onReturn === "function" ? options.onReturn : null;
+    state.returnLabel = ["Hub", "My Pets", "War Table"].includes(options.returnLabel) ? options.returnLabel : "War Table";
     state.tab = options.tab === "passives" ? "passives" : "duel";
     state.selectedPetId = text(options.petId);
     state.reviewKey = null;
@@ -313,6 +331,7 @@
       const res = await post(API + "/state", state.selectedPetId ? { petId: state.selectedPetId } : {});
       if (view !== state.view || read !== state.read) return false;
       if (!applyModel(res.state || res)) throw new Error("invalid_response");
+      if (state.compatibility) setNote("");
       state.loading = false; state.compatibility = false;
       const battle = normalizeReceipt(res.state || res);
       if (battle && state.tab === "duel" && hadQueue && !queueInfo() && battle.id !== previousBattle && battle.id !== state.battleSeenId) {
@@ -331,9 +350,14 @@
       if (view !== state.view || read !== state.read) return false;
       state.loading = false;
       if (!background) {
-        state.compatibility = (err?.status === 404 && !err?.data?.error) || err?.status === 405 || err?.status === 501;
-        if (!state.compatibility) setNote(errorMessage(err));
+        const status = Number(err?.status ?? err?.data?.status ?? 0);
+        state.compatibility = (status === 404 && !err?.data?.error) || status === 405 || status === 501;
+        // A failed refresh must never leave stale controls for purchases or queueing.
+        state.model = null;
+        state.queueDeadline = null;
+        setNote(state.compatibility ? "" : errorMessage(err));
         render();
+        if (focus) el(focus)?.focus({preventScroll:true});
       } else {
         schedulePoll();
       }
@@ -351,15 +375,15 @@
     destroySprites();
     clearTimers();
     const selector = el("[data-pa-selector]"), content = el("[data-pa-content]"), footer = el("[data-pa-footer]");
-    el(".pa-tabs").hidden = false;
+    el(".pa-tabs").hidden = !state.model || state.compatibility;
     root().querySelectorAll("[data-pa-tab]").forEach(tab => {
       tab.setAttribute("aria-pressed", String(tab.dataset.paTab === state.tab));
       tab.disabled = state.busy;
     });
     selector.innerHTML = "";
     const ambiguous = !!state.pending && !state.busy;
-    footer.innerHTML = `${ambiguous ? '<button type="button" class="pa-primary" data-pa-retry-action>Confirm previous action</button>' : ""}
-      ${state.onReturn ? '<button type="button" data-pa-return' + (state.busy ? ' disabled' : '') + '>Back to War Table</button>' : ""}
+    footer.innerHTML = `${ambiguous && state.model ? '<button type="button" class="pa-primary" data-pa-retry-action>Confirm previous action</button>' : ""}
+      ${returnButton()}
       ${state.onReturn ? "" : '<button type="button" data-pa-my-pets' + (state.busy || ambiguous ? ' disabled' : '') + '>Back to My Pets</button>'}`;
     if (state.loading) {
       content.innerHTML = '<p role="status">Connecting to Pet Arena…</p>';
@@ -367,7 +391,7 @@
     }
     if (!state.model) {
       content.innerHTML = state.compatibility
-        ? `<article class="pa-card pa-compact"><h3>Pet Arena</h3><p class="pa-muted">Live matchmaking and passive upgrades aren’t available in this version. Existing duels can still be watched here.</p><button type="button" data-pa-legacy>Watch last duel</button></article>`
+        ? `<article class="pa-card pa-compact"><h3>Pet Arena</h3><p class="pa-muted" role="status">Pet Arena is currently unavailable. You can reconnect or watch your last confirmed duel.</p><div class="pa-actions"><button type="button" class="pa-primary" data-pa-refresh>Try again</button><button type="button" data-pa-legacy>Watch last duel</button></div></article>`
         : '<button type="button" data-pa-refresh>Try again</button>';
       return;
     }
@@ -571,7 +595,7 @@
     destroySprites();
     el(".pa-tabs").hidden = true;
     el("[data-pa-selector]").innerHTML = "";
-    el("[data-pa-footer]").innerHTML = state.onReturn ? '<button type="button" data-pa-return>Back to War Table</button>' : "";
+    el("[data-pa-footer]").innerHTML = returnButton();
     const b = state.battle;
     const tag = b.mode ? label(b.mode) : "Confirmed duel";
     el("[data-pa-content]").innerHTML = `<div class="pa-duel">
@@ -816,7 +840,7 @@
       return;
     }
     if (btn.hasAttribute("data-pa-return")) { close({returnToHost:true}); return; }
-    if (btn.hasAttribute("data-pa-refresh")) { void loadState(); return; }
+    if (btn.hasAttribute("data-pa-refresh")) { void loadState({focus: "[data-pa-refresh], [data-pa-pet]"}); return; }
     if (btn.hasAttribute("data-pa-legacy")) { void loadLegacyReplay(); return; }
     if (btn.hasAttribute("data-pa-retry-action")) { void mutate(); return; }
     if (btn.hasAttribute("data-pa-resume-upgrade")) {
@@ -828,7 +852,7 @@
       }
       return;
     }
-    if (btn.hasAttribute("data-pa-my-pets")) { close(); void w.MyPets?.open?.(); return; }
+    if (btn.hasAttribute("data-pa-my-pets")) { close({returnToHost:false}); void w.MyPets?.open?.(); return; }
     if (btn.hasAttribute("data-pa-review")) {
       state.reviewKey = btn.dataset.paReview;
       render();

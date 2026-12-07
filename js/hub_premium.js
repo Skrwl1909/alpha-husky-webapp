@@ -153,25 +153,53 @@
 
   function drawer() { return root && $(`#${DRAWER_ID}`, root); }
   function isSystemsOpen() { return drawer()?.dataset.open === "1"; }
-  function openSystems() {
+  let directoryOpener = null;
+  function paintFooter(view) {
+    const tabs = { hub: '[data-hub-nav="hub"]', systems: "[data-hub-open-systems]", pack: "[data-hub-open-pack]" };
+    $$(".ahn-footer button", root).forEach(button => {
+      const current = button.matches(tabs[view]);
+      button.classList.toggle("is-current", current);
+      if (current) button.setAttribute("aria-current", view === "hub" ? "page" : "location");
+      else button.removeAttribute("aria-current");
+    });
+  }
+  function openSystems({ section = "systems", opener = null } = {}) {
     const panel = drawer();
     if (!panel) return false;
+    const scroll = $(".ah-hub-systems-scroll", panel);
+    if (!isSystemsOpen()) directoryOpener = opener || document.activeElement;
+    panel.removeAttribute("inert");
     panel.dataset.open = "1";
     panel.setAttribute("aria-hidden", "false");
     root.classList.add("ahp-systems-open");
-    $$("[data-hub-open-systems]", root).forEach(el => el.setAttribute("aria-expanded", "true"));
-    window.setTimeout(() => panel.querySelector("[data-hub-close-systems]")?.focus({preventScroll:true}), 260);
+    $$("[data-hub-open-systems],[data-hub-open-pack]", root).forEach(el => el.setAttribute("aria-expanded", "true"));
+    const target = section === "pack" ? $("[data-hub-pack-section] [data-hub-route]", panel)
+      : $("[data-hub-close-systems]", panel);
+    target?.focus({preventScroll:true});
+    const body = $("#ahnHubScroll", root);
+    if (body) body.setAttribute("inert", "");
+    if (scroll) {
+      scroll.scrollTop = 0;
+      const pack = $("[data-hub-pack-section]", panel);
+      if (section === "pack" && pack) scroll.scrollTop = pack.getBoundingClientRect().top - scroll.getBoundingClientRect().top - 8;
+    }
+    paintFooter(section);
     return true;
   }
   function closeSystems(opts) {
     const panel = drawer();
     if (!panel || panel.dataset.open !== "1") return false;
+    const body = $("#ahnHubScroll", root);
+    if (body) body.removeAttribute("inert");
+    if (opts?.restoreFocus !== false) (directoryOpener?.isConnected ? directoryOpener : $("[data-hub-nav=hub]", root))?.focus({preventScroll:true});
+    else if (panel.contains(document.activeElement)) document.activeElement.blur();
+    directoryOpener = null;
+    panel.setAttribute("inert", "");
     panel.dataset.open = "0";
     panel.setAttribute("aria-hidden", "true");
     root.classList.remove("ahp-systems-open");
-    $$("[data-hub-open-systems]", root).forEach(el => el.setAttribute("aria-expanded", "false"));
-    if (opts?.restoreFocus !== false) window.setTimeout(() =>
-      root?.querySelector(".ahn-core")?.focus({preventScroll:true}), 20);
+    $$("[data-hub-open-systems],[data-hub-open-pack]", root).forEach(el => el.setAttribute("aria-expanded", "false"));
+    paintFooter("hub");
     return true;
   }
 
@@ -245,6 +273,13 @@
       }
       case "oracle": open = window.Oracle?.open; break;
       case "siege": open = window.Siege?.open; break;
+      case "bloodmoon":
+        void (async () => {
+          await window.ensureBloodMoonLoaded?.();
+          if (typeof window.BloodMoon?.open !== "function") throw new Error("Unavailable");
+          await window.BloodMoon.open();
+        })().catch(() => window.toast?.("Blood Moon Tower could not be opened."));
+        return true;
       case "pack_comms": open = window.PackComms?.openFromLauncher; break;
       default: return false;
     }
@@ -257,16 +292,6 @@
     const result = open.call(owner);
     return result !== false;
   }
-  function openPackDirectory() {
-    if (!openSystems()) return;
-    const scroll = root.querySelector(".ah-hub-systems-scroll");
-    const section = root.querySelector('.ah-system-section[aria-label="Identity and Pack"]');
-    if (scroll && section) {
-      // Scroll within the existing catalogue, not the entire viewport.
-      window.setTimeout(() => { if (isSystemsOpen()) scroll.scrollTop = Math.max(0, section.offsetTop - scroll.offsetTop); }, 70);
-    }
-  }
-
   function routeClicked(event) {
     const route = event.target.closest("[data-hub-route]");
     if (!route || !root.contains(route)) return;
@@ -300,19 +325,20 @@
       const opener = event.target.closest("[data-hub-open-systems]");
       if (opener && root.contains(opener)) {
         event.preventDefault();
-        if (isSystemsOpen()) closeSystems(); else openSystems();
+        openSystems({opener});
         return;
       }
       const closer = event.target.closest("[data-hub-close-systems]");
       if (closer && root.contains(closer)) { closeSystems(); return; }
       const pack = event.target.closest("[data-hub-open-pack]");
-      if (pack && root.contains(pack)) { openPackDirectory(); return; }
-      if (event.target.closest('[data-hub-nav="hub"]')) { focusNetwork(); return; }
+      if (pack && root.contains(pack)) { openSystems({section:"pack", opener:pack}); return; }
+      if (event.target.closest('[data-hub-nav="hub"]')) { closeSystems({restoreFocus:false}); focusNetwork(); return; }
       routeClicked(event);
     });
     root.addEventListener("keydown", (event) => {
       if (event.key === "Escape" && isSystemsOpen()) {
         event.preventDefault();
+        event.stopPropagation();
         closeSystems();
       }
     });
