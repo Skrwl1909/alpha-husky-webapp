@@ -1,0 +1,25 @@
+name: Pet Arena Pack Progression V1
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mobile-arena:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+          cache: npm
+      - run: npm ci
+      - run: sha256sum --strict -c docs/PET_ARENA_ART_V1.sha256
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build:tactical-ops && git diff --exit-code -- js/tactical_ops.js js/boot_loaders.js
+      - run: node tools/verify_pet_arena_war_table_browser.mjs
+      - run: node tools/verify_pet_arena_browser.mjs
+      - run: node tools/verify_tactical_purpose_return.mjs && node tools/verify_tactical_mastery_effect_truth.mjs
+      - run: node tools/core-consolidation/build-worker.mjs "${RUNNER_TEMP}/pet-arena-core-baseline"
+      - run: echo "f028197650a7a4c5422c7c18719ba6f5efffb8cbdf6dec4fde276a8b69c6fc5e  ${RUNNER_TEMP}/pet-arena-core-baseline/tactical_core_gameplay_v1.cjs" | sha256sum --check -

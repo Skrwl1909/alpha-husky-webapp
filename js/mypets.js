@@ -91,6 +91,7 @@
         background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);color:#edf5fc;
         font-size:15px;cursor:pointer;border-radius:10px;min-width:32px;min-height:32px
       }
+      #mypetsModal [data-pets-arena],#mypetsModal [data-arena-passives]{min-height:44px;margin-top:5px}
       #mypetsModal .sub{padding:0 14px 11px;color:rgba(214,228,241,.8);font-size:12px;line-height:1.45}
       #mypetsModal .list{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
       .petRow{
@@ -194,7 +195,7 @@
           <div class="t">My Pets</div>
           <button type="button" data-close aria-label="Close">X</button>
         </div>
-        <div class="sub">Tap a pet to set it active. Unspent points ready. Tap + to spend.</div>
+        <div class="sub">Tap a pet to set it active. Unspent points ready. Tap + to spend. <button type="button" class="petBtn" data-pets-arena>Pet Arena</button></div>
         <details style="margin:0 14px 4px"><summary style="cursor:pointer;font-size:11px;color:rgba(214,228,241,.8);outline:none">Pet Stats Scheme</summary><div style="font-size:11px;color:rgba(214,228,241,.72);margin-top:2px;line-height:1.3">Natural = starting numbers. Spent = points you added. Ready = points waiting. Current = total power now. Full guide in FAQ.</div></details>
         <div class="list" id="mypetsList"></div>
       </div>
@@ -204,6 +205,7 @@
       if (e.target === el) close();
       if (e.target?.closest?.("[data-close]")) close();
       if (e.target?.closest?.("[data-pets-retry]")) void open();
+      if (e.target?.closest?.("[data-pets-arena]")) void openArena();
     });
 
     document.body.appendChild(el);
@@ -264,6 +266,19 @@
     }
   }
 
+  async function openArena(petId) {
+    const view = _view;
+    try {
+      await window.ensureArenaLoaded?.(getApiPost(), _tg, _dbg);
+      if (view !== _view) return;
+      if (typeof window.Arena?.open !== "function") throw new Error("Arena is unavailable");
+      close();
+      await window.Arena.open(petId ? { petId, tab: "passives" } : {});
+    } catch (_) {
+      toast("Pet Arena could not be opened.");
+    }
+  }
+
   function toArray(state) {
     const dict = state?.pets || {};
     return Object.values(dict || {});
@@ -293,7 +308,7 @@
 
   function disableListButtons(list, disabled) {
     if (!list) return;
-    qa("[data-set], [data-stat-add], [data-echo]", list).forEach((btn) => {
+    qa("[data-set], [data-stat-add], [data-echo], [data-arena-passives]", list).forEach((btn) => {
       btn.disabled = !!disabled || (btn.hasAttribute("data-set") && btn.closest(".petRow")?.classList.contains("active"));
     });
   }
@@ -361,6 +376,7 @@
             ${badges}
             ${echoReady ? `<button type="button" class="petEchoBtn" data-echo="${escapeHtml(pet.id)}">${echoActive ? "GHOST RELAY EQUIPPED" : "VIEW ECHO"}</button>` : ""}
             <div class="petStats">${statsHtml}</div>
+            <button type="button" class="petBtn" data-arena-passives="${escapeHtml(pet.id)}">Arena passives</button>
             ${debug}
           </div>
           <button class="petBtn" type="button" data-set="${escapeHtml(pet.id)}" ${isActive ? "disabled" : ""}>
@@ -372,11 +388,19 @@
 
     qa(".petRow", list).forEach((row) => {
       row.addEventListener("click", (e) => {
-        const control = e.target?.closest?.("[data-set], [data-stat-add], [data-echo]");
+        const control = e.target?.closest?.("[data-set], [data-stat-add], [data-echo], [data-arena-passives]");
         if (control) return;
         const petId = row.getAttribute("data-row");
         if (!petId || row.classList.contains("active")) return;
         setActive(petId);
+      });
+    });
+
+    qa("[data-arena-passives]", list).forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        void openArena(btn.getAttribute("data-arena-passives"));
       });
     });
 
