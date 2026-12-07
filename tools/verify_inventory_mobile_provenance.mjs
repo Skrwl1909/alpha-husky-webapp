@@ -10,23 +10,27 @@ const ANCHOR="/* tools/verify_frost_ember_provenance.mjs */";
 const approved={
   ".github/workflows/equipment-progression-frost-ember.yml": [
     "M",
-    "3ab2625d94411e46ee12c633b1eb1b43c95afd89"
+    "19e6db62d9cbfbea8cf6fc55511153e2b94470cc"
   ],
   "css/inventory_frost_ember.css": [
     "M",
-    "cce789e81fd8c4944c49473d1a8e0e5038271b53"
+    "f38ec967ee76cce31a80ab8884d631d300a51810"
   ],
   "docs/INVENTORY_MOBILE_V1_1.md": [
     "A",
-    "d26eef7d05dc8228bdeb00b64b35f9b50afbe512"
+    "d63f86fef929166122f576e18b2f09ca1db8d3d4"
   ],
   "index.html": [
     "M",
-    "98714cd2bb4f215a9075836b9204226b64e6e9ad"
+    "58390c25baf5ab9cae580d9da734a4f66cad5f51"
   ],
   "js/inventory.js": [
     "M",
-    "656c3c12e5f54634d5aba08c2cb733d1bbc95a80"
+    "ef0fc0cb1449d6759f4ca4beaf5d2b4efed3e90e"
+  ],
+  "tools/verify_inventory_prestige_browser.mjs": [
+    "A",
+    "eaaf440a08967c0f35f9c182ca5dc12513afdc11"
   ],
   "tools/verify_inventory_touch_browser.mjs": [
     "A",

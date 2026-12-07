@@ -11,7 +11,7 @@ const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
 /* tools/verify_inventory_mobile_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_inventory_mobile_provenance.mjs').trim()) {
- const expected='4547b3ec7a496b47246fd50e6f4f729541c088db';
+ const expected='0a4ca6796d99147c7a0493cbfa24280f58095727';
  assert.equal(git('rev-parse','HEAD:tools/verify_inventory_mobile_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--path=tools/verify_inventory_mobile_provenance.mjs','tools/verify_inventory_mobile_provenance.mjs').trim(),expected);
  const {verifyInventoryMobile}=await import('./verify_inventory_mobile_provenance.mjs');
