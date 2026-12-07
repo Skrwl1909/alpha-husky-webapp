@@ -238,7 +238,7 @@
       // Dedicated cache key so Telegram cannot keep the v2.2.1 IIFE
       // even when window.WEBAPP_VER is stale.
       const prev = global.WEBAPP_VER;
-      global.WEBAPP_VER = "tops-3.9.17-core-gameplay-consolidation-v1";
+      global.WEBAPP_VER = "tops-3.9.18-pack-progression-pet-arena-v1";
       try {
         await loadScript("js/tactical_ops.js");
       } finally {
@@ -531,9 +531,20 @@
     }
     const loadScript = getLoadScript();
     return await once("arena", async () => {
-      await loadScript("js/arena.js");
-      global.Arena?.init?.(deps);
-      return true;
+      const path = "js/arena.js?release=pack-progression-pet-arena-v1";
+      try {
+        await loadScript(path);
+        if (typeof global.Arena?.open !== "function") throw new Error("Pet Arena module unavailable");
+        global.Arena.init?.(deps);
+        return true;
+      } catch (error) {
+        // The shared loader retains a failed script node. Remove only this
+        // release's Arena tag so the next tap can issue a new request.
+        if (typeof global.Arena?.open !== "function") {
+          Array.from(document.scripts).filter(script => script.src.includes(path)).forEach(script => script.remove());
+        }
+        throw error;
+      }
     });
   }
 

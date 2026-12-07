@@ -1,488 +1,876 @@
-// js/arena.js — Pet Arena Replay (minimal) + optional Pixi overlay (dynamic load, zero index.html changes)
-(function () {
-  function el(id) { return document.getElementById(id); }
-  function esc(s){ return String(s ?? "").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;"); }
+/* Pet Arena presents the existing server duel and passive contracts. No client combat simulation. */
+(function (w) {
+  "use strict";
 
-  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  const API = "/webapp/pet-arena";
+  const ART_SHEET = "/css/pet_arena.css?v=pack-progression-pet-arena-v1";
+  const ART_ROOT = "/images/pet_arena/v1";
+  const PASSIVE_ART = new Set(["savage_execute","iron_fur","blood_rage","phantom_step","backstab","venom_fang","void_howl","soul_drain","glitch_burst"]);
+  function crest(key, className = "") {
+    const id = text(key).toLowerCase();
+    return Object.hasOwn(ROLE,id) ? `<img class="pa-crest ${className}" src="${ART_ROOT}/archetypes/${id}.webp" alt="" decoding="async">` : "";
+  }
+  function passiveIcon(key, className = "") {
+    return PASSIVE_ART.has(key) ? `<img class="pa-passive-icon ${className}" src="${ART_ROOT}/passives/${key}.webp" alt="" decoding="async" loading="lazy">` : "";
+  }
+  const state = {
+    open: false, view: 0, read: 0, tab: "duel", selectedPetId: "", model: null, compatibility: false,
+    loading: false, pending: null, busy: false, note: "", onReturn: null, battle: null, battleSeenId: null,
+    queueDeadline: null, queueBaseline: null, queueTimer: 0, poll: 0, timer: 0, step: 0, playing: false, sprites: [], overflow: "",
+    opener: null, back: null, reviewKey: null
+  };
+  const reduced = w.matchMedia?.("(prefers-reduced-motion: reduce)");
+  const root = () => document.getElementById("petArenaModal");
+  const el = sel => root()?.querySelector(sel);
+  const text = val => String(val ?? "");
+  const e = val => text(val).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const integer = val => val != null && val !== "" && Number.isFinite(Number(val)) ? Math.max(0, Math.trunc(Number(val))) : null;
+  const shown = val => integer(val) ?? "—";
+  const label = val => text(val).replace(/[_-]+/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+  const requestId = () => w.crypto?.randomUUID?.() || `pet-arena-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  let apiPost, tg;
 
-  // ===================== Cloudinary Pet Sprites (DOM fallback) =====================
-  const CLOUD_BASE = "https://res.cloudinary.com/dnjwvxinh/image/upload";
+  const ROLE = Object.freeze({
+    feral: "In eligible Tactical Ops: Brace helps this companion hold position.",
+    trickster: "In eligible Tactical Ops: Hamstring slows the target.",
+    mystic: "In eligible Tactical Ops: Dampen reduces the target’s attack."
+  });
+  const FINISH = Object.freeze({
+    ko: "Decided by knockout.", time_hp: "Decided by remaining HP when the round limit was reached.",
+    time_dmg: "Decided by total damage after both pets finished on the same HP.",
+    time_tie: "Tied on HP and damage. The Arena applied its existing tie-break."
+  });
+  const MESSAGE = Object.freeze({
+    no_pet: "Choose a companion you own.", pet_not_found: "That companion is no longer available.",
+    pet_not_owned: "Choose a companion you own.", invalid_passive: "That passive is unavailable for this companion.",
+    level_changed: "The passive changed. Review the current level before upgrading.", stale_level: "The passive changed. Review the current level before upgrading.",
+    insufficient_resources: "You don’t have enough materials for this upgrade.", not_enough_resources: "You don’t have enough materials for this upgrade.",
+    max_level: "This passive is already fully upgraded.", queue_active: "You already have a match search in progress.",
+    practice_not_ready: "Keep searching. Practice is not available yet.", queue_expired: "That match search has ended. Start a new one if eligible.",
+    free_limit: "No free Arena entries remain today.", daily_limit: "No free Arena entries remain today.",
+    unavailable: "That action is not available right now.", busy: "Arena is busy. Please try again.",
+    guest_unavailable: "Sign in to enter Pet Arena.", unauthorized: "Sign in to enter Pet Arena.",
+    no_user: "Open the game and create a player profile before entering the Arena.",
+    no_free_battles: "No free Arena entries remain today.", equip_pet_first: "Equip this pet before entering the queue.",
+    arena_already_queued: "Another Arena search is already in progress. It must resolve or expire first.",
+    arena_unavailable_on_dev_fresh: "This isolated account can inspect the Arena but cannot enter or spend materials.",
+    practice_free_only: "This search is not eligible for free practice.", match_unavailable: "The match is no longer available.",
+    queue_unavailable: "The matchmaker could not start a search right now.", insufficient_dust: "The pending upgrade needs more Rune Dust.",
+    pending_conflict: "An earlier upgrade is awaiting confirmation. Finish that request first.",
+    request_conflict: "This request no longer matches the server’s record. Refresh the Arena and check the result.",
+    invalid_passive_level: "This saved level needs to be checked before another upgrade.",
+    inventory_inconsistent: "The server couldn't confirm your materials. No new upgrade can be started right now."
+  });
 
-  function _isLikelyId(raw) {
-  const x = String(raw || "").trim().toLowerCase();
-  if (/^[a-f0-9]{32}$/.test(x)) return true; // md5-like
-  if (/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(x)) return true; // uuid
-  return false;
-}
-
-function _slugifyBase(raw) {
-  let s = String(raw || "").trim();
-  if (!s) return "";
-
-  // ✅ mapuj grecką alfę → zwykłe "a" (bo masz np. Dark Husky α)
-  s = s.replace(/[αΑ]/g, "a");
-
-  s = s.replace(/^pets\//i, "");
-  s = s.replace(/\.(png|webp|jpg|jpeg)$/i, "");
-  s = s.toLowerCase();
-  s = s.replace(/[^a-z0-9 _-]/g, "");
-  s = s.replace(/\s+/g, " ").trim();
-  return s;
-}
-
-function _cloudPetUrl(key, folder = "pets") {
-  const ver = String(window.__PET_CLOUD_VER__ || "").trim(); // "v176..." albo ""
-  const mid = ver ? (ver.replace(/^\/?/, "").replace(/\/?$/, "") + "/") : "";
-  return `${CLOUD_BASE}/f_png,q_auto,w_256,c_fit/${mid}${folder}/${encodeURIComponent(key)}.png`;
-}
-
-function petUrlCandidatesFromPlayer(p) {
-  const out = [];
-  const obj = p?.pet || p?.active_pet || p?.pet_state || p || {};
-
-  // ✅ 1) Najpierw backendowe URL-e (najpewniejsze)
-  const direct = [
-    obj.pet_img, obj.pet_icon, obj.petImg, obj.petIcon,
-    obj.img, obj.icon, obj.image,
-    p?.pet_img, p?.pet_icon, p?.petImg, p?.petIcon,
-  ];
-  for (const u of direct) {
-    const s = String(u || "").trim();
-    if (s && /^https?:\/\//i.test(s)) out.push(s);
+  function mount() {
+    if (root()) return;
+    if (!document.getElementById("petArenaStyles")) {
+      const css = document.createElement("link");
+      css.id = "petArenaStyles";
+      css.rel = "stylesheet";
+      css.href = ART_SHEET;
+      document.head.append(css);
+    }
+    const shell = document.createElement("div");
+    shell.id = "petArenaModal";
+    shell.hidden = true;
+    shell.innerHTML = `
+      <section class="pa-panel" role="dialog" aria-modal="true" aria-labelledby="paTitle">
+        <header class="pa-head">
+          <div><p class="pa-kicker">Companion Training</p><h2 id="paTitle">Pet Arena</h2></div>
+          <button type="button" data-pa-close aria-label="Close Pet Arena">×</button>
+        </header>
+        <nav class="pa-tabs" aria-label="Pet Arena sections">
+          <button type="button" data-pa-tab="duel" aria-pressed="true">Arena</button>
+          <button type="button" data-pa-tab="passives" aria-pressed="false">Passives</button>
+        </nav>
+        <div class="pa-scroll" data-pa-scroll>
+          <div class="pa-note" role="status" aria-atomic="true" data-pa-note></div>
+          <div data-pa-selector></div>
+          <div data-pa-content></div>
+          <div class="pa-actions" data-pa-footer></div>
+        </div>
+      </section>`;
+    shell.addEventListener("click", click);
+    shell.addEventListener("change", evt => {
+      if (!evt.target.matches("[data-pa-pet]") || state.busy || state.pending) return;
+      state.selectedPetId = evt.target.value;
+      state.reviewKey = null;
+      setNote("");
+      void loadState({focus:"[data-pa-pet]"});
+    });
+    document.body.append(shell);
+    document.addEventListener("keydown", evt => {
+      if (!state.open) return;
+      if (evt.key === "Escape") {
+        evt.preventDefault(); evt.stopImmediatePropagation(); close();
+      } else if (evt.key === "Tab") {
+        const focusable = Array.from(root().querySelectorAll("button:not(:disabled),select:not(:disabled),summary")).filter(x => x.getClientRects().length);
+        if (!focusable.length) return;
+        const first = focusable[0], last = focusable.at(-1);
+        if (evt.shiftKey && (document.activeElement === first || !root().contains(document.activeElement))) {
+          evt.preventDefault(); last.focus();
+        } else if (!evt.shiftKey && (document.activeElement === last || !root().contains(document.activeElement))) {
+          evt.preventDefault(); first.focus();
+        }
+      }
+    }, true);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && state.playing) pause();
+    });
   }
 
-  // ✅ 2) Potem pet_public_id (to powinien być CANON: darkhuskypup / darkhusky_alpha)
-  const raw =
-    obj.pet_public_id || obj.petPublicId ||
-    p?.pet_public_id || p?.petPublicId ||
-    obj.pet_type || obj.petType ||
-    obj.pet_name || obj.petName ||
-    p?.pet_type || p?.petType ||
-    p?.pet_name || p?.petName ||
-    "";
-
-  const base = _slugifyBase(raw);
-  if (!base) return Array.from(new Set(out.filter(Boolean)));
-  if (_isLikelyId(base)) return Array.from(new Set(out.filter(Boolean)));
-
-  // Warianty nazwy (obsłuży: darkhusky_alpha, darkhuskypup, dark husky pup)
-  const joinNo  = base.replace(/[\s-]+/g, ""); // usuwa spacje i "-"
-  const noSpace = base.replace(/\s+/g, "");
-  const under   = base.replace(/\s+/g, "_");
-  const dash    = base.replace(/\s+/g, "-");
-
-  const keys = Array.from(new Set([base, joinNo, noSpace, under, dash].filter(Boolean)));
-
-  for (const k of keys) {
-    out.push(_cloudPetUrl(k, "pets"));
-    out.push(_cloudPetUrl(k, "pets/icons"));
+  function setNote(msg) {
+    state.note = msg;
+    const box = el("[data-pa-note]");
+    if (box) box.textContent = msg;
   }
 
-  return Array.from(new Set(out.filter(Boolean)));
-}
-
-// DEBUG export (zostaw na chwilę)
-try { window.__petUrlCandidatesFromPlayer = petUrlCandidatesFromPlayer; } catch(_) {}
-
-  function setIconSprite(iconEl, urlOrList, mirror = false) {
-  if (!iconEl) return;
-
-  // clear previous content
-  try {
-    const prevImg = iconEl.querySelector("img");
-    if (prevImg) prevImg.remove();
-  } catch (_) {}
-
-  const list = Array.isArray(urlOrList) ? urlOrList.slice() : (urlOrList ? [urlOrList] : []);
-  if (!list.length) {
-    iconEl.textContent = "🐺";
-    return;
+  function errorMessage(error) {
+    const code = text(error?.data?.error || error?.data?.reason || error?.reason || error?.message).toLowerCase();
+    if (Object.hasOwn(MESSAGE, code)) return MESSAGE[code];
+    if (error?.status === 401 || error?.status === 403) return "Sign in to enter Pet Arena.";
+    return "Pet Arena could not complete that request.";
   }
 
-  iconEl.textContent = "";
+  function post(path, data = {}) {
+    const fn = apiPost || w.apiPost || w.S?.apiPost || w.AH?.apiPost;
+    if (typeof fn !== "function") return Promise.reject(new Error("connection_unavailable"));
+    return Promise.resolve().then(() => fn(path, data)).then(response => {
+      if (response?.ok !== true) throw Object.assign(new Error(response?.reason || "invalid_response"), { data: response, status: response?.status });
+      return response;
+    });
+  }
 
-  const img = document.createElement("img");
-  img.alt = "pet";
-  img.decoding = "async";
-  img.loading = "eager";
-  img.referrerPolicy = "no-referrer";
+  function boundedCommand(action) {
+    let timeout;
+    const waiting = new Promise((_,reject) => {
+      timeout = w.setTimeout(() => reject(new Error("confirmation_timeout")), 15000);
+    });
+    // A lost connection can still commit server-side. Timeout keeps the same
+    // request body available for retry; it never claims the first call failed.
+    return Promise.race([post(action.path, action.body), waiting]).finally(() => w.clearTimeout(timeout));
+  }
 
-  img.style.width = "96px";
-  img.style.height = "96px";
-  img.style.objectFit = "contain";
-  img.style.filter = "drop-shadow(0 10px 20px rgba(0,0,0,.45))";
-  if (mirror) img.style.transform = "scaleX(-1)";
+  function safeArtUrl(url) {
+    if (typeof url !== "string" || !url.trim()) return "";
+    try {
+      const parsed = new URL(url, w.location.href);
+      return parsed.origin === w.location.origin || parsed.protocol === "https:" ? parsed.href : "";
+    } catch (_) {
+      return "";
+    }
+  }
 
-  let i = 0;
-  const tryNext = () => {
-    if (i >= list.length) {
-      try { iconEl.innerHTML = ""; } catch (_) {}
-      iconEl.textContent = "🐺";
+  function renderArt(container, pet, animate = false, mirror = false) {
+    if (!container || !pet) return null;
+    let art = safeArtUrl(pet.icon || pet.img || pet.pet_img || pet.pet_icon || pet.image);
+    const cloud = "https://res.cloudinary.com/dnjwvxinh/image/upload/";
+    if (art.startsWith(cloud) && /^(v\d+\/)?pets\/[\w-]+\.(png|webp|jpe?g)$/i.test(art.slice(cloud.length))) {
+      art = cloud + "f_auto,q_auto,w_256,c_limit/" + art.slice(cloud.length);
+    }
+    const role = text(pet.archetype || pet.pet_type).toLowerCase();
+    const fallbackMark = () => {
+      const mark = document.createElement(Object.hasOwn(ROLE,role) ? "img" : "span");
+      mark.className = "pa-art-fallback";
+      mark.setAttribute("aria-hidden","true");
+      if (mark.tagName === "IMG") {
+        mark.alt = ""; mark.src = ART_ROOT + "/archetypes/" + role + ".webp";
+        mark.addEventListener("error", () => {
+          const basic = document.createElement("span");
+          basic.className = mark.className; basic.textContent = "◆"; basic.setAttribute("aria-hidden","true");
+          mark.replaceWith(basic);
+        }, {once:true});
+      } else mark.textContent = "◆";
+      return mark;
+    };
+    const spriteSheetUrl = safeArtUrl(pet.spriteSheetUrl || pet.sprite_sheet_url);
+    if (animate && !reduced?.matches && art && spriteSheetUrl && w.PetSprite?.hasSprite?.({...pet, spriteSheetUrl})) {
+      try {
+        const api = w.PetSprite.mount(container, {...pet, spriteSheetUrl}, {state:"idle", fallbackUrl:art, mirror, alt:text(pet.name)});
+        if (api) {
+          state.sprites.push(api);
+          const fallback = api.fallback;
+          if (fallback.tagName === "IMG") fallback.addEventListener("error", () => {
+            const mark = fallbackMark();
+            mark.classList.add("pa-sprite-missing");
+            fallback.after(mark);
+          }, {once:true});
+          return api;
+        }
+      } catch (_) { /* static fallback */ }
+    }
+    container.replaceChildren();
+    const fallback = () => container.replaceChildren(fallbackMark());
+    if (!art) { fallback(); return null; }
+    const image = document.createElement("img");
+    image.alt = "";
+    image.loading = "lazy"; image.decoding = "async"; image.referrerPolicy = "no-referrer";
+    if (mirror) image.style.transform = "scaleX(-1)";
+    image.addEventListener("error", fallback, {once: true});
+    image.src = art;
+    container.append(image);
+    return null;
+  }
+
+  function clearTimers() {
+    w.clearInterval(state.queueTimer); state.queueTimer = 0;
+    w.clearTimeout(state.poll); state.poll = 0;
+  }
+
+  function destroySprites() {
+    state.sprites.splice(0).forEach(sprite => sprite.destroy?.());
+  }
+
+  function close({returnToHost = false} = {}) {
+    if (!state.open) return;
+    if (state.busy) {
+      setNote("Waiting for the server to confirm. Stay here to keep your action safe.");
       return;
     }
-    img.src = list[i++];
-  };
-
-  img.onerror = tryNext;
-  iconEl.appendChild(img);
-  tryNext();
-}
-
-function petObjectFromPlayer(p) {
-  const root = p || {};
-  const nested = root.pet || root.active_pet || root.pet_state || null;
-  if (nested && window.PetSprite?.hasSprite?.(nested)) return nested;
-  return root;
-}
-
-function setAnimatedOrStaticPet(iconEl, player, mirror = false) {
-  const fallbackUrls = petUrlCandidatesFromPlayer(player);
-  const pet = petObjectFromPlayer(player);
-
-  if (iconEl) {
-    try { iconEl.querySelector?.("[data-pet-sprite]")?.__petSprite?.destroy?.(); } catch (_) {}
-    try { iconEl.innerHTML = ""; } catch (_) {}
-    iconEl.textContent = "";
-    try { iconEl.style.transform = ""; } catch (_) {}
-  }
-
-  if (window.PetSprite?.hasSprite?.(pet)) {
+    const callback = state.onReturn;
+    const opener = state.opener;
+    state.onReturn = null; state.open = false; state.view++; state.read++;
+    pause(); clearTimers(); destroySprites();
+    root().hidden = true;
+    document.body.style.overflow = state.overflow;
     try {
-      return window.PetSprite.mount(iconEl, pet, {
-        state: "idle",
-        className: "arena-pet-sprite",
-        fallbackUrl: fallbackUrls[0] || "",
-        mirror,
-        alt: pet.pet_name || pet.petName || pet.name || "pet"
-      });
+      if (state.back) tg?.BackButton?.offClick(state.back);
+      tg?.BackButton?.hide();
     } catch (_) {}
+    state.back = null;
+    if (returnToHost && callback) void Promise.resolve().then(callback).catch(() => {});
+    else if (opener?.isConnected) opener.focus?.({preventScroll:true});
   }
 
-  setIconSprite(iconEl, fallbackUrls, mirror);
-  return null;
-}
-
-  // ===================== Pixi dynamic loader (no index.html edits needed) =====================
-  function loadScriptOnce(url, testFn) {
-  return new Promise((resolve, reject) => {
-    try { if (testFn && testFn()) return resolve(true); } catch(_) {}
-
-    const base = url.split("?")[0];
-
-    // Jeśli skrypt już jest w DOM, ale testFn nadal false, usuń go i wczytaj ponownie
-    const existing = Array.from(document.scripts || []).filter(s =>
-      String(s.src || "").includes(base)
-    );
-    if (existing.length) {
-      existing.forEach(s => { try { s.remove(); } catch(_) {} });
-    }
-
-    const s = document.createElement("script");
-    s.src = url;
-    s.async = true;
-    s.onload = () => resolve(true);
-    s.onerror = () => reject(new Error("Failed to load: " + url));
-    document.head.appendChild(s);
-  });
-}
-  async function ensureArenaPixi() {
-  const v = (window.WEBAPP_VER || Date.now());
-
-  // 1) Pixi (LOCAL)
-  if (!window.PIXI) {
-    await loadScriptOnce(
-  `/js/pixi.min.js?v=${encodeURIComponent(v)}`,
-  () => !!window.PIXI
-);
-  }
-
-  // 2) Your Pixi overlay module hosted in your app
-  if (!window.ArenaPixi) {
-    await loadScriptOnce(
-      `/js/arena_pixi.js?v=${encodeURIComponent(v)}`,
-      () => !!window.ArenaPixi
-    );
-  }
-  return true;
-}
-
-  window.Arena = {
-    _apiPost: null,
-    _tg: null,
-    _dbg: false,
-
-    init({ apiPost, tg, dbg }) {
-      this._apiPost = apiPost || null;
-      this._tg = tg || (window.Telegram && window.Telegram.WebApp) || null;
-      this._dbg = !!dbg;
-    },
-
-    async open(battleId) {
-      document.querySelectorAll(".map-back, .q-modal, .sheet-back, .locked-back")
-        .forEach(x => x.style.display = "none");
-
-      document.body.dataset.prevOverflow = document.body.style.overflow || "";
+  async function open(options = {}) {
+    mount();
+    if (state.busy) return false;
+    if (typeof options === "string") options = { battleId: options };
+    if (!options || typeof options !== "object") options = {};
+    if (!state.open) {
+      state.open = true;
+      state.opener = document.activeElement;
+      state.overflow = document.body.style.overflow;
       document.body.style.overflow = "hidden";
+      root().hidden = false;
+      try { state.back = () => close(); tg?.BackButton?.onClick(state.back); tg?.BackButton?.show(); } catch (_) {}
+    }
+    state.view++; state.read++;
+    pause(); clearTimers(); destroySprites();
+    state.onReturn = typeof options.onReturn === "function" ? options.onReturn : null;
+    state.tab = options.tab === "passives" ? "passives" : "duel";
+    state.selectedPetId = text(options.petId);
+    state.reviewKey = null;
+    state.battle = null;
+    state.battleSeenId = null;
+    state.model = null;
+    state.queueBaseline = null;
+    state.compatibility = false;
+    state.loading = true;
+    setNote(state.pending ? "There’s a request whose result wasn’t received. Retry it safely to confirm the result." : "");
+    render();
+    el("[data-pa-close]")?.focus();
+    if (options.battleId) {
+      await loadLegacyReplay(options.battleId);
+      return true;
+    }
+    await loadState();
+    return true;
+  }
 
-      const container = el("app") || document.body;
-      container.innerHTML = `
-        <style>
-          @keyframes atkL {0%{transform:translateX(0);}50%{transform:translateX(28px);}100%{transform:translateX(0);}}
-          @keyframes atkR {0%{transform:translateX(0);}50%{transform:translateX(-28px);}100%{transform:translateX(0);}}
-          @keyframes hit  {0%,100%{transform:scale(1);}25%{transform:scale(1.06) rotate(-2deg);}75%{transform:scale(0.98) rotate(2deg);}}
-          @keyframes fly  {0%{opacity:1; transform:translateY(0) scale(1);}100%{opacity:0; transform:translateY(-60px) scale(1.25);}}
-          .atkL{animation:atkL .55s;}
-          .atkR{animation:atkR .55s;}
-          .hit{animation:hit .45s;}
-          .dmg{position:absolute;font-weight:800;font-size:20px;pointer-events:none;animation:fly .8s forwards;}
-          .bar{height:12px;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);overflow:hidden;}
-          .fill{height:100%;width:100%;transition:width .35s;}
-          .card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.10);border-radius:14px;padding:12px;}
-          .arena-pet-sprite{width:120px;height:130px;max-width:34vw;max-height:28vh;filter:drop-shadow(0 10px 20px rgba(0,0,0,.45));}
-          .arena-pet-sprite canvas,
-          .arena-pet-sprite img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated;display:block;}
-        </style>
+  function queueInfo(model = state.model) {
+    return model?.queue?.id ? model.queue : null;
+  }
 
-        <div style="padding:14px;color:#fff;max-width:680px;margin:0 auto;font-family:system-ui;height:78vh;display:flex;flex-direction:column;gap:10px;">
-          <div class="card">
-            <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;">
-              <div style="min-width:0">
-                <div style="font-weight:800">Pet Arena Replay</div>
-                <div style="font-size:11px;opacity:.72;margin-top:2px;line-height:1.3">Pet Arena uses your pet’s current power, then applies archetype rules. Feral, Trickster, and Mystic can turn stats into combat power differently.</div>
-                <div id="arena-meta" style="opacity:.85;font-size:13px;margin-top:2px;">loading…</div>
-                <div id="arena-fight-stats" style="margin-top:4px;font-size:11px;opacity:.78;line-height:1.25;"></div>
-              </div>
-              <button id="arena-close" type="button" style="padding:10px 12px;border-radius:12px;border:0;cursor:pointer;">Close</button>
-            </div>
-          </div>
+  function normalizeReceipt(response) {
+    const battle = response?.battle || response?.receipt?.battle || response?.lastBattle;
+    if (!battle || !battle.id || !battle.player || !battle.opponent || !Array.isArray(battle.events)) return null;
+    return battle;
+  }
 
-          <div class="card" style="flex:1;min-height:0;position:relative;overflow:hidden;">
-            <!-- PIXI stage (background layer) -->
-            <div id="arenaStage" style="position:absolute;inset:0;z-index:0;"></div>
-            <!-- UI layer (foreground) -->
-            <div id="arenaUi" style="position:relative;z-index:1;height:100%;">
+  function applyModel(model) {
+    if (!model || !Array.isArray(model.pets) || !Array.isArray(model.passives)) return false;
+    state.model = model;
+    state.selectedPetId = text(model.selectedPetId || "");
+    const q = queueInfo(model);
+    if (q && state.queueBaseline?.id !== q.id) state.queueBaseline = {id:q.id,last:battleIdOf(model)};
+    else if (!q) state.queueBaseline = null;
+    const second = integer(q?.practiceIn);
+    state.queueDeadline = q && !q.resolving && (integer(q.wager) ?? 0) === 0 && second !== null ? Date.now() + second * 1000 : null;
+    return true;
+  }
 
-              <div style="display:flex;gap:10px;align-items:center;">
-                <div style="flex:1;min-width:0">
-                  <div id="you-name" style="font-weight:800;"></div>
-                  <div class="bar" style="margin-top:6px;"><div id="you-fill" class="fill"></div></div>
-                </div>
-                <div style="flex:1;min-width:0;text-align:right">
-                  <div id="foe-name" style="font-weight:800;"></div>
-                  <div class="bar" style="margin-top:6px;"><div id="foe-fill" class="fill"></div></div>
-                </div>
-              </div>
+  async function loadState({background = false, focus} = {}) {
+    if (!state.open) return false;
+    const view = state.view, read = ++state.read;
+    const hadQueue = !!queueInfo();
+    const previousQueue = queueInfo()?.id;
+    const previousResolving = queueInfo()?.resolving;
+    const previousBattle = state.queueBaseline?.last ?? battleIdOf(state.model);
+    if (!background) { state.loading = true; render(); }
+    try {
+      const res = await post(API + "/state", state.selectedPetId ? { petId: state.selectedPetId } : {});
+      if (view !== state.view || read !== state.read) return false;
+      if (!applyModel(res.state || res)) throw new Error("invalid_response");
+      state.loading = false; state.compatibility = false;
+      const battle = normalizeReceipt(res.state || res);
+      if (battle && state.tab === "duel" && hadQueue && !queueInfo() && battle.id !== previousBattle && battle.id !== state.battleSeenId) {
+        showBattle(battle);
+        return true;
+      }
+      if (!background || previousQueue !== queueInfo()?.id || previousResolving !== queueInfo()?.resolving) {
+        render();
+        if (focus) el(focus)?.focus({preventScroll:true});
+      } else {
+        syncQueueCountdown();
+        schedulePoll();
+      }
+      return true;
+    } catch (err) {
+      if (view !== state.view || read !== state.read) return false;
+      state.loading = false;
+      if (!background) {
+        state.compatibility = (err?.status === 404 && !err?.data?.error) || err?.status === 405 || err?.status === 501;
+        if (!state.compatibility) setNote(errorMessage(err));
+        render();
+      } else {
+        schedulePoll();
+      }
+      return false;
+    }
+  }
 
-              <div style="position:absolute;left:0;right:0;bottom:18px;display:flex;justify-content:space-between;padding:0 16px;">
-                <div id="you-sprite" style="width:42%;height:64%;display:flex;align-items:flex-end;justify-content:center;position:relative;">
-                  <div id="you-icon" style="font-size:64px;filter:drop-shadow(0 10px 20px rgba(0,0,0,.45));">🐺</div>
-                </div>
-                <div id="foe-sprite" style="width:42%;height:64%;display:flex;align-items:flex-end;justify-content:center;position:relative;">
-                  <div id="foe-icon" style="font-size:64px;filter:drop-shadow(0 10px 20px rgba(0,0,0,.45));transform:scaleX(-1);">🐺</div>
-                </div>
-              </div>
+  function battleIdOf(model) {
+    return text(model?.lastBattle?.id || model?.lastBattle?.battle_id || model?.lastBattleId || "");
+  }
 
-              <div id="result" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
-                font-weight:900;font-size:42px;opacity:0;transition:opacity .6s; text-shadow:0 10px 30px rgba(0,0,0,.6);">
-              </div>
+  function render() {
+    if (!state.open) return;
+    if (state.battle) { renderBattle(); return; }
+    destroySprites();
+    clearTimers();
+    const selector = el("[data-pa-selector]"), content = el("[data-pa-content]"), footer = el("[data-pa-footer]");
+    el(".pa-tabs").hidden = false;
+    root().querySelectorAll("[data-pa-tab]").forEach(tab => {
+      tab.setAttribute("aria-pressed", String(tab.dataset.paTab === state.tab));
+      tab.disabled = state.busy;
+    });
+    selector.innerHTML = "";
+    const ambiguous = !!state.pending && !state.busy;
+    footer.innerHTML = `${ambiguous ? '<button type="button" class="pa-primary" data-pa-retry-action>Confirm previous action</button>' : ""}
+      ${state.onReturn ? '<button type="button" data-pa-return' + (state.busy ? ' disabled' : '') + '>Back to War Table</button>' : ""}
+      ${state.onReturn ? "" : '<button type="button" data-pa-my-pets' + (state.busy || ambiguous ? ' disabled' : '') + '>Back to My Pets</button>'}`;
+    if (state.loading) {
+      content.innerHTML = '<p role="status">Connecting to Pet Arena…</p>';
+      return;
+    }
+    if (!state.model) {
+      content.innerHTML = state.compatibility
+        ? `<article class="pa-card pa-compact"><h3>Pet Arena</h3><p class="pa-muted">Live matchmaking and passive upgrades aren’t available in this version. Existing duels can still be watched here.</p><button type="button" data-pa-legacy>Watch last duel</button></article>`
+        : '<button type="button" data-pa-refresh>Try again</button>';
+      return;
+    }
+    const { pets } = state.model;
+    if (!pets.length) {
+      content.innerHTML = '<article class="pa-card"><h3>No companions yet</h3><p class="pa-muted">Adopt a pet first. Then you can enter the Arena, train its passives and use it in Tactical Ops.</p></article>';
+      return;
+    }
+    const pet = pets.find(p => text(p.id) === state.selectedPetId);
+    selector.innerHTML = `<label class="pa-select pa-card"><span class="pa-kicker">Owned companions</span>
+      <select data-pa-pet ${state.busy || state.pending ? "disabled" : ""}>
+        ${!pet ? '<option value="" selected disabled>Choose a companion</option>' : ""}
+        ${pets.map(p => `<option value="${e(p.id)}" ${text(p.id) === state.selectedPetId ? "selected" : ""}>${e(p.name)} · Lv ${shown(p.level)}${text(p.id) === text(state.model.equippedPetId) ? " (Equipped)" : ""}</option>`).join("")}
+      </select>
+    </label>`;
+    if (!pet) { content.innerHTML = '<p class="pa-muted">Choose an owned companion to continue.</p>'; return; }
+    const role = text(pet.archetype).toLowerCase();
+    const statNames = [["STR","str","strength"],["AGI","agi","agility"],["DEF","def","defense"],["VIT","vit","vitality"],["INT","int","intelligence"],["LUCK","luk","luck"]];
+    const stats = statNames.map(([name,short,long]) => [name,integer(pet.stats?.[short] ?? pet.stats?.[long])])
+      .filter(([,value]) => value !== null).map(([name,value]) => `${name} ${value}`).join(" · ");
+    const card = `<div class="pa-card pa-current">
+      <div class="pa-art" data-pa-preview></div><div><span class="pa-badge">${crest(role)}<span class="pa-chip">${e(label(role))}</span></span><h3>${e(pet.name)}</h3>
+        ${pet.specialization ? `<p class="pa-muted">${e(pet.specialization)}</p>` : ""}
+        <p class="pa-muted">${e(ROLE[role] || "This companion uses its existing Tactical Ops role.")}</p>
+        ${stats ? `<details class="pa-stats"><summary>Current pet stats</summary><span class="pa-muted">${e(stats)}</span></details>` : ""}</div></div>`;
+    if (state.tab === "passives") renderPassives(content, card);
+    else renderLobby(content, card);
+    renderArt(el("[data-pa-preview]"), pet);
+  }
 
-            </div>
-          </div>
+  function summarizeEffect(effect) {
+    if (typeof effect === "string") return effect;
+    if (effect && typeof effect.text === "string") return effect.text;
+    if (effect && typeof effect.description === "string") return effect.description;
+    return "";
+  }
 
-          <button id="arena-replay" type="button" style="width:100%;padding:14px;border-radius:12px;border:0;cursor:pointer;">
-            Replay Again
-          </button>
+  function costText(cost) {
+    if (!cost) return "";
+    const dust = integer(cost.runeDust), orb = integer(cost.moonstoneOrb);
+    if (dust === null || orb === null) return "Cost unavailable";
+    const parts = [];
+    if (dust) parts.push(dust + " Rune Dust");
+    if (orb) parts.push(orb + (orb === 1 ? " Moonstone Orb" : " Moonstone Orbs"));
+    return parts.join(" + ") || "No materials";
+  }
+
+  function renderPassives(target, card) {
+    const resources = state.model.resources || {};
+    const pending = state.model.pendingUpgrade;
+    target.innerHTML = `<section class="pa-compact">${card}
+      <div class="pa-card pa-card-title"><strong>Arena materials</strong><span class="pa-muted">${shown(resources.runeDust)} Rune Dust · ${shown(resources.moonstoneOrb)} Moonstone Orb</span></div>
+      <p class="pa-muted">These passives affect Arena duels, not Tactical Ops. Check Campaign Rewards for available Rune Dust.</p>
+      ${state.model.available === false ? '<p class="pa-muted">Arena entry and upgrades unavailable on this account.</p>' : ""}
+      ${pending?.requestId && !state.pending ? `<div class="pa-card pa-compact">
+        <p>A previous upgrade is waiting for confirmation.</p><button type="button" data-pa-resume-upgrade>Finish pending upgrade</button></div>` : ""}
+      <div class="pa-passives">${state.model.passives.map(p => {
+        const level = integer(p.level), max = integer(p.maxLevel);
+        const active = state.reviewKey === p.key;
+        const canUpgrade = p.canUpgrade === true && !state.busy && !state.pending && level !== null && !!p.cost;
+        return `<article class="pa-card pa-passive">
+          <div class="pa-card-title"><span class="pa-badge">${passiveIcon(p.key)}<h4>${e(p.name)}</h4></span><span class="pa-chip">Lv ${level ?? "—"}/${max ?? "—"}</span></div>
+          <dl><div><dt>Current</dt><dd>${e(summarizeEffect(p.currentEffect) || "No effect listed")}</dd></div>
+            <div><dt>${level !== null && level === max ? "Status" : "Next level"}</dt><dd>${e(level !== null && level === max ? "Fully upgraded" : summarizeEffect(p.nextEffect) || "Unavailable")}</dd></div></dl>
+          ${p.cost ? `<div class="pa-actions"><span class="pa-muted">${e(costText(p.cost))}</span>
+           ${active ? `<button type="button" data-pa-dismiss>Cancel</button><button type="button" class="pa-primary" data-pa-upgrade="${e(p.key)}" ${canUpgrade ? "" : "disabled"}>Confirm Lv ${(level ?? 0)+1}</button>`
+             : `<button type="button" data-pa-review="${e(p.key)}" ${canUpgrade ? "" : "disabled"}>${canUpgrade ? "Upgrade" : "Unavailable"}</button>`}</div>` : ""}</article>`;
+      }).join("") || '<p class="pa-muted">No Arena passives are available for this companion.</p>'}</div></section>`;
+  }
+
+  function renderLobby(target, card) {
+    const model = state.model, queue = queueInfo(), rank = model.rank;
+    const disabled = state.busy || !!state.pending;
+    const opponent = model.opponent;
+    const ready = model.available !== false && model.canQueue !== false && (integer(model.freeLeft) ?? 0) > 0;
+    const equipped = state.selectedPetId === text(model.equippedPetId);
+    const queuedPet = model.pets.find(p => text(p.id) === text(queue?.petId));
+    target.innerHTML = `<section class="pa-compact">${card}
+      ${rank?.name ? `<div class="pa-card pa-card-title"><strong>${e(rank.name)}</strong><span class="pa-muted">${shown(rank.points)} pts · ${shown(rank.wins)} W / ${shown(rank.losses)} L</span></div>` : ""}
+      <div class="pa-card pa-compact"><div class="pa-card-title"><h3>${queue ? "Match search" : "Free Duel"}</h3><span class="pa-chip">${shown(model.freeLeft)} free left</span></div>
+        ${queue ? `<p class="pa-muted">${(queue.petName || queuedPet?.name) ? e(queue.petName || queuedPet.name) + " is queued. " : ""}The match is resolved automatically by the Arena once an opponent is found.</p>
+          <p class="pa-muted" data-pa-countdown></p>
+          ${state.queueDeadline !== null ? `<button type="button" class="pa-primary" data-pa-practice disabled>Enter practice</button>` : ""}`
+          : `<p class="pa-muted">${opponent?.name ? "Opponent: " + e(opponent.name) + (opponent.archetype ? " · " + e(label(opponent.archetype)) : "") : "Your opponent is found through the existing Arena matchmaker. Watch the server-confirmed duel after it resolves."}</p>
+            ${!equipped ? '<p class="pa-muted">Only your equipped companion can queue. Equipping also changes your Tactical Ops companion.</p>' : ""}
+            ${ready && !equipped
+              ? `<button type="button" data-pa-equip ${disabled ? "disabled" : ""}>Equip companion</button>`
+              : `<button type="button" class="pa-primary" data-pa-queue ${disabled || !ready ? "disabled" : ""}>${ready ? "Find opponent" : model.available === false ? "Arena unavailable" : "No free entries available"}</button>`}`}
         </div>
-      `;
+      <div class="pa-actions"><button type="button" data-pa-legacy ${disabled ? "disabled" : ""}>Watch last duel</button>
+        <button type="button" data-pa-tab="passives" ${state.busy ? "disabled" : ""}>Improve this pet</button></div></section>`;
+    if (queue) {
+      syncQueueCountdown();
+      state.queueTimer = w.setInterval(syncQueueCountdown, 1000);
+      schedulePoll();
+    }
+  }
 
-      // optional: load Pixi only for Arena (no index.html changes)
-      try { await ensureArenaPixi(); } catch(e) { if (this._dbg) console.warn("Pixi load failed:", e); }
+  function syncQueueCountdown() {
+    const countdown = el("[data-pa-countdown]"), practice = el("[data-pa-practice]");
+    if (!countdown) return;
+    if (state.queueDeadline === null) {
+      countdown.textContent = queueInfo()?.resolving ? "The server is resolving the confirmed match." : "Waiting for the matchmaker.";
+      if (practice) practice.disabled = true;
+      return;
+    }
+    const seconds = Math.max(0, Math.ceil((state.queueDeadline - Date.now()) / 1000));
+    countdown.textContent = seconds > 0 ? `Practice available in ${seconds}s if a match isn’t found.` : "Practice is available. You can also keep waiting for a match.";
+    if (practice) practice.disabled = seconds > 0 || state.busy || !!state.pending;
+  }
 
-      el("arena-close").onclick = () => {
-        try { window.ArenaPixi?.destroy?.(); } catch(e){}
-        document.body.style.overflow = document.body.dataset.prevOverflow || "";
-        delete document.body.dataset.prevOverflow;
-        if (window.Map?.open) return window.Map.open();
-        window.location.reload();
-      };
+  function schedulePoll() {
+    w.clearTimeout(state.poll);
+    if (state.open && state.tab === "duel" && !state.battle && !!queueInfo()) {
+      state.poll = w.setTimeout(() => {
+        if (document.hidden || state.busy || state.pending) schedulePoll();
+        else void loadState({background:true});
+      }, 3500);
+    }
+  }
 
-      el("arena-replay").onclick = () => {
-        try { window.ArenaPixi?.destroy?.(); } catch(e){}
-        this.open(battleId);
-      };
+  function normalizeLegacy(data, battleId) {
+    if (!data || !data.p1 || !data.p2 || !Array.isArray(data.steps) || typeof data.you_are_p1 !== "boolean") return null;
+    const youAreP1 = data.you_are_p1;
+    const player = youAreP1 ? data.p1 : data.p2, opponent = youAreP1 ? data.p2 : data.p1;
+    const winner = text(data.winner_uid), own = text(youAreP1 ? data.p1_uid : data.p2_uid), foe = text(youAreP1 ? data.p2_uid : data.p1_uid);
+    return {
+      id: battleId,
+      outcome: winner && own && winner === own ? "victory" : winner && foe && winner === foe ? "defeat" : null,
+      player, opponent, legacy: true, wager: data.match_wager, reason: data.winner_reason,
+      events: data.steps.map(s => ({
+        actor: s.who === "player" ? (youAreP1 ? "player" : "opponent") : s.who === "enemy" ? (youAreP1 ? "opponent" : "player") : null,
+        playerHp: youAreP1 ? (s.playerHp ?? s.pHp) : (s.enemyHp ?? s.eHp),
+        opponentHp: youAreP1 ? (s.enemyHp ?? s.eHp) : (s.playerHp ?? s.pHp),
+        damage: s.dmg, critical: s.crit === true, dodge: s.dodged === true || s.dodge === true,
+        effects: Array.isArray(s.effects) ? s.effects : []
+      }))
+    };
+  }
 
-      const res = await this._apiPost("/webapp/arena/replay", { battle_id: battleId });
-      if (!res?.ok) {
-        el("arena-meta").textContent = "Replay not found.";
+  async function loadLegacyReplay(id = null) {
+    const view = state.view;
+    ++state.read;
+    state.loading = true;
+    clearTimers();
+    setNote("");
+    render();
+    try {
+      const modern = normalizeReceipt(state.model || {});
+      if (modern && (!id || modern.id === id)) {
+        state.loading = false;
+        showBattle(modern);
         return;
       }
-      await this.play(res.data);
-    },
-
-    _stepPerspective(step, youAreP1) {
-      const dmg = Number(step.dmg || 0);
-      const crit = !!step.crit;
-      const who = step.who; // "player" = p1
-      const pHp = Number(step.pHp || 0);
-      const eHp = Number(step.eHp || 0);
-
-      if (youAreP1) {
-        return { youAttacked: (who === "player"), dmg, crit, youHp: pHp, foeHp: eHp };
-      } else {
-        return { youAttacked: (who !== "player"), dmg, crit, youHp: eHp, foeHp: pHp };
+      let battleId = id || battleIdOf(state.model);
+      if (!battleId) {
+        const last = await post("/webapp/arena/last");
+        battleId = last.battle_id || last.data?.battle_id;
       }
-    },
-
-    async play(data) {
-      const youAreP1 = !!data.you_are_p1;
-
-      const you = youAreP1 ? data.p1 : data.p2;
-      const foe = youAreP1 ? data.p2 : data.p1;
-
-      el("you-name").textContent = you?.name || "You";
-      el("foe-name").textContent = foe?.name || "Enemy";
-
-      const wager = Number(data.match_wager || 0);
-      el("arena-meta").textContent = `Wager: ${wager} • Turns: ${(data.steps||[]).length}`;
-
-      // Arena Fight Stats (compact, optional, only for new replays with arenaProfileUsed)
-      const fs = el("arena-fight-stats");
-      if (fs) {
-        const p = data?.arenaProfileUsed;
-        const p1p = p?.p1 || {};
-        const p2p = p?.p2 || {};
-        const yP = youAreP1 ? p1p : p2p;
-        const oP = youAreP1 ? p2p : p1p;
-        const g = (o, ...ks) => { for (const k of ks) { const v = o && o[k]; if (v != null) return v; } return ""; };
-        const fp = (v) => { if (v == null || v === "") return ""; let n = Number(v); if (!isFinite(n)) return ""; if (n <= 1) n *= 100; return n.toFixed(1).replace(/\.0$/,"") + "%"; };
-        const row = (lab, pr) => {
-          const a = g(pr,"archetype","archetype_name","type","class");
-          const at = g(pr,"attack_power","attackPower","attack","atk","power");
-          const h  = g(pr,"max_hp","maxHp","hp_max","hpMax","hp");
-          const c  = fp(g(pr,"crit_chance","critChance","crit_rate","crit","critical_chance"));
-          const d  = fp(g(pr,"dodge_chance","dodgeChance","dodge_rate","dodge"));
-          const ps = [];
-          if (a) ps.push(String(a));
-          if (at !== "") ps.push("Attack " + at);
-          if (h !== "") ps.push("HP " + h);
-          if (c) ps.push("Crit " + c);
-          if (d) ps.push("Dodge " + d);
-          return ps.length ? lab + ": " + ps.join(" • ") : "";
-        };
-        const yR = row("You", yP);
-        const oR = row("Opponent", oP);
-        if (yR || oR) {
-          fs.innerHTML = `<details style="margin-top:2px"><summary style="cursor:pointer;user-select:none;font-size:11px">Arena Fight Stats</summary><div style="margin-top:3px;font-size:11px;line-height:1.3;max-height:120px;overflow:auto;padding:4px 6px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:6px">${yR ? "<div>" + esc(yR) + "</div>" : ""}${oR ? "<div>" + esc(oR) + "</div>" : ""}</div></details>`;
-        } else {
-          fs.innerHTML = "";
-        }
+      if (!battleId) {
+        if (view !== state.view) return;
+        state.loading = false;
+        setNote("No confirmed Arena duel is available to watch yet.");
+        render();
+        return;
       }
-
-      // HP setup
-      const youMax = Math.max(1, Number(you?.hpMax || 100));
-      const foeMax = Math.max(1, Number(foe?.hpMax || 100));
-      let youHp = youMax, foeHp = foeMax;
-
-      el("you-fill").style.width = "100%";
-      el("foe-fill").style.width = "100%";
-
-      const youSprite = el("you-sprite");
-      const foeSprite = el("foe-sprite");
-      const youIcon = el("you-icon");
-      const foeIcon = el("foe-icon");
-      const result = el("result");
-      result.style.opacity = 0;
-      let youAnim = null;
-      let foeAnim = null;
-
-      // ✅ DOM fallback sprite swap (safe; Pixi may hide these later)
-      try {
-        youAnim = setAnimatedOrStaticPet(youIcon, you, false);
-        foeAnim = setAnimatedOrStaticPet(foeIcon, foe, true);
-      } catch (_) {}
-
-      // ---- PIXI overlay (optional) ----
-      const stageEl = el("arenaStage");
-      const usePixi = !!(stageEl && window.PIXI && window.ArenaPixi && !youAnim && !foeAnim);
-
-      if (usePixi) {
-        try {
-          // hide DOM emoji/sprites; Pixi draws actors underneath
-          youIcon.style.opacity = "0";
-          foeIcon.style.opacity = "0";
-
-          window.ArenaPixi.init(stageEl);
-          // if your arena_pixi.js supports images, it can use you/foe fields to pick sprite URLs
-          await window.ArenaPixi.setActors({ you, foe, flipFoe: true });
-        } catch (e) {
-          if (this._dbg) console.warn("ArenaPixi init failed:", e);
-          // show DOM again if Pixi fails
-          try { youIcon.style.opacity = "1"; foeIcon.style.opacity = "1"; } catch(_) {}
-        }
-      } else {
-        // ensure they are visible in fallback mode
-        youIcon.style.opacity = "1";
-        foeIcon.style.opacity = "1";
-      }
-
-      const steps = data.steps || [];
-      for (const st of steps) {
-        const p = this._stepPerspective(st, youAreP1);
-        let attackerAnim = null;
-        let targetAnim = null;
-
-        if (usePixi && window.ArenaPixi?.attack) {
-          try { window.ArenaPixi.attack(p.youAttacked, p.dmg, p.crit); } catch(e){}
-          await sleep(220);
-        } else {
-          // --- DOM fallback (your original animations) ---
-          const attacker = p.youAttacked ? youIcon : foeIcon;
-          const target   = p.youAttacked ? foeIcon : youIcon;
-          attackerAnim = p.youAttacked ? youAnim : foeAnim;
-          targetAnim = p.youAttacked ? foeAnim : youAnim;
-
-          try { attackerAnim?.play?.("attack"); } catch(e){}
-          try { targetAnim?.play?.("hurt"); } catch(e){}
-
-          attacker.classList.add(p.youAttacked ? "atkL" : "atkR");
-          setTimeout(() => attacker.classList.remove(p.youAttacked ? "atkL" : "atkR"), 560);
-
-          await sleep(220);
-
-          target.classList.add("hit");
-          setTimeout(() => target.classList.remove("hit"), 460);
-
-          // dmg pop
-          const dmgEl = document.createElement("div");
-          dmgEl.className = "dmg";
-          dmgEl.textContent = `-${p.dmg}${p.crit ? " CRIT!" : ""}`;
-          dmgEl.style.left = "50%";
-          dmgEl.style.top = "48%";
-          dmgEl.style.transform = "translate(-50%,-50%)";
-          dmgEl.style.color = p.crit ? "#ffd166" : "#ff5d5d";
-          (p.youAttacked ? foeSprite : youSprite).appendChild(dmgEl);
-          setTimeout(() => dmgEl.remove(), 900);
-        }
-
-        // hp update (use step hp values)
-        youHp = Math.max(0, Number(p.youHp || youHp));
-        foeHp = Math.max(0, Number(p.foeHp || foeHp));
-
-        el("you-fill").style.width = `${Math.round((youHp / youMax) * 100)}%`;
-        el("foe-fill").style.width = `${Math.round((foeHp / foeMax) * 100)}%`;
-
-        // haptics
-        try { this._tg?.HapticFeedback?.impactOccurred?.("light"); } catch(e){}
-
-        await sleep(520);
-        try { attackerAnim?.play?.("idle"); } catch(e){}
-        try { targetAnim?.play?.("idle"); } catch(e){}
-      }
-
-      const youWon = String(data.winner_uid) === (youAreP1 ? String(data.p1_uid) : String(data.p2_uid));
-      try { (youWon ? youAnim : foeAnim)?.play?.("victory"); } catch(e){}
-      result.textContent = youWon ? "🏆 VICTORY!" : "💀 DEFEAT";
-      result.style.opacity = 1;
+      const res = await post("/webapp/arena/replay", {battle_id: battleId});
+      if (view !== state.view) return;
+      const receipt = normalizeLegacy(res.data, battleId);
+      if (!receipt) throw new Error("invalid_receipt");
+      state.loading = false;
+      showBattle(receipt);
+    } catch (_) {
+      if (view !== state.view) return;
+      state.loading = false;
+      setNote("No confirmed Arena duel was found.");
+      render();
     }
-  };
-})();
+  }
+
+  function showBattle(battle) {
+    if (!battle || !Array.isArray(battle.events)) return;
+    pause(); clearTimers(); destroySprites();
+    state.tab = "duel"; state.battle = battle; state.battleSeenId = battle.id; state.step = 0;
+    renderBattle();
+    el("[data-pa-battle-heading]")?.focus();
+    if (!reduced?.matches && battle.events.length) play();
+    else if (!battle.events.length) finish();
+  }
+
+  function fighterMarkup(p, side) {
+    const max = integer(p.hpMax ?? p.maxHp ?? p.max_hp);
+    return `<div class="pa-fighter" data-side="${side}">
+      <div class="pa-label"><strong>${e(p.pet_name || p.name || (side === "player" ? "Your companion" : "Opponent"))}</strong>
+      ${p.archetype ? `<div class="pa-badge pa-badge-center">${crest(p.archetype)}<span class="pa-chip">${e(label(p.archetype))}</span></div>` : ""}
+      <progress aria-label="${side === "player" ? "Your pet HP" : "Opponent HP"}" max="${Math.max(1, max ?? 1)}" value="${max ?? 0}" ${max === null ? "hidden" : ""}></progress>
+      <div data-pa-hp class="pa-hp-value">${max === null ? "HP unavailable" : max + " / " + max + " HP"}</div></div></div>`;
+  }
+
+  function renderBattle() {
+    destroySprites();
+    el(".pa-tabs").hidden = true;
+    el("[data-pa-selector]").innerHTML = "";
+    el("[data-pa-footer]").innerHTML = state.onReturn ? '<button type="button" data-pa-return>Back to War Table</button>' : "";
+    const b = state.battle;
+    const tag = b.mode ? label(b.mode) : "Confirmed duel";
+    el("[data-pa-content]").innerHTML = `<div class="pa-duel">
+      <div class="pa-card-title"><h3 tabindex="-1" data-pa-battle-heading>${e(tag)}</h3>
+        ${integer(b.wager) !== null ? `<span class="pa-muted">${integer(b.wager) ? shown(b.wager) + " Bones wager" : "No wager"}</span>` : ""}</div>
+      <div class="pa-stage">
+        <div class="pa-combatants">${fighterMarkup(b.player,"player")}${fighterMarkup(b.opponent,"opponent")}</div>
+        <div class="pa-arena-view">
+          <div class="pa-ground" aria-hidden="true"></div>
+          <div class="pa-actor" data-actor="player"><div class="pa-art"></div></div>
+          <div class="pa-actor" data-actor="opponent"><div class="pa-art"></div></div>
+        </div>
+        <div class="pa-event"><span class="pa-effect-icons" aria-hidden="true" data-pa-effect-icons></span><p data-pa-event>${b.events.length ? "Combatants ready" : "No action log is available for this duel."}</p></div>
+      </div>
+      <div class="pa-card pa-result" data-pa-result role="status" aria-atomic="true" hidden></div>
+      <div class="pa-actions" data-pa-battle-controls></div>
+      <details class="pa-log pa-card"><summary>Confirmed battle log</summary><ol data-pa-log></ol></details></div>`;
+    state.playerSprite = renderArt(el('[data-actor="player"] .pa-art'), b.player, true);
+    state.opponentSprite = renderArt(el('[data-actor="opponent"] .pa-art'), b.opponent, true, true);
+    renderControls();
+  }
+
+  function effectText(effect) {
+    if (typeof effect === "string") return label(effect);
+    if (!effect || typeof effect.key !== "string") return "";
+    const name = effect.side === "player" ? text(state.battle.player.pet_name || state.battle.player.name) : effect.side === "opponent" ? text(state.battle.opponent.pet_name || state.battle.opponent.name) : "";
+    const amount = integer(effect.amount);
+    return `${name ? name + ": " : ""}${effect.name || label(effect.key)}${amount !== null ? " (" + amount + ")" : ""}`;
+  }
+
+  function updateHp(side, hp, max) {
+    const v = integer(hp);
+    if (v === null) return;
+    const fighter = el(`[data-side="${side}"]`);
+    const prog = fighter.querySelector("progress");
+    if (max !== null) { prog.value = v; prog.setAttribute("aria-valuetext", `${v} of ${max} HP`); }
+    const field = fighter.querySelector("[data-pa-hp]");
+    field.textContent = `${v}${max === null ? "" : " / " + max} HP`;
+  }
+
+  function applyEvent(step, animate, announce = true) {
+    const b = state.battle;
+    const player = el('[data-actor="player"]'), opponent = el('[data-actor="opponent"]');
+    const attacked = step.actor === "player" ? player : step.actor === "opponent" ? opponent : null;
+    const target = step.actor === "player" ? opponent : step.actor === "opponent" ? player : null;
+    const name = step.actor === "player" ? b.player.pet_name || b.player.name : step.actor === "opponent" ? b.opponent.pet_name || b.opponent.name : null;
+    const damage = integer(step.damage);
+    const effects = Array.isArray(step.effects) ? step.effects.map(effectText).filter(Boolean) : [];
+    const parts = [];
+    if (name && step.dodge === true) parts.push(text(name) + "’s attack was dodged");
+    else if (name && damage !== null && (damage > 0 || !effects.length)) parts.push(`${name}: ${damage} damage${step.critical === true ? " · Critical" : ""}`);
+    if (effects.length) parts.push(effects.join(" · "));
+    if (!parts.length) parts.push("Recorded combat event");
+    const log = parts.join(" • ");
+    const line = document.createElement("li");
+    line.textContent = log;
+    el("[data-pa-log]").append(line);
+    if (announce) {
+      el("[data-pa-event]").textContent = log;
+      const actual = Array.isArray(step.effects) ? [...new Set(step.effects.map(a => a?.key).filter(a => PASSIVE_ART.has(a)))] : [];
+      el("[data-pa-effect-icons]").innerHTML = actual.map(key => passiveIcon(key, "pa-trigger-icon")).join("");
+    }
+    updateHp("player", step.playerHp, integer(b.player.hpMax ?? b.player.maxHp ?? b.player.max_hp));
+    updateHp("opponent", step.opponentHp, integer(b.opponent.hpMax ?? b.opponent.maxHp ?? b.opponent.max_hp));
+    if (animate && attacked && target && !reduced?.matches) {
+      [player, opponent].forEach(unit => { delete unit.dataset.phase; });
+      // Skip synthetic reactions: replay animates only a recorded hit or dodge.
+      if (step.dodge === true || damage > 0) {
+        void attacked.offsetWidth;
+        attacked.dataset.phase = "attack";
+        target.dataset.phase = step.dodge === true ? "dodge" : "hurt";
+        (step.actor === "player" ? state.playerSprite : state.opponentSprite)?.play?.("attack");
+        if (step.dodge !== true) (step.actor === "player" ? state.opponentSprite : state.playerSprite)?.play?.("hurt");
+      }
+    }
+  }
+
+  function normalizeOutcome(input) {
+    const value = text(input).toLowerCase();
+    return value === "win" || value === "won" || value === "victory" ? "victory"
+      : value === "loss" || value === "lost" || value === "defeat" ? "defeat"
+        : value === "draw" ? "draw" : null;
+  }
+
+  function renderControls() {
+    if (!state.battle || !el("[data-pa-battle-controls]")) return;
+    const controls = el("[data-pa-battle-controls]");
+    const done = state.step >= state.battle.events.length;
+    const active = document.activeElement?.getAttribute("data-pa-battle-action");
+    const output = done
+      ? `<button type="button" data-pa-battle-action="lobby">${state.model ? "Back to Arena" : "Arena lobby"}</button>
+        <button type="button" data-pa-battle-action="passives">Improve pet</button>
+        ${state.battle.events.length ? '<button type="button" data-pa-battle-action="replay">Replay duel</button>' : ""}`
+      : `<button type="button" data-pa-battle-action="play">${state.playing ? "Pause" : "Play"}</button>
+        ${state.playing ? "" : '<button type="button" data-pa-battle-action="step">Next event</button>'}
+        <button type="button" data-pa-battle-action="skip">Skip to result</button>`;
+    if (controls.innerHTML !== output) {
+      controls.innerHTML = output;
+      if (active) (Array.from(controls.querySelectorAll("button")).find(b => b.dataset.paBattleAction === active) || controls.querySelector("button"))?.focus({preventScroll:true});
+    }
+  }
+
+  function awardText(battle) {
+    if (!battle.rewards || typeof battle.rewards !== "object") return null;
+    const items = [];
+    for (const [name, ...keys] of [["Scrap","scrap"],["pet XP","petXp","pet_xp"],["Arena points","arenaPoints","rankPts","rank_pts"],["Bones","bones"],["XP","playerXp","xp"]]) {
+      const qty = integer(keys.map(key => battle.rewards[key]).find(value => value != null));
+      if (qty > 0) items.push(`+${qty} ${name}`);
+    }
+    const shards = integer(battle.rewards.shards);
+    if (shards > 0 && battle.rewards.shardSlot) items.push(`+${shards} ${label(battle.rewards.shardSlot)} shard${shards === 1 ? "" : "s"}`);
+    return items.length ? "Confirmed rewards: " + items.join(" · ")
+      : battle.rewards.status === "cooldown" ? "No payout: the practice reward is on cooldown."
+      : battle.rewards.status === "cap" ? "No payout: the daily practice reward limit was reached." : null;
+  }
+
+  function finish() {
+    w.clearTimeout(state.timer); state.timer = 0; state.playing = false;
+    if (!state.battle || !el("[data-pa-result]")) return;
+    const b = state.battle, result = el("[data-pa-result]"), outcome = normalizeOutcome(b.outcome);
+    const award = awardText(b);
+    const detail = FINISH[text(b.reason).toLowerCase()];
+    result.hidden = false;
+    result.dataset.outcome = outcome || "";
+    result.innerHTML = `<h3>${outcome ? label(outcome) : "Duel complete"}</h3>
+      ${detail ? `<p class="pa-muted">${e(detail)}</p>` : ""}
+      ${award ? `<p>${e(award)}</p>` : ""}`;
+    if (outcome === "victory" || outcome === "defeat") {
+      const winner = outcome === "victory" ? "player" : "opponent";
+      const loser = winner === "player" ? "opponent" : "player";
+      el(`[data-actor="${winner}"]`).dataset.phase = "victory";
+      el(`[data-actor="${loser}"]`).dataset.phase = "defeat";
+      (winner === "player" ? state.playerSprite : state.opponentSprite)?.play?.("victory");
+    }
+    renderControls();
+  }
+
+  function stepOnce(animate = true) {
+    if (!state.battle || state.step >= state.battle.events.length) return;
+    state.playerSprite?.play?.("idle");
+    state.opponentSprite?.play?.("idle");
+    const step = state.battle.events[state.step++];
+    applyEvent(step, animate);
+    if (state.step === state.battle.events.length) {
+      if (animate && state.playing) state.timer = w.setTimeout(finish, 320);
+      else finish();
+      return;
+    }
+    if (state.playing) state.timer = w.setTimeout(stepOnce, 490);
+    else renderControls();
+  }
+
+  function pause() {
+    state.playing = false;
+    w.clearTimeout(state.timer); state.timer = 0;
+    if (state.battle && state.step >= state.battle.events.length) finish();
+    else renderControls();
+  }
+
+  function play() {
+    if (!state.battle || state.playing || state.step >= state.battle.events.length) return;
+    state.playing = true;
+    renderControls();
+    stepOnce();
+  }
+
+  function skip() {
+    pause();
+    if (!state.battle) return;
+    const events = state.battle.events;
+    while (state.step < events.length) applyEvent(events[state.step++], false, state.step === events.length);
+    finish();
+  }
+
+  function backToLobby(tab = "duel") {
+    pause(); destroySprites();
+    state.battle = null;
+    state.tab = tab;
+    state.reviewKey = null;
+    void loadState();
+  }
+
+  async function mutate(path, body, description) {
+    if (state.busy) return;
+    if (state.pending && path) return;
+    if (!state.pending && path) state.pending = {path, body:{...body,run_id:requestId()}, description};
+    const action = state.pending;
+    if (!action) return;
+    const view = state.view;
+    state.busy = true;
+    state.read++;
+    clearTimers();
+    setNote("Waiting for confirmation…");
+    render();
+    try {
+      const result = await boundedCommand(action);
+      if (view !== state.view) return;
+      state.pending = null;
+      state.busy = false;
+      state.reviewKey = null;
+      const model = result.state || result;
+      const battle = result.battle || result.receipt?.battle;
+      const note = result.queueRequestExpired ? "The original search expired. No new entry was started." : action.description;
+      if (applyModel(model)) render();
+      else await loadState();
+      if (view !== state.view) return;
+      setNote(note);
+      if (battle?.id && battle.player && battle.opponent && Array.isArray(battle.events)) showBattle(battle);
+      if (action.path.endsWith("/passive/upgrade") || action.path.endsWith("/pets/set") || battle) {
+        try { void Promise.resolve(w.loadProfile?.()).catch(() => {}); } catch (_) {}
+        try { void Promise.resolve(w.loadPlayerState?.()).catch(() => {}); } catch (_) {}
+        try { void Promise.resolve(w.PetQuickActions?.refresh?.()).catch(() => {}); } catch (_) {}
+      }
+    } catch (error) {
+      if (view !== state.view) return;
+      state.busy = false;
+      const status = Number(error?.status ?? error?.data?.status ?? 0);
+      if ((status >= 400 && status < 500) || (error?.data?.ok === false && status < 500)) {
+        state.pending = null;
+        state.reviewKey = null;
+        setNote(errorMessage(error));
+        await loadState();
+      } else {
+        setNote("Could not confirm the result. Use Confirm previous action to retry the same request safely.");
+        render();
+      }
+    }
+  }
+
+  function click(evt) {
+    const btn = evt.target.closest?.("button");
+    if (evt.target === root() || btn?.hasAttribute("data-pa-close")) { close(); return; }
+    if (!btn || btn.disabled || state.busy) return;
+    const tab = btn.getAttribute("data-pa-tab");
+    if (tab) {
+      if (state.tab !== tab) {
+        state.tab = tab; state.reviewKey = null;
+        if (state.model && !(tab === "duel" && queueInfo())) render();
+        else void loadState();
+        el(`.pa-tabs [data-pa-tab="${tab}"]`)?.focus({preventScroll:true});
+      }
+      return;
+    }
+    if (btn.hasAttribute("data-pa-return")) { close({returnToHost:true}); return; }
+    if (btn.hasAttribute("data-pa-refresh")) { void loadState(); return; }
+    if (btn.hasAttribute("data-pa-legacy")) { void loadLegacyReplay(); return; }
+    if (btn.hasAttribute("data-pa-retry-action")) { void mutate(); return; }
+    if (btn.hasAttribute("data-pa-resume-upgrade")) {
+      const pending = state.model?.pendingUpgrade;
+      if (pending?.requestId && pending.petId && pending.passiveKey && integer(pending.oldLevel) !== null) {
+        state.pending = {path:API + "/passive/upgrade", body:{petId:pending.petId,passiveKey:pending.passiveKey,
+          expectedLevel:pending.oldLevel,run_id:pending.requestId}, description:"Upgrade confirmed by the server."};
+        void mutate();
+      }
+      return;
+    }
+    if (btn.hasAttribute("data-pa-my-pets")) { close(); void w.MyPets?.open?.(); return; }
+    if (btn.hasAttribute("data-pa-review")) {
+      state.reviewKey = btn.dataset.paReview;
+      render();
+      el("[data-pa-upgrade]")?.focus({preventScroll:true});
+      return;
+    }
+    if (btn.hasAttribute("data-pa-dismiss")) {
+      state.reviewKey = null; render(); return;
+    }
+    if (btn.hasAttribute("data-pa-upgrade")) {
+      const passive = state.model?.passives.find(p => p.key === btn.dataset.paUpgrade && p.canUpgrade === true);
+      if (passive && passive.key === state.reviewKey) void mutate(API + "/passive/upgrade",
+        {petId:state.selectedPetId,passiveKey:passive.key,expectedLevel:passive.level}, "Upgrade confirmed by the server.");
+      return;
+    }
+    if (btn.hasAttribute("data-pa-equip")) {
+      void mutate("/webapp/pets/set", {petId:state.selectedPetId}, "Companion equipped.");
+      return;
+    }
+    if (btn.hasAttribute("data-pa-queue")) {
+      if (state.selectedPetId === text(state.model?.equippedPetId)) void mutate(API + "/queue",
+        {petId:state.selectedPetId}, "Arena entry confirmed.");
+      return;
+    }
+    if (btn.hasAttribute("data-pa-practice")) {
+      const q = queueInfo();
+      if (q && state.queueDeadline !== null && Date.now() >= state.queueDeadline) void mutate(API + "/practice",
+        {queueId:q.id}, "Practice confirmed.");
+      return;
+    }
+    switch (btn.dataset.paBattleAction) {
+      case "play": if (state.playing) pause(); else play(); break;
+      case "step": stepOnce(false); break;
+      case "skip": skip(); break;
+      case "replay": showBattle(state.battle); break;
+      case "lobby": backToLobby(); break;
+      case "passives": backToLobby("passives"); break;
+    }
+  }
+
+  w.Arena = Object.freeze({
+    init(deps = {}) { apiPost = deps.apiPost || apiPost; tg = deps.tg || tg || w.Telegram?.WebApp || null; },
+    open, close
+  });
+})(window);

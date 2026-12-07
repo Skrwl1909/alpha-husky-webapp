@@ -420,8 +420,10 @@ export async function open(missionId?: string): Promise<void> {
     useBattleStore.getState().openOperationBrief(missionId);
   }
   const el = ensureRoot();
-  const { FieldRecord: fieldRecord, Forge: forge, HomeNav: homeNav, Inventory: inventory, Badges: badges, openFramesModal } = window as Window & {
+  const hostWindow = window as Window & { Arena?: { open?: (options: { petId?: string; tab: "passives"; onReturn: () => void }) => unknown } };
+  const { FieldRecord: fieldRecord, Forge: forge, HomeNav: homeNav, Inventory: inventory, Badges: badges, openFramesModal, ensureArenaLoaded } = window as Window & {
     FieldRecord?: { openSelf?: (options: { focusService: boolean }) => Promise<boolean> };
+    ensureArenaLoaded?: () => Promise<unknown>;
     Inventory?: { open?: () => Promise<unknown> };
     HomeNav?: { openInventory?: () => unknown; openForge?: () => unknown };
     Forge?: HostBridge["forge"];
@@ -433,6 +435,19 @@ export async function open(missionId?: string): Promise<void> {
     openForge: typeof homeNav?.openForge === "function" ? () => {
       closeView();
       void homeNav.openForge?.();
+    } : undefined,
+    openPetArena: typeof ensureArenaLoaded === "function" ? async (petId) => {
+      // If the optional host module fails to load, preserve the current War Table.
+      await ensureArenaLoaded();
+      const arena = hostWindow.Arena;
+      if (typeof arena?.open !== "function") throw new Error("pet_arena_unavailable");
+      closeView();
+      try {
+        await arena.open({ petId, tab: "passives", onReturn: () => { void open(); } });
+      } catch (error) {
+        await open();
+        throw error;
+      }
     } : undefined,
     openInventory: typeof homeNav?.openInventory === "function" || typeof inventory?.open === "function" ? () => {
       closeView();

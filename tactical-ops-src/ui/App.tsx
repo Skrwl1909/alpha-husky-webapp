@@ -326,6 +326,7 @@ function WarTable() {
   };
   const showChallenges = operationCategory === "challenges";
   const showFieldOps = operationCategory === "field-ops";
+  const [petArenaLink, setPetArenaLink] = useState<"idle" | "loading" | "error">("idle");
   const [squadView, setSquadView] = useState<"skillbook" | "mastery">("skillbook");
   const [atlasTarget, setAtlasTarget] = useState<ReturnType<typeof availableAtlasUpgrade>>(null);
   const atlasVisible = deckTab === "squad" && squadView === "skillbook";
@@ -625,6 +626,21 @@ function WarTable() {
         </section> : <p role="status">Choose an operation or refresh to check the latest orders.</p>}
         </> : null}
         <WarTableCategories onBrowse={browseCategory} />
+        {progression?.equippedPet && getHost().openPetArena ? <section className="t-panel t-field-contract" aria-label="Equipped companion">
+          <div className="t-kicker">EQUIPPED COMPANION</div>
+          <strong>{progression.equippedPet.name}</strong>
+          <p>Compare companion specializations in Pack Mastery. Arena passives are for Pet Arena duels only.</p>
+          <button className="t-btn" type="button" disabled={petArenaLink === "loading"} onClick={async () => {
+            setPetArenaLink("loading");
+            try {
+              await getHost().openPetArena?.(progression.equippedPet?.id);
+              setPetArenaLink("idle");
+            } catch {
+              setPetArenaLink("error");
+            }
+          }}>{petArenaLink === "loading" ? "Opening Pet Arena…" : "Review Arena passives"}</button>
+          {petArenaLink === "error" ? <p role="alert">Could not open Pet Arena. Try again.</p> : null}
+        </section> : null}
         <section className="t-command-progress t-cdv2-command-status" aria-label="Commander progress" data-veteran-career={veteranCareer ? "true" : undefined}>
           <div className="t-cdv2-commander-seal" aria-hidden="true">{commanderRank || "—"}</div>
           <div className="t-cdv2-commander-info"><span className="t-kicker">COMMANDER STATUS · SERVICE RECORD</span>

@@ -8221,7 +8221,7 @@ body.bc-open #ahCommunityBtn{
   })(window.WEBAPP_VER);
 </script>
 
-  <script>document.write('<script src="/js/boot_loaders.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-alpha-skill-tree-art-v1-p3c2') + '"><\/script>');</script>
+  <script>document.write('<script src="/js/boot_loaders.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-alpha-skill-tree-art-v1-pet-arena-v1') + '"><\/script>');</script>
   <script>document.write('<script src="/js/map_activity_router.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
   <script src="/js/level_up_monitor_v2.js?v=levelup-global-v2-20261014"></script>
   <!-- 4) Główny skrypt aplikacji -->
@@ -9102,7 +9102,7 @@ async function getInitDataSafe(timeoutMs = 800) {
 const FIRST_SESSION_READ_DEADLINES = new Set([
   "/webapp/tutorial/state", "/webapp/campaign/state", "/webapp/cta/state",
   "/webapp/missions/state", "/webapp/tactical-foundation/state",
-  "/webapp/mystats/state", "/webapp/pets/state", "/webapp/forge/state",
+  "/webapp/mystats/state", "/webapp/pets/state", "/webapp/forge/state", "/webapp/pet-arena/state",
   "/webapp/quests/state", "/webapp/skins"
 ]);
 async function apiPostRaw(path, payload){
@@ -9362,32 +9362,9 @@ document.addEventListener("click", async (e) => {
     return;
   }
 
-  // (opcjonalnie) haptic
-  try { _tg?.HapticFeedback?.impactOccurred?.("light"); } catch(_) {}
-
-  let battleId = null;
+  // The module opens the live lobby and falls back to existing replay on older backends.
   try {
-    const res = await apiPost("/webapp/arena/last", {});
-    battleId = res?.battle_id || res?.data?.battle_id || null;
-  } catch (_) {
-    battleId = null;
-  }
-
-  if (!battleId) {
-    try {
-      _tg?.showPopup?.({
-        title: "Arena",
-        message: "No recent arena battles yet.",
-        buttons: [{ type: "close" }]
-      });
-    } catch (_) {
-      alert("No recent arena battles yet.");
-    }
-    return;
-  }
-
-  try {
-    window.Arena?.open?.(battleId);
+    await window.Arena?.open?.();
   } catch (err) {
     console.error("[Arena] open failed", err);
     window.toast?.("Arena failed to open");
@@ -13144,7 +13121,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 <link rel="stylesheet" href="/css/phantom_echo.css?v=pe-p0a-1">
 <script src="js/pet_sprite.js?v=WEBAPP_VER"></script>
 <script>document.write('<script src="' + window.location.origin + '/js/phantom_echo.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-pe-p0a-1') + '"><\/script>');</script>
-<script>document.write('<script src="' + window.location.origin + '/js/mypets.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-session-pets-v1') + '"><\/script>');</script>
+<script>document.write('<script src="' + window.location.origin + '/js/mypets.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-session-pets-v1-pet-arena-v1') + '"><\/script>');</script>
 <script src="js/pet_quick_actions.js?v=WEBAPP_VER"></script>
 <script src="js/howl_treasury.js?v=2026-06-02-bluemoon-end-2"></script>
 <script src="/js/toast_manager.js?v=2026-06-20-progress-toasts-v1-2-reward-feedback"></script>
