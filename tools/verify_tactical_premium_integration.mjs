@@ -9,6 +9,14 @@ const heads=['02908d0c2e9d65c16efc406cff3fae3f6316cade','de5a506d1142b2c61eb8fd8
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1024});
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
+/* tools/verify_hounds_activation_v1_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_hounds_activation_v1_provenance.mjs').trim()) {
+ const expected='a723d23d42e7d42577b0865af5d0e02ee2552d1d';
+ assert.equal(git('rev-parse','HEAD:tools/verify_hounds_activation_v1_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_hounds_activation_v1_provenance.mjs','tools/verify_hounds_activation_v1_provenance.mjs').trim(),expected);
+ const {verifyCandidate}=await import('./verify_hounds_activation_v1_provenance.mjs');
+ verifyCandidate(expected);process.exit(0);
+}
 /* tools/verify_dead_air_combat_presentation_v1_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_dead_air_combat_presentation_v1_provenance.mjs').trim()) {
  const expected='4af0c84212de7cd364dfab8c2047e419f43d032e';

@@ -39,7 +39,7 @@ function configure(run: Encounter) {
   };
 }
 
-export function stepCampaign(run: Encounter, saved?: Snapshot, command?: RecoverCommand) {
+export function stepCampaign(run: Encounter, saved?: Snapshot, command?: RecoverCommand, planner?: Parameters<typeof enemyActivation>[2]) {
   const { spawns, rules } = configure(run);
   const initial = saved ? null : startBattle(null, spawns, rules.objective, rules.reinforcement, run.missionId === "broken-signal-breach" ? "h1" : null, rules.directive, run.playerGrowth);
   if (saved) resetStatusSeq(saved.statusSequence);
@@ -77,7 +77,7 @@ export function stepCampaign(run: Encounter, saved?: Snapshot, command?: Recover
     const actor = battle.units.find(unit => unit.id === battle.activeId);
     if (actor?.team === "ally") break;
     if (!actor || count === 64) throw Error("campaign_activation_limit");
-    const step = enemyActivation(battle, cycle);
+    const step = enemyActivation(battle, cycle, planner);
     battle = step.state;
     cycle = step.cycle;
     frame(step.events, "skillId" in step ? step.skillId : undefined);

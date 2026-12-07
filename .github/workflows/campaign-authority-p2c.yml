@@ -18,7 +18,18 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node tools/verify_campaign_authority_client.mjs
-      - run: node tools/build_campaign_authority.mjs artifacts/campaign-authority
-      - run: echo '8bf0622315360d8ba96b8d1f125e5c75b58d7de2d0a0ded9d0024e53cc1e8384  artifacts/campaign-authority/tactical_campaign_authority_v1.cjs' | sha256sum -c -
+      - name: Reproduce the shipped legacy worker from its pinned source
+        run: |
+          legacy="$RUNNER_TEMP/campaign-worker-legacy"
+          git worktree add --detach "$legacy" c9ea63994f7c95a5830d57e54d4f153fbac8c24f
+          ln -s "$PWD/node_modules" "$legacy/node_modules"
+          out="$RUNNER_TEMP/campaign-worker-legacy-artifact"
+          (cd "$legacy" && node tools/build_campaign_authority.mjs "$out")
+          echo "8bf0622315360d8ba96b8d1f125e5c75b58d7de2d0a0ded9d0024e53cc1e8384  $out/tactical_campaign_authority_v1.cjs" | sha256sum -c -
+      - name: Verify the separate HOUNDS V1 worker
+        run: |
+          node tools/build_campaign_authority.mjs artifacts/campaign-authority --hounds-v1
+          echo '53fe018a630c67f4709d3f66c8539928d401d8843bf794ae6a06e890aee026f7  artifacts/campaign-authority/tactical_campaign_hounds_activation_v1.cjs' | sha256sum -c -
+          node tools/hounds-coordination/motifs.mjs
       - run: node tools/verify_reward_catalog_v1.mjs && node tools/verify_reward_guide_v1.mjs
       - run: npm run build:tactical-ops && git diff --exit-code -- js/tactical_ops.js js/boot_loaders.js
