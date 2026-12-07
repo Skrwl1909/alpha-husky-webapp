@@ -29,11 +29,11 @@ const APPROVED = {
   ],
   "css/hub_premium.css": [
     "M",
-    "61515943302ead638633b87959b256877bf02616"
+    "2d32688d8f906b54b18cd126d2ac047c625333c4"
   ],
   "docs/LIVING_NETWORK_HUB_V3.md": [
     "A",
-    "bbcf7188cec5c624fe0c9f624499180ce3b8e6ae"
+    "8158dc04973704803b095e6cb2c83a887a69a4f2"
   ],
   "docs/LIVING_NETWORK_HUB_V3_ART.sha256": [
     "A",
@@ -41,7 +41,7 @@ const APPROVED = {
   ],
   "index.html": [
     "M",
-    "c1c0b6ce94dc3f2ccf1b88168d4d7f57908b4b8c"
+    "ffc5be6b24d60e0bf5147a46b3b66a94ca4e7dfa"
   ],
   "js/arena.js": [
     "M",
@@ -69,7 +69,7 @@ const APPROVED = {
   ],
   "tools/verify_living_network_hub_v3_browser.mjs": [
     "A",
-    "a7110594e9dd5e93b7ddcd58b6c56b8be638a26e"
+    "9477a1d9035b914dbd0261dfe5469d653a992161"
   ],
   "tools/verify_pet_arena_browser.mjs": [
     "M",

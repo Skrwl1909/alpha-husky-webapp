@@ -94,6 +94,45 @@ try {
     await page.locator("[data-go=hub]").click();
     await hub.locator("[data-hub-nav=hub]").waitFor();
     await page.getByText("Continue operation",{exact:true}).waitFor();
+    if (!baseline) {
+      const artwork = hub.locator(".ahn-command-deploy .ahn-node > img");
+      assert.equal(await artwork.count(),3);
+      const banners=await artwork.evaluateAll(async imgs=>Promise.all(imgs.map(async img=>{
+        await img.decode();
+        const box=img.getBoundingClientRect();
+        return {file:new URL(img.currentSrc).pathname.split("/").at(-1),pixels:img.naturalWidth,w:box.width,h:box.height};
+      })));
+      assert.deepEqual(banners.map(b=>[b.file,b.pixels]),[["tactical-ops-banner.webp",1200],["moonlab-banner.webp",960],["pet-arena-banner.webp",960]]);
+      assert.ok(banners.every(b=>b.w>=100&&b.h>=70),JSON.stringify(banners));
+      assert.ok(banners.every(b=>images.has("/assets/images/hub_v3/"+b.file)));
+      const core=hub.locator(".ahn-command-core");
+      await core.locator("img").evaluate(img=>img.decode());
+      const layers=locator=>locator.evaluate(el=>[...el.querySelectorAll(".ahn-command-core-ring,.ahn-command-core-orbit,.ahn-command-core-light")].map(x=>getComputedStyle(x).animationName));
+      assert.deepEqual(await layers(core),["none","none","none"],"Reduced motion leaves the core statically visible");
+      if (width===390) {
+        await page.emulateMedia({reducedMotion:"no-preference"});
+        const ring=core.locator(".ahn-command-core-ring");
+        const rotation=await ring.evaluate(el=>getComputedStyle(el).transform);
+        await page.waitForFunction(from=>getComputedStyle(document.querySelector(".ahn-command-core-ring")).transform!==from,rotation);
+        assert.deepEqual(await layers(core),["ahnCommandGlow","ahnOrbit","ahnOrbit"]);
+        const links=hub.locator(".ahn-command-links-energy");
+        assert.equal(await links.evaluate(el=>getComputedStyle(el).animationName),"ahnCommandGlow");
+        await page.evaluate(()=>document.documentElement.classList.add("ah-perf-lite"));
+        assert.deepEqual(await layers(core),["none","ahnOrbit","none"],"Low-cost Telegram mode keeps only the mechanical orbit");
+        assert.equal(await links.evaluate(el=>getComputedStyle(el).animationName),"none");
+        await page.evaluate(()=>document.documentElement.classList.remove("ah-perf-lite"));
+        if (process.env.HUB_MOTION_FRAMES) {
+          const frames=process.env.HUB_MOTION_FRAMES;
+          mkdirSync(frames,{recursive:true});
+          for(let frame=0;frame<72;frame++) {
+            await page.screenshot({path:`${frames}/${String(frame).padStart(3,"0")}.png`});
+            await page.waitForTimeout(36);
+          }
+        }
+        await page.emulateMedia({reducedMotion:"reduce"});
+        assert.deepEqual(await layers(core),["none","none","none"]);
+      }
+    }
     if(screens) {
       await page.evaluate(() => Promise.race([Promise.all([...document.querySelectorAll("#ahnHubScroll img")].filter(x=>x.getBoundingClientRect().bottom <= innerHeight).map(x=>x.decode().catch(()=>{}))),new Promise(done=>setTimeout(done,700))]));
       await page.screenshot({path:`${screens}/${baseline?"before":"after"}-hub-${width}.png`});

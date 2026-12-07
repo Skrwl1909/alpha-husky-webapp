@@ -6804,18 +6804,27 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
             <span class="ahn-node-label"><span class="ahn-glyph ahn-glyph--tactical-ops" aria-hidden="true"></span><span>Tactical Ops</span></span>
           </button>
           <button type="button" class="ahn-node ahn-node--moon" data-action="moonlab" aria-label="Open MoonLab">
-            <img src="/assets/images/hub_v3/moonlab-banner.webp" alt="" decoding="async" fetchpriority="low">
+            <img src="/assets/images/hub_v3/moonlab-banner.webp" alt="" loading="eager" width="960" height="384">
             <span class="ahn-node-label"><span class="ahn-glyph ahn-glyph--moonlab" aria-hidden="true"></span><span>MoonLab</span></span>
           </button>
           <button type="button" class="ahn-node ahn-node--arena" data-action="arena" aria-label="Open Pet Arena">
-            <img src="/assets/images/hub_v3/pet-arena-banner.webp" alt="" decoding="async" fetchpriority="low">
+            <img src="/assets/images/hub_v3/pet-arena-banner.webp" alt="" loading="eager" width="960" height="384">
             <span class="ahn-node-label"><svg viewBox="0 0 32 32" class="ahn-arena-crest" aria-hidden="true" fill="none" stroke="currentColor"><ellipse cx="16" cy="21" rx="12" ry="6"/><path d="m16 6 8 14H8L16 6Z" opacity=".55"/><circle cx="16" cy="7" r="2"/><circle cx="24" cy="20" r="2"/><circle cx="8" cy="20" r="2"/></svg><span>Pet Arena</span></span>
           </button>
           </div>
         </section>
         <button class="ahn-directory-trigger" data-hub-open-systems aria-expanded="false" aria-controls="hubSystemsDrawer" type="button">
-          <img src="/assets/images/hub_v2/ahn_network_core.webp" alt="" decoding="async" fetchpriority="low">
-          <span><strong>All Systems</strong><small>Open systems directory</small></span><span class="ahn-directory-arrow" aria-hidden="true">›</span>
+          <svg class="ahn-command-links" viewBox="0 0 360 76" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+            <path d="M48 38H96L111 15H212L224 5H290 M48 38H83L98 62H170L179 70H240 M48 38H88L105 53H312L329 40H349"/>
+            <path class="ahn-command-links-energy" d="M49 38H96L111 15H168 M49 38H83L98 62H153 M255 53H312L329 40H349"/>
+          </svg>
+          <span class="ahn-command-core" aria-hidden="true">
+            <span class="ahn-command-core-light"></span>
+            <span class="ahn-command-core-ring"></span>
+            <span class="ahn-command-core-orbit"></span>
+            <img src="/assets/images/hub_v2/ahn_network_core.webp" alt="" decoding="async">
+          </span>
+          <span class="ahn-command-directory-copy"><strong>All Systems</strong><small>Open systems directory</small></span><span class="ahn-directory-arrow" aria-hidden="true">›</span>
         </button>
         <section class="ahn-command-group" aria-labelledby="ahnStrengthenTitle">
           <h2 class="ahn-command-heading" id="ahnStrengthenTitle">Strengthen</h2>
@@ -8148,7 +8157,7 @@ body.bc-open #ahCommunityBtn{
     var q = encodeURIComponent(String(ver || "dev"));
     var link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "/css/hub_premium.css?v=" + q + "-hub-network-concentric-v1-reward-guide-p3b1-hub-v3";
+    link.href = "/css/hub_premium.css?v=" + q + "-hub-network-concentric-v1-reward-guide-p3b1-hub-v3-live-core";
     document.head.appendChild(link);
   })(window.WEBAPP_VER);
   </script>

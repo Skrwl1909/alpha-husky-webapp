@@ -2042,13 +2042,46 @@ html.ah-perf-lite #hubBack.ah-hub-network-v2 .ahn-reward-guide{transition:none!i
   position:absolute;top:8px;right:8px;background:#101b25;color:#ffdb9f;font-size:9px;
 }
 #hubBack.ah-hub-network-v3 .ahn-command-network .ahn-directory-trigger {
-  align-items:center;min-height:54px;padding:6px 12px 6px 72px;gap:7px;
+  align-items:center;min-height:76px;padding:6px 12px 6px 96px;gap:7px;
 }
-#hubBack.ah-hub-network-v3 .ahn-directory-trigger > img {
-  position:absolute;left:2px;top:2px;height:calc(100% - 4px);width:63px;object-fit:cover;
-  object-position:center;clip-path:var(--command-cut-inset);
+#hubBack.ah-hub-network-v3 .ahn-command-core {
+  position:absolute;inset:50% auto auto 11px;width:72px;height:72px;
+  transform:translateY(-50%);pointer-events:none;
 }
-#hubBack.ah-hub-network-v3 .ahn-directory-trigger > span:nth-child(2) {flex:1;min-width:0;}
+#hubBack.ah-hub-network-v3 .ahn-command-core > * {
+  position:absolute;inset:0;width:100%;height:100%;
+}
+#hubBack.ah-hub-network-v3 .ahn-command-core > img {
+  inset:14px;width:44px;height:44px;object-fit:contain;
+}
+#hubBack.ah-hub-network-v3 .ahn-command-core-light {
+  background:radial-gradient(circle,#6ce7ffb8 3%,#25a8eb5c 44%,transparent 72%);opacity:.73;
+}
+#hubBack.ah-hub-network-v3 .ahn-command-core-ring {
+  background:url("/assets/images/hub_v2/ahn_mechanical_ring.webp") center/contain no-repeat;
+}
+#hubBack.ah-hub-network-v3 .ahn-command-core-orbit {
+  inset:5px;width:auto;height:auto;border-radius:50%;border:1px solid #96eaff17;
+  border-top-color:#b3f1ffb3;border-bottom-color:#58d4ff89;
+}
+#hubBack.ah-hub-network-v3 .ahn-command-links {
+  position:absolute;inset:0;z-index:-1;width:100%;height:100%;pointer-events:none;
+  fill:none;stroke:#7ecdff3f;stroke-width:1;
+}
+#hubBack.ah-hub-network-v3 .ahn-command-links path {vector-effect:non-scaling-stroke;}
+#hubBack.ah-hub-network-v3 .ahn-command-links-energy {
+  stroke:#89e6ffb3;stroke-dasharray:2 8;stroke-linecap:round;opacity:.5;
+}
+@media (prefers-reduced-motion:no-preference) {
+  #hubBack.ah-hub-network-v3 .ahn-command-core-ring {animation:ahnOrbit 36s linear infinite;}
+  #hubBack.ah-hub-network-v3 .ahn-command-core-orbit {animation:ahnOrbit 24s linear infinite reverse;}
+  #hubBack.ah-hub-network-v3 .ahn-command-core-light {animation:ahnCommandGlow 5s ease-in-out infinite alternate;}
+  #hubBack.ah-hub-network-v3 .ahn-command-links-energy {animation:ahnCommandGlow 6s ease-in-out infinite alternate-reverse;}
+}
+html.ah-perf-lite #hubBack.ah-hub-network-v3 :is(.ahn-command-core-orbit,.ahn-command-core-light,.ahn-command-links-energy),
+body.ah-perf-lite #hubBack.ah-hub-network-v3 :is(.ahn-command-core-orbit,.ahn-command-core-light,.ahn-command-links-energy) {animation:none;}
+@keyframes ahnCommandGlow {from{opacity:.27}to{opacity:.82}}
+#hubBack.ah-hub-network-v3 .ahn-command-directory-copy {flex:1;min-width:0;}
 #hubBack.ah-hub-network-v3 .ahn-directory-trigger strong {
   display:block;text-transform:uppercase;font-weight:850;font-size:14px;letter-spacing:.13em;
 }
