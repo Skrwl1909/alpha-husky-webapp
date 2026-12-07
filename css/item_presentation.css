@@ -1,0 +1,19 @@
+/* Frost & Ember item treatment. Scoped to explicit item presentation attributes. */
+[data-gear-rarity="unknown"],[data-gear-rarity="common"] {--gear-rarity:#b5bec8;--gear-detail:0;}
+[data-gear-rarity="uncommon"] {--gear-rarity:#5fe3a1;--gear-detail:0;}
+[data-gear-rarity="rare"] {--gear-rarity:#64b5ff;--gear-detail:1;}
+[data-gear-rarity="epic"] {--gear-rarity:#b286ff;--gear-detail:1;}
+[data-gear-rarity="legendary"] {--gear-rarity:#ffd76a;--gear-detail:2;}
+[data-gear-rarity="mythic"] {--gear-rarity:#ff79c8;--gear-detail:2;}
+.gear-rarity-mark {position:relative;}
+.gear-rarity-mark::after {
+  content:"";position:absolute;right:3px;bottom:3px;width:10px;height:10px;
+  pointer-events:none;
+  clip-path:polygon(100% 0,100% 100%,0 100%);
+  background:var(--gear-rarity,#b5bec8);opacity:clamp(0,var(--gear-detail,0),1);
+}
+:is([data-gear-rarity="legendary"],[data-gear-rarity="mythic"]) .gear-rarity-mark::after,
+.gear-rarity-mark:is([data-gear-rarity="legendary"],[data-gear-rarity="mythic"])::after {
+  width:14px;height:14px;
+  background:repeating-linear-gradient(135deg,var(--gear-rarity) 0 2px,#111923 3px 4px);
+}

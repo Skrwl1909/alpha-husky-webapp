@@ -1,6 +1,6 @@
 // js/equipped.js – Equipment V2.3 loadout item inspection for Alpha Husky WebApp.
 (function () {
-  const VERSION = "armory-premium-v1-20261207";
+  const VERSION = "armory-premium-v1-frost-ember";
   window.__AH_EQUIPPED_VERSION__ = VERSION;
 
   const API_BASE = window.API_BASE || "";
@@ -126,9 +126,14 @@
   }
 
   function normRarity(r) {
+    if (window.AHItemPresentation) return window.AHItemPresentation.rarity(r).key;
     r = String(r || "").toLowerCase().trim();
     if (["common", "uncommon", "rare", "epic", "legendary", "mythic"].includes(r)) return r;
     return "common";
+  }
+
+  function rarityLabel(r) {
+    return String(window.AHItemPresentation?.rarity(r).label || r || "Unclassified").toUpperCase();
   }
 
   function slotLabel(slotKey, slotState) {
@@ -1177,7 +1182,7 @@
 
     _renderShell(container) {
       container.innerHTML = `
-        <div id="equipped-root" data-layout="wide" data-pane="loadout" data-preview="loading">
+        <div id="equipped-root" ${window.AHItemPresentation ? "data-shared-rarity" : ""} data-layout="wide" data-pane="loadout" data-preview="loading">
           <header class="eq-header">
             <button type="button" class="eq-hbtn" data-equipped-action="back" aria-label="Back">Back</button>
             <div class="eq-header-brand">
@@ -1443,18 +1448,18 @@
         const rarity = empty ? "common" : normRarity(slot.rarity);
         const name = empty ? "EMPTY" : (itemNameOf(slot) || "Unknown");
         const level = itemLevelOf(slot);
-        const rarityText = empty ? "" : String(slot.rarity || rarity).toUpperCase();
+        const rarityText = empty ? "" : rarityLabel(slot.rarity);
         const meta = empty
           ? slotLabel(slotKey, slot)
           : [rarityText, level != null ? `LV ${level}` : ""].filter(Boolean).join(" · ");
         return `
           <button type="button" class="eq-slot${empty ? " is-empty" : ""}${slotKey === selected ? " is-selected" : ""}"
-                  data-equip-slot="${esc(slotKey)}" data-rarity="${rarity}"
+                  data-equip-slot="${esc(slotKey)}" data-rarity="${rarity}" data-gear-rarity="${rarity}"
                   aria-label="${esc(slotLabel(slotKey, slot))}: ${esc(name)}"
                   aria-pressed="${slotKey === selected ? "true" : "false"}">
             <span class="eq-slot-kind">${slotGlyph(slotKey)}</span>
-            <span class="eq-icon" data-eq-icon="${esc(slotKey)}" data-rarity="${rarity}">
-              ${empty ? `<span class="eq-icon-ph">${esc(slotAbbr(slotKey))}</span>` : ""}
+            <span class="eq-icon" data-eq-icon="${esc(slotKey)}" data-rarity="${rarity}" data-gear-rarity="${rarity}">
+              ${empty ? `<span class="eq-empty-slot-art" aria-hidden="true">${slotGlyph(slotKey)}</span>` : ""}
             </span>
             <span class="eq-slot-copy">
               <span class="eq-slot-name">${esc(name)}</span>
@@ -1492,9 +1497,9 @@
           const rarity = empty ? "common" : normRarity(slot.rarity);
           return `
             <button type="button" class="eq-node${empty ? " is-empty" : ""}${slotKey === selected ? " is-selected" : ""}"
-                    data-equip-slot="${esc(slotKey)}" data-rarity="${rarity}"
+                    data-equip-slot="${esc(slotKey)}" data-rarity="${rarity}" data-gear-rarity="${rarity}"
                     aria-label="${esc(slotLabel(slotKey, slot))}">
-              <span class="eq-icon" data-eq-node-icon="${esc(slotKey)}" data-rarity="${rarity}">
+              <span class="eq-icon" data-eq-node-icon="${esc(slotKey)}" data-rarity="${rarity}" data-gear-rarity="${rarity}">
                 ${empty ? slotGlyph(slotKey) : ""}
               </span>
             </button>`;
@@ -1833,9 +1838,9 @@
             const selected = key && key === this.selectedBackpackItemKey;
             return `
               <button type="button" class="eq-tile${selected ? " is-selected" : ""}"
-                      data-backpack-key="${esc(key)}" data-rarity="${rarity}"
+                      data-backpack-key="${esc(key)}" data-rarity="${rarity}" data-gear-rarity="${rarity}"
                       aria-label="${esc(itemNameOf(it) || key)}" aria-pressed="${selected ? "true" : "false"}">
-                <span class="eq-icon" data-bp-icon="${esc(key)}" data-rarity="${rarity}"></span>
+                <span class="eq-icon" data-bp-icon="${esc(key)}" data-rarity="${rarity}" data-gear-rarity="${rarity}"></span>
                 ${level != null ? `<span class="eq-tile-lv">LV ${esc(level)}</span>` : ""}
                 ${qty != null ? `<span class="eq-tile-qty">${esc(qty)}</span>` : ""}
               </button>`;
@@ -1906,15 +1911,15 @@
         const rarity = normRarity(item.rarity);
         const level = itemLevelOf(item);
         const src = _bgCandidates(item)[0] || "";
-        return `<div class="eq-side" data-rarity="${rarity}">
-          <span class="eq-icon" data-rarity="${rarity}">
+        return `<div class="eq-side" data-rarity="${rarity}" data-gear-rarity="${rarity}">
+          <span class="eq-icon" data-rarity="${rarity}" data-gear-rarity="${rarity}">
             ${src ? `<img class="item-icon" alt="" src="${esc(src)}">` : `<span class="eq-icon-ph">${esc(slotAbbr(itemSlotOf(item) || slotKey))}</span>`}
           </span>
           <div>
             <div class="eq-side-kicker">${esc(label)}</div>
             <div class="eq-side-name">${esc(itemNameOf(item) || "Unknown")}</div>
             <div class="eq-side-meta">${esc([
-              item.rarity ? String(item.rarity).toUpperCase() : "",
+              item.rarity ? rarityLabel(item.rarity) : "",
               level != null ? `LV ${level}` : "",
               itemSetOf(item)
             ].filter(Boolean).join(" · "))}</div>
@@ -2009,7 +2014,7 @@
       const rarity = normRarity(item?.rarity);
       const name = itemNameOf(item) || "Unknown";
       const level = itemLevelOf(item);
-      const rarityText = item?.rarity ? String(item.rarity).toUpperCase() : String(rarity).toUpperCase();
+      const rarityText = rarityLabel(item?.rarity);
       const meta = [rarityText, level != null ? `LV ${level}` : ""].filter(Boolean).join(" · ");
       const slotName = slotLabel(slotKey, item);
       const setName = itemSetOf(item);
@@ -2039,13 +2044,13 @@
       }
 
       return `
-        <div class="eq-inspect" data-rarity="${rarity}">
+        <div class="eq-inspect" data-rarity="${rarity}" data-gear-rarity="${rarity}">
           <div class="eq-inspect-top">
             <span class="eq-inspect-kicker">Equipped item</span>
             ${showClose ? `<button type="button" class="eq-inspect-close" data-equipped-action="close-inspect" aria-label="Close details">Close</button>` : ""}
           </div>
           <div class="eq-inspect-hero">
-            <span class="eq-icon" data-eq-inspect-icon="${esc(slotKey)}" data-rarity="${rarity}">
+            <span class="eq-icon" data-eq-inspect-icon="${esc(slotKey)}" data-rarity="${rarity}" data-gear-rarity="${rarity}">
               ${src ? `<img class="item-icon" alt="" src="${esc(src)}">` : `<span class="eq-icon-ph">${esc(slotAbbr(slotKey))}</span>`}
             </span>
             <div class="eq-inspect-copy">

@@ -170,15 +170,17 @@ window.Inventory = {
   },
 
   _rarityMeta(rarity) {
+    if (window.AHItemPresentation) return window.AHItemPresentation.rarity(rarity);
     const key = String(rarity || "common").toLowerCase();
-    return {
+    const meta = {
       common: { color: "#9aa0aa", glow: "rgba(154,160,170,.28)", label: "Common" },
       uncommon: { color: "#5fe3a1", glow: "rgba(95,227,161,.30)", label: "Uncommon" },
       rare: { color: "#64b5ff", glow: "rgba(100,181,255,.30)", label: "Rare" },
       epic: { color: "#b286ff", glow: "rgba(178,134,255,.30)", label: "Epic" },
       legendary: { color: "#ffd76a", glow: "rgba(255,215,106,.34)", label: "Legendary" },
       mythic: { color: "#ff79c8", glow: "rgba(255,121,200,.32)", label: "Mythic" },
-    }[key] || { color: "#9aa0aa", glow: "rgba(154,160,170,.28)", label: this._safeText(rarity, "Common") };
+    }[key];
+    return { key: meta ? key : "unknown", ...(meta || { color: "#9aa0aa", glow: "rgba(154,160,170,.28)", label: this._safeText(rarity, "Common") }) };
   },
 
   _statLabel(key) {
@@ -830,86 +832,24 @@ window.Inventory = {
     const container = document.getElementById("app") || document.body;
 
     container.innerHTML = `
-  <div class="inv-root" style="
-    padding:20px;
-    padding-top:calc(20px + var(--tg-safe-area-inset-top, 0px));
-    color:#fff;
-    max-width:760px;
-    margin:0 auto;
-    font-family:'Segoe UI',system-ui,sans-serif;
-    position:relative;
-  ">
-
-    <!-- Sticky header BELOW safe-area (clickable) -->
-    <div style="
-      position:sticky;
-      top:calc(var(--tg-safe-area-inset-top, 0px));
-      z-index:9999;
-      background:rgba(0,0,0,0.55);
-      backdrop-filter: blur(6px);
-      border-radius:16px;
-      padding:10px 12px;
-      margin-bottom:12px;
-    ">
-      <div style="display:flex;align-items:center;justify-content:space-between;">
-        <!-- ✅ Inline onclick (most robust) -->
-        <button id="invBackBtn" type="button" onclick="Inventory.goBack('ui')"
-                style="
-                  display:flex;align-items:center;gap:10px;
-                  padding:10px 14px;border-radius:14px;
-                  background:rgba(255,255,255,0.10);
-                  color:#fff;border:none;font-size:14px;
-                  cursor:pointer;
-                  pointer-events:auto;
-                  position:relative;
-                  z-index:10000;
-                ">
-          <span style="font-size:18px;line-height:1;">←</span>
-          <span>Back</span>
-        </button>
-
-        <div style="font-weight:900;letter-spacing:0.6px;">Inventory</div>
-        <div style="width:92px;"></div>
-      </div>
-    </div>
-
-    <div id="stats-bar" style="
-      text-align:center;margin:10px 0 16px 0;font-size:14px;line-height:1.5;
-      color:#cfd7e8;padding:12px 14px;border-radius:18px;
-      background:linear-gradient(180deg,rgba(19,24,38,.92),rgba(10,13,24,.9));
-      border:1px solid rgba(255,255,255,.08);
-      box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 16px 32px rgba(0,0,0,.18);
-    ">
-      loading...
-    </div>
-
-    <div id="inventoryEffectsPanel" style="display:none;"></div>
-
-    <!-- Tabs -->
-    <div style="display:flex;justify-content:center;gap:10px;margin-bottom:14px;flex-wrap:wrap;">
-      <button onclick="Inventory.showTab('all')" class="tab-btn active" data-type="all" type="button">All</button>
-      <button onclick="Inventory.showTab('gear')" class="tab-btn" data-type="gear" type="button">Gear</button>
-      <button onclick="Inventory.showTab('consumable')" class="tab-btn" data-type="consumable" type="button">Consumables</button>
-      <button onclick="Inventory.showTab('utility')" class="tab-btn" data-type="utility" type="button">Utility</button>
-    </div>
-
-    <div id="inventory-grid" style="
-      max-height:64vh;overflow-y:auto;display:grid;
-      grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
-      gap:14px;padding:14px;
-      background:linear-gradient(180deg,rgba(10,13,24,.92),rgba(5,8,16,.88));
-      border:1px solid rgba(255,255,255,.08);
-      border-radius:24px;
-      box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 24px 48px rgba(0,0,0,.22);
-    ">
-      <div style="grid-column:1/-1;text-align:center;padding:80px;opacity:0.7;color:#aaa;">loading items...</div>
-    </div>
-
-  </div>
-`;
-    // register in nav stack + (optional) TG back fallback
+      <main class="inv-root" aria-labelledby="invTitle">
+        <header class="inv-header">
+          <button id="invBackBtn" type="button" onclick="Inventory.goBack('ui')"><span aria-hidden="true">←</span> Back</button>
+          <div class="inv-header-copy"><span>GEAR ARCHIVE</span><h1 id="invTitle">Inventory</h1></div>
+        </header>
+        <div id="stats-bar" aria-label="Materials"><span class="inv-wait">Loading materials…</span></div>
+        <div id="inventoryEffectsPanel" style="display:none;"></div>
+        <nav class="inv-tabs" aria-label="Filter inventory">
+          <button onclick="Inventory.showTab('all')" class="tab-btn active" data-type="all" aria-pressed="true" type="button">All</button>
+          <button onclick="Inventory.showTab('gear')" class="tab-btn" data-type="gear" aria-pressed="false" type="button">Gear</button>
+          <button onclick="Inventory.showTab('consumable')" class="tab-btn" data-type="consumable" aria-pressed="false" type="button">Consumables</button>
+          <button onclick="Inventory.showTab('utility')" class="tab-btn" data-type="utility" aria-pressed="false" type="button">Utility</button>
+        </nav>
+        <div id="inventory-grid" class="inv-compact-grid">
+          <p class="inv-state" role="status">Loading items…</p>
+        </div>
+      </main>`;
     this._bindBackButtons();
-    this._ensureCompactGridStyles();
     this._bindInventoryGridEvents();
     this._ensureItemModalHost();
 
@@ -932,11 +872,11 @@ window.Inventory = {
 
       const bar = document.getElementById("stats-bar");
       if (bar) {
-        bar.innerHTML = `
-          Bones: <b style="color:#ff8;">${this.resources.bones.toLocaleString()}</b> •
-          Scrap: <b style="color:#8af;">${this.resources.scrap.toLocaleString()}</b> •
-          Rune Dust: <b style="color:#f8f;">${this.resources.rune_dust.toLocaleString()}</b>
-        `;
+        bar.innerHTML = [
+          ["bones", "Bones"], ["scrap", "Scrap"], ["rune_dust", "Rune Dust"]
+        ].map(([resource,label]) => `<div class="inv-resource" data-resource="${resource}">
+          <span>${label}</span><b>${this.resources[resource].toLocaleString()}</b>
+        </div>`).join("");
       }
 
       this._renderActiveEffectsPanel();
@@ -979,40 +919,22 @@ window.Inventory = {
     return false;
   },
 
-  _isItemEquipped(item) {
-    if (!item || typeof item !== "object") return false;
-    if (item.equipped === true || item.isEquipped === true || item.is_equipped === true) return true;
+  _itemStatus(item, options = {}) {
+    if (options.source === "equipped" || item?.equipped === true || item?.isEquipped === true || item?.is_equipped === true) return "Equipped";
     const slot = this._normSlot(item);
     const equipped = slot ? this.equippedBySlot?.[slot] : null;
-    const itemKey = String(item.key || item.item_key || item.item || "");
-    const equippedKey = String(equipped?.key || equipped?.item_key || equipped?.item || "");
-    if (!!itemKey && itemKey === equippedKey) return true;
-    return (window.Equipped?.state?.slots || []).some((slotState) => {
-      if (!slotState || slotState.empty) return false;
-      const key = String(slotState.key || slotState.item_key || slotState.itemKey || slotState.item || "");
-      return !!itemKey && key === itemKey;
-    });
+    const key = String(item?.key || item?.item_key || item?.item || "");
+    const eqKey = String(equipped?.key || equipped?.item_key || equipped?.itemKey || equipped?.item || "");
+    // Inventory counts include only available, unequipped copies. A matching
+    // canonical key in an equipped slot describes a different copy.
+    if (key && key === eqKey) return "Spare · match equipped";
+    return "";
   },
 
-  _ensureCompactGridStyles() {
-    if (document.getElementById("invCompactGridStyles")) return;
-    const style = document.createElement("style");
-    style.id = "invCompactGridStyles";
-    style.textContent = `
-      #inventory-grid.inv-compact-grid { grid-template-columns:repeat(3,minmax(0,1fr)) !important; gap:9px !important; padding:10px !important; overflow-x:hidden; }
-      .inv-compact-tile { min-width:0; min-height:154px; padding:9px; position:relative; display:flex; flex-direction:column; align-items:stretch; border:1px solid rgba(255,255,255,.10); border-radius:16px; background:linear-gradient(180deg,rgba(23,29,47,.96),rgba(8,11,20,.97)); color:#f7fbff; text-align:left; cursor:pointer; box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 10px 20px rgba(0,0,0,.18); transition:transform .14s ease,border-color .14s ease; }
-      .inv-compact-tile:active { transform:scale(.975); }
-      .inv-compact-tile:focus-visible { outline:2px solid #8fdcff; outline-offset:2px; }
-      .inv-compact-art { width:100%; aspect-ratio:1/1; min-height:76px; border-radius:12px; object-fit:cover; background:rgba(255,255,255,.04); }
-      .inv-compact-name { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; min-height:30px; margin-top:8px; font-size:12px; font-weight:900; line-height:1.22; overflow-wrap:anywhere; }
-      .inv-compact-badge { position:absolute; z-index:1; padding:3px 6px; border-radius:999px; font-size:10px; font-weight:900; line-height:1.2; letter-spacing:.25px; }
-      .inv-compact-qty { top:13px; right:13px; background:rgba(3,7,15,.82); border:1px solid rgba(255,255,255,.18); color:#fff; }
-      .inv-compact-equipped { left:13px; bottom:42px; background:rgba(57,174,126,.88); color:#06150e; }
-      @media (min-width:520px) { #inventory-grid.inv-compact-grid { grid-template-columns:repeat(4,minmax(0,1fr)) !important; gap:11px !important; } .inv-compact-tile { min-height:174px; } }
-      @media (min-width:900px) { #inventory-grid.inv-compact-grid { grid-template-columns:repeat(5,minmax(0,1fr)) !important; gap:12px !important; } }
-      @media (max-width:380px) { #inventory-grid.inv-compact-grid { gap:7px !important; padding:8px !important; } .inv-compact-tile { min-height:142px; padding:7px; border-radius:14px; } .inv-compact-name { margin-top:6px; font-size:11px; } .inv-compact-equipped { left:10px; bottom:35px; font-size:9px; } .inv-compact-qty { top:10px; right:10px; } }
-    `;
-    document.head.appendChild(style);
+  _itemLevel(item) {
+    const raw = item?.level ?? item?.itemLevel ?? item?.item_level ?? item?.data?.level;
+    const value = Number(raw);
+    return raw != null && Number.isFinite(value) && value > 0 ? Math.trunc(value) : null;
   },
 
   _bindInventoryGridEvents() {
@@ -1045,28 +967,13 @@ window.Inventory = {
     let back = document.getElementById("invItemBack");
     if (back) return back;
     document.body.insertAdjacentHTML("beforeend", `
-      <div id="invItemBack" role="presentation" onclick="if(event.target===this) Inventory.closeItem()" style="
-        display:none;position:fixed;inset:0;z-index:12000;
-        background:rgba(4,8,15,.84);backdrop-filter:blur(10px);
-        align-items:flex-end;justify-content:center;padding:18px;
-      ">
-        <div role="dialog" aria-modal="true" aria-label="Item details" style="
-          width:min(680px,100%);max-height:88vh;overflow:auto;
-          background:linear-gradient(180deg,rgba(20,25,42,.98),rgba(9,12,22,.985));
-          border:1px solid rgba(255,255,255,.12);border-radius:28px 28px 22px 22px;
-          box-shadow:0 26px 70px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.05);
-        ">
-          <div style="display:flex;align-items:center;justify-content:space-between;padding:18px 18px 12px;border-bottom:1px solid rgba(255,255,255,.07);">
-            <div>
-              <div style="font-size:11px;letter-spacing:.7px;color:#7d8aa3;text-transform:uppercase;">Item</div>
-              <div style="font-size:20px;font-weight:900;color:#f6fbff;">Item Details</div>
-            </div>
-            <button onclick="Inventory.closeItem()" type="button" aria-label="Close item details" style="
-              width:44px;height:44px;border-radius:14px;border:none;
-              background:rgba(255,255,255,.08);color:#fff;font-size:20px;cursor:pointer;
-            ">×</button>
-          </div>
-          <div id="invItemBody" style="padding:18px;"></div>
+      <div id="invItemBack" role="presentation" hidden onclick="if(event.target===this) Inventory.closeItem()">
+        <div class="inv-inspect-dialog" role="dialog" aria-modal="true" aria-labelledby="invDetailTitle">
+          <header class="inv-inspect-header">
+            <h2 id="invDetailTitle">Item Details</h2>
+            <button onclick="Inventory.closeItem()" type="button" aria-label="Close item details">×</button>
+          </header>
+          <div id="invItemBody"></div>
         </div>
       </div>
     `);
@@ -1075,7 +982,7 @@ window.Inventory = {
 
   _refreshSelectedItem() {
     if (!this.selectedItemKey) return;
-    const item = this.findByKey(this.selectedItemKey);
+    const item = this._inspectedItem(this.selectedItemKey, this._selectedItemModalOptions || {});
     if (!item) return this.closeItem();
     const body = document.getElementById("invItemBody");
     if (body) body.innerHTML = this._renderDetailSheet(item, this._selectedItemModalOptions);
@@ -1240,7 +1147,7 @@ window.Inventory = {
     }
     if (this._isGear(item)) {
       actions.push(`
-        <button onclick="event.stopPropagation(); Inventory.equip('${this._esc(key)}')" type="button"
+        <button class="inv-equip-action" onclick="event.stopPropagation(); Inventory.equip('${this._esc(key)}')" type="button"
                 style="flex:1 1 140px;padding:12px 14px;border-radius:14px;border:none;background:linear-gradient(180deg,#6caeff,#2d65ff);color:#f5f9ff;font-weight:900;letter-spacing:.4px;cursor:pointer;">
           EQUIP
         </button>
@@ -1250,8 +1157,8 @@ window.Inventory = {
       if (salvageQty > 1) {
         const x5Disabled = salvageQty < 5;
         actions.push(`
-          <div style="display:flex;flex:1 1 100%;flex-wrap:wrap;gap:8px;">
-            <button onclick="event.stopPropagation(); Inventory.removeItem('${this._esc(key)}','one')" type="button"
+          <div class="inv-salvage-actions" style="display:flex;flex:1 1 100%;flex-wrap:wrap;gap:8px;">
+            <button class="inv-destructive-action" onclick="event.stopPropagation(); Inventory.removeItem('${this._esc(key)}','one')" type="button"
                     style="flex:1 1 140px;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,120,120,.22);background:rgba(98,21,31,.85);color:#ffd7dc;font-weight:800;letter-spacing:.3px;cursor:pointer;">
               x1
             </button>
@@ -1267,7 +1174,7 @@ window.Inventory = {
         `);
       } else {
         actions.push(`
-          <button onclick="event.stopPropagation(); Inventory.removeItem('${this._esc(key)}','one')" type="button"
+          <button class="inv-destructive-action" onclick="event.stopPropagation(); Inventory.removeItem('${this._esc(key)}','one')" type="button"
                   style="flex:1 1 140px;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,120,120,.22);background:rgba(98,21,31,.85);color:#ffd7dc;font-weight:800;letter-spacing:.3px;cursor:pointer;">
             SALVAGE
           </button>
@@ -1277,139 +1184,44 @@ window.Inventory = {
     return actions.join("");
   },
 
+  _inspectedItem(key, options = {}) {
+    if (options.source === "equipped") {
+      const mounted = window.Equipped?.state?.slots || [];
+      const server = Object.values(this.equippedBySlot || {});
+      return [...mounted, ...server].find(item =>
+        !item?.empty && String(item?.key || item?.item_key || item?.itemKey || item?.item || "") === String(key)
+      ) || null;
+    }
+    return this.findByKey(key);
+  },
+
   openItem(key, options = {}) {
-    const item = this.findByKey(key);
+    const item = this._inspectedItem(key, options);
     if (!item) return;
     this.selectedItemKey = String(key);
-    this._selectedItemModalOptions = (options && typeof options === "object") ? options : {};
+    this._selectedItemModalOptions = options;
     try { Telegram?.WebApp?.HapticFeedback?.impactOccurred?.("light"); } catch (_) {}
     const back = this._ensureItemModalHost();
     const body = document.getElementById("invItemBody");
     if (!back || !body) return;
-
-    const rarity = this._rarityMeta(item?.rarity);
-    const qty = this._qty(item);
-    const typeLabel = this._safeText(item?.type || item?.category, "Misc");
-    const slotLabel = this._slotLabel(item);
-    const setInfo = this._safeText(item?.set || item?.setName || item?.set_name || item?.data?.set, "");
-    const equippedState = this._isItemEquipped(item);
-    const description = this._itemDescription(item);
-    const stats = this._normalizeStats(item?.stats || item?.data?.stat_bonus || {});
-    const statKeys = this._orderedStatKeys(stats);
-    const compare = this._compareState(item);
-    const eq = compare.equipped;
-    const salvage = this._salvagePreview(item);
-    const salvageAllQty = this._salvageableCopyCount(item);
-    const salvageAll = this._salvageRewardForQuantity(item, salvageAllQty);
-
-    const statCards = statKeys.length
-      ? statKeys.map((key) => `
-          <div style="padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);min-width:84px;">
-            <div style="font-size:11px;letter-spacing:.5px;color:#91a0bb;">${this._esc(this._statLabel(key))}</div>
-            <div style="font-size:18px;font-weight:900;color:#f5fbff;">+${this._esc(String(this._toInt(stats[key], 0)))}</div>
-          </div>
-        `).join("")
-      : `<div style="padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.05);border:1px dashed rgba(255,255,255,.10);font-size:12px;color:#9aa7bb;">no stats available</div>`;
-
-    let compareBlock = "";
-    if (this._isGear(item)) {
-      const compareRows = compare.rows.length
-        ? compare.rows.map((row) => {
-            const tone = this._deltaTone(row.delta);
-            return `
-              <div style="display:grid;grid-template-columns:64px 1fr auto;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);">
-                <div style="font-size:12px;letter-spacing:.45px;color:#91a0bb;">${this._esc(row.label)}</div>
-                <div style="font-size:13px;color:#dbe7ff;">${this._esc(`+${row.selected}`)}${eq ? ` vs ${row.equipped >= 0 ? "+" : ""}${row.equipped}` : ""}</div>
-                <div style="padding:6px 10px;border-radius:999px;background:${tone.bg};border:1px solid ${tone.border};color:${tone.fg};font-size:12px;font-weight:900;letter-spacing:.35px;">
-                  ${this._esc(this._fmtDelta(row.delta))}
-                </div>
-              </div>
-            `;
-          }).join("")
-        : `<div style="padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.04);border:1px dashed rgba(255,255,255,.10);font-size:12px;color:#9aa7bb;">no stats available</div>`;
-
-      compareBlock = `
-        <section style="margin-top:18px;padding:16px;border-radius:20px;background:rgba(8,12,24,.88);border:1px solid rgba(255,255,255,.08);">
-          <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:12px;">
-            <div>
-              <div style="font-size:11px;letter-spacing:.65px;color:#7d8aa3;text-transform:uppercase;">Equipment Compare</div>
-              <div style="font-size:16px;font-weight:900;color:#f4f8ff;">${eq ? this._esc(eq.name || eq.key || "Equipped item") : "No item equipped in this slot."}</div>
-            </div>
-            ${slotLabel ? `<div style="padding:7px 10px;border-radius:999px;background:rgba(255,255,255,.06);font-size:11px;color:#d5dded;letter-spacing:.4px;">${this._esc(slotLabel)}</div>` : ""}
-          </div>
-          ${compareRows}
-        </section>
-      `;
-    }
-
-    body.innerHTML = this._renderDetailSheet(item, this._selectedItemModalOptions);
+    this._invItemOpener = document.activeElement;
+    body.innerHTML = this._renderDetailSheet(item, options);
+    back.hidden = false;
     back.style.display = "flex";
     back.dataset.open = "1";
     this._setItemModalScrollLock(true);
     try { window.navOpen?.("invItemBack"); } catch (_) {}
-    return;
-
-    body.innerHTML = `
-      <div style="display:grid;grid-template-columns:96px 1fr;gap:16px;align-items:start;">
-        <img src="${this._esc(item?.icon || item?.image || item?.image_path || "/assets/items/unknown.png")}"
-             alt=""
-             style="width:96px;height:96px;border-radius:22px;border:2px solid ${rarity.color};box-shadow:0 0 0 4px ${rarity.glow};background:rgba(255,255,255,.04);object-fit:cover;"
-             onerror="this.onerror=null;this.src='/assets/items/unknown.png';">
-        <div>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-            <span style="padding:6px 10px;border-radius:999px;background:${rarity.glow};color:${rarity.color};font-size:11px;letter-spacing:.5px;font-weight:900;text-transform:uppercase;">${this._esc(rarity.label)}</span>
-            <span style="padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.06);color:#d6dceb;font-size:11px;letter-spacing:.5px;text-transform:uppercase;">${this._esc(typeLabel)}</span>
-            ${slotLabel ? `<span style="padding:6px 10px;border-radius:999px;background:rgba(76,95,165,.22);color:#b4c6ff;font-size:11px;letter-spacing:.5px;text-transform:uppercase;">${this._esc(slotLabel)}</span>` : ""}
-            <span style="padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.06);color:#f8fbff;font-size:11px;letter-spacing:.5px;">QTY ${this._esc(String(qty))}</span>
-          </div>
-          <div style="font-size:22px;line-height:1.1;font-weight:900;color:#f6fbff;">${this._esc(item?.name || item?.key || "Unknown Item")}</div>
-          <div style="margin-top:10px;font-size:13px;line-height:1.55;color:#b8c3d6;">
-            ${this._esc(description || "No description available.")}
-          </div>
-          ${item?.usedFor ? `<div style="margin-top:8px;font-size:12px;color:#8ad1ff;">Use: ${this._esc(item.usedFor)}</div>` : ""}
-        </div>
-      </div>
-
-      <section style="margin-top:18px;padding:16px;border-radius:20px;background:rgba(8,12,24,.88);border:1px solid rgba(255,255,255,.08);">
-        <div style="font-size:11px;letter-spacing:.65px;color:#7d8aa3;text-transform:uppercase;margin-bottom:12px;">Item Stats</div>
-        <div style="display:flex;flex-wrap:wrap;gap:10px;">${statCards}</div>
-      </section>
-
-      ${compareBlock}
-
-      <section style="margin-top:18px;padding:16px;border-radius:22px;background:linear-gradient(180deg,rgba(8,12,24,.92),rgba(8,12,24,.84));border:1px solid rgba(255,255,255,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.04);">
-        <div style="font-size:11px;letter-spacing:.7px;color:#7d8aa3;text-transform:uppercase;margin-bottom:12px;">Salvage Yield</div>
-        ${salvage.ok ? `
-          <div style="font-size:13px;line-height:1.6;color:#d8e4f8;">
-            Salvage yield: <b>+${this._esc(String(salvage.scrap))} scrap</b>, <b>+${this._esc(String(salvage.runeDust))} rune dust</b>.
-          </div>
-          ${salvageAllQty > 1 && salvageAll.ok ? `
-            <div style="margin-top:8px;font-size:12px;line-height:1.5;color:#b8cbe4;">
-              All ${this._esc(String(salvageAllQty))}x: <b>+${this._esc(String(salvageAll.scrap))} scrap</b>, <b>+${this._esc(String(salvageAll.runeDust))} rune dust</b>.
-            </div>
-          ` : ""}
-        ` : `
-          <div style="font-size:13px;line-height:1.6;color:#b8c3d6;">
-            ${this._esc(this._salvageReasonText(salvage.reason, item?.name || item?.key || "This item"))}
-          </div>
-        `}
-      </section>
-
-      <section style="margin-top:18px;display:flex;flex-wrap:wrap;gap:10px;">
-        ${this._detailActions(item)}
-      </section>
-    `;
-
-    back.style.display = "flex";
-    back.dataset.open = "1";
-    try { window.navOpen?.("invItemBack"); } catch (_) {}
+    back.querySelector("button")?.focus({preventScroll:true});
   },
 
   closeItem() {
     const back = document.getElementById("invItemBack");
     if (!back) return;
     back.style.display = "none";
+    back.hidden = true;
     delete back.dataset.open;
+    if (this._invItemOpener?.isConnected) this._invItemOpener.focus({preventScroll:true});
+    this._invItemOpener = null;
     this.selectedItemKey = null;
     this._selectedItemModalOptions = null;
     this._setItemModalScrollLock(false);
@@ -1561,128 +1373,105 @@ window.Inventory = {
 
   _renderDetailSheet(item, options = {}) {
     const rarity = this._rarityMeta(item?.rarity);
+    const icon = item?.icon || item?.image || item?.image_path;
     const qty = this._qty(item);
-    const typeLabel = this._safeText(item?.type || item?.category, "Misc");
     const slotLabel = this._slotLabel(item);
     const setInfo = this._safeText(item?.set || item?.setName || item?.set_name || item?.data?.set, "");
-    const equippedState = this._isItemEquipped(item);
+    const status = this._itemStatus(item, options);
+    const locked = item?.locked === true || item?.isLocked === true || item?.is_locked === true;
+    const level = this._itemLevel(item);
     const description = this._itemDescription(item);
     const stats = this._normalizeStats(item?.stats || item?.data?.stat_bonus || {});
     const statKeys = this._orderedStatKeys(stats);
     const compare = this._compareState(item);
     const eq = compare.equipped;
-
-    const statCards = statKeys.length
-      ? statKeys.map((key) => `
-          <div style="padding:12px 12px;border-radius:16px;background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.035));border:1px solid rgba(255,255,255,.08);min-width:90px;box-shadow:inset 0 1px 0 rgba(255,255,255,.04);">
-            <div style="font-size:11px;letter-spacing:.55px;color:#91a0bb;">${this._esc(this._statLabel(key))}</div>
-            <div style="margin-top:4px;font-size:19px;font-weight:900;color:#f5fbff;">+${this._esc(String(this._toInt(stats[key], 0)))}</div>
+    const statCards = statKeys.map(key => `<div><span>${this._esc(this._statLabel(key))}</span><b>${this._esc(this._fmtDelta(stats[key]))}</b></div>`).join("");
+    const compareBlock = this._isGear(item) && options.source !== "equipped" ? `
+      <section class="inv-inspect-section">
+        <h3>Equipment Compare</h3>
+        <p>${eq ? `Against ${this._esc(eq.name || eq.key || "equipped gear")}` : "No item equipped in this slot."}</p>
+        ${compare.rows.length ? `<div class="inv-compare" role="table" aria-label="Item stat differences">
+          <div class="inv-compare-row inv-compare-labels" role="row">
+            <span role="columnheader">Stat</span><span role="columnheader">Equipped</span><span role="columnheader">Selected</span><span role="columnheader">Change</span>
           </div>
-        `).join("")
-      : `<div style="padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.05);border:1px dashed rgba(255,255,255,.10);font-size:12px;color:#9aa7bb;">no stats available</div>`;
-
-    let compareBlock = "";
-    if (this._isGear(item)) {
-      const compareRows = compare.rows.length
-        ? compare.rows.map((row) => {
-            const tone = this._deltaTone(row.delta);
-            return `
-              <div style="display:grid;grid-template-columns:minmax(54px,72px) minmax(0,1fr) auto;gap:10px;align-items:center;padding:11px 12px;border-radius:15px;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.07);">
-                <div style="font-size:12px;letter-spacing:.45px;color:#91a0bb;">${this._esc(row.label)}</div>
-                <div style="font-size:13px;color:#dbe7ff;line-height:1.35;min-width:0;">
-                  <span style="font-weight:800;color:#f4f8ff;">${this._esc(`+${row.selected}`)}</span>
-                  ${eq ? `<span style="color:#90a1be;"> vs ${this._esc(`${row.equipped >= 0 ? "+" : ""}${row.equipped}`)}</span>` : ""}
-                </div>
-                <div style="padding:6px 10px;border-radius:999px;background:${tone.bg};border:1px solid ${tone.border};color:${tone.fg};font-size:12px;font-weight:900;letter-spacing:.35px;">
-                  ${this._esc(this._fmtDelta(row.delta))}
-                </div>
-              </div>
-            `;
-          }).join("")
-        : `<div style="padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.04);border:1px dashed rgba(255,255,255,.10);font-size:12px;color:#9aa7bb;">no stats available</div>`;
-
-      compareBlock = `
-        <section style="margin-top:18px;padding:16px;border-radius:22px;background:linear-gradient(180deg,rgba(8,12,24,.92),rgba(8,12,24,.84));border:1px solid rgba(255,255,255,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.04);">
-          <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:12px;flex-wrap:wrap;">
-            <div style="min-width:0;">
-              <div style="font-size:11px;letter-spacing:.65px;color:#7d8aa3;text-transform:uppercase;">Equipment Compare</div>
-              <div style="font-size:16px;font-weight:900;color:#f4f8ff;line-height:1.25;">${eq ? this._esc(eq.name || eq.key || "Equipped item") : "No item equipped in this slot."}</div>
-            </div>
-            ${slotLabel ? `<div style="padding:7px 10px;border-radius:999px;background:rgba(255,255,255,.06);font-size:11px;color:#d5dded;letter-spacing:.4px;border:1px solid rgba(255,255,255,.05);">${this._esc(slotLabel)}</div>` : ""}
-          </div>
-          <div style="display:grid;gap:8px;">${compareRows}</div>
-        </section>
-      `;
-    }
+          ${compare.rows.map(row => `<div class="inv-compare-row" role="row">
+            <span role="cell">${this._esc(row.label)}</span>
+            <span role="cell">${this._esc(eq ? this._fmtDelta(row.equipped) : "—")}</span>
+            <b role="cell">${this._esc(this._fmtDelta(row.selected))}</b>
+            <b role="cell" data-change="${row.delta > 0 ? "gain" : row.delta < 0 ? "loss" : "even"}">${this._esc(this._fmtDelta(row.delta))}</b>
+          </div>`).join("")}
+        </div>` : '<p>No comparable item stats.</p>'}
+      </section>` : "";
+    const actions = options.actions === false ? "" : this._detailActions(item);
+    const salvage = options.actions === false || !this._isGear(item) ? null : this._salvagePreview(item);
+    const salvageCount = salvage?.ok ? this._salvageableCopyCount(item) : 0;
+    const salvageAll = salvageCount > 1 ? this._salvageRewardForQuantity(item, salvageCount) : null;
+    const salvageDetails = salvage ? `
+      <section class="inv-inspect-section inv-salvage-preview">
+        <h3>Salvage estimate</h3>
+        ${salvage.ok ? `<p>One copy: <b>+${salvage.scrap} Scrap</b> · <b>+${salvage.runeDust} Rune Dust</b></p>
+          ${salvageAll?.ok ? `<p>All ${salvageCount} available: <b>+${salvageAll.scrap} Scrap</b> · <b>+${salvageAll.runeDust} Rune Dust</b></p>` : ""}`
+          : `<p>${this._esc(this._salvageReasonText(salvage.reason, item?.name || item?.key || "This item"))}</p>`}
+      </section>` : "";
 
     return `
-      <div style="display:grid;grid-template-columns:108px minmax(0,1fr);gap:16px;align-items:start;">
-        <img src="${this._esc(item?.icon || item?.image || item?.image_path || "/assets/items/unknown.png")}"
-             alt=""
-             style="width:108px;height:108px;border-radius:24px;border:2px solid ${rarity.color};box-shadow:0 0 0 4px ${rarity.glow}, 0 12px 28px rgba(0,0,0,.25);background:rgba(255,255,255,.04);object-fit:cover;"
-             onerror="this.onerror=null;this.src='/assets/items/unknown.png';">
-        <div style="min-width:0;">
-          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-            <span style="padding:6px 10px;border-radius:999px;background:${rarity.glow};color:${rarity.color};font-size:11px;letter-spacing:.5px;font-weight:900;text-transform:uppercase;border:1px solid rgba(255,255,255,.06);">${this._esc(rarity.label)}</span>
-            <span style="padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.06);color:#d6dceb;font-size:11px;letter-spacing:.5px;text-transform:uppercase;border:1px solid rgba(255,255,255,.05);">${this._esc(typeLabel)}</span>
-            ${slotLabel ? `<span style="padding:6px 10px;border-radius:999px;background:rgba(76,95,165,.22);color:#b4c6ff;font-size:11px;letter-spacing:.5px;text-transform:uppercase;border:1px solid rgba(76,95,165,.22);">${this._esc(slotLabel)}</span>` : ""}
-            <span style="padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.06);color:#f8fbff;font-size:11px;letter-spacing:.5px;border:1px solid rgba(255,255,255,.05);">QTY ${this._esc(String(qty))}</span>
-            <span style="padding:6px 10px;border-radius:999px;background:${equippedState ? "rgba(57,174,126,.18)" : "rgba(255,255,255,.06)"};color:${equippedState ? "#a7f3cf" : "#d6dceb"};font-size:11px;letter-spacing:.5px;text-transform:uppercase;border:1px solid rgba(255,255,255,.05);">${equippedState ? "Equipped" : "Unequipped"}</span>
-          </div>
-          <div style="font-size:24px;line-height:1.08;font-weight:900;color:#f6fbff;word-break:break-word;">${this._esc(item?.name || item?.key || "Unknown Item")}</div>
-          <div style="margin-top:12px;max-width:44ch;font-size:13px;line-height:1.62;color:#b8c3d6;">
-            ${this._esc(description || "No description available.")}
-          </div>
-          ${item?.usedFor ? `<div style="margin-top:8px;font-size:12px;color:#8ad1ff;">Use: ${this._esc(item.usedFor)}</div>` : ""}
-          ${setInfo ? `<div style="margin-top:8px;font-size:12px;color:#d8c5ff;">Set: ${this._esc(setInfo)}</div>` : ""}
+      <section class="inv-inspect-hero" data-gear-rarity="${this._esc(rarity.key)}">
+        <div class="inv-inspect-art gear-rarity-mark${icon ? "" : " inv-art-unavailable"}">
+          ${icon ? `<img src="${this._esc(icon)}" alt="" decoding="async"
+               onerror="this.hidden=true;this.parentElement.classList.add('inv-art-unavailable');">` : ""}
         </div>
-      </div>
-
-      <section style="margin-top:18px;padding:16px;border-radius:22px;background:linear-gradient(180deg,rgba(8,12,24,.92),rgba(8,12,24,.84));border:1px solid rgba(255,255,255,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.04);">
-        <div style="font-size:11px;letter-spacing:.7px;color:#7d8aa3;text-transform:uppercase;margin-bottom:12px;">Item Stats</div>
-        <div style="display:flex;flex-wrap:wrap;gap:10px;">${statCards}</div>
+        <div class="inv-inspect-identity">
+          <span class="inv-rarity-caption">${this._esc(rarity.label)}</span>
+          <h3>${this._esc(item?.name || item?.key || "Unknown Item")}</h3>
+          <p>${this._esc([slotLabel || item?.type || item?.category, level ? `Lv. ${level}` : "", options.source === "equipped" ? "" : `${qty} available`].filter(Boolean).join(" · "))}</p>
+          ${status || locked ? `<p class="inv-inspect-status">${this._esc([status,locked ? "Locked" : ""].filter(Boolean).join(" · "))}</p>` : ""}
+          ${setInfo ? `<p class="inv-inspect-set">Set: ${this._esc(setInfo)}</p>` : ""}
+        </div>
       </section>
-
+      ${description || item?.usedFor ? `<div class="inv-inspect-desc">
+        ${description ? `<p>${this._esc(description)}</p>` : ""}${item?.usedFor ? `<p>Use: ${this._esc(item.usedFor)}</p>` : ""}
+      </div>` : ""}
+      ${statCards ? `<section class="inv-inspect-section"><h3>Item Stats</h3><div class="inv-stat-grid">${statCards}</div></section>` : ""}
       ${this._renderConsumableAudit(item)}
-
       ${compareBlock}
-
-      ${options.actions === false ? "" : `
-        <section style="margin-top:18px;display:flex;flex-wrap:wrap;gap:10px;">
-          ${this._detailActions(item)}
-        </section>
-      `}
+      ${salvageDetails}
+      ${actions ? `<section class="inv-inspect-actions" aria-label="Item actions">${actions}</section>` : ""}
     `;
   },
 
   _renderCompactTiles(filtered) {
-    return (filtered || []).map((item) => {
+    return (filtered || []).map(item => {
       const key = item.key || item.item_key || item.item;
-      const amount = this._qty(item);
-      const icon = item.icon || item.image || item.image_path || "/assets/items/unknown.png";
-      const name = this._safeText(item.name, key || "Unknown Item");
-      const rarity = this._rarityMeta(item?.rarity || "common");
-      const keyEsc = this._esc(String(key || ""));
-      const equipped = this._isItemEquipped(item);
+      const qty = this._qty(item);
+      const icon = item.icon || item.image || item.image_path;
+      const name = this._safeText(item.name,key || "Unknown Item");
+      const rarity = this._rarityMeta(item?.rarity);
+      const status = this._itemStatus(item);
+      const level = this._itemLevel(item);
+      const locked = item?.locked === true || item?.isLocked === true || item?.is_locked === true;
       return `
-        <button type="button" class="inv-compact-tile" data-inv-item-key="${keyEsc}"
-                aria-label="${this._esc(`View ${name}`)}" style="border-color:${rarity.color};">
-          ${amount > 1 ? `<span class="inv-compact-badge inv-compact-qty">x${this._esc(String(amount))}</span>` : ""}
-          ${equipped ? `<span class="inv-compact-badge inv-compact-equipped">EQUIPPED</span>` : ""}
-          <img class="inv-compact-art" src="${this._esc(icon)}" alt="" style="border:2px solid ${rarity.color};box-shadow:0 0 0 3px ${rarity.glow};"
-               onerror="this.onerror=null;this.src='/assets/items/unknown.png';">
+        <button type="button" class="inv-compact-tile" data-inv-item-key="${this._esc(String(key || ""))}" data-gear-rarity="${this._esc(rarity.key)}"
+                aria-label="${this._esc(`View ${name}${qty > 1 ? `, ${qty} available` : ""}${status ? `, ${status}` : ""}${locked ? ", locked" : ""}`)}">
+          <span class="inv-art-well gear-rarity-mark${icon ? "" : " inv-art-unavailable"}">
+            ${icon ? `<img class="inv-compact-art" src="${this._esc(icon)}" alt="" loading="lazy" decoding="async"
+                 onerror="this.hidden=true;this.parentElement.classList.add('inv-art-unavailable');">` : ""}
+            ${qty > 1 ? `<span class="inv-compact-qty">×${qty}</span>` : ""}
+          </span>
           <span class="inv-compact-name">${this._esc(name)}</span>
-        </button>
-      `;
+          <span class="inv-item-meta"><span class="inv-rarity-caption">${this._esc(rarity.label)}</span>${level ? ` <span>Lv. ${level}</span>` : ""}</span>
+          ${status || locked ? `<span class="inv-item-status">${this._esc([status,locked ? "Locked" : ""].filter(Boolean).join(" · "))}</span>` : ""}
+        </button>`;
     }).join("");
   },
 
   showTab(type) {
     this.currentTab = type;
 
-    document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-    const btn = document.querySelector(`[data-type="${type}"]`);
-    if (btn) btn.classList.add("active");
+    document.querySelectorAll(".inv-tabs .tab-btn").forEach(button => {
+      const selected = button.dataset.type === type;
+      button.classList.toggle("active", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    });
 
     let filtered = this.items || [];
 
@@ -1708,89 +1497,6 @@ window.Inventory = {
     grid.classList.add("inv-compact-grid");
     grid.innerHTML = this._renderCompactTiles(filtered);
     this._refreshSelectedItem();
-    return;
-
-    grid.innerHTML = filtered
-      .map((item) => {
-        const key = item.key || item.item_key || item.item;
-        const amountNum = this._qty(item);
-        const level = Math.max(1, this._toInt(item?.level ?? item?.data?.level, 1));
-        const stats = this._normalizeStats(item?.stats || item?.data?.stat_bonus || {});
-
-        const icon = item.icon || item.image || item.image_path || "/assets/items/unknown.png";
-        const name = this._safeText(item.name, key || "Unknown Item");
-        const rarityMeta = this._rarityMeta(item?.rarity || "common");
-        const isGear = this._isGear(item);
-        const typeLabel = this._safeText(item?.type || item?.category, "Misc");
-        const slotLabel = this._slotLabel(item);
-        const description = this._itemDescription(item);
-        const statChips = this._orderedStatKeys(stats)
-          .slice(0, 3)
-          .map((statKey) => `
-            <span style="padding:4px 8px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);font-size:11px;color:#dce7f9;">
-              ${this._esc(this._statLabel(statKey))} +${this._esc(String(this._toInt(stats[statKey], 0)))}
-            </span>
-          `)
-          .join("");
-
-        const keyEsc = String(key || "")
-          .replace(/\\/g, "\\\\")
-          .replace(/'/g, "\\'");
-
-        return `
-        <div style="background:rgba(255,255,255,0.08);border-radius:16px;padding:14px;text-align:center;position:relative;transition:0.3s;"
-             onmouseover="this.style.transform='scale(1.07)'" onmouseout="this.style.transform='scale(1)'">
-
-          <img src="${icon}" width="86" height="86"
-     style="border:5px solid ${rarityColor};border-radius:14px;"
-     onerror="this.onerror=null;this.src='/assets/items/unknown.png';">
-
-          <div style="margin:10px 0 6px;font-size:14px;font-weight:bold;color:#fff;min-height:40px;">
-            ${name}
-          </div>
-
-          ${isGear ? `<div style="font-size:12px;color:#ff8;margin-bottom:4px;">★${level}</div>` : ""}
-          ${statLines ? `<div style="font-size:11px;color:#8f8;margin-bottom:6px;opacity:0.9;">${statLines}</div>` : ""}
-
-          <div style="font-size:15px;color:#0f8;margin:6px 0;">×${Number(amount || 1).toLocaleString()}</div>
-
-          <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
-
-            ${isConsumable ? `
-              <button onclick="event.stopPropagation(); Inventory.use('${keyEsc}')" type="button"
-                      style="padding:6px 14px;background:#0f0;color:#000;border:none;border-radius:10px;font-weight:bold;font-size:12px;cursor:pointer;">
-                USE
-              </button>
-            ` : ""}
-
-            ${isGear ? `
-              <button onclick="event.stopPropagation(); Inventory.equip('${keyEsc}')" type="button"
-                      style="padding:6px 12px;background:#08f;color:#fff;border:none;border-radius:10px;font-size:12px;cursor:pointer;">
-                EQUIP
-              </button>
-            ` : ""}
-
-            ${amountNum > 1 ? `
-              <button onclick="event.stopPropagation(); Inventory.removeItem('${keyEsc}','one')" type="button"
-                      style="padding:6px 10px;background:#3b1f1f;color:#ffb4b4;border:1px solid rgba(255,120,120,.25);border-radius:10px;font-size:11px;cursor:pointer;">
-                DISCARD 1
-              </button>
-              <button onclick="event.stopPropagation(); Inventory.removeItem('${keyEsc}','all')" type="button"
-                      style="padding:6px 10px;background:#5e1111;color:#ffdede;border:1px solid rgba(255,120,120,.35);border-radius:10px;font-size:11px;cursor:pointer;">
-                DISCARD ALL
-              </button>
-            ` : `
-              <button onclick="event.stopPropagation(); Inventory.removeItem('${keyEsc}','one')" type="button"
-                      style="padding:6px 10px;background:#3b1f1f;color:#ffb4b4;border:1px solid rgba(255,120,120,.25);border-radius:10px;font-size:11px;cursor:pointer;">
-                DISCARD
-              </button>
-            `}
-
-          </div>
-        </div>
-      `;
-      })
-      .join("");
   },
 
   // === helper: find item by key ===
@@ -2098,17 +1804,28 @@ async use(key) {
     const serverValidated = options?.serverValidated === true;
     if ((!item || !this._isGear(item)) && !serverValidated) return;
 
-    Telegram.WebApp.HapticFeedback?.impactOccurred?.("light");
+    if (this._equipPending) return {ok:false, reason:"equip_pending"};
+    this._equipPending = true;
+    const button = document.querySelector("#invItemBody .inv-equip-action");
+    if (button) { button.disabled = true; button.textContent = "Equipping…"; }
+    window.Telegram?.WebApp?.HapticFeedback?.impactOccurred?.("light");
     const apiPost = window.S?.apiPost || window.apiPost;
 
     try {
       const res = await apiPost("/webapp/inventory/equip", { key });
       if (res.ok) {
-        Telegram.WebApp.HapticFeedback?.notificationOccurred?.("success");
-        if (res.message && options?.silent !== true) Telegram.WebApp.showAlert(res.message);
+        window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred?.("success");
+        if (options?.silent !== true) this._showProgressToast({
+          title:"Gear equipped", message:res.message || this._safeText(item?.name,"Item")
+        },res.message || `${this._safeText(item?.name,"Item")} equipped.`);
         if (options?.skipRefresh !== true) {
           this.closeItem();
           await this.open();
+          const tile = Array.from(document.querySelectorAll(".inv-compact-tile")).find(node => node.dataset.invItemKey === String(key));
+          if (tile && this._itemStatus(this.findByKey(key))) {
+            tile.classList.add("inv-equip-confirmed");
+            setTimeout(() => tile.classList.remove("inv-equip-confirmed"), 340);
+          }
         }
         try { await window.Onboarding?.afterManualEquip(res, key); } catch (_) {}
         return res;
@@ -2116,10 +1833,12 @@ async use(key) {
         throw new Error(res.reason || "Failed");
       }
     } catch (e) {
-      Telegram.WebApp.HapticFeedback?.notificationOccurred?.("error");
-      if (options?.silent !== true) Telegram.WebApp.showAlert("Cannot equip: " + (e.message || "Error"));
+      window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred?.("error");
+      if (options?.silent !== true) this._toast("Cannot equip: " + (e.message || "Error"));
       return { ok: false, reason: e?.data?.reason || e.message || "equip_failed" };
     } finally {
+      this._equipPending = false;
+      if (button?.isConnected) { button.disabled = false; button.textContent = "EQUIP"; }
       this._perfAction("inventory_equip", perfT0);
     }
   },
