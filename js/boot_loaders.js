@@ -138,12 +138,29 @@
   }
 
   async function ensurePetSpriteLoaded() {
-    if (global.PetSprite?.create) return true;
     const loadScript = getLoadScript();
-    return await once("pet_sprite", async () => {
-      await loadScript("js/pet_sprite.js");
+    if (!global.PetSprite?.create) await once("pet_sprite", async () => {
+      await loadScript("js/pet_sprite.js?release=pet-motion-v1");
       return true;
     });
+    if (!global.AHPetMotionV1 && global.PetSprite?.hasBundled) {
+      // Optional presentation only. A broken eager script may already be in the
+      // DOM; the generic loader would wait for its old, already-fired event.
+      await once("pet_motion_registry", () => new Promise(resolve => {
+        const script = document.createElement("script");
+        const finish = () => {
+          global.clearTimeout(timeout);
+          script.onload = script.onerror = null;
+          if (!global.AHPetMotionV1) script.remove();
+          resolve(!!global.AHPetMotionV1);
+        };
+        const timeout = global.setTimeout(finish, 1800);
+        script.onload = script.onerror = finish;
+        script.src = "/js/pet_motion_v1.js?v=pet-motion-v1&recovery=1";
+        document.head.appendChild(script);
+      }));
+    }
+    return !!global.PetSprite?.create;
   }
 
   async function ensureSkinsLoaded(apiPost, tg, dbg) {
@@ -282,7 +299,7 @@
     }
     const loadScript = getLoadScript();
     return await once("adopt", async () => {
-      await loadScript("js/adopt.js");
+      await loadScript("js/adopt.js?release=pet-motion-v1");
       try { global.Adopt?.init?.(deps); } catch (_) {}
       return true;
     });
@@ -531,7 +548,7 @@
     }
     const loadScript = getLoadScript();
     return await once("arena", async () => {
-      const path = "js/arena.js?release=pack-progression-pet-arena-v1-hub-v3";
+      const path = "js/arena.js?release=pack-progression-pet-arena-v1-hub-v3-pet-motion";
       try {
         await loadScript(path);
         if (typeof global.Arena?.open !== "function") throw new Error("Pet Arena module unavailable");

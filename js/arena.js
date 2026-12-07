@@ -3,7 +3,7 @@
   "use strict";
 
   const API = "/webapp/pet-arena";
-  const ART_SHEET = "/css/pet_arena.css?v=pack-progression-pet-arena-v1";
+  const ART_SHEET = "/css/pet_arena.css?v=pack-progression-pet-arena-v1-pet-motion";
   const ART_ROOT = "/images/pet_arena/v1";
   const PASSIVE_ART = new Set(["savage_execute","iron_fur","blood_rage","phantom_step","backstab","venom_fang","void_howl","soul_drain","glitch_burst"]);
   function crest(key, className = "") {
@@ -184,18 +184,32 @@
       } else mark.textContent = "◆";
       return mark;
     };
-    const spriteSheetUrl = safeArtUrl(pet.spriteSheetUrl || pet.sprite_sheet_url);
-    if (animate && !reduced?.matches && art && spriteSheetUrl && w.PetSprite?.hasSprite?.({...pet, spriteSheetUrl})) {
+    const spriteSheetUrl = safeArtUrl(pet.spriteSheetUrl || pet.sprite_sheet_url || pet.spritesheetUrl || pet.spriteSheet);
+    const visual = {
+      ...pet, img:art, icon:"", pet_img:"", pet_icon:"", image:"",
+      spriteSheetUrl, sprite_sheet_url:"", spritesheetUrl:"", spriteSheet:""
+    };
+    const bundled = !!w.PetSprite?.hasBundled?.(visual);
+    if ((bundled || (animate && art && !reduced?.matches)) && w.PetSprite?.hasSprite?.(visual)) {
       try {
-        const api = w.PetSprite.mount(container, {...pet, spriteSheetUrl}, {state:"idle", fallbackUrl:art, mirror, alt:text(pet.name)});
+        const api = w.PetSprite.mount(container, visual, {state:"idle", fallbackUrl:art, mirror, alt:text(pet.name || pet.pet_name)});
+        if (api && bundled) {
+          api.el.classList.add("pa-bundled-motion");
+          // The bundle's neutral pose faces left, unlike the old Arena pose.
+          // Reverse only a live canvas in the battle stage; fallback art retains
+          // the existing side-relative mirror treatment.
+          if (animate && w.PetSprite.facing?.(visual) === "left") api.el.classList.add("pa-bundled-facing-left");
+        }
         if (api) {
           state.sprites.push(api);
           const fallback = api.fallback;
-          if (fallback.tagName === "IMG") fallback.addEventListener("error", () => {
+          const addMark = () => {
             const mark = fallbackMark();
             mark.classList.add("pa-sprite-missing");
             fallback.after(mark);
-          }, {once:true});
+          };
+          if (fallback.tagName === "IMG") fallback.addEventListener("error", addMark, {once:true});
+          else addMark();
           return api;
         }
       } catch (_) { /* static fallback */ }
@@ -712,7 +726,7 @@
       : battle.rewards.status === "cap" ? "No payout: the daily practice reward limit was reached." : null;
   }
 
-  function finish() {
+  function finish(animate = true) {
     w.clearTimeout(state.timer); state.timer = 0; state.playing = false;
     if (!state.battle || !el("[data-pa-result]")) return;
     const b = state.battle, result = el("[data-pa-result]"), outcome = normalizeOutcome(b.outcome);
@@ -728,7 +742,10 @@
       const loser = winner === "player" ? "opponent" : "player";
       el(`[data-actor="${winner}"]`).dataset.phase = "victory";
       el(`[data-actor="${loser}"]`).dataset.phase = "defeat";
-      (winner === "player" ? state.playerSprite : state.opponentSprite)?.play?.("victory");
+      const winnerSprite = winner === "player" ? state.playerSprite : state.opponentSprite;
+      const loserSprite = loser === "player" ? state.playerSprite : state.opponentSprite;
+      if (animate || winnerSprite?.hasState?.("victory")) winnerSprite?.play?.("victory", {still:!animate});
+      if (loserSprite?.hasState?.("defeat")) loserSprite.play("defeat", {still:!animate});
     }
     renderControls();
   }
@@ -740,8 +757,10 @@
     const step = state.battle.events[state.step++];
     applyEvent(step, animate);
     if (state.step === state.battle.events.length) {
-      if (animate && state.playing) state.timer = w.setTimeout(finish, 320);
-      else finish();
+      const pilotClip = !reduced?.matches && [state.playerSprite, state.opponentSprite].some(sprite =>
+        sprite?.ready && sprite.el.classList.contains("pa-bundled-motion") && (sprite.state === "attack" || sprite.state === "hurt"));
+      if (animate && state.playing) state.timer = w.setTimeout(finish, pilotClip ? 470 : 320);
+      else finish(animate);
       return;
     }
     if (state.playing) state.timer = w.setTimeout(stepOnce, 490);
@@ -767,7 +786,7 @@
     if (!state.battle) return;
     const events = state.battle.events;
     while (state.step < events.length) applyEvent(events[state.step++], false, state.step === events.length);
-    finish();
+    finish(false);
   }
 
   function backToLobby(tab = "duel") {

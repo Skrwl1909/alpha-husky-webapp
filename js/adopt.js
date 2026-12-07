@@ -212,7 +212,7 @@
     S.body.appendChild(surface);
 
     const actions = el("div", "adopt-detail-actions");
-    if (artwork.sprite && p.sprite?.rows && Object.prototype.hasOwnProperty.call(p.sprite.rows, "walk")) {
+    if (artwork.sprite?.hasState?.("walk")) {
       const preview = el("button", "adopt-preview", "Preview motion");
       preview.type = "button";
       preview.addEventListener("click", () => {
