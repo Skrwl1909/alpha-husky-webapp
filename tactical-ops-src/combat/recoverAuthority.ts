@@ -1,3 +1,5 @@
+import { withTacticalPetArchetype, type TacticalPetArchetype } from "../data/tacticalPetArchetypes";
+import { resolvesOrdinaryContact, type HoundsCadence } from "./houndsCadence";
 import { advanceToNext, applyAi, planAi, startBattle, tryMove, tryRecover, trySkill, trySkip } from "./battle";
 import { applyRunCombatProfile } from "./combatProfileV3";
 import { workerProfile, type FrozenPower } from "./frozenPowerWorker";
@@ -49,9 +51,9 @@ interface Snapshot {
 const POWER_MISSIONS = new Set(["field-relay-recovery","field-relay-hold","field-squad-survival","field-relay-intercept","field-isolated-hold","field-rearguard","broken-signal-commander"]);
 
 type EnemyPlanner = typeof planAi;
-type WorkerAi = { planner?: EnemyPlanner; family?: "verified-field" };
+type WorkerAi = { planner?: EnemyPlanner; houndsCadence?: HoundsCadence; petRole?: TacticalPetArchetype; family?: "verified-field" };
 
-function configure(run: Encounter, power?: FrozenPower, family?: WorkerAi["family"]) {
+function configure(run: Encounter, power?: FrozenPower, family?: WorkerAi["family"], petRole?: TacticalPetArchetype) {
   const contract = run.rulesContract;
   const commander = run.missionId === "broken-signal-commander";
   const sharedField = power || family === "verified-field";
@@ -67,13 +69,13 @@ function configure(run: Encounter, power?: FrozenPower, family?: WorkerAi["famil
   if (!spawns || (run.squadIds.some(id => id.startsWith("pet:")) && !pet)) throw Error("invalid_recover_roster");
   // Re-register the frozen mastery skill definitions in a fresh worker before stepping.
   return {
-    spawns: applyRunCombatProfile(withTeammateSidegrades(withFieldRend(spawns, run.fieldContext?.fieldRend), run),
+    spawns: applyRunCombatProfile(withTeammateSidegrades(withFieldRend(withTacticalPetArchetype(spawns,petRole), run.fieldContext?.fieldRend), run),
       workerProfile(run.combatProfileV3,power), run.combatProfileV2),
     rules: missionBattleRules(mission, commander && (run as Encounter & {routingTrace?:boolean}).routingTrace === true, run.fieldContext),
   };
 }
 
-export function enemyActivation(battle: BattleState, cycle: ThreatCycle, planner?: EnemyPlanner) {
+export function enemyActivation(battle: BattleState, cycle: ThreatCycle, planner?: EnemyPlanner, houndsCadence?: HoundsCadence) {
   const actor = battle.activeId!;
   const skip = () => ({ ...trySkip(battle), cycle });
   if (cycle.interruptedEnemyIds?.includes(actor)) {
@@ -93,8 +95,7 @@ export function enemyActivation(battle: BattleState, cycle: ThreatCycle, planner
     // Versioned HOUNDS policy only. Ordinary contact from an existing firing
     // position uses one action. Specials still leave a real reaction window.
     const caster = battle.units.find(u => u.id === actor);
-    if (planned.type === "skill" && ["hound-pulse", "hostile-strike"].includes(planned.skillId) &&
-        caster && ["BULWARK", "MARKSMAN", "DISRUPTOR", "SKIRMISHER"].includes(caster.archetype ?? "")) {
+    if (planned.type === "skill" && caster && resolvesOrdinaryContact(battle, caster, planned.skillId, planned.targetId, houndsCadence)) {
       return { ...applyAi(battle, planned), cycle, skillId: planned.skillId };
     }
     if (planned.type === "move" && hasAlliedReactionWindow(battle, actor) &&
@@ -146,7 +147,7 @@ export function legalAlliedAction(battle: BattleState, command: RecoverCommand) 
 }
 
 export function stepRecover(run: Encounter, saved?: Snapshot, command?: RecoverCommand, power?: FrozenPower, ai?: WorkerAi) {
-  const { spawns, rules } = configure(run,power,ai?.family);
+  const { spawns, rules } = configure(run,power,ai?.family,ai?.petRole);
   const initial = saved ? null : startBattle(null, spawns, rules.objective, rules.reinforcement, null, rules.directive, run.playerGrowth);
   if (saved) resetStatusSeq(saved.statusSequence);
   let battle = saved?.battle ?? initial!.state;
@@ -193,7 +194,7 @@ export function stepRecover(run: Encounter, saved?: Snapshot, command?: RecoverC
     const actor = battle.units.find(unit => unit.id === battle.activeId);
     if (actor?.team === "ally") break;
     if (!actor || count === 64) throw Error("recover_activation_limit");
-    const step = enemyActivation(battle, cycle, ai?.planner);
+    const step = enemyActivation(battle, cycle, ai?.planner, ai?.houndsCadence);
     battle = step.state;
     cycle = step.cycle;
     frame(step.events, "skillId" in step ? step.skillId : undefined);

@@ -1,3 +1,4 @@
+import { withTacticalPetArchetype, type TacticalPetArchetype } from "../data/tacticalPetArchetypes";
 import { advanceToNext, startBattle } from "./battle";
 import { applyRunCombatProfile } from "./combatProfileV3";
 import { getStatusSequence, resetStatusSeq } from "./effects";
@@ -19,7 +20,7 @@ interface Snapshot {
 }
 
 const CAMPAIGN_MISSIONS = new Set(["broken-signal-breach","broken-signal-recover","dead-relay-courier","dead-relay-hold","dead-relay-guardian"]);
-function configure(run: Encounter) {
+function configure(run: Encounter, petRole?: TacticalPetArchetype) {
   const contract=run.rulesContract;
   const revisionAllowed=contract?.missionRevision===1 || (run.missionId==="dead-relay-hold" && contract?.missionRevision===2);
   if(!CAMPAIGN_MISSIONS.has(run.missionId) || !revisionAllowed || contract?.missionId!==run.missionId ||
@@ -34,13 +35,13 @@ function configure(run: Encounter) {
   if (!spawns || (run.squadIds.some(id => id.startsWith("pet:")) && !pet)) throw Error("invalid_campaign_roster");
   // Re-register the frozen mastery skill definitions in a fresh worker before stepping.
   return {
-    spawns: applyRunCombatProfile(withTeammateSidegrades(spawns,run),run.combatProfileV3,run.combatProfileV2),
+    spawns: applyRunCombatProfile(withTeammateSidegrades(withTacticalPetArchetype(spawns,petRole),run),run.combatProfileV3,run.combatProfileV2),
     rules: applyChapterIntelToRules(missionBattleRules(mission,false,undefined,run.campaignContext),mission.missionId,run.chapterIntel),
   };
 }
 
-export function stepCampaign(run: Encounter, saved?: Snapshot, command?: RecoverCommand, planner?: Parameters<typeof enemyActivation>[2]) {
-  const { spawns, rules } = configure(run);
+export function stepCampaign(run: Encounter, saved?: Snapshot, command?: RecoverCommand, planner?: Parameters<typeof enemyActivation>[2], houndsCadence?: Parameters<typeof enemyActivation>[3], petRole?: TacticalPetArchetype) {
+  const { spawns, rules } = configure(run,petRole);
   const initial = saved ? null : startBattle(null, spawns, rules.objective, rules.reinforcement, run.missionId === "broken-signal-breach" ? "h1" : null, rules.directive, run.playerGrowth);
   if (saved) resetStatusSeq(saved.statusSequence);
   let battle = saved?.battle ?? initial!.state;
@@ -77,7 +78,7 @@ export function stepCampaign(run: Encounter, saved?: Snapshot, command?: Recover
     const actor = battle.units.find(unit => unit.id === battle.activeId);
     if (actor?.team === "ally") break;
     if (!actor || count === 64) throw Error("campaign_activation_limit");
-    const step = enemyActivation(battle, cycle, planner);
+    const step = enemyActivation(battle, cycle, planner, houndsCadence);
     battle = step.state;
     cycle = step.cycle;
     frame(step.events, "skillId" in step ? step.skillId : undefined);

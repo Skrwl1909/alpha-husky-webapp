@@ -1,0 +1,187 @@
+{
+  "fresh": {
+    "v2": {
+      "version": 2,
+      "mode": "inputs-only",
+      "alpha": {
+        "level": 1,
+        "base": {
+          "strength": 0,
+          "agility": 0,
+          "defense": 0,
+          "vitality": 0,
+          "intelligence": 0,
+          "luck": 0
+        },
+        "gear": {
+          "strength": 0,
+          "agility": 0,
+          "defense": 0,
+          "vitality": 0,
+          "intelligence": 0,
+          "luck": 0
+        }
+      },
+      "pet": null
+    },
+    "v3": {
+      "version": 3,
+      "mode": "battle-v1",
+      "alpha": {
+        "hp": 120,
+        "atk": 28,
+        "def": 12,
+        "spd": 14
+      },
+      "pet": null,
+      "gearImpactV31": {
+        "offense": 0,
+        "guard": 0
+      }
+    }
+  },
+  "partial": {
+    "v2": {
+      "version": 2,
+      "mode": "inputs-only",
+      "alpha": {
+        "level": 20,
+        "base": {
+          "strength": 12,
+          "agility": 1,
+          "defense": 4,
+          "vitality": 2,
+          "intelligence": 0,
+          "luck": 0
+        },
+        "gear": {
+          "strength": 2,
+          "agility": 0,
+          "defense": 0,
+          "vitality": 0,
+          "intelligence": 0,
+          "luck": 0
+        }
+      },
+      "pet": null
+    },
+    "v3": {
+      "version": 3,
+      "mode": "battle-v1",
+      "alpha": {
+        "hp": 124,
+        "atk": 30,
+        "def": 13,
+        "spd": 15
+      },
+      "pet": null,
+      "gearImpactV31": {
+        "offense": 2,
+        "guard": 0
+      }
+    }
+  },
+  "advanced": {
+    "v2": {
+      "version": 2,
+      "mode": "inputs-only",
+      "alpha": {
+        "level": 120,
+        "base": {
+          "strength": 45,
+          "agility": 35,
+          "defense": 17,
+          "vitality": 22,
+          "intelligence": 0,
+          "luck": 0
+        },
+        "gear": {
+          "strength": 2,
+          "agility": 0,
+          "defense": 0,
+          "vitality": 0,
+          "intelligence": 0,
+          "luck": 0
+        }
+      },
+      "pet": null
+    },
+    "v3": {
+      "version": 3,
+      "mode": "battle-v1",
+      "alpha": {
+        "hp": 124,
+        "atk": 32,
+        "def": 14,
+        "spd": 16
+      },
+      "pet": null,
+      "gearImpactV31": {
+        "offense": 2,
+        "guard": 0
+      }
+    }
+  },
+  "advancedPet": {
+    "v2": {
+      "version": 2,
+      "mode": "inputs-only",
+      "alpha": {
+        "level": 120,
+        "base": {
+          "strength": 45,
+          "agility": 35,
+          "defense": 17,
+          "vitality": 22,
+          "intelligence": 0,
+          "luck": 0
+        },
+        "gear": {
+          "strength": 2,
+          "agility": 0,
+          "defense": 0,
+          "vitality": 0,
+          "intelligence": 0,
+          "luck": 0
+        }
+      },
+      "pet": {
+        "id": "75bc2293-4fcb-4aaf-96b3-f67486cba521",
+        "name": "Icy Wolf",
+        "img": "https://app.alphahusky.win/assets/pets/icywolf.png",
+        "level": 1,
+        "effective": {
+          "strength": 2,
+          "agility": 1,
+          "defense": 2,
+          "vitality": 1,
+          "intelligence": 0,
+          "luck": 1
+        }
+      }
+    },
+    "v3": {
+      "version": 3,
+      "mode": "battle-v1",
+      "alpha": {
+        "hp": 124,
+        "atk": 32,
+        "def": 14,
+        "spd": 16
+      },
+      "pet": {
+        "id": "75bc2293-4fcb-4aaf-96b3-f67486cba521",
+        "name": "Icy Wolf",
+        "img": "https://app.alphahusky.win/assets/pets/icywolf.png",
+        "hp": 79,
+        "atk": 19,
+        "def": 6,
+        "spd": 13
+      },
+      "gearImpactV31": {
+        "offense": 2,
+        "guard": 0
+      }
+    }
+  }
+}
