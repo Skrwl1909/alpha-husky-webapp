@@ -1394,3 +1394,15 @@
   width:100%;height:100%;display:grid;place-items:center;color:#8ea5b2;
 }
 #equipped-root .eq-empty-slot-art svg {width:16px;height:16px;}
+
+/* Keep the accepted Armory portrait permanently under the optional idle animation.
+   Failed, disconnected and reduced-motion renderers leave the original composition. */
+.eq-pet-companion__visual .eq-pet-companion__motion[data-pet-sprite] {
+  position:absolute !important; inset:0; width:100%; height:100%;
+  z-index:2; pointer-events:none;
+}
+.eq-pet-companion__motion img {visibility:hidden}
+.eq-pet-companion__motion canvas {object-position:center bottom}
+.eq-pet-companion__visual:has(.eq-pet-companion__motion canvas[style*="display: block"]) > .eq-pet-companion__image {
+  visibility:hidden;
+}
