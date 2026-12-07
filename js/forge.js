@@ -1343,6 +1343,7 @@
           _lastForgeProof = confirmedForgeDelta(it, updated);
           _forgeRevealQueued = !!_lastForgeProof;
           if (_lastForgeProof) {
+            window.dispatchEvent(new CustomEvent("ah:armory-upgrade-confirmed", { detail: _lastForgeProof }));
             try { (_tg || window.Telegram?.WebApp)?.HapticFeedback?.notificationOccurred("success"); } catch (_) {}
           } else {
             toast("Upgrade accepted. Check refreshed gear in Forge.");

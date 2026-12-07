@@ -12,13 +12,14 @@ export function CommanderPortrait({className="",fallbackUrl,identity:supplied}:{
 }) {
   const current=useBattleStore(s=>s.identity);
   const identity=supplied||current,c=identity.cosmetic,active=!!c?.confirmed;
-  const raw=active?c.skinUrl:(fallbackUrl||identity.portraitUrl||FALLBACK_PORTRAIT);
+  const presentable=(url:string|undefined)=>url&&!/(?:^|\/)ah\.png(?:[?#]|$)/i.test(url)?url:"";
+  const raw=(active?presentable(c.skinUrl):"")||presentable(identity.portraitUrl)||presentable(fallbackUrl)||FALLBACK_PORTRAIT;
   const frame=active?c.frameUrl:"";
   const [failed,setFailed]=useState<Record<string,boolean>>({});
   const available=(url:string)=>url&&!failed[url]?url:"";
   const fail=(url:string)=>()=>setFailed(prev=>({...prev,[url]:true}));
   const src=available(raw)||FALLBACK_PORTRAIT;
-  const fit=active?c.fit:{scale:1,offsetX:0,offsetY:0};
+  const fit=active&&src===c.skinUrl?c.fit:{scale:1,offsetX:0,offsetY:0};
   const vars={"--t-skin-scale":fit.scale,"--t-skin-x":fit.offsetX+"px","--t-skin-y":fit.offsetY+"px"} as CSSProperties;
   return <span className={`t-cosmetic-portrait ${className}`} style={vars}
     data-frame-key={frame?c.frameKey:undefined} data-cosmetic-confirmed={active?"yes":"no"} aria-hidden="true">

@@ -42,12 +42,6 @@
     return (key || "").trim().toLowerCase();
   }
 
-  function currentHeroSkinUrl() {
-    const hero = document.getElementById("player-skin");
-    const src = hero?.currentSrc || hero?.src || "";
-    return String(src || "").trim();
-  }
-
   function ensurePolishCss() {
     if (document.getElementById("ah-skins-style")) return;
     const style = document.createElement("style");
@@ -1334,12 +1328,14 @@
     if (!skinButtonsWrap) return;
     skinButtonsWrap.innerHTML = "";
 
-    const all = [{ key: "default", name: "Default", img: currentHeroSkinUrl() }, ...(_catalog || [])];
+    // The Default catalogue tile is base art, not a copy of whichever skin is currently equipped.
+    const defaultArt = window.AHPlayerAppearance?.DEFAULT_URL || "/assets/skins/lunarhowl_skin.webp";
+    const all = [{ key: "default", name: "Default", img: defaultArt }, ...(_catalog || [])];
 
     all.forEach((s) => {
       const key = normKey(s.key);
       const owned = isEffectivelyOwned(key);
-      const previewUrl = String(s?.img || "").trim() || (key === "default" ? currentHeroSkinUrl() : "");
+      const previewUrl = String(s?.img || "").trim() || (key === "default" ? defaultArt : "");
       const thumbUrl = String(s?.thumb || s?.preview || s?.preview_url || previewUrl).trim();
 
       const b = document.createElement("button");

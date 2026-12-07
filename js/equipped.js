@@ -1,6 +1,6 @@
 // js/equipped.js – Equipment V2.3 loadout item inspection for Alpha Husky WebApp.
 (function () {
-  const VERSION = "equipped-v2-3-loadout-inspection-20260827c";
+  const VERSION = "armory-premium-v1-20261207";
   window.__AH_EQUIPPED_VERSION__ = VERSION;
 
   const API_BASE = window.API_BASE || "";
@@ -71,7 +71,7 @@
     "hp", "attack", "atk", "strength", "str", "defense", "def",
     "vitality", "vit", "agility", "agi", "luck", "luk", "intelligence", "int"
   ];
-  const CANONICAL_ALPHA_FALLBACK = "/images/Ah.png";
+  const CANONICAL_ALPHA_FALLBACK = "/assets/skins/lunarhowl_skin.webp";
   const PREVIEW_STATE = Object.freeze({
     LOADING: "loading",
     READY: "ready",
@@ -643,16 +643,6 @@
     return true;
   }
 
-  function skinObjectUrl(skin) {
-    if (!skin) return "";
-    if (typeof skin === "string") return String(skin).trim();
-    if (typeof skin !== "object") return "";
-    return String(
-      skin.img || skin.url || skin.preview_url || skin.previewUrl ||
-      skin.src || skin.image || skin.heroImg || ""
-    ).trim();
-  }
-
   function uniqueImageUrls(list) {
     const seen = new Set();
     const out = [];
@@ -679,56 +669,10 @@
 
   function resolveCharacterSources() {
     const profile = readProfileRecord();
-    const skinObj = profile.skin || profile.activeSkin || null;
-    const skinFromProfile = skinObjectUrl(skinObj);
-    const skinKey = String(
-      profile.skinKey ||
-      profile.skin_key ||
-      (skinObj && typeof skinObj === "object" ? (skinObj.key || skinObj.skinKey || skinObj.skin_key) : "") ||
-      ""
-    ).trim();
-    let playerSkinUrl = "";
-    let playerSkinKey = "";
-    try {
-      const el = document.getElementById("player-skin");
-      if (el) {
-        playerSkinUrl = String(el.currentSrc || el.src || "").trim();
-        playerSkinKey = String(el.dataset?.skinKey || el.getAttribute?.("data-skin-key") || "").trim();
-      }
-    } catch (_) {}
-
-    const derivedKey = String(skinKey || playerSkinKey || "").trim();
-    const derivedFromKey = derivedKey && !/default/i.test(derivedKey)
-      ? "/assets/skins/" + derivedKey.toLowerCase().replace(/[^\w]+/g, "_").replace(/^_+|_+$/g, "") + ".webp"
-      : "";
-    const playerIsCustom = !!(playerSkinKey && !/default/i.test(playerSkinKey));
-
-    const skin = uniqueImageUrls([
-      window.__AH_ACTIVE_SKIN_URL__,
-      skinFromProfile,
-      typeof profile.activeSkin === "string" ? profile.activeSkin : skinObjectUrl(profile.activeSkin),
-      profile.heroImg,
-      playerIsCustom ? playerSkinUrl : "",
-      derivedFromKey
-    ])[0] || "";
-
-    const profileImg = uniqueImageUrls([
-      playerSkinUrl,
-      profile.avatarImg,
-      profile.avatarUrl,
-      skinObjectUrl(profile.avatar)
-    ]).filter((u) => u !== skin)[0] || "";
-
-    const canonical = CANONICAL_ALPHA_FALLBACK;
-    const fallbacks = uniqueImageUrls([skin, profileImg, canonical]);
-
-    return {
-      skin: skin,
-      profile: profileImg,
-      canonical: canonical,
-      fallbacks: fallbacks,
-      skinKey: skinKey || playerSkinKey || ""
-    };
+    const identity = window.AHPlayerAppearance?.resolve(profile);
+    // The standalone QA harness can load Equipped without normal boot scripts.
+    const url = identity ? (identity.fallback ? "" : identity.imageUrl) : CANONICAL_ALPHA_FALLBACK;
+    return { skin: url || "", skinKey: identity?.key || "", name: identity?.name || "" };
   }
 
   function previewSourceRank(kind) {
@@ -756,18 +700,52 @@
     return !token || current === token;
   }
 
+  let styleReady;
   function ensureEquippedStyles() {
-    if (document.getElementById("equipped-v2-css") || document.getElementById("equipped-styles")) return;
-    const link = document.createElement("link");
-    link.id = "equipped-v2-css";
-    link.rel = "stylesheet";
-    const script = document.querySelector("script[src*='equipped.js']");
-    if (script && script.src) {
-      link.href = script.src.replace(/js\/equipped\.js[^/]*$/, "css/equipped_v2.css?v=" + encodeURIComponent(VERSION));
-    } else {
-      link.href = "css/equipped_v2.css?v=" + encodeURIComponent(VERSION);
+    if (styleReady) return styleReady;
+    let link = document.getElementById("equipped-v2-css") || document.getElementById("equipped-styles");
+    if (link?.sheet) return Promise.resolve(true);
+    if (!link) {
+      link = document.createElement("link");
+      link.id = "equipped-v2-css";
+      link.rel = "stylesheet";
+      const script = document.querySelector("script[src*='equipped.js']");
+      link.href = new URL("../css/equipped_v2.css?v=" + encodeURIComponent(VERSION),
+        script?.src || new URL("js/equipped.js", document.baseURI)).href;
     }
-    document.head.appendChild(link);
+    styleReady = new Promise(resolve => {
+      const timer = setTimeout(() => finish(false), 6000);
+      function finish(ok) {
+        clearTimeout(timer);
+        link.removeEventListener("load", loaded);
+        link.removeEventListener("error", failed);
+        if (!ok) { link.remove(); styleReady = null; }
+        resolve(ok);
+      }
+      const loaded = () => finish(true);
+      const failed = () => finish(false);
+      link.addEventListener("load", loaded, {once:true});
+      link.addEventListener("error", failed, {once:true});
+      if (!link.isConnected) document.head.append(link);
+    });
+    return styleReady;
+  }
+
+  function previewFixtureAllowed() {
+    return location.pathname.endsWith("/equipped_v2_preview.html");
+  }
+
+  function statLabel(row, stats) {
+    if (row.key === "attack" && pickStat(stats,"attack",["atk"]) == null &&
+        pickStat(stats,"strength",["str"]) != null) return "STR";
+    return row.label;
+  }
+
+  function statSnapshot(state) {
+    return Object.fromEntries(CHAR_STATS.map(row => {
+      const value = pickStat(state?.stats, row.key, row.alts);
+      return [row.key, value == null || !Number.isFinite(Number(value)) ? null : Number(value)];
+    }));
   }
 
   async function equippedPost(path, payload) {
@@ -799,43 +777,6 @@
       return data || { ok: false, reason: "http_" + resp.status };
     }
     return data;
-  }
-
-  async function loadCharacterComposite(requestToken) {
-    const tg = getTg();
-    const initData = (tg && tg.initData) || window.INIT_DATA || "";
-    if (!initData) {
-      return { ok: false, reason: "no_init" };
-    }
-    const token = Number(requestToken || 0) || 0;
-    try {
-      const resp = await fetch((API_BASE || "") + "/api/character-image", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ initData })
-      });
-      if (!previewTokenAlive(token)) return { ok: false, reason: "stale" };
-      if (!resp.ok) {
-        console.error("Equipped: character-image resp not ok:", resp.status);
-        return { ok: false, reason: "http_" + resp.status };
-      }
-      const blob = await resp.blob();
-      if (!previewTokenAlive(token)) return { ok: false, reason: "stale" };
-      if (!blob || blob.size < 24) return { ok: false, reason: "empty" };
-      const url = URL.createObjectURL(blob);
-      if (!previewTokenAlive(token)) {
-        try { URL.revokeObjectURL(url); } catch (_) {}
-        return { ok: false, reason: "stale" };
-      }
-      if (window.__EquippedCharImgUrl && window.__EquippedCharImgUrl !== url) {
-        try { URL.revokeObjectURL(window.__EquippedCharImgUrl); } catch (_) {}
-      }
-      window.__EquippedCharImgUrl = url;
-      return { ok: true, url: url };
-    } catch (err) {
-      console.error("Equipped: loadCharacterImage error", err);
-      return { ok: false, reason: "error" };
-    }
   }
 
   function _bgCandidates(o) {
@@ -933,8 +874,9 @@
 
     _containerEl: null,
     _containerPrev: null,
-    _fallbackCharSrc: "",
-    _lastFingerprint: "",
+    _openPending: false,
+    _artSignature: null,
+    _feedbackTimer: 0,
     _toastTimer: 0,
     _resizeBound: false,
     _previewState: PREVIEW_STATE.LOADING,
@@ -980,10 +922,28 @@
       }
     },
 
-    _fingerprint() {
-      return (this.state?.slots || []).map((s) => {
-        return `${normKey(s?.slot)}:${itemKeyOf(s)}:${s?.empty ? 0 : 1}`;
-      }).join("|");
+    _confirmedFeedback(root, slot, previous, title) {
+      if (!this.equippedReady || root !== document.getElementById("equipped-root")) return;
+      const stats = statSnapshot(this.state);
+      const deltas = CHAR_STATS.filter(row => previous[row.key] != null && stats[row.key] != null && previous[row.key] !== stats[row.key]);
+      const receipt = root.querySelector("#eq-armory-receipt");
+      if (!receipt) return;
+      clearTimeout(this._feedbackTimer);
+      root.querySelectorAll(".eq-confirmed,.eq-stat-changed").forEach(node => node.classList.remove("eq-confirmed","eq-stat-changed"));
+      root.querySelectorAll("[data-equip-slot]").forEach(node => {
+        if (node.dataset.equipSlot === slot) node.classList.add("eq-confirmed");
+      });
+      for (const row of deltas) root.querySelector('[data-eq-stat="' + row.key + '"]')?.classList.add("eq-stat-changed");
+      receipt.textContent = [title, ...deltas.map(row => {
+        const delta = stats[row.key] - previous[row.key];
+        return statLabel(row, this.state?.stats) + " " + formattedStatValue(delta);
+      })].join(" · ");
+      receipt.hidden = false;
+      const position = receipt.getBoundingClientRect();
+      if (position.top < 0 || position.bottom > window.innerHeight) this._toast(receipt.textContent, "success");
+      this._feedbackTimer = setTimeout(() => {
+        root.querySelectorAll(".eq-confirmed,.eq-stat-changed").forEach(node => node.classList.remove("eq-confirmed","eq-stat-changed"));
+      }, 340);
     },
 
     _toast(msg, kind) {
@@ -1043,6 +1003,7 @@
       this._renderBackpack();
       this._renderCompare();
       this._renderLoadoutInspect();
+      if (layoutMode() === "portrait") document.getElementById("eq-compare-host")?.scrollIntoView({block:"nearest"});
     },
 
     _backpackItemByKey(key) {
@@ -1143,13 +1104,21 @@
     },
 
     async open() {
-      ensureEquippedStyles();
+      if (this._openPending || document.getElementById("equipped-root")) return;
+      this._openPending = true;
+      try {
+        if (!await ensureEquippedStyles()) {
+          this._toast("Armory could not load. Try again.", "error");
+          return;
+        }
+      } finally { this._openPending = false; }
       document.querySelectorAll(".map-back, .q-modal, .sheet-back, .locked-back").forEach((el) => {
         el.style.display = "none";
       });
 
-      const skin = document.getElementById("player-skin");
-      this._fallbackCharSrc = String(skin?.currentSrc || skin?.src || "").trim();
+      this._artSignature = null;
+      window.__EquippedPreviewToken = (Number(window.__EquippedPreviewToken) || 0) + 1;
+      this.state = null;
       this._previewState = PREVIEW_STATE.LOADING;
       this._previewSource = "";
       this._previewSourceKind = PREVIEW_SOURCE.NONE;
@@ -1180,7 +1149,6 @@
       this.compatibleOnly = false;
       this.portraitPane = this.portraitPane || "loadout";
       this._loadoutInspectOpen = false;
-      this._lastFingerprint = "";
       this._activePet = null;
       this._petResolved = false;
       this._petPreviewToken = 0;
@@ -1189,6 +1157,7 @@
       this._bindEquippedEvents();
       this._bindResize();
       this._applyLayout();
+      this._requestCharacterImage();
 
       try {
         window.navRegister?.("equipped-root", {
@@ -1212,8 +1181,8 @@
           <header class="eq-header">
             <button type="button" class="eq-hbtn" data-equipped-action="back" aria-label="Back">Back</button>
             <div class="eq-header-brand">
-              <div class="eq-header-kicker">${wolfMark()} EQUIPPED</div>
-              <div class="eq-header-sub">Alpha Loadout</div>
+              <div class="eq-header-kicker">${wolfMark()} ARMORY</div>
+              <div class="eq-header-sub">PLAYER LOADOUT</div>
             </div>
             <button type="button" class="eq-hbtn" data-equipped-action="open-inventory" aria-label="Open Inventory">Inventory</button>
           </header>
@@ -1230,13 +1199,14 @@
               <div id="eq-loadout-inspect" class="eq-loadout-inspect" hidden></div>
             </aside>
             <section class="eq-panel eq-character" id="eq-character" aria-label="Character">
-              <div class="eq-panel-title">Character</div>
+              <div class="eq-panel-title">Your Howler</div>
               <div class="eq-char-stage">
                 <div class="eq-nodes eq-nodes-left" id="eq-nodes-left"></div>
                 <div class="eq-char-hero">
                   <div class="eq-char-frame">
                     <div class="eq-char-skel is-on" id="eq-char-skel"></div>
-                    <img id="equipped-character-img" alt="Character" />
+                    <img id="equipped-character-img" alt="Character" draggable="false" />
+                    <div class="eq-identity-plate"><span>HOWLER</span><strong id="eq-skin-name"></strong></div>
                     <div class="eq-pet-companion" id="eq-pet-companion" hidden aria-hidden="true">
                       <div class="eq-pet-companion__visual" id="eq-pet-companion-visual">
                         <img class="eq-pet-companion__image" id="eq-pet-companion-img" alt="" draggable="false" />
@@ -1248,6 +1218,8 @@
                 <div class="eq-nodes eq-nodes-right" id="eq-nodes-right"></div>
               </div>
               <div class="eq-char-meta" id="eq-char-meta"></div>
+              <p class="eq-companion-status" id="eq-companion-status" hidden></p>
+              <p class="eq-armory-receipt" id="eq-armory-receipt" role="status" hidden></p>
             </section>
             <aside class="eq-panel" id="eq-backpack" aria-label="Backpack">
               <div class="eq-panel-title">Backpack</div>
@@ -1360,7 +1332,11 @@
         const search = event.target.closest("[data-eq-search]");
         if (!search) return;
         this.backpackSearch = search.value || "";
+        const start = search.selectionStart, end = search.selectionEnd;
         this._renderBackpack({ keepSearch: true });
+        const replacement = root.querySelector("[data-eq-search]");
+        replacement?.focus({preventScroll:true});
+        if (typeof start === "number") replacement?.setSelectionRange(start,end);
       });
     },
 
@@ -1378,16 +1354,15 @@
       this._renderBackpack();
       this._renderCompare();
       this._renderLoadoutInspect();
-      this._requestCharacterImage(false);
+      this._requestCharacterImage();
       this._syncPetCompanion();
     },
 
     async _loadEquipped() {
-      if (!hasInitData()) {
+      if (!hasInitData() && previewFixtureAllowed()) {
         this._syncExternalState(previewFixtureState());
         this.equippedError = null;
         this.equippedReady = true;
-        if (!this._fallbackCharSrc) this._fallbackCharSrc = CANONICAL_ALPHA_FALLBACK;
         return;
       }
       try {
@@ -1416,7 +1391,7 @@
     },
 
     async _loadBackpack() {
-      if (!hasInitData()) {
+      if (!hasInitData() && previewFixtureAllowed()) {
         this.backpackItems = previewFixtureBackpack();
         this.backpackError = null;
         this.backpackReady = true;
@@ -1552,9 +1527,9 @@
       const chips = CHAR_STATS.map((row) => {
         const value = pickStat(stats, row.key, row.alts);
         const shown = value == null || value === "" ? "—" : value;
-        return `<div class="eq-stat">
-          ${statGlyph(row.label)}
-          <span>${row.label}</span>
+        return `<div class="eq-stat" data-eq-stat="${row.key}">
+          ${statGlyph(statLabel(row, stats))}
+          <span>${statLabel(row, stats)}</span>
           <b>${esc(shown)}</b>
         </div>`;
       }).join("");
@@ -1562,19 +1537,6 @@
         ${hasLevel ? `<div class="eq-level"><span>LEVEL</span><b>${esc(level)}</b></div>` : ""}
         <div class="eq-stats">${chips}</div>
       `;
-    },
-
-    _resolveCharacterSources() {
-      const sources = resolveCharacterSources();
-      if (isUsableImageUrl(this._fallbackCharSrc)) {
-        sources.fallbacks = uniqueImageUrls([
-          sources.skin,
-          sources.profile,
-          this._fallbackCharSrc,
-          sources.canonical
-        ]);
-      }
-      return sources;
     },
 
     _setPreviewState(state, url, kind) {
@@ -1646,140 +1608,39 @@
       return true;
     },
 
-    _awaitImage(imgEl, url, token) {
-      return new Promise((resolve) => {
-        if (!imgEl || !isUsableImageUrl(url)) return resolve(false);
-        if (!previewTokenAlive(token)) return resolve(false);
-        let settled = false;
-        const finish = (ok) => {
-          if (settled) return;
-          settled = true;
-          if (!previewTokenAlive(token)) return resolve(false);
-          resolve(!!ok && imgEl.naturalWidth > 0);
-        };
-        imgEl.onload = () => finish(true);
-        imgEl.onerror = () => finish(false);
-        imgEl.alt = "Character";
-        imgEl.decoding = "async";
-        imgEl.src = url;
-        if (imgEl.complete && imgEl.naturalWidth > 0) finish(true);
-        setTimeout(() => finish(false), 2500);
-      });
-    },
-
-    async _applyFallbackPreview(token) {
-      if (!previewTokenAlive(token)) return false;
-      if (previewSourceRank(this._previewSourceKind) >= previewSourceRank(PREVIEW_SOURCE.PROFILE)) return true;
-      const imgEl = document.getElementById("equipped-character-img");
-      if (!imgEl) return false;
-      const sources = this._resolveCharacterSources();
-      const chain = uniqueImageUrls([sources.canonical, this._fallbackCharSrc]);
-      for (let i = 0; i < chain.length; i++) {
-        if (!previewTokenAlive(token)) return false;
-        const ok = await this._awaitImage(imgEl, chain[i], token);
-        if (!previewTokenAlive(token)) return false;
-        if (ok) {
-          this._acceptPreviewSource(PREVIEW_SOURCE.FALLBACK, chain[i], token, PREVIEW_STATE.FALLBACK);
-          return true;
-        }
-      }
-      if (imgEl.naturalWidth > 0) {
-        this._acceptPreviewSource(PREVIEW_SOURCE.FALLBACK, imgEl.currentSrc || imgEl.src, token, PREVIEW_STATE.FALLBACK);
-        return true;
-      }
-      this._setPreviewState(PREVIEW_STATE.FAILED);
-      return false;
-    },
-
-    async _applyLocalIdentity(token) {
-      if (!previewTokenAlive(token)) return false;
-      const imgEl = document.getElementById("equipped-character-img");
-      if (!imgEl) return false;
-      const sources = this._resolveCharacterSources();
-      if (sources.skin) {
-        const ok = await this._awaitImage(imgEl, sources.skin, token);
-        if (!previewTokenAlive(token)) return false;
-        if (ok) return this._acceptPreviewSource(PREVIEW_SOURCE.ACTIVE_SKIN, sources.skin, token, PREVIEW_STATE.READY);
-      }
-      if (sources.profile) {
-        const ok = await this._awaitImage(imgEl, sources.profile, token);
-        if (!previewTokenAlive(token)) return false;
-        if (ok) return this._acceptPreviewSource(PREVIEW_SOURCE.PROFILE, sources.profile, token, PREVIEW_STATE.READY);
-      }
-      return false;
-    },
-
-    _requestCharacterImage(force) {
-      const imgEl = document.getElementById("equipped-character-img");
-      if (!imgEl) return;
-      const fp = this._fingerprint();
-      const keepHero =
-        previewSourceRank(this._previewSourceKind) >= previewSourceRank(PREVIEW_SOURCE.PROFILE) &&
-        (this._previewState === PREVIEW_STATE.READY || this._previewState === PREVIEW_STATE.FALLBACK) &&
-        imgEl.naturalWidth > 0;
-      if (keepHero) {
-        this._lastFingerprint = fp;
-        logPreviewEvent("keep-hero", { force: !!force, kind: this._previewSourceKind, url: this._previewSource || "" });
-        return;
-      }
-      if (
-        !force &&
-        fp &&
-        fp === this._lastFingerprint &&
-        this._previewState &&
-        this._previewState !== PREVIEW_STATE.LOADING &&
-        this._previewState !== PREVIEW_STATE.FAILED &&
-        imgEl.getAttribute("src")
-      ) return;
-      this._lastFingerprint = fp;
-      const previewToken = (Number(window.__EquippedPreviewToken || 0) || 0) + 1;
-      window.__EquippedPreviewToken = previewToken;
-      window.__EquippedPreviewReady = false;
-      this._previewLocked = false;
+    async _requestCharacterImage() {
+      const img = document.getElementById("equipped-character-img");
+      if (!img) return;
+      const {skin, skinKey, name} = resolveCharacterSources();
+      const signature = skinKey + "|" + skin;
+      if (this._artSignature === signature) return;
+      this._artSignature = signature;
+      const token = (Number(window.__EquippedPreviewToken) || 0) + 1;
+      window.__EquippedPreviewToken = token;
       this._previewSourceKind = PREVIEW_SOURCE.NONE;
-      window.__AH_EQUIPPED_PREVIEW_SOURCE__ = PREVIEW_SOURCE.NONE;
+      this._previewLocked = false;
+      const label = document.getElementById("eq-skin-name");
+      if (label) label.textContent = name;
+      img.removeAttribute("src");
       this._setPreviewState(PREVIEW_STATE.LOADING);
-      logPreviewEvent("resolve-start", { token: previewToken });
-
-      this._applyLocalIdentity(previewToken).then((localOk) => {
-        if (!previewTokenAlive(previewToken)) return;
-        this._loadCompositeInBackground(previewToken, !!localOk);
-      }).catch(() => {
-        if (!previewTokenAlive(previewToken)) return;
-        this._loadCompositeInBackground(previewToken, false);
-      });
-    },
-
-    _loadCompositeInBackground(token, localOk) {
-      loadCharacterComposite(token).then(async (result) => {
-        if (!previewTokenAlive(token)) return;
-        if (previewSourceRank(this._previewSourceKind) >= previewSourceRank(PREVIEW_SOURCE.PROFILE)) {
-          logPreviewEvent("composite-ignored", {
-            reason: "higher-authority",
-            current: this._previewSourceKind,
-            compositeOk: !!(result && result.ok)
-          });
-          return;
-        }
-        if (result && result.ok && result.url) {
-          const imgEl = document.getElementById("equipped-character-img");
-          const ok = await this._awaitImage(imgEl, result.url, token);
-          if (!previewTokenAlive(token)) return;
-          if (ok && this._acceptPreviewSource(PREVIEW_SOURCE.COMPOSITE, result.url, token, PREVIEW_STATE.READY)) {
-            return;
-          }
-        }
-        if (previewSourceRank(this._previewSourceKind) < previewSourceRank(PREVIEW_SOURCE.COMPOSITE)) {
-          await this._applyFallbackPreview(token);
-        }
-      }).catch(async () => {
-        if (!previewTokenAlive(token)) return;
-        if (previewSourceRank(this._previewSourceKind) < previewSourceRank(PREVIEW_SOURCE.COMPOSITE)) {
-          await this._applyFallbackPreview(token);
-        } else if (!localOk && previewSourceRank(this._previewSourceKind) < previewSourceRank(PREVIEW_SOURCE.PROFILE)) {
-          await this._applyFallbackPreview(token);
-        }
-      });
+      // Decode off-screen; the previous identity and broken image glyph never flash.
+      const preload = async () => {
+        if (!isUsableImageUrl(skin) || /(?:^|\/)Ah\.png(?:[?#]|$)/i.test(skin)) return false;
+        const probe = new Image();
+        probe.src = skin;
+        try { await probe.decode(); return probe.naturalWidth > 0; } catch (_) { return false; }
+      };
+      let timer;
+      const ready = await Promise.race([preload(),new Promise(resolve => { timer = setTimeout(() => resolve(false), 4500); })]);
+      clearTimeout(timer);
+      if (!img.isConnected || !previewTokenAlive(token)) return;
+      if (ready) {
+        img.src = skin;
+        this._acceptPreviewSource(PREVIEW_SOURCE.ACTIVE_SKIN, skin, token, PREVIEW_STATE.READY);
+      } else {
+        this._setPreviewState(PREVIEW_STATE.FAILED);
+      }
+      this._applyPetCompanionVisibility();
     },
 
     _iconError(img, item) {
@@ -1795,35 +1656,27 @@
     },
 
     async _loadActivePet() {
+      const surface = document.getElementById("equipped-root");
       this._activePet = null;
       this._petResolved = false;
-      try {
-        const cached = window.__AH_PETS_STATE__;
-        if (cached && typeof cached === "object") {
-          const fromCache = resolveActivePetRecord(cached);
-          if (fromCache) this._activePet = fromCache;
-        }
-      } catch (_) {}
-      if (!hasInitData()) {
+      if (!hasInitData() && previewFixtureAllowed()) {
         this._activePet = previewFixtureCompanion();
         this._petResolved = true;
         return;
       }
       try {
         const res = await equippedPost("/webapp/pets/state", {});
+        if (!surface || surface !== document.getElementById("equipped-root")) return;
         const payload = res && (res.pets || res.data || res);
-        if (res && res.ok === false) {
-          this._petResolved = true;
-          return;
-        }
+        if (!res || res.ok === false) return;
         if (payload && typeof payload === "object") {
           try { window.__AH_PETS_STATE__ = payload; } catch (_) {}
           this._activePet = resolveActivePetRecord(payload);
+          this._petResolved = true;
         }
       } catch (err) {
         console.warn("Equipped: active pet state unavailable", err);
       }
-      this._petResolved = true;
     },
 
     _hidePetCompanion() {
@@ -1885,6 +1738,13 @@
       if (!host || !img) return;
 
       const pet = this._activePet;
+      const status = document.getElementById("eq-companion-status");
+      if (status) {
+        status.hidden = false;
+        const name = pet?.name || pet?.petName || pet?.pet_name;
+        status.textContent = pet ? (name ? "Companion · " + name : "Companion equipped")
+          : this._petResolved ? "No companion equipped" : "Companion status unavailable";
+      }
       if (!pet || this._previewState === PREVIEW_STATE.FAILED) {
         this._hidePetCompanion();
         return;
@@ -2009,7 +1869,7 @@
         if (!_mountPetSprite(box, it, "equip-pet-sprite")) {
           const src = _bgCandidates(it)[0];
           if (src) {
-            box.innerHTML = `<img class="item-icon" alt="" src="${esc(src)}">`;
+            box.innerHTML = `<img class="item-icon" alt="" loading="lazy" decoding="async" src="${esc(src)}">`;
             const img = box.querySelector("img");
             if (img) img.onerror = () => this._iconError(img, it);
           } else _setBgWithFallback(box, it);
@@ -2122,6 +1982,7 @@
               <div class="eq-vs">VS</div>
               ${sideHtml("Selected", selected)}
             </div>
+            <p class="eq-item-stat-caption">Item stat differences · not a combat forecast</p>
             ${rowsHtml}
             ${setHtml}
             ${actions.length ? `<div class="eq-actions" style="${actions.length === 1 ? "grid-template-columns:1fr;" : ""}">${actions.join("")}</div>` : ""}
@@ -2389,13 +2250,15 @@
     async unequipSelected() {
       const slotKey = this.selectedEquippedSlotKey;
       const slot = this._slotState(slotKey);
+      const feedbackRoot = document.getElementById("equipped-root");
+      const before = statSnapshot(this.state);
       if (!slotKey || !slot || slot.empty || this.pendingAction) return;
       this.pendingAction = "unequip";
       this._renderCompare();
       this._renderLoadoutInspect();
       haptic("medium");
       try {
-        if (!hasInitData()) {
+        if (!hasInitData() && previewFixtureAllowed()) {
           this._previewUnequipLocal(slotKey);
           hapticNotify("success");
           this.pendingAction = null;
@@ -2415,8 +2278,10 @@
         const res = await equippedPost("/webapp/equipped/unequip", { slot: slotKey });
         if (res && res.ok) {
           const data = res.data || res.state || res;
-          if (data && (data.slots || data.stats)) this._syncExternalState(data);
-          else await this._loadEquipped();
+          if (data && Array.isArray(data.slots)) {
+            this._syncExternalState(data);
+            this.equippedReady = true;
+          } else await this._loadEquipped();
           await this._loadBackpack();
           hapticNotify("success");
           this.pendingAction = null;
@@ -2431,6 +2296,7 @@
           this._renderLoadoutInspect();
           this._requestCharacterImage(true);
           this._loadActivePet().then(() => this._syncPetCompanion());
+          if (this._slotState(slotKey).empty) this._confirmedFeedback(feedbackRoot, slotKey, before, (itemNameOf(slot) || "Item") + " unequipped");
         } else {
           hapticNotify("error");
           this.pendingAction = null;
@@ -2453,6 +2319,9 @@
       const key = itemKeyOf(item);
       if (!key || this.pendingAction) return;
       const slot = itemSlotOf(item);
+      const previouslyEquipped = itemKeyOf(this._slotState(slot));
+      const feedbackRoot = document.getElementById("equipped-root");
+      const before = statSnapshot(this.state);
       if (this._canonicalSlotKeys().includes(slot)) this.selectedEquippedSlotKey = slot;
       this.pendingAction = "equip";
       this._renderCompare();
@@ -2476,6 +2345,7 @@
           this._renderLoadoutInspect();
           this._requestCharacterImage(true);
           this._loadActivePet().then(() => this._syncPetCompanion());
+          if (previouslyEquipped !== key && itemKeyOf(this._slotState(slot)) === key) this._confirmedFeedback(feedbackRoot, slot, before, (itemNameOf(item) || "Item") + " equipped");
           try { await window.Onboarding?.afterManualEquip(res, key); } catch (_) {}
         } else {
           hapticNotify("error");
@@ -2528,4 +2398,16 @@
     PREVIEW_STATE: PREVIEW_STATE,
     PREVIEW_SOURCE: PREVIEW_SOURCE
   };
+  window.addEventListener("ah:profile-updated", () => window.Equipped._requestCharacterImage());
+  new MutationObserver(() => window.Equipped._requestCharacterImage()).observe(document.getElementById("player-skin") || document.documentElement, {
+    attributes: true, attributeFilter: ["data-skin-key","src"]
+  });
+  window.addEventListener("ah:armory-upgrade-confirmed", async ({detail}) => {
+    const root = document.getElementById("equipped-root");
+    const armory = window.Equipped;
+    if (!root || armory.pendingAction || !detail || !CANONICAL_SLOTS.includes(detail.slot)) return;
+    const before = statSnapshot(armory.state);
+    await armory.refresh();
+    armory._confirmedFeedback(root, detail.slot, before, (detail.name || "Item") + " upgraded");
+  });
 })();
