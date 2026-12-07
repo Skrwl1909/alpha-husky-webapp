@@ -61,7 +61,7 @@ export function markAlliedReaction(cycle: ThreatCycle, state: BattleState): Thre
   }
   return { ...cycle, reactionObserved: next };
 }
-function forecast(state: BattleState, enemyId: string, action: AiAction, sequence: number): QueuedThreat | null {
+function forecast(state: BattleState, enemyId: string, action: AiAction, sequence: number, fixedTile = false): QueuedThreat | null {
   if (action.type === "skip" || !plannedSkill(action)) return null;
   const enemy = state.units.find(u => u.id === enemyId);
   if (!enemy || enemy.defeated || enemy.team !== "enemy") return null;
@@ -73,7 +73,7 @@ function forecast(state: BattleState, enemyId: string, action: AiAction, sequenc
   const objective = state.objective;
   const tracksTarget = (objective?.type === "INTERCEPT" && objective.screenedEscape)
     || (objective?.type === "SURVIVE" && objective.trackingMarksman);
-  const tracking = tracksTarget === true && action.type === "skill" && definition?.id === "hound-aim" && !!target;
+  const tracking = !fixedTile && tracksTarget === true && action.type === "skill" && definition?.id === "hound-aim" && !!target;
   const anchor = target ? tile(target) : skill?.cell ? tile(skill.cell) : action.type === "move" ? tile(action.to) : tile(enemy);
   const impactTiles: Cell[] = definition && ["AREA_RADIUS", "ENEMY_AOE"].includes(definition.targetType)
     ? Array.from({ length: GRID_COLS * GRID_ROWS }, (_, i) => ({ c: i % GRID_COLS, r: Math.floor(i / GRID_COLS) }))
@@ -93,12 +93,12 @@ function forecast(state: BattleState, enemyId: string, action: AiAction, sequenc
 }
 
 /** Announce only; never execute an unannounced action in this module. */
-export function queueEnemyThreat(cycle: ThreatCycle, state: BattleState): ThreatCycle {
+export function queueEnemyThreat(cycle: ThreatCycle, state: BattleState, planner = chooseAiAction, options?: { fixedTile?: boolean }): ThreatCycle {
   const enemy = state.units.find(u => u.id === state.activeId);
   if (!enemy || enemy.team !== "enemy" || enemy.defeated || cycle.pending.some(t => t.plan.enemyId === enemy.id)) return cycle;
   if (!hasAlliedReactionWindow(state, enemy.id)) return cycle;
-  const action = chooseAiAction(state);
-  const queued = forecast(state, enemy.id, action, cycle.sequence + 1);
+  const action = planner(state);
+  const queued = forecast(state, enemy.id, action, cycle.sequence + 1, options?.fixedTile);
   if (!queued) return cycle;
   return {
     ...cycle,

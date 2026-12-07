@@ -3,7 +3,7 @@ import { applyRunCombatProfile } from "./combatProfileV3";
 import { workerProfile, type FrozenPower } from "./frozenPowerWorker";
 import { getStatusSequence, resetStatusSeq } from "./effects";
 import { selectAcceptedIntentRules, TACTICAL_VNEXT_RULESET, type IntentPlan, type RunRulesContract } from "./intentContract";
-import { emptyThreatCycle, interruptLockedThreatAfterControl, markAlliedReaction, pruneInvalidThreats, queueEnemyThreat, resolveEnemyThreat, type ThreatCycle } from "./intentScheduler";
+import { emptyThreatCycle, hasAlliedReactionWindow, interruptLockedThreatAfterControl, markAlliedReaction, pruneInvalidThreats, queueEnemyThreat, resolveEnemyThreat, type ThreatCycle } from "./intentScheduler";
 import { skillNeedsTargetPick, validTargetIds } from "./targeting";
 import { selectAcceptedBattleRules, type BattleEvent, type BattleState } from "./types";
 import { withFieldRend } from "../data/fieldContracts";
@@ -11,6 +11,8 @@ import { fieldReport } from "../data/fieldOps";
 import { getMissionDef, missionBattleRules, missionForContext, missionSpawnsForSquad } from "../data/operations";
 import { resolveGrowthSkill } from "../data/playerGrowth";
 import { withTeammateSidegrades } from "../data/shadowSidegrade";
+import { availableSkills } from "./skills";
+import { objectiveTargetScore } from "./ai";
 import { getSkill } from "../data/skills";
 import type { OperationMissionRun } from "../host/foundationProgression";
 
@@ -45,11 +47,16 @@ interface Snapshot {
 }
 
 const POWER_MISSIONS = new Set(["field-relay-recovery","field-relay-hold","field-squad-survival","field-relay-intercept","field-isolated-hold","field-rearguard","broken-signal-commander"]);
-function configure(run: Encounter, power?: FrozenPower) {
+
+type EnemyPlanner = typeof planAi;
+type WorkerAi = { planner?: EnemyPlanner; family?: "verified-field" };
+
+function configure(run: Encounter, power?: FrozenPower, family?: WorkerAi["family"]) {
   const contract = run.rulesContract;
   const commander = run.missionId === "broken-signal-commander";
-  const revisionAllowed = contract?.missionRevision === 1 || (power && contract?.missionRevision === 2 && ["field-relay-intercept","field-squad-survival"].includes(run.missionId) && run.fieldContext?.reportVersion === 3);
-  if ((power ? !POWER_MISSIONS.has(run.missionId) : run.missionId !== "field-relay-recovery") || contract?.missionId !== run.missionId ||
+  const sharedField = power || family === "verified-field";
+  const revisionAllowed = contract?.missionRevision === 1 || (sharedField && contract?.missionRevision === 2 && ["field-relay-intercept","field-squad-survival"].includes(run.missionId) && run.fieldContext?.reportVersion === 3);
+  if ((sharedField ? !POWER_MISSIONS.has(run.missionId) : run.missionId !== "field-relay-recovery") || contract?.missionId !== run.missionId ||
       contract.rulesetVersion !== TACTICAL_VNEXT_RULESET || !revisionAllowed ||
       !run.combatProfileV3 || (!commander && !run.fieldContext)) throw Error("invalid_recover_encounter");
   selectAcceptedBattleRules(contract);
@@ -66,7 +73,7 @@ function configure(run: Encounter, power?: FrozenPower) {
   };
 }
 
-export function enemyActivation(battle: BattleState, cycle: ThreatCycle) {
+export function enemyActivation(battle: BattleState, cycle: ThreatCycle, planner?: EnemyPlanner) {
   const actor = battle.activeId!;
   const skip = () => ({ ...trySkip(battle), cycle });
   if (cycle.interruptedEnemyIds?.includes(actor)) {
@@ -81,12 +88,43 @@ export function enemyActivation(battle: BattleState, cycle: ThreatCycle) {
     const action = locked.action.type === "move" ? locked.action.then : locked.action;
     return { ...resolved, events: resolved.events ?? [], skillId: action?.type === "skill" ? action.skillId : undefined };
   }
-  const announced = queueEnemyThreat(cycle, battle);
+  const planned = planner?.(battle);
+  if (planned) {
+    // Versioned HOUNDS policy only. Ordinary contact from an existing firing
+    // position uses one action. Specials still leave a real reaction window.
+    const caster = battle.units.find(u => u.id === actor);
+    if (planned.type === "skill" && ["hound-pulse", "hostile-strike"].includes(planned.skillId) &&
+        caster && ["BULWARK", "MARKSMAN", "DISRUPTOR", "SKIRMISHER"].includes(caster.archetype ?? "")) {
+      return { ...applyAi(battle, planned), cycle, skillId: planned.skillId };
+    }
+    if (planned.type === "move" && hasAlliedReactionWindow(battle, actor) &&
+        (planned.then?.skillId === "hound-aim" || (caster?.archetype === "MARKSMAN" && !planned.then))) {
+      const moved = tryMove(battle, planned.to.c, planned.to.r);
+      if (moved.ok && moved.state.outcome === "ongoing") {
+        const marksman = moved.state.units.find(u => u.id === actor);
+        const ready = marksman && availableSkills(moved.state, marksman).find(s => s.ready && s.id === "hound-aim");
+        const target = caster && ready && !planned.then ? battle.units
+          .filter(u => ready.targets.includes(u.id))
+          .sort((a,b) => objectiveTargetScore(battle,caster,b)-objectiveTargetScore(battle,caster,a) || a.id.localeCompare(b.id))[0] : undefined;
+        const aim = planned.then ?? (target ? {type:"skill" as const, skillId:"hound-aim", targetId:target.id} : undefined);
+        if (aim && ready?.targets.includes(aim.targetId ?? "")) {
+          // A move+Aim lock was tile-based originally. Preserve that even
+          // in encounters offering a tracking lock for a stationary Aim.
+          const queued = queueEnemyThreat(cycle, moved.state, () => aim, { fixedTile: true });
+          if (queued !== cycle) {
+            const waited = trySkip(moved.state);
+            return { state: waited.state, cycle: queued, events: [...moved.events, ...waited.events] };
+          }
+        }
+      }
+    }
+  }
+  const announced = queueEnemyThreat(cycle, battle, planned ? () => planned! : undefined);
   if (announced !== cycle) {
     cycle = announced;
     return skip();
   }
-  const action = planAi(battle);
+  const action = planned ?? planAi(battle);
   const skill = action.type === "move" ? action.then : action;
   return { ...applyAi(battle, action), cycle, skillId: skill?.type === "skill" ? skill.skillId : undefined };
 }
@@ -107,8 +145,8 @@ export function legalAlliedAction(battle: BattleState, command: RecoverCommand) 
   return action.ok ? { actor, ...action } : null;
 }
 
-export function stepRecover(run: Encounter, saved?: Snapshot, command?: RecoverCommand, power?: FrozenPower) {
-  const { spawns, rules } = configure(run,power);
+export function stepRecover(run: Encounter, saved?: Snapshot, command?: RecoverCommand, power?: FrozenPower, ai?: WorkerAi) {
+  const { spawns, rules } = configure(run,power,ai?.family);
   const initial = saved ? null : startBattle(null, spawns, rules.objective, rules.reinforcement, null, rules.directive, run.playerGrowth);
   if (saved) resetStatusSeq(saved.statusSequence);
   let battle = saved?.battle ?? initial!.state;
@@ -155,7 +193,7 @@ export function stepRecover(run: Encounter, saved?: Snapshot, command?: RecoverC
     const actor = battle.units.find(unit => unit.id === battle.activeId);
     if (actor?.team === "ally") break;
     if (!actor || count === 64) throw Error("recover_activation_limit");
-    const step = enemyActivation(battle, cycle);
+    const step = enemyActivation(battle, cycle, ai?.planner);
     battle = step.state;
     cycle = step.cycle;
     frame(step.events, "skillId" in step ? step.skillId : undefined);
