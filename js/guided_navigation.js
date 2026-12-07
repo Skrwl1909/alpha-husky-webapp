@@ -34,7 +34,7 @@
       arrival: [".ah-shop-wrap"],
       initial: "hub",
       message(step) {
-        return step === "shop" ? "Useful supplies live in Hub.\n\nOPEN SHOP" : "Useful supplies live in Hub.\n\nOPEN HUB → SHOP";
+        return step === "shop" ? "Useful supplies live in Hub.\n\nOPEN SHOP" : "Useful supplies live in Hub.\n\nOPEN HUB → ALL SYSTEMS → SHOP";
       }
     }),
     howlboard: Object.freeze({
@@ -42,7 +42,7 @@
       arrival: ["#boardBack"],
       initial: "hub",
       message(step) {
-        return step === "howlboard" ? "Pack rankings live in Hub.\n\nOPEN HOWLBOARD" : "Pack rankings live in Hub.\n\nOPEN HUB → HOWLBOARD";
+        return step === "howlboard" ? "Pack rankings live in Hub.\n\nOPEN HOWLBOARD" : "Pack rankings live in Hub.\n\nOPEN HUB → ALL SYSTEMS → HOWLBOARD";
       }
     }),
     support: Object.freeze({
@@ -50,7 +50,7 @@
       arrival: ["#supportBack"],
       initial: "hub",
       message(step) {
-        return step === "support" ? "Project support and HOWL holder utilities live in Hub.\n\nOPEN SUPPORT" : "Project support and HOWL holder utilities live in Hub.\n\nOPEN HUB → SUPPORT";
+        return step === "support" ? "Project support and HOWL holder utilities live in Hub.\n\nOPEN SUPPORT" : "Project support and HOWL holder utilities live in Hub.\n\nOPEN HUB → ALL SYSTEMS → SUPPORT";
       }
     }),
     adopt: Object.freeze({
@@ -58,7 +58,7 @@
       arrival: [".adopt-backdrop"],
       initial: "hub",
       message(step) {
-        return step === "adopt" ? "Companions can be found from Hub.\n\nOPEN ADOPT" : "Companions can be found from Hub.\n\nOPEN HUB → ADOPT";
+        return step === "adopt" ? "Companions can be found from Hub.\n\nOPEN ADOPT" : "Companions can be found from Hub.\n\nOPEN HUB → ALL SYSTEMS → ADOPT";
       }
     })
   });
@@ -238,6 +238,8 @@
     if (["shop", "howlboard", "support", "adopt"].includes(id)) {
       const tile = hub ? find('#hubBack [data-action="' + id + '"]') : null;
       if (tile) return { step: id, target: tile };
+      const directory = hub && find("#hubBack .ahn-directory-trigger");
+      if (directory) return { step: "directory", target: directory };
       return { step: "hub", target: bottomHub };
     }
 

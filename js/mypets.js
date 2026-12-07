@@ -212,7 +212,18 @@
     return el;
   }
 
+  let _navBack = false;
   function showBack() {
+    if (typeof window.navOpen === "function" && typeof window.navClose === "function") {
+      _navBack = true;
+      window.navOpen("mypetsModal", {
+        isOpen: () => document.getElementById("mypetsModal")?.style.display === "block",
+        close,
+        fallback: false
+      });
+      return;
+    }
+    if (_backHandler) return;
     try {
       const BB = _tg?.BackButton;
       if (!BB) return;
@@ -223,6 +234,11 @@
   }
 
   function hideBack() {
+    if (_navBack) {
+      _navBack = false;
+      window.navClose?.("mypetsModal");
+      return;
+    }
     try {
       const BB = _tg?.BackButton;
       if (!BB) return;
@@ -273,8 +289,13 @@
       if (view !== _view) return;
       if (typeof window.Arena?.open !== "function") throw new Error("Arena is unavailable");
       close();
-      await window.Arena.open(petId ? { petId, tab: "passives" } : {});
+      const opened = await window.Arena.open({
+        ...(petId ? { petId, tab: "passives" } : {}),
+        returnLabel: "My Pets", onReturn: () => open()
+      });
+      if (opened === false) await open();
     } catch (_) {
+      if (!document.getElementById("mypetsModal")?.getClientRects().length) await open();
       toast("Pet Arena could not be opened.");
     }
   }

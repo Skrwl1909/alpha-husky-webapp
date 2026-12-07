@@ -261,7 +261,35 @@
   }
 
   // ---------- Hub/Char actions ----------
-  function routeAction(action) {
+  let arenaOpening = false;
+  async function openHubArena(opener) {
+    if (arenaOpening) return;
+    arenaOpening = true;
+    if (opener) opener.disabled = true;
+    try {
+      await window.ensureArenaLoaded?.();
+      if (document.getElementById("hubBack")?.dataset.open !== "1") return;
+      if (typeof window.Arena?.open !== "function") throw new Error("Arena unavailable");
+      const fromDirectory = window.HubPremium?.isSystemsOpen?.();
+      closeAllBacks();
+      if (opener) opener.disabled = false;
+      const opened = await window.Arena.open({ returnLabel: "Hub", onReturn: () => {
+        openHub();
+        if (fromDirectory) window.HubPremium?.openSystems?.({opener:document.querySelector(".ahn-directory-trigger")});
+        if (opener?.getClientRects().length) opener.focus();
+      }});
+      if (opened === false) openHub();
+    } catch (error) {
+      console.warn("[HomeNav] Could not open Pet Arena", error);
+      if (document.getElementById("hubBack")?.dataset.open !== "1") openHub();
+      window.toast?.("Pet Arena could not be opened. Try again.");
+    } finally {
+      arenaOpening = false;
+      if (opener) opener.disabled = false;
+    }
+  }
+
+  function routeAction(action, opener) {
     const A = String(action || "").toLowerCase();
 
     if (A === "share") {
@@ -284,6 +312,10 @@
     switch (A) {
       case "moonlab":
         openMoonLab();
+        break;
+
+      case "quests":
+        openQuests();
         break;
 
       case "missions":
@@ -309,6 +341,7 @@
         break;
 
       case "arena":
+        if (opener?.closest("#hubBack")) { void openHubArena(opener); return; }
         if (typeof window.Arena?.open === "function") window.Arena.open();
         else clickLegacy(".btn.arena") || clickLegacy("button.btn.arena");
         break;
@@ -497,7 +530,7 @@
     hub?.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-action]");
       if (!btn) return;
-      routeAction(btn.getAttribute("data-action"));
+      routeAction(btn.getAttribute("data-action"), btn);
     });
 
     // Refresh the live command cards when gameplay reports a meaningful state change.

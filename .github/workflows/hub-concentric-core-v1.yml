@@ -1,19 +1,51 @@
-name: Hub Concentric Core V1
+name: Living Network Hub V3
 
 on:
   pull_request:
     paths:
       - 'css/hub_premium.css'
       - 'index.html'
-      - 'tools/verify_hub_concentric_core_v1.mjs'
+      - 'js/hub_premium.js'
+      - 'js/home_nav.js'
+      - 'js/guided_navigation.js'
+      - 'js/arena.js'
+      - 'js/boot_loaders.js'
+      - 'js/mypets.js'
+      - 'assets/images/hub_v3/**'
+      - 'tools/verify_*hub*.mjs'
       - '.github/workflows/hub-concentric-core-v1.yml'
+permissions:
+  contents: read
 
 jobs:
   hub-concentric-core:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node tools/verify_hub_concentric_core_v1.mjs
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Preserve the accepted V2 evidence
+        run: |
+          root=$(mktemp -d)
+          git archive 812df80da0465c521dc2d1bb43f4ffe07e685ac6 index.html css/hub_premium.css tools/verify_hub_concentric_core_v1.mjs | tar -x -C "$root"
+          cd "$root"
+          node tools/verify_hub_concentric_core_v1.mjs
+      - name: Compare living network layouts, test device widths and arena fallback
+        env:
+          HUB_SCREENSHOTS: artifacts/hub
+        run: |
+          sha256sum --strict -c docs/LIVING_NETWORK_HUB_V3_ART.sha256
+          node tools/verify_living_network_hub_v3_browser.mjs --baseline
+          node tools/verify_living_network_hub_v3_browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: living-network-hub-v3-before-after
+          path: artifacts/hub
+          if-no-files-found: ignore

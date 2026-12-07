@@ -207,13 +207,13 @@ try {
   await dialog.getByRole('button',{name:'Passives',exact:true}).waitFor();
   assert.equal(await dialog.getByRole('button',{name:'Passives',exact:true}).getAttribute('aria-pressed'),'true');
   await dialog.getByRole('button',{name:'Close Pet Arena'}).click();
-  // The explicit CTA, not Escape, invokes the host callback.
+  // Both Escape and the explicit CTA return to the real host.
   await page.evaluate(() => { window.hostReturns = 0; return window.Arena.open({tab:'passives',onReturn:() => window.hostReturns++}); });
   await page.keyboard.press('Escape');
-  assert.equal(await page.evaluate(() => window.hostReturns),0);
+  assert.equal(await page.evaluate(() => window.hostReturns),1);
   await page.evaluate(() => window.Arena.open({tab:'passives',onReturn:() => window.hostReturns++}));
   await dialog.getByRole('button',{name:'Back to War Table'}).click();
-  assert.equal(await page.evaluate(() => window.hostReturns),1);
+  assert.equal(await page.evaluate(() => window.hostReturns),2);
   assert.deepEqual(fail,[]);
   await page.close();
 
@@ -239,7 +239,7 @@ try {
   await assert.rejects(old.evaluate(() => window.ensureArenaLoaded()));
   assert.equal(await old.locator('script[src*="js/arena.js"]').count(),0);
   await old.getByRole('button',{name:'Open Arena'}).click();
-  await old.getByText('Live matchmaking and passive upgrades', {exact:false}).waitFor();
+  await old.getByText('Pet Arena is currently unavailable.', {exact:false}).waitFor();
   await old.getByRole('button',{name:'Watch last duel'}).click();
   await old.getByRole('button',{name:'Skip to result'}).click();
   assert.match(await old.locator('[data-pa-result]').textContent(),/Victory/);
