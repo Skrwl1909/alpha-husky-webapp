@@ -1,0 +1,22 @@
+name: Core Gameplay Consolidation V1
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deterministic-decisions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+          cache: npm
+      - run: npm ci
+      - run: node tools/core-consolidation/build-worker.mjs artifacts/core
+      - run: echo 'f028197650a7a4c5422c7c18719ba6f5efffb8cbdf6dec4fde276a8b69c6fc5e  artifacts/core/tactical_core_gameplay_v1.cjs' | sha256sum -c -
+      - run: ARMS=A,C,P,S node tools/core-consolidation/matrix.mjs artifacts/core/matrix.json
+      - run: node tools/core-consolidation/worker-parity.mjs artifacts/core/matrix.json artifacts/core/tactical_core_gameplay_v1.cjs
+      - run: node tools/verify_tactical_purpose_return.mjs && node tools/verify_tactical_mastery_effect_truth.mjs

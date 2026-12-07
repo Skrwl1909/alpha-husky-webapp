@@ -8,6 +8,15 @@ import { missionRewardTruth, nextFieldMission } from './missionPurpose';
 import { parseVeteranOpportunity } from '../data/progressionOpportunity';
 
 export type PurposeAction = { missionId: string; title: string; reason: string; tier: 'standard' | 'advanced'; resume: boolean; chapter?: boolean; veteranChallenge?: "pack-extraction-v1"; lockdownPlan?: LockdownPlan; masteryChallenge?: 'relay-lockdown-v1' };
+function advancedBuildCheck(objective: NonNullable<ReturnType<typeof getMissionDef>>["objectiveType"] | undefined): string {
+  switch (objective) {
+    case "INTERCEPT": return "Test reach, slows or a blocker against a fleeing courier.";
+    case "HOLD": return "Test how long your holder can stay on the relay while the pack covers it.";
+    case "SURVIVE": return "Test rotation of wounded allies and protection before the next hit.";
+    case "RECOVER": return "Test mobility and timing around the signal window.";
+    default: return "Test your build under this rotation’s directive.";
+  }
+}
 export function nextFieldContract(field?: FieldOpsProgression) {
   if (!field?.fieldContracts?.enabled || !field.board || field.board.nextRotationAt * 1000 <= Date.now()) return null;
   if (field.board.reportVersion !== 3) return null;
@@ -110,7 +119,7 @@ export function commandPurpose(p: FoundationProgressionState | null | undefined)
       if (id) primary = action(id, 'RELAY MASTERY · 0/1', 'Win this Advanced HOLD to record Relay Mastery and permanently unlock Relay Lockdown. Standard clears and aggregate Advanced totals do not qualify. The next challenge pins the holder to the relay tile under a deadline and slower support.', 'advanced');
     }
   }
-  if (b && f?.records && f.commander) {
+  if (b && (!b.nextRotationAt || b.nextRotationAt * 1000 > Date.now()) && f?.records && f.commander) {
     for (const id of b.activeMissionIds) {
       const base = getMissionDef(id); if (!base) continue;
       const m = missionForContext(base, { reportVersion: b.reportVersion || 2 });
@@ -119,7 +128,7 @@ export function commandPurpose(p: FoundationProgressionState | null | undefined)
       if (truth.clear === 'UNKNOWN') continue;
       if (r?.lastClearCycle !== b.cycleId) candidates.push(action(id, 'SECURE A FIELD OP', 'Your first win here is still up for grabs. Take the field!'));
       if (m.challenge && r?.lastChallengeCycle !== b.cycleId) candidates.push(action(id, 'OPTIONAL CHALLENGE', `${m.challenge.label}. ${r?.lastClearCycle === b.cycleId ? "Clear bonus already secured; an eligible challenge can still add progress." : "First win and bonus challenge are still up for grabs."}`));
-      if (f.commander.unlockedDirectiveTiers?.includes('advanced') && r?.lastAdvancedCycle !== b.cycleId) candidates.push(action(id, 'ADVANCED CHALLENGE', 'Ready for a tougher fight? Win on Advanced to mark the challenge. No extra currency.', 'advanced'));
+      if (f.commander.unlockedDirectiveTiers?.includes('advanced') && r?.lastAdvancedCycle !== b.cycleId) candidates.push(action(id, 'ADVANCED CHALLENGE', `${advancedBuildCheck(m.objectiveType)} First Advanced clear of this rotation counts toward its challenge. No extra currency.`, 'advanced'));
     }
     // Prefer unfinished clears, then optional challenges, then Advanced; finished optional practice is last.
     // No accepted run is replaced: saved missions were resolved above.
@@ -139,7 +148,10 @@ export function commandPurpose(p: FoundationProgressionState | null | undefined)
   const used = new Set(primary ? [primary.missionId] : []);
   const alternatives: PurposeAction[] = [];
   if (!saved) for (const title of ['OPTIONAL CHALLENGE', 'ADVANCED CHALLENGE']) {
-    const candidate = candidates.find(a => a.title === title && !used.has(a.missionId));
+    const next = candidates.filter(a => a.title === title && !used.has(a.missionId));
+    const lastObjective = getMissionDef(f?.lastResult?.missionId)?.objectiveType;
+    const candidate = title === "ADVANCED CHALLENGE" && lastObjective
+      ? next.find(a => getMissionDef(a.missionId)?.objectiveType !== lastObjective) ?? next[0] : next[0];
     if (candidate) { alternatives.push(candidate); used.add(candidate.missionId); }
   }
   if (!saved) for (const candidate of candidates) {

@@ -17,6 +17,20 @@ export const SKILLS: Record<string, SkillDef> = {
       { kind: "status", status: "SPD_DOWN", duration: 2, value: 0.5, on: "hits" },
     ],
   },
+  "pet-brace": {
+    id: "pet-brace", name: "BRACE", desc: "Bite and brace. GUARD protects this PET until its next activation.",
+    slot: "A2", cooldownMax: 3, targetType: "ENEMY_SINGLE",
+    minRange: 1, maxRange: 1, radius: 0,
+    effects: [{ kind: "damage", multiplier: 0.6, on: "hits" },
+      { kind: "status", status: "GUARD", duration: 1, value: 0.5, on: "self" }],
+  },
+  "pet-dampen": {
+    id: "pet-dampen", name: "DAMPEN", desc: "Melee bite. Reduces the target's attack by 25% for 2 personal turns. Does not interrupt.",
+    slot: "A2", cooldownMax: 3, targetType: "ENEMY_SINGLE",
+    minRange: 1, maxRange: 1, radius: 0,
+    effects: [{ kind: "damage", multiplier: 0.6, on: "hits" },
+      { kind: "status", status: "ATK_DOWN", duration: 2, value: 0.25, on: "hits" }],
+  },
   "alpha-strike": {
     id: "alpha-strike",
     name: "STRIKE",
@@ -281,7 +295,21 @@ export const SKILLS: Record<string, SkillDef> = {
 };
 
 export function getSkill(id: string): SkillDef {
-  const s = SKILLS[id];
+  let s = SKILLS[id];
+  const variant = !s && /^(pet-brace|pet-dampen):mastery:PET:(3:A|4:[AB]:veteran)$/.exec(id);
+  if (variant) {
+    s = structuredClone(SKILLS[variant[1]]);
+    s.id = id;
+    if (variant[2].split(":")[1] === "A") {
+      s.maxRange += 1;
+      s.desc += " Mastery / REACHING SNARE: Your A2 reaches 1 cell farther.";
+    }
+    if (id.endsWith(":veteran")) {
+      s.cooldownMax += 1;
+      s.desc += " Veteran option: reduced frequency; role-specific utility.";
+    }
+    SKILLS[id] = s;
+  }
   if (!s) throw new Error(`Unknown skill ${id}`);
   return s;
 }

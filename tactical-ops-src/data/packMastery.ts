@@ -69,7 +69,7 @@ export function withPackMastery(spawns: SpawnSpec[], pack?: PackMastery): SpawnS
           if (effect.noHealing) skill.effects = skill.effects.filter((e) => e.kind !== "heal");
           if (effect.ignoreDisruption) skill.ignoreDisruption = true;
           for (const e of skill.effects) if (e.kind === "status" && e.duration) e.duration += effect.statusDuration || 0;
-          skill.desc += ` Mastery / ${name}: ${copy}`;
+          skill.desc += ` Mastery / ${name}: ${baseId === "pet-brace" || baseId === "pet-dampen" ? "Your A2 reaches 1 cell farther." : copy}`;
         }
         if (veteranSlot) {
           skill.cooldownMax += 1;

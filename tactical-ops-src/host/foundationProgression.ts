@@ -670,7 +670,7 @@ export async function startOperationMission(
     { requestId, expectedRevision, missionId, ...(!chapterMode && campaignReplay ? {campaignReplay} : {}), ...(missionRevision ? {missionRevision} : {}), ...(masteryVersion ? {masteryVersion} : {}), ...(squadIds ? { squadIds } : {}),
       ...(fieldOptions ? { fieldOptions } : {}), ...(rulesetVersion ? { rulesetVersion } : {}),
       ...(!chapterMode && chapterIntelVersion ? {chapterIntelVersion} : {}),
-      ...(!chapterMode && ONLINE_OBJECTIVE[missionId] ? {recoverAuthorityVersion: 1} : {}) });
+      ...(!chapterMode && ONLINE_OBJECTIVE[missionId] ? {recoverAuthorityVersion: 1, ...(campaignReplay ? {} : {coreGameplayVersion: 1})} : {}) });
   const run = response.run;
   if (!run || typeof run !== "object") throw new FoundationProgressionError("invalid_progression_response");
   const value = run as Record<string, unknown>;
