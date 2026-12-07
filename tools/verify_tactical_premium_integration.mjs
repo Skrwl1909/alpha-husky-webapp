@@ -11,7 +11,7 @@ const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
 /* tools/verify_living_network_hub_v3_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_living_network_hub_v3_provenance.mjs').trim()) {
- const expected='ae6425c892332ab58d182bb458da098515e63ff9';
+ const expected='6d80d14dcc2afbd804fcbb23a48463886f8db8e2';
  assert.equal(git('rev-parse','HEAD:tools/verify_living_network_hub_v3_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--path=tools/verify_living_network_hub_v3_provenance.mjs','tools/verify_living_network_hub_v3_provenance.mjs').trim(),expected);
  const {verifyHub}=await import('./verify_living_network_hub_v3_provenance.mjs');

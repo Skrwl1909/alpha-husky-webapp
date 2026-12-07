@@ -13,7 +13,9 @@ window.fixture={getState,async launch(v3){
  store.setState({screen:"war-table",progressionStatus:"ready",progression:{playerGrowth:{version:3,earnedPoints:0,spentPoints:0,heroes},signalAtlasV3:v3?{}:null}});
 }};
 init({onboarding:"off"});`;
-const server=await createServer({configFile:false,cacheDir:"node_modules/.vite-first-session-atlas-map",server:{host:"127.0.0.1",port:0},plugins:[{
+// Warm the full fixture import graph before Chromium loads it. Vite otherwise
+// discovers react-dom after the first navigation and can reload the test entry.
+const server=await createServer({configFile:false,cacheDir:"node_modules/.vite-first-session-atlas-map",optimizeDeps:{include:["react","react-dom","react-dom/client","react/jsx-dev-runtime","lucide-react","zustand"]},server:{host:"127.0.0.1",port:0},plugins:[{
  name:"first-session-atlas-map",
  configureServer(s){s.middlewares.use((req,res,next)=>{
   if(req.url==="/__map-shell"){

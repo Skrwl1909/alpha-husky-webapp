@@ -67,6 +67,10 @@ const APPROVED = {
     "M",
     "2eaab48ef02bc42298251999fc9d0e9a1c353469"
   ],
+  "tools/verify_first_session_atlas_map_browser.mjs": [
+    "M",
+    "73784c34efd915e1157682fc3655943dc4e10553"
+  ],
   "tools/verify_living_network_hub_v3_browser.mjs": [
     "A",
     "9477a1d9035b914dbd0261dfe5469d653a992161"
