@@ -6566,6 +6566,7 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
   <link rel="stylesheet" href="/css/tactical_victory_art_v1.css?v=v1-20261111">
   <link rel="stylesheet" href="/css/prestige_expansion_v1.css?v=p3c2-1">
   <script src="/js/prestige_expansion_v1.js?v=p3c2-1"></script>
+  <script src="/js/player_appearance.js?v=armory-v1"></script>
 </head>
 <body>
 <script>
@@ -8214,7 +8215,7 @@ body.bc-open #ahCommunityBtn{
   })(window.WEBAPP_VER);
 </script>
 
-  <script>document.write('<script src="/js/boot_loaders.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-alpha-skill-tree-art-v1-pet-arena-v1-hub-v3') + '"><\/script>');</script>
+  <script>document.write('<script src="/js/boot_loaders.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-alpha-skill-tree-art-v1-pet-arena-v1-hub-v3-armory-v1') + '"><\/script>');</script>
   <script>document.write('<script src="/js/map_activity_router.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
   <script src="/js/level_up_monitor_v2.js?v=levelup-global-v2-20261014"></script>
   <!-- 4) Główny skrypt aplikacji -->
@@ -10508,7 +10509,8 @@ function applyProfileSkin(skin){
 
   if (typeof skin === 'string') {
     ahSetProfileSkinVisualFit(skinImg, null);
-    skinImg.src = skin;
+    if (!window.AHPlayerAppearance?.isLegacyLogo(skin)) skinImg.src = skin;
+    else skinImg.removeAttribute("src");
     skinImg.alt = 'Active skin';
     const parsed = ahSkinKeyFromUrl(skin);
     if (parsed) skinImg.dataset.skinKey = parsed;
@@ -10517,10 +10519,12 @@ function applyProfileSkin(skin){
   }
 
   ahSetProfileSkinVisualFit(skinImg, skin.visualFit || skin.visual_fit || null);
-  if (skin.img) skinImg.src = skin.img;
+  const art = skin.img || skin.url || "";
+  if (art && !window.AHPlayerAppearance?.isLegacyLogo(art)) skinImg.src = art;
+  else if (window.AHPlayerAppearance?.isLegacyLogo(art) || !art) skinImg.removeAttribute("src");
   if (skin.name) skinImg.alt = skin.name;
   const explicitKey = ahNormSkinKey(skin.key || skin.skinKey || skin.skin_key || "");
-  const parsed = explicitKey || ahSkinKeyFromUrl(skin.img || "");
+  const parsed = explicitKey || ahSkinKeyFromUrl(art);
   if (parsed) skinImg.dataset.skinKey = parsed;
   else delete skinImg.dataset.skinKey;
 }
@@ -11099,7 +11103,7 @@ async function loadProfile() {
     const out = await apiPost("/webapp/profile", {});
     if ((window.__ahAlphaAccountSession || null) !== profileSessionAtRequest) return;
     window.__ahPerf?.boot?.("loadProfile.request", requestPerfT0);
-    if (!out) return;
+    if (!out || out.ok === false) return;
 
     // ✅ odporny picker na różne wrappery backendu
     const p = out?.profile || out?.data?.profile || out?.data || out || {};
@@ -11133,9 +11137,15 @@ async function loadProfile() {
     PROFILE.avatar = p?.avatar || PROFILE.avatar || null;
     PROFILE.avatarImg = p?.avatar?.img || PROFILE.avatarImg || "";
     PROFILE.avatarKey = p?.avatar?.key || PROFILE.avatarKey || "";
-    PROFILE.skin = p.skin || p.activeSkin || PROFILE.skin || null;
-    PROFILE.skinKey = pickSkinKey(p) || PROFILE.skinKey || "";
-    if (PROFILE.skin) applyProfileSkin(PROFILE.skin);
+    const explicitSkin = Object.hasOwn(p, "skin");
+    const explicitActiveSkin = Object.hasOwn(p, "activeSkin");
+    if (explicitSkin || explicitActiveSkin) {
+      PROFILE.skin = explicitSkin ? p.skin : p.activeSkin;
+      PROFILE.skinKey = PROFILE.skin == null ? "default" : (pickSkinKey(p) || "");
+    }
+    if ((explicitSkin || explicitActiveSkin) && PROFILE.skin == null) {
+      applyProfileSkin({key:"default",img:window.AHPlayerAppearance?.DEFAULT_URL || "/assets/skins/lunarhowl_skin.webp",name:"Howler"});
+    } else if (PROFILE.skin) applyProfileSkin(PROFILE.skin);
 
     const renderPerfT0 = window.__ahPerf?.now?.() || Date.now();
     try {
@@ -13092,10 +13102,10 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 
 <!-- HUD SCRIPTS: INVENTORY + EQUIPPED -->
 <script>document.write('<script src="js/inventory.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
-<script>document.write('<script src="js/equipped.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
+<script>document.write('<script src="js/equipped.js?v=' + encodeURIComponent(window.WEBAPP_VER + "-armory-v1") + '"><\/script>');</script>
 <script src="js/scene_bg.js?v=WEBAPP_VER"></script>
 <script src="js/shop.js?v=WEBAPP_VER"></script>
-<script src="js/forge.js?v=forge-upgrade-impact-v1-20261113-p3c2-20261201"></script>
+<script src="js/forge.js?v=forge-upgrade-impact-v1-20261113-p3c2-20261201-armory-v1"></script>
 <script>document.write('<script src="js/missions.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-fs-unbound-pr86-fs2-intercept-v1') + '"><\/script>');</script>
 <script>document.write('<script src="js/cta.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <!-- src="js/map_section_assignments.js?v=WEBAPP_VER" -->
@@ -13106,7 +13116,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 <script>document.write('<script src="js/map_interaction_geometry.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/lunar_world.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/map_sections_v2.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-ftue-bloodmoon-marker-20261012') + '"><\/script>');</script>
-<script>document.write('<script src="js/player_profile.js?service=1&rewardguide=hub-p3b1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
+<script>document.write('<script src="js/player_profile.js?service=1&rewardguide=hub-p3b1&identity=armory-v1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/field_record.js?service=1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script src="js/mailbox.js?v=WEBAPP_VER"></script>
 <script>document.write('<script src="js/campaign.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>

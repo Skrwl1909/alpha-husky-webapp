@@ -626,8 +626,9 @@
     const factionKey = normalizeFactionKey(p.faction);
     const accentRgb = factionAccentRgb(p.faction);
     const visualStyle = `style="--pp-accent-rgb:${esc(accentRgb)}"`;
-    const skinUrl = asText(skin.url || skin.img || skin.preview_url || skin.previewUrl);
-    const avatarUrl = asText(p.avatar_url || p.avatarUrl || p.avatar?.img || p.avatar?.url);
+    const appearance = global.AHPlayerAppearance?.resolve(p);
+    const candidate = asText(skin.url || skin.img || skin.preview_url || skin.previewUrl);
+    const skinUrl = appearance?.url || (!/(?:^|\/)ah\.png(?:[?#]|$)/i.test(candidate) ? candidate : "");
     const frameUrl = asText(frame.url || frame.img || frame.preview_url || frame.previewUrl);
     const originLabel = asText(p.origin_label || p.originLabel);
     const activeTitle = asText(p.displayTitle || p.title);
@@ -657,20 +658,19 @@
     const canGenerateBrowserCode = S.selfView && !!asText(global.Telegram?.WebApp?.initData);
 
     // Display fallback only: equipped cosmetics and player data remain unchanged.
-    const defaultPortrait = `<img class="pp-default-portrait" src="${DEFAULT_PROFILE_PORTRAIT}" alt="" onerror="this.remove();">`;
-    const avatarPortrait = avatarUrl
-      ? `<img class="pp-avatar-fallback" src="${esc(avatarUrl)}" alt="${esc(p.name || "Avatar")}" onerror="this.remove();">`
-      : "";
+    const defaultUrl = global.AHPlayerAppearance?.DEFAULT_URL || DEFAULT_PROFILE_PORTRAIT;
+    const isBasePortrait = !skinUrl || skinUrl === defaultUrl;
+    const defaultPortrait = isBasePortrait && !appearance?.fallback
+      ? `<img class="pp-default-portrait" src="${defaultUrl}" alt="" onerror="this.remove();">` : "";
     const framePortrait = frameUrl
       ? `<img class="pp-frame" src="${esc(frameUrl)}" alt="" onerror="this.remove();">`
       : "";
-    const visual = skinUrl
+    const visual = !isBasePortrait
       ? `
         <div class="${esc(visualClass)}" ${visualStyle}>
           <div class="pp-skin-window">
             ${fallback}
             ${defaultPortrait}
-            ${avatarUrl && avatarUrl !== skinUrl ? avatarPortrait : ""}
             ${mediaMarkup(skinUrl, "pp-skin", skin.name || p.name)}
           </div>
           ${framePortrait}
@@ -680,7 +680,6 @@
         <div class="${esc(visualClass)}" ${visualStyle}>
           ${fallback}
           ${defaultPortrait}
-          ${avatarPortrait}
           ${framePortrait}
         </div>
       `;

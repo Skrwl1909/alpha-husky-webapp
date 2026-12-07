@@ -154,7 +154,7 @@
     }
     const loadScript = getLoadScript();
     return await once("skins", async () => {
-      await loadScript("js/skins.js");
+      await loadScript("js/skins.js?release=player-identity-armory-v1");
       try { global.Skins?.init?.(deps); } catch (_) {}
       return true;
     });
@@ -238,7 +238,7 @@
       // Dedicated cache key so Telegram cannot keep the v2.2.1 IIFE
       // even when window.WEBAPP_VER is stale.
       const prev = global.WEBAPP_VER;
-      global.WEBAPP_VER = "tops-3.9.18-pack-progression-pet-arena-v1";
+      global.WEBAPP_VER = "tops-3.9.19-player-identity-armory-v1";
       try {
         await loadScript("js/tactical_ops.js");
       } finally {

@@ -1,0 +1,33 @@
+name: Player Identity and Armory Premium V1
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'css/equipped_v2.css'
+      - 'js/equipped.js'
+      - 'js/player_appearance.js'
+      - 'js/player_profile.js'
+      - 'js/skins.js'
+      - 'tactical-ops-src/host/identity.ts'
+      - 'tactical-ops-src/ui/PlayerIdentity.tsx'
+      - 'tools/verify_player_armory_browser.mjs'
+      - '.github/workflows/player-armory-premium-v1.yml'
+permissions:
+  contents: read
+jobs:
+  player-armory-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node tools/verify_tactical_player_identity_v2.mjs
+      - run: node tools/verify_forge_upgrade_impact_v1.mjs
+      - run: node tools/verify_browser_guest_entry_v1.mjs
+      - run: node tools/verify_player_armory_browser.mjs
+      - run: npm run build:tactical-ops && git diff --exit-code -- js/tactical_ops.js js/boot_loaders.js

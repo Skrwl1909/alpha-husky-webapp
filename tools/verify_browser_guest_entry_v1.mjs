@@ -286,7 +286,8 @@ assert.equal(equippedAuthenticated({ browserActive: true, browserSession: true, 
 assert.equal(equippedAuthenticated({ browserActive: true, browserSession: false, bearer: "TEST_BEARER" }), false);
 assert.equal(equippedAuthenticated({ browserActive: true, browserSession: true }), false);
 assert.equal(equippedAuthenticated(), false);
-assert.match(equippedSource, /if \(!hasInitData\(\)\) \{\s*this\._syncExternalState\(previewFixtureState\(\)\)/);
+assert.match(equippedSource, /if \(!hasInitData\(\) && previewFixtureAllowed\(\)\) \{\s*this\._syncExternalState\(previewFixtureState\(\)\)/);
+assert.match(equippedSource, /return location\.pathname\.endsWith\("\/equipped_v2_preview\.html"\);/, "Demo data must not appear in the game");
 assert.match(equippedSource, /equippedPost\("\/webapp\/equipped\/state"/);
 assert.match(equippedSource, /equippedPost\("\/webapp\/inventory\/state"/);
 

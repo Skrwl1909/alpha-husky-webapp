@@ -41,6 +41,14 @@ const CDN = `https://res.cloudinary.com/${CLOUD}/image/upload`;
 
 type AnyRec = Record<string, unknown>;
 
+type AppearanceResolver = {
+  resolve: (profile: AnyRec, options?: {hero: HTMLImageElement | null}) =>
+    { url: string; imageUrl: string; key: string; name: string; isDefault: boolean; fallback: boolean };
+};
+const presentableHeroUrl = (url: string) => looksUrl(url) && !/(?:^|\/)ah\.png(?:[?#]|$)/i.test(url);
+const heroAssetUrl = (url: string) => presentableHeroUrl(url) ? url : "";
+
+
 function win(): AnyRec | null {
   return typeof window === "undefined" ? null : (window as unknown as AnyRec);
 }
@@ -171,6 +179,13 @@ function readHeroSkin(): { url: string; key: string; name: string } {
   } catch {
     /* ignore */
   }
+  const appearance = (w?.AHPlayerAppearance as AppearanceResolver | undefined)?.resolve(
+    profile, {hero: (w?.document as Document | undefined)?.getElementById("player-skin") as HTMLImageElement | null},
+  );
+  if (appearance && (appearance.key || url || profile.skin != null)) {
+    return {url: appearance.fallback ? "" : appearance.imageUrl, key: appearance.key, name: appearance.name || (appearance.isDefault ? "" : name)};
+  }
+  if (!presentableHeroUrl(url)) url = "";
   const skin = profile.skin;
   if (typeof skin === "string") {
     url = url || skin;
@@ -194,7 +209,7 @@ function readHeroSkin(): { url: string; key: string; name: string } {
     );
   if (name.toLowerCase() === "alpha husky skin") name = "";
   if (!name && key) name = key.replace(/[_-]+/g, " ").replace(/\bskin\b/gi, "").trim();
-  return { url, key: normKey(key), name };
+  return { url: heroAssetUrl(url), key: normKey(key), name };
 }
 
 /** Use only live, actually equipped hero layers; never gallery previews. */
@@ -215,7 +230,7 @@ function readCosmetics(): CosmeticPresentation {
   // Only the host's equipped hero image can confirm a layered cosmetic.
   // Profile metadata alone may be stale while the DOM is being refreshed.
   const raw=firstText(skin?.getAttribute("src"));
-  const skinUrl=looksUrl(raw)?publicAssetUrl(raw):"";
+  const skinUrl=heroAssetUrl(raw);
   const layer=(node:HTMLImageElement|null)=>{
     const url=asText(node?.getAttribute("src"));
     return node&&node.style.display!=="none"&&looksUrl(url)?publicAssetUrl(url):"";
@@ -244,12 +259,12 @@ function readCharacterImage(): string {
   const w = win();
   if (!w) return "";
   const blob = asText(w.__EquippedCharImgUrl);
-  if (blob) return blob;
+  if (presentableHeroUrl(blob)) return blob;
   try {
     const el = w.document && (w.document as Document).getElementById("equipped-character-img");
     const img = el as HTMLImageElement | null;
     const src = firstText(img?.currentSrc, img?.src);
-    if (looksUrl(src)) return src;
+    if (presentableHeroUrl(src)) return src;
   } catch {
     /* ignore */
   }
@@ -303,7 +318,7 @@ export function resolvePlayerIdentity(): PlayerIdentity {
   const armor = slotFromState(equipped, "armor") || slotFromState(profile, "armor");
 
   // Never construct a guessed Cloudinary extension from a cosmetic key.
-  const skinUrl = looksUrl(hero.url) ? publicAssetUrl(hero.url) : "";
+  const skinUrl = heroAssetUrl(hero.url);
   const portraitFromSkin = looksUrl(skinUrl) ? skinUrl : "";
   const portraitFromLive = looksUrl(liveComposite) ? liveComposite : "";
 
