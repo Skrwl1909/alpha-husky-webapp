@@ -1383,3 +1383,14 @@
   #equipped-root :is(.eq-confirmed .eq-icon,.eq-stat-changed b) {animation:none;}
 }
 .ah-perf-lite #equipped-root :is(.eq-confirmed .eq-icon,.eq-stat-changed b) {animation:none;}
+
+
+/* Use the common rarity palette, without changing the accepted Armory layout. */
+#equipped-root[data-shared-rarity] [data-gear-rarity][data-rarity] {
+  --eq-rarity:var(--gear-rarity,#b5bec8);
+  --eq-rarity-glow:transparent;
+}
+#equipped-root .eq-empty-slot-art {
+  width:100%;height:100%;display:grid;place-items:center;color:#8ea5b2;
+}
+#equipped-root .eq-empty-slot-art svg {width:16px;height:16px;}

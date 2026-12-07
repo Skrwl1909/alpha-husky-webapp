@@ -1,0 +1,32 @@
+name: Equipment Progression Frost and Ember
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'css/equipped_v2.css'
+      - 'css/item_presentation.css'
+      - 'css/inventory_frost_ember.css'
+      - 'js/equipped.js'
+      - 'js/forge.js'
+      - 'js/inventory.js'
+      - 'js/item_presentation.js'
+      - 'tools/verify_frost_ember*.mjs'
+      - '.github/workflows/equipment-progression-frost-ember.yml'
+permissions:
+  contents: read
+jobs:
+  equipment-progression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node tools/verify_frost_ember_rarity.mjs
+      - run: node tools/verify_forge_upgrade_impact_v1.mjs && node tools/verify_forge_field_test_v1.mjs
+      - run: node tools/verify_frost_ember_browser.mjs
+      - run: node tools/verify_player_armory_browser.mjs

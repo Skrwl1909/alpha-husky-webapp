@@ -87,12 +87,9 @@
   }
 
   function rarityKey(v) {
+    if (typeof window.AHItemPresentation?.rarity === "function") return window.AHItemPresentation.rarity(v).key;
     const s = String(v || "").trim().toLowerCase();
-    if (s === "legendary") return "legendary";
-    if (s === "epic") return "epic";
-    if (s === "rare") return "rare";
-    if (s === "uncommon") return "uncommon";
-    return "common";
+    return ["common", "uncommon", "rare", "epic", "legendary", "mythic"].includes(s) ? s : "common";
   }
 
   function rarityClass(v) {
@@ -422,7 +419,8 @@
       .ah-forge-head{
         position:relative;
         display:flex; flex-direction:column; gap:4px;
-        padding:8px 12px 8px;
+        padding:max(8px, var(--tg-content-safe-area-inset-top, 0px), env(safe-area-inset-top, 0px))
+          max(12px, env(safe-area-inset-right,0px)) 8px max(12px, env(safe-area-inset-left,0px));
         flex:0 0 auto;
         background:
           linear-gradient(180deg, rgba(20,16,12,.92), rgba(12,12,16,.55));
@@ -433,7 +431,7 @@
       }
       .ah-forge-back, .ah-forge-close{
         appearance:none; border:0; background:transparent;
-        min-width:40px; height:40px; flex:0 0 auto;
+        min-width:44px; height:44px; flex:0 0 auto;
         color:var(--ah-text);
         display:flex; align-items:center; gap:4px;
         cursor:pointer;
@@ -472,7 +470,7 @@
       }
       .ah-forge-tab{
         appearance:none; cursor:pointer;
-        flex:1; height:40px;
+        flex:1; height:44px;
         border-radius:10px;
         border:1px solid rgba(255,255,255,.08);
         background:linear-gradient(180deg, #1a1d24, #12141a);
@@ -510,7 +508,9 @@
       .ah-forge-dock{
         flex:0 0 auto;
         display:flex; align-items:stretch; gap:8px;
-        padding:10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+        padding:10px max(12px, env(safe-area-inset-right,0px))
+          calc(10px + max(var(--tg-content-safe-area-inset-bottom,0px), env(safe-area-inset-bottom,0px)))
+          max(12px, env(safe-area-inset-left,0px));
         border-top:1px solid rgba(196,154,84,.18);
         background:linear-gradient(180deg, rgba(10,10,12,.92), rgba(6,6,8,.98));
       }
@@ -562,7 +562,7 @@
       .ah-gear-row{ display:flex; align-items:center; gap:4px; }
       .ah-gear-arrow{
         appearance:none; border:0; background:transparent;
-        width:28px; height:64px; color:#e8d3a4; cursor:pointer;
+        width:44px; height:64px; color:#e8d3a4; cursor:pointer;
         font-size:22px; flex:0 0 auto;
       }
       .ah-gear-scroller{
@@ -608,14 +608,16 @@
       .ah-gear-tile.selected span{ color:#f6e6c4; }
       .ah-stage{
         display:grid;
-        grid-template-columns:min(42%, 158px) minmax(0,1fr);
-        gap:10px;
-        padding:10px;
-        border:1px solid rgba(196,154,84,.22);
-        border-radius:14px;
+        grid-template-columns:min(46%, 172px) minmax(0,1fr);
+        align-items:start;
+        gap:12px;
+        padding:11px;
+        border:1px solid rgba(173,156,125,.28);
+        border-radius:10px;
         background:
-          radial-gradient(circle at 30% 80%, rgba(196,90,16,.16), transparent 42%),
-          linear-gradient(180deg, rgba(22,18,14,.88), rgba(10,12,16,.92));
+          linear-gradient(135deg, rgba(128,162,191,.10), transparent 47%),
+          linear-gradient(170deg, #191e26, #100f13 70%);
+        box-shadow:inset 0 1px 0 rgba(221,237,248,.08);
         margin-bottom:10px;
         min-height:168px;
       }
@@ -623,12 +625,25 @@
         position:relative;
         min-height:148px;
         display:grid; place-items:center;
+        isolation:isolate;
+        overflow:hidden;
+        border:1px solid rgba(138,160,180,.18);
+        border-radius:6px;
+        background:radial-gradient(ellipse at 50% 90%, #542914 0%, #252129 39%, #10151d 75%);
+      }
+      .ah-stage-art::before{
+        content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;opacity:.22;
+        background: url(/images/map/building/vault_forge.webp) center 79% / 70% auto no-repeat,
+          repeating-linear-gradient(90deg,transparent 0 17px,rgba(155,182,204,.12) 17px 18px);
       }
       .ah-pedestal{
-        position:absolute; left:8%; right:8%; bottom:8px; height:28px;
+        position:absolute; left:6%; right:6%; bottom:6px; height:32px;
         border-radius:50%;
-        background:radial-gradient(ellipse at center, rgba(224,177,90,.45), rgba(80,40,8,.05) 70%);
-        filter:blur(1px);
+        background:
+          radial-gradient(circle at 22% 28%, #ffd6a0 0 1px, transparent 2px),
+          radial-gradient(circle at 72% 46%, #ffa660 0 1px, transparent 2px),
+          radial-gradient(ellipse, rgba(255,142,63,.58), transparent 68%);
+        border-bottom:1px solid rgba(255,162,83,.42);
         pointer-events:none;
       }
       .ah-stage-ico{
@@ -637,7 +652,7 @@
         max-width:140px; max-height:140px;
         overflow:hidden;
         display:grid; place-items:center;
-        filter:drop-shadow(0 10px 18px rgba(0,0,0,.45));
+        transform:translateY(-4px);
       }
       .ah-stage-info{ min-width:0; display:flex; flex-direction:column; gap:4px; }
       .ah-stage-cat{
@@ -649,6 +664,7 @@
         font-family:var(--ah-display);
         font-size:clamp(15px,4.4vw,18px);
         font-weight:700; line-height:1.15; color:#f7ecd4;
+        overflow-wrap:anywhere;
       }
       .ah-stage-meta{
         display:flex; align-items:center; gap:8px; flex-wrap:wrap;
@@ -663,6 +679,16 @@
       .ah-tag.is-rare{ border-color:rgba(90,170,255,.34); color:#d8ebff; }
       .ah-tag.is-epic{ border-color:rgba(197,133,255,.34); color:#ecd7ff; }
       .ah-tag.is-legendary{ border-color:rgba(224,177,90,.5); color:#ffe5b6; }
+      .ah-tag.is-mythic{ border-color:rgba(255,137,152,.45); color:#ffd6e0; }
+      .ah-forge .ah-stage[data-gear-rarity] .ah-stage-art,
+      .ah-forge .ah-gear-tile[data-gear-rarity]:not(.selected),
+      .ah-forge .ah-result[data-gear-rarity]{
+        border-color:color-mix(in srgb,var(--gear-rarity,#a7b7c8) 28%,transparent);
+      }
+      .ah-forge .ah-tag.gear-rarity-mark{
+        color:var(--gear-rarity,#c5d1db);
+        border-color:color-mix(in srgb,var(--gear-rarity,#a7b7c8) 40%,transparent);
+      }
       .ah-starline{
         font-size:12px; font-weight:700; color:#ffd47f;
         font-variant-numeric:tabular-nums;
@@ -777,11 +803,6 @@
           linear-gradient(145deg,#232015,#101921 72%,#0c1317);
         box-shadow:inset 0 1px 0 rgba(255,228,160,.17),0 8px 24px rgba(0,0,0,.25);
       }
-      .ah-forge-field-test::before{
-        content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
-        background:linear-gradient(115deg,transparent 20%,rgba(255,233,175,.2) 49%,transparent 77%);
-        opacity:0;
-      }
       .ah-forge-field-test > *{position:relative;z-index:1}
       .ah-forge-impact-top{
         display:flex;align-items:center;justify-content:space-between;gap:8px;
@@ -810,9 +831,18 @@
         width:84px;height:84px;border:1px solid rgba(224,177,90,.36);
         border-radius:14px;background:radial-gradient(circle,rgba(224,177,90,.23),rgba(12,16,21,.83) 72%);
       }
+      .ah-forge-impact-art::before,.ah-forge-impact-art::after{
+        content:"";position:absolute;inset:0;pointer-events:none;opacity:0;
+      }
       .ah-forge-impact-art::before{
-        content:"";position:absolute;inset:9px;pointer-events:none;border-radius:50%;
-        border:1px solid rgba(255,207,109,.26);
+        background:radial-gradient(ellipse at 50% 68%,rgba(255,190,113,.83),transparent 70%);
+      }
+      .ah-forge-impact-art::after{
+        background:
+          radial-gradient(circle at 18% 62%,#ffd7a2 0 1px,transparent 2px),
+          radial-gradient(circle at 69% 38%,#ffe0ab 0 1px,transparent 2px),
+          radial-gradient(circle at 82% 72%,#fba048 0 1px,transparent 2px),
+          radial-gradient(circle at 32% 74%,#ffad63 0 1px,transparent 2px);
       }
       .ah-forge-impact-icon{position:relative;display:grid;place-items:center;width:68px;height:68px;overflow:hidden}
       .ah-forge-impact-icon img{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain}
@@ -852,14 +882,25 @@
       .ah-forge-impact-stat .loss{color:#ffb0ae}
       .ah-forge-impact-note{margin:8px 0 0;color:var(--ah-dim);font-size:11px;line-height:1.4}
       .ah-forge-field-test .ah-btn{width:100%;margin-top:12px;min-height:48px;white-space:normal}
-      .ah-forge-field-test.is-revealing{animation:ah-forge-impact-arrive .42s ease-out both}
-      .ah-forge-field-test.is-revealing::before{animation:ah-forge-impact-flash .75s ease-out both}
-      .ah-forge-field-test.is-revealing .ah-forge-impact-icon{animation:ah-forge-impact-item .65s cubic-bezier(.2,.9,.2,1) both}
-      .ah-forge-field-test.is-revealing .ah-forge-impact-stars .to{animation:ah-forge-impact-star .55s .18s cubic-bezier(.2,.9,.2,1) both}
-      @keyframes ah-forge-impact-arrive{from{opacity:.45;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
-      @keyframes ah-forge-impact-flash{0%{opacity:0;transform:translateX(-70%)}38%{opacity:1}100%{opacity:0;transform:translateX(70%)}}
-      @keyframes ah-forge-impact-item{0%{opacity:.6;transform:scale(.85)}65%{opacity:1;transform:scale(1.07)}100%{transform:scale(1)}}
-      @keyframes ah-forge-impact-star{0%{opacity:.5;transform:scale(.8)}65%{opacity:1;transform:scale(1.12)}100%{transform:scale(1)}}
+      .ah-forge-field-test.is-revealing .ah-forge-impact-art::before{animation:ah-forge-impact-heat .65s ease-out both}
+      .ah-forge-field-test.is-revealing .ah-forge-impact-art::after{animation:ah-forge-impact-embers .52s .16s ease-out both}
+      .ah-forge-field-test.is-revealing .ah-forge-impact-icon{animation:ah-forge-impact-item .54s ease-out both}
+      .ah-forge-field-test.is-revealing .ah-forge-impact-stars .to{animation:ah-forge-impact-verify .42s .19s ease-out both}
+      .ah-forge-field-test.is-revealing .ah-forge-impact-stat .gain,
+      .ah-forge-field-test.is-revealing .ah-forge-impact-stat .loss{animation:ah-forge-impact-verify .40s .30s ease-out both}
+      @keyframes ah-forge-impact-heat{0%{opacity:0;transform:scale(.7)}34%{opacity:.9}100%{opacity:0;transform:scale(1.18)}}
+      @keyframes ah-forge-impact-embers{0%{opacity:0;transform:translateY(4px)}27%{opacity:.94}100%{opacity:0;transform:translateY(-19px)}}
+      @keyframes ah-forge-impact-item{0%,100%{transform:scale(1)}38%{transform:scale(1.055)}}
+      @keyframes ah-forge-impact-verify{0%{opacity:.55;transform:translateY(2px)}62%{opacity:1;transform:translateY(-1px)}100%{opacity:1;transform:translateY(0)}}
+      .ah-perf-lite .ah-forge .ah-forge-field-test.is-revealing .ah-forge-impact-art::before,
+      .ah-perf-lite .ah-forge .ah-forge-field-test.is-revealing .ah-forge-impact-art::after,
+      .ah-perf-lite .ah-forge .ah-forge-field-test.is-revealing .ah-forge-impact-icon,
+      .ah-perf-lite .ah-forge .ah-forge-field-test.is-revealing .ah-forge-impact-stat .gain,
+      .ah-perf-lite .ah-forge .ah-forge-field-test.is-revealing .ah-forge-impact-stat .loss{animation:none}
+      .ah-perf-lite .ah-forge .ah-forge-field-test.is-revealing .ah-forge-impact-hero{
+        animation:ah-forge-impact-verify .32s ease-out both;
+      }
+      .ah-perf-lite .ah-forge .ah-forge-field-test.is-revealing .ah-forge-impact-stars .to{animation:none}
       .ah-note, .ah-panel{
         padding:12px;
         border:1px solid rgba(196,154,84,.18);
@@ -1224,7 +1265,8 @@
   // Read-only item-stat comparison, never a tactical damage forecast.
   function confirmedForgeDelta(before, after) {
     const valid = value => typeof value === "number" && Number.isFinite(value);
-    if (!before || !after || before.slot !== after.slot || !Number.isInteger(before.stars) ||
+    if (!before || !after || before.slot !== after.slot ||
+        (before.key && after.key && before.key !== after.key) || !Number.isInteger(before.stars) ||
         !Number.isInteger(after.stars) || after.stars <= before.stars) return null;
     const oldStats = before.currentStats || before.upgradePreview?.currentStats || {};
     const newStats = after.currentStats || after.upgradePreview?.currentStats || {};
@@ -1391,6 +1433,8 @@
       const tile = el("button", `ah-gear-tile ${rarityClass(it.rarity)}${_selectedUpgradeKey === it.key ? " selected" : ""}`);
       tile.type = "button";
       tile.dataset.key = it.key;
+      tile.dataset.gearRarity = rarityKey(it.rarity);
+      tile.setAttribute("aria-pressed", String(_selectedUpgradeKey === it.key));
       const ico = el("div", `ah-ico ${rarityClass(it.rarity)}`);
       mountItemIcon(ico, it, "16px");
       tile.appendChild(ico);
@@ -1403,12 +1447,13 @@
       scroller.appendChild(tile);
     });
 
-    prevBtn.addEventListener("click", () => {
-      scroller.scrollBy({ left: -88, behavior: "smooth" });
-    });
-    nextBtn.addEventListener("click", () => {
-      scroller.scrollBy({ left: 88, behavior: "smooth" });
-    });
+    const scrollGear = left => {
+      const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ||
+        scroller.closest(".ah-perf-lite");
+      scroller.scrollBy({ left, behavior: reduce ? "auto" : "smooth" });
+    };
+    prevBtn.addEventListener("click", () => scrollGear(-88));
+    nextBtn.addEventListener("click", () => scrollGear(88));
 
     row.appendChild(prevBtn);
     row.appendChild(scroller);
@@ -1438,6 +1483,7 @@
 
     const lore = itemLore(selected, preview);
     const stage = el("div", `ah-stage ${rarityClass(rKey)}`);
+    stage.dataset.gearRarity = rKey;
     stage.innerHTML = `
       <div class="ah-stage-art">
         <div class="ah-pedestal"></div>
@@ -1447,7 +1493,7 @@
         <div class="ah-stage-cat">◈ ${esc(slotCaption(selected))}</div>
         <div class="ah-stage-name">${esc(selected.name || selected.slotLabel || "Item")}</div>
         <div class="ah-stage-meta">
-          <span class="ah-tag ${rarityClass(rKey)}">${esc(selected.rarity || "common")}</span>
+          <span class="ah-tag gear-rarity-mark ${rarityClass(rKey)}" data-gear-rarity="${rKey}">${esc(cap(rKey))}</span>
           <span class="ah-starline">★ ${esc(String(Number(selected.stars || 0)))} / ${esc(String(Number(selected.maxStars || 0)))}</span>
         </div>
         <div class="ah-lvl">
@@ -1761,6 +1807,9 @@
           run_id,
           client_preview: { per, total, have, slot, count, refine },
         });
+        if (!res || res.ok === false || res.result?.ok === false) {
+          throw new Error(res?.reason || res?.result?.reason || "Craft rejected");
+        }
         const data = pick(res, "data", null) || pick(res, "result.data", null) || null;
         const made = pick(res, "made", null) || pick(res, "result.made", null) || [];
         const pityMap = pick(res, "pityMap", null) || pick(res, "result.pityMap", null) || pick(data, "pityMap", null);
@@ -1838,9 +1887,10 @@
         const obj = (typeof it === "string") ? { key: it } : (it || {});
         const rKey = rarityKey(obj.rarity);
         const card = el("div", `ah-result ${rarityClass(rKey)}`);
+        card.dataset.gearRarity = rKey;
         const ico = el("div", `ah-ico ${rarityClass(rKey)}`);
         mountItemIcon(ico, obj, "16px");
-        const meta = el("div", "", `<b>${esc(obj.name || obj.key || "Item")}</b><div class="ah-small">${esc(obj.rarity || "common")} · ${esc(cap(_lastCraft.slot || ""))}</div>`);
+        const meta = el("div", "", `<b>${esc(obj.name || obj.key || "Item")}</b><div class="ah-small">${esc(cap(rKey))} · ${esc(cap(_lastCraft.slot || ""))}</div>`);
         card.appendChild(ico);
         card.appendChild(meta);
         out.appendChild(card);

@@ -9,6 +9,14 @@ const heads=['02908d0c2e9d65c16efc406cff3fae3f6316cade','de5a506d1142b2c61eb8fd8
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1024});
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
+/* tools/verify_frost_ember_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_frost_ember_provenance.mjs').trim()) {
+ const expected='9d0f0570795a20e83cc39e65482cc00b0408bbe8';
+ assert.equal(git('rev-parse','HEAD:tools/verify_frost_ember_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_frost_ember_provenance.mjs','tools/verify_frost_ember_provenance.mjs').trim(),expected);
+ const {verifyFrostEmber}=await import('./verify_frost_ember_provenance.mjs');
+ verifyFrostEmber(expected);process.exit(0);
+}
 /* tools/verify_player_armory_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_player_armory_provenance.mjs').trim()) {
  const expected='4d7fb407886b2407c947ebaade93c35ee82aea13';
