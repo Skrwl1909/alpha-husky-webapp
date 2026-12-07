@@ -830,9 +830,11 @@ window.Inventory = {
     } catch (_) {}
 
     const container = document.getElementById("app") || document.body;
+    const previousScroll = this._scrollPane()?.scrollTop || 0;
 
     container.innerHTML = `
       <main class="inv-root" aria-labelledby="invTitle">
+        <div class="inv-scroll" tabindex="0" role="region" aria-labelledby="invTitle">
         <header class="inv-header">
           <button id="invBackBtn" type="button" onclick="Inventory.goBack('ui')"><span aria-hidden="true">←</span> Back</button>
           <div class="inv-header-copy"><span>GEAR ARCHIVE</span><h1 id="invTitle">Inventory</h1></div>
@@ -848,8 +850,10 @@ window.Inventory = {
         <div id="inventory-grid" class="inv-compact-grid">
           <p class="inv-state" role="status">Loading items…</p>
         </div>
+        </div>
       </main>`;
     this._bindBackButtons();
+    const scrollPane = this._scrollPane();
     this._bindInventoryGridEvents();
     this._ensureItemModalHost();
 
@@ -875,6 +879,7 @@ window.Inventory = {
         bar.innerHTML = [
           ["bones", "Bones"], ["scrap", "Scrap"], ["rune_dust", "Rune Dust"]
         ].map(([resource,label]) => `<div class="inv-resource" data-resource="${resource}">
+          ${this._resourceIcon(resource)}
           <span>${label}</span><b>${this.resources[resource].toLocaleString()}</b>
         </div>`).join("");
       }
@@ -887,6 +892,7 @@ window.Inventory = {
       }
 
       this.showTab(this.currentTab);
+      if (scrollPane?.isConnected) scrollPane.scrollTop = previousScroll;
       // Acknowledge ONLY after successful authenticated Inventory state read.
       try {
         if (Array.isArray(res.slots)) {
@@ -949,7 +955,15 @@ window.Inventory = {
     });
   },
 
+  _scrollPane() {
+    return document.querySelector("#app > .inv-root > .inv-scroll");
+  },
+
   _setItemModalScrollLock(locked) {
+    const pane = this._scrollPane();
+    if (pane) pane.inert = locked;
+    // Item details can also open from Armory. Keep its original modal behavior.
+    if (pane && locked) return;
     const body = document.body;
     if (!body) return;
     if (locked) {
@@ -1220,11 +1234,11 @@ window.Inventory = {
     back.style.display = "none";
     back.hidden = true;
     delete back.dataset.open;
+    this._setItemModalScrollLock(false);
     if (this._invItemOpener?.isConnected) this._invItemOpener.focus({preventScroll:true});
     this._invItemOpener = null;
     this.selectedItemKey = null;
     this._selectedItemModalOptions = null;
-    this._setItemModalScrollLock(false);
     try { window.navClose?.("invItemBack"); } catch (_) {}
   },
 
@@ -1371,9 +1385,57 @@ window.Inventory = {
     }).join("");
   },
 
+  // Same Lucide Bone, Hammer and Gem artwork as Tactical Ops loot receipts, with no new runtime dependency.
+  /*
+   * ISC License
+   *
+   * Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+   *
+   * Permission to use, copy, modify, and/or distribute this software for any
+   * purpose with or without fee is hereby granted, provided that the above
+   * copyright notice and this permission notice appear in all copies.
+   *
+   * THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+   * WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+   * MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+   * ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+   * WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+   * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+   * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+   */
+  _resourceIcon(resource) {
+    const paths = {
+      bones: '<path d="M17 10c.7-.7 1.69 0 2.5 0a2.5 2.5 0 1 0 0-5 .5.5 0 0 1-.5-.5 2.5 2.5 0 1 0-5 0c0 .81.7 1.8 0 2.5l-7 7c-.7.7-1.69 0-2.5 0a2.5 2.5 0 0 0 0 5c.28 0 .5.22.5.5a2.5 2.5 0 1 0 5 0c0-.81-.7-1.8 0-2.5Z"/>',
+      scrap: '<path d="m15 12-8.373 8.373a1 1 0 1 1-3-3L12 9"/><path d="m18 15 4-4"/><path d="m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172V7l-2.26-2.26a6 6 0 0 0-4.202-1.756L9 2.96l.92.82A6.18 6.18 0 0 1 12 8.4V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5"/>',
+      rune_dust: '<path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M11 3 8 9l4 13 4-13-3-6"/><path d="M2 9h20"/>',
+    };
+    return `<svg class="inv-resource-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths[resource]}</svg>`;
+  },
+
+  _inventoryArtSources(item) {
+    return [...new Set([item?.icon, item?.image, item?.image_path]
+      .filter(value => typeof value === "string" && value.trim())
+      .map(value => value.trim()))];
+  },
+
+  _recoverInventoryArt(image) {
+    const remaining = JSON.parse(image.dataset.invArtRemaining || "[]");
+    if (remaining.length) {
+      const next = remaining.shift();
+      image.dataset.invArtRemaining = JSON.stringify(remaining);
+      image.src = next;
+      return;
+    }
+    image.hidden = true;
+    image.parentElement?.classList.add("inv-art-unavailable");
+  },
+
   _renderDetailSheet(item, options = {}) {
     const rarity = this._rarityMeta(item?.rarity);
-    const icon = item?.icon || item?.image || item?.image_path;
+    const [icon, ...otherArt] = options.source === "equipped"
+      ? [item?.icon || item?.image || item?.image_path]
+      : this._inventoryArtSources(item);
     const qty = this._qty(item);
     const slotLabel = this._slotLabel(item);
     const setInfo = this._safeText(item?.set || item?.setName || item?.set_name || item?.data?.set, "");
@@ -1418,7 +1480,7 @@ window.Inventory = {
       <section class="inv-inspect-hero" data-gear-rarity="${this._esc(rarity.key)}">
         <div class="inv-inspect-art gear-rarity-mark${icon ? "" : " inv-art-unavailable"}">
           ${icon ? `<img src="${this._esc(icon)}" alt="" decoding="async"
-               onerror="this.hidden=true;this.parentElement.classList.add('inv-art-unavailable');">` : ""}
+               data-inv-art-remaining="${this._esc(JSON.stringify(otherArt))}" onerror="Inventory._recoverInventoryArt(this);">` : ""}
         </div>
         <div class="inv-inspect-identity">
           <span class="inv-rarity-caption">${this._esc(rarity.label)}</span>
@@ -1439,11 +1501,25 @@ window.Inventory = {
     `;
   },
 
+  _prestigePlates: Object.freeze({
+      rare: '<path d="M4 4h16v10l-8 7-8-7Z"/><path fill="none" d="m8 11 4-4 4 4m-6 3 2 2 2-2"/>',
+      epic: '<path d="m12 1 9 5 1 9-10 8-10-8 1-9Z"/><path fill="none" d="m5 11 7-6 7 6-7 8Zm7-6-3 6 3 8 3-8Zm-7 6h14"/>',
+      legendary: '<path d="M12 1 22 6v12l-10 5L2 18V6Z"/><circle fill="none" cx="12" cy="12" r="7"/><path fill="none" d="m7 15 2-6 3 2 3-2 2 6Zm3 2h4m-2-9V6"/>',
+      mythic: '<path d="M12 0 16 4 24 7l-2 7-3 2-7 8-7-8-3-2-2-7 8-3Z"/><path fill="none" d="M12 3v3m0 12v3M3 9h3m12 0h3m-9-2 1.6 3.4L17 12l-3.4 1.6L12 17l-1.6-3.4L7 12l3.4-1.6Z"/>',
+  }),
+
+  _prestigeCrest(tier) {
+    const plate = this._prestigePlates;
+    return Object.hasOwn(plate, tier)
+      ? `<svg class="inv-prestige-crest" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${plate[tier]}</svg>`
+      : "";
+  },
+
   _renderCompactTiles(filtered) {
     return (filtered || []).map(item => {
       const key = item.key || item.item_key || item.item;
       const qty = this._qty(item);
-      const icon = item.icon || item.image || item.image_path;
+      const [icon, ...otherArt] = this._inventoryArtSources(item);
       const name = this._safeText(item.name,key || "Unknown Item");
       const rarity = this._rarityMeta(item?.rarity);
       const status = this._itemStatus(item);
@@ -1452,9 +1528,10 @@ window.Inventory = {
       return `
         <button type="button" class="inv-compact-tile" data-inv-item-key="${this._esc(String(key || ""))}" data-gear-rarity="${this._esc(rarity.key)}"
                 aria-label="${this._esc(`View ${name}${qty > 1 ? `, ${qty} available` : ""}${status ? `, ${status}` : ""}${locked ? ", locked" : ""}`)}">
-          <span class="inv-art-well gear-rarity-mark${icon ? "" : " inv-art-unavailable"}">
+          <span class="inv-art-well${icon ? "" : " inv-art-unavailable"}">
+            ${this._prestigeCrest(rarity.key)}
             ${icon ? `<img class="inv-compact-art" src="${this._esc(icon)}" alt="" loading="lazy" decoding="async"
-                 onerror="this.hidden=true;this.parentElement.classList.add('inv-art-unavailable');">` : ""}
+                 data-inv-art-remaining="${this._esc(JSON.stringify(otherArt))}" onerror="Inventory._recoverInventoryArt(this);">` : ""}
             ${qty > 1 ? `<span class="inv-compact-qty">×${qty}</span>` : ""}
           </span>
           <span class="inv-compact-name">${this._esc(name)}</span>
@@ -1465,7 +1542,12 @@ window.Inventory = {
   },
 
   showTab(type) {
+    const changed = this.currentTab !== type;
     this.currentTab = type;
+    if (changed) {
+      const pane = this._scrollPane();
+      if (pane) pane.scrollTop = 0;
+    }
 
     document.querySelectorAll(".inv-tabs .tab-btn").forEach(button => {
       const selected = button.dataset.type === type;

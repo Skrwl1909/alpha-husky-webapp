@@ -11,6 +11,8 @@ on:
       - 'js/inventory.js'
       - 'js/item_presentation.js'
       - 'tools/verify_frost_ember*.mjs'
+      - 'tools/verify_inventory_touch_browser.mjs'
+      - 'tools/verify_inventory_prestige_browser.mjs'
       - '.github/workflows/equipment-progression-frost-ember.yml'
 permissions:
   contents: read
@@ -29,4 +31,6 @@ jobs:
       - run: node tools/verify_frost_ember_rarity.mjs
       - run: node tools/verify_forge_upgrade_impact_v1.mjs && node tools/verify_forge_field_test_v1.mjs
       - run: node tools/verify_frost_ember_browser.mjs
+      - run: node tools/verify_inventory_touch_browser.mjs
+      - run: node tools/verify_inventory_prestige_browser.mjs
       - run: node tools/verify_player_armory_browser.mjs

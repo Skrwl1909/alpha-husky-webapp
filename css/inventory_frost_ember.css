@@ -1,28 +1,82 @@
 /* Frost & Ember: the inventory and its existing item detail sheet. */
-#app .inv-root {
+/* The fixed app shell clips overflow. Keep its behavior; scroll only this view. */
+body:has(#app > .inv-root) {
+  --inv-safe-top: max(var(--ah-chrome-top, 0px), var(--ah-inset-top, 0px), var(--tg-safe-area-inset-top, 0px), var(--tg-content-safe-area-inset-top, 0px), env(safe-area-inset-top, 0px));
+  --inv-safe-bottom: max(var(--ah-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px), var(--tg-content-safe-area-inset-bottom, 0px), env(safe-area-inset-bottom, 0px));
+  --inv-safe-left: max(var(--ah-inset-left, 0px), var(--tg-safe-area-inset-left, 0px), var(--tg-content-safe-area-inset-left, 0px), env(safe-area-inset-left, 0px));
+  --inv-safe-right: max(var(--ah-inset-right, 0px), var(--tg-safe-area-inset-right, 0px), var(--tg-content-safe-area-inset-right, 0px), env(safe-area-inset-right, 0px));
+  --inv-float-rail: 64px;
+  --inv-dev-panel-height: min(210px, calc(var(--vh, 1vh) * 34));
+  --inv-dev-height: 52px;
+}
+body:has(#app > .inv-root):has(#ahDevFreshRoot[data-show="1"] .ah-devfresh-toggle[aria-expanded="true"]) {
+  --inv-dev-height: calc(58px + var(--inv-dev-panel-height));
+}
+
+#app > .inv-root {
   box-sizing: border-box;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
   min-width: 0;
-  min-height: 100vh;
-  padding: max(12px, var(--tg-safe-area-inset-top, 0px), var(--tg-content-safe-area-inset-top, 0px), max(var(--ah-inset-top, 0px), env(safe-area-inset-top, 0px)))
-    max(12px, max(var(--ah-inset-right, 0px), env(safe-area-inset-right, 0px)))
-    max(84px, calc(64px + max(var(--ah-inset-bottom, 0px), env(safe-area-inset-bottom, 0px))))
-    max(12px, max(var(--ah-inset-left, 0px), env(safe-area-inset-left, 0px)));
+  min-height: 0;
+  height: 100%;
+  padding: max(12px, calc(var(--inv-safe-top, 0px) + 8px))
+    max(12px, var(--inv-safe-right, 0px))
+    calc(var(--inv-float-rail, 64px) + var(--inv-safe-bottom, 0px))
+    max(12px, var(--inv-safe-left, 0px));
   background: linear-gradient(180deg, #15263242 0%, #11182059 420px, #0b1117 920px),
     url("/inventory_bg.png") center top / max(460px, 100%) auto no-repeat, #0b1117;
   color: #e8edf1;
   font-family: system-ui, sans-serif;
-  overflow: visible;
 }
 
 #app .inv-root::before, #app .inv-root::after { content: none; }
-body:has(#ahDevFreshRoot[data-show="1"][data-dock="top"]) #app .inv-root {
-  padding-top: calc(52px + max(12px, var(--tg-safe-area-inset-top, 0px), var(--tg-content-safe-area-inset-top, 0px), max(var(--ah-inset-top, 0px), env(safe-area-inset-top, 0px))));
+#app .inv-scroll {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 10px;
 }
-body:has(#ahDevFreshRoot[data-show="1"][data-dock="bottom"]) #app .inv-root {
-  padding-bottom: max(135px, calc(120px + max(var(--ah-inset-bottom, 0px), env(safe-area-inset-bottom, 0px))));
+#app .inv-scroll[inert] { overflow-y: hidden; }
+.inv-scroll > * { max-width: 1060px; margin-inline: auto; }
+
+body:has(#app > .inv-root) #ahCommunityBtn {
+  bottom: calc(6px + var(--inv-safe-bottom));
+  right: max(12px, var(--inv-safe-right));
+  width: 52px;
+  height: 52px;
+}
+body:has(#app > .inv-root) #quests-launcher.q-launcher {
+  bottom: calc(10px + var(--inv-safe-bottom));
+  right: auto;
+  left: max(12px, var(--inv-safe-left));
+}
+body:has(#app > .inv-root) #ahDevFreshRoot[data-show="1"] {
+  right: max(12px, var(--inv-safe-right));
+  bottom: calc(var(--inv-float-rail) + var(--inv-safe-bottom));
+}
+body:has(#app > .inv-root) #ahDevFreshRoot[data-show="1"][data-dock="top"] {
+  top: calc(var(--inv-safe-top) + 6px);
+  bottom: auto;
+}
+body:has(#app > .inv-root) #ahDevFreshRoot .ah-devfresh-toggle { height: 44px; }
+body:has(#app > .inv-root) #ahDevFreshRoot .ah-devfresh-panel {
+  max-height: var(--inv-dev-panel-height);
+  width: min(288px, calc(100vw - var(--inv-safe-left) - var(--inv-safe-right) - 24px));
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+}
+body:has(#ahDevFreshRoot[data-show="1"][data-dock="top"]) #app > .inv-root {
+  padding-top: calc(var(--inv-safe-top) + 8px + var(--inv-dev-height));
+}
+body:has(#ahDevFreshRoot[data-show="1"][data-dock="bottom"]) #app > .inv-root {
+  padding-bottom: calc(var(--inv-float-rail) + var(--inv-safe-bottom) + var(--inv-dev-height));
 }
 
-.inv-root > * { max-width: 1060px; margin-inline: auto; }
 .inv-root .inv-header { display: flex; align-items: center; gap: 14px; margin-bottom: 13px; }
 .inv-header-copy { min-width: 0; }
 .inv-header-copy > span { color: #a1b8c4; font-size: 9px; font-weight: 700; letter-spacing: .22em; }
@@ -207,6 +261,10 @@ body:has(#ahDevFreshRoot[data-show="1"][data-dock="bottom"]) #app .inv-root {
   color: #e6edf2;
   font-family: system-ui, sans-serif;
 }
+body:has(#app > .inv-root) #invItemBack {
+  padding: max(8px, calc(var(--inv-safe-top) + 8px))
+    max(8px, var(--inv-safe-right)) max(8px, var(--inv-safe-bottom)) max(8px, var(--inv-safe-left));
+}
 #invItemBack[hidden] { display: none !important; }
 #invItemBack .inv-inspect-dialog {
   box-sizing: border-box;
@@ -284,3 +342,128 @@ body:has(#ahDevFreshRoot[data-show="1"][data-dock="bottom"]) #app .inv-root {
 }
 #invItemBack .inv-salvage-preview { border-color: #5a4748; }
 #invItemBack .inv-inspect-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Single beveled rim. Lighting, plate geometry and heraldry carry the hierarchy
+   independently of the existing label. All layers are static and paint at card size. */
+.inv-root .inv-compact-tile {
+  --inv-plate: linear-gradient(151deg, #253540, #141e26 62%);
+  --inv-rim: linear-gradient(155deg, #617380, #283b47 36%, #334550 80%, #536575);
+  border-color: transparent;
+  border-radius: 6px 2px;
+  background: var(--inv-plate) padding-box, var(--inv-rim) border-box;
+  box-shadow: none;
+}
+.inv-root .inv-compact-tile[data-gear-rarity] .inv-art-well {
+  background: var(--inv-well, radial-gradient(ellipse at 50% 48%, #344551, #121d25 76%));
+}
+.inv-root .inv-compact-tile[data-gear-rarity="uncommon"] {
+  --inv-plate: linear-gradient(151deg, #28423c, #142423 63%);
+  --inv-rim: linear-gradient(150deg, #769b87, #355b4e 32%, #273e3b 72%, #5c7c70);
+  --inv-well: radial-gradient(ellipse at 49% 45%, #2c4f44, #122823 76%);
+  border-radius: 8px 2px;
+}
+.inv-root .inv-compact-tile[data-gear-rarity="rare"] {
+  --inv-plate: linear-gradient(145deg, #274665, #152632 64%);
+  --inv-rim: linear-gradient(152deg, #a7c8da, #397dac 23%, #2d4a62 59%, #385974 78%, #6ca8c9);
+  --inv-well: radial-gradient(ellipse at 50% 46%, #38658a, #14293d 70%);
+  --inv-metal: #9fd2ed;
+  --inv-crest: #1c3851;
+  border-radius: 10px 3px;
+}
+.inv-root .inv-compact-tile[data-gear-rarity="epic"] {
+  --inv-plate: linear-gradient(150deg, #4b3862, #252037 56%, #272239);
+  --inv-rim: linear-gradient(151deg, #d2b8ee, #8963ad 20%, #45365f 51%, #715098 83%, #be94e1);
+  --inv-well: radial-gradient(ellipse at 56% 48%, #885cbf, #483460 53%, #211a32 81%);
+  --inv-metal: #ddbbfa;
+  --inv-crest: #392454;
+  --inv-fitting: linear-gradient(130deg,#e2c5ff,#7a61a6 45%,#e3c7ff 57%,#5b457e);
+  border-radius: 12px 4px;
+}
+.inv-root .inv-compact-tile[data-gear-rarity="legendary"] {
+  --inv-plate: linear-gradient(147deg, #6b5836, #342c21 53%, #2c231c);
+  --inv-rim: linear-gradient(152deg, #fff1bc, #bd914e 18%, #634a2b 35%, #b68d50 66%, #755736 77%, #f7d79b);
+  --inv-well: radial-gradient(ellipse at 52% 47%, #ab7b40, #644523 49%, #241c17 81%);
+  --inv-metal: #ffe6a8;
+  --inv-crest: #53391f;
+  --inv-fitting: linear-gradient(128deg,#fff4c5 2%,#ba9257 37%,#684927 49%,#f8dc9d 52%,#967243 77%,#e4c391);
+  border-radius: 4px 11px;
+}
+.inv-root .inv-compact-tile[data-gear-rarity="mythic"] {
+  --inv-plate: linear-gradient(150deg, #62436e, #291d34 55%, #302139 76%, #383150);
+  --inv-rim: linear-gradient(147deg, #eac0ee, #bd81d4 20%, #714d89 44%, #493b69 61%, #6d88a2 83%, #eca4d1);
+  --inv-well: radial-gradient(circle at 76% 21%, #e8c5f1a0 1px, transparent 2px),
+    radial-gradient(circle at 87% 39%, #d7c5faa0 1px, transparent 2px),
+    radial-gradient(circle at 22% 78%, #e7bbf280 1px, transparent 2px),
+    radial-gradient(ellipse at 49% 57%, #9a477f, #683b76 43%, transparent 73%),
+    radial-gradient(ellipse at 83% 72%, #775f9d, transparent 53%), #251a39;
+  --inv-metal: #ffd0ed;
+  --inv-crest: #502d61;
+  --inv-fitting: linear-gradient(123deg,#eed1fb,#ad6cb8 24%,#5b477e 44%,#a4b8dd 61%,#d790bf 78%,#774a89);
+  border-radius: 15px 3px 15px 3px;
+}
+.inv-root .inv-compact-tile[data-gear-rarity="epic"]::before,
+.inv-root .inv-compact-tile[data-gear-rarity="legendary"]::before,
+.inv-root .inv-compact-tile[data-gear-rarity="legendary"]::after,
+.inv-root .inv-compact-tile[data-gear-rarity="mythic"]::before,
+.inv-root .inv-compact-tile[data-gear-rarity="mythic"]::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto auto;
+  pointer-events: none;
+  background: var(--inv-fitting);
+}
+.inv-root .inv-compact-tile[data-gear-rarity="epic"]::before {
+  width: 24px;
+  height: 19px;
+  clip-path: polygon(0 0, 76% 0, 100% 28%, 100% 100%, 75% 76%, 75% 40%, 54% 17%, 24% 17%);
+}
+.inv-root .inv-compact-tile[data-gear-rarity="legendary"]::before,
+.inv-root .inv-compact-tile[data-gear-rarity="legendary"]::after {
+  width: 38px;
+  height: 23px;
+  clip-path: polygon(0 0, 75% 0, 100% 33%, 100% 100%, 86% 78%, 86% 49%, 67% 20%, 29% 20%);
+}
+.inv-root .inv-compact-tile[data-gear-rarity="mythic"]::before,
+.inv-root .inv-compact-tile[data-gear-rarity="mythic"]::after {
+  width: 40px;
+  height: 27px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 83% 76%, 83% 43%, 70% 43%, 57% 24%, 35% 24%, 28% 12%, 9% 12%);
+}
+.inv-root .inv-compact-tile[data-gear-rarity="legendary"]::after,
+.inv-root .inv-compact-tile[data-gear-rarity="mythic"]::after {
+  inset: auto auto 0 0;
+  transform: rotate(180deg);
+}
+.inv-prestige-crest {
+  position: absolute;
+  inset: 3px auto auto 3px;
+  z-index: 1;
+  width: 23px;
+  height: 24px;
+  pointer-events: none;
+  color: var(--inv-metal);
+  fill: var(--inv-crest);
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+[data-gear-rarity="legendary"] .inv-prestige-crest,
+[data-gear-rarity="mythic"] .inv-prestige-crest { width: 27px; height: 27px; }
+.inv-root .inv-compact-tile:active { border-color: #7893a3; }
+
+/* The same material symbols as loot receipts, with reserved space for labels. */
+.inv-root .inv-resource {
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: 2px 5px;
+}
+.inv-root .inv-resource-icon {
+  width: 14px;
+  height: 14px;
+  grid-row: span 2;
+  align-self: center;
+  color: #a1b8c4;
+}
+.inv-root .inv-resource[data-resource="bones"] .inv-resource-icon { color: #e6ca91; }
+.inv-root .inv-resource[data-resource="rune_dust"] .inv-resource-icon { color: #bda4ed; }
