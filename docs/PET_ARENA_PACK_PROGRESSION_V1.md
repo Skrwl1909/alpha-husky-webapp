@@ -8,9 +8,9 @@ Merges and activation require owner approval. This change adds presentation and 
 - Artwork is lazy, local WebP under `images/pet_arena/v1`: Frostbound Ring (1086×1448), nine keys from ARENA_PASSIVES and three archetype emblems. Source archive SHA256: `7dd4ba29f9fdd38c7a673498eb89f1c2023bf17b5973f003e5f17b560c411f66`. The per-file hash manifest is `docs/PET_ARENA_ART_V1.sha256`. The supplied art augments existing PET assets; no rigs, animations or new Arena modes.
 - Baseline evidence: 36 First Session browser cases, browser Exit and accepted runs at 320/390/430px plus desktop, 144 objective recovery boundaries, 108 Atlas growth views, and a rebuilt Core worker byte-identical to the shipped artifact. Test Mobile Chromium is not physical Telegram or a test of engagement.
 
-## Known balance detail deliberately not changed
+## Void Howl before owner acceptance
 
-Preview values are taken from the real engine rather than the old descriptions. Backstab and Glitch Burst do not follow their old Telegram copy. The existing engine treats Void Howl's penetration value at or below one as a fraction, and values greater than one as flat points. That crossing can make a nominal upgrade less effective on some targets. The preview shows the real before/after instead of promising improvement; no rebalancing is included in this release.
+Backend #27 corrects the misplaced penetration unit: +3.4 percentage points of armor penetration per level in addition to the pet's base penetration. The WebApp already displays the server-projected effect and needs no change to executable frontend code or assets. Existing Lv.1 owners keep their purchased level and costs, but must no longer expect the old unintended 100% bypass. Finished replays are unchanged. No other passive balance changes.
 
 ## Owner acceptance in the existing Mini App
 

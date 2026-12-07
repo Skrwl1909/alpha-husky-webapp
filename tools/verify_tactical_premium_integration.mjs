@@ -11,7 +11,7 @@ const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
 /* tools/verify_pet_arena_pack_v1_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_pet_arena_pack_v1_provenance.mjs').trim()) {
- const expected='6820c391dfdada860df94fea4fa1d2a6896fe04b';
+ const expected='224222225c41fe9c0bc00e41bfe7878a65447569';
  assert.equal(git('rev-parse','HEAD:tools/verify_pet_arena_pack_v1_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--path=tools/verify_pet_arena_pack_v1_provenance.mjs','tools/verify_pet_arena_pack_v1_provenance.mjs').trim(),expected);
  const {verifyCandidate}=await import('./verify_pet_arena_pack_v1_provenance.mjs');

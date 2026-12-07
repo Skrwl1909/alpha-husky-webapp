@@ -25,7 +25,7 @@ const APPROVED={
  ],
  "docs/PET_ARENA_PACK_PROGRESSION_V1.md": [
   "A",
-  "090e3ef56762c9b9d46f5ff37d13188ffc6d859a"
+  "7ec51b92fe21b45c89efc28ff237d4f69d0b51b6"
  ],
  "images/pet_arena/v1/archetypes/feral.webp": [
   "A",
