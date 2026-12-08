@@ -147,9 +147,14 @@ try {
   await assertAlphaArt(page.locator('[data-actor=player] .pa-art img'));
   await dialog.getByRole('button',{name:'Next event'}).click();
   assert.match(await page.locator('[data-pa-event]').textContent(),/was dodged/);
+  assert.equal(await page.locator('[data-pa-event-count]').textContent(),'1 / 3');
+  assert.equal(await page.locator('.pa-matchup').textContent(),'Mystic has the archetype edge');
   assert.equal(await page.locator('.pa-trigger-icon').count(),0);
   await dialog.getByRole('button',{name:'Next event'}).click();
   assert.match(await page.locator('[data-pa-event]').textContent(),/Critical.*Blood Rage/);
+  assert.equal(await page.locator('[data-pa-event-count]').textContent(),'2 / 3');
+  assert.equal(await page.locator('.pa-event').getAttribute('data-emphasis'),'critical');
+  assert.equal(await page.locator('.pa-actor[data-phase=attack]').count(),0);
   assert.equal(await page.locator('.pa-trigger-icon').count(),1);
   assert.match(await page.locator('.pa-trigger-icon').getAttribute('src'),/blood_rage\.webp$/);
   if (process.env.PET_ARENA_TRIGGER_SCREENSHOT) await page.screenshot({path:process.env.PET_ARENA_TRIGGER_SCREENSHOT,fullPage:true});
@@ -200,11 +205,17 @@ try {
   }
   await page.evaluate(() => {
     document.documentElement.style.setProperty('--tg-content-safe-area-inset-top','46px');
+    document.documentElement.style.setProperty('--tg-safe-area-inset-top','36px');
+    document.documentElement.style.setProperty('--ah-chrome-top','87px');
+    document.documentElement.style.setProperty('--ah-safe-right','24px');
     document.documentElement.style.setProperty('--tg-content-safe-area-inset-bottom','21px');
   });
   const safe = await dialog.evaluate(node => node.getBoundingClientRect().toJSON());
-  assert.ok(safe.top >= 46 && safe.bottom <= 720 - 21, JSON.stringify(safe));
+  assert.ok(safe.top >= 87 && safe.bottom <= 720 - 21 && safe.right <= 430 - 24, JSON.stringify(safe));
   if (process.env.PET_ARENA_SCREENSHOT) await page.screenshot({path:process.env.PET_ARENA_SCREENSHOT,fullPage:true});
+  await page.evaluate(() => document.documentElement.style.removeProperty('--ah-chrome-top'));
+  const combined = await dialog.boundingBox();
+  assert.ok(combined.y >= 82, JSON.stringify(combined));
   await page.keyboard.press('Escape');
   assert.equal(await dialog.count(),0);
   assert.equal(await page.locator('#preserved').textContent(),'World Map');
@@ -251,6 +262,21 @@ try {
   assert.match(await old.locator('[data-pa-result]').textContent(),/Victory/);
   assert.equal(await old.locator('[data-side=opponent] progress').getAttribute('aria-valuetext'),'0 of 52 HP');
   await old.close();
+
+  const lite = await browser.newPage({viewport:{width:390,height:720}});
+  await connect(lite);
+  await lite.goto(url);
+  await lite.evaluate(() => document.documentElement.classList.add('ah-perf-lite'));
+  await lite.getByRole('button',{name:'Open Arena'}).click();
+  await lite.getByRole('button',{name:'Find opponent'}).click();
+  await lite.getByRole('button',{name:'Enter practice'}).click();
+  await lite.getByRole('button',{name:'Next event'}).click();
+  assert.equal(await lite.locator('[data-pa-event-count]').textContent(),'1 / 3');
+  assert.equal(await lite.locator('.pa-actor[data-phase=attack]').count(),0);
+  await lite.getByRole('button',{name:'Skip to result'}).click();
+  assert.match(await lite.locator('[data-pa-result]').textContent(),/Victory[\s\S]*\+2 Scrap/);
+  await lite.close();
+
   console.log('PASS Pet Arena: own-pet/equip, passive preview + idempotent retry, queue/practice, server receipt renderer, zero HP, art anchors/trigger icons, reduced motion, rollback compatibility and 320–430 px');
 
   // Optional actual server + engine QA, with an explicitly isolated local fixture.
