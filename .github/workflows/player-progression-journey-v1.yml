@@ -6,6 +6,7 @@ on:
       - 'js/story_delivery.js'
       - 'js/contextual_discovery.js'
       - 'tools/verify_player_journey_browser.mjs'
+      - "tools/verify_hub_navigation_stability.mjs"
       - '.github/workflows/player-progression-journey-v1.yml'
   workflow_dispatch:
 permissions:
@@ -23,5 +24,6 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: node tools/verify_player_journey_browser.mjs
+      - run: node tools/verify_hub_navigation_stability.mjs
       - run: node tools/verify_first_session_hub_pets_v1.mjs
       - run: node tools/verify_first_session_reward_handoff_browser.mjs

@@ -103,25 +103,43 @@
   }
 
   function refreshReturn() {
+    return refreshReturnState(null);
+  }
+
+  function refreshReturnState(activity) {
     if (returnPromise) return returnPromise;
     returnRequested = returnRequested || !!readContinuity();
     returnReady = false;
-    global.ScoutGuide?.setFresh(false);
-    renderHub(null);
     returnPromise = Promise.resolve().then(async function () {
       if (!global.Onboarding || !global.Campaign || !global.CTA) return false;
-      await global.Onboarding.refreshContinuity();
-      var campaign = await global.Campaign.refresh({ strict: true });
-      if (!campaign || campaign.ok === false) return false;
-      nextMoveState.foundation = null;
-      var cta = await global.CTA.refresh({ strict: true });
-      if (!cta) return false;
-      // Optional discovery reads are independent; neither can invalidate an
-      // already confirmed campaign/tutorial/CTA refresh.
-      await Promise.allSettled([
-        Promise.resolve().then(refreshNextMoveState),
-        Promise.resolve().then(async () => await global.FtueGrowthP3?.refreshOnReturn?.())
-      ]);
+      if (activity) {
+        nextMoveState.mission = null;
+        nextMoveState.foundation = null;
+        var initialized = await Promise.allSettled([
+          global.Onboarding.refreshContinuity(),
+          global.Campaign.refresh({ strict: true })
+        ]);
+        if (initialized.some(r => r.status !== "fulfilled")
+            || !initialized[1].value || initialized[1].value.ok === false) return false;
+        // CTA uses the confirmed Tutorial/Campaign frame; mission and discovery reads
+        // now run beside it. Skip ambient Scout reads and unrelated discoveries.
+        var refreshed = await Promise.allSettled([
+          global.CTA.refresh({ strict: true }),
+          refreshNextMoveState(activity)
+        ]);
+        if (refreshed.some(r => r.status !== "fulfilled")
+            || !refreshed[0].value || refreshed[1].value === false) return false;
+      } else {
+        await global.Onboarding.refreshContinuity();
+        var campaign = await global.Campaign.refresh({ strict: true });
+        if (!campaign || campaign.ok === false) return false;
+        nextMoveState.foundation = null;
+        if (!await global.CTA.refresh({ strict: true })) return false;
+        await Promise.allSettled([
+          Promise.resolve().then(() => refreshNextMoveState(null)),
+          Promise.resolve().then(async () => await global.FtueGrowthP3?.refreshOnReturn?.())
+        ]);
+      }
       returnReady = true;
       return true;
     }).catch(function () { return false; }).finally(function () {
@@ -129,12 +147,18 @@
       global.ScoutGuide?.setFresh(returnReady);
       refreshHub("return");
     });
+    global.ScoutGuide?.setFresh(false);
+    renderHub(null);
     return returnPromise;
   }
 
   async function continueReturn() {
     if (!await refreshReturn()) return false;
     var inputs = gatherInputs(), scf = resolve(inputs);
+    return await continueConfirmedReturn(inputs, scf);
+  }
+
+  async function continueConfirmedReturn(inputs, scf) {
     if (!continuityFrame(inputs, scf)) return false;
     var ok = await global.CTA.openTarget(scf.target);
     if (ok !== false && scf.id === "S-CAMPAIGN-MARK") {
@@ -780,26 +804,49 @@
     return base;
   }
 
-  async function refreshNextMoveState() {
+  async function refreshNextMoveState(activity) {
     // Read existing foundation state for established players even when an
     // unconsumed story handoff would otherwise suppress Next Move.
-    var fs = firstSignalOf(gatherInputs());
+    var inputs = gatherInputs(), fs = firstSignalOf(inputs);
     var pendingBridge = fs.eligible && fs.state === "COMPLETED" && fs.worldDiscovery === "pending";
-    if (!pendingBridge && !nextMoveEligible(gatherInputs()) && !global.Missions?.tacticalAccess?.(gatherInputs())) return;
+    if (!pendingBridge && !nextMoveEligible(inputs) && !global.Missions?.tacticalAccess?.(inputs)) return !activity;
     var api = global.S?.apiPost || global.apiPost;
-    if (typeof api !== "function") return;
-    nextMoveState.mission = null;
-    await Promise.allSettled([
-      Promise.resolve().then(() => api("/webapp/missions/state", {})).then(out => observeNextMove("/webapp/missions/state", out)),
-      Promise.resolve().then(() => api("/webapp/tactical-foundation/state", {})).then(out => observeNextMove("/webapp/tactical-foundation/state", out)),
-      global.ContextualDiscovery?.refreshNextMoveAvailability?.()
-    ]);
+    if (typeof api !== "function") return !activity;
+    // The app transport already observed any First Signal mission response.
+    // Preserve it; fetch once only when that path did not supply it.
+    if (!activity) nextMoveState.mission = null;
+    var needMission = !activity || (nextMoveEligible(inputs) && !nextMoveState.mission);
+    var foundation = Promise.resolve().then(() => api("/webapp/tactical-foundation/state", {})).then(out => {
+      observeNextMove("/webapp/tactical-foundation/state", out);
+      return out?.ok === true && typeof (out.data || out).foundationStage === "string";
+    });
+    var mission = needMission ? Promise.resolve().then(() => api("/webapp/missions/state", {})).then(out => {
+      observeNextMove("/webapp/missions/state", out);
+      return out?.ok === true;
+    }) : Promise.resolve(true);
+    var discovery = global.ContextualDiscovery;
+    var destination = activity?.destination || activity?.id;
+    var availability = !activity || activity.id === "canonical"
+      ? discovery?.refreshNextMoveAvailability?.()
+      : /^(forge|skins|quests)$/.test(destination)
+        ? discovery?.refreshNextMoveDestination?.(destination)
+        : null;
+    var result = await Promise.allSettled([foundation, mission, availability]);
+    if (!activity) return true;
+    return result[0].status === "fulfilled" && result[0].value === true
+      && result[1].status === "fulfilled" && result[1].value === true
+      && result[2].status === "fulfilled" && result[2].value !== false;
   }
 
   function observeNextMove(path, out) {
     if (!out || out.ok !== true) return;
     var data = out.data || out;
-    if (path.indexOf("/webapp/tactical-foundation/") === 0 && typeof data.foundationStage === "string") nextMoveState.foundation = data;
+    if (path.indexOf("/webapp/tactical-foundation/") === 0 && typeof data.foundationStage === "string") {
+      var currentRevision = nextMoveState.foundation?.revision;
+      if (hubActivityNavigation && Number.isFinite(currentRevision) &&
+          Number.isFinite(data.revision) && data.revision < currentRevision) return;
+      nextMoveState.foundation = data;
+    }
     else if (path === "/webapp/missions/state") nextMoveState.mission = out;
     else if (!/^\/webapp\/(?:missions\/(?:action|start|resolve)|quests\/(?:accept|complete|claim-all)|daily\/action|forge\/upgrade|skins\/(?:equip|buy|claim))$/.test(path)) return;
     else {
@@ -813,8 +860,12 @@
 
   async function openNextMove(expectedKey) {
     if (!await refreshReturn()) return false;
-    var current = resolve(gatherInputs()), choice = current.nextMove;
+    var choice = resolve(gatherInputs()).nextMove;
     if (!choice || (expectedKey && expectedKey !== choice.key)) return false;
+    return await openConfirmedNextMove(choice);
+  }
+
+  async function openConfirmedNextMove(choice, options) {
     if (choice.destination === "tactical") {
       // Guidance highlights a destination but cannot open Tactical Ops itself.
       if (choice.key === "tactical-first-attempt" && !global.GuidedNavigation?.terminal("tactical")) {
@@ -824,7 +875,7 @@
     }
     if (choice.destination === "pets" || choice.destination === "adopt") return await global.FtueGrowthP3?.open?.(choice.destination) === true;
     if (choice.destination === "mission" || choice.destination === "campaign") return await global.CTA.openTarget(choice.target);
-    return await global.ContextualDiscovery.openDestination(choice.destination);
+    return await global.ContextualDiscovery.openDestination(choice.destination, options);
   }
 
   function gatherInputs() {
@@ -911,7 +962,9 @@
       + ".ahs-story-gain{margin-top:8px;font-size:13px;font-weight:900;line-height:1.45;color:#81e5f0;}"
       + ".ahs-story-card.ahs-arrive .ahs-story-gain{animation:ahs-story-gain-reveal .32s ease-out both;}"
       + "@keyframes ahs-story-gain-reveal{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}"
-      + ".ahs-activity-list{display:grid;gap:6px;margin:8px 0 0;padding:0;list-style:none;}"
+      + ".ahs-activity-list{display:grid;gap:6px;margin:0;padding:0;list-style:none;}"
+      + ".ahs-activity-go[data-opening]{border-color:#9fd6ff;background:#183246;opacity:1;}"
+      + ".ahs-activity-card [data-activity-status]{display:block;height:2.8em;margin-top:4px;font-size:11px;line-height:1.4;color:#c7e8f5;}"
       + ".ahs-activity-go{appearance:none;width:100%;min-height:44px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;text-align:left;padding:7px 10px;border-radius:9px;border:1px solid #91e2ff35;background:#101e2a;color:#edf8ff;cursor:pointer;}"
       + ".ahs-activity-go[data-activity=canonical],.ahs-activity-go[data-activity=resume]{border-color:#91e2ff6b;background:#172e40;}"
       + ".ahs-activity-go:focus-visible{outline:2px solid #9fd6ff;outline-offset:-3px;}"
@@ -949,7 +1002,23 @@
   // V2: show a small, truthful set of playable routes; never invent a reward.
   // Nothing here changes a canonical objective, eligibility or server state.
   var hubActivityVisit = -1;
-  var hubActivityOpening = false;
+  var hubActivityNavigation = null;
+  var hubActivityRetry = false;
+  function validatedHubTacticalEntry() {
+    return hubActivityNavigation?.tactical === true && returnReady && !returnPromise;
+  }
+  function hubVisible() {
+    var hub = document.getElementById("hubBack");
+    return !!(hub && hub.getClientRects().length && document.visibilityState !== "hidden");
+  }
+  function openingLabel(choice) {
+    var labels = { tactical: "War Table", resume: "saved operation", forge: "Forge",
+      quests: "Quest Board", skins: "Skins", map_node: "the map", missions: "Missions", fortress: "MoonLab" };
+    return "Opening " + (labels[choice.destination || choice.id] || labels[choice.target?.type] || "your selected activity") + "…";
+  }
+  function activityKey(choice) {
+    return JSON.stringify([choice.id, choice.sourceId, choice.nextMoveKey, choice.target]);
+  }
   function optionalHubNextMove(scf) {
     return !!(scf?.nextMove && ["daily", "forge", "skins"].includes(scf.nextMove.key));
   }
@@ -983,6 +1052,7 @@
       detail: "Your accepted squad and mission are waiting. Continue the saved attempt.",
       label: "RESUME TACTICAL OPS" }];
     var options = [{ id: "canonical", sourceId: scf.id, nextMoveKey: scf.nextMove?.key || "",
+      target: scf.target, destination: scf.nextMove?.destination,
       title: asText(scf.situation) || "Follow your current lead",
       detail: asText(scf.why) || asText(scf.nextAction),
       label: asText(scf.goLabel) || asText(scf.nextAction) || "CONTINUE" }];
@@ -1016,6 +1086,10 @@
     ensureStyles();
     var hub = document.getElementById("hubBack");
     var root = ensureHubRoot();
+    // Rendering is not authorization. Keep the confirmed card mounted while
+    // pending; the tap handler independently validates before opening anything.
+    if (root?.querySelector(".ahs-activity-list") &&
+        (hubActivityNavigation || returnPromise || (!returnReady && (hubActivityRetry || !scf)))) return scf;
     var continuation = returnRequested && returnReady && !returnPromise && scf
       ? continuityFrame(gatherInputs(), scf) : null;
     if (hub) hub.classList.toggle("is-story-return", !!continuation || (returnRequested && (!returnReady || !!returnPromise)));
@@ -1023,7 +1097,6 @@
     if (hub) hub.classList.toggle("is-story-first-session", !!(scf && scf.hideHubGoal));
     if (hub) hub.classList.toggle("is-next-move", !!scf?.nextMove);
     if (!root) return scf;
-    setHubSignalHeading(false);
     var factionHandoff = !!(scf && scf.id === "S-FS-FACTION-HANDOFF");
     var factionHandoffSeen = false;
     if (factionHandoff) {
@@ -1032,10 +1105,12 @@
     var arriving = !!(scf && scf.id !== lastArrivedId && (scf.id === "S-FS-WORLD" || (factionHandoff && !factionHandoffSeen)));
     if (scf) lastArrivedId = scf.id;
     if (!scf) {
+      setHubSignalHeading(false);
       root.innerHTML = "";
       return scf;
     }
     if (scf.nextMove && !optionalHubNextMove(scf)) {
+      setHubSignalHeading(false);
       var returnHook = scf.returnHook
         ? '<div class="ahs-story-kicker">WORLD OPEN</div>'
           + '<div class="ahs-story-situation">You know why the Pack exists. You\'ve seen what this world became.</div>'
@@ -1083,7 +1158,6 @@
       // if the server-confirmed options have not changed.
       if (currentList?.dataset.routes === renderKey) return scf;
       root.innerHTML = '<div class="ahs-story-card ahs-activity-card"><div class="ahs-story-pad">'
-        + '<div class="ahs-story-kicker">YOUR NEXT MOVE</div>'
         + '<ul class="ahs-activity-list" aria-label="Available activities">'
         + choices.map(function (choice) {
           return '<li><button class="ahs-activity-go" type="button" data-activity="' + esc(choice.id)
@@ -1098,46 +1172,57 @@
       var status = root.querySelector("[data-activity-status]");
       status.textContent = statusText;
       for (var button of buttons) {
-        button.disabled = hubActivityOpening;
-        if (button.dataset.activity === focusedRoute && !button.disabled) button.focus({preventScroll:true});
+        if (button.dataset.activity === focusedRoute) button.focus({preventScroll:true});
         button.onclick = async function () {
-          if (hubActivityOpening) return;
+          if (hubActivityNavigation) return;
           var selected = choices.find(item => item.id === this.dataset.activity);
           if (!selected) return;
-          hubActivityOpening = true;
-          root.querySelectorAll("[data-activity]").forEach(el => { el.disabled = true; });
+          var nav = { visit: hubActivityVisit, tactical: false };
+          hubActivityNavigation = nav;
+          hubActivityRetry = false;
+          this.setAttribute("data-opening", "true");
+          status.textContent = openingLabel(selected);
+          buttons.forEach(el => { el.disabled = true; });
+          var message = "";
           try {
-            if (!await refreshReturn()) throw new Error("State refresh failed");
+            if (!await refreshReturnState(selected)) throw new Error("refresh");
+            if (nav.visit !== hubActivityVisit || !hubVisible()) return;
             var freshInputs = gatherInputs(), fresh = resolve(freshInputs);
             var available = hubActivityChoices(fresh, freshInputs);
-            if (!available.some(function (item) { return item.id === selected.id; }))
-              throw new Error("Activity changed");
+            if (!available.some(item => activityKey(item) === activityKey(selected)))
+              throw new Error("changed");
             var result = false;
             if (selected.id === "canonical") {
-              if (fresh.id !== selected.sourceId
-                  || (fresh.nextMove?.key || "") !== selected.nextMoveKey)
-                throw new Error("Story direction changed");
-              if (fresh.nextMove) result = await openNextMove(selected.nextMoveKey);
+              if (fresh.nextMove) result = await openConfirmedNextMove(fresh.nextMove, { fromHub: true });
               else if (fresh.id === "S-CAMPAIGN-MARK" && isMarkHandoffPending(campaignOf(freshInputs)))
-                result = await continueReturn();
+                result = await continueConfirmedReturn(freshInputs, fresh);
               else result = await global.CTA?.openTarget?.(fresh.target);
             } else if (selected.id === "resume" || selected.id === "tactical") {
-              result = await global.Missions?.openTacticalOps?.();
+              nav.tactical = true;
+              result = await global.Missions?.openTacticalOps?.({ hubActivity: true });
             } else {
-              result = await global.ContextualDiscovery?.openDestination?.(selected.id);
+              result = await global.ContextualDiscovery?.openDestination?.(selected.id, { fromHub: true });
             }
-            if (result === false) throw new Error("Activity unavailable");
-          } catch (_) {
-            var visibleStatus = root.querySelector("[data-activity-status]");
-            if (visibleStatus) visibleStatus.textContent = "This route changed. Refresh the Hub or choose another trail.";
+            if (result === false) throw new Error("open");
+          } catch (error) {
+            hubActivityRetry = error.message !== "changed";
+            message = error.message === "changed" ? "This route changed. Choose an available activity."
+              : "Could not open this activity. Tap to try again.";
           } finally {
-            hubActivityOpening = false;
-            root.querySelectorAll("[data-activity]").forEach(el => { el.disabled = false; });
+            hubActivityNavigation = null;
+            buttons.forEach(el => { el.disabled = false; delete el.dataset.opening; });
+            status.textContent = message;
+            if (!hubActivityRetry && hubVisible()) {
+              refreshHub("activity_finished");
+              var currentStatus = root.querySelector("[data-activity-status]");
+              if (currentStatus) currentStatus.textContent = message;
+            }
           }
         };
       }
       return scf;
     }
+    setHubSignalHeading(false);
     var storyLead = !!continuityFrame(gatherInputs(), scf);
     var go = factionHandoff ? (scf.goLabel || "Pick Faction") : (continuation ? "CONTINUE" : (scf.goLabel || scf.nextAction || "Go"));
     root.innerHTML = ""
@@ -1266,6 +1351,7 @@
   var API = {
     observeNextMove: observeNextMove,
     openNextMove: openNextMove,
+    validatedHubTacticalEntry: validatedHubTacticalEntry,
     resolveNextMove: resolveNextMove,
     contextualDiscoveryReady: contextualDiscoveryReady,
     resolve: resolve,
