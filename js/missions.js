@@ -6396,8 +6396,9 @@ function _normalizeRareDropObj(obj) {
     _tacticalOpening = true;
     try {
       const bridgeApproved = options.firstPlayableBridge === true && await firstPlayableBridgeEligible();
+      const hubValidated = options.hubActivity === true && window.StoryDelivery?.validatedHubTacticalEntry?.();
       if (!bridgeApproved &&
-          (!await window.StoryDelivery.refreshReturn() || !tacticalAccess(window.StoryDelivery.gatherInputs()))) return false;
+          ((!hubValidated && !await window.StoryDelivery.refreshReturn()) || !tacticalAccess(window.StoryDelivery.gatherInputs()))) return false;
       const ensureLoaded = window.ensureTacticalOpsLoaded || window.AHBootLoaders?.ensureTacticalOpsLoaded;
       if (typeof ensureLoaded !== "function") throw Error("Tactical Ops is unavailable. Try again.");
       await ensureLoaded(window.S?.apiPost || window.apiPost, window.Telegram?.WebApp || null, false);

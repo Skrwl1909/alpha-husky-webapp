@@ -87,7 +87,20 @@
   }
   function hide() { card?.remove(); }
   function dismiss() { if (active) { saved.seen |= active.consumed; persist(); } active = null; paused = true; hide(); }
-  async function openDestination(destination) {
+  async function refreshNextMoveDestination(destination) {
+    const path = { forge: "/webapp/forge/state", skins: "/webapp/skins", quests: "/webapp/quests/state" }[destination];
+    const fact = { forge: "forge", skins: "skin", quests: "daily" }[destination];
+    const api = global.S?.apiPost || global.apiPost;
+    if (!path || typeof api !== "function") return false;
+    try {
+      const out = await api(path, {});
+      if (out?.ok !== true) return false;
+      observe(path, out);
+      // A confirmed but unavailable option is handled by the route validator.
+      return typeof facts[fact] === "boolean";
+    } catch (_) { return false; }
+  }
+  async function openDestination(destination, options = {}) {
     if (destination === "stats") {
       const button = document.querySelector('#charBack [data-action="stats"]');
       if (!button || !global.Stats?.refresh) return false;
@@ -96,7 +109,14 @@
     const route = { forge: global.Forge, skins: global.Skins, quests: global.Quests }[destination];
     if (typeof route?.open !== "function") return false;
     global.HomeNav?.closeAll?.();
-    return await route.open() !== false;
+    try {
+      const opened = await route.open() !== false;
+      if (!opened && options.fromHub) global.HomeNav?.openHub?.();
+      return opened;
+    } catch (error) {
+      if (options.fromHub) global.HomeNav?.openHub?.();
+      throw error;
+    }
   }
   async function go() {
     const choice = active, inputs = global.StoryDelivery?.gatherInputs?.(), ctx = context();
@@ -157,6 +177,7 @@
     refresh();
   }
   global.ContextualDiscovery = { resolve, coreComplete, observe, refresh, go, dismiss, openDestination, reset,
+    refreshNextMoveDestination,
     nextMoveFacts: () => ({ daily: !!facts.daily, forge: !!facts.forge, skin: !!facts.skin }),
     refreshNextMoveAvailability: () => { facts = {}; return probe(true); }
   };
