@@ -166,6 +166,11 @@
     if (!container || !pet) return null;
     let art = safeArtUrl(pet.icon || pet.img || pet.pet_img || pet.pet_icon || pet.image);
     const cloud = "https://res.cloudinary.com/dnjwvxinh/image/upload/";
+    const starterAlpha = (pet.species ?? pet.pet_key) === "husky_alpha";
+    const localAlpha = starterAlpha ? safeArtUrl("/images/pet_progression/v1/husky_alpha.webp") : "";
+    if (localAlpha && (!art || art === "https://alphahusky.win/images/pet_progression/v1/husky_alpha.webp"
+        || art === "https://app.alphahusky.win/images/pet_progression/v1/husky_alpha.webp"
+        || (art.startsWith(cloud) && /^(v\d+\/)?pets\/husky_alpha[.]png$/.test(art.slice(cloud.length))))) art = localAlpha;
     if (art.startsWith(cloud) && /^(v\d+\/)?pets\/[\w-]+\.(png|webp|jpe?g)$/i.test(art.slice(cloud.length))) {
       art = cloud + "f_auto,q_auto,w_256,c_limit/" + art.slice(cloud.length);
     }
@@ -207,7 +212,12 @@
     image.alt = "";
     image.loading = "lazy"; image.decoding = "async"; image.referrerPolicy = "no-referrer";
     if (mirror) image.style.transform = "scaleX(-1)";
-    image.addEventListener("error", fallback, {once: true});
+    image.addEventListener("error", () => {
+      if (localAlpha && image.src !== localAlpha) {
+        image.addEventListener("error", fallback, {once:true});
+        image.src = localAlpha;
+      } else fallback();
+    }, {once: true});
     image.src = art;
     container.append(image);
     return null;

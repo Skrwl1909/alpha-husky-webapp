@@ -4,8 +4,8 @@
   const S = {
     apiPost: null, tg: null, dbg: false, busy: false, state: null,
     back: null, body: null, backBtn: null, title: null, escHandler: null,
-    view: "gallery", selected: null, sprites: [], previewTimer: null,
-    reloadNeeded: false, lastFocus: null
+    view: "gallery", selected: null, sprites: [], previewTimer: null, navOpen: false,
+    reloadNeeded: false, lastFocus: null, onReturn: null
   };
   const log = (...a) => S.dbg && console.log("[Adopt]", ...a);
   function el(tag, cls, txt) {
@@ -207,6 +207,14 @@
     price.appendChild(el("span", "", isOwned(p) ? "PACK STATUS" : isPreviewOnly(p) ? "ACCESS" : "ADOPTION COST"));
     price.appendChild(el("strong", "", isOwned(p) ? status(p) : isPreviewOnly(p) ? "PREVIEW ONLY" : priceText(p) || "See availability"));
     info.appendChild(price);
+    const path = p.evolution;
+    if (!isPreviewOnly(p) && path?.target?.name && Number.isFinite(path.requiredLevel)) {
+      const milestone = el("div", "adopt-evolution");
+      milestone.appendChild(el("div", "adopt-eyebrow", "FORM EVOLUTION"));
+      milestone.appendChild(el("strong", "", path.target.name));
+      milestone.appendChild(el("span", "", `Requires level ${path.requiredLevel} · Review costs and gains in Companion Den`));
+      info.appendChild(milestone);
+    }
     if (S.dbg) info.appendChild(el("div", "adopt-debug", `petKey=${petKey(p)} | petName=${p.petName || p.name || ""} | resolvedPetKey=${p.resolvedPetKey || p.petKey || petKey(p)} | hasSpriteMeta=${!!(p.spriteSheetUrl && p.sprite)} | spriteUrl=${p.spriteSheetUrl ? "yes" : "no"} | PetSprite=${window.PetSprite ? "yes" : "no"}`));
     surface.appendChild(info);
     S.body.appendChild(surface);
@@ -297,6 +305,8 @@
     if (S.busy) return;
     clearSprites();
     S.back?.remove();
+    if (S.navOpen) window.navClose?.("adoptionCenterModal");
+    S.navOpen = false;
     document.body.classList.remove("adopt-lock");
     if (S.escHandler) document.removeEventListener("keydown", S.escHandler);
     S.escHandler = null;
@@ -305,6 +315,9 @@
     S.selected = null;
     S.lastFocus?.focus?.();
     S.lastFocus = null;
+    const onReturn = S.onReturn;
+    S.onReturn = null;
+    try { onReturn?.(); } catch (e) { log("return to companion den failed", e); }
   }
   function goBack() { if (S.busy) return; if (S.view === "gallery") close(); else returnToGallery(); }
   function buildModal() {
@@ -313,6 +326,7 @@
     S.lastFocus = document.activeElement;
     const back = el("div", "adopt-backdrop");
     const modal = el("div", "adopt-modal");
+    modal.id = "adoptionCenterModal";
     modal.setAttribute("role", "dialog");
     modal.setAttribute("aria-modal", "true");
     modal.setAttribute("aria-labelledby", "adopt-title");
@@ -335,10 +349,24 @@
     document.addEventListener("keydown", S.escHandler);
     S.back = back; S.body = body; S.backBtn = backBtn; S.title = title;
   }
-  async function open() {
+  async function open({ onReturn } = {}) {
     if (S.back) return;
     buildModal();
+    S.onReturn = typeof onReturn === "function" ? onReturn : null;
     document.body.appendChild(S.back);
+    if (typeof window.navOpen === "function" && typeof window.navClose === "function") {
+      S.navOpen = true;
+      window.navOpen("adoptionCenterModal", {
+        isOpen: () => !!S.back?.isConnected,
+        canClose: () => {
+          if (S.busy) return false;
+          if (S.view !== "gallery") { void returnToGallery(); return false; }
+          return true;
+        },
+        close,
+        fallback: false
+      });
+    }
     document.body.classList.add("adopt-lock");
     S.backBtn.focus();
     S.body.appendChild(el("p", "adopt-empty", "Loading companions…"));
@@ -366,6 +394,8 @@
       .adopt-body{box-sizing:border-box;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:16px 16px calc(24px + var(--ah-inset-bottom, env(safe-area-inset-bottom, 0px)));scrollbar-width:thin}
       .adopt-body *{box-sizing:border-box}.adopt-body button{font-family:inherit;color:inherit}
       .adopt-eyebrow,.adopt-stage-label{font-size:10px;font-weight:850;letter-spacing:.18em;color:#8dcadd;text-transform:uppercase}
+      .adopt-evolution{padding:10px 11px;margin-top:10px;background:linear-gradient(145deg,#273842,#18232c);border:1px solid #506672;border-left:2px solid #ba9369;border-radius:6px;display:grid;gap:4px}
+      .adopt-evolution>strong{font-size:14px;color:#f2e9db}.adopt-evolution>span{font-size:11px;color:#bdcbd2}
       .adopt-intro-line{margin:6px 0 12px;font-size:14px;color:#c4d2da}
       .adopt-bal{display:flex;gap:8px;flex-wrap:wrap}.adopt-balance{font-size:11px;letter-spacing:.04em;border:1px solid #52637175;background:#141f2a;padding:6px 10px;border-radius:6px;color:#d7e4e9}
       .adopt-featured,.adopt-detail-stage,.adopt-success{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(circle at 50% 40%,#223947 0%,#131e2a 50%,#0c141e 100%);border:1px solid #405868;border-radius:12px}
