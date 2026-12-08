@@ -120,12 +120,12 @@
       #mypetsModal .den-primary {background:linear-gradient(141deg,#9f7446,#6f482d);border-color:#d2a477;color:#fff8e7;font-weight:850}
       #mypetsModal .den-hero {position:relative;border:1px solid #516571;border-radius:11px;overflow:hidden;background:#111b23}
       #mypetsModal .den-stage {
-        position:relative;isolation:isolate;height:clamp(185px,58vw,270px);overflow:hidden;
+        position:relative;isolation:isolate;height:clamp(200px,62vw,290px);overflow:hidden;
         background:
           linear-gradient(0deg,#101920 3%,transparent 36%,#0b141929 72%,#0c1b27a0),
           radial-gradient(ellipse at 51% 40%,#48778960 3%,transparent 63%),
           url("/images/alpha_den/den_background_empty.webp") center 66%/cover #132333;
-        border-bottom:1px solid #80969e61;
+        border-bottom:1px solid #80969e61;box-shadow:inset 0 -22px 28px -20px #030609;
       }
       #mypetsModal .den-stage::before {position:absolute;inset:0;content:"";background:linear-gradient(110deg,#050b1040,transparent 34%,transparent 64%,#04080e70);z-index:-1}
       #mypetsModal .den-hero .den-art {position:absolute;inset:6px 6px 0;height:auto;overflow:hidden}
@@ -155,6 +155,9 @@
       #mypetsModal .den-progress .den-primary,#mypetsModal .den-adopt {width:100%;margin-top:5px}
       #mypetsModal .den-note,#mypetsModal .den-copy,#mypetsModal .den-guidance,#mypetsModal .den-warning,#mypetsModal .den-empty p {font-size:12px;line-height:1.4;color:var(--den-muted);margin:7px 0}
       #mypetsModal .den-inline-status {margin:0;overflow-wrap:anywhere}
+      #mypetsModal .den-milestone {display:grid;gap:3px;margin:10px 0 6px;padding:8px 9px;border:1px solid #8a6a486b;border-left:2px solid #d29e69;border-radius:5px;background:linear-gradient(120deg,#7253353d,#17232c)}
+      #mypetsModal .den-milestone .den-kicker {color:var(--den-gold);margin-bottom:0}
+      #mypetsModal .den-milestone .den-copy {margin:0;overflow-wrap:anywhere}
       #mypetsModal .den-copy strong,#mypetsModal .den-progress-label b {color:var(--den-ink)}
       #mypetsModal .den-sheet {border-color:#6e6655}
       #mypetsModal .den-sheet h2 {font-size:21px}
@@ -199,10 +202,10 @@
       #mypetsModal .petDebug {font-size:10px;overflow-wrap:anywhere;color:var(--den-muted)}
       #mypetsModal .den-confirmed {border-color:#b28358}
       #mypetsModal .den-reveal .den-stage::after {position:absolute;inset:0;content:"";pointer-events:none;z-index:2;
-        background:radial-gradient(ellipse at 51% 52%,#ffe8bdcd,#e2ac6d46 34%,transparent 69%);animation:den-evolution-light .74s ease-out both}
-      #mypetsModal .den-reveal .den-hero-art,#mypetsModal .den-reveal .den-art {animation:den-evolution-form .74s ease-out both}
-      @keyframes den-evolution-light {0%{opacity:0;transform:scale(.8)}28%{opacity:1}100%{opacity:0;transform:scale(1.18)}}
-      @keyframes den-evolution-form {0%{opacity:.5;transform:scale(.985)}100%{opacity:1;transform:scale(1)}}
+        background:radial-gradient(ellipse at 51% 52%,#ffe8bdcd,#e2ac6d46 34%,transparent 69%);animation:den-evolution-light .86s ease-out both}
+      #mypetsModal .den-reveal .den-hero-art,#mypetsModal .den-reveal .den-art {animation:den-evolution-form .86s ease-out both}
+      @keyframes den-evolution-light {0%{opacity:0;transform:scale(.82)}32%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(1.13)}}
+      @keyframes den-evolution-form {0%,15%{opacity:.38;transform:scale(.975)}61%,100%{opacity:1;transform:scale(1)}}
       .ah-perf-lite #mypetsModal .den-reveal .den-stage::after,.ah-perf-lite #mypetsModal .den-reveal .den-art {animation:none}
       .ah-perf-lite #mypetsModal .den-reveal .den-stage::after {display:none}
       @media(prefers-reduced-motion:reduce) {
@@ -559,7 +562,7 @@
       </section>
       ${receipt ? renderReceipt(pet,receipt) : `<div class="den-progress">
         ${Number.isFinite(needed) && needed > 0 ? `<div class="den-progress-label"><span>Care &amp; training XP</span><b>${xp} / ${needed}</b></div><progress aria-label="Care and training XP" max="${needed}" value="${Math.min(needed,xp)}"></progress>` : ""}
-        ${evo?.target?.name ? `<p class="den-copy"><strong>${escapeHtml(evo.target.name)}</strong>${Number.isFinite(evo.requiredLevel) ? " · Lv " + evo.requiredLevel : ""}${evo.ready ? " · Ready" : ""}</p>` : ""}
+        ${evo?.target?.name ? `<div class="den-milestone"><span class="den-kicker">Evolution path</span><p class="den-copy"><strong>${escapeHtml(evo.target.name)}</strong>${Number.isFinite(evo.requiredLevel) ? " · Lv " + evo.requiredLevel : ""}${evo.ready ? " · Ready" : ""}</p></div>` : ""}
         ${pet.type === "husky" && evo?.target?.type === "husky_alpha" && evo.blockedReason === "LEVEL_REQUIRED" ? '<p class="den-note">Earn companion XP in the Arena. Use Feed or Pet to apply XP earned in Shadow Spar toward care levels.</p>' : ""}
         ${primary}
       </div>`}

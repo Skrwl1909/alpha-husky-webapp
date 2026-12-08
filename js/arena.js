@@ -3,7 +3,7 @@
   "use strict";
 
   const API = "/webapp/pet-arena";
-  const ART_SHEET = "/css/pet_arena.css?v=pack-progression-pet-arena-v1";
+  const ART_SHEET = "/css/pet_arena.css?v=pet-presentation-arena-v1";
   const ART_ROOT = "/images/pet_arena/v1";
   const PASSIVE_ART = new Set(["savage_execute","iron_fur","blood_rage","phantom_step","backstab","venom_fang","void_howl","soul_drain","glitch_burst"]);
   function crest(key, className = "") {
@@ -20,6 +20,7 @@
     opener: null, back: null, reviewKey: null
   };
   const reduced = w.matchMedia?.("(prefers-reduced-motion: reduce)");
+  const staticMotion = () => reduced?.matches || document.documentElement.classList.contains("ah-perf-lite");
   const root = () => document.getElementById("petArenaModal");
   const el = sel => root()?.querySelector(sel);
   const text = val => String(val ?? "");
@@ -35,6 +36,15 @@
     trickster: "In eligible Tactical Ops: Hamstring slows the target.",
     mystic: "In eligible Tactical Ops: Dampen reduces the target’s attack."
   });
+  // Descriptive only: the canonical matchup rule remains in backend arena.py.
+  // Do not infer an archetype from art/name or predict the result.
+  const ARENA_MATCHUP = Object.freeze({feral:"trickster",trickster:"mystic",mystic:"feral"});
+  function matchupLine(player, opponent) {
+    const a = text(player?.archetype).toLowerCase(), b = text(opponent?.archetype).toLowerCase();
+    if (!Object.hasOwn(ARENA_MATCHUP,a) || !Object.hasOwn(ARENA_MATCHUP,b)) return "";
+    if (a === b) return "Same archetype · no matchup edge";
+    return `${label(ARENA_MATCHUP[a] === b ? a : b)} has the archetype edge`;
+  }
   const FINISH = Object.freeze({
     ko: "Decided by knockout.", time_hp: "Decided by remaining HP when the round limit was reached.",
     time_dmg: "Decided by total damage after both pets finished on the same HP.",
@@ -77,7 +87,7 @@
     shell.innerHTML = `
       <section class="pa-panel" role="dialog" aria-modal="true" aria-labelledby="paTitle">
         <header class="pa-head">
-          <div><p class="pa-kicker">Companion Training</p><h2 id="paTitle">Pet Arena</h2></div>
+          <div><p class="pa-kicker">Frostbound Ring</p><h2 id="paTitle">Pet Arena</h2></div>
           <button type="button" data-pa-close aria-label="Close Pet Arena">×</button>
         </header>
         <nav class="pa-tabs" aria-label="Pet Arena sections">
@@ -190,7 +200,7 @@
       return mark;
     };
     const spriteSheetUrl = safeArtUrl(pet.spriteSheetUrl || pet.sprite_sheet_url);
-    if (animate && !reduced?.matches && art && spriteSheetUrl && w.PetSprite?.hasSprite?.({...pet, spriteSheetUrl})) {
+    if (animate && !staticMotion() && art && spriteSheetUrl && w.PetSprite?.hasSprite?.({...pet, spriteSheetUrl})) {
       try {
         const api = w.PetSprite.mount(container, {...pet, spriteSheetUrl}, {state:"idle", fallbackUrl:art, mirror, alt:text(pet.name)});
         if (api) {
@@ -422,8 +432,8 @@
     const statNames = [["STR","str","strength"],["AGI","agi","agility"],["DEF","def","defense"],["VIT","vit","vitality"],["INT","int","intelligence"],["LUCK","luk","luck"]];
     const stats = statNames.map(([name,short,long]) => [name,integer(pet.stats?.[short] ?? pet.stats?.[long])])
       .filter(([,value]) => value !== null).map(([name,value]) => `${name} ${value}`).join(" · ");
-    const card = `<div class="pa-card pa-current">
-      <div class="pa-art" data-pa-preview></div><div><span class="pa-badge">${crest(role)}<span class="pa-chip">${e(label(role))}</span></span><h3>${e(pet.name)}</h3>
+    const card = `<div class="pa-card pa-current" data-pa-featured="${state.tab === "duel"}">
+      <div class="pa-art" data-pa-preview></div><div><span class="pa-badge">${crest(role)}<span class="pa-chip">${e(label(role))}</span></span><h3>${e(pet.name)}</h3><span class="pa-level">Lv ${shown(pet.level)}${text(pet.id) === text(state.model.equippedPetId) ? " · Equipped" : ""}</span>
         ${pet.specialization ? `<p class="pa-muted">${e(pet.specialization)}</p>` : ""}
         <p class="pa-muted">${e(ROLE[role] || "This companion uses its existing Tactical Ops role.")}</p>
         ${stats ? `<details class="pa-stats"><summary>Current pet stats</summary><span class="pa-muted">${e(stats)}</span></details>` : ""}</div></div>`;
@@ -453,7 +463,7 @@
     const resources = state.model.resources || {};
     const pending = state.model.pendingUpgrade;
     target.innerHTML = `<section class="pa-compact">${card}
-      <div class="pa-card pa-card-title"><strong>Arena materials</strong><span class="pa-muted">${shown(resources.runeDust)} Rune Dust · ${shown(resources.moonstoneOrb)} Moonstone Orb</span></div>
+      <div class="pa-card pa-card-title pa-materials"><strong>Arena materials</strong><span class="pa-muted">${shown(resources.runeDust)} Rune Dust · ${shown(resources.moonstoneOrb)} Moonstone Orb</span></div>
       <p class="pa-muted">These passives affect Arena duels, not Tactical Ops. Check Campaign Rewards for available Rune Dust.</p>
       ${state.model.available === false ? '<p class="pa-muted">Arena entry and upgrades unavailable on this account.</p>' : ""}
       ${pending?.requestId && !state.pending ? `<div class="pa-card pa-compact">
@@ -465,8 +475,8 @@
         return `<article class="pa-card pa-passive">
           <div class="pa-card-title"><span class="pa-badge">${passiveIcon(p.key)}<h4>${e(p.name)}</h4></span><span class="pa-chip">Lv ${level ?? "—"}/${max ?? "—"}</span></div>
           <dl><div><dt>Current</dt><dd>${e(summarizeEffect(p.currentEffect) || "No effect listed")}</dd></div>
-            <div><dt>${level !== null && level === max ? "Status" : "Next level"}</dt><dd>${e(level !== null && level === max ? "Fully upgraded" : summarizeEffect(p.nextEffect) || "Unavailable")}</dd></div></dl>
-          ${p.cost ? `<div class="pa-actions"><span class="pa-muted">${e(costText(p.cost))}</span>
+            <div class="pa-passive-next"><dt>${level !== null && level === max ? "Status" : "Next level"}</dt><dd>${e(level !== null && level === max ? "Fully upgraded" : summarizeEffect(p.nextEffect) || "Unavailable")}</dd></div></dl>
+          ${p.cost ? `<div class="pa-actions"><span class="pa-cost">${e(costText(p.cost))}</span>
            ${active ? `<button type="button" data-pa-dismiss>Cancel</button><button type="button" class="pa-primary" data-pa-upgrade="${e(p.key)}" ${canUpgrade ? "" : "disabled"}>Confirm Lv ${(level ?? 0)+1}</button>`
              : `<button type="button" data-pa-review="${e(p.key)}" ${canUpgrade ? "" : "disabled"}>${canUpgrade ? "Upgrade" : "Unavailable"}</button>`}</div>` : ""}</article>`;
       }).join("") || '<p class="pa-muted">No Arena passives are available for this companion.</p>'}</div></section>`;
@@ -588,7 +598,7 @@
     state.tab = "duel"; state.battle = battle; state.battleSeenId = battle.id; state.step = 0;
     renderBattle();
     el("[data-pa-battle-heading]")?.focus();
-    if (!reduced?.matches && battle.events.length) play();
+    if (!staticMotion() && battle.events.length) play();
     else if (!battle.events.length) finish();
   }
 
@@ -608,17 +618,20 @@
     el("[data-pa-footer]").innerHTML = returnButton();
     const b = state.battle;
     const tag = b.mode ? label(b.mode) : "Confirmed duel";
+    const matchup = matchupLine(b.player,b.opponent);
     el("[data-pa-content]").innerHTML = `<div class="pa-duel">
       <div class="pa-card-title"><h3 tabindex="-1" data-pa-battle-heading>${e(tag)}</h3>
         ${integer(b.wager) !== null ? `<span class="pa-muted">${integer(b.wager) ? shown(b.wager) + " Bones wager" : "No wager"}</span>` : ""}</div>
       <div class="pa-stage">
         <div class="pa-combatants">${fighterMarkup(b.player,"player")}${fighterMarkup(b.opponent,"opponent")}</div>
         <div class="pa-arena-view">
+          <span class="pa-versus" aria-hidden="true">VS</span>
           <div class="pa-ground" aria-hidden="true"></div>
           <div class="pa-actor" data-actor="player"><div class="pa-art"></div></div>
           <div class="pa-actor" data-actor="opponent"><div class="pa-art"></div></div>
         </div>
-        <div class="pa-event"><span class="pa-effect-icons" aria-hidden="true" data-pa-effect-icons></span><p data-pa-event>${b.events.length ? "Combatants ready" : "No action log is available for this duel."}</p></div>
+        ${matchup ? `<p class="pa-matchup">${e(matchup)}</p>` : ""}
+        <div class="pa-event"><span class="pa-event-count" data-pa-event-count ${b.events.length ? "" : "hidden"}>0 / ${b.events.length}</span><span class="pa-effect-icons" aria-hidden="true" data-pa-effect-icons></span><p data-pa-event>${b.events.length ? "Combatants ready" : "No action log is available for this duel."}</p></div>
       </div>
       <div class="pa-card pa-result" data-pa-result role="status" aria-atomic="true" hidden></div>
       <div class="pa-actions" data-pa-battle-controls></div>
@@ -665,12 +678,15 @@
     el("[data-pa-log]").append(line);
     if (announce) {
       el("[data-pa-event]").textContent = log;
+      el("[data-pa-event-count]").textContent = `${state.step} / ${b.events.length}`;
+      const event = el(".pa-event");
+      event.dataset.emphasis = step.critical === true && damage > 0 ? "critical" : step.dodge === true ? "dodge" : effects.length ? "passive" : damage > 0 ? "hit" : "";
       const actual = Array.isArray(step.effects) ? [...new Set(step.effects.map(a => a?.key).filter(a => PASSIVE_ART.has(a)))] : [];
       el("[data-pa-effect-icons]").innerHTML = actual.map(key => passiveIcon(key, "pa-trigger-icon")).join("");
     }
     updateHp("player", step.playerHp, integer(b.player.hpMax ?? b.player.maxHp ?? b.player.max_hp));
     updateHp("opponent", step.opponentHp, integer(b.opponent.hpMax ?? b.opponent.maxHp ?? b.opponent.max_hp));
-    if (animate && attacked && target && !reduced?.matches) {
+    if (animate && attacked && target && !staticMotion()) {
       [player, opponent].forEach(unit => { delete unit.dataset.phase; });
       // Skip synthetic reactions: replay animates only a recorded hit or dodge.
       if (step.dodge === true || damage > 0) {
@@ -738,7 +754,7 @@
       const loser = winner === "player" ? "opponent" : "player";
       el(`[data-actor="${winner}"]`).dataset.phase = "victory";
       el(`[data-actor="${loser}"]`).dataset.phase = "defeat";
-      (winner === "player" ? state.playerSprite : state.opponentSprite)?.play?.("victory");
+      if (!staticMotion()) (winner === "player" ? state.playerSprite : state.opponentSprite)?.play?.("victory");
     }
     renderControls();
   }

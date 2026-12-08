@@ -1,4 +1,4 @@
-#petArenaModal{--pa-line:#40566c;--pa-ice:#9be4f4;--pa-text:#f0f5fc;--pa-muted:#c0cfde;--pa-gold:#f6cf8b;position:fixed;inset:0;z-index:10030;box-sizing:border-box;display:grid;align-items:end;justify-items:center;background:#050810d9;padding:max(10px,env(safe-area-inset-top),var(--tg-content-safe-area-inset-top,0px),var(--ah-safe-top,0px)) 9px max(10px,env(safe-area-inset-bottom),var(--tg-content-safe-area-inset-bottom,0px),var(--ah-safe-bottom,0px));color:var(--pa-text);font-family:inherit;font-size:14px;line-height:1.45}
+#petArenaModal{--pa-line:#40566c;--pa-ice:#9be4f4;--pa-text:#f0f5fc;--pa-muted:#c0cfde;--pa-gold:#f6cf8b;position:fixed;inset:0;z-index:10030;box-sizing:border-box;display:grid;align-items:end;justify-items:center;background:#050810d9;grid-template-rows:minmax(0,1fr);padding:max(8px,var(--ah-chrome-top,0px),var(--ah-safe-top,0px),calc(max(env(safe-area-inset-top,0px),var(--tg-safe-area-inset-top,0px)) + var(--tg-content-safe-area-inset-top,0px))) max(8px,env(safe-area-inset-right,0px),var(--ah-safe-right,0px)) max(8px,env(safe-area-inset-bottom,0px),var(--tg-content-safe-area-inset-bottom,0px),var(--ah-safe-bottom,0px)) max(8px,env(safe-area-inset-left,0px),var(--ah-safe-left,0px));color:var(--pa-text);font-family:inherit;font-size:14px;line-height:1.45}
 #petArenaModal[hidden]{display:none}
 #petArenaModal *,#petArenaModal *::before,#petArenaModal *::after{box-sizing:border-box}
 #petArenaModal [hidden]{display:none!important}
@@ -10,7 +10,7 @@
 #petArenaModal h4{font-size:15px}
 #petArenaModal .pa-kicker{color:var(--pa-ice);font-size:10px;font-weight:800;letter-spacing:.17em;text-transform:uppercase}
 #petArenaModal .pa-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:8px 12px 0}
-#petArenaModal .pa-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px;display:grid;gap:10px}
+#petArenaModal .pa-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;padding:12px;display:grid;gap:10px}
 #petArenaModal button,#petArenaModal select{font:inherit;color:inherit;min-width:44px;min-height:44px;border:1px solid #6f8dac65;border-radius:9px;background:#243448;padding:6px 10px;overflow-wrap:anywhere}
 #petArenaModal button:not(:disabled){cursor:pointer}
 #petArenaModal button:focus-visible,#petArenaModal select:focus-visible,#petArenaModal summary:focus-visible{outline:2px solid var(--pa-ice);outline-offset:2px}
@@ -97,3 +97,24 @@
 /* Existing static pet portraits have modest transparent padding under the paws. */
 #petArenaModal .pa-actor .pa-art>img:not(.pa-art-fallback){translate:0 6%}
 #petArenaModal .pa-actor .pa-art canvas{translate:0 6%}
+
+/* Frostbound Ring: existing artwork and receipt data, with no extra renderer. */
+#petArenaModal .pa-head{background:linear-gradient(105deg,#1d3141,#101a25 68%);border-bottom-color:#7ca4b26b}
+#petArenaModal .pa-current[data-pa-featured=true]{grid-template-columns:minmax(86px,32%) minmax(0,1fr);min-height:116px;gap:12px;background:radial-gradient(ellipse at 17% 63%,#3e626d99,transparent 52%),linear-gradient(152deg,#203441,#121b26 72%)}
+#petArenaModal .pa-current[data-pa-featured=true] .pa-art{height:clamp(76px,25vw,126px)}
+#petArenaModal .pa-current h3{overflow-wrap:anywhere}
+#petArenaModal .pa-level{color:var(--pa-gold);font-size:11px;font-weight:750}
+#petArenaModal .pa-label .pa-badge{display:flex}
+#petArenaModal .pa-versus{position:absolute;z-index:1;left:50%;top:9px;translate:-50% 0;padding:3px 7px;border:1px solid #a0b5bd64;border-radius:5px;background:#101c29d9;color:#f8dba2;font-size:10px;font-weight:850;letter-spacing:.08em}
+#petArenaModal .pa-stage .pa-event{justify-content:flex-start;min-height:50px;text-align:left;border-top:1px solid #68869863}
+#petArenaModal .pa-event-count{flex:none;padding:3px 5px;border-radius:4px;background:#223849;color:#c5ecfb;font-size:10px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#petArenaModal .pa-event[data-emphasis=critical]{border-top-color:#f0c483;color:#ffe6ad}
+#petArenaModal .pa-event[data-emphasis=passive]{border-top-color:#b29ad5}
+#petArenaModal .pa-event[data-emphasis=dodge]{border-top-color:var(--pa-ice)}
+#petArenaModal .pa-result[data-outcome=victory]{background:linear-gradient(105deg,#284238,#141f28 69%)}
+#petArenaModal .pa-result[data-outcome=defeat]{background:linear-gradient(105deg,#473039,#141f28 69%)}
+#petArenaModal .pa-passive .pa-passive-next{background:linear-gradient(155deg,#24374a,#142230);border:1px solid #7299b042}
+#petArenaModal .pa-cost{font-size:12px;font-weight:760;color:var(--pa-gold)}
+#petArenaModal .pa-materials{border-color:#8f755466}
+.ah-perf-lite #petArenaModal .pa-actor .pa-art{animation:none}
+#petArenaModal .pa-matchup{padding:3px 6px 5px;text-align:center;background:#101b26;color:#e5cfa4;font-size:11px}
