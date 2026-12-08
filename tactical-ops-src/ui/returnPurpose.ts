@@ -29,6 +29,22 @@ export function nextFieldContract(field?: FieldOpsProgression) {
   return contract ? { missionId, title: contract.name, reason: contract.objective, tier: "standard", resume: false } as const : null;
 }
 
+// Context for an already unlocked, server-saved choice. This is advice, not
+// a damage forecast, movement guarantee, selection, or reward check.
+export function fieldRendDecision(
+  choice: "rend" | "reach-rend",
+  objective: NonNullable<ReturnType<typeof getMissionDef>>["objectiveType"] | undefined,
+): string {
+  if (choice === "rend") return objective === "HOLD"
+    ? "Stronger hit when a contester closes in."
+    : "Stronger hit if you can get adjacent.";
+  if (objective === "HOLD") return "Threaten from two cells without leaving the relay.";
+  if (objective === "RECOVER") return "Strike from two cells without stepping off your route.";
+  if (objective === "INTERCEPT") return "Reach a fleeing target from two cells if in line of attack.";
+  if (objective === "SURVIVE") return "Strike from two cells without moving into melee.";
+  return "Trade some direct damage for the option to strike from two cells.";
+}
+
 export function reachRendLoadoutMission(p: FoundationProgressionState | null, result: FieldResult | null) {
   if (result?.contractAward?.reward !== "reach-rend") return;
   const field = p?.fieldOps;
