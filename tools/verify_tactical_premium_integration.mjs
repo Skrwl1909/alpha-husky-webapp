@@ -9,6 +9,14 @@ const heads=['02908d0c2e9d65c16efc406cff3fae3f6316cade','de5a506d1142b2c61eb8fd8
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1024});
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
+/* tools/verify_pack_build_loop_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_pack_build_loop_provenance.mjs').trim()) {
+ const expected='448054aca89ab4318620a4455473704284e09195';
+ assert.equal(git('rev-parse','HEAD:tools/verify_pack_build_loop_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_pack_build_loop_provenance.mjs','tools/verify_pack_build_loop_provenance.mjs').trim(),expected);
+ const {verifyPackBuildLoop}=await import('./verify_pack_build_loop_provenance.mjs');
+ verifyPackBuildLoop(expected);process.exit(0);
+}
 /* tools/verify_hub_navigation_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_hub_navigation_provenance.mjs').trim()) {
  const expected='3d00ad7d367041b969ac922a1145dee1d1a6f024';
