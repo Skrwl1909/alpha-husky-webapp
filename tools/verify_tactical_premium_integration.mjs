@@ -9,6 +9,14 @@ const heads=['02908d0c2e9d65c16efc406cff3fae3f6316cade','de5a506d1142b2c61eb8fd8
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1024});
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
+/* tools/verify_pet_progression_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_pet_progression_provenance.mjs').trim()) {
+ const expected='8b8f8f61a159ea88a4b44e24ff7bf5dd773838e4';
+ assert.equal(git('rev-parse','HEAD:tools/verify_pet_progression_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_pet_progression_provenance.mjs','tools/verify_pet_progression_provenance.mjs').trim(),expected);
+ const {verifyPetProgression}=await import('./verify_pet_progression_provenance.mjs');
+ verifyPetProgression(expected);process.exit(0);
+}
 /* tools/verify_reward_experience_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_reward_experience_provenance.mjs').trim()) {
  const expected='64dff51bd7045c116d5e70661ad8c9e7c15cebe3';

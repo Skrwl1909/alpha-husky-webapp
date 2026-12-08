@@ -282,7 +282,7 @@
     }
     const loadScript = getLoadScript();
     return await once("adopt", async () => {
-      await loadScript("js/adopt.js");
+      await loadScript("js/adopt.js?release=pet-progression-evolution-v1");
       try { global.Adopt?.init?.(deps); } catch (_) {}
       return true;
     });
@@ -338,7 +338,7 @@
     }
     const loadScript = getLoadScript();
     return await once("mypets", async () => {
-      await loadScript("js/mypets.js?release=first-session-pets-v1-hub-v3");
+      await loadScript("js/mypets.js?release=pet-progression-evolution-v1");
       try { global.MyPets?.init?.(deps); } catch (_) {}
       return true;
     });

@@ -1,0 +1,28 @@
+name: Pet Progression & Evolution V1
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'js/mypets.js'
+      - 'js/adopt.js'
+      - 'js/pet_sprite.js'
+      - 'js/boot_loaders.js'
+      - 'tools/verify_pet_progression_browser.mjs'
+      - '.github/workflows/pet-progression-evolution.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  companion-den:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node tools/verify_pet_progression_browser.mjs
+      - run: node tools/verify_first_session_hub_pets_v1.mjs
