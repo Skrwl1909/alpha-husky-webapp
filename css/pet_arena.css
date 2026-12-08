@@ -118,3 +118,11 @@
 #petArenaModal .pa-materials{border-color:#8f755466}
 .ah-perf-lite #petArenaModal .pa-actor .pa-art{animation:none}
 #petArenaModal .pa-matchup{padding:3px 6px 5px;text-align:center;background:#101b26;color:#e5cfa4;font-size:11px}
+
+/* Grounded event cue: it never shifts or distorts either companion portrait. */
+#petArenaModal .pa-strike-cue{position:absolute;z-index:2;bottom:10%;translate:-50% 0;pointer-events:none;max-width:36%;padding:3px 6px;border:1px solid #e18f7388;border-radius:5px;background:#20202be8;color:#ffd8c8;font-size:clamp(10px,2.8vw,12px);font-weight:850;line-height:1.2;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+#petArenaModal .pa-strike-cue[hidden]{display:none}
+#petArenaModal .pa-strike-cue[data-side=player]{left:20%}
+#petArenaModal .pa-strike-cue[data-side=opponent]{left:80%}
+#petArenaModal .pa-strike-cue[data-kind=critical]{border-color:#f0c483b0;background:#342623ed;color:#ffe6ad}
+#petArenaModal .pa-strike-cue[data-kind=dodge]{border-color:#82d5e9a0;background:#152c39ed;color:#c9f4ff}

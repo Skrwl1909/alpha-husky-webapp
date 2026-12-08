@@ -149,11 +149,17 @@ try {
   assert.match(await page.locator('[data-pa-event]').textContent(),/was dodged/);
   assert.equal(await page.locator('[data-pa-event-count]').textContent(),'1 / 3');
   assert.equal(await page.locator('.pa-matchup').textContent(),'Mystic has the archetype edge');
+  const cue = page.locator("[data-pa-strike-cue]");
+  assert.equal(await cue.textContent(),'Dodge');
+  assert.equal(await cue.getAttribute('data-side'),'player');
+  assert.equal(await cue.getAttribute('aria-hidden'),'true');
   assert.equal(await page.locator('.pa-trigger-icon').count(),0);
   await dialog.getByRole('button',{name:'Next event'}).click();
   assert.match(await page.locator('[data-pa-event]').textContent(),/Critical.*Blood Rage/);
   assert.equal(await page.locator('[data-pa-event-count]').textContent(),'2 / 3');
   assert.equal(await page.locator('.pa-event').getAttribute('data-emphasis'),'critical');
+  assert.equal(await cue.textContent(),'Critical · 20 dmg');
+  assert.equal(await cue.getAttribute('data-side'),'opponent');
   assert.equal(await page.locator('.pa-actor[data-phase=attack]').count(),0);
   assert.equal(await page.locator('.pa-trigger-icon').count(),1);
   assert.match(await page.locator('.pa-trigger-icon').getAttribute('src'),/blood_rage\.webp$/);
@@ -166,6 +172,9 @@ try {
       const actors = Array.from(view.querySelectorAll('.pa-actor')).map(a => a.getBoundingClientRect());
       return { r:r.toJSON(), image:image.toJSON(), actors:actors.map(a=>a.toJSON()) };
     });
+    const badge = await cue.boundingBox(), arena = anchors.r;
+    assert.ok(badge && badge.x >= arena.x && badge.x + badge.width <= arena.x + arena.width);
+    assert.ok(badge.y >= Math.max(...anchors.actors.map(a=>a.bottom)));
     const artY = anchors.image.top + .52 * anchors.image.height;
     assert.ok(anchors.actors.every(a => Math.abs(a.bottom - artY) < 1));
     for (const [index,x] of [.20,.80].entries()) {
@@ -275,6 +284,7 @@ try {
   assert.equal(await lite.locator('.pa-actor[data-phase=attack]').count(),0);
   await lite.getByRole('button',{name:'Skip to result'}).click();
   assert.match(await lite.locator('[data-pa-result]').textContent(),/Victory[\s\S]*\+2 Scrap/);
+  assert.equal(await lite.locator('[data-pa-strike-cue]').isVisible(),false);
   await lite.close();
 
   console.log('PASS Pet Arena: own-pet/equip, passive preview + idempotent retry, queue/practice, server receipt renderer, zero HP, art anchors/trigger icons, reduced motion, rollback compatibility and 320–430 px');
