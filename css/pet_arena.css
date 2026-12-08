@@ -97,3 +97,8 @@
 /* Existing static pet portraits have modest transparent padding under the paws. */
 #petArenaModal .pa-actor .pa-art>img:not(.pa-art-fallback){translate:0 6%}
 #petArenaModal .pa-actor .pa-art canvas{translate:0 6%}
+
+/* The live sheet supplies its own attack and hit reaction; keep the old CSS cue
+   for static art, loading/error fallbacks, and recorded dodges. */
+#petArenaModal .pa-actor:is([data-phase="attack"],[data-phase="hurt"]) .pa-art:has(.pa-bundled-motion canvas[style*="display: block"]){animation:none}
+#petArenaModal .pa-actor .pa-bundled-facing-left canvas{scale:-1 1}

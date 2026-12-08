@@ -1,0 +1,98 @@
+{
+  "AH_DEFAULT_PUP_EVOLVED_CANDIDATE": {
+    "zip_sha256": "0cd9216f0efc45e0825809d4f47ec501ae8d0ebd1b6d74892c6bafdee4965837",
+    "source_sha256": {
+      "DEFAULT_PUP_EVOLVED_CANDIDATE_MASTER.png": "150741ca6abe42d5a41852d6658547b1c6159d1cb03d7328600e9d34fb746fc5",
+      "DEFAULT_PUP_EVOLVED_CANDIDATE_POSE_REFERENCE.png": "8d8f9fb1f9961d48854ab773d11c46ea51f718a31f51b9cf50989a824b86b0d8"
+    },
+    "idle": "art_review_only",
+    "sleep": "art_review_only",
+    "unreleased": [
+      "walk",
+      "attack",
+      "hurt",
+      "victory",
+      "defeat"
+    ]
+  },
+  "AH_DEFAULT_PUP_PUP": {
+    "zip_sha256": "670b7dade60518690ac7f174e35df095c8cc9e375f1e390ae45055d06200a612",
+    "source_sha256": {
+      "DEFAULT_PUP_PUP_MASTER.png": "6613941b67b1827531f57f0dc06c8a44a96b069ae0e1bf69d69428c125690d35",
+      "DEFAULT_PUP_PUP_POSE_REFERENCE.png": "76fa930d002b3eb3fb55a1fb4cdf086c7ef42953862bfb713e6dc2981b188f0f"
+    },
+    "idle": "draft_base",
+    "sleep": "art_review_only",
+    "unreleased": [
+      "walk",
+      "attack",
+      "hurt",
+      "victory",
+      "defeat"
+    ]
+  },
+  "AH_ICY_WOLF_EVOLVED_CANDIDATE": {
+    "zip_sha256": "037e2316e89b8c340d6817ad4050aaed767b53a0e2a3e471d2f834d8bbdaad4e",
+    "source_sha256": {
+      "ICY_WOLF_EVOLVED_CANDIDATE_MASTER.png": "2bfce70c3925e54bb1b9b8633faa497990eb3253f0db14506547f981fd84a604",
+      "ICY_WOLF_EVOLVED_CANDIDATE_POSE_REFERENCE.png": "f331d95403d8e339ad3d8dca353e12790001cb43b2970a0b6a40796e06144746"
+    },
+    "idle": "art_review_only",
+    "sleep": "art_review_only",
+    "unreleased": [
+      "walk",
+      "attack",
+      "hurt",
+      "victory",
+      "defeat"
+    ]
+  },
+  "AH_ICY_WOLF_PUP": {
+    "zip_sha256": "6480e40c0f4167ab7abd78be3a4839a63d62a6d33d62114f7ea12c5ea3ad55bd",
+    "source_sha256": {
+      "ICY_WOLF_PUP_MASTER.png": "783335c64700558f5af5be3b54d23da4359e7ba7fc9f7b3189fe3045e2805882",
+      "ICY_WOLF_PUP_POSE_REFERENCE.png": "2525f6af5e8b9f6ecbd60f18383f8b9b5257fff619b4afeb5e430ed197089284"
+    },
+    "idle": "draft_base",
+    "sleep": "art_review_only",
+    "unreleased": [
+      "walk",
+      "attack",
+      "hurt",
+      "victory",
+      "defeat"
+    ]
+  },
+  "AH_RUSTY_PUP_EVOLVED_CANDIDATE": {
+    "zip_sha256": "ddd6689c896c77c90040aae85ffeaf05b6e8fe2b20d6b5d05b2cba12b6899b99",
+    "source_sha256": {
+      "RUSTY_PUP_EVOLVED_CANDIDATE_MASTER.png": "9e130ff8b6e5225b6e8ed5c84490e6475cbda08b23c1fb30c88f89ac18553cf0",
+      "RUSTY_PUP_EVOLVED_CANDIDATE_POSE_REFERENCE.png": "79aaac382cf56e78bc4a10ffcdeacaab26adb4eaf2ada89a6da9ce252838fec1"
+    },
+    "idle": "art_review_only",
+    "sleep": "art_review_only",
+    "unreleased": [
+      "walk",
+      "attack",
+      "hurt",
+      "victory",
+      "defeat"
+    ]
+  },
+  "AH_RUSTY_PUP_PUP": {
+    "zip_sha256": "d631a7dc8b201c3f7557c4ccb9e293fe4e103a94f78738a8a09bee022f7727cc",
+    "source_sha256": {
+      "RUSTY_PUP_PUP_MASTER.png": "63b5df43b8c408023d992be54cb88694f48629b2777551b924ef82675daa60b9",
+      "RUSTY_PUP_PUP_POSE_REFERENCE.png": "644caad38f420f18f4bd31f8682d93a7e585a9adfbde36d89c4c4f60583a3c79"
+    },
+    "idle": "draft_base",
+    "sleep": "art_review_only",
+    "unreleased": [
+      "walk",
+      "attack",
+      "hurt",
+      "victory",
+      "defeat"
+    ]
+  }
+}

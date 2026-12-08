@@ -1,6 +1,6 @@
 // js/equipped.js – Equipment V2.3 loadout item inspection for Alpha Husky WebApp.
 (function () {
-  const VERSION = "armory-premium-v1-frost-ember";
+  const VERSION = "armory-premium-v1-frost-ember-pet-motion";
   window.__AH_EQUIPPED_VERSION__ = VERSION;
 
   const API_BASE = window.API_BASE || "";
@@ -1685,6 +1685,8 @@
     },
 
     _hidePetCompanion() {
+      this._companionMotion?.destroy?.();
+      this._companionMotion = null;
       const host = document.getElementById("eq-pet-companion");
       const img = document.getElementById("eq-pet-companion-img");
       if (host) {
@@ -1761,6 +1763,8 @@
         return;
       }
 
+      if (this._companionMotion?.el?.isConnected) this._companionMotion.destroy();
+      this._companionMotion = null;
       const token = (this._petPreviewToken || 0) + 1;
       this._petPreviewToken = token;
       host.hidden = false;
@@ -1787,6 +1791,13 @@
             return;
           }
           this._markPetCompanionReady();
+          // The accepted portrait remains in place for slow/failed sheets and low motion.
+          // Only the bundled pilot is added here; legacy slot rendering is unchanged.
+          if (window.PetSprite?.hasBundled?.(pet)) {
+            this._companionMotion = window.PetSprite.mount(img.parentElement, pet, {
+              clear: false, state: "idle", className: "eq-pet-companion__motion", fallbackUrl: url, alt: ""
+            });
+          }
         };
         img.onerror = () => {
           if (token !== this._petPreviewToken) return;
