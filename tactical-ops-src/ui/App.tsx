@@ -18,8 +18,8 @@ import { LastHowlCard, LastHowlResults } from "./LastHowl";
 import { FieldOpResults, SpecialFieldOpResults } from "./FieldOpResults";
 import { StoryResultView } from "./StoryResultView";
 import { MissionPreparation, OperationPlate } from "./OperationPresentation";
-import { TacticalLootReveal, TacticalHonorsCollection, OraclePrestigeReveal } from "./TacticalLootHonors";
-import { parseLootHonors } from "../data/lootHonors";
+import { TacticalLootReveal, TacticalHonorsCollection, OraclePrestigeReveal, RewardMaterials } from "./TacticalLootHonors";
+import { legacyCurrencyRewards, parseLootHonors } from "../data/lootHonors";
 import { storyResultTruth } from "./storyResultTruth";
 import { VETERAN_TARGET, veteranRequirement } from "../data/veteran";
 import { FIELD_HONOR, missionContract, REACH_REND_TRADEOFF, withFieldRend } from "../data/fieldContracts";
@@ -208,14 +208,18 @@ function Hub() {
 
 function RecordedFirstResult({ receipt }: { receipt: FirstResultReceipt }) {
   const backToHub = useBattleStore(s => s.backToHub);
+  const field = receipt.fieldResult?.runId === receipt.runId ? receipt.fieldResult : null;
+  const loot = parseLootHonors(field?.lootAndHonors,field?.runId ?? null,field?.missionId ?? null,receipt.victory && field?.victory === true);
+  const materials = receipt.victory && loot.state === "absent" ? legacyCurrencyRewards(field) : [];
   return <div className="t-fill"><Background dim={0.6} /><div className="t-overlay t-results-overlay">
     <div className={`t-modal t-panel t-results ${receipt.victory ? "is-victory" : "is-failure"}`} data-first-session-result={receipt.runId}>
-      <header className="t-outcome-hero"><span className="t-kicker">ACTION / {receipt.name}</span>
+      <header className="t-outcome-hero"><span className="t-kicker">{receipt.name}</span>
         <h2 className="t-title">{receipt.victory ? "MISSION SECURED" : "MISSION LOST"}</h2></header>
-      <PlayerIdentityCard />
-      <dl className="t-stats"><div><dt>Turns</dt><dd>{receipt.results.turns}</dd></div>
-        <div><dt>Eliminated</dt><dd>{receipt.results.hostilesEliminated}</dd></div>
-        <div><dt>Squad standing</dt><dd>{receipt.results.squadStanding} / {receipt.results.squadDeployed}</dd></div></dl>
+      <TacticalLootReveal result={loot}/>
+      {materials.some(row => row.amount > 0) ? <section className="t-loot-reveal" aria-label="Confirmed operation rewards">
+        <div className="t-loot-heading"><div><span>REWARDS CONFIRMED</span><h2>OPERATION REWARDS</h2></div></div>
+        <RewardMaterials rewards={materials}/>
+      </section> : null}
       <section aria-label="Consequence"><div className="t-kicker">CONSEQUENCE</div><p>{receipt.consequence}</p></section>
       {receipt.fieldResult ? <FieldResultFeedback result={receipt.fieldResult} /> :
         <section aria-label="Growth"><div className="t-kicker">GROWTH</div><p>{receipt.growth}</p></section>}
@@ -225,6 +229,12 @@ function RecordedFirstResult({ receipt }: { receipt: FirstResultReceipt }) {
           if (["results", "defeat"].includes(state.screen)) backToHub();
         }
       }}>Continue</button></div>
+      <details className="t-detail"><summary>Combat details</summary>
+        <PlayerIdentityCard />
+        <dl className="t-stats"><div><dt>Turns</dt><dd>{receipt.results.turns}</dd></div>
+          <div><dt>Eliminated</dt><dd>{receipt.results.hostilesEliminated}</dd></div>
+          <div><dt>Squad standing</dt><dd>{receipt.results.squadStanding} / {receipt.results.squadDeployed}</dd></div></dl>
+      </details>
     </div>
   </div></div>;
 }
@@ -1813,12 +1823,12 @@ function Results() {
           </div> : null}
 
           {!chapterMode && fieldOp ? <details className="t-detail"><summary>Challenge objective</summary><p>{mission.challenge?.label}</p></details> : null}
-          {originTransmission}
           {campaignConfirmed ? <TacticalLootReveal result={parseLootHonors(campaignConfirmed.lootAndHonors,campaignConfirmed.runId,campaignConfirmed.missionId,campaignConfirmed.victory)} /> : null}
           {campaignConfirmed&&acceptedReplay?.runId===campaignConfirmed.runId
             ? <ReplayResult run={acceptedReplay!} confirmed={campaignConfirmed.victory}/> : null}
           {campaignConfirmed?.victory ? <CampaignLadderResult key={campaignConfirmed.runId} runId={campaignConfirmed.runId} rewardId={campaignConfirmed.missionId}/> : null}
           {campaignConfirmed?.prestigeReward ? <OraclePrestigeReveal award={campaignConfirmed.prestigeReward}/> : null}
+          {originTransmission}
           {campaignConfirmed ? <section className="t-campaign-result-impact" role="status">
             <span className="t-kicker">WHAT CHANGED</span>
             <strong>{s3Proof?.label || (recordedCampaignResult?.victory ? "VICTORY SAVED" : "DEFEAT SAVED")}</strong>

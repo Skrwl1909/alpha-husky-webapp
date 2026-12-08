@@ -1,15 +1,35 @@
 import { useEffect, useState, type SyntheticEvent } from "react";
 
-/** Display-only, best-effort replay protection. Server remains reward authority. */
-const celebratedReceipts = new Set<string>();
+import { takeRewardBeat } from "./rewardPresentation";
 import { ArrowRight, Bone, Hammer, ShieldCheck, Zap, Gem, Award, Frame, Sparkles, LockKeyhole, Shield } from "lucide-react";
 import type { OraclePrestigeAward } from "../host/foundationProgression";
 import { getHost } from "../host/bridge";
-import { parseLootHonors, type LootParseResult, type EquipmentGrant, type PrestigeGrant, type CurrencyType } from "../data/lootHonors";
+import { ITEM_RARITIES, type LootParseResult, type EquipmentGrant, type PrestigeGrant, type CurrencyType, type CurrencyGrant } from "../data/lootHonors";
 import { TACTICAL_BADGES, TACTICAL_FRAMES, tacticalHonor, type HonorDefinition } from "../data/tacticalHonors";
 
 const currencyLabels: Record<CurrencyType,string> = { exp:"EXP", bones:"Bones", scrap:"Scrap", rune_dust:"Rune Dust" };
 const currencyIcons = { exp:Zap, bones:Bone, scrap:Hammer, rune_dust:Gem };
+/** Adapts only amount data from already validated campaign/replay receipts. */
+export function currencyRows(reward: {xp?: number; bones?: number; scrap?: number; runeDust?: number}): CurrencyGrant[] {
+  return [
+    {kind:"exp",amount:reward.xp ?? 0}, {kind:"bones",amount:reward.bones ?? 0},
+    {kind:"scrap",amount:reward.scrap ?? 0}, {kind:"rune_dust",amount:reward.runeDust ?? 0},
+  ];
+}
+
+export function RewardMaterials({rewards, field = false}: {rewards: readonly CurrencyGrant[]; field?: boolean}) {
+  const paid = rewards.filter(row => row.amount > 0);
+  if (!paid.length) return null;
+  return <div className={field ? "t-fr-payout-grid t-reward-materials" : "t-loot-currencies t-reward-materials"} aria-label={field ? "Receipt-confirmed rewards" : "Confirmed currency rewards"}>
+    {paid.map(({kind,amount}) => {
+      const Icon = currencyIcons[kind];
+      return <div className={field ? "t-fr-reward-unit" : "t-loot-currency"} data-reward={kind} key={kind}><Icon aria-hidden="true"/>
+        <span className="t-loot-currency-copy"><strong>+{amount.toLocaleString()}</strong><small>{currencyLabels[kind]}</small></span>
+      </div>;
+    })}
+  </div>;
+}
+
 const labels: Record<PrestigeGrant["type"],string> = { badge:"BADGE UNLOCKED", frame:"FRAME UNLOCKED", skin:"SKIN UNLOCKED", title:"TITLE UNLOCKED", aura:"AURA UNLOCKED" };
 
 function Artwork({src, fallback}:{src?:string; fallback?:HonorDefinition}) {
@@ -39,16 +59,21 @@ function Stats({drop}:{drop:EquipmentGrant}) {
     {drop.equipped && <p>Compared with {drop.equipped.name} · confirmed stats</p>}
   </dl>;
 }
+export function GearPrestigeCrest({rarity}: {rarity: string}) {
+  return ["rare", "epic", "legendary", "mythic"].includes(rarity) ?
+    <svg className="ah-gear-prestige-crest" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href={"/assets/item-rarity-crests.svg#" + rarity}/></svg> : null;
+}
 function EquipmentCard({drop}:{drop:EquipmentGrant}) {
   const open = getHost().openInventory;
-  return <article className="t-loot-equipment" data-rarity={drop.rarity} aria-label={drop.rarity + " equipment drop: " + drop.name}>
-    <div className="t-loot-equipment-art"><Artwork src={drop.imageUrl} /><span className="t-loot-quantity">×{drop.quantity}</span></div>
+  return <article className="t-loot-equipment ah-gear-prestige" data-gear-rarity={drop.rarity} data-rarity={drop.rarity} aria-label={drop.rarity + " equipment drop: " + drop.name}>
+    <div className="t-loot-equipment-art ah-gear-prestige-well"><Artwork src={drop.imageUrl || (/^[a-z0-9_]+$/.test(drop.itemId) ? `/assets/equip/${drop.itemId}.png` : undefined)} />
+      <GearPrestigeCrest rarity={drop.rarity}/>{drop.quantity > 1 ? <span className="t-loot-quantity">×{drop.quantity}</span> : null}</div>
     <div className="t-loot-equipment-copy">
       <div className="t-loot-rarity">{drop.rarity.toUpperCase()} · {drop.slot.toUpperCase()}</div>
       <h3>{drop.name}</h3>
       <Stats drop={drop}/>
-      <button className="t-btn" type="button" disabled={!open} onClick={open}>
-        {open ? "VIEW / COMPARE IN INVENTORY" : "VIEW IN INVENTORY WHEN AVAILABLE"} <ArrowRight aria-hidden="true" />
+      <button className="t-btn" type="button" disabled={!open} onClick={() => open?.(drop.itemId)}>
+        {open ? "INSPECT IN INVENTORY" : "VIEW IN INVENTORY WHEN AVAILABLE"} <ArrowRight aria-hidden="true" />
       </button>
     </div>
   </article>;
@@ -82,22 +107,13 @@ export function OraclePrestigeReveal({award}:{award:OraclePrestigeAward}) {
 
 /** Only call this with a matching server-result record, not a local win or a test fixture. */
 export function TacticalLootReveal({result}:{result:LootParseResult}) {
-  const key = result.state === "confirmed" ? `${result.receipt.runId}:${result.receipt.receiptId}` : null;
-  const [celebrating,setCelebrating] = useState(false);
+  const key = result.state === "confirmed" ? result.receipt.receiptId : null;
+  const [celebratingKey,setCelebratingKey] = useState<string | null>(null);
+  const celebrating = key !== null && celebratingKey === key;
   useEffect(() => {
-    if (!key) { setCelebrating(false); return; }
-    const storageKey = `alpha-tactical-reward-reveal:${key}`;
-    let previouslySeen = celebratedReceipts.has(key);
-    try { previouslySeen = previouslySeen || window.sessionStorage.getItem(storageKey) === "1"; } catch { /* Storage may be unavailable in embedded WebViews. */ }
-    if (previouslySeen || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-      setCelebrating(false);
-      return;
-    }
-    if (celebratedReceipts.size >= 100) celebratedReceipts.clear();
-    celebratedReceipts.add(key);
-    try { window.sessionStorage.setItem(storageKey,"1"); } catch { /* Presentation never depends on storage. */ }
-    setCelebrating(true);
-    const timeout = window.setTimeout(() => setCelebrating(false), 1800);
+    if (!key || !takeRewardBeat(key)) return;
+    setCelebratingKey(key);
+    const timeout = window.setTimeout(() => setCelebratingKey(null), 780);
     return () => window.clearTimeout(timeout);
   },[key]);
   if (result.state === "replayed") return <p className="t-loot-replayed" role="status">RECEIPT PREVIOUSLY RECORDED · No new rewards granted.</p>;
@@ -107,16 +123,11 @@ export function TacticalLootReveal({result}:{result:LootParseResult}) {
   if (!paid.length && !equipment.length && !unlocks.length)
     return <p className="t-loot-replayed" role="status">NO NEW REWARDS RECORDED FOR THIS VICTORY.</p>;
   const awarded = [...equipment,...unlocks];
-  const peak = awarded.some(item=>item.rarity==="legendary") ? "legendary" :
-    awarded.some(item=>item.rarity==="epic") ? "epic" :
-    awarded.some(item=>item.rarity==="rare") ? "rare" : "standard";
+  const peak = [...ITEM_RARITIES].reverse().find(tier => awarded.some(item => item.rarity === tier)) || "standard";
   return <section className="t-loot-reveal" aria-label="Server-confirmed Tactical Loot and Honors" data-reveal={peak} data-celebrating={celebrating ? "yes" : undefined}>
-    <div className="t-loot-heading"><ShieldCheck aria-hidden="true"/><div><span>AFTER ACTION / CONFIRMED</span><h2>LOOT &amp; HONORS</h2></div>
-      {celebrating ? <button type="button" className="t-loot-skip" onClick={() => setCelebrating(false)} aria-label="Skip reward animation">SKIP</button> : null}</div>
-    {paid.length ? <div className="t-loot-currencies" aria-label="Confirmed currency rewards">{paid.map(reward=>{
-      const Icon = currencyIcons[reward.kind];
-      return <div className="t-loot-currency" data-reward={reward.kind} key={reward.kind}><Icon aria-hidden="true"/><span className="t-loot-currency-copy"><strong>+{reward.amount.toLocaleString()}</strong><small>{currencyLabels[reward.kind]}</small></span></div>;
-    })}</div> : null}
+    <div className="t-loot-heading"><ShieldCheck aria-hidden="true"/><div><span>REWARDS CONFIRMED</span><h2>{awarded.length ? "LOOT & HONORS" : "OPERATION REWARDS"}</h2></div>
+      {celebrating && awarded.length ? <button type="button" className="t-loot-skip" onClick={() => setCelebratingKey(null)} aria-label="Skip reward animation">SKIP</button> : null}</div>
+    <RewardMaterials rewards={paid}/>
     {equipment.length ? <div className="t-loot-items">{equipment.map(drop=><EquipmentCard key={drop.grantId} drop={drop}/>)}</div> : null}
     {unlocks.length ? <div className="t-loot-unlocks">{unlocks.map(grant=><PrestigeCard key={grant.grantId} grant={grant}/>)}</div> : null}
     <details className="t-loot-receipt"><summary>RECEIPT DETAILS</summary><code>SAVED RECEIPT · {receiptId}</code></details>

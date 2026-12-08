@@ -134,7 +134,10 @@ try{
  if(process.env.C1_QA_LADDER==="1"){
    const reward=result.locator('[aria-label="Confirmed campaign reward"]');
    await reward.getByText("First-clear reward confirmed",{exact:true}).waitFor();
-   assert.match(await reward.innerText(),/15 Scrap/i);
+   const scrap = reward.locator('[data-reward="scrap"]');
+   assert.equal(await scrap.count(),1);
+   assert.equal(await scrap.locator("strong").innerText(),"+15");
+   assert.equal(await scrap.locator("small").innerText(),"Scrap");
    assert.equal(await reward.locator("details").getAttribute("open"),null);
    await reward.locator("summary").click();
    assert.ok(await reward.locator("code").isVisible());

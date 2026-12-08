@@ -746,7 +746,7 @@ export async function continueOperationMission(
   rulesetVersion?: string,
   chapterMode = false,
   verifiedOnlineTransport = false,
-): Promise<{ state: FoundationProgressionState; firstClear: boolean; fieldResult: FieldResult | null; fieldMilestone: FieldLegacyMilestone | null; campaignResult: CampaignResult | null; chapterResult: ChapterResult | null; lootAndHonors?: unknown }> {
+): Promise<{ state: FoundationProgressionState; firstClear: boolean; fieldResult: FieldResult | null; fieldMilestone: FieldLegacyMilestone | null; campaignResult: CampaignResult | null; chapterResult: ChapterResult | null; lootAndHonors?: unknown; idempotent?: boolean }> {
   const result = !chapterMode && (isRecoverAuthorityRun(runId) || verifiedOnlineTransport) ? {} : {
     completionIntent: campaignReport ? campaignReport.victory : fieldReport ? fieldReport.victory : true,
     routingTraceAcquired, ...(fieldReport ? { fieldReport } : {}), ...(campaignReport ? { campaignReport } : {}),
@@ -766,6 +766,7 @@ export async function continueOperationMission(
   return { state: responseState(response), firstClear: response.firstClear === true,
     fieldResult, fieldMilestone,
     campaignResult: parseCampaignResult(response.campaignResult), chapterResult,
+    ...(response.idempotent === true ? {idempotent:true} : {}),
     ...(response.lootAndHonors != null ? {lootAndHonors:response.lootAndHonors} : {}) };
 }
 

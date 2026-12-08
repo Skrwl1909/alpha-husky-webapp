@@ -3,7 +3,7 @@
  * A local battle outcome, progression counter or client fixture can never grant rewards.
  */
 export const EQUIPMENT_SLOTS = ["weapon", "armor", "fangs", "cloak", "collar", "helmet", "ring", "offhand", "gloves"] as const;
-export const ITEM_RARITIES = ["common", "uncommon", "rare", "epic", "legendary"] as const;
+export const ITEM_RARITIES = ["common", "uncommon", "rare", "epic", "legendary", "mythic"] as const;
 export const PRESTIGE_TYPES = ["badge", "frame", "skin", "aura", "title"] as const;
 export const CURRENCY_TYPES = ["exp", "bones", "scrap", "rune_dust"] as const;
 export type EquipmentSlot = typeof EQUIPMENT_SLOTS[number];
