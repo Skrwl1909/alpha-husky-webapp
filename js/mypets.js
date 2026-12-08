@@ -165,6 +165,7 @@
       #mypetsModal .den-compare figure {margin:0;display:flex;flex-direction:column;min-width:0;border:1px solid #485f6a;border-radius:6px;background:radial-gradient(ellipse at 50% 30%,#2d4653,#141e27 68%);overflow:hidden}
       #mypetsModal .den-compare figure:last-child {border-color:#aa8257;background:radial-gradient(ellipse at 52% 34%,#4a392c,#1f2328 67%)}
       #mypetsModal .den-compare .den-art {height:clamp(98px,30vw,160px);flex:none;overflow:hidden}
+      #mypetsModal .den-confirmed-forms .den-art {height:clamp(76px,24vw,112px)}
       #mypetsModal .den-compare .den-art img {position:absolute;inset:0;width:100%;height:100%;padding:4px;object-fit:contain}
       #mypetsModal figcaption {display:grid;gap:2px;padding:6px 7px 8px;font-size:12px;overflow-wrap:anywhere;color:#edf3f5}
       #mypetsModal figcaption span {font-size:10px;color:var(--den-muted)}
@@ -469,6 +470,13 @@
     return "Evolution is not ready.";
   }
 
+  function renderFormPair(before, after, confirmed = false) {
+    return `<div class="den-compare${confirmed ? " den-confirmed-forms" : ""}" role="group" aria-label="${confirmed ? "Confirmed companion forms" : "Evolution preview"}">
+      <figure>${petArt(before)}<figcaption><span>${confirmed ? "Before evolution" : "Current"}</span><strong>${escapeHtml(before.name)}</strong></figcaption></figure>
+      <figure>${petArt(after)}<figcaption><span>${confirmed ? "Confirmed form" : "After evolution"}</span><strong>${escapeHtml(after.name)}</strong></figcaption></figure>
+    </div>`;
+  }
+
   function renderEvolution(pet) {
     const evo = pet?.evolution;
     if (!evo?.target?.name) return "";
@@ -478,10 +486,7 @@
     const pending = _pendingEvolution?.petId === pet.id;
     return `<section class="den-sheet" aria-labelledby="den-evolution-title">
       <div class="den-kicker">FORM EVOLUTION</div><h2 id="den-evolution-title" tabindex="-1">Compare forms</h2>
-      <div class="den-compare">
-        <figure>${petArt(pet)}<figcaption><span>Current</span><strong>${escapeHtml(pet.name)}</strong></figcaption></figure>
-        <figure>${petArt(evo.target)}<figcaption><span>After evolution</span><strong>${escapeHtml(evo.target.name)}</strong></figcaption></figure>
-      </div>
+      ${renderFormPair(pet, evo.target)}
       ${Number.isFinite(evo.requiredLevel) ? `<p class="den-copy">Required level: <strong>${evo.requiredLevel}</strong> <span>(current: ${Number(pet.level || 1)})</span></p>` : ""}
       ${costs.length ? `<ul class="den-ledger" aria-label="Evolution costs">${costs.map(v =>
         `<li><span>${escapeHtml(v.label || v.key)}${v.available < v.amount ? ' <span class="den-loss">needed</span>' : ''}</span><b>${v.amount} <small>/ ${escapeHtml(v.available)} owned</small></b></li>`).join("")}</ul>` : ""}
@@ -502,6 +507,7 @@
     return `<section class="den-sheet den-confirmed" role="status">
       <div class="den-kicker">EVOLUTION CONFIRMED</div>
       <h2 tabindex="-1">${escapeHtml(receipt.fromName || "Previous form")} → ${escapeHtml(receipt.toName || pet.name)}</h2>
+      ${receipt.previousPortrait ? renderFormPair(receipt.previousPortrait, pet, true) : ""}
       ${delta ? `<ul class="den-ledger" aria-label="Confirmed stat changes">${delta}</ul>` : ""}
       ${passiveChange(receipt.passive)}
       <button class="petBtn" type="button" data-evolution-complete>Continue</button>
@@ -753,7 +759,9 @@
         // Only a new server receipt for a pet currently in the roster can celebrate.
         if (res.replayed === false && receipt?.petId && res.pets.pets[receipt.petId] && !_celebrated.has(request.run_id)) {
           _celebrated.add(request.run_id);
-          _receipt = receipt;
+          _receipt = { ...receipt, previousPortrait: {
+            type: pet.type, icon: pet.icon, img: pet.img, name: receipt.fromName || pet.name
+          }};
           _revealNext = true;
         }
         _status = res.replayed === true ? "Evolution was already confirmed. Your den is up to date." : "";

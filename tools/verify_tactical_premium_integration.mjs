@@ -9,6 +9,14 @@ const heads=['02908d0c2e9d65c16efc406cff3fae3f6316cade','de5a506d1142b2c61eb8fd8
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1024});
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
+/* tools/verify_companion_evolution_receipt_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_companion_evolution_receipt_provenance.mjs').trim()) {
+ const expected='9261fb9d4b565cc5b515174fcfcd785199db6a4a';
+ assert.equal(git('rev-parse','HEAD:tools/verify_companion_evolution_receipt_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_companion_evolution_receipt_provenance.mjs','tools/verify_companion_evolution_receipt_provenance.mjs').trim(),expected);
+ const {verifyCompanionEvolutionReceipt}=await import('./verify_companion_evolution_receipt_provenance.mjs');
+ verifyCompanionEvolutionReceipt(expected);process.exit(0);
+}
 /* tools/verify_companion_duel_clarity_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_companion_duel_clarity_provenance.mjs').trim()) {
  const expected='474ee392629ed252592bac2a80fc0fe1e0bdede2';
