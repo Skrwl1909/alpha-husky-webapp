@@ -5,9 +5,9 @@ import {mkdtempSync,readFileSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 
-const BASE="41e4d2ff72b5981afc3d2c82e87e7a0960559d78", TREE="fac7e0eba15067a06fa498d1303b8eb1e66c7d17";
+const BASE="6b1709dbcfab688c3f82591aa2f372f33e7c7603", TREE="32d9e0580a43faae83e5ffe125699aa58b8c2e29";
 const OWNER="tools/verify_tactical_premium_integration.mjs", HELPER="tools/verify_companion_duel_clarity_provenance.mjs";
-const ANCHOR="/* tools/verify_hub_navigation_provenance.mjs */";
+const ANCHOR="/* tools/verify_pack_build_loop_provenance.mjs */";
 const approved={
   "css/pet_arena.css": [
     "M",
@@ -23,7 +23,7 @@ const approved={
   ],
   "js/boot_loaders.js": [
     "M",
-    "531ef106a65d4bd021cfb29a41610c629887e931"
+    "a605a0d803e8d2cea93680da862852c95e8b2419"
   ],
   "tools/verify_pet_arena_browser.mjs": [
     "M",

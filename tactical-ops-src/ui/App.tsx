@@ -23,7 +23,7 @@ import { legacyCurrencyRewards, parseLootHonors } from "../data/lootHonors";
 import { storyResultTruth } from "./storyResultTruth";
 import { VETERAN_TARGET, veteranRequirement } from "../data/veteran";
 import { FIELD_HONOR, missionContract, REACH_REND_TRADEOFF, withFieldRend } from "../data/fieldContracts";
-import { commandPurpose, fieldResultPurpose, nextFieldContract, type PurposeAction } from "./returnPurpose";
+import { commandPurpose, fieldResultPurpose, nextFieldContract, fieldRendDecision, type PurposeAction } from "./returnPurpose";
 import { battleDecision, objectiveDefeat } from "./battleDecision";
 import { veteranOpportunityView } from "../data/progressionOpportunity";
 import { savedMasteryProof } from "./s3PowerProof";
@@ -1349,6 +1349,7 @@ function Brief() {
                       <strong>{skill.name}</strong>
                       <small>{loadoutRange(skill)} {skill.maxRange === 1 ? "cell" : "cells"}<br />{Math.round((damage ?? 0) * 100)}% direct hit</small>
                       {bleed ? <small className="t-field-rend-bleed">Bleed · {bleed.duration} turns</small> : null}
+                      {canEquipFieldRend && !resuming ? <small className="t-field-rend-purpose">{fieldRendDecision(choice, mission?.objectiveType)}</small> : null}
                       <span className="t-field-rend-state">{equipped ? "EQUIPPED" : canEquipFieldRend ? "AVAILABLE" : field?.activeMissionRun ? "LOCKED" : "UNAVAILABLE"}</span>
                     </button>;
                   })}

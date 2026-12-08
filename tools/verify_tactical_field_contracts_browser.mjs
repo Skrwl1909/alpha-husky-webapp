@@ -208,6 +208,9 @@ try {
     assert.equal(await loadout.getByRole("heading",{name:"ALPHA · A2"}).evaluate(e => document.activeElement === e),true);
     assert.match(await rend.innerText(),/Range 1 cell\s+145% direct hit.*Bleed · 2 turns.*EQUIPPED/s);
     assert.match(await reach.innerText(),/Range 1–2 cells\s+105% direct hit.*Bleed · 2 turns.*AVAILABLE/s);
+    assert.match(await rend.innerText(),/Stronger hit if you can get adjacent/);
+    assert.match(await reach.innerText(),/without stepping off your route/);
+    assert.equal(await loadout.locator(".t-field-rend-purpose").count(),2);
     assert.equal(await reach.getAttribute("aria-pressed"),"false");
     assert((await reach.boundingBox()).height >= 44);
     await aboveFold(reach);
@@ -282,6 +285,7 @@ try {
     assert.match(await loadout.innerText(),/Locked for current run.*Finish the accepted Field Op/s);
     assert.equal(await reach.getAttribute("aria-pressed"),"true");
     assert(await reach.isDisabled());
+    assert.equal(await loadout.locator(".t-field-rend-purpose").count(),0,"frozen run is not a build choice");
     assert(await rend.isDisabled());
     await deploy.tap();
     await assertReachInBattle();
