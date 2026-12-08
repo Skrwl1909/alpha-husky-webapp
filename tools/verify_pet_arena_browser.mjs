@@ -36,12 +36,12 @@ const browser = await chromium.launch({args:['--no-sandbox']});
 const localArt = process.env.PET_ARENA_EXISTING_ART;
 const artSrc = name => localArt ? 'https://res.cloudinary.com/dnjwvxinh/image/upload/v1767699377/pets/'+name+'.png' : '';
 const pets = [
-  { id:'ash', name:'Ash', archetype:'feral', level:4, icon:artSrc('husky') || '/images/alpha_den/pet_kennel_l1.png' },
+  { id:'ash', name:'Ash', species:'husky_alpha', archetype:'feral', level:10, icon:'https://app.alphahusky.win/images/pet_progression/v1/husky_alpha.webp' },
   { id:'veil', name:'Veil', archetype:'mystic', level:3, icon:artSrc('darkhuskypup') },
 ];
 const duel = {
   id:'duel-confirmed', mode:'practice', outcome:'victory',
-  player:{...pets[0],hpMax:80}, opponent:{name:'Relay Shade',archetype:'mystic',hpMax:57,icon:artSrc('darkhuskypup')},
+  player:{...pets[0],hpMax:80,icon:'https://res.cloudinary.com/dnjwvxinh/image/upload/pets/husky_alpha.png'}, opponent:{name:'Relay Shade',archetype:'mystic',hpMax:57,icon:artSrc('darkhuskypup')},
   events:[
     { actor:'opponent', playerHp:80, opponentHp:57, damage:0, dodge:true, effects:[] },
     { actor:'player', playerHp:80, opponentHp:37, damage:20, critical:true, effects:[{key:'blood_rage',side:'player',amount:7}] },
@@ -127,6 +127,11 @@ try {
   await page.getByRole('button',{name:'Open Arena'}).click();
   const dialog = page.getByRole('dialog',{name:'Pet Arena'});
   await dialog.getByRole('button',{name:'Find opponent'}).waitFor();
+  const assertAlphaArt = async loc => {
+    assert.match(await loc.getAttribute('src'), /\/images\/pet_progression\/v1\/husky_alpha[.]webp$/);
+    assert.equal(await loc.evaluate(async img=>{await img.decode();return img.naturalWidth}),512);
+  };
+  await assertAlphaArt(page.locator('[data-pa-preview] img'));
   const actor = dialog.getByRole('combobox',{name:'Owned companions'});
   await actor.selectOption('veil');
   await dialog.getByRole('button',{name:'Equip companion'}).waitFor();
@@ -139,6 +144,7 @@ try {
   // Use the equipped pet without mutating that choice through the queue.
   await dialog.getByRole('button',{name:'Find opponent'}).click();
   await dialog.getByRole('button',{name:'Enter practice'}).click();
+  await assertAlphaArt(page.locator('[data-actor=player] .pa-art img'));
   await dialog.getByRole('button',{name:'Next event'}).click();
   assert.match(await page.locator('[data-pa-event]').textContent(),/was dodged/);
   assert.equal(await page.locator('.pa-trigger-icon').count(),0);

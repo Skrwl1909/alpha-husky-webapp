@@ -346,6 +346,36 @@ try {
     assert.equal(await page.getByRole("button",{name:"View evolution path"}).count(),0);
     await context.close();
   }
+  for (const [width,level,bones,scrap,can] of [
+    [320,1,0,0,false],[360,9,400,50,false],[390,10,399,50,false],[430,12,400,50,true]
+  ]) {
+    const roster=base();
+    const pet=roster.pets["pup-id"];
+    Object.assign(pet,{type:"husky",name:"Husky Pup",level,xp:19,xp_needed:level*20,icon:colors.starter});
+    Object.assign(pet.evolution,{
+      requiredLevel:10, target:{type:"husky_alpha",name:"Husky Alpha",icon:"https://app.alphahusky.win/images/pet_progression/v1/husky_alpha.webp"},
+      ready:can,blockedReason:can?"":level<10?"LEVEL_REQUIRED":"INSUFFICIENT_MATERIALS",
+      costs:[{key:"bones",label:"Bones",amount:400,available:bones},{key:"scrap",label:"Scrap",amount:50,available:scrap}],
+      stats:[{key:"str",before:1,after:2}],passive:null
+    });
+    const adopted=roster.pets["second-id"];
+    Object.assign(adopted,{type:"defaultpup",name:"Default Pup",icon:"https://res.cloudinary.com/dnjwvxinh/image/upload/pets/defaultpup.png"});
+    const {page,context}=await pageFor(width,roster,{inset:true});
+    if (level<10) await page.getByText(/apply XP earned in Shadow Spar/).waitFor();
+    await page.getByRole("button",{name:can?"Review evolution":"View evolution path"}).click();
+    const preview=page.locator(".den-compare figure:last-child img");
+    assert.equal(await preview.getAttribute("src"),"/images/pet_progression/v1/husky_alpha.webp");
+    assert.equal(await preview.evaluate(async img=>{await img.decode();return img.naturalWidth}),512);
+    assert.match(await page.locator(".den-sheet").innerText(),/Required level: 10/);
+    assert.match(await page.locator(".den-sheet").innerText(),/400.*50/s);
+    assert.doesNotMatch(await page.locator(".den-sheet").innerText(),/Rune Dust|Arena passive:/);
+    assert.equal(await page.getByRole("button",{name:"Confirm evolution"}).count(),Number(can));
+    assert.equal(await page.evaluate(()=>qa.calls.filter(x=>x[0].endsWith("/evolve")).length),0);
+    await page.getByRole("button",{name:"Back",exact:true}).click();
+    await page.locator(".den-collection [data-row=second-id]").click();
+    assert.equal(await page.locator(".den-stage img").getAttribute("src"),"/images/pet_progression/v1/defaultpup.webp");
+    await context.close();
+  }
   if (output) {
     const {page,context}=await pageFor(390,ready(),{before:true,inset:true});
     await page.getByText("Dark Husky Pup",{exact:true}).waitFor();

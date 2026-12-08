@@ -33,7 +33,9 @@ const relic = {key:'rustfang_ring',item_key:'rustfang_ring',slot:'ring',name:'Ru
   stats:{luck:2},img:'/assets/equip/rustfang_ring.png',set:'Rustfang'};
 const petArt = process.env.ARMORY_COMPANION_ART;
 const petPhoto = petArt && readFileSync(petArt);
-const pet = {id:'fixture-companion',name:'Dark Husky Pup',img:petPhoto ? '/qa/darkhuskypup.png' : '/assets/equip/rustfang_pet.png'};
+const pet = petPhoto || BASELINE
+  ? {id:'fixture-companion',name:'Dark Husky Pup',img:petPhoto ? '/qa/darkhuskypup.png' : '/assets/equip/rustfang_pet.png'}
+  : {id:'fixture-companion',type:'husky_alpha',name:'Husky Alpha',img:'https://app.alphahusky.win/images/pet_progression/v1/husky_alpha.webp'};
 const altSkin = {key:'shardglass',img:'/assets/skins/shardglass_skin.webp',name:'Shardglass Ronin'};
 const skin = {key:'frostborn',img:'/assets/skins/frostborn_skin.webp',name:'Frostborn'};
 const cors = { 'Access-Control-Allow-Origin':'*', 'Access-Control-Allow-Headers':'*', 'Access-Control-Allow-Methods':'GET,POST,OPTIONS' };
@@ -204,6 +206,10 @@ try {
     assert.match(await art.evaluate(el=>el.currentSrc),/frostborn_skin\.webp/);
     await root.locator('#eq-pet-companion').waitFor();
     await root.locator('#eq-pet-companion-img').evaluate(img=>img.decode());
+    if (!BASELINE && !petPhoto) {
+      const art = await root.locator('#eq-pet-companion-img').evaluate(img=>({src:new URL(img.currentSrc).pathname,width:img.naturalWidth}));
+      assert.deepEqual(art,{src:'/images/pet_progression/v1/husky_alpha.webp',width:512});
+    }
     if(SHOTS&&BASELINE&&await page.evaluate(()=>!document.querySelector('link[href*="equipped_v2.css"]')?.sheet))
       await page.screenshot({path:`${SHOTS}/before-unstyled-slow-css-390.png`});
     await page.waitForFunction(()=>document.querySelector('link[href*="equipped_v2.css"]')?.sheet);

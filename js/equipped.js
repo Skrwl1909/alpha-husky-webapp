@@ -597,6 +597,13 @@
       cloud.push(base + "/f_png,q_auto,w_512/pets/" + encodeURIComponent(k) + ".png");
       cloud.push(base + "/pets/icons/" + encodeURIComponent(k) + ".png");
     }
+    const exactType = pet.type ?? pet.pet_type ?? pet.pet_key ?? pet.pet_public_id;
+    if (exactType === "husky_alpha") {
+      const local = "/images/pet_progression/v1/husky_alpha.webp";
+      const serverArt = portraits.concat(generic).filter(url => url !== "https://alphahusky.win" + local && url !== "https://app.alphahusky.win" + local &&
+        !/^https:\/\/res[.]cloudinary[.]com\/dnjwvxinh\/image\/upload\/(?:[^?#]*\/)?pets\/husky_alpha[.]png(?:[?#].*)?$/.test(url));
+      return uniqueImageUrls(serverArt.concat(local, cloud));
+    }
     return uniqueImageUrls(portraits.concat(generic, cloud));
   }
 

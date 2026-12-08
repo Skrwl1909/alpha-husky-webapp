@@ -338,7 +338,7 @@
     }
     const loadScript = getLoadScript();
     return await once("mypets", async () => {
-      await loadScript("js/mypets.js?release=pet-progression-evolution-v1-rc");
+      await loadScript("js/mypets.js?release=pet-progression-evolution-v1-integrated-rc");
       try { global.MyPets?.init?.(deps); } catch (_) {}
       return true;
     });
@@ -531,7 +531,7 @@
     }
     const loadScript = getLoadScript();
     return await once("arena", async () => {
-      const path = "js/arena.js?release=pack-progression-pet-arena-v1-hub-v3";
+      const path = "js/arena.js?release=pack-progression-pet-arena-v1-hub-v3-evolution";
       try {
         await loadScript(path);
         if (typeof global.Arena?.open !== "function") throw new Error("Pet Arena module unavailable");

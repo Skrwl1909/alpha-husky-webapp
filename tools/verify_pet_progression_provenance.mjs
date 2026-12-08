@@ -9,6 +9,11 @@ const BASE="217ac00b64479dda785a0798784b238a7efb1938", TREE="5193e4c7f2a60046e42
 const OWNER="tools/verify_tactical_premium_integration.mjs", HELPER="tools/verify_pet_progression_provenance.mjs";
 const ANCHOR="/* tools/verify_reward_experience_provenance.mjs */";
 const approved={
+  "images/pet_progression/v1/husky_alpha.webp": ["A", "7fe72be54c0881f39d58b2dd823e9a8f601413a1"],
+  "tools/verify_player_armory_browser.mjs": ["M", "87f9957e9b89f3301e17628d93e9f64a3275c1c7"],
+  "tools/verify_pet_arena_browser.mjs": ["M", "086c4db5d1b8beb5475f46e4aaefd5c2f727a705"],
+  "js/equipped.js": ["M", "d407be267838337b8ec153cfba72441863f63ebf"],
+  "js/arena.js": ["M", "c216ef6bf972a7d80ad2b5505e63290ae8a86673"],
   "images/pet_progression/v1/rustfang.webp": ["A", "1064431ddb5e412a920a281aa5e82f760d4142d1"],
   "images/pet_progression/v1/icywolf_alpha.webp": ["A", "09537606f42731b1b55fef8cafa64d4824efd164"],
   "images/pet_progression/v1/defaultpup.webp": ["A", "757d788fe329d4698b9a8258e7fd9d7741c8a96e"],
@@ -19,11 +24,11 @@ const approved={
   ],
   "docs/PET_PROGRESSION_AUTHORITY_V1.md": [
     "A",
-    "e7617388be0bf722675bced4a9fb92386a594776"
+    "c3d60da660ba85934429be98ba8acc9ab50f8f2c"
   ],
   "index.html": [
     "M",
-    "c75b456b9331fe9c6db427b0e798d431d1851ba7"
+    "e5abd1ab0ebc981e12db838015f48d681ddbc64f"
   ],
   "js/adopt.js": [
     "M",
@@ -31,15 +36,15 @@ const approved={
   ],
   "js/boot_loaders.js": [
     "M",
-    "13273bb233ad4297dd0fa97e9a3acfd8302619d8"
+    "997c08f536e9d52b93005f1f09369127df62773d"
   ],
   "js/mypets.js": [
     "M",
-    "ff72089d35ea9a57d9157033c6c6103011c6cea3"
+    "286233c9c440bd8eb826cf31aaf98b0e6dfaaef2"
   ],
   "tools/verify_pet_progression_browser.mjs": [
     "A",
-    "67209b26b0f3a0ba244939e2786b1a0c456548ab"
+    "5009be5a04277fd3292b989f33d9654c54787df1"
   ]
 };
 const git=(...args)=>execFileSync("git",args,{encoding:"utf8",maxBuffer:32*1024*1024}).trim();

@@ -376,11 +376,11 @@
     } catch (_) {}
     // These are the verified catalog keys, never names or the free "husky".
     // Prefer a new explicitly assigned portrait over the bundled fallback.
-    const locals = new Set(["defaultpup", "default_alpha", "icywolf_alpha", "rustfang"]);
+    const locals = new Set(["defaultpup", "default_alpha", "icywolf_alpha", "rustfang", "husky_alpha"]);
     const key = pet?.type;
     const local = locals.has(key) ? `/images/pet_progression/v1/${key}.webp` : "";
     const knownMissing = `https://res.cloudinary.com/dnjwvxinh/image/upload/pets/${key}.png`;
-    if (local && (!url || url === knownMissing)) url = local;
+    if (local && (!url || url === knownMissing || url === `https://alphahusky.win${local}` || url === `https://app.alphahusky.win${local}`)) url = local;
     return `<div class="den-art ${className}">
       <span class="den-art-fallback"${url ? ' hidden' : ''}><svg viewBox="0 0 40 40" aria-hidden="true" fill="currentColor"><path d="M20 17c4 0 6 5 9 7 2 2 2 6-1 7-3 2-5-1-8-1s-5 3-8 1c-3-1-3-5-1-7 3-2 5-7 9-7z"/><ellipse cx="10" cy="15" rx="3" ry="4" transform="rotate(-25 10 15)"/><ellipse cx="17" cy="10" rx="3" ry="4"/><ellipse cx="24" cy="10" rx="3" ry="4"/><ellipse cx="31" cy="15" rx="3" ry="4" transform="rotate(25 31 15)"/></svg><span>Portrait unavailable</span></span>
       ${url ? `<img class="petImg" src="${escapeHtml(url)}" ${local && url !== local ? `data-local-portrait="${local}"` : ""} ${lazy ? 'loading="lazy"' : ''} decoding="async" alt="${escapeHtml(pet.name || "Companion")}" />` : ""}
@@ -560,6 +560,7 @@
       ${receipt ? renderReceipt(pet,receipt) : `<div class="den-progress">
         ${Number.isFinite(needed) && needed > 0 ? `<div class="den-progress-label"><span>Care &amp; training XP</span><b>${xp} / ${needed}</b></div><progress aria-label="Care and training XP" max="${needed}" value="${Math.min(needed,xp)}"></progress>` : ""}
         ${evo?.target?.name ? `<p class="den-copy"><strong>${escapeHtml(evo.target.name)}</strong>${Number.isFinite(evo.requiredLevel) ? " · Lv " + evo.requiredLevel : ""}${evo.ready ? " · Ready" : ""}</p>` : ""}
+        ${pet.type === "husky" && evo?.target?.type === "husky_alpha" && evo.blockedReason === "LEVEL_REQUIRED" ? '<p class="den-note">Earn companion XP in the Arena. Use Feed or Pet to apply XP earned in Shadow Spar toward care levels.</p>' : ""}
         ${primary}
       </div>`}
       <p class="den-note den-inline-status" role="status" ${_status ? "" : "hidden"}>${escapeHtml(_status)}</p>
