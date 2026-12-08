@@ -798,10 +798,11 @@
       .ah-forge-field-test{
         position:relative;isolation:isolate;overflow:hidden;
         padding:14px 12px 12px;
-        border-color:rgba(224,177,90,.68);
-        background:radial-gradient(ellipse at 15% 0%,rgba(224,177,90,.19),transparent 55%),
-          linear-gradient(145deg,#232015,#101921 72%,#0c1317);
-        box-shadow:inset 0 1px 0 rgba(255,228,160,.17),0 8px 24px rgba(0,0,0,.25);
+        border:1px solid transparent;border-radius:12px 4px;
+        background:radial-gradient(ellipse at 6% 70%,#5f351f77,transparent 55%) padding-box,
+          linear-gradient(148deg,#232017,#101921 74%,#0c1317) padding-box,
+          linear-gradient(140deg,#e0ac6f,#614635 25%,#303943 73%,#9f6b42) border-box;
+        box-shadow:inset 0 1px 0 #ffe4a01a,0 8px 24px #0004;
       }
       .ah-forge-field-test > *{position:relative;z-index:1}
       .ah-forge-impact-top{
@@ -823,13 +824,16 @@
         text-transform:uppercase;white-space:nowrap;
       }
       .ah-forge-impact-hero{
-        display:flex;align-items:center;gap:12px;min-width:0;
+        display:flex;align-items:center;gap:14px;min-width:0;
         padding:12px 0 9px;
       }
       .ah-forge-impact-art{
-        position:relative;display:grid;place-items:center;flex:0 0 84px;
-        width:84px;height:84px;border:1px solid rgba(224,177,90,.36);
-        border-radius:14px;background:radial-gradient(circle,rgba(224,177,90,.23),rgba(12,16,21,.83) 72%);
+        position:relative;display:grid;place-items:center;flex:0 0 104px;
+        width:104px;height:104px;border:1px solid #b7804f9c;
+        border-radius:10px 3px;
+        background:linear-gradient(0deg,#090d12 1%,transparent 23%),
+          radial-gradient(ellipse at 50% 85%,#a96039,#503429 45%,#161c22 82%);
+        box-shadow:inset 0 1px 0 #ffd1a226;
       }
       .ah-forge-impact-art::before,.ah-forge-impact-art::after{
         content:"";position:absolute;inset:0;pointer-events:none;opacity:0;
@@ -844,7 +848,7 @@
           radial-gradient(circle at 82% 72%,#fba048 0 1px,transparent 2px),
           radial-gradient(circle at 32% 74%,#ffad63 0 1px,transparent 2px);
       }
-      .ah-forge-impact-icon{position:relative;display:grid;place-items:center;width:68px;height:68px;overflow:hidden}
+      .ah-forge-impact-icon{position:relative;display:grid;place-items:center;width:86px;height:86px;overflow:hidden}
       .ah-forge-impact-icon img{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain}
       .ah-forge-impact-copy{min-width:0;flex:1}
       .ah-forge-impact-copy .ah-kicker{font-size:9px;margin:0 0 3px}
@@ -852,15 +856,21 @@
         margin:0;color:#fff3dd;font:700 clamp(15px,4.3vw,19px)/1.2 var(--ah-display);
         overflow-wrap:anywhere;
       }
-      .ah-forge-impact-stars{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-top:9px}
-      .ah-forge-impact-stars .from{color:#a99c81;font-size:15px;font-weight:700}
-      .ah-forge-impact-stars .arrow{color:#c1ae8b;font-size:13px}
+      .ah-forge-impact-stars{
+        display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-top:6px;
+        font-variant-numeric:tabular-nums;
+      }
+      .ah-forge-impact-stars :is(.from,.to){
+        display:inline-flex;align-items:baseline;gap:3px;padding:3px 6px;line-height:1.16;
+        font-weight:700;white-space:nowrap;border:1px solid transparent;
+      }
+      .ah-forge-impact-stars small{color:inherit;font-size:9px;text-transform:uppercase;letter-spacing:.025em}
+      .ah-forge-impact-stars .from{color:#c1b39c;font-size:14px;padding-left:0}
+      .ah-forge-impact-stars .arrow{color:#ddbb91;font-size:13px}
       .ah-forge-impact-stars .to{
-        display:inline-flex;align-items:center;padding:3px 9px;
-        border:1px solid rgba(255,211,117,.5);border-radius:7px;
-        background:rgba(224,177,90,.17);color:#ffdc91;
-        font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;
-        box-shadow:inset 0 1px 0 rgba(255,240,200,.12);
+        border-color:#dfaa6c9c;border-radius:5px 2px;
+        background:linear-gradient(155deg,#594327,#332519);color:#ffe0a6;
+        font-size:19px;box-shadow:inset 0 1px 0 #fff0c81f;
       }
       .ah-forge-impact-stats{
         display:grid;gap:5px;padding:9px 0;
@@ -869,7 +879,8 @@
       }
       .ah-forge-impact-stat{
         display:flex;justify-content:space-between;align-items:center;
-        gap:8px;min-width:0;font-size:12px;
+        gap:8px;min-width:0;font-size:13px;padding:5px 7px;
+        border-left:1px solid #a66c43;background:linear-gradient(90deg,#69513c33,transparent);
       }
       .ah-forge-impact-stat .label{color:#d6c7aa;min-width:0;overflow-wrap:anywhere}
       .ah-forge-impact-stat .values{
@@ -878,8 +889,9 @@
       }
       .ah-forge-impact-stat .old{color:#a9a39a}
       .ah-forge-impact-stat .new{color:#f5e9d3}
-      .ah-forge-impact-stat .gain{color:#a8edc1}
-      .ah-forge-impact-stat .loss{color:#ffb0ae}
+      .ah-forge-impact-stat :is(.gain,.loss){padding:2px 4px;border-radius:4px}
+      .ah-forge-impact-stat .gain{color:#a8edc1;background:#40665350}
+      .ah-forge-impact-stat .loss{color:#ffb0ae;background:#743f3d50}
       .ah-forge-impact-note{margin:8px 0 0;color:var(--ah-dim);font-size:11px;line-height:1.4}
       .ah-forge-field-test .ah-btn{width:100%;margin-top:12px;min-height:48px;white-space:normal}
       .ah-forge-field-test.is-revealing .ah-forge-impact-art::before{animation:ah-forge-impact-heat .65s ease-out both}
@@ -996,8 +1008,8 @@
         .ah-forge-survivor{ display:none; }
         .ah-stage{ grid-template-columns:38% minmax(0,1fr); gap:8px; padding:8px; }
         .ah-gear-tile{ flex-basis:64px; width:64px; }
-        .ah-forge-impact-art{flex-basis:66px;width:66px;height:66px}
-        .ah-forge-impact-icon{width:54px;height:54px}
+        .ah-forge-impact-art{flex-basis:78px;width:78px;height:78px}
+        .ah-forge-impact-icon{width:64px;height:64px}
         .ah-forge-impact-hero{gap:9px}
         .ah-forge-impact-verified{font-size:8px;letter-spacing:.03em}
       }
@@ -1312,11 +1324,11 @@
       <div class="ah-forge-impact-hero">
         <div class="ah-forge-impact-art" aria-hidden="true"><div class="ah-forge-impact-icon"></div></div>
         <div class="ah-forge-impact-copy">
-          <div class="ah-kicker">FORGED EQUIPMENT</div>
           <h3 class="ah-forge-impact-name">${esc(proof.name)}</h3>
-          <div class="ah-forge-impact-stars" aria-label="Upgraded from ${proof.beforeStars} to ${proof.afterStars} stars">
-            <span class="from">★${proof.beforeStars}</span><span class="arrow" aria-hidden="true">→</span>
-            <strong class="to">★${proof.afterStars}</strong>
+          <div class="ah-forge-impact-stars" role="group" aria-label="Item level: ${proof.beforeStars} to ${proof.afterStars}">
+            <span class="from" aria-hidden="true"><small>Lv.</small>★${proof.beforeStars}</span>
+            <span class="arrow" aria-hidden="true">→</span>
+            <strong class="to" aria-hidden="true"><small>Lv.</small>★${proof.afterStars}</strong>
           </div>
         </div>
       </div>
@@ -1324,7 +1336,7 @@
         <div class="ah-kicker">${changes ? "CONFIRMED ITEM STAT CHANGES" : "UPGRADE LEVEL CONFIRMED"}</div>
         ${changes || '<p class="ah-forge-impact-note">No numeric item-stat change was exposed by the refreshed Forge state.</p>'}
       </div>
-      <p class="ah-forge-impact-note">Item values are confirmed, not a damage forecast. Start a new battle to see your updated combat profile.</p>`;
+      <p class="ah-forge-impact-note">Start a new battle to try this gear with its updated stats.</p>`;
     const updatedItem = _state?.equipped?.find(item => item.slot === proof.slot);
     mountItemIcon(section.querySelector(".ah-forge-impact-icon"), updatedItem, "26px");
     const action = el("button", "ah-btn primary", "FIELD TEST IN TACTICAL OPS");

@@ -1,7 +1,7 @@
 import { contractName, FIELD_HONOR, REACH_REND_TRADEOFF } from "../data/fieldContracts";
 import type { FieldLegacyMilestone } from "../data/fieldLegacy";
 import { useEffect, useState, type ReactNode } from "react";
-import { Check, Shield, AlertTriangle, ShieldCheck, Zap, Bone, Hammer, ArrowRight } from "lucide-react";
+import { Check, Shield, AlertTriangle, ShieldCheck, Hammer, ArrowRight } from "lucide-react";
 import type { FieldResult } from "../data/fieldOps";
 import { fieldResultPurpose } from "./returnPurpose";
 import { masteryDef } from "../data/packMastery";
@@ -10,8 +10,9 @@ import { recordedImpact } from "./afterActionImpact";
 import { CommanderPortrait } from "./PlayerIdentity";
 import { tacticalActionImageForSkill } from "./tacticalActionIcons";
 import { getHost, type ForgeUpgrade } from "../host/bridge";
-import { TacticalLootReveal, TacticalHonorsCollection } from "./TacticalLootHonors";
-import { parseLootHonors } from "../data/lootHonors";
+import { TacticalLootReveal, TacticalHonorsCollection, RewardMaterials } from "./TacticalLootHonors";
+import { legacyCurrencyRewards, parseLootHonors } from "../data/lootHonors";
+import { takeRewardBeat } from "./rewardPresentation";
 import { OperationPlate, OperationRecord } from "./OperationPresentation";
 
 function LegacyRewardReveal({milestone}:{milestone:FieldLegacyMilestone|null}) {
@@ -76,7 +77,7 @@ function NextForgeUpgrade() {
         {row.missing > 0 ? <small>Missing {row.missing.toLocaleString()}</small> : null}
       </li>)}</ul>
       <button type="button" className="t-btn" onClick={() => forge.openUpgrade(upgrade.key)}>{materialsReady ? "UPGRADE IN FORGE" : "VIEW UPGRADE IN FORGE"}</button>
-      {inspectInventory ? <button type="button" className="t-fr-forge-inventory" onClick={inspectInventory}>CHECK INVENTORY <ArrowRight aria-hidden="true" /></button> : null}
+      {inspectInventory ? <button type="button" className="t-fr-forge-inventory" onClick={() => inspectInventory()}>CHECK INVENTORY <ArrowRight aria-hidden="true" /></button> : null}
     </> : <p role="status">{!forge || upgrade === "unavailable" ? "Forge details are unavailable. You can still choose your next operation."
       : upgrade === null ? "No equipped upgrade could be confirmed."
       : "Checking equipped gear and materials…"}</p>}
@@ -94,19 +95,14 @@ export function FieldOpResults({ victory, missionName, plate, receipt, milestone
   actions: ReactNode; children: ReactNode;
 }) {
   const enhanced = parseLootHonors(receipt?.lootAndHonors,receipt?.runId??null,receipt?.missionId??null,receipt?.victory===true);
-  const beatKey = receipt && enhanced.state !== "confirmed" ? `${receipt.runId}:${receipt.missionId}` : null;
-  const [confirmedBeat,setConfirmedBeat] = useState(false);
+  const beatKey = receipt?.victory && enhanced.state === "absent" ? `field:${receipt.runId}` : null;
+  const [confirmedBeat,setConfirmedBeat] = useState<string | null>(null);
   useEffect(() => {
-    if (!beatKey || !receipt?.victory) { setConfirmedBeat(false); return; }
-    const key = `alpha-tactical-result-beat:${beatKey}`;
-    let seen = false;
-    try { seen = window.sessionStorage.getItem(key) === "1"; } catch { /* Embedded browser may deny storage. */ }
-    if (seen || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) { setConfirmedBeat(false); return; }
-    try { window.sessionStorage.setItem(key,"1"); } catch { /* Presentation is best effort only. */ }
-    setConfirmedBeat(true);
-    const timer = window.setTimeout(() => setConfirmedBeat(false), 1550);
+    if (!beatKey || !takeRewardBeat(beatKey)) return;
+    setConfirmedBeat(beatKey);
+    const timer = window.setTimeout(() => setConfirmedBeat(null), 400);
     return () => window.clearTimeout(timer);
-  },[beatKey,receipt?.victory]);
+  },[beatKey]);
   const award = receipt?.victory ? receipt.contractAward : undefined;
   const reachReward = award?.reward === "reach-rend";
   const rewardIcon = reachReward ? tacticalActionImageForSkill("alpha-reach-rend") : null;
@@ -116,7 +112,15 @@ export function FieldOpResults({ victory, missionName, plate, receipt, milestone
   const amountsAvailable = receipt && (receipt.victory || tacticalOnly) && receipt.rewardAmountsAvailable !== false &&
     Number.isSafeInteger(receipt.xpGranted) && receipt.xpGranted >= 0 &&
     Number.isSafeInteger(receipt.bonesGranted) && receipt.bonesGranted >= 0;
-  const payout = receipt?.victory && amountsAvailable && !tacticalOnly ? receipt : null;
+  const nativeScrap = receipt?.victory && milestone?.runId === receipt.runId &&
+    milestone.kind === "FIRST_RECOVERY_SUPPLY" && milestone.status === "AWARDED" ? milestone.award.scrap : 0;
+  const materialRows = legacyCurrencyRewards(receipt);
+  if (nativeScrap > 0) {
+    const scrap = materialRows.find(row => row.kind === "scrap");
+    if (scrap) scrap.amount += nativeScrap;
+    else materialRows.push({kind:"scrap",amount:nativeScrap});
+  }
+  const payout = receipt?.victory && materialRows.some(row => row.amount > 0) ? receipt : null;
   // Read-only presentation priority. No estimated thresholds or local-outcome rewards.
   const masteryMilestone = receipt?.masteryChanges?.find(change => change.veteran?.unlocked || change.stage > change.beforeStage);
   const rankAdvance = receipt && receipt.rankAfter > receipt.rankBefore;
@@ -136,7 +140,7 @@ export function FieldOpResults({ victory, missionName, plate, receipt, milestone
   const majorUnlock = award?.reward === "field-tested" ? `FIELD HONOR · ${FIELD_HONOR}`
     : receipt?.veteranCareer?.unlocked || rankAdvance || masteryMilestone ? achievement : null;
   const primaryAction = <div className="t-brief-actions t-result-actions">{actions}</div>;
-  return <div className={`t-modal t-panel t-results t-field-results ${victory ? "is-victory" : "is-failure"}`} data-reach-reward={reachReward || undefined} data-recording={state} data-milestone={hasProgressionMilestone ? "confirmed" : undefined} data-confirmed-beat={confirmedBeat ? "yes" : undefined}>
+  return <div className={`t-modal t-panel t-results t-field-results ${victory ? "is-victory" : "is-failure"}`} data-reach-reward={reachReward || undefined} data-recording={state} data-milestone={hasProgressionMilestone ? "confirmed" : undefined}>
     {reachReward ? <section className="t-fr-reach-reward" aria-label="Confirmed field contract">
       <div className="t-fr-reward-commander" aria-label="Your equipped Alpha"><CommanderPortrait /></div>
       <div className="t-fr-reward-copy">
@@ -153,34 +157,23 @@ export function FieldOpResults({ victory, missionName, plate, receipt, milestone
     </section> : <OperationPlate frame={`t-outcome-hero${victory ? " t-fr-triumph" : ""}`} title={victory ? "VICTORY" : "DEFEAT"}
         context={missionName} art={<img className="t-results-plate" src={plate} alt="" aria-hidden="true" />}
         badge={victory ? <span className="t-fr-triumph-emblem" aria-hidden="true"><ShieldCheck /></span> : null}>
-        {confirmedBeat ? <button type="button" className="t-fr-skip-beat" onClick={() => setConfirmedBeat(false)} aria-label="Skip victory animation">SKIP ANIMATION</button> : null}
         {!victory ? <p className="t-fr-outcome">{failure}</p> : null}
       </OperationPlate>}
     <OperationRecord state={state} icon={receipt ? <Check aria-hidden="true" /> : state === "failed" ? <AlertTriangle aria-hidden="true" /> : <Shield aria-hidden="true" />} />
     {state === "failed" ? <p className="t-fr-error" role="alert">{error}</p> : null}
     {receipt && enhanced.state !== "confirmed" ? <section className="t-fr-consequence" aria-label="Character payout">
-      <span className="t-kicker">{payout ? "CONFIRMED PAYOUT" : tacticalOnly ? "TACTICAL RESULT" : "CHARACTER PAYOUT"}</span>
-      {payout ? <div className="t-fr-payout-grid" aria-label="Receipt-confirmed rewards">
-        <div className="t-fr-reward-unit" data-reward="exp">
-          <Zap aria-hidden="true" />
-          <span><strong>+{payout.xpGranted.toLocaleString()}</strong><small>EXP</small></span>
-        </div>
-        <div className="t-fr-reward-unit" data-reward="bones">
-          <Bone aria-hidden="true" />
-          <span><strong>+{payout.bonesGranted.toLocaleString()}</strong><small>Bones</small></span>
-        </div>
-      </div>
-        : <p>{tacticalOnly
+      {payout ? <div className="t-loot-heading t-field-reward-heading"><ShieldCheck aria-hidden="true"/><div><span>CONFIRMED PAYOUT</span><h2>OPERATION REWARDS</h2></div></div>
+        : <span className="t-kicker">{tacticalOnly ? "TACTICAL RESULT" : "CHARACTER PAYOUT"}</span>}
+      {payout ? <div data-reward-impulse={beatKey && confirmedBeat === beatKey ? "yes" : undefined}>
+        <RewardMaterials rewards={materialRows} field />
+      </div> : <p>{tacticalOnly
           ? "No EXP or Bones awarded for this result." : "Character payout amounts are unavailable."}</p>}
     </section> : null}
-    {enhanced.state === "confirmed" ? <TacticalLootReveal result={enhanced}/> : null}
-    {enhanced.state === "replayed" ? <TacticalLootReveal result={enhanced}/> : null}
-    {enhanced.state !== "confirmed" && receipt?.firstUpgradeScrapGranted === 8 ? <section className="t-fr-consequence" aria-label="Confirmed First Upgrade Supply">
-      <span className="t-kicker">FIRST UPGRADE SUPPLY</span>
-      <strong>+8 SCRAP</strong>
-      <p>Rustfang Fangs · ★2 in Forge.</p>
-    </section> : null}
-    {receipt?.victory ? <LegacyRewardReveal milestone={milestone} /> : null}
+    <TacticalLootReveal result={enhanced}/>
+    {receipt?.firstUpgradeScrapGranted === 8 && receipt.victory ? <p className="t-reward-supply-note">First Upgrade Supply included · Rustfang Fangs upgrade in Forge.</p> : null}
+    {receipt?.victory && milestone?.kind === "FIRST_RECOVERY_SUPPLY" && milestone.status === "AWARDED"
+      ? <p className="t-reward-supply-note">First Recovery Supply included.</p>
+      : receipt?.victory ? <LegacyRewardReveal milestone={milestone} /> : null}
     {award && !reachReward ? <section className="t-fr-consequence t-field-contract" aria-label="Confirmed field contract">
       <div className="t-kicker">{contractName(award.id)} completed · {award.count}/3</div>
       <strong className={majorUnlock ? "t-fr-major-unlock" : undefined}>{award.reward === "field-tested" ? `Field Honor earned · ${FIELD_HONOR}` : "One more contract unlocks Reach Rend"}</strong>
@@ -203,7 +196,7 @@ export function FieldOpResults({ victory, missionName, plate, receipt, milestone
     </section> : null}
     {receipt && !reachReward ? <div className="t-fr-next"><span className="t-kicker">WHAT’S NEXT</span>{nextObjective ? <p>{nextObjective}</p> : null}</div> : null}
     {!reachReward ? primaryAction : null}
-    {payout && !pending ? <NextForgeUpgrade key={payout.runId} /> : null}
+    {(payout || (receipt?.victory && enhanced.state === "confirmed" && enhanced.receipt.currencies.some(row => row.amount > 0))) && !pending ? <NextForgeUpgrade key={receipt?.runId} /> : null}
     {receipt ? <details className="t-fr-ledger">
       <summary><span>MISSION RECORD</span><small>Commander · Veteran · Mastery · Rewards</small></summary>
       <section className="t-fr-earned" aria-label="Confirmed mission earnings">

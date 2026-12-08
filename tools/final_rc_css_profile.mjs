@@ -51,7 +51,7 @@ const PROFILE={
     "eol": "CRLF"
   },
   "tactical-ops-src/ui/fieldOpResults.css": {
-    "sha256": "cb3dc138047a7fd562b7b7fca98dddc7a5c32271e4eb040886a9a91d9e7c578b",
+    "sha256": "373968f9c638cb157fde9f077f794c472f55cd400a684832b219ddd5a4c9871f",
     "eol": "CRLF"
   },
   "tactical-ops-src/ui/commandDeck.css": {
@@ -79,7 +79,7 @@ const PROFILE={
     "eol": "CRLF"
   },
   "tactical-ops-src/ui/tacticalLootHonors.css": {
-    "sha256": "a1945896ec4b2ffabb3f34d8c7fcc94e5c46b93b171ce4f2522c387c991d48a1",
+    "sha256": "5250938eee4ae8dad203207b6424475cdc7a8f3f4cba88540c8254af42f9b79b",
     "eol": "CRLF"
   },
   "tactical-ops-src/ui/battlefieldClarityP2.css": {

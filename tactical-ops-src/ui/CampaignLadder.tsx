@@ -1,3 +1,4 @@
+import { RewardMaterials, currencyRows } from "./TacticalLootHonors";
 import {useEffect, useRef, useState, type ReactNode} from "react";
 import {request} from "../host/foundationProgression";
 import {LADDER_STATE,LADDER_CLAIM,OPERATIONS,parseLadderResponse,receiptForRun,rewardLine,slotLabel,visibleRewardLabel} from "../../js/campaign_ladder_model.js";
@@ -130,12 +131,14 @@ export function CampaignLadderResult({runId,rewardId,fallback = null,discloseRec
 }) {
   const {state}=useCampaignLadder(Boolean(runId));
   const row=receiptForRun(state,rewardId,runId);
+  const extra = row ? rewardLine({shards:row.reward.shards,atlasPoints:row.reward.atlasPoints},row.slot) : "";
+  const tiles = row ? <RewardMaterials rewards={currencyRows(row.reward)} /> : null;
   return row ? <div className="t-ladder-result" role={discloseReceipt?undefined:"status"} aria-label="Confirmed campaign reward">
     {discloseReceipt?<div className="c11-reward-copy" role="status">
       <strong>First-clear reward confirmed</strong>
-      <span>{rewardLine(row.reward,row.slot)}</span>
+      {tiles}{extra ? <span>{extra}</span> : null}
     </div>:<><strong>First-clear reward confirmed</strong>
-      <span>{rewardLine(row.reward,row.slot)}</span></>}
+      {tiles}{extra ? <span>{extra}</span> : null}</>}
     {discloseReceipt?<details className="c11-evidence">
       <summary>Reward receipt</summary>
       <small><code>{row.id}</code></small>

@@ -818,7 +818,7 @@ window.Inventory = {
     }
   },
 
-  async open() {
+  async open(focusItemKey) {
     const perfT0 = window.__ahPerf?.now?.() || Date.now();
     this.selectedItemKey = null;
     this._selectedItemModalOptions = null;
@@ -893,6 +893,10 @@ window.Inventory = {
 
       this.showTab(this.currentTab);
       if (scrollPane?.isConnected) scrollPane.scrollTop = previousScroll;
+      // A reward handoff may inspect only an item returned by this Inventory read.
+      if (typeof focusItemKey === "string" && scrollPane?.isConnected && this.findByKey(focusItemKey)) {
+        this.openItem(focusItemKey);
+      }
       // Acknowledge ONLY after successful authenticated Inventory state read.
       try {
         if (Array.isArray(res.slots)) {
@@ -1501,17 +1505,9 @@ window.Inventory = {
     `;
   },
 
-  _prestigePlates: Object.freeze({
-      rare: '<path d="M4 4h16v10l-8 7-8-7Z"/><path fill="none" d="m8 11 4-4 4 4m-6 3 2 2 2-2"/>',
-      epic: '<path d="m12 1 9 5 1 9-10 8-10-8 1-9Z"/><path fill="none" d="m5 11 7-6 7 6-7 8Zm7-6-3 6 3 8 3-8Zm-7 6h14"/>',
-      legendary: '<path d="M12 1 22 6v12l-10 5L2 18V6Z"/><circle fill="none" cx="12" cy="12" r="7"/><path fill="none" d="m7 15 2-6 3 2 3-2 2 6Zm3 2h4m-2-9V6"/>',
-      mythic: '<path d="M12 0 16 4 24 7l-2 7-3 2-7 8-7-8-3-2-2-7 8-3Z"/><path fill="none" d="M12 3v3m0 12v3M3 9h3m12 0h3m-9-2 1.6 3.4L17 12l-3.4 1.6L12 17l-1.6-3.4L7 12l3.4-1.6Z"/>',
-  }),
-
   _prestigeCrest(tier) {
-    const plate = this._prestigePlates;
-    return Object.hasOwn(plate, tier)
-      ? `<svg class="inv-prestige-crest" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${plate[tier]}</svg>`
+    return ["rare", "epic", "legendary", "mythic"].includes(tier)
+      ? `<svg class="inv-prestige-crest" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/item-rarity-crests.svg#${tier}"/></svg>`
       : "";
   },
 
@@ -1526,9 +1522,9 @@ window.Inventory = {
       const level = this._itemLevel(item);
       const locked = item?.locked === true || item?.isLocked === true || item?.is_locked === true;
       return `
-        <button type="button" class="inv-compact-tile" data-inv-item-key="${this._esc(String(key || ""))}" data-gear-rarity="${this._esc(rarity.key)}"
+        <button type="button" class="inv-compact-tile ah-gear-prestige" data-inv-item-key="${this._esc(String(key || ""))}" data-gear-rarity="${this._esc(rarity.key)}"
                 aria-label="${this._esc(`View ${name}${qty > 1 ? `, ${qty} available` : ""}${status ? `, ${status}` : ""}${locked ? ", locked" : ""}`)}">
-          <span class="inv-art-well${icon ? "" : " inv-art-unavailable"}">
+          <span class="inv-art-well ah-gear-prestige-well${icon ? "" : " inv-art-unavailable"}">
             ${this._prestigeCrest(rarity.key)}
             ${icon ? `<img class="inv-compact-art" src="${this._esc(icon)}" alt="" loading="lazy" decoding="async"
                  data-inv-art-remaining="${this._esc(JSON.stringify(otherArt))}" onerror="Inventory._recoverInventoryArt(this);">` : ""}

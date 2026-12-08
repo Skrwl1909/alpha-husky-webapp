@@ -1,3 +1,5 @@
+import { RewardMaterials, currencyRows } from "./TacticalLootHonors";
+import { getHost } from "../host/bridge";
 import {useEffect,useRef,useState} from "react";
 import {FoundationProgressionError,request} from "../host/foundationProgression";
 import {REPLAY_PREFIX,REPLAY_STATE,MISSIONS,parseReplay,replayModeLabel,replayReceipt,replayRewardLine,title,utc,itemName,equipmentReceipt} from "../../js/campaign_replay_model.js";
@@ -24,9 +26,10 @@ export function ReplayReceiptCard({receipt}:{receipt:ReplayReceipt}){
  const status=gear?.pendingId?"Sent to pending equipment":gear && /scrap|salvag|convert/i.test(gear.disposition)?"Salvage converted":"Collected";
  return <section className="t-replay-receipt" aria-label="Confirmed replay reward">
   <strong>Rewarded Replay · confirmed</strong>
-  <span>{replayRewardLine(receipt.reward)}</span>
-  {receipt.reward.shards>0?<small>Target slot: {title(receipt.targetSlot)}</small>:null}
+  <RewardMaterials rewards={currencyRows(receipt.reward)} />
+  {receipt.reward.shards>0?<small>+{receipt.reward.shards} targeted {receipt.reward.shards === 1 ? "shard" : "shards"} · {title(receipt.targetSlot)}</small>:null}
   {gear?<p>Equipment: {itemName(gear.itemId)} · {status}{gear.expiresAt!=null?" · collect by "+utc(gear.expiresAt):""}</p>:null}
+  {gear?.disposition === "inventory" && getHost().openInventory ? <button type="button" className="t-btn" onClick={() => getHost().openInventory?.(gear.itemId)}>INSPECT IN INVENTORY</button> : null}
   <small>Receipt: {receipt.id}</small>
  </section>;
 }

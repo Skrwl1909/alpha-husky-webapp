@@ -13,7 +13,7 @@ const item=rarity=>({grantId:'item_grant_a1',itemId:'rustfang_fangs',name:'Rustf
   equipped:{itemId:'old_fangs',name:'Starter Fangs',stats:{STR:2,DEF:3}}});
 const prestige=(type,id,name,rarity='rare')=>({grantId:'prestige_grant_a1',type,id,name,rarity});
 const fixtures={
-  currency:base,uncommon:{...base,equipment:[item('uncommon')]},rare:{...base,equipment:[item('rare')]},
+  currency:base,common:{...base,equipment:[item('common')]},epic:{...base,equipment:[item('epic')]},mythic:{...base,equipment:[item('mythic')]},uncommon:{...base,equipment:[item('uncommon')]},rare:{...base,equipment:[item('rare')]},
   legendary:{...base,equipment:[item('legendary')]},comparison:{...base,equipment:[item('uncommon')]},
   noart:{...base,equipment:[{...item('uncommon'),imageUrl:'assets/equip/does_not_exist.png'}]},
   badge:{...base,unlocks:[prestige('badge','tops_first_contact','First Contact','common')]},
@@ -49,7 +49,7 @@ try {
   assert.equal(parseLootHonors(null,runId,missionId,true).state,'absent');
   const invalid=[{...base,runId:'foreign'}, {...base,missionId:'foreign'}, {...base,status:'PENDING'},
     {...base,victory:false}, {...base,receiptId:''}, {...base,equipment:[{...item('rare'),quantity:-1}]},
-    {...base,equipment:[{...item('rare'),slot:'pet'}]}, {...base,equipment:[{...item('rare'),rarity:'mythic'}]},
+    {...base,equipment:[{...item('rare'),slot:'pet'}]}, {...base,equipment:[{...item('rare'),rarity:'made_up'}]},
     {...base,equipment:[item('rare'),item('rare')]}, {...base,equipment:[{...item('rare'),stats:{STR:NaN}}]},
     {...base,equipment:[{...item('rare'),equipped:{itemId:'a',name:'a',stats:{STR:'3'}}}]},
     {...base,unlocks:[prestige('bad','test','test')]},
@@ -68,7 +68,8 @@ try {
     op02Ready:false,op02Cleared:false,nextMission:null,turns:9,squadStanding:3,squadDeployed:3,
     onAction:()=>{},lootAndHonors:base,runId,missionId};
   assert(!renderToStaticMarkup(React.createElement(StoryResultView,{...props,phase:'saving'})).includes('LOOT &amp; HONORS'));
-  assert(renderToStaticMarkup(React.createElement(StoryResultView,{...props,phase:'saved'})).includes('LOOT &amp; HONORS'));
+  assert(renderToStaticMarkup(React.createElement(StoryResultView,{...props,phase:'saved'})).includes('OPERATION REWARDS'));
+  for(const tier of ['common','uncommon','rare','epic','legendary','mythic']) assert.equal(parseLootHonors({...base,equipment:[item(tier)]},runId,missionId,true).state,'confirmed');
   assert(renderToStaticMarkup(React.createElement(TacticalHonorsCollection)).includes('TACTICAL HONORS'));
   const resultsSource=readFileSync('tactical-ops-src/ui/FieldOpResults.tsx','utf8');
   const ordinaryResults=resultsSource.split('export function SpecialFieldOpResults')[0];
@@ -81,19 +82,20 @@ try {
     "import {createRoot} from 'react-dom/client';",
     "import {TACTICAL_CSS} from '/tactical-ops-src/styles.ts';",
     "import {TacticalLootReveal,TacticalHonorsCollection} from '/tactical-ops-src/ui/TacticalLootHonors.tsx';",
+    "import {queueLootBeat} from '/tactical-ops-src/ui/rewardPresentation.ts';",
     "import {parseLootHonors} from '/tactical-ops-src/data/lootHonors.ts';",
     "import {setHost} from '/tactical-ops-src/host/bridge.ts';",
     'const fixtures=__FIXTURES__;',
     "const css=document.createElement('style');css.textContent=TACTICAL_CSS;document.head.append(css);",
     'window.__actions={inventory:0,badges:0,profile:0,frames:0};',
-    'setHost({openInventory:()=>window.__actions.inventory++,openBadges:()=>window.__actions.badges++,openProfile:()=>window.__actions.profile++,readHonorBadges:async()=>({badges:[]}),openFrames:()=>window.__actions.frames++,readHonorFrames:async()=>new URLSearchParams(location.search).get("scenario")==="frame"?__FRAME_STATE__:{ok:true,frames:[],owned:[],active:""}});',
+    'setHost({openInventory:(key)=>{window.__actions.inventory++;window.__inspected=key;},openBadges:()=>window.__actions.badges++,openProfile:()=>window.__actions.profile++,readHonorBadges:async()=>({badges:[]}),openFrames:()=>window.__actions.frames++,readHonorFrames:async()=>new URLSearchParams(location.search).get("scenario")==="frame"?__FRAME_STATE__:{ok:true,frames:[],owned:[],active:""}});',
     "const root=createRoot(document.getElementById('mount'));",
-    'window.show=name=>{const raw=fixtures[name],parsed=parseLootHonors(raw,"field_fixture_a1","field-relay-recovery",name!=="pending"&&name!=="defeat");root.render(React.createElement("div",{className:"t-modal t-panel t-results t-field-results",id:"test-results"},React.createElement("h1",{},name==="defeat"?"DEFEAT":"VICTORY"),React.createElement(TacticalLootReveal,{result:parsed}),React.createElement(TacticalHonorsCollection)));};',
+    'window.show=name=>{const raw=fixtures[name],parsed=parseLootHonors(raw,"field_fixture_a1","field-relay-recovery",name!=="pending"&&name!=="defeat");const search=new URLSearchParams(location.search);if(search.has("fresh"))queueLootBeat(raw,"field_fixture_a1","field-relay-recovery",name!=="pending"&&name!=="defeat");document.documentElement.classList.toggle("ah-perf-lite",search.has("lite"));root.render(React.createElement("div",{className:"t-modal t-panel t-results t-field-results",id:"test-results"},React.createElement("h1",{},name==="defeat"?"DEFEAT":"VICTORY"),React.createElement(TacticalLootReveal,{result:parsed}),React.createElement(TacticalHonorsCollection)));};',
     "window.show(new URLSearchParams(location.search).get('scenario')||'currency');"
   ].join('\n').replace('__FIXTURES__',JSON.stringify(fixtures)).replace('__FRAME_STATE__',JSON.stringify(validFrames));
   server.middlewares.use('/loot-fixture',async (_req,res)=>{
     res.setHeader('Content-Type','text/html;charset=utf-8');
-    const html='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#020b14;color:#e7f4f5}#qa-label{position:fixed;top:0;left:0;padding:4px;background:#081019;color:white;font:10px monospace;z-index:10000;pointer-events:none}#tacticalOpsRoot{position:relative;display:block;width:100%;min-height:100vh;padding:22px 5px;box-sizing:border-box}#test-results{margin:0 auto;max-width:880px;max-height:calc(100vh - 40px);overflow-y:auto}</style></head><body><div id="qa-label">SYNTHETIC QA · NO LIVE PLAYER</div><div id="tacticalOpsRoot"><div id="mount"></div></div><script type="module">'+entry+'</script></body></html>';
+    const html='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/css/item_prestige.css"><style>body{margin:0;background:#020b14;color:#e7f4f5}#qa-label{position:fixed;top:0;left:0;padding:4px;background:#081019;color:white;font:10px monospace;z-index:10000;pointer-events:none}#tacticalOpsRoot{position:relative;display:block;width:100%;min-height:100vh;padding:22px 5px;box-sizing:border-box}#test-results{margin:0 auto;max-width:880px;max-height:calc(100vh - 40px);overflow-y:auto}</style></head><body><div id="qa-label">SYNTHETIC QA · NO LIVE PLAYER</div><div id="tacticalOpsRoot"><div id="mount"></div></div><script type="module">'+entry+'</script></body></html>';
     res.end(await server.transformIndexHtml('/loot-fixture',html));
   });
   await server.listen();
@@ -109,7 +111,7 @@ try {
     for(const motion of ['no-preference','reduce']){
       await page.emulateMedia({reducedMotion:motion});
       for(const name of Object.keys(fixtures)){
-        await page.goto('http://127.0.0.1:'+port+'/loot-fixture?scenario='+name);
+        await page.goto('http://127.0.0.1:'+port+'/loot-fixture?scenario='+name+(name==='legendaryBadge'?'&fresh=1':''));
         const panel=page.locator('#test-results');await panel.waitFor();
         await panel.locator('.t-honors-collection').waitFor();
         const reveal=panel.locator('.t-loot-reveal');
@@ -135,6 +137,14 @@ try {
           assert(await panel.locator('.t-loot-stats').getByText('-1').count()>0);
         }
         if(['legendary','legendaryBadge'].includes(name))assert.equal(await reveal.getAttribute('data-reveal'),'legendary');
+        if(name==='mythic')assert.equal(await reveal.getAttribute('data-reveal'),'mythic');
+        if(['common','uncommon','rare','epic','legendary','mythic'].includes(name)){
+          const item = panel.locator('.t-loot-equipment');
+          assert.equal(await item.getAttribute('data-gear-rarity'),name);
+          if(['rare','epic','legendary','mythic'].includes(name))assert.equal(await item.locator('svg.ah-gear-prestige-crest use').getAttribute('href'),'/assets/item-rarity-crests.svg#'+name);
+          else assert.equal(await item.locator('svg.ah-gear-prestige-crest').count(),0);
+          assert.equal(await reveal.getAttribute('data-celebrating'),null,'a saved receipt without a fresh settlement is static');
+        }
         if(name==='legendaryBadge'){
           assert.equal(await panel.locator('.t-loot-prestige[data-rarity="legendary"]').count(),1);
           if(width===390&&motion==='no-preference'){
@@ -143,7 +153,7 @@ try {
             assert((await skip.boundingBox()).height>=44,'skip action must be touch-sized');
             await skip.click();
             assert.equal(await reveal.getAttribute('data-celebrating'),null,'skip stops presentation immediately');
-            await page.reload();
+            await page.goto('http://127.0.0.1:'+port+'/loot-fixture?scenario=legendaryBadge');
             await panel.locator('.t-loot-reveal').waitFor();
             assert.equal(await panel.getByRole('button',{name:'Skip reward animation'}).count(),0,'same confirmed receipt cannot replay celebration in session');
           }
@@ -177,11 +187,12 @@ try {
         assert(await panel.locator('button').evaluateAll(nodes=>nodes.filter(el=>el.getClientRects().length>0).every(el=>{const r=el.getBoundingClientRect();return r.width>=44&&r.height>=44;})),'touch button too small '+width+'/'+name);
         if(motion==='reduce')assert.equal(await panel.evaluate(el=>el.getAnimations({subtree:true}).length),0,'reduced motion');
         if(name==='uncommon'){
-          await panel.getByRole('button',{name:'VIEW / COMPARE IN INVENTORY'}).click();
+          await panel.getByRole('button',{name:'INSPECT IN INVENTORY'}).click();
           assert.equal(await page.evaluate(()=>window.__actions.inventory),1);
+          assert.equal(await page.evaluate(()=>window.__inspected),'rustfang_fangs');
         }
         if(motion==='no-preference'&&name==='legendary')await panel.locator('.t-loot-equipment').evaluate(el=>Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished.catch(()=>{}))));
-        if(motion==='no-preference'&&['currency','uncommon','rare','legendary','badge','frame','aura','title','skin','empty'].includes(name))
+        if(motion==='no-preference'&&['currency','common','uncommon','rare','epic','legendary','mythic','badge','frame','aura','title','skin','empty'].includes(name))
           await page.screenshot({path:'artifacts/tactical-loot-honors/'+width+'-'+name+'.png'});
         if(motion==='no-preference'&&name==='currency'){
           const collection=panel.locator('.t-honors-collection');
@@ -194,6 +205,19 @@ try {
         }
         snapshots.push({width,motion,name});
       }
+    }
+    if(width===390){
+      await page.emulateMedia({reducedMotion:'no-preference'});
+      await page.evaluate(()=>sessionStorage.clear());
+      await page.goto('http://127.0.0.1:'+port+'/loot-fixture?scenario=mythic&fresh=1&lite=1');
+      const card=page.locator('.t-loot-reveal');
+      await card.locator('.t-loot-heading').waitFor();
+      assert.equal(await card.getAttribute('data-celebrating'),'yes');
+      const animations=await card.evaluate(el=>el.getAnimations({subtree:true}).map(a=>a.animationName));
+      assert.deepEqual(animations,['t-reward-frost-confirm'],'Lite only runs one opacity impulse');
+      await page.reload();
+      await card.locator('.t-loot-heading').waitFor();
+      assert.equal(await card.getAttribute('data-celebrating'),null,'network retry/reload cannot repeat a played receipt');
     }
     assert.deepEqual(errors,[],'page errors');
     await page.close();

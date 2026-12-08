@@ -424,7 +424,7 @@ export async function open(missionId?: string): Promise<void> {
   const { FieldRecord: fieldRecord, Forge: forge, HomeNav: homeNav, Inventory: inventory, Badges: badges, openFramesModal, ensureArenaLoaded } = window as Window & {
     FieldRecord?: { openSelf?: (options: { focusService: boolean }) => Promise<boolean> };
     ensureArenaLoaded?: () => Promise<unknown>;
-    Inventory?: { open?: () => Promise<unknown> };
+    Inventory?: { open?: (itemId?: string) => Promise<unknown> };
     HomeNav?: { openInventory?: () => unknown; openForge?: () => unknown };
     Forge?: HostBridge["forge"];
     openFramesModal?: () => unknown;
@@ -449,9 +449,10 @@ export async function open(missionId?: string): Promise<void> {
         throw error;
       }
     } : undefined,
-    openInventory: typeof homeNav?.openInventory === "function" || typeof inventory?.open === "function" ? () => {
+    openInventory: typeof homeNav?.openInventory === "function" || typeof inventory?.open === "function" ? (itemId?: string) => {
       closeView();
-      if (typeof homeNav?.openInventory === "function") void homeNav.openInventory();
+      if (itemId && typeof inventory?.open === "function") void inventory.open(itemId);
+      else if (typeof homeNav?.openInventory === "function") void homeNav.openInventory();
       else void inventory?.open?.();
     } : undefined,
     openBadges: typeof badges?.open === "function" ? (key?: string) => {

@@ -11,7 +11,7 @@ export interface ForgeUpgrade {
 export interface HostBridge {
   requestClose: () => void;
   openFieldRecord?: () => void;
-  openInventory?: () => void;
+  openInventory?: (itemId?: string) => void;
   openBadges?: (key?: string) => void;
   openProfile?: () => void;
   openFrames?: () => void;

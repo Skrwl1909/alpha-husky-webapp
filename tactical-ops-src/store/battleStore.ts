@@ -1,3 +1,4 @@
+import { queueLootBeat, queueRewardBeat } from "../ui/rewardPresentation";
 import {commandOp03Replay,finishOp03Replay,readReplayBinding,resumeOp03Replay,startOp03Replay,type ReplayBinding,type ReplayPick,type ReplayOutcome,type ReplayReceipt} from "../host/campaignReplay";
 import {DEAD_AIR_ID,DEAD_AIR_DISPLAY,isDeadAirRun,loadC11State,loadC11Combat,startC11,commandC11,finishC11,type C11State,type C11Mode,type C11Command,type C11Combat,type C11Receipt,type C11Objective,type C11Interaction} from "../host/campaignC11";
 import type {Plan} from "../host/campaignC1";
@@ -1461,17 +1462,21 @@ export const useBattleStore = create<Store>((set, get) => {
       if(!isOnlineAuthorityRun(runId)){set({progressionError:settlementGuidance("victory_authority_required")});return;}
       const requestId=current.continueRequestId||createFoundationRequestId("mission-continue");
       set({progressionCommitPending:true,continueRequestId:requestId,progressionError:null});
-      const confirm=(canonical:FoundationProgressionState,milestone:FieldLegacyMilestone|null=null,loot?:unknown)=>{
+      const confirm=(canonical:FoundationProgressionState,milestone:FieldLegacyMilestone|null=null,loot?:unknown,direct=false)=>{
         if(get().currentRunKey!==runId||canonical.revision<(get().progression?.revision??0))return false;
         applyCanonicalProgression(canonical);
         const result=confirmedFieldReceipt(canonical,runId,missionId);
         if(!result)return false;
+        if (direct && result.victory) {
+          if (loot != null) queueLootBeat(loot, runId, missionId, true);
+          else if (result.lootAndHonors == null) queueRewardBeat(`field:${runId}`);
+        }
         set({fieldResult:!result.lootAndHonors&&loot!=null?{...result,lootAndHonors:loot}:result,fieldMilestone:milestone,progressionCommitPending:false,progressionError:null});
         return true;
       };
       try{
         const reply=await continueOperationMission(requestId,current.progression.revision,runId,false,undefined,undefined,current.activeRulesetVersion||undefined,false,true);
-        if(!confirm(reply.state,reply.fieldMilestone,reply.lootAndHonors))throw new FoundationProgressionError("invalid_progression_response");
+        if(!confirm(reply.state,reply.fieldMilestone,reply.lootAndHonors,!current.continueRequestId && !reply.idempotent))throw new FoundationProgressionError("invalid_progression_response");
       }catch(error){
         if(get().currentRunKey!==runId)return;
         const code=error instanceof FoundationProgressionError?error.code:"network_failure";
@@ -1481,7 +1486,7 @@ export const useBattleStore = create<Store>((set, get) => {
         if(code==="stale_revision"&&canonical?.fieldOps?.activeMissionRun?.runId===runId){
           try{
             const reply=await continueOperationMission(requestId,canonical.revision,runId,false,undefined,undefined,current.activeRulesetVersion||undefined,false,true);
-            if(confirm(reply.state,reply.fieldMilestone,reply.lootAndHonors))return;
+            if(confirm(reply.state,reply.fieldMilestone,reply.lootAndHonors,!current.continueRequestId && !reply.idempotent))return;
           }catch{
             // The stale-revision retry can itself commit before its reply is
             // lost. Only a canonical receipt may confirm that second attempt.
@@ -1534,16 +1539,17 @@ export const useBattleStore = create<Store>((set, get) => {
       const mission=getMissionDef(missionId);
       if(!mission)return;
       const requestId=current.continueRequestId||createFoundationRequestId("mission-continue");
-      const confirm=(canonical:FoundationProgressionState,receipt?:CampaignResult|null)=>{
+      const confirm=(canonical:FoundationProgressionState,receipt?:CampaignResult|null,direct=false)=>{
         if(get().currentRunKey!==runId||canonical.revision<(get().progression?.revision??0))return false;
         applyCanonicalProgression(canonical);
         const op=canonical.operations?.[mission.operationId];
         const result=receipt||op?.lastResult;
         if(op?.lastCompletedMissionRunId!==runId||result?.runId!==runId||result.missionId!==missionId||
            result.settlementReceipt?.status!=="CONFIRMED")return false;
+        if (direct && receipt) queueLootBeat(receipt.lootAndHonors, runId, missionId, receipt.victory);
         set({campaignResult:result,progressionCommitPending:false,progressionError:null,
           ...(mission.operationId==="broken-signal"&&result.victory?{
-            storySave:{runId,missionId,firstClear:result.firstClear===true},
+            storySave:{runId,missionId,firstClear:result.firstClear===true,lootAndHonors:result.lootAndHonors},
             missionFirstClear:result.firstClear===true}: {})});
         return true;
       };
@@ -1552,7 +1558,7 @@ export const useBattleStore = create<Store>((set, get) => {
       const settle=(revision:number)=>continueOperationMission(requestId,revision,runId,false,undefined,undefined,current.activeRulesetVersion||undefined,false,true);
       try {
         const reply=await settle(current.progression.revision);
-        if(!confirm(reply.state,reply.campaignResult))throw new FoundationProgressionError("invalid_progression_response");
+        if(!confirm(reply.state,reply.campaignResult,!current.continueRequestId && !reply.idempotent))throw new FoundationProgressionError("invalid_progression_response");
       } catch(error) {
         if(get().currentRunKey!==runId)return;
         const code=error instanceof FoundationProgressionError?error.code:"network_failure";
@@ -1560,7 +1566,7 @@ export const useBattleStore = create<Store>((set, get) => {
         try{canonical=await loadFoundationProgression();}catch{}
         if(canonical&&confirm(canonical))return;
         if(code==="stale_revision"&&canonical?.operations?.[mission.operationId]?.activeMissionRun?.runId===runId){
-          try{const reply=await settle(canonical.revision);if(confirm(reply.state,reply.campaignResult))return;}catch{}
+          try{const reply=await settle(canonical.revision);if(confirm(reply.state,reply.campaignResult,!current.continueRequestId && !reply.idempotent))return;}catch{}
           try{if(confirm(await loadFoundationProgression()))return;}catch{}
         }
         if(get().currentRunKey===runId)set({progressionCommitPending:false,progressionError:settlementGuidance(code)});
@@ -2187,6 +2193,7 @@ export const useBattleStore = create<Store>((set, get) => {
               return;
             }
             sfx("ui");
+            if (!s.continueRequestId && !committed.idempotent) queueLootBeat(committed.lootAndHonors,runId,missionId,true);
             set({ storySave: { runId, missionId, firstClear: committed.firstClear, ...(committed.lootAndHonors != null ? {lootAndHonors:committed.lootAndHonors} : {}) },
               missionFirstClear: committed.firstClear, progressionCommitPending: false, progressionError: null });
           } catch (error) {
