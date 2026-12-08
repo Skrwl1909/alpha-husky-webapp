@@ -1,13 +1,13 @@
-/** Pin Pet Presentation V1 and replay unchanged Pet Progression V1 provenance. */
+/** Pin Pet Presentation V1 and replay unchanged Journey and Pet Progression provenance. */
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
 import {mkdtempSync,readFileSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 
-const BASE="100f4d4286425870dbf3148e3b956c186aeb40ce", TREE="91efe827f738e4e2391fcf3d67c6de0421e6de69";
+const BASE="5b148624b6b8f1a65b43454e784656a1a873bfac", TREE="ec5e86262650db717f0d52ac9a529c7a5fe7cb98";
 const OWNER="tools/verify_tactical_premium_integration.mjs", HELPER="tools/verify_pet_presentation_provenance.mjs";
-const ANCHOR="/* tools/verify_pet_progression_provenance.mjs */";
+const ANCHOR="/* tools/verify_player_journey_provenance.mjs */";
 const approved={
   "css/pet_arena.css": [
     "M",
@@ -15,7 +15,7 @@ const approved={
   ],
   "index.html": [
     "M",
-    "3257c7ca131e1352d2f30168424a7769a93f62ad"
+    "ccb45d922ed233422371d3c90eecbcbea5ee6d5f"
   ],
   "js/arena.js": [
     "M",

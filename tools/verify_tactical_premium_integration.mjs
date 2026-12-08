@@ -11,11 +11,19 @@ const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
 /* tools/verify_pet_presentation_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_pet_presentation_provenance.mjs').trim()) {
- const expected='ada9a0036a1190dae642cba4d17acff8131c3ddf';
+ const expected='7f2b0fb063774a134c748f8665ab0f4a92054404';
  assert.equal(git('rev-parse','HEAD:tools/verify_pet_presentation_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--path=tools/verify_pet_presentation_provenance.mjs','tools/verify_pet_presentation_provenance.mjs').trim(),expected);
  const {verifyPetPresentation}=await import('./verify_pet_presentation_provenance.mjs');
  verifyPetPresentation(expected);process.exit(0);
+}
+/* tools/verify_player_journey_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_player_journey_provenance.mjs').trim()) {
+ const expected='a8e52e49947545fe38d2a2e372446bbaae073bed';
+ assert.equal(git('rev-parse','HEAD:tools/verify_player_journey_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_player_journey_provenance.mjs','tools/verify_player_journey_provenance.mjs').trim(),expected);
+ const {verifyPlayerJourney}=await import('./verify_player_journey_provenance.mjs');
+ verifyPlayerJourney(expected);process.exit(0);
 }
 /* tools/verify_pet_progression_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_pet_progression_provenance.mjs').trim()) {
