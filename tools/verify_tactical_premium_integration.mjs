@@ -11,7 +11,7 @@ const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
 /* tools/verify_pet_motion_v2_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_pet_motion_v2_provenance.mjs').trim()) {
- const expected='389d3840ad2e1ebf64731acf2d238e6d82af0ba8';
+ const expected='dd7c5104dc9f4681b7b9f46e6c5cda6dac3622e2';
  assert.equal(git('rev-parse','HEAD:tools/verify_pet_motion_v2_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--path=tools/verify_pet_motion_v2_provenance.mjs','tools/verify_pet_motion_v2_provenance.mjs').trim(),expected);
  const {verifyPetMotionV2}=await import('./verify_pet_motion_v2_provenance.mjs');

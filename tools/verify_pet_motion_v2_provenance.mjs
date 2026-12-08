@@ -35,6 +35,10 @@ const approved={
     "A",
     "76b4838a9785d113f892a8be8042169479c1ada6"
   ],
+  "docs/PET_MOTION_V21_LOCOMOTION.md": [
+    "A",
+    "1888b79a3dc6e12747a36824f167524b47fd0a95"
+  ],
   "docs/PET_MOTION_V2_SOURCE.json": [
     "A",
     "62edcbf0319c87b3fa7f8ed56f0781634e429a24"
@@ -111,6 +115,10 @@ const approved={
     "A",
     "d3112039fd83c47aa1b9a1bb1ca15138549f9625"
   ],
+  "tools/pet-motion/defaultpup-gait-v21.json": [
+    "A",
+    "828cf26d99a846e560d9ddb7838f74bfd47c769d"
+  ],
   "tools/pet-motion/defaultpup-v2.json": [
     "A",
     "296a9317c122a29e68eadee05cd130dfe801bd4f"
@@ -143,6 +151,10 @@ const approved={
     "A",
     "fe9d936a5cdd396ddea97858083255e5d9ccea04"
   ],
+  "tools/produce_defaultpup_gait_v21.py": [
+    "A",
+    "eb476dcba769a43b101dfafe8af7e95bc1590af7"
+  ],
   "tools/produce_pet_motion.py": [
     "A",
     "78f4497c5f7c6505f1f12ae171e46c4150f3ccb1"
@@ -150,6 +162,10 @@ const approved={
   "tools/produce_pet_motion_v2.py": [
     "A",
     "d387b6506769cda223bdc6981c03e626aa6ffc6e"
+  ],
+  "tools/verify_defaultpup_walk_map_v21.mjs": [
+    "A",
+    "a8d184a1756b68dc0320aa9161075e6efb5da9a6"
   ],
   "tools/verify_pet_motion_atlas.py": [
     "A",
