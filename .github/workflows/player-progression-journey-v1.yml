@@ -1,0 +1,27 @@
+name: Player Progression Journey V1
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'js/story_delivery.js'
+      - 'js/contextual_discovery.js'
+      - 'tools/verify_player_journey_browser.mjs'
+      - '.github/workflows/player-progression-journey-v1.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mobile-journey:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node tools/verify_player_journey_browser.mjs
+      - run: node tools/verify_first_session_hub_pets_v1.mjs
+      - run: node tools/verify_first_session_reward_handoff_browser.mjs
