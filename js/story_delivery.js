@@ -911,8 +911,15 @@
       + ".ahs-story-gain{margin-top:8px;font-size:13px;font-weight:900;line-height:1.45;color:#81e5f0;}"
       + ".ahs-story-card.ahs-arrive .ahs-story-gain{animation:ahs-story-gain-reveal .32s ease-out both;}"
       + "@keyframes ahs-story-gain-reveal{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}"
-      + ".ahs-activity-switch{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;color:#9bc5d9;font-size:10px;font-weight:800;letter-spacing:.11em;}"
-      + ".ahs-activity-switch button{min-width:48px;min-height:44px;border:1px solid rgba(145,226,255,.26);border-radius:10px;background:#0c2433;color:#d8f3ff;font-size:24px;cursor:pointer;}"
+      + ".ahs-activity-list{display:grid;gap:6px;margin:8px 0 0;padding:0;list-style:none;}"
+      + ".ahs-activity-go{appearance:none;width:100%;min-height:44px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;text-align:left;padding:7px 10px;border-radius:9px;border:1px solid #91e2ff35;background:#101e2a;color:#edf8ff;cursor:pointer;}"
+      + ".ahs-activity-go[data-activity=canonical],.ahs-activity-go[data-activity=resume]{border-color:#91e2ff6b;background:#172e40;}"
+      + ".ahs-activity-go:focus-visible{outline:2px solid #9fd6ff;outline-offset:-3px;}"
+      + ".ahs-activity-go:disabled{cursor:wait;}"
+      + ".ahs-activity-go strong,.ahs-activity-go small{display:block;overflow-wrap:anywhere;}"
+      + ".ahs-activity-go strong{font-size:13px;line-height:1.22;}"
+      + ".ahs-activity-go small{margin-top:2px;color:#bdd2e0;font-size:11px;line-height:1.32;}"
+      + ".ahs-activity-go .ahs-route-arrow{font-size:20px;color:#9fd6ff;}"
       + ".ahs-story-go{appearance:none;margin-top:12px;width:100%;padding:11px 12px;border-radius:12px;"
       + "border:1px solid rgba(145,226,255,.24);background:linear-gradient(180deg, rgba(57,122,167,.50), rgba(21,50,73,.84));"
       + "color:#f3f9ff;font-weight:900;letter-spacing:.03em;cursor:pointer;}"
@@ -942,7 +949,7 @@
   // V2: show a small, truthful set of playable routes; never invent a reward.
   // Nothing here changes a canonical objective, eligibility or server state.
   var hubActivityVisit = -1;
-  var hubActivitySelectedId = null;
+  var hubActivityOpening = false;
   function optionalHubNextMove(scf) {
     return !!(scf?.nextMove && ["daily", "forge", "skins"].includes(scf.nextMove.key));
   }
@@ -982,11 +989,11 @@
     if (tactical) options.push({ id: "tactical", title: "Take the Field",
       detail: "Review real operations and prepare your squad at the War Table.", label: "OPEN TACTICAL OPS" });
     var facts = global.ContextualDiscovery?.nextMoveFacts?.() || {};
-    if (facts.daily && global.Quests?.open) options.push({ id: "quests",
+    if (facts.daily && global.Quests?.open && scf.nextMove?.destination !== "quests") options.push({ id: "quests",
       title: "Visit the Quest Board", detail: "Daily activities are available to explore.", label: "QUEST BOARD" });
-    if (facts.forge && global.Forge?.open) options.push({ id: "forge",
+    if (facts.forge && global.Forge?.open && scf.nextMove?.destination !== "forge") options.push({ id: "forge",
       title: "Strengthen Your Gear", detail: "An equipped item has a confirmed upgrade available.", label: "OPEN FORGE" });
-    if (facts.skin && global.Skins?.open) options.push({ id: "skins",
+    if (facts.skin && global.Skins?.open && scf.nextMove?.destination !== "skins") options.push({ id: "skins",
       title: "Change Your Look", detail: "You own another appearance ready to equip.", label: "OPEN SKINS" });
     var extras = options.slice(1);
     if (extras.length <= 2) return options;
@@ -1035,7 +1042,7 @@
           + '<div class="ahs-story-next">From here, you choose where to move. What you do next becomes part of the record.</div>'
           + '<div class="ahs-story-next">One signal is back. The network is still broken. Your next objective is already waiting. The Pack keeps moving.</div>'
           + '<div class="ahs-story-kicker" style="margin-top:12px">NEXT OBJECTIVE</div>'
-        : '<div class="ahs-story-kicker">NEXT MOVE</div>';
+          : '<div class="ahs-story-kicker">NEXT MOVE</div>';
       root.innerHTML = '<div class="ahs-story-card"><div class="ahs-story-pad">'
         + returnHook + '<div class="ahs-story-situation">' + esc(scf.situation) + '</div>'
         + '<div class="ahs-story-next">' + esc(scf.why) + '</div>'
@@ -1067,67 +1074,70 @@
     }
     var choices = hubActivityChoices(scf, gatherInputs());
     if (choices.length > 1 || (choices.length === 1 && (choices[0].id === "resume" || optionalHubNextMove(scf)))) {
-      var index = hubActivitySelectedId
-        ? choices.findIndex(function (item) { return item.id === hubActivitySelectedId; }) : -1;
-      if (index < 0) {
-        index = choices.length > 1
-          ? (Math.max(0, hubActivityVisit) + 1) % choices.length : 0;
-      }
-      var selected = choices[index];
-      hubActivitySelectedId = selected.id;
       setHubSignalHeading(true);
+      var statusText = root.querySelector("[data-activity-status]")?.textContent || "";
+      var focusedRoute = root.contains(document.activeElement) ? document.activeElement.dataset?.activity : null;
+      var renderKey = JSON.stringify(choices);
+      var currentList = root.querySelector(".ahs-activity-list");
+      // Availability refreshes can arrive repeatedly. Preserve touched/focused controls
+      // if the server-confirmed options have not changed.
+      if (currentList?.dataset.routes === renderKey) return scf;
       root.innerHTML = '<div class="ahs-story-card ahs-activity-card"><div class="ahs-story-pad">'
-        + '<div class="ahs-story-kicker">YOUR NEXT MOVE <small style="float:right">'
-        + (index + 1) + '/' + choices.length + '</small></div>'
-        + '<div class="ahs-story-situation">' + esc(selected.title) + '</div>'
-        + '<div class="ahs-story-next">' + esc(selected.detail) + '</div>'
-        + '<button class="ahs-story-go" type="button" data-activity-go>' + esc(selected.label) + '</button>'
-        + (choices.length > 1 ? '<div class="ahs-activity-switch">'
-        + '<button type="button" data-activity-prev aria-label="Previous activity">‹</button>'
-        + '<span>CHOOSE YOUR TRAIL</span>'
-        + '<button type="button" data-activity-next aria-label="Next activity">›</button>'
-        + '</div>' : '')
-        + '<small role="status" data-activity-status></small></div></div>';
-      if (choices.length > 1) {
-        var rotate = function (delta) {
-          hubActivitySelectedId = choices[(index + delta + choices.length) % choices.length].id;
-          renderHub(scf);
-        };
-        root.querySelector("[data-activity-prev]").onclick = function () { rotate(-1); };
-        root.querySelector("[data-activity-next]").onclick = function () { rotate(1); };
-      }
-      var goActivity = root.querySelector("[data-activity-go]");
-      goActivity.onclick = async function () {
-        goActivity.disabled = true;
-        try {
-          if (!await refreshReturn()) throw new Error("State refresh failed");
-          var freshInputs = gatherInputs(), fresh = resolve(freshInputs);
-          var available = hubActivityChoices(fresh, freshInputs);
-          if (!available.some(function (item) { return item.id === selected.id; }))
-            throw new Error("Activity changed");
-          var result = false;
-          if (selected.id === "canonical") {
-            if (fresh.id !== selected.sourceId
-                || (fresh.nextMove?.key || "") !== selected.nextMoveKey)
-              throw new Error("Story direction changed");
-            if (fresh.nextMove) result = await openNextMove(selected.nextMoveKey);
-            else if (fresh.id === "S-CAMPAIGN-MARK" && isMarkHandoffPending(campaignOf(freshInputs)))
-              result = await continueReturn();
-            else result = await global.CTA?.openTarget?.(fresh.target);
-          } else if (selected.id === "resume" || selected.id === "tactical") {
-            result = await global.Missions?.openTacticalOps?.();
-          } else {
-            result = await global.ContextualDiscovery?.openDestination?.(selected.id);
+        + '<div class="ahs-story-kicker">YOUR NEXT MOVE</div>'
+        + '<ul class="ahs-activity-list" aria-label="Available activities">'
+        + choices.map(function (choice) {
+          return '<li><button class="ahs-activity-go" type="button" data-activity="' + esc(choice.id)
+            + '" aria-labelledby="ahs-activity-title-' + esc(choice.id) + '" aria-describedby="ahs-activity-detail-' + esc(choice.id) + '">'
+            + '<span><strong id="ahs-activity-title-' + esc(choice.id) + '">' + esc(choice.title) + '</strong><small id="ahs-activity-detail-' + esc(choice.id) + '">'
+            + esc(choice.detail) + '</small></span>'
+            + '<span class="ahs-route-arrow" aria-hidden="true">›</span></button></li>';
+        }).join("")
+        + '</ul><small role="status" data-activity-status></small></div></div>';
+      root.querySelector(".ahs-activity-list").dataset.routes = renderKey;
+      var buttons = Array.from(root.querySelectorAll("[data-activity]"));
+      var status = root.querySelector("[data-activity-status]");
+      status.textContent = statusText;
+      for (var button of buttons) {
+        button.disabled = hubActivityOpening;
+        if (button.dataset.activity === focusedRoute && !button.disabled) button.focus({preventScroll:true});
+        button.onclick = async function () {
+          if (hubActivityOpening) return;
+          var selected = choices.find(item => item.id === this.dataset.activity);
+          if (!selected) return;
+          hubActivityOpening = true;
+          root.querySelectorAll("[data-activity]").forEach(el => { el.disabled = true; });
+          try {
+            if (!await refreshReturn()) throw new Error("State refresh failed");
+            var freshInputs = gatherInputs(), fresh = resolve(freshInputs);
+            var available = hubActivityChoices(fresh, freshInputs);
+            if (!available.some(function (item) { return item.id === selected.id; }))
+              throw new Error("Activity changed");
+            var result = false;
+            if (selected.id === "canonical") {
+              if (fresh.id !== selected.sourceId
+                  || (fresh.nextMove?.key || "") !== selected.nextMoveKey)
+                throw new Error("Story direction changed");
+              if (fresh.nextMove) result = await openNextMove(selected.nextMoveKey);
+              else if (fresh.id === "S-CAMPAIGN-MARK" && isMarkHandoffPending(campaignOf(freshInputs)))
+                result = await continueReturn();
+              else result = await global.CTA?.openTarget?.(fresh.target);
+            } else if (selected.id === "resume" || selected.id === "tactical") {
+              result = await global.Missions?.openTacticalOps?.();
+            } else {
+              result = await global.ContextualDiscovery?.openDestination?.(selected.id);
+            }
+            if (result === false) throw new Error("Activity unavailable");
+          } catch (_) {
+            var visibleStatus = root.querySelector("[data-activity-status]");
+            if (visibleStatus) visibleStatus.textContent = "This route changed. Refresh the Hub or choose another trail.";
+          } finally {
+            hubActivityOpening = false;
+            root.querySelectorAll("[data-activity]").forEach(el => { el.disabled = false; });
           }
-          if (result === false) throw new Error("Activity unavailable");
-        } catch (_) {
-          var status = root.querySelector("[data-activity-status]");
-          if (status) status.textContent = "This route changed. Refresh the Hub or choose another trail.";
-        } finally { goActivity.disabled = false; }
-      };
+        };
+      }
       return scf;
     }
-    hubActivitySelectedId = null;
     var storyLead = !!continuityFrame(gatherInputs(), scf);
     var go = factionHandoff ? (scf.goLabel || "Pick Faction") : (continuation ? "CONTINUE" : (scf.goLabel || scf.nextAction || "Go"));
     root.innerHTML = ""
@@ -1224,7 +1234,6 @@
       var open = !!(hub && hub.getClientRects().length && document.visibilityState !== "hidden");
       if (open && !hubWasOpen) {
         hubActivityVisit += 1;
-        hubActivitySelectedId = null;
         void refreshReturn();
       }
       hubWasOpen = open;
