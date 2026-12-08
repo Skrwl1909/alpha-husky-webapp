@@ -9,17 +9,21 @@ const BASE="217ac00b64479dda785a0798784b238a7efb1938", TREE="5193e4c7f2a60046e42
 const OWNER="tools/verify_tactical_premium_integration.mjs", HELPER="tools/verify_pet_progression_provenance.mjs";
 const ANCHOR="/* tools/verify_reward_experience_provenance.mjs */";
 const approved={
+  "images/pet_progression/v1/rustfang.webp": ["A", "1064431ddb5e412a920a281aa5e82f760d4142d1"],
+  "images/pet_progression/v1/icywolf_alpha.webp": ["A", "09537606f42731b1b55fef8cafa64d4824efd164"],
+  "images/pet_progression/v1/defaultpup.webp": ["A", "757d788fe329d4698b9a8258e7fd9d7741c8a96e"],
+  "images/pet_progression/v1/default_alpha.webp": ["A", "18c085ab91bd1dcd9255d84a38ac1a14c5c6bd9c"],
   ".github/workflows/pet-progression-evolution.yml": [
     "A",
     "6c7289efcef76676b029f104b8a477ae2a6e3cee"
   ],
   "docs/PET_PROGRESSION_AUTHORITY_V1.md": [
     "A",
-    "ed9ea9d67836e4576de38d6341e76da6586d3fa2"
+    "e7617388be0bf722675bced4a9fb92386a594776"
   ],
   "index.html": [
     "M",
-    "63ad017f128914bbbd6883ee9ea7e255c9287e8b"
+    "c75b456b9331fe9c6db427b0e798d431d1851ba7"
   ],
   "js/adopt.js": [
     "M",
@@ -27,15 +31,15 @@ const approved={
   ],
   "js/boot_loaders.js": [
     "M",
-    "21163a40fb4952aa82c35f4d1ce9784d4d626b26"
+    "13273bb233ad4297dd0fa97e9a3acfd8302619d8"
   ],
   "js/mypets.js": [
     "M",
-    "80131a5617e778e42995e0cbb09a76fe2bf6c95a"
+    "ff72089d35ea9a57d9157033c6c6103011c6cea3"
   ],
   "tools/verify_pet_progression_browser.mjs": [
     "A",
-    "750504092414a4775409a3d118b7803f1f66d5ff"
+    "67209b26b0f3a0ba244939e2786b1a0c456548ab"
   ]
 };
 const git=(...args)=>execFileSync("git",args,{encoding:"utf8",maxBuffer:32*1024*1024}).trim();

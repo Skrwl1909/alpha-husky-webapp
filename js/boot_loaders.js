@@ -338,7 +338,7 @@
     }
     const loadScript = getLoadScript();
     return await once("mypets", async () => {
-      await loadScript("js/mypets.js?release=pet-progression-evolution-v1");
+      await loadScript("js/mypets.js?release=pet-progression-evolution-v1-rc");
       try { global.MyPets?.init?.(deps); } catch (_) {}
       return true;
     });

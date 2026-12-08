@@ -18,22 +18,28 @@ Both helper names are defined twice in `pets.py`; the later definition of each i
 
 - Effective pet stats already incorporate canonical species seed, capped legacy training, allocated points, archetype growth and damped legacy bonuses. Do not substitute raw `stat_bonus` or sum these values again in the frontend.
 - Arena passive metadata and costs already live on the server; reuse the existing Arena entry point. Tactical Ops uses the equipped pet's canonical snapshot and its archetype role; Arena passive levels are not Tactical Ops upgrades. Pack Mastery Signature Evolution is a separate progression, not a change to pet form.
-- Ownership uses the pet UUID, while species/form uses its catalog key. The free initial `husky` (Husky Pup in the starter flow) is not the purchasable `defaultpup`. Neither an art filename nor a level proves an evolution binding. The test catalog has `defaultpup_pet → default_alpha_pet` and `icywolf_pet → icywolf_alpha_pet`; those are **fixture relationships**, not production verification. No #376 candidate animation is needed to explain or execute a canonical evolution.
+- Ownership uses the pet UUID, while species/form uses its catalog key. The free initial `husky` (Husky Pup in the starter flow) is not the purchasable `defaultpup`. Neither an art filename nor a level proves an evolution binding. The supplied production snapshot confirms `defaultpup_pet → default_alpha_pet` and `icywolf_pet → icywolf_alpha_pet`, but contains no `husky_pet` or `husky_alpha_pet` row. No #376 candidate animation is needed to explain or execute a canonical evolution.
 - The old evolution candidate copied skills, passive levels, pending/allocated points and legacy bonuses but changed the UUID, switched the equipped slot, replaced base stats, and reset current XP. UUID-keyed mastery, trained/scouting pet references, Echo equipment, Arena tickets and accepted Tactical Ops snapshots must not be silently rewritten or orphaned. Report only the candidate's actual changes, including any real decreases in effective stats.
 - Reopening or recovery must display authoritative state without replaying the reveal. No new UI should suggest success before the write is confirmed.
 
 ## Evidence boundaries
 
-- Repository source and isolated runtime results can establish code behavior, not current production catalog contents. Production registry is not tracked at the repository root. Obtain the exact runtime rows (source plus target) before making any claims about live eligibility or binding new evolved artwork.
+- This audit read a copy of the production registry supplied by the owner, SHA-256 `340000004d8b8f9c15a7e6fc03909a3b429a08a740766432a1773ba0112d5b76`. It is not bundled, edited or used as live storage. Signed requests exercised this snapshot with isolated seeded pet levels and materials.
 - Browser Guest and Telegram signed test identities in isolated QA are not physical Telegram. Controlled screenshots/recordings with fixture costs are not live transactions. No production activation is authorized.
 
-### Verified art for QA and registry gaps
+### Production snapshot and static art
 
-| Identity | Stock CDN as resolved by existing type serializer | Evolution evidence |
+| Exact owned type | Catalog relationship | Portrait handling |
 | --- | --- | --- |
-| `husky` (starter Husky Pup) | 200, 1024² established stock portrait | No source entry in this fixture; do not attach a paid Default Pup path. |
-| `defaultpup` (adoptable Default Pup) | Direct type-derived URL 404 | Distinct juvenile master exists. In fixture only: `default_alpha_pet`; its direct type-derived URL 404. |
-| `icywolf` | 200, 1024² established stock portrait | Fixture only: `icywolf_alpha_pet`; direct target URL 404. |
-| `darkhuskypup` | 200, established stock portrait and existing PetSprite identity | Fixture: `darkhusky_alpha_pet`; both stage portraits available, practical isolated QA case. |
+| `husky` (free Husky Pup) | No path in supplied registry | Existing stock portrait; no borrowed Default Pup art. |
+| `defaultpup` → `default_alpha` | Verified in both directions | Local static portrait for both missing stock URLs. |
+| `icywolf` → `icywolf_alpha` | Verified in both directions | Keep the working juvenile stock portrait; local static adult fallback. |
+| `rustypup` → `rustfang` | Verified in both directions | Keep working juvenile stock portrait; local static adult fallback, not Forge/equip art. |
 
-Candidate master art depicts visibly different adult proportions and silhouette. Its visual suitability does not prove an identity mapping. The WebApp should use explicit server-resolved catalog art and retain an honest fallback if absent, never substitute the juvenile image as the evolved form.
+These four 384px portraits come from the checked supplied master PNGs. No animation, ownership, eligibility or stat is inferred from a portrait. Explicit working server portraits still take precedence. The other missing direct CDN adult portraits are Robo Alpha and Shadow Alpha; use honest fallback unless the right art is supplied.
+
+All 17 catalog links are structurally valid, each with Lv.15 and 50,000 Bones + 500 Scrap + 75 Rune Dust. Signed isolated HTTP ran all 17: 16 settled once under concurrent confirmation with no loss of stable owned ID or attached references; Alpha Spirit (limited preview) is held because `spirit_guard` is not implemented by the existing Arena passive registry. It does not debit. This is not approval to change the passive or release the route.
+
+### Starter proposal (not in this release)
+
+Use the existing dormant Feral identity `husky_alpha`, not paid Default Alpha. Add distinct `husky_pet → husky_alpha_pet` entries only after design and adult portrait approval. Proposed milestone: Lv.5, 400 Bones, 50 Scrap, no Rune Dust or new passive. Keep the default starter grant and adoptable Default Pup unchanged. The isolated signed overlay preserved the equipped ID and attached state, retained level, reset current XP, debited once, and produced the expected real stat changes. It was not written to production or to the supplied catalog.

@@ -374,16 +374,33 @@
       const resolved = new URL(raw, location.href);
       if (raw && ["https:", "http:"].includes(resolved.protocol)) url = resolved.href;
     } catch (_) {}
+    // These are the verified catalog keys, never names or the free "husky".
+    // Prefer a new explicitly assigned portrait over the bundled fallback.
+    const locals = new Set(["defaultpup", "default_alpha", "icywolf_alpha", "rustfang"]);
+    const key = pet?.type;
+    const local = locals.has(key) ? `/images/pet_progression/v1/${key}.webp` : "";
+    const knownMissing = `https://res.cloudinary.com/dnjwvxinh/image/upload/pets/${key}.png`;
+    if (local && (!url || url === knownMissing)) url = local;
     return `<div class="den-art ${className}">
       <span class="den-art-fallback"${url ? ' hidden' : ''}><svg viewBox="0 0 40 40" aria-hidden="true" fill="currentColor"><path d="M20 17c4 0 6 5 9 7 2 2 2 6-1 7-3 2-5-1-8-1s-5 3-8 1c-3-1-3-5-1-7 3-2 5-7 9-7z"/><ellipse cx="10" cy="15" rx="3" ry="4" transform="rotate(-25 10 15)"/><ellipse cx="17" cy="10" rx="3" ry="4"/><ellipse cx="24" cy="10" rx="3" ry="4"/><ellipse cx="31" cy="15" rx="3" ry="4" transform="rotate(25 31 15)"/></svg><span>Portrait unavailable</span></span>
-      ${url ? `<img class="petImg" src="${escapeHtml(url)}" ${lazy ? 'loading="lazy"' : ''} decoding="async" alt="${escapeHtml(pet.name || "Companion")}" />` : ""}
+      ${url ? `<img class="petImg" src="${escapeHtml(url)}" ${local && url !== local ? `data-local-portrait="${local}"` : ""} ${lazy ? 'loading="lazy"' : ''} decoding="async" alt="${escapeHtml(pet.name || "Companion")}" />` : ""}
     </div>`;
   }
 
   function wirePetArt(list, pet) {
     qa(".den-art img", list).forEach(img => {
-      function failed() { img.hidden = true; img.parentElement?.querySelector(".den-art-fallback")?.removeAttribute("hidden"); }
-      img.addEventListener("error", failed, { once: true });
+      function failed() {
+        const backup = img.dataset.localPortrait;
+        if (backup) {
+          delete img.dataset.localPortrait;
+          img.src = backup;
+          return;
+        }
+        img.removeEventListener("error", failed);
+        img.hidden = true;
+        img.parentElement?.querySelector(".den-art-fallback")?.removeAttribute("hidden");
+      }
+      img.addEventListener("error", failed);
       if (img.complete && !img.naturalWidth) failed();
     });
     if (!pet?.is_active || document.querySelector(".ah-perf-lite") ||

@@ -317,6 +317,35 @@ try {
     await page.getByRole("heading",{name:"Dark Husky Pup"}).waitFor();
     await context.close();
   }
+  for (const [width,source,target,name,adult,archetype] of [
+    [320,"defaultpup","default_alpha","Default Pup","Default Alpha","feral"],
+    [360,"icywolf","icywolf_alpha","Icy Wolf","Icy Wolf Alpha","mystic"],
+    [390,"rustypup","rustfang","Rusty Pup","Rustfang","feral"],
+    [430,"defaultpup","default_alpha","Default Pup","Default Alpha","feral"],
+  ]) {
+    const roster=base();
+    const pet=roster.pets["pup-id"];
+    pet.type=source;
+    pet.name=name;
+    pet.arena_type=archetype;
+    pet.arena_label=archetype[0].toUpperCase()+archetype.slice(1);
+    pet.evolution.requiredLevel=15;
+    pet.evolution.costs=[{key:"bones",label:"Bones",amount:50_000,available:16},{key:"scrap",label:"Scrap",amount:500,available:2},{key:"rune_dust",label:"Rune Dust",amount:75,available:0}];
+    pet.icon=source==="defaultpup" ? "https://res.cloudinary.com/dnjwvxinh/image/upload/pets/defaultpup.png" : (art ? `/qa-art/${source}.png` : colors.pup);
+    pet.evolution.target={name:adult,type:target,icon:`https://res.cloudinary.com/dnjwvxinh/image/upload/pets/${target}.png`};
+    const {page,context}=await pageFor(width,roster,{inset:true});
+    await page.getByRole("button",{name:"View evolution path"}).click();
+    const img=page.locator(".den-compare figure:last-child img");
+    await img.evaluate(el=>el.decode());
+    assert.match(await img.getAttribute("src"),new RegExp(`/images/pet_progression/v1/${target}[.]webp$`));
+    assert.equal(await img.evaluate(el=>el.naturalWidth),384);
+    if (width===390) await snap(page,"production-catalog-rusty-comparison-390.png");
+    await page.getByRole("button",{name:"Back",exact:true}).click();
+    await page.locator(".den-collection [data-row=second-id]").click();
+    assert.equal(await page.locator(".den-stage img").getAttribute("src").then(v=>new URL(v,origin).pathname),colors.starter);
+    assert.equal(await page.getByRole("button",{name:"View evolution path"}).count(),0);
+    await context.close();
+  }
   if (output) {
     const {page,context}=await pageFor(390,ready(),{before:true,inset:true});
     await page.getByText("Dark Husky Pup",{exact:true}).waitFor();
