@@ -1,0 +1,44 @@
+name: Pet Motion V1
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'js/pet_sprite.js'
+      - 'js/pet_motion_v1.js'
+      - 'js/pet_motion_v2.js'
+      - 'js/adopt.js'
+      - 'js/arena.js'
+      - 'js/world_exploration_path.js'
+      - 'js/equipped.js'
+      - 'js/boot_loaders.js'
+      - 'css/pet_arena.css'
+      - 'css/equipped_v2.css'
+      - 'images/pet_motion/**'
+      - 'tools/*pet_motion*'
+      - 'tools/pet-motion/**'
+      - 'tools/verify_pet_sprite_renderer_browser.mjs'
+      - '.github/workflows/pet-motion-v1.yml'
+permissions:
+  contents: read
+jobs:
+  pet-motion:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install Pillow==13.0.0
+      - run: python tools/verify_pet_motion_atlas.py
+      - run: python tools/verify_pet_motion_v2_atlas.py
+      - run: sha256sum --strict -c docs/PET_MOTION_V1.sha256
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node tools/verify_pet_sprite_renderer_browser.mjs
+      - run: node tools/verify_pet_motion_integration.mjs
+      - run: node tools/verify_pet_motion_v2_browser.mjs

@@ -82,11 +82,13 @@
   }
   function art(p, cls, animated) {
     const wrap = el("div", `adopt-art ${cls}`);
-    const url = p?.img || p?.icon || p?.pet_img || p?.pet_icon || p?.image || "";
+    const originalUrl = p?.img || p?.icon || p?.pet_img || p?.pet_icon || p?.image || "";
+    const staticPreview = window.PetSprite?.staticPreview?.(p);
+    const url = staticPreview || originalUrl;
     if (animated && window.PetSprite?.hasSprite?.(p)) {
       try {
         const sprite = window.PetSprite.mount(wrap, p, {
-          state: "idle", className: "adopt-pet-sprite", fallbackUrl: url, alt: petName(p)
+          state: "idle", className: "adopt-pet-sprite", fallbackUrl: originalUrl, alt: petName(p)
         });
         if (sprite) { S.sprites.push(sprite); return { wrap, sprite }; }
       } catch (e) { log("sprite fallback", e); }
@@ -120,7 +122,13 @@
       img.alt = petName(p);
       img.loading = animated ? "eager" : "lazy";
       img.decoding = "async";
-      img.onerror = () => { img.remove(); wrap.appendChild(el("span", "adopt-art-fallback", "🐾")); };
+      img.onerror = () => {
+        if (staticPreview && originalUrl && originalUrl !== staticPreview && img.getAttribute("src") === staticPreview) {
+          img.src = originalUrl;
+          return;
+        }
+        img.remove(); wrap.appendChild(el("span", "adopt-art-fallback", "🐾"));
+      };
       img.src = url;
       wrap.appendChild(img);
     } else {
@@ -174,7 +182,7 @@
       bones.find(p => !isOwned(p) && !isPreviewOnly(p)) || token[0] || bones[0] || preview[0];
     if (featured) {
       const hero = el("div", `adopt-featured ${isExclusive(featured) ? "is-exclusive" : "is-standard"}`);
-      hero.appendChild(art(featured, "adopt-hero-art", true).wrap);
+      hero.appendChild(art(featured, "adopt-hero-art", !window.PetSprite?.staticPreview?.(featured)).wrap);
       const content = el("div", "adopt-featured-content");
       content.appendChild(el("span", "adopt-eyebrow", "FEATURED COMPANION"));
       content.appendChild(el("h2", "adopt-featured-name", petName(featured)));
@@ -212,7 +220,7 @@
     S.body.appendChild(surface);
 
     const actions = el("div", "adopt-detail-actions");
-    if (artwork.sprite && p.sprite?.rows && Object.prototype.hasOwnProperty.call(p.sprite.rows, "walk")) {
+    if (artwork.sprite?.hasState?.("walk")) {
       const preview = el("button", "adopt-preview", "Preview motion");
       preview.type = "button";
       preview.addEventListener("click", () => {

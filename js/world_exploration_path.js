@@ -29,6 +29,7 @@
     panelGeneration: 0,
     routeFrame: 0,
     routePetSprite: null,
+    routePetWalkStop: 0,
     tacticalHydration: null,
     tacticalMounted: false,
     mapVisible: true,
@@ -496,6 +497,8 @@
       try { global.cancelAnimationFrame(runtime.routeFrame); } catch (_) {}
       runtime.routeFrame = 0;
     }
+    global.clearTimeout(runtime.routePetWalkStop);
+    runtime.routePetWalkStop = 0;
     try { runtime.routePetSprite?.destroy?.(); } catch (_) {}
     runtime.routePetSprite = null;
     try {
@@ -503,31 +506,38 @@
     } catch (_) {}
   }
 
-  function hydrateRoutePet(token, pet, generation) {
-    if (!token?.isConnected || !pet?.spriteSheetUrl || !object(pet?.sprite)) return;
+  function hydrateRoutePet(token, pet, generation, walkUntil, facing) {
+    if (!token?.isConnected || !pet) return;
     const ensureLoaded = global.ensurePetSpriteLoaded || global.AHBootLoaders?.ensurePetSpriteLoaded;
-    if (typeof ensureLoaded !== "function") return;
-    Promise.resolve(ensureLoaded()).then(() => {
+    if (typeof ensureLoaded !== "function" && !global.PetSprite) return;
+    Promise.resolve(ensureLoaded?.()).then(() => {
       if (generation !== runtime.routeGeneration || !runtime.mapVisible || !token.isConnected) return;
-      if (!global.PetSprite?.hasSprite?.({
-        spriteSheetUrl: pet.spriteSheetUrl,
-        sprite: pet.sprite,
-      })) return;
+      const visual = {...pet, img: pet.imageUrl};
+      if (!global.PetSprite?.hasSprite?.(visual)) return;
       const host = token.querySelector(".world-proof-scout-visual");
       if (!host) return;
       try {
         runtime.routePetSprite?.destroy?.();
-        runtime.routePetSprite = global.PetSprite.mount(host, {
-          name: pet.name,
-          img: pet.imageUrl,
-          spriteSheetUrl: pet.spriteSheetUrl,
-          sprite: pet.sprite,
-        }, {
-          state: "idle",
+        const remaining = walkUntil - performance.now();
+        // Do not slide an Idle-only atlas through an actual route step.
+        if (remaining > 0 && !global.PetSprite.hasClip?.(visual,"walk")) {
+          runtime.routePetWalkStop = global.setTimeout(() => {
+            if (generation === runtime.routeGeneration) hydrateRoutePet(token,pet,generation,0,facing);
+          },remaining);
+          return;
+        }
+        const sprite = global.PetSprite.mount(host, visual, {
+          state: remaining > 0 ? "walk" : "idle",
           className: "world-proof-scout-visual",
           fallbackUrl: pet.imageUrl,
           alt: pet.name || "Scout",
         });
+        runtime.routePetSprite = sprite;
+        const nativeFacing = global.PetSprite.facing?.(visual);
+        if (sprite && nativeFacing && facing && nativeFacing !== facing) sprite.canvas.style.scale = "-1 1";
+        if (sprite && remaining > 0) runtime.routePetWalkStop = global.setTimeout(() => {
+          if (generation === runtime.routeGeneration && runtime.routePetSprite === sprite) sprite.play("idle");
+        }, remaining);
       } catch (_) {
         runtime.routePetSprite = null;
       }
@@ -576,8 +586,11 @@
     host.appendChild(layer);
     const generation = runtime.routeGeneration;
     installImageFallbacks(layer);
-    if (token) hydrateRoutePet(token, pet, generation);
-    if (token && previousCheckpoint !== checkpoint && !prefersReducedMotion() && options.animate !== false) {
+    const moving = token && previousCheckpoint !== checkpoint && !prefersReducedMotion() && options.animate !== false;
+    // Match the existing .82s World map transition, driven only by projected checkpoint changes.
+    const dx = moving ? number(points[checkpoint].x) - number(points[Math.max(0, previousCheckpoint)].x) : 0;
+    if (token) hydrateRoutePet(token, pet, generation, moving ? performance.now() + 820 : 0, dx ? (dx > 0 ? "right" : "left") : null);
+    if (moving) {
       const target = points[checkpoint];
       void token.offsetWidth;
       runtime.routeFrame = global.requestAnimationFrame(() => {
