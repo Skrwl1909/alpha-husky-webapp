@@ -3,7 +3,7 @@
   "use strict";
 
   const API = "/webapp/pet-arena";
-  const ART_SHEET = "/css/pet_arena.css?v=pet-presentation-arena-v1";
+  const ART_SHEET = "/css/pet_arena.css?v=companion-duel-clarity-v1";
   const ART_ROOT = "/images/pet_arena/v1";
   const PASSIVE_ART = new Set(["savage_execute","iron_fur","blood_rage","phantom_step","backstab","venom_fang","void_howl","soul_drain","glitch_burst"]);
   function crest(key, className = "") {
@@ -629,6 +629,7 @@
           <div class="pa-ground" aria-hidden="true"></div>
           <div class="pa-actor" data-actor="player"><div class="pa-art"></div></div>
           <div class="pa-actor" data-actor="opponent"><div class="pa-art"></div></div>
+          <div class="pa-strike-cue" data-pa-strike-cue aria-hidden="true" hidden></div>
         </div>
         ${matchup ? `<p class="pa-matchup">${e(matchup)}</p>` : ""}
         <div class="pa-event"><span class="pa-event-count" data-pa-event-count ${b.events.length ? "" : "hidden"}>0 / ${b.events.length}</span><span class="pa-effect-icons" aria-hidden="true" data-pa-effect-icons></span><p data-pa-event>${b.events.length ? "Combatants ready" : "No action log is available for this duel."}</p></div>
@@ -677,6 +678,13 @@
     line.textContent = log;
     el("[data-pa-log]").append(line);
     if (announce) {
+      // Spatial echo of the authoritative event, not a damage calculation.
+      const cue = el("[data-pa-strike-cue]");
+      const kind = !target ? "" : step.dodge === true ? "dodge" : damage > 0 ? (step.critical === true ? "critical" : "hit") : "";
+      cue.hidden = !kind;
+      cue.dataset.kind = kind;
+      cue.dataset.side = target?.dataset.actor || "";
+      cue.textContent = kind === "dodge" ? "Dodge" : kind ? (kind === "critical" ? "Critical · " : "") + damage + " dmg" : "";
       el("[data-pa-event]").textContent = log;
       el("[data-pa-event-count]").textContent = `${state.step} / ${b.events.length}`;
       const event = el(".pa-event");
@@ -744,6 +752,7 @@
     const b = state.battle, result = el("[data-pa-result]"), outcome = normalizeOutcome(b.outcome);
     const award = awardText(b);
     const detail = FINISH[text(b.reason).toLowerCase()];
+    el("[data-pa-strike-cue]").hidden = true;
     result.hidden = false;
     result.dataset.outcome = outcome || "";
     result.innerHTML = `<h3>${outcome ? label(outcome) : "Duel complete"}</h3>
