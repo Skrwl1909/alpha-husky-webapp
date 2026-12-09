@@ -1,0 +1,39 @@
+name: Tactical Arena Prototype V1
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/tactical-arena-prototype-v1.yml'
+      - '.vercelignore'
+      - 'tools/tactical-arena-prototype/**'
+      - 'tools/tactical-build-diversity/**'
+      - 'tactical-ops-src/combat/**'
+      - 'tactical-ops-src/data/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-engine-and-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node tools/tactical-arena-prototype/verify-engine.mjs "$RUNNER_TEMP/arena-matrix.json"
+      - name: Compile and exercise the standalone private-LAN kit
+        run: |
+          kit="$RUNNER_TEMP/arena-kit"
+          node tools/tactical-arena-prototype/package.mjs "$RUNNER_TEMP/arena-kit.zip"
+          unzip -q "$RUNNER_TEMP/arena-kit.zip" -d "$kit"
+          (cd "$kit" && sha256sum --strict -c SHA256SUMS)
+          cp tools/tactical-arena-prototype/verify-package.mjs "$kit/verify-package.mjs"
+          (cd "$kit" && node verify-package.mjs)
+      - run: npx playwright install --with-deps chromium
+      - run: node tools/tactical-arena-prototype/mobile/verify-mobile.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tactical-arena-matrix
+          path: ${{ runner.temp }}/arena-matrix.json
