@@ -19,15 +19,15 @@ const approved={
   ],
   "css/tactical_arena_v1.css": [
     "A",
-    "bc6c86b7dbb49bd90a8cdc41541fe4b68e19417c"
+    "5917218d860560e0ff963a28e75c3e1b3c528536"
   ],
   "js/boot_loaders.js": [
     "M",
-    "da71dfab51595eda2a21e0c9516118aea81311ec"
+    "9bc1233f3017f55a9025e2aceba3f0cd7c46196d"
   ],
   "js/tactical_ops.js": [
     "M",
-    "a15e4efb43434df3ecd8e4ec9d8af8bc096ad45d"
+    "6a872722375cd4ce11599e8511b982607d28c649"
   ],
   "tactical-ops-src/host/foundationProgression.ts": [
     "M",
@@ -47,11 +47,11 @@ const approved={
   ],
   "tactical-ops-src/ui/TacticalArena.tsx": [
     "A",
-    "986194b440bcbcf1a210ecb4bfb76e5519f8dc0e"
+    "f52de19b0b852f6db65008d3b9eb12de5041d97d"
   ],
   "tactical-ops-src/version.ts": [
     "M",
-    "85d0021b99110fa5aceb1b5a31ed2d7ebbe00d71"
+    "5e871485f68f3d03c087b27fe774d065fd6bc8a3"
   ],
   "tools/fixtures/tactical-arena-v1-browser.json.gz": [
     "A",
@@ -83,7 +83,7 @@ const approved={
   ],
   "tools/verify_tactical_arena_browser.mjs": [
     "A",
-    "368f4bb516b0f9b884c75bb279c70fcb95e28ca6"
+    "7097dd5a367e09f51f90d0e29e275073baec0dce"
   ],
   "tools/verify_tactical_combat_motion_v1.mjs": [
     "M",

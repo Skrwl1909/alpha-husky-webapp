@@ -77,6 +77,7 @@ await new Promise(ok=>app.listen(0,"127.0.0.1",ok));
 const url="http://127.0.0.1:"+app.address().port+"/";
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE,args:["--no-sandbox"]});
 const out=process.env.ARENA_QA_SHOTS;
+const duelWidth=Number(process.env.ARENA_QA_WIDTH??390);
 const video=process.env.ARENA_QA_VIDEO;
 if(video)await fs.mkdir(video,{recursive:true});
 if(out)await fs.mkdir(out,{recursive:true});
@@ -112,7 +113,7 @@ try{
  assert.equal(stylesheetRequests,0,"No Arena asset request before the server grants capability.");
  phase="initial";
  await toggle(true);
- let page=await open();
+ let page=await open(duelWidth);
  await challenges(page);
  await page.getByRole("button",{name:"Open Tactical Arena",exact:true}).tap();
  await page.getByRole("heading",{name:"Prepare your squad"}).waitFor();
@@ -131,6 +132,14 @@ try{
  await board.waitFor();
  assert.equal(await board.getByLabel("Relay control tile").count(),6);
  assert.equal(await board.getByLabel("Squad health").locator("li").count(),6);
+ assert.equal(await board.locator('.t-arena-marker[data-side="ally"]').count(),3);
+ assert.equal(await board.locator('.t-arena-marker[data-side="enemy"]').count(),3);
+ assert.equal(await board.locator('.t-arena-marker[data-active="true"]').count(),1);
+ assert.match(await board.locator(".t-arena-zone-label").innerText(),/^Relay zone · /);
+ const cueShape=side=>board.locator('.t-arena-marker[data-side="'+side+'"]').first().evaluate(n=>getComputedStyle(n,"::before").transform);
+ assert.equal(await cueShape("ally"),"none");
+ assert.notEqual(await cueShape("enemy"),"none","Opponents are marked by a different shape, not just color.");
+ assert.equal(await board.getByLabel("Relay control tile").first().evaluate(n=>getComputedStyle(n).borderTopStyle),"dashed");
  assert.equal(stylesheetRequests,1,"Arena stylesheet requested once for the active UI.");
  const bounds=await board.getByLabel("Duel battlefield").boundingBox();
  assert(bounds&&bounds.height>190&&bounds.height<380,"Battlefield should fit the War Table layout");
@@ -154,7 +163,7 @@ try{
   // Fresh app instance and flag OFF must still resume an already accepted duel.
   phase="resume";
  }
- page=await open();
+ page=await open(duelWidth);
  await page.getByRole("button",{name:"Resume Tactical Arena",exact:true}).tap();
  await boardOn(page).waitFor();
  assert.equal(stylesheetRequests,2,"Resuming a saved duel still loads Arena styles while admission is OFF.");
@@ -184,9 +193,26 @@ try{
  assert.equal(apiLog.filter(x=>x.route.endsWith("/tactical-arena/start")).length,1);
  assert.equal(apiLog.filter(x=>x.route.endsWith("/tactical-arena/replay")).length,1);
  assert.ok(apiLog.every(x=>!x.route.endsWith("/continue")&&!x.route.endsWith("/settle")));
+ if(target&&process.env.ARENA_QA_REMATCH==="1"){
+  const oldMatch=apiLog.find(x=>x.route.endsWith("/tactical-arena/replay")).body.matchId;
+  await toggle(true);
+  await page.close();page=await open(duelWidth);
+  await challenges(page);
+  await page.getByRole("button",{name:"Open Tactical Arena",exact:true}).tap();
+  await page.getByRole("button",{name:"Choose another opponent"}).tap();
+  await page.getByRole("combobox",{name:"Opponent snapshot"}).selectOption("guard");
+  const nextStart=page.waitForResponse(r=>r.url().endsWith("/tactical-arena/start"));
+  await page.getByRole("button",{name:"Deploy",exact:true}).tap();
+  const rematch=await (await nextStart).json();
+  assert.notEqual(rematch.match.id,oldMatch);
+  assert.equal(rematch.match.revision,0);
+  assert.deepEqual(rematch.match.score,{ally:0,enemy:0});
+  assert.ok(!rematch.match.result);
+  console.log("PASS signed rematch selects another opponent and starts a new zero-score duel.");
+ }
  for(const errors of launches)assert.deepEqual(errors,[]);
  if(video){await page.waitForTimeout(1000);const complete=page.video();await page.close();await complete?.saveAs(resolve(video,"02-resume-and-replay.webm"));}
  if(capture&&target)await fs.writeFile(capture,JSON.stringify(records.filter(x=>x.result?.ok===true))+"\n");
- console.log("PASS Tactical Ops War Table Arena: legacy hidden 320/360/430px, signed preview/deploy/command/refresh/OFF resume/defeat/replay at 390px"+(target?" (real signed backend)":" (captured backend contract)"));
+ console.log("PASS Tactical Ops War Table Arena: legacy hidden 320/360/430px, signed preview/deploy/command/refresh/OFF resume/defeat/replay at "+duelWidth+"px"+(target?" (real signed backend)":" (captured backend contract)"));
 }finally{await browser.close();await new Promise(ok=>app.close(ok));}
 function boardOn(page){return page.getByRole("region",{name:"Tactical Arena battlefield"});}

@@ -32,7 +32,7 @@ function loadArenaStyle(){
     const link=document.createElement("link");
     link.rel="stylesheet";
     link.href="/css/tactical_arena_v1.css?v="+CACHE_KEY;
-    link.integrity="sha256-03GwNOtW428OsPKlb8CasdpUBsBTk4BwknX859d2N3c=";
+    link.integrity="sha256-uqnfE/xD45gMzmtvv+gyB+6IicwoyVEKFnXPZuva4i8=";
     link.onload=()=>resolve();
     link.onerror=()=>{link.remove();arenaStyle=undefined;reject(new Error("Arena stylesheet unavailable"));};
     document.head.append(link);
@@ -69,6 +69,9 @@ function Board({view,choices,busy,chosen,onCommand}:{view:ArenaView;choices:Aren
   const targets=new Map(choices.flatMap(c=>c.type==="skill"&&c.targetId?[[c.targetId,c] as const]:[]));
   const place=(c:number,r:number)=>{const p=fieldPercentForGrid(c,r,cols,rows);return {left:`${p.x}%`,top:`${p.y}%`};};
   const active = battle.units.find(u=>u.id===battle.activeId);
+  const living=battle.units.filter(u=>!u.defeated&&u.hp>0);
+  const presence=new Set(living.filter(u=>zone.some(c=>c.c===u.c&&c.r===u.r)).map(u=>u.team));
+  const relay=presence.size===2?"Contested":presence.has("ally")?"Your squad inside":presence.has("enemy")?"Opponent inside":"Unoccupied";
   return <div className="t-arena-field-wrap"><div className="t-field" aria-label="Duel battlefield">
     <img className="t-field-art" src={missionBattlefield(getMissionDef("field-relay-recovery")).art} alt=""/><div className="t-field-grade"/>
     <div className="t-grid" aria-hidden>{Array.from({length:cols*rows},(_,i)=><i key={i} style={place(i%cols,Math.floor(i/cols))}/>)}</div>
@@ -78,7 +81,8 @@ function Board({view,choices,busy,chosen,onCommand}:{view:ArenaView;choices:Aren
       targeting={Boolean(chosen&&chosen!=="move"&&targets.size)} attacking={false} inspecting={false} signalCarrier={false}
       idleTarget={battle.units.filter(e=>e.team!==u.team&&!e.defeated).sort((a,b)=>Math.hypot(a.c-u.c,a.r-u.r)-Math.hypot(b.c-u.c,b.r-u.r))[0]}
       arena={{cols,rows,busy,onTap:targets.has(u.id)?()=>onCommand(targets.get(u.id)!):undefined}}/>)}
-  </div></div>;
+    {living.map(u=><i key={"marker:"+u.id} className="t-arena-marker" data-side={u.team} data-active={u.id===active?.id&&!view.result} style={place(u.c,u.r)} aria-hidden="true"/>)}
+  </div><span className="t-arena-zone-label">Relay zone · {relay}</span></div>;
 }
 function Composition({name,units}:{name:string;units:ArenaRosterUnit[]}){
   return <section className="t-arena-roster"><h3>{name}</h3>{units.length?<ul>{units.map((u,i)=><li key={i}><strong>{u.name}{u.discipline?` · ${u.discipline}`:""}</strong>
