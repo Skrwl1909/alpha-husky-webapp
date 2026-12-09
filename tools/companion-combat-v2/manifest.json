@@ -1,0 +1,24 @@
+{
+  "husky_alpha": {
+    "source_sha256": "d7da7a805a257ff09f7f2dbcc811d3ff45713f0deb28fef9915064b76664d63d",
+    "atlas_sha256": "af6c95873cd7dcbfe40ac34471aca4b3b5afe8247802630e07f1fad7582e5c09",
+    "bytes": 305894,
+    "texture": [
+      1920,
+      768
+    ],
+    "frames": 34,
+    "minimum_inverse_jacobian": 0.4682
+  },
+  "icywolf_alpha": {
+    "source_sha256": "f4d1e4417223b7233b450f46d6420c0b4053e03aa66d28fc292888235e4ae372",
+    "atlas_sha256": "a8af952fb33a3cfdbc55163a1e50d2a880f62019014c3f8650f2479ca3d68beb",
+    "bytes": 280152,
+    "texture": [
+      1920,
+      768
+    ],
+    "frames": 34,
+    "minimum_inverse_jacobian": 0.392
+  }
+}

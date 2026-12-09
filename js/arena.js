@@ -3,11 +3,20 @@
   "use strict";
 
   const API = "/webapp/pet-arena";
-  const ART_SHEET = "/css/pet_arena.css?v=companion-duel-stage-v1";
+  const ART_SHEET = "/css/pet_arena.css?v=companion-combat-v2";
   const ART_ROOT = "/images/pet_arena/v1";
   // The canonical local adult portraits face left in their source files.
   // Unknown/alternate art and sprite sheet orientation keep the existing contract.
   const LEFT_FACING_DUEL_ART = new Set(["husky_alpha", "icywolf_alpha"]);
+  // Existing canonical art identifiers only. No server/feed-provided atlas is
+  // promoted into this presentation path, and no local item/skill is inferred.
+  const COMBAT_MOTION = Object.freeze({
+    frameW:192, frameH:192, cols:10, rows:Object.freeze({
+      idle:{row:0,frames:9,fps:7}, attack:{row:1,frames:10,fps:24},
+      hurt:{row:2,frames:7,fps:24}, dodge:{row:3,frames:8,fps:24}
+    })
+  });
+  const MOTION_PASSIVES = new Set(["blood_rage","void_howl"]);
   const PASSIVE_ART = new Set(["savage_execute","iron_fur","blood_rage","phantom_step","backstab","venom_fang","void_howl","soul_drain","glitch_burst"]);
   function crest(key, className = "") {
     const id = text(key).toLowerCase();
@@ -204,10 +213,16 @@
       } else mark.textContent = "◆";
       return mark;
     };
-    const spriteSheetUrl = safeArtUrl(pet.spriteSheetUrl || pet.sprite_sheet_url);
-    if (animate && !staticMotion() && art && spriteSheetUrl && w.PetSprite?.hasSprite?.({...pet, spriteSheetUrl})) {
+    const localMotion = animate && !staticMotion() && localAdult && art === localAdult
+      && (pet.species == null || pet.pet_key == null || pet.species === pet.pet_key)
+      && w.PetSprite?.supportsTimedClips === true;
+    const spriteSheetUrl = localMotion ? `/images/pet_arena/motion-v2/${species}-1.webp`
+      : safeArtUrl(pet.spriteSheetUrl || pet.sprite_sheet_url);
+    const spritePet = localMotion ? {...pet,spriteSheetUrl,sprite:COMBAT_MOTION} : {...pet,spriteSheetUrl};
+    if (animate && !staticMotion() && art && spriteSheetUrl && w.PetSprite?.hasSprite?.(spritePet)) {
       try {
-        const api = w.PetSprite.mount(container, {...pet, spriteSheetUrl}, {state:"idle", fallbackUrl:art, mirror, alt:text(pet.name)});
+        const api = w.PetSprite.mount(container, spritePet, {state:"idle", fallbackUrl:art,
+          mirror:localMotion ? !mirror : mirror, timedClips:Boolean(localMotion), alt:text(pet.name)});
         if (api) {
           state.sprites.push(api);
           const fallback = api.fallback;
@@ -689,6 +704,7 @@
     [player, opponent].forEach(unit => {
       delete unit.dataset.phase;
       delete unit.dataset.recordedRole;
+      delete unit.dataset.confirmedPassive;
     });
     if (announce) {
       // Spatial echo of the authoritative event, not a damage calculation.
@@ -707,6 +723,13 @@
       const event = el(".pa-event");
       event.dataset.emphasis = step.critical === true && damage > 0 ? "critical" : step.dodge === true ? "dodge" : effects.length ? "passive" : damage > 0 ? "hit" : "";
       const actual = Array.isArray(step.effects) ? [...new Set(step.effects.map(a => a?.key).filter(a => PASSIVE_ART.has(a)))] : [];
+      // Each side is supplied by the authenticated replay. No prophecies or
+      // secondary feed events, and unrelated passive icons are unchanged.
+      for (const effect of Array.isArray(step.effects) ? step.effects : []) {
+        const fighter = effect?.side === "player" ? player : effect?.side === "opponent" ? opponent : null;
+        const art = effect?.side === "player" ? state.playerSprite : effect?.side === "opponent" ? state.opponentSprite : null;
+        if (fighter && art?.el?.dataset.petTimedClips && MOTION_PASSIVES.has(effect.key)) fighter.dataset.confirmedPassive = effect.key;
+      }
       el("[data-pa-effect-icons]").innerHTML = actual.map(key => passiveIcon(key, "pa-trigger-icon")).join("");
     }
     updateHp("player", step.playerHp, integer(b.player.hpMax ?? b.player.maxHp ?? b.player.max_hp));
@@ -720,7 +743,8 @@
         // Sprite-native motion already articulates the animal. Do not add a whole-art slide on top.
         if (sourceSprite) sourceSprite.play?.("attack");
         else attacked.dataset.phase = "attack";
-        if (step.dodge !== true && targetSprite) targetSprite.play?.("hurt");
+        if (targetSprite?.el?.dataset.petTimedClips) targetSprite.play?.(step.dodge === true ? "dodge" : "hurt");
+        else if (step.dodge !== true && targetSprite) targetSprite.play?.("hurt");
         else target.dataset.phase = step.dodge === true ? "dodge" : "hurt";
       }
     }
@@ -775,6 +799,7 @@
     el(".pa-arena-view").querySelectorAll(".pa-actor").forEach(unit => {
       delete unit.dataset.phase;
       delete unit.dataset.recordedRole;
+      delete unit.dataset.confirmedPassive;
     });
     result.hidden = false;
     result.dataset.outcome = outcome || "";
