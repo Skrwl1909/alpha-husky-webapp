@@ -250,6 +250,20 @@ try {
     const revealBox=await page.locator(".den-reveal .den-stage").boundingBox();
     assert.ok(revealBox.y>=49 && revealBox.y+revealBox.height<=780,"entire new form is visible during the reveal");
     assert.match(await page.locator(".den-confirmed").innerText(),/3 → 6 \(\+3\)/);
+    const proof = page.getByRole("group",{name:"Confirmed companion forms"});
+    assert.equal(await proof.getByRole("img",{name:"Dark Husky Pup"}).getAttribute("src"), new URL(colors.pup,origin).href);
+    assert.equal(await proof.getByRole("img",{name:"Dark Husky Alpha"}).getAttribute("src"), new URL(colors.evolved,origin).href);
+    for (const width of [320,360,390,430]) {
+      await page.setViewportSize({width,height:780});
+      assert.equal(await proof.evaluate(pair => {
+        const bounds=pair.getBoundingClientRect();
+        return bounds.width<=innerWidth && Array.from(pair.querySelectorAll("figure")).every(fig=>{
+          const img=fig.querySelector("img").getBoundingClientRect(), caption=fig.querySelector("figcaption").getBoundingClientRect();
+          return img.bottom<=caption.top && caption.left>=bounds.left && caption.right<=bounds.right;
+        });
+      }),true);
+    }
+    await page.setViewportSize({width:390,height:780});
     if (output) await page.waitForTimeout(950);
     await snap(page,"companion-den-confirmed-390.png");
     await page.getByRole("button",{name:"Continue",exact:true}).click();
