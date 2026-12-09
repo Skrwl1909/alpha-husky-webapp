@@ -31,6 +31,7 @@ export type FoundationStage =
   | "completed";
 
 export interface FoundationProgressionState {
+  tacticalArenaV1?: true;
   campaignC1Preview?: {version:1;activeRunId:string|null};
   operationAuthority?: {version:1;missionIds:string[]};
   activeTacticalProfile?: TacticalProfile;
@@ -288,6 +289,7 @@ export function parseState(raw: unknown): FoundationProgressionState | null {
     version: 1,
     ...(parseCounterstrike(value.counterstrike) ? {counterstrike:parseCounterstrike(value.counterstrike)} : {}),
     vnextStartAvailable: value.vnextStartAvailable === true,
+    ...(value.tacticalArenaV1 === true ? {tacticalArenaV1:true as const} : {}),
     ...(value.packLinkCostV1 === 1 ? { packLinkCostV1: 1 as const } : {}),
     ...(value.bloodScentCostV1 === 1 ? { bloodScentCostV1: 1 as const } : {}),
     ...(value.lungeDoctrineAvailable === true ? { lungeDoctrineAvailable: true } : {}),
@@ -612,7 +614,7 @@ export async function abandonLegacyChapterRun(requestId: string, expectedRevisio
 }
 
 export async function loadFoundationProgression(): Promise<FoundationProgressionState> {
-  return responseState(await request("/webapp/tactical-foundation/state"));
+  return responseState(await request("/webapp/tactical-foundation/state",{tacticalArenaVersion:1}));
 }
 
 export async function requestLastHowl(path: "state" | "start" | "command", body: Record<string, unknown>): Promise<LastHowlView> {

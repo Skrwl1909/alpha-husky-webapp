@@ -1,0 +1,40 @@
+name: Tactical Arena V1
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/tactical-arena-v1.yml'
+      - 'tools/tactical-arena-production/**'
+      - 'tools/tactical-arena-prototype/engine.ts'
+      - 'js/tactical_ops.js'
+      - 'js/boot_loaders.js'
+      - 'tactical-ops-src/**'
+      - 'tools/final_rc_css_profile.mjs'
+      - 'tools/verify_tactical_arena_browser.mjs'
+      - 'tools/fixtures/tactical-arena-v1-browser.json.gz'
+permissions:
+  contents: read
+jobs:
+  tactical-arena-ui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build:tactical-ops && git diff --exit-code -- js/tactical_ops.js js/boot_loaders.js
+      - name: Match the exact backend worker and verify arena combat
+        run: |
+          node tools/tactical-arena-production/build-worker.mjs "$RUNNER_TEMP/arena-worker"
+          echo "66f66e2ca45ea063aa147a71d4584fc97c895ec4cf76613a94034ef9f8b3565b  $RUNNER_TEMP/arena-worker/tactical_arena_v1.cjs" | sha256sum --strict -c -
+          node tools/tactical-arena-production/verify-worker.mjs "$RUNNER_TEMP/arena-worker/tactical_arena_v1.cjs" "$RUNNER_TEMP/arena-matrix.json"
+      - run: node tools/verify_tactical_arena_browser.mjs
+      - run: node tools/verify_war_table_v3_browser.mjs
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tactical-arena-engine-matrix
+          path: ${{ runner.temp }}/arena-matrix.json

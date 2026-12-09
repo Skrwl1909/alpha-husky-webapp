@@ -172,7 +172,7 @@ function Ring({ selected, guarding }: { selected: boolean; guarding: boolean }) 
   );
 }
 
-function Token({
+export function Token({
   unit,
   selected,
   validTarget,
@@ -198,6 +198,7 @@ function Token({
   confirmedPulse = false,
   impactKey,
   traversal,
+  arena,
 }: {
   unit: CombatUnit;
   selected: boolean;
@@ -224,15 +225,16 @@ function Token({
   confirmedPulse?: boolean;
   impactKey?: number;
   traversal?: ConfirmedTraversal;
+  arena?: {cols:number;rows:number;onTap?:()=>void;busy:boolean};
 }) {
   const tokenRef=useRef<HTMLDivElement>(null);
-  const pos = fieldPercent(unit.c, unit.r);
+  const pos = arena ? fieldPercentForGrid(unit.c,unit.r,arena.cols,arena.rows) : fieldPercent(unit.c, unit.r);
   const hp = shownHp ?? unit.hp;
   const inspectUnit = useBattleStore((s) => s.inspectUnit);
   const selectTarget = useBattleStore((s) => s.selectTarget);
   const busy = useBattleStore((s) => s.busy);
   const identity = useBattleStore((s) => s.identity);
-  const directionalAlpha = allowDirectional(unit, identity);
+  const directionalAlpha = !arena && allowDirectional(unit, identity);
   const directionalHound = !!houndView(unit, "front");
   const [artFailed, setArtFailed] = useState(false);
   const [keyPoseFailed, setKeyPoseFailed] = useState(false);
@@ -246,7 +248,7 @@ function Token({
     "t-token",
     unit.team,
     roleClass(unit),
-    unit.id.startsWith("pet:") ? "pet-actor" : "",
+    unit.id.startsWith("pet:") || (arena && unit.role==="companion") ? "pet-actor" : "",
     arriving ? "is-arriving" : "",
     moving ? "is-moving" : "",
     battleSkin ? "has-battle-skin" : "",
@@ -264,9 +266,9 @@ function Token({
     travelGhost ? "travel-ghost" : "",
     signalCarrier ? "trace-carrier" : "",
     unit.role === "leader" ? "boss-target" : "",
-    `depth-${Math.max(0, Math.min(4, Math.floor(unit.r * 4 / (GRID_ROWS - 1))))}`,
+    `depth-${Math.max(0, Math.min(4, Math.floor(unit.r * 4 / ((arena?.rows ?? GRID_ROWS) - 1))))}`,
     unit.c <= 1 ? "edge-left" : "",
-    unit.c >= GRID_COLS - 2 ? "edge-right" : "",
+    unit.c >= (arena?.cols ?? GRID_COLS) - 2 ? "edge-right" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -420,16 +422,17 @@ function Token({
     </div>
       {/* Defeated units still render briefly for the death fade, but must not
           leave an invisible hitbox over a newly reachable movement cell. */}
-      {!unit.defeated && unit.hp > 0 ? <button
+      {!unit.defeated && unit.hp > 0 && (!arena || arena.onTap) ? <button
         type="button"
         className={`t-hit t-unit-hit${targeting && validTarget ? " is-legal-target" : ""}`}
-        disabled={busy}
+        disabled={arena?.busy ?? busy}
         data-unit-id={unit.id}
-        style={{ left: `${pos.x}%`, top: `${pos.y}%`, ...cellTouchStyle(unit.r, GRID_COLS, GRID_ROWS) } as CSSProperties}
+        style={{ left: `${pos.x}%`, top: `${pos.y}%`, ...cellTouchStyle(unit.r, arena?.cols ?? GRID_COLS, arena?.rows ?? GRID_ROWS) } as CSSProperties}
         aria-label={`${unit.name}. ${hp}/${unit.maxHp} HP${threatened ? ". Within a confirmed enemy attack area" : ""}${targeting && validTarget ? ". Legal target" : ""}`}
         onClick={(e) => {
           e.stopPropagation();
           unlockAudio();
+          if(arena){arena.onTap?.();return;}
           if (targeting) selectTarget(unit.id);
           else inspectUnit(unit.id);
         }}
