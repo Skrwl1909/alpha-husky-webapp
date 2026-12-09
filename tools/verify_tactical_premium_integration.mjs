@@ -9,6 +9,14 @@ const heads=['02908d0c2e9d65c16efc406cff3fae3f6316cade','de5a506d1142b2c61eb8fd8
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1024});
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
+/* tools/verify_tactical_build_diversity_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_tactical_build_diversity_provenance.mjs').trim()) {
+ const expected='61beadb9dda35d35ddbe4a8d1ee1627385b40538';
+ assert.equal(git('rev-parse','HEAD:tools/verify_tactical_build_diversity_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_tactical_build_diversity_provenance.mjs','tools/verify_tactical_build_diversity_provenance.mjs').trim(),expected);
+ const {verifyTacticalBuildDiversity}=await import('./verify_tactical_build_diversity_provenance.mjs');
+ verifyTacticalBuildDiversity(expected);process.exit(0);
+}
 /* tools/verify_companion_duel_clarity_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_companion_duel_clarity_provenance.mjs').trim()) {
  const expected='474ee392629ed252592bac2a80fc0fe1e0bdede2';
