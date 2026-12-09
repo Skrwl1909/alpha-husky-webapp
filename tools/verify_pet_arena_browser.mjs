@@ -31,7 +31,7 @@ const server = createServer(async (req, res) => {
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const url = `http://127.0.0.1:${server.address().port}/`;
-const browser = await chromium.launch({args:['--no-sandbox']});
+const browser = await chromium.launch({args:['--no-sandbox'],executablePath:process.env.PET_ARENA_CHROMIUM});
 
 const localArt = process.env.PET_ARENA_EXISTING_ART;
 const artSrc = name => localArt ? 'https://res.cloudinary.com/dnjwvxinh/image/upload/v1767699377/pets/'+name+'.png' : '';
@@ -144,7 +144,10 @@ try {
   // Use the equipped pet without mutating that choice through the queue.
   await dialog.getByRole('button',{name:'Find opponent'}).click();
   await dialog.getByRole('button',{name:'Enter practice'}).click();
-  await assertAlphaArt(page.locator('[data-actor=player] .pa-art img'));
+  const duelAlphaArt = page.locator('[data-actor=player] .pa-art img');
+  await assertAlphaArt(duelAlphaArt);
+  assert.equal(await duelAlphaArt.evaluate(img=>img.style.transform),'scaleX(-1)','known left-facing portrait looks into the ring');
+  assert.equal(await page.locator('[data-pa-preview] img').count(),0);
   await dialog.getByRole('button',{name:'Next event'}).click();
   assert.match(await page.locator('[data-pa-event]').textContent(),/was dodged/);
   assert.equal(await page.locator('[data-pa-event-count]').textContent(),'1 / 3');
@@ -153,6 +156,10 @@ try {
   assert.equal(await cue.textContent(),'Dodge');
   assert.equal(await cue.getAttribute('data-side'),'player');
   assert.equal(await cue.getAttribute('aria-hidden'),'true');
+  const playerPortrait = page.locator('[data-actor=player]');
+  const opponentPortrait = page.locator('[data-actor=opponent]');
+  assert.equal(await playerPortrait.getAttribute('data-recorded-role'),'dodge');
+  assert.equal(await opponentPortrait.getAttribute('data-recorded-role'),'source');
   assert.equal(await page.locator('.pa-trigger-icon').count(),0);
   await dialog.getByRole('button',{name:'Next event'}).click();
   assert.match(await page.locator('[data-pa-event]').textContent(),/Critical.*Blood Rage/);
@@ -160,6 +167,8 @@ try {
   assert.equal(await page.locator('.pa-event').getAttribute('data-emphasis'),'critical');
   assert.equal(await cue.textContent(),'Critical · 20 dmg');
   assert.equal(await cue.getAttribute('data-side'),'opponent');
+  assert.equal(await playerPortrait.getAttribute('data-recorded-role'),'source');
+  assert.equal(await opponentPortrait.getAttribute('data-recorded-role'),'critical');
   assert.equal(await page.locator('.pa-actor[data-phase=attack]').count(),0);
   assert.equal(await page.locator('.pa-trigger-icon').count(),1);
   assert.match(await page.locator('.pa-trigger-icon').getAttribute('src'),/blood_rage\.webp$/);
@@ -177,6 +186,8 @@ try {
     assert.ok(badge.y >= Math.max(...anchors.actors.map(a=>a.bottom)));
     const artY = anchors.image.top + .52 * anchors.image.height;
     assert.ok(anchors.actors.every(a => Math.abs(a.bottom - artY) < 1));
+    assert.ok(anchors.actors.every(a => a.width >= arena.width * .37 && a.height >= arena.height * .61 && a.top >= arena.top - 1));
+    assert.ok(anchors.actors[0].right < anchors.actors[1].left, 'larger portraits cannot collide');
     for (const [index,x] of [.20,.80].entries()) {
       assert.ok(Math.abs(anchors.actors[index].x + anchors.actors[index].width/2 - (anchors.image.x + anchors.image.width*x)) < 1);
     }
@@ -185,6 +196,7 @@ try {
   await dialog.getByRole('button',{name:'Skip to result'}).click();
   assert.equal(await page.locator('[data-side=opponent] progress').getAttribute('aria-valuetext'),'0 of 57 HP');
   assert.match(await page.locator('[data-pa-result]').textContent(),/Victory[\s\S]*\+2 Scrap.*\+3 pet XP/);
+  assert.equal(await page.locator('[data-recorded-role]').count(),0,'terminal receipt clears active floor cues');
   if (process.env.PET_ARENA_DUEL_SCREENSHOT) {
     if (localArt) await page.locator('.pa-actor .pa-art > img:not(.pa-art-fallback)').first().evaluate(async img=>await img.decode());
     await page.screenshot({path:process.env.PET_ARENA_DUEL_SCREENSHOT,fullPage:true});
@@ -282,6 +294,8 @@ try {
   await lite.getByRole('button',{name:'Next event'}).click();
   assert.equal(await lite.locator('[data-pa-event-count]').textContent(),'1 / 3');
   assert.equal(await lite.locator('.pa-actor[data-phase=attack]').count(),0);
+  assert.equal(await lite.locator('[data-actor=player]').getAttribute('data-recorded-role'),'dodge');
+  assert.equal(await lite.locator('[data-actor=player] .pa-art').evaluate(a=>getComputedStyle(a).animationName),'none');
   await lite.getByRole('button',{name:'Skip to result'}).click();
   assert.match(await lite.locator('[data-pa-result]').textContent(),/Victory[\s\S]*\+2 Scrap/);
   assert.equal(await lite.locator('[data-pa-strike-cue]').isVisible(),false);
