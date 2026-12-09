@@ -8,8 +8,8 @@ import { Token } from "./Battle";
 import { useBattleSkinArt } from "./combatPresentation/SkinnedActor";
 import { cellTouchStyle } from "./battlePresentation";
 import { tacticalActionImageForCommand, tacticalActionImageForSkill } from "./tacticalActionIcons";
-import { arenaRosterArt, commandArenaMatch, loadArenaReplay, loadArenaState, previewArenaMatch, setArenaPublished, startArenaMatch,
-  type ArenaLegal, type ArenaMatch, type ArenaReplay, type ArenaRosterUnit, type ArenaState, type ArenaView } from "../host/tacticalArena";
+import { arenaRosterArt, commandArenaMatch, loadArenaReplay, loadArenaState, previewArenaMatch, saveArenaBuild, setArenaPublished, startArenaMatch,
+  type ArenaLegal, type ArenaMatch, type ArenaOpponent, type ArenaReplay, type ArenaRosterUnit, type ArenaState, type ArenaView } from "../host/tacticalArena";
 import { CACHE_KEY } from "../version";
 import { FoundationProgressionError } from "../host/foundationProgression";
 
@@ -41,7 +41,7 @@ function loadArenaStyle(){
     const link=document.createElement("link");
     link.rel="stylesheet";
     link.href="/css/tactical_arena_v1.css?v="+CACHE_KEY;
-    link.integrity="sha256-VL80UOeBRreL18x3MApDN+t4LejT0jWOhSSTESdHtcE=";
+    link.integrity="sha256-ZMotvcLF2WIkstmVg6fI6GFlQ8mL1jLG2ONPyofVMtQ=";
     link.onload=()=>resolve();
     link.onerror=()=>{link.remove();arenaStyle=undefined;reject(new Error("Arena stylesheet unavailable"));};
     document.head.append(link);
@@ -155,7 +155,10 @@ function battleEvent(view:ArenaView,index:number){
 export function TacticalArena({initial,onExit}:{initial:ArenaState;onExit:()=>void}){
   const [state,setState]=useState(initial);
   const [opponentId,setOpponent]=useState(initial.opponents[0]?.id??"");
-  const [squad,setSquad]=useState(initial.challenger.squadIds);
+  const [squad,setSquad]=useState(initial.competition?.build.savedSquadIds??initial.challenger.squadIds);
+  const [screen,setScreen]=useState<"battle"|"build"|"history">("battle");
+  const [historyRival,setHistoryRival]=useState<ArenaOpponent|null>(null);
+  const [notice,setNotice]=useState("");
   const [previewState,setPreview]=useState<{
     key:string; value?:{ally:ArenaRosterUnit[];enemy:ArenaRosterUnit[]}; error?:string; code?:string
   }|null>(null);
@@ -167,21 +170,26 @@ export function TacticalArena({initial,onExit}:{initial:ArenaState;onExit:()=>vo
   const [error,setError]=useState("");
   const [confirmPublish,setConfirmPublish]=useState(false);
   const [replay,setReplay]=useState<ArenaReplay|null>(null);
+  const [replayId,setReplayId]=useState<string|null>(null);
   const [replayIndex,setReplayIndex]=useState(0);
   const opLock=useRef(false);
   const alive=useRef(true);
   const match=state.match;
-  const enemy=state.opponents.find(o=>o.id===opponentId);
-  const ready=!!enemy&&squad[0]==="alpha"&&squad.length===3&&new Set(squad).size===3;
-  const previewKey=JSON.stringify([opponentId,squad,previewRetry]);
+  const opponents=historyRival&&!state.opponents.some(o=>o.id===historyRival.id)?[historyRival,...state.opponents]:state.opponents;
+  const enemy=opponents.find(o=>o.id===opponentId);
+  const squadReady=squad[0]==="alpha"&&squad.length===3&&new Set(squad).size===3&&
+    squad.every(id=>state.challenger.options.some(o=>o.id===id));
+  const previewOpponent=screen==="build"?"reach":enemy?.id;
+  const ready=squadReady&&!!previewOpponent;
+  const previewKey=JSON.stringify([previewOpponent,squad,previewRetry,screen]);
   const currentPreview=state.enabled&&ready&&previewState?.key===previewKey?previewState:null;
   const preview=currentPreview?.value;
   useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
   useEffect(()=>{
-    if(showMatch||!ready||!state.enabled){setPreview(null);return;}
+    if(showMatch||replay||screen==="history"||!ready||!state.enabled||!previewOpponent){setPreview(null);return;}
     let current=true;
     setPreview(null);
-    previewArenaMatch(opponentId,squad).then(
+    previewArenaMatch(previewOpponent,squad).then(
       value=>{if(current)setPreview({key:previewKey,value});},
       error=>{
         if(!current)return;
@@ -190,7 +198,7 @@ export function TacticalArena({initial,onExit}:{initial:ArenaState;onExit:()=>vo
         setPreview({key:previewKey,error:errorCopy(error),code});
       });
     return ()=>{current=false;};
-  },[showMatch,ready,opponentId,squad,state.enabled,previewKey]);
+  },[showMatch,replay,screen,ready,previewOpponent,squad,state.enabled,previewKey]);
   useEffect(()=>{
     const back=(e:KeyboardEvent)=>{
       if(e.key!=="Escape"||e.defaultPrevented||opLock.current)return;
@@ -198,18 +206,19 @@ export function TacticalArena({initial,onExit}:{initial:ArenaState;onExit:()=>vo
       if(replay){setReplay(null);return;}
       if(chosen){setChosen(null);return;}
       if(slot!==null){setSlot(null);return;}
+      if(!showMatch&&screen!=="battle"){setScreen("battle");return;}
       onExit();
     };
     window.addEventListener("keydown",back);
     return ()=>window.removeEventListener("keydown",back);
-  },[onExit,replay,chosen,slot]);
+  },[onExit,replay,chosen,slot,screen,showMatch]);
   const legal=useMemo(()=>match?.legal??[],[match]);
   const menu=useMemo(()=>Array.from(new Map(legal.map(c=>[group(c),c] as const)).values()),[legal]);
   const choices=legal.filter(c=>group(c)===chosen);
   const immediate=choices.find(c=>c.type==="skill"&&!c.targetId);
   const transact=async(action:()=>Promise<void>,resync=false)=>{
     if(opLock.current)return;
-    opLock.current=true;setBusy(true);setError("");
+    opLock.current=true;setBusy(true);setError("");setNotice("");
     try{await action();}
     catch(e){
       if(alive.current)setError(errorCopy(e));
@@ -222,6 +231,17 @@ export function TacticalArena({initial,onExit}:{initial:ArenaState;onExit:()=>vo
     setChosen(null);
     void transact(async()=>{const next=await commandArenaMatch(match,command);if(alive.current)setState(s=>({...s,match:next}));},true);
   };
+  const openTab=(next:typeof screen)=>{
+    setSlot(null);setConfirmPublish(false);setError("");setNotice("");setScreen(next);
+    if(next==="history")void transact(async()=>{const refreshed=await loadArenaState();if(alive.current)setState(refreshed);});
+  };
+  const challenge=(rival:ArenaOpponent)=>{
+    setHistoryRival(rival);setOpponent(rival.id);openTab("battle");
+  };
+  const openReplay=(id:string,revision:number)=>void transact(async()=>{
+    const r=await loadArenaReplay({id,revision});
+    if(alive.current){setReplayId(id);setReplay(r);setReplayIndex(0);}
+  });
   const terminal=showMatch&&match?.result;
   const view=replay?replay.frames[replayIndex]:showMatch?match:null;
   const unit=view?.battle.units.find(u=>u.id===view.battle.activeId);
@@ -233,9 +253,26 @@ export function TacticalArena({initial,onExit}:{initial:ArenaState;onExit:()=>vo
       <header className="t-panel t-arena-header"><div><span className="t-kicker">RELAY CONTROL</span><h1 className="t-title">TACTICAL ARENA</h1></div>
         <button type="button" className="t-btn" disabled={busy} onClick={onExit}><ChevronLeft aria-hidden/> War Table</button></header>
       {error?<p role="alert" className="t-wt-error">{error}</p>:null}
+      {notice?<p role="status" className="t-arena-fine">{notice}</p>:null}
       {!view?<section className="t-panel t-arena-brief" aria-label="Prepare Tactical Arena squad">
-        <h2>Prepare your squad</h2>
-        {startsPaused?<p>New duels are paused. Accepted duels can still be resumed.</p>:<>
+        {state.competition?<nav className="t-arena-row" aria-label="Arena sections">
+          {([["battle","Battle"],["build","My Build"],["history","Battle History"]] as const).map(([key,label])=>
+            <button key={key} type="button" className={`t-btn${screen===key?" t-btn-primary":""}`} disabled={busy}
+              aria-pressed={screen===key} onClick={()=>openTab(key)}>{label}</button>)}
+        </nav>:null}
+        <h2>{screen==="build"?"My Build":screen==="history"?"Battle History":"Prepare your squad"}</h2>
+        {startsPaused?<p>New duels are paused. Accepted duels can still be resumed.</p>:screen==="history"?
+          <section aria-label="Recent duels">
+            {state.competition?.history.length?<ol className="t-arena-history">{state.competition.history.map(h=>
+              <li key={h.id}>
+                <strong>{h.direction==="defense"?"Defense":h.training?"Training":"Attack"} · {h.result==="victory"?"Victory":h.result==="defeat"?"Defeat":"Draw"}</strong>
+                <p>{h.opponent} · Relay {h.you} – {h.rival}</p>
+                <div className="t-arena-row">
+                  {h.challenge?<button type="button" className="t-btn t-btn-primary" disabled={busy} onClick={()=>challenge(h.challenge!)}>{h.direction==="defense"?"Counter-challenge":"Rematch"}</button>:null}
+                  {h.revision!==null?<button type="button" className="t-btn" disabled={busy} onClick={()=>openReplay(h.id,h.revision!)}>Replay duel</button>:null}
+                </div>
+              </li>)}</ol>:<p>No recent duels yet. Start a battle or publish your build to receive challenges.</p>}
+          </section>:<>
           <div role="group" aria-label="Squad slots" className="t-arena-picks">
             {[0,1,2].map(i=>{const id=squad[i];const opt=state.challenger.options.find(o=>o.id===id);
               return <button type="button" key={i} disabled={busy||i===0} aria-expanded={slot===i}
@@ -252,41 +289,54 @@ export function TacticalArena({initial,onExit}:{initial:ArenaState;onExit:()=>vo
               <span className="t-arena-portrait"><Portrait src={rosterPortrait(o.id)}/></span>{o.name}
             </button>)}
           </div>:null}
+          {!squadReady?<p className="t-arena-fine">Choose an eligible fighter for each slot. An old companion slot does not change automatically.</p>:null}
+          {screen==="battle"?<>
           <label className="t-arena-opponent">Opponent
             <select value={opponentId} disabled={busy} onChange={e=>setOpponent(e.currentTarget.value)}>
-              {!state.opponents.length?<option value="">No challenge available</option>:null}
-              {state.opponents.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}
+              {!opponents.length?<option value="">No challenge available</option>:null}
+              {opponents.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}
             </select>
           </label>
-          {state.opponents.length&&!state.opponents.some(o=>!o.training)?<p className="t-arena-fine">No player squads yet. Training squads are ready.</p>:null}
+          {opponents.length&&!opponents.some(o=>!o.training)?<p className="t-arena-fine">No player squads yet. Training squads are ready.</p>:null}
           {!preview&&enemy?.composition.length?<p className="t-arena-fine">{enemy.composition.join(" · ")}</p>:null}
+          {enemy&&!enemy.training?<p className="t-arena-fine">Challenge a saved player squad controlled by AI, not a live player.</p>:null}
+          </>:null}
 
           {currentPreview?.error?<>
             <p role="alert">{currentPreview.error} <small>({currentPreview.code})</small></p>
             <button className="t-btn" disabled={busy} onClick={()=>setPreviewRetry(n=>n+1)}>Retry build preview</button>
           </>:ready&&!preview?<p role="status">Checking squad…</p>:null}
+          {screen==="battle"?<>
           <p className="t-arena-objective"><Flag aria-hidden/><span><strong>Control the relay</strong><small>Hold more marked tiles at round end. First to 3 wins.</small></span></p>
           <div className="t-arena-row">
             <button type="button" className="t-btn t-btn-primary" disabled={busy||!ready||!preview||!!match&&!match.result} onClick={()=>void transact(async()=>{
               const next=await startArenaMatch(opponentId,squad);
               if(alive.current){setState(s=>({...s,match:next}));setShowMatch(true);}
             },true)}>Deploy</button>
-            <button type="button" className="t-btn" disabled={busy} onClick={()=>void transact(async()=>{const s=await loadArenaState();if(alive.current){setState(s);if(!s.opponents.some(o=>o.id===opponentId))setOpponent(s.opponents[0]?.id??"");}})}>Refresh opponents</button>
+            <button type="button" className="t-btn" disabled={busy} onClick={()=>void transact(async()=>{const s=await loadArenaState();if(alive.current){setState(s);setHistoryRival(null);if(!s.opponents.some(o=>o.id===opponentId))setOpponent(s.opponents[0]?.id??"");}})}>Refresh opponents</button>
           </div>
           <div className="t-arena-compositions"><Composition side="ally" name="Your build" units={preview?.ally??[]}/><Composition side="enemy" name="Opponent" units={preview?.enemy??[]}/></div>
-          <details className="t-arena-snapshot"><summary>Your challenge snapshot</summary>
+          </>:<>
+            <Composition side="ally" name="Current lineup" units={preview?.ally??[]}/>
+            <button type="button" className="t-btn t-btn-primary" disabled={busy||!preview} onClick={()=>void transact(async()=>{
+              const s=await saveArenaBuild(squad);if(alive.current){setState(s);setNotice("Build saved privately.");}
+            })}>Save build</button>
+          </>}
+          {(screen==="build"||!state.competition)?<details open={screen==="build"?true:undefined} className="t-arena-snapshot"><summary>Your challenge snapshot</summary>
             <p>{state.published?"Your frozen squad is available as an AI opponent.":"Your squad is private unless you publish a frozen snapshot."} Publishing changes no equipment or progression.</p>
-            {state.published?<button className="t-btn" disabled={busy} onClick={()=>void transact(async()=>{const s=await setArenaPublished(false,[]);if(alive.current)setState(s);})}>Remove snapshot</button>:
-              confirmPublish?<div className="t-arena-row"><button className="t-btn t-btn-primary" disabled={busy||!preview} onClick={()=>void transact(async()=>{const s=await setArenaPublished(true,squad);if(alive.current){setState(s);setConfirmPublish(false);}})}>Confirm publication</button><button className="t-btn" disabled={busy} onClick={()=>setConfirmPublish(false)}>Cancel</button></div>:
-              <button className="t-btn" disabled={busy||!preview} onClick={()=>setConfirmPublish(true)}>Publish snapshot…</button>}
-          </details>
+            {state.competition?.build.published?<p className="t-arena-fine">Published as <strong>{state.competition.build.published.name}</strong> · {state.competition.build.published.composition.join(" · ")}
+              {!state.competition.build.published.available?" · Update to accept new challenges.":""}</p>:null}
+            {state.published?<button className="t-btn" disabled={busy} onClick={()=>void transact(async()=>{const s=await setArenaPublished(false,[]);if(alive.current){setState(s);setNotice("Build withdrawn. Accepted duels are unchanged.");}})}>Remove snapshot</button>:null}
+            {confirmPublish?<div className="t-arena-row"><button className="t-btn t-btn-primary" disabled={busy||!preview} onClick={()=>void transact(async()=>{const s=await setArenaPublished(true,squad);if(alive.current){setState(s);setConfirmPublish(false);setNotice("Build published for new challenges.");}})}>Confirm publication</button><button className="t-btn" disabled={busy} onClick={()=>setConfirmPublish(false)}>Cancel</button></div>:
+              !state.published||state.competition?<button className="t-btn" disabled={busy||!preview} onClick={()=>setConfirmPublish(true)}>{state.published?"Update snapshot…":"Publish snapshot…"}</button>:null}
+          </details>:null}
         </>}
         {match&&!match.result?<button className="t-btn t-btn-primary" disabled={busy} onClick={()=>setShowMatch(true)}>Resume confirmed duel</button>:null}
       </section>:<>
       <section className="t-panel t-arena-battle" aria-label={replay?"Recorded duel replay":"Tactical Arena battlefield"}>
         <div className="t-arena-row t-arena-status"><div><strong>{replay?"Recorded replay":terminal?"Duel finished":`ROUND ${view.battle.round}`}</strong>
           <span>{replay||terminal?null:unit?` · ${arenaName(unit.name)} to act`:""}</span></div><b aria-label="Relay score">Relay {score}</b></div>
-        <Board view={view} choices={replay?[]:choices} busy={busy} chosen={chosen} onCommand={submit} tape={`${match?.id}:${replay?"replay":"live"}`}/>
+        <Board view={view} choices={replay?[]:choices} busy={busy} chosen={chosen} onCommand={submit} tape={replay?`${replayId}:replay`:`${match?.id}:live`}/>
         <div className="t-arena-hp-rack" aria-label="Squad health">
           {(["ally","enemy"] as const).map(team=><section key={team} data-side={team} aria-label={team==="ally"?"Your squad health":"Opponent squad health"}>
             <strong>{team==="ally"?"YOUR SQUAD":"OPPONENT"}</strong><ul>
@@ -321,7 +371,7 @@ export function TacticalArena({initial,onExit}:{initial:ArenaState;onExit:()=>vo
         <h2>{terminal.outcome==="victory"?"Victory":terminal.outcome==="defeat"?"Defeat":"Draw"}</h2>
         <p>Confirmed by Tactical Arena · Round {terminal.round} · Relay {score} · No rewards</p>
         <ol>{view.log.map((_,i)=>i).slice(-8).map(i=><li key={i}>{battleEvent(view,i)}</li>)}</ol>
-        <div className="t-arena-row"><button className="t-btn" disabled={busy} onClick={()=>void transact(async()=>{if(!match)return;const r=await loadArenaReplay(match);if(alive.current){setReplay(r);setReplayIndex(0);}})}>Replay duel</button>
+        <div className="t-arena-row"><button className="t-btn" disabled={busy||!match} onClick={()=>{if(match)openReplay(match.id,match.revision);}}>Replay duel</button>
           {state.enabled?<button className="t-btn t-btn-primary" disabled={busy} onClick={()=>{setShowMatch(false);setError("");}}>Choose another opponent</button>:null}</div>
       </section>:null}
       </>}

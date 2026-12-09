@@ -156,3 +156,18 @@
 #tacticalOpsRoot .t-arena-role-glyph {display:grid;place-items:center;aspect-ratio:1;margin:0 auto 4px;width:80%;max-width:27px;color:#b9dbe8;background:#132534;border:1px solid currentColor;border-radius:30%;box-shadow:0 2px 4px #04090b}
 #tacticalOpsRoot .t-token.enemy .t-arena-role-glyph {color:#f2c8a4}
 #tacticalOpsRoot .t-arena-role-glyph svg {width:68%;height:auto}
+.t-arena-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.t-arena-history > li {
+  padding: .75rem 0;
+  border-top: 1px solid rgba(159,187,207,.25);
+}
+.t-arena-history > li > p {
+  margin: .35rem 0;
+}
+.t-arena-root nav[aria-label="Arena sections"] > button {
+  min-height: 44px;
+}
