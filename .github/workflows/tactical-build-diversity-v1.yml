@@ -4,6 +4,7 @@ on:
     paths:
       - ".github/workflows/tactical-build-diversity-v1.yml"
       - "tools/tactical-build-diversity/**"
+      - "tools/tactical-companion-synergy/**"
       - "tactical-ops-src/combat/**"
       - "tactical-ops-src/data/**"
 permissions:
@@ -22,3 +23,4 @@ jobs:
           matrix="$RUNNER_TEMP/tactical-build-diversity.json"
           node tools/tactical-build-diversity/matrix.mjs "$matrix"
           node tools/tactical-build-diversity/verify.mjs "$matrix"
+          node tools/tactical-companion-synergy/compare.mjs "$RUNNER_TEMP/tactical-companion-synergy.json"

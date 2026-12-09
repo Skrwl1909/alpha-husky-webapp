@@ -4,11 +4,11 @@ import {readFileSync} from "node:fs";
 import {createInterface} from "node:readline";
 import {workerFrom,freeze} from "./worker.mjs";
 
-const [matrixPath,workerDir,mission,build,petRole]=process.argv.slice(2);
-const usage="Usage: node tools/tactical-build-diversity/play.mjs <matrix.json> <existing-QA-worker-dir> <mission> <reach|control|guard> [feral|trickster|mystic]";
+const [matrixPath,workerDir,mission,build,petRole,policy,decision]=process.argv.slice(2);
+const usage="Usage: node tools/tactical-build-diversity/play.mjs <matrix.json> <existing-QA-worker-dir> <mission> <reach|control|guard> [feral|trickster|mystic] [policy] [decision]";
 if(!mission||!build)throw Error(usage);
 const trials=JSON.parse(readFileSync(matrixPath));
-const trial=trials.find(t=>t.mission===mission && t.build===build && (t.petRole??undefined)===petRole);
+const trial=trials.find(t=>t.mission===mission && (t.build??"guard")===build && (t.petRole??t.role??undefined)===petRole && (!policy||t.policy===policy) && (!decision||t.use===decision));
 assert(trial,usage+"\nGenerate the matching scenario with matrix.mjs first.");
 const worker=workerFrom(workerDir,trial.run.missionId);
 const rl=createInterface({input:process.stdin,output:process.stdout,terminal:!!process.stdin.isTTY});

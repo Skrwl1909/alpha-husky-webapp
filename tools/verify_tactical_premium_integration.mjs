@@ -11,11 +11,19 @@ const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
 /* tools/verify_companion_duel_stage_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_companion_duel_stage_provenance.mjs').trim()) {
- const expected='6419931616609af642fcc435866653d184f473b4';
+ const expected='ed596ef418b17b9755f391375c13bad9e0cb860f';
  assert.equal(git('rev-parse','HEAD:tools/verify_companion_duel_stage_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--path=tools/verify_companion_duel_stage_provenance.mjs','tools/verify_companion_duel_stage_provenance.mjs').trim(),expected);
  const {verifyCompanionDuelStage}=await import('./verify_companion_duel_stage_provenance.mjs');
  verifyCompanionDuelStage(expected);process.exit(0);
+}
+/* tools/verify_tactical_companion_synergy_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_tactical_companion_synergy_provenance.mjs').trim()) {
+ const expected='8caafd588765768ecbe7d9163a93da0d32b89324';
+ assert.equal(git('rev-parse','HEAD:tools/verify_tactical_companion_synergy_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_tactical_companion_synergy_provenance.mjs','tools/verify_tactical_companion_synergy_provenance.mjs').trim(),expected);
+ const {verifyTacticalCompanionSynergy}=await import('./verify_tactical_companion_synergy_provenance.mjs');
+ verifyTacticalCompanionSynergy(expected);process.exit(0);
 }
 /* tools/verify_companion_evolution_receipt_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_companion_evolution_receipt_provenance.mjs').trim()) {
