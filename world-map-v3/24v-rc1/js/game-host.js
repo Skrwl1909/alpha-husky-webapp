@@ -3,7 +3,7 @@ import {createGameSession} from './game-session.js';
 export function mountGameWorld({host=window,container,readFoundation,readPets,openNode,openSurface,onFallback,readAccount,restore,closeMap}){
  const url=new URL('../index.html',import.meta.url);if(url.origin!==host.location.origin)throw Error('Same-origin renderer required');
  url.searchParams.set('embedded','1');
- url.searchParams.set('release','immersive-v1');
+ url.searchParams.set('release','immersive-v1a');
  if(restore?.region)url.searchParams.set('region',restore.region);
  const session=createGameSession({host,readFoundation,readPets,openNode,openSurface,onFallback,readAccount});
  const frame=host.document.createElement('iframe');frame.title='Alpha Husky — Living World';frame.style.cssText='position:absolute;inset:0;z-index:1;display:block;width:100%;height:100%;border:0;background:#09121b';

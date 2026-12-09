@@ -11,7 +11,7 @@ const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
 /* tools/verify_world_map_v_three_immersive_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_world_map_v_three_immersive_provenance.mjs').trim()) {
- const expected='ceb9e9c3170929862ac9af427a4c57ceaeefb17b';
+ const expected='0bbc53bc7570943515e5f6f35418d3872f290409';
  assert.equal(git('rev-parse','HEAD:tools/verify_world_map_v_three_immersive_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--path=tools/verify_world_map_v_three_immersive_provenance.mjs','tools/verify_world_map_v_three_immersive_provenance.mjs').trim(),expected);
  const {verifyWorldMapVThreeImmersive}=await import('./verify_world_map_v_three_immersive_provenance.mjs');

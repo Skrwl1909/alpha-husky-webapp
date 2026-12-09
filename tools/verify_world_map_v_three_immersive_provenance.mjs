@@ -19,15 +19,15 @@ const approved={
   ],
   "docs/world-map-v3-runtime.sha256": [
     "M",
-    "07255097ea8744914bfe99b4ff9322cd34158f8e"
+    "a67d63aaebdfdb7293edeffceec40d5448257a05"
   ],
   "index.html": [
     "M",
-    "3a8c46625c2937e91d4409353f53acf03c62d4fa"
+    "403bf6b094cefc0a365f7f14ee6464b824a1af65"
   ],
   "js/map_sections_v2.js": [
     "M",
-    "f04890792258bad62e4a377ab9e30292a6a5bb10"
+    "c7ae23ac6b0147b941664966af2041c86c50da06"
   ],
   "tools/verify_world_map_v3_native_browser.mjs": [
     "M",
@@ -35,7 +35,7 @@ const approved={
   ],
   "world-map-v3/24v-rc1/index.html": [
     "M",
-    "f3b4b6abdf28fa9be0de42c1cce69c7434b32eab"
+    "40cf6dd8a65f22181554cfac4dbeaf423421fddb"
   ],
   "world-map-v3/24v-rc1/js/frontier-intel.js": [
     "M",
@@ -43,11 +43,11 @@ const approved={
   ],
   "world-map-v3/24v-rc1/js/game-host.js": [
     "M",
-    "a59c74849a547fbfbe0026ac9e96028299b33dac"
+    "ac17c548377c9354e78215bf5dc3e0890a1891f2"
   ],
   "world-map-v3/24v-rc1/js/main.js": [
     "M",
-    "2aa3a467ab617444e018ca9cba93c03f45c9fe5b"
+    "e0177459da9a414836f71434f6eae59227cd6dc2"
   ],
   "world-map-v3/24v-rc1/style.css": [
     "M",
