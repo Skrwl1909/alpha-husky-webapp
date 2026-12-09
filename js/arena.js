@@ -3,8 +3,11 @@
   "use strict";
 
   const API = "/webapp/pet-arena";
-  const ART_SHEET = "/css/pet_arena.css?v=companion-duel-clarity-v1";
+  const ART_SHEET = "/css/pet_arena.css?v=companion-duel-stage-v1";
   const ART_ROOT = "/images/pet_arena/v1";
+  // The canonical local adult portraits face left in their source files.
+  // Unknown/alternate art and sprite sheet orientation keep the existing contract.
+  const LEFT_FACING_DUEL_ART = new Set(["husky_alpha", "icywolf_alpha"]);
   const PASSIVE_ART = new Set(["savage_execute","iron_fur","blood_rage","phantom_step","backstab","venom_fang","void_howl","soul_drain","glitch_burst"]);
   function crest(key, className = "") {
     const id = text(key).toLowerCase();
@@ -176,11 +179,13 @@
     if (!container || !pet) return null;
     let art = safeArtUrl(pet.icon || pet.img || pet.pet_img || pet.pet_icon || pet.image);
     const cloud = "https://res.cloudinary.com/dnjwvxinh/image/upload/";
-    const starterAlpha = (pet.species ?? pet.pet_key) === "husky_alpha";
-    const localAlpha = starterAlpha ? safeArtUrl("/images/pet_progression/v1/husky_alpha.webp") : "";
-    if (localAlpha && (!art || art === "https://alphahusky.win/images/pet_progression/v1/husky_alpha.webp"
-        || art === "https://app.alphahusky.win/images/pet_progression/v1/husky_alpha.webp"
-        || (art.startsWith(cloud) && /^(v\d+\/)?pets\/husky_alpha[.]png$/.test(art.slice(cloud.length))))) art = localAlpha;
+    const species = pet.species ?? pet.pet_key;
+    const canonicalAdult = LEFT_FACING_DUEL_ART.has(species);
+    const adultPath = canonicalAdult ? `/images/pet_progression/v1/${species}.webp` : "";
+    const localAdult = adultPath ? safeArtUrl(adultPath) : "";
+    if (localAdult && (!art || art === "https://alphahusky.win" + adultPath
+        || art === "https://app.alphahusky.win" + adultPath
+        || (art.startsWith(cloud) && art.slice(cloud.length).replace(/^v\d+\//, "") === `pets/${species}.png`))) art = localAdult;
     if (art.startsWith(cloud) && /^(v\d+\/)?pets\/[\w-]+\.(png|webp|jpe?g)$/i.test(art.slice(cloud.length))) {
       art = cloud + "f_auto,q_auto,w_256,c_limit/" + art.slice(cloud.length);
     }
@@ -221,14 +226,18 @@
     const image = document.createElement("img");
     image.alt = "";
     image.loading = "lazy"; image.decoding = "async"; image.referrerPolicy = "no-referrer";
-    if (mirror) image.style.transform = "scaleX(-1)";
+    const usePortrait = src => {
+      const knownLeftFacing = animate && localAdult && src === localAdult;
+      image.style.transform = (knownLeftFacing ? !mirror : mirror) ? "scaleX(-1)" : "";
+      image.src = src;
+    };
     image.addEventListener("error", () => {
-      if (localAlpha && image.src !== localAlpha) {
+      if (localAdult && image.src !== localAdult) {
         image.addEventListener("error", fallback, {once:true});
-        image.src = localAlpha;
+        usePortrait(localAdult);
       } else fallback();
     }, {once: true});
-    image.src = art;
+    usePortrait(art);
     container.append(image);
     return null;
   }
@@ -627,8 +636,8 @@
         <div class="pa-arena-view">
           <span class="pa-versus" aria-hidden="true">VS</span>
           <div class="pa-ground" aria-hidden="true"></div>
-          <div class="pa-actor" data-actor="player"><div class="pa-art"></div></div>
-          <div class="pa-actor" data-actor="opponent"><div class="pa-art"></div></div>
+          <div class="pa-actor" data-actor="player"><span class="pa-actor-footprint" aria-hidden="true"></span><div class="pa-art"></div></div>
+          <div class="pa-actor" data-actor="opponent"><span class="pa-actor-footprint" aria-hidden="true"></span><div class="pa-art"></div></div>
           <div class="pa-strike-cue" data-pa-strike-cue aria-hidden="true" hidden></div>
         </div>
         ${matchup ? `<p class="pa-matchup">${e(matchup)}</p>` : ""}
@@ -677,10 +686,18 @@
     const line = document.createElement("li");
     line.textContent = log;
     el("[data-pa-log]").append(line);
+    [player, opponent].forEach(unit => {
+      delete unit.dataset.phase;
+      delete unit.dataset.recordedRole;
+    });
     if (announce) {
       // Spatial echo of the authoritative event, not a damage calculation.
       const cue = el("[data-pa-strike-cue]");
       const kind = !target ? "" : step.dodge === true ? "dodge" : damage > 0 ? (step.critical === true ? "critical" : "hit") : "";
+      if (kind && attacked) {
+        attacked.dataset.recordedRole = "source";
+        target.dataset.recordedRole = kind;
+      }
       cue.hidden = !kind;
       cue.dataset.kind = kind;
       cue.dataset.side = target?.dataset.actor || "";
@@ -695,14 +712,16 @@
     updateHp("player", step.playerHp, integer(b.player.hpMax ?? b.player.maxHp ?? b.player.max_hp));
     updateHp("opponent", step.opponentHp, integer(b.opponent.hpMax ?? b.opponent.maxHp ?? b.opponent.max_hp));
     if (animate && attacked && target && !staticMotion()) {
-      [player, opponent].forEach(unit => { delete unit.dataset.phase; });
       // Skip synthetic reactions: replay animates only a recorded hit or dodge.
       if (step.dodge === true || damage > 0) {
         void attacked.offsetWidth;
-        attacked.dataset.phase = "attack";
-        target.dataset.phase = step.dodge === true ? "dodge" : "hurt";
-        (step.actor === "player" ? state.playerSprite : state.opponentSprite)?.play?.("attack");
-        if (step.dodge !== true) (step.actor === "player" ? state.opponentSprite : state.playerSprite)?.play?.("hurt");
+        const sourceSprite = step.actor === "player" ? state.playerSprite : state.opponentSprite;
+        const targetSprite = step.actor === "player" ? state.opponentSprite : state.playerSprite;
+        // Sprite-native motion already articulates the animal. Do not add a whole-art slide on top.
+        if (sourceSprite) sourceSprite.play?.("attack");
+        else attacked.dataset.phase = "attack";
+        if (step.dodge !== true && targetSprite) targetSprite.play?.("hurt");
+        else target.dataset.phase = step.dodge === true ? "dodge" : "hurt";
       }
     }
   }
@@ -753,6 +772,10 @@
     const award = awardText(b);
     const detail = FINISH[text(b.reason).toLowerCase()];
     el("[data-pa-strike-cue]").hidden = true;
+    el(".pa-arena-view").querySelectorAll(".pa-actor").forEach(unit => {
+      delete unit.dataset.phase;
+      delete unit.dataset.recordedRole;
+    });
     result.hidden = false;
     result.dataset.outcome = outcome || "";
     result.innerHTML = `<h3>${outcome ? label(outcome) : "Duel complete"}</h3>

@@ -55,20 +55,20 @@
 #petArenaModal .pa-fighter[data-side=opponent] progress::-webkit-progress-value{background:#ffa288}
 #petArenaModal .pa-fighter[data-side=opponent] progress::-moz-progress-bar{background:#ffa288}
 /* Draw the original art at container width, with its y=52% floor at the actor anchor. */
-#petArenaModal .pa-arena-view{position:relative;min-height:114px;aspect-ratio:1.72;max-height:228px;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 50% 62%,#3c5874,#101824 72%)}
+#petArenaModal .pa-arena-view{position:relative;min-height:114px;aspect-ratio:1.50;max-height:252px;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 50% 62%,#3c5874,#101824 72%)}
 #petArenaModal .pa-ground{position:absolute;left:0;top:62%;width:100%;aspect-ratio:1086/1448;transform:translateY(-52%);background:linear-gradient(0deg,#06101c55,#06101c00 55%),url("/images/pet_arena/v1/arena/frostbound-ring.webp") center/100% 100% no-repeat}
 #petArenaModal .pa-arena-view::after{position:absolute;inset:0;content:"";pointer-events:none;box-shadow:inset 0 15px 18px -14px #0a1722,inset 0 -16px 20px -14px #0a1722;z-index:2}
-#petArenaModal .pa-actor{position:absolute;z-index:1;bottom:38%;left:20%;transform:translateX(-50%);width:30%;height:61%;display:flex;align-items:flex-end}
+#petArenaModal .pa-actor{position:absolute;z-index:1;bottom:38%;left:20%;transform:translateX(-50%);width:38%;height:62%;display:flex;align-items:flex-end}
 #petArenaModal .pa-actor[data-actor=opponent]{left:80%}
-#petArenaModal .pa-actor::before{content:"";position:absolute;left:12%;right:12%;bottom:-2px;height:9px;background:#10132065;border-radius:50%;filter:blur(3px);z-index:-1}
+#petArenaModal .pa-actor::before{content:"";position:absolute;left:12%;right:12%;bottom:-2px;height:8px;background:radial-gradient(ellipse,#060b14dd 28%,#060b1400 73%);border-radius:50%;z-index:-1}
 #petArenaModal .pa-actor .pa-art{height:100%;align-items:end}
 #petArenaModal .pa-actor .pa-art img,#petArenaModal .pa-actor .pa-art canvas{object-position:center bottom}
 #petArenaModal .pa-stage .pa-event{display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:4px 6px;text-align:center;color:#fff6e2;font-weight:700;font-size:12px;background:#08121bef;overflow-wrap:anywhere}
 #petArenaModal .pa-effect-icons{display:flex;flex-wrap:wrap;gap:3px}
 #petArenaModal .pa-effect-icons:empty{display:none}
 #petArenaModal .pa-trigger-icon{width:22px;height:22px;flex:none}
-#petArenaModal .pa-actor[data-phase=attack][data-actor=player] .pa-art{animation:pa-player-hit .34s ease-out}
-#petArenaModal .pa-actor[data-phase=attack][data-actor=opponent] .pa-art{animation:pa-foe-hit .34s ease-out}
+#petArenaModal .pa-actor[data-phase=attack][data-actor=player] .pa-art{animation:pa-attack .34s ease-out}
+#petArenaModal .pa-actor[data-phase=attack][data-actor=opponent] .pa-art{animation:pa-attack .34s ease-out}
 #petArenaModal .pa-actor[data-phase=hurt] .pa-art{animation:pa-hurt .28s ease-out}
 #petArenaModal .pa-actor[data-phase=dodge] .pa-art{animation:pa-dodge .3s ease-out}
 #petArenaModal .pa-actor[data-phase=defeat] .pa-art{opacity:.63;filter:grayscale(.4)}
@@ -78,10 +78,9 @@
 #petArenaModal .pa-log summary{cursor:pointer;min-height:44px;align-content:center}
 #petArenaModal .pa-log li{overflow-wrap:anywhere}
 #petArenaModal .pa-compact{display:grid;gap:6px}
-@keyframes pa-player-hit{45%{transform:translateX(10%)}}
-@keyframes pa-foe-hit{45%{transform:translateX(-10%)}}
-@keyframes pa-hurt{40%{opacity:.62;filter:brightness(1.4)}}
-@keyframes pa-dodge{45%{transform:translateY(-6%);opacity:.6}}
+@keyframes pa-attack{20%{transform:translateX(calc(var(--pa-facing) * -2%))}46%{transform:translateX(calc(var(--pa-facing) * 6%))}}
+@keyframes pa-hurt{32%{transform:translateX(calc(var(--pa-facing) * -3%));opacity:.76}}
+@keyframes pa-dodge{40%{transform:translateX(calc(var(--pa-facing) * -5%)) translateY(-2%);opacity:.83}}
 @media(prefers-reduced-motion:reduce){#petArenaModal .pa-actor .pa-art{animation:none!important}}
 @media(max-height:410px){#petArenaModal .pa-arena-view{max-height:135px}}
 #petArenaModal .pa-stats summary{font-size:12px;color:var(--pa-muted);cursor:pointer;display:list-item;align-content:center;min-height:44px}
@@ -126,3 +125,15 @@
 #petArenaModal .pa-strike-cue[data-side=opponent]{left:80%}
 #petArenaModal .pa-strike-cue[data-kind=critical]{border-color:#f0c483b0;background:#342623ed;color:#ffe6ad}
 #petArenaModal .pa-strike-cue[data-kind=dodge]{border-color:#82d5e9a0;background:#152c39ed;color:#c9f4ff}
+
+/* Frostbound Ring stage: preserve the server's combat order and the original floor anchor.
+   The footprint follows meaningful recorded actions, not inferred attacks or status ticks. */
+#petArenaModal .pa-arena-view::before{position:absolute;inset:0;content:"";pointer-events:none;z-index:0;background:radial-gradient(ellipse at 22% 58%,#a9daeb42,transparent 32%),radial-gradient(ellipse at 80% 58%,#eaab8240,transparent 32%),linear-gradient(0deg,#0b182f60,transparent 54%,#050b1970)}
+#petArenaModal .pa-actor{--pa-facing:1}
+#petArenaModal .pa-actor[data-actor=opponent]{--pa-facing:-1}
+#petArenaModal .pa-actor-footprint{position:absolute;pointer-events:none;z-index:-1;bottom:-5px;left:20%;right:20%;height:11px;border:1px solid transparent;border-radius:50%;opacity:.9}
+#petArenaModal .pa-actor[data-recorded-role=source] .pa-actor-footprint{border-color:#a1d7e8a6;background:#48738e4d}
+#petArenaModal .pa-actor[data-recorded-role=hit] .pa-actor-footprint{border-color:#ffc4a29e;background:#97655759}
+#petArenaModal .pa-actor[data-recorded-role=critical] .pa-actor-footprint{border-color:#ffd595de;background:#a076394d}
+#petArenaModal .pa-actor[data-recorded-role=dodge] .pa-actor-footprint{border-style:dashed;border-color:#b8edfa9e}
+#petArenaModal .pa-actor .pa-art>img,#petArenaModal .pa-actor .pa-art [data-pet-sprite]{min-width:0;min-height:0}
