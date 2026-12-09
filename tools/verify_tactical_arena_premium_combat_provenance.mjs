@@ -5,9 +5,9 @@ import {mkdtempSync,readFileSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 
-const BASE="1a20cf6c737e17e9a56b3d01b5a9850824d4dda9", TREE="630202ac79eae51671b5eac52a0c8d14cc1e8a36";
+const BASE="0ab5fb89f5761d466279639bc01852298324c782", TREE="0e0bfccfccba4e92f1476baa33961a9ee400044b";
 const OWNER="tools/verify_tactical_premium_integration.mjs", HELPER="tools/verify_tactical_arena_premium_combat_provenance.mjs";
-const ANCHOR="/* tools/verify_tactical_arena_preview_recovery_provenance.mjs */";
+const ANCHOR="/* tools/verify_world_map_v_three_immersive_provenance.mjs */";
 const approved={
   "css/tactical_arena_v1.css": [
     "M",

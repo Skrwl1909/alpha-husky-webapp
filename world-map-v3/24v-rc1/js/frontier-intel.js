@@ -11,9 +11,9 @@ export function makeIntel(onChange){
  select.value=profile;
  const display=()=>{
   const game=profile==='game',sample=profile!=='neutral'&&!game;
-  mode.textContent=game?'GAME SNAPSHOT':sample?'QA SNAPSHOT · NOT LIVE':'NO PLAYER DATA';
+  mode.textContent=game?'':sample?'QA SNAPSHOT · NOT LIVE':'NO PLAYER DATA';
   mode.classList.toggle('sample',sample);
-  summary.textContent=game?'Read-only game state':sample?QA_PROFILES[profile].label:'Player progression unavailable';
+  summary.textContent=game?'Your companion, Pack Mastery, and missions':sample?QA_PROFILES[profile].label:'Player progression unavailable';
   by('intel-profile').parentElement.hidden=game;by('intel-profile').parentElement.nextElementSibling.hidden=game;
   consoleBody.replaceChildren();
   const grid=el('div','intel-grid');
@@ -37,7 +37,7 @@ export function makeIntel(onChange){
    const missions=el('div','mission-list');
    for(const m of op.missions){let badge=el('span','mission '+m.state,m.name+' · '+m.state);missions.append(badge)}
    row.append(missions);ops.append(row)
-  }else ops.append(el('p','intel-empty',view.operations===null?'Saved operations unavailable':'No confirmed operations listed'));
+  }else ops.append(el('p','intel-empty',view.operations===null?'Mission history unavailable':'No missions recorded yet'));
   grid.append(ops);consoleBody.append(grid);
   onChange(view,profile)
  };
@@ -55,7 +55,7 @@ export function makeIntel(onChange){
 }
 export function statusText(s){
  if(!s)return 'Unverified';
- const access=ACCESS_LABELS[s.access]||'Unverified';
+ const access=(embedded&&s.access==='ready'?'Explore':ACCESS_LABELS[s.access])||'Unverified';
  const parts=[access];if(s.score>=0)parts.push(s.label);if(s.archive)parts.push(s.archive);return parts.join(' · ')
 }
 export function styleLocation(node,status){
