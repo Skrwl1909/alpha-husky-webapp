@@ -137,6 +137,12 @@ async function competitivePair(request, context = {}) {
       await page.goto(url);
       await open.tap();
       await waiting.getByText("No opponents waiting right now.",{exact:true}).waitFor();
+      if (context.ranking) {
+        await dm.getByRole("button",{name:"Ranking",exact:true}).tap();
+        await dm.getByText("No ranked contenders yet.",{exact:true}).waitFor();
+        await dm.getByRole("button",{name:"Go to matchmaking",exact:true}).tap();
+        await waiting.getByText("No opponents waiting right now.",{exact:true}).waitFor();
+      }
     }
     const [a,b] = sides;
     const start = side => side.dm.getByRole("button",{name:"Find opponent"}).tap();
@@ -167,11 +173,34 @@ async function competitivePair(request, context = {}) {
       assert.match(await side.dm.locator("[data-pa-result]").textContent(),receipt.outcome === "win" ? /Victory/ : /Defeat/);
       const last = receipt.events.at(-1);
       assert.match(await side.dm.locator("[data-side=player] progress").getAttribute("aria-valuetext"),new RegExp("^"+last.playerHp+" of "));
+      if (context.ranking) {
+        assert.equal(await side.dm.locator("[data-pa-rank-delta]").textContent(),
+            `Ranking: ${receipt.rankChange.delta > 0 ? "+" : ""}${receipt.rankChange.delta} pts · ${receipt.rankChange.pointsAfter} pts after duel`);
+      }
       await side.dm.getByRole("button",{name:"Replay duel"}).tap();
       await finish(side);
       assert.deepEqual((await request(i,"/webapp/pet-arena/state",{})).json.rank,states[i].rank);
     }
     if (context.screens) await a.page.screenshot({path:context.screens + "/recovered-result.png"});
+    if (context.ranking) {
+      for (const [i, side] of sides.entries()) {
+        await side.dm.getByRole("button",{name:"Back to Arena"}).tap();
+        await side.dm.getByRole("button",{name:"Ranking",exact:true}).tap();
+        const own = side.dm.locator("[data-pa-your-rank]");
+        await own.waitFor();
+        const position = states[i].rank.points > 0 ? 1 : 2;
+        assert.match(await own.textContent(), new RegExp(`#${position} · ${states[i].rank.points} pts`));
+        assert.equal(await side.dm.locator(".pa-podium-slot").count(),2);
+        assert.equal(await side.dm.locator(".pa-podium-slot[data-you]").getAttribute("data-place"),String(position));
+        for (const width of [320,390,430]) {
+          await side.page.setViewportSize({width,height:844});
+          assert.equal(await side.dm.locator("[data-pa-scroll]").evaluate(el=>el.scrollWidth <= el.clientWidth),true);
+          assert.ok((await side.dm.getByRole("button",{name:"Go to matchmaking"}).boundingBox())?.height >= 44);
+        }
+        await side.page.setViewportSize({width:390,height:844});
+      }
+      if (context.screens) await sides[0].page.screenshot({path:context.screens + "/ranking.png"});
+    }
     return {matched:true,eventCounts:states.map(s=>s.lastBattle.events.length),recovered:true,rankDeltas:states.map(s=>s.rank.points)};
   } finally {
     await Promise.all(sides.map(side=>side.page.close()));
@@ -404,7 +433,7 @@ try {
       const result = await fetch(origin+path,{method:"POST",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({...body,initData:initData[i]})});
       return {status:result.status,json:await result.json()};
-    },{screens:process.env.PET_ARENA_PAIR_SCREENSHOTS});
+    },{screens:process.env.PET_ARENA_PAIR_SCREENSHOTS,ranking:true});
     console.log("PASS Pet Arena two-browser flow (isolated signed HTTP):", report);
   }
 
