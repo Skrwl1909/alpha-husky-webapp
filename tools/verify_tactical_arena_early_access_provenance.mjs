@@ -96,6 +96,18 @@ const approved={
   "tools/verify_tactical_combat_motion_v1.mjs": [
     "M",
     "6e48b64cd20cad297c1ecdb70f1de96e93ad213e"
+  ],
+  "tools/verify_tactical_command_deck.mjs": [
+    "M",
+    "dbba504bd7c3a484096adf63d758dbc020f8f90d"
+  ],
+  "tools/verify_tactical_defeated_tile_hitbox.mjs": [
+    "M",
+    "f37865997296ed222e9e5ce5587475fcec01a29f"
+  ],
+  "tools/verify_tactical_enemy_combat_motion_v1.mjs": [
+    "M",
+    "cec134e516202d8b3e854c27b00d0741dcebbf49"
   ]
 };
 const git=(...args)=>execFileSync("git",args,{encoding:"utf8",maxBuffer:32*1024*1024}).trim();

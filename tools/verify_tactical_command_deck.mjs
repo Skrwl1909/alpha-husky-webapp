@@ -5,7 +5,8 @@ const app = readFileSync("tactical-ops-src/ui/App.tsx", "utf8");
 const css = readFileSync("tactical-ops-src/tactical.css", "utf8");
 const version = readFileSync("tactical-ops-src/version.ts", "utf8");
 const boot = readFileSync("js/boot_loaders.js", "utf8");
-const war = app.split("function WarTable() {")[1]?.split("function Brief() {")[0] || "";
+const war = app.match(/^function WarTable\([^\n]*\) \{\n([\s\S]*?)^function Brief\(\) \{/m)?.[1];
+assert(war, "Locate the actual War Table component independently of its props.");
 const brief = app.split("function Brief() {")[1]?.split("function Sector() {")[0] || "";
 for (const id of ["command","missions","squad","archive"]) {
   assert(war.includes('deckTab === "'+id+'"'), "War Table tab "+id);
