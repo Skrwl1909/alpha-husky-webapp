@@ -31,7 +31,7 @@ export function isPlayerVisualSlot(unit: CombatUnit) {
 type AtlasSet = Map<Direction, HTMLImageElement>;
 const jobs = new Map<AtlasId, Promise<AtlasSet | null>>();
 const atlases = new Map<AtlasId, AtlasSet>();
-export function useBattleSkinArt(identity: PlayerIdentity): BattleSkin | null {
+export function useBattleSkinArt(identity: Pick<PlayerIdentity,"equippedBattleSkinKey">): BattleSkin | null {
   const key = identity.equippedBattleSkinKey;
   const skin: BattleSkin | null = !qaOriginal &&
     (key === "default" || key === "lunarhowl" || key === "frostborn" || key === "bloodmoon_whisper") ? key : null;
