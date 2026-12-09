@@ -1,11 +1,11 @@
 /** Existing game entry point in mobile Chromium; offline, controlled API reads. */
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {readFileSync, mkdirSync} from "node:fs";
 import {createServer} from "vite";
 import {chromium} from "playwright";
 
 const html = readFileSync("index.html","utf8").replace('<base href="https://app.alphahusky.win/"','<base href="/"');
-const server = await createServer({configFile:false,server:{host:"127.0.0.1",port:0},plugins:[{
+const server = await createServer({configFile:false,server:{host:"127.0.0.1",port:0,hmr:false},plugins:[{
   name:"world-map-v3-native-qa",
   configureServer(s){s.middlewares.use((req,res,next)=>{
     if (!req.url?.startsWith("/__world_map_v3")) return next();
@@ -14,19 +14,21 @@ const server = await createServer({configFile:false,server:{host:"127.0.0.1",por
   });},
 }]});
 let browser;
+const evidence=process.env.MAP_V3_EVIDENCE;
+if(evidence)mkdirSync(evidence,{recursive:true});
 try {
  await server.listen();
  const url = "http://127.0.0.1:"+server.httpServer.address().port;
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE,args:["--no-sandbox"]});
  for(const spec of [
-  {width:320},{width:390},{width:430},{width:844,height:390},{width:390,gesture:true},
+  {width:320},{width:390},{width:430},{width:844,height:390},{width:390,gesture:true},{width:390,safe:true,height:690},
   {width:390, fail:true},{width:390, query:"?map_v3=0"},{width:390, query:"?map_v3=1",kill:true},
   {width:390, slow:true},
- ]) {
-  const page=await browser.newPage({isMobile:true,hasTouch:true,reducedMotion:"reduce",viewport:{width:spec.width,height:spec.height||844}});
-  await page.addInitScript(({kill})=>{
+ ].filter(s=>!process.env.MAP_V3_CASE||(process.env.MAP_V3_CASE==="gesture"&&s.gesture)||(process.env.MAP_V3_CASE==="safe"&&s.safe))) {
+  const page=await browser.newPage({isMobile:true,hasTouch:true,reducedMotion:!spec.gesture&&spec.width===390&&!spec.safe?"no-preference":"reduce",viewport:{width:spec.width,height:spec.height||844},...(process.env.MAP_V3_VIDEO&&spec.gesture?{recordVideo:{dir:process.env.MAP_V3_VIDEO,size:{width:390,height:844}}}:{})});
+  await page.addInitScript(({kill,safe})=>{
    if(kill)window.__AH_WORLD_MAP_V3__=false;
-   window.Telegram={WebApp:{initData:"fixture",initDataUnsafe:{user:{id:1}},ready(){},expand(){},onEvent(){},offEvent(){},BackButton:{show(){},hide(){},onClick(fn){window.__mapQaTelegramBack=fn}}}};
+   window.Telegram={WebApp:{...(safe?{isFullscreen:true,safeAreaInset:{top:34,right:5,bottom:24,left:5},contentSafeAreaInset:{top:72,right:8,bottom:20,left:8}}:{}),initData:"fixture",initDataUnsafe:{user:{id:1}},ready(){},expand(){},onEvent(){},offEvent(){},BackButton:{show(){},hide(){},onClick(fn){window.__mapQaTelegramBack=fn}}}};
   },spec);
   page.on("pageerror",e=>console.warn("App:",e.message));
   const pathRoot="/world-map-v3/24v-rc1/";
@@ -47,6 +49,11 @@ try {
   try {
    await page.goto(url+"/__world_map_v3"+(spec.query||""),{waitUntil:"domcontentloaded"});
    await page.waitForFunction(()=>window.HomeNav&&window.MapSectionsV2&&window.closeMapCanonical);
+   if(spec.safe)await page.evaluate(()=>{
+    // A known progression gate (not a substitute for the native entry router).
+    const getSnapshot=window.WorldExploration.getSnapshot;
+    window.WorldExploration.getSnapshot=()=>({...getSnapshot(),valid:true,canOpenRelay7:false,relay7Available:true});
+   });
    assert.equal(assets,0,"World Map must not load at game startup");
    const open=()=>page.locator("#ahBottomNav").getByRole("button",{name:"Map",exact:true}).tap();
    const native=page.locator("#mapV2Mount");
@@ -73,7 +80,21 @@ try {
    }));
    assert.ok(bounds,"navigation controls must not be covered by V3");
    const regionStart=Date.now();
-   await frame.locator("#cards [data-region='citadel']").tap();
+   assert.equal(await frame.locator("html").evaluate(n=>n.classList.contains("native-world")),true);
+   assert.equal(await frame.locator("#open-frontier-intel").isVisible(),true);
+   assert.equal(await frame.locator("#frontier-intel").isVisible(),false,"Intel does not obstruct the terrain by default");
+   const scene=await frame.locator(".world-stage").boundingBox(), embed=await frameElement.boundingBox();
+   assert.ok(scene.height>=embed.height*.98&&scene.width>=embed.width*.98,"terrain should fill the map viewport");
+   if(spec.safe){
+    const title=await frame.locator(".world-heading h1").boundingBox();
+    assert.ok(title.y>=106,"map heading must clear simulated Telegram top chrome");
+   }
+   for(const label of ["Read-only game state","Game snapshot","Entry listed","Living Architecture"]){
+    assert.equal(await frame.getByText(label,{exact:true}).isVisible(),false);
+   }
+   if(evidence&&spec.width===390&&!spec.safe&&!spec.gesture&&!spec.fail)
+    await page.screenshot({path:evidence+"/map-v3-immersive-overview-390.png"});
+   await frame.locator("#world-labels [data-region='citadel']").tap();
    if(spec.fail){
     await frameElement.waitFor({state:"detached"});
     assert.ok(failed);
@@ -89,9 +110,30 @@ try {
    await frame.locator("#loading").waitFor({state:"hidden"});
    const canvas=frame.locator("#canvas-host canvas");
    await canvas.waitFor();
+   await frame.locator("#stage[data-first-paint=true]").waitFor();
    const lens=await canvas.evaluate(()=>({angles:window.__livingQA?.angleCount,ready:window.__livingQA?.ready}));
    assert.deepEqual(lens,{angles:24,ready:true});
    const regionMs=Date.now()-regionStart;
+   const board=await canvas.boundingBox(),toolbar=await frame.locator("#places").boundingBox();
+   assert.ok(board.height>=embed.height*.98&&board.width>=embed.width*.98,"region art expands to the real viewport");
+   assert.ok(toolbar.y+toolbar.height<=embed.y+embed.height,"controls stay above native navigation");
+   const intelBounds=await frame.locator("#open-frontier-intel").boundingBox();
+   assert.ok(toolbar.x+toolbar.width+3<=intelBounds.x,"Places and Intel must not overlap");
+   for(const b of [toolbar,intelBounds])assert.ok(b.width>=44&&b.height>=44,"44px minimum touch controls");
+   if([320,390,430].includes(spec.width)&&evidence&&!spec.safe&&!spec.gesture)
+    await page.screenshot({path:evidence+"/map-v3-immersive-citadel-"+spec.width+".png"});
+   if(spec.safe){
+    const title=await frame.locator("#region-name").boundingBox();
+    assert.ok(title.y>=106,"region heading must clear simulated Telegram top chrome");
+    const intel=frame.locator("#open-frontier-intel");
+    await intel.tap();
+    await frame.locator("#frontier-intel").waitFor();
+    assert.equal(await intel.getAttribute("aria-expanded"),"true");
+    await frame.locator("#frontier-intel summary").press("Escape");
+    await frame.locator("#frontier-intel").waitFor({state:"hidden"});
+    await frame.locator('#open-frontier-intel[aria-expanded="false"]').waitFor();
+    console.log("PASS simulated fullscreen Telegram safe areas and compact Intel dismissal");
+   }
    // The frame receives Escape when focused: region -> world -> canonical map close.
    await canvas.press("Escape");
    await frame.locator("#overview").waitFor();
@@ -101,7 +143,7 @@ try {
    await open();
    await frameElement.waitFor({state:"visible",timeout:15000});
    const selectRegion=async(id)=>{
-    await frame.locator("#cards [data-region='"+id+"']").tap();
+    await frame.locator("#world-labels [data-region='"+id+"']").tap();
     await frame.locator("#canvas-host canvas").waitFor();
     await frame.locator("#loading").waitFor({state:"hidden"});
     assert.equal(await frame.locator("#canvas-host canvas").evaluate(()=>window.__livingQA?.angleCount),24);
@@ -129,13 +171,53 @@ try {
       await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
       const subframe=await (await frameElement.elementHandle()).contentFrame();
       await subframe.waitForFunction(before=>window.__livingQA.angle!==before,angleBefore,{timeout:3500});
+      const forge=frame.locator("#pins [data-id='vault_forge']");
+      await frame.locator("#reset").tap();
+      await subframe.waitForFunction(()=>window.__livingQA.angle===25,null,{timeout:5000});
+      await forge.tap();
+      assert.equal(await frame.locator("#entry-title").textContent(),"Forge");
+      assert.equal(forgeReads,0,"one touch must inspect without opening Forge");
+      const forgeCenter=await forge.boundingBox();
+      const fx=Math.round(forgeCenter.x+forgeCenter.width/2),fy=Math.round(forgeCenter.y+forgeCenter.height/2);
+      await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:fx,y:fy}]});
+      await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:fx+21,y:fy}]});
+      await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+      assert.equal(await page.locator("#mapBack").isVisible(),true,"drag beginning on a POI must never open it");
+      assert.equal(forgeReads,0);
+      await frame.locator("#reset").tap();
+      await subframe.waitForFunction(()=>window.__livingQA.angle===25&&window.__livingQA.zoom===1,null,{timeout:5000});
+      const zoomBefore=await regionCanvas.evaluate(()=>window.__livingQA.zoom);
+      await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{id:1,x:x-20,y},{id:2,x:x+20,y}]});
+      await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{id:1,x:x-32,y},{id:2,x:x+32,y}]});
+      await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{id:1,x:x-52,y},{id:2,x:x+52,y}]});
+      await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+      await subframe.waitForFunction(before=>window.__livingQA.zoom>before,zoomBefore,{timeout:3500});
+      assert.equal(forgeReads,0,"pinch must never route to a POI");
+      await frame.locator("#reset").tap();
+      await subframe.waitForFunction(()=>window.__livingQA.angle===25&&window.__livingQA.zoom===1,null,{timeout:5000});
+      await forge.tap();
+      await page.waitForTimeout(440); // must expire, not become a delayed open
+      await forge.tap();
+      assert.equal(await page.locator("#mapBack").isVisible(),true,"a late second tap only inspects");
+      if(evidence)await page.screenshot({path:evidence+"/map-v3-immersive-inspect-390.png"});
+      await page.waitForTimeout(460);
+      const rush=await forge.boundingBox();
+      const pin={x:Math.round(rush.x+rush.width/2),y:Math.round(rush.y+rush.height/2)};
+      for(let i=0;i<2;i++){
+       await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[pin]});
+       await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+      }
+      await page.locator("#ahForgeBack").waitFor();
+      assert.equal(await page.locator("#mapBack").isHidden(),true,"only a rapid repeat on the same POI enters Forge");
     } finally {await cdp.detach();}
-    if(process.env.MAP_V3_EVIDENCE)await page.screenshot({path:process.env.MAP_V3_EVIDENCE+"/map-v3-citadel-390.png"});
-     console.log("PASS real CDP touch rotation at 390px");
+     console.log("PASS real CDP rotate + pinch, POI drag and late tap protected, native Forge opens on double tap at 390px");
      continue;
     }
-    await frame.locator("#pins [data-id='vault_forge']").tap();
-    await frame.locator("#enter-place").tap();
+    const forge=frame.locator("#pins [data-id='vault_forge']");
+    await forge.press("Enter");
+    await forge.press("Enter");
+    assert.equal(await page.locator("#mapBack").isVisible(),true,"keyboard repeats do not trigger double-touch entry");
+    await frame.locator("#enter-place").press("Enter");
     await page.locator("#ahForgeBack").waitFor();
     assert.equal(await page.locator("#mapBack").isHidden(),true);
     await page.getByRole("button",{name:"Close forge"}).tap();
@@ -151,10 +233,27 @@ try {
      if(id==="locked_horizons")assert.equal(await frame.locator("#place-list > button").count(),0);
      if(id!=="blackglass_reach")await frame.locator("#world").tap();
     }
+    const locked=frame.locator("#pins [data-id='dead_relay_exchange']");
+    // Native projection provides the lock when server-backed state is known.
+    if(spec.safe){
+     await frame.locator("#pins [data-id='dead_relay_exchange'][data-access='locked']").waitFor();
+     await locked.tap();
+     await locked.tap();
+     assert.equal(await frame.locator("#enter-place").isDisabled(),true);
+     assert.match(await frame.locator("#entry-status").textContent(),/Not open yet/);
+     assert.equal(await page.locator("#mapBack").isVisible(),true);
+     console.log("PASS native relay progression stays locked after double-tap");
+    }
     await tapPoi("world_exploration");
     await native.locator(".map-v2-campaign-dock").waitFor();
     await page.evaluate(()=>window.__mapQaTelegramBack());
     await frameElement.waitFor({state:"visible",timeout:15000});
+   }
+   if(spec.width===430){
+    await frame.locator("#world-a").tap();
+    await frameElement.waitFor({state:"detached"});
+    assert.equal(await native.getAttribute("data-map-v2-surface"),"world");
+    console.log("PASS explicit Map V2 button restores the native surface");
    }
    console.log("PASS default V3",JSON.stringify({width:spec.width,worldMs,regionMs,assets,forgeReads}));
   } finally { releaseHost();await page.close(); }
