@@ -12,7 +12,7 @@ const target=process.env.ARENA_QA_BACKEND?JSON.parse(await fs.readFile(process.e
 if(target&&!/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(target.url))throw Error("Backend QA must be isolated loopback.");
 const stored=target?null:JSON.parse(gunzipSync(await fs.readFile(new URL("./fixtures/tactical-arena-v1-browser.json.gz",import.meta.url))));
 const records=[];
-let simulateOff=false,command=0,phase="initial";
+let simulateOff=false,command=0,phase="initial",failPreview=false;
 const apiLog=[];
 const stylesheet="/css/tactical_arena_v1.css";
 let stylesheetRequests=0;
@@ -58,7 +58,9 @@ const app=createServer(async(req,res)=>{
    const body=JSON.parse(content),route=path.slice(6);
    let result,status=200;
    apiLog.push({route,body});
-   if(target){
+   if(failPreview&&route.endsWith("/tactical-arena/preview")){
+    status=422;result={ok:false,code:"arena_companion_unsupported",details:{private:"must-not-render"}};
+   }else if(target){
     const r=await fetch(target.url+route,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...body,initData:target.initData})});
     status=r.status;result=await r.json();
     if(capture && ((!simulateOff&&phase!=="legacy")||route.endsWith("/tactical-arena/command")||route.endsWith("/tactical-arena/replay")))records.push({path:route,body,result});
@@ -126,6 +128,19 @@ try{
  const deploy=page.getByRole("button",{name:"Deploy",exact:true});
  await page.waitForFunction(()=>!Array.from(document.querySelectorAll("button")).find(b=>b.textContent.trim()==="Deploy")?.disabled);
  assert.match(await page.locator(".t-arena-opponent").innerText(),/training/i);
+ failPreview=true;
+ await page.getByRole("combobox",{name:"Opponent snapshot"}).selectOption("reach");
+ assert.equal(await deploy.isDisabled(),true,"previous opponent preview cannot authorize Deploy");
+ const alert=page.getByRole("alert").filter({hasText:"arena_companion_unsupported"});
+ await alert.waitFor();
+ assert.match(await alert.innerText(),/choose|pick/i);
+ assert.doesNotMatch(await page.locator("body").innerText(),/must-not-render/);
+ assert.equal(await deploy.isDisabled(),true);
+ failPreview=false;
+ await page.getByRole("button",{name:"Retry build preview"}).tap();
+ await page.waitForFunction(()=>!Array.from(document.querySelectorAll("button")).find(b=>b.textContent.trim()==="Deploy")?.disabled);
+ await page.getByRole("combobox",{name:"Opponent snapshot"}).selectOption("control");
+ await page.waitForFunction(()=>!Array.from(document.querySelectorAll("button")).find(b=>b.textContent.trim()==="Deploy")?.disabled);
  if(out)await page.screenshot({path:resolve(out,"war-table-arena-preparation.png")});
  await deploy.tap();
  const board=page.getByRole("region",{name:"Tactical Arena battlefield"});

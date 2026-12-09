@@ -17,7 +17,11 @@ const group=(c:ArenaLegal)=>c.type==="skill"?c.skillId:c.type;
 function knownSkillName(id:string){try{const skill=getSkill(id);return skill?.name??id;}catch{return id;}}
 function errorCopy(error:unknown){
   const e=error instanceof FoundationProgressionError?error.code:"";
-  if(e==="arena_disabled"||e==="arena_unavailable"||e==="http_404")return "Tactical Arena is currently closed.";
+  if(e==="arena_disabled"||e==="http_404")return "Tactical Arena is currently closed.";
+  if(e==="arena_unavailable"||e==="http_503")return "Arena is temporarily unavailable. Try again.";
+  if(e==="arena_companion_unsupported")return "This companion is not supported in Tactical Arena yet. Pick Shadow or another eligible companion.";
+  if(e==="invalid_tactical_arena_response")return "The game could not read the server’s lineup. Reopen the Mini App and retry.";
+  if(e==="tactical_settlement_pending")return "Your last operation is still settling. Return to War Table and try again.";
   if(e==="arena_ineligible"||e==="invalid_squad")return "This squad is not eligible. Review your roster.";
   if(e==="opponent_unavailable")return "That snapshot is no longer available. Refresh opponents.";
   if(e==="stale_revision")return "The server had a newer turn. Your last confirmed position was restored.";
@@ -106,8 +110,9 @@ export function TacticalArena({initial,onExit}:{initial:ArenaState;onExit:()=>vo
   const [state,setState]=useState(initial);
   const [opponentId,setOpponent]=useState(initial.opponents[0]?.id??"");
   const [squad,setSquad]=useState(initial.challenger.squadIds);
-  const [preview,setPreview]=useState<{ally:ArenaRosterUnit[];enemy:ArenaRosterUnit[]}|null>(null);
-  const [previewFailed,setPreviewFailed]=useState(false);
+  const [previewState,setPreview]=useState<{
+    key:string; value?:{ally:ArenaRosterUnit[];enemy:ArenaRosterUnit[]}; error?:string; code?:string
+  }|null>(null);
   const [previewRetry,setPreviewRetry]=useState(0);
   const [showMatch,setShowMatch]=useState(Boolean(initial.match));
   const [chosen,setChosen]=useState<string|null>(null);
@@ -122,14 +127,24 @@ export function TacticalArena({initial,onExit}:{initial:ArenaState;onExit:()=>vo
   const match=state.match;
   const enemy=state.opponents.find(o=>o.id===opponentId);
   const ready=!!enemy&&squad[0]==="alpha"&&squad.length===3&&new Set(squad).size===3;
+  const previewKey=JSON.stringify([opponentId,squad,previewRetry]);
+  const currentPreview=state.enabled&&ready&&previewState?.key===previewKey?previewState:null;
+  const preview=currentPreview?.value;
   useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
   useEffect(()=>{
     if(showMatch||!ready||!state.enabled){setPreview(null);return;}
     let current=true;
-    setPreview(null);setPreviewFailed(false);
-    previewArenaMatch(opponentId,squad).then(v=>{if(current)setPreview(v);},()=>{if(current)setPreviewFailed(true);});
+    setPreview(null);
+    previewArenaMatch(opponentId,squad).then(
+      value=>{if(current)setPreview({key:previewKey,value});},
+      error=>{
+        if(!current)return;
+        const raw=error instanceof FoundationProgressionError?error.code:"";
+        const code=/^(arena_(disabled|unavailable|companion_unsupported|ineligible)|invalid_(squad|request|tactical_arena_response)|tactical_settlement_pending|unauthorized|opponent_unavailable|http_[45][0-9]{2})$/.test(raw)?raw:"preview_unavailable";
+        setPreview({key:previewKey,error:errorCopy(error),code});
+      });
     return ()=>{current=false;};
-  },[showMatch,ready,opponentId,squad,state.enabled,previewRetry]);
+  },[showMatch,ready,opponentId,squad,state.enabled,previewKey]);
   useEffect(()=>{
     const back=(e:KeyboardEvent)=>{
       if(e.key!=="Escape"||e.defaultPrevented||opLock.current)return;
@@ -192,7 +207,10 @@ export function TacticalArena({initial,onExit}:{initial:ArenaState;onExit:()=>vo
           </label>
           {!preview&&enemy?.composition.length?<p>Frozen roles: {enemy.composition.join(" · ")}</p>:null}
           <div className="t-arena-compositions"><Composition name="Your build" units={preview?.ally??[]}/><Composition name={enemy?.name??"Opponent"} units={preview?.enemy??[]}/></div>
-          {previewFailed?<button className="t-btn" disabled={busy} onClick={()=>setPreviewRetry(n=>n+1)}>Retry build preview</button>:ready&&!preview?<p role="status">Checking frozen squad preview…</p>:null}
+          {currentPreview?.error?<>
+            <p role="alert">{currentPreview.error} <small>({currentPreview.code})</small></p>
+            <button className="t-btn" disabled={busy} onClick={()=>setPreviewRetry(n=>n+1)}>Retry build preview</button>
+          </>:ready&&!preview?<p role="status">Checking squad…</p>:null}
           <p>Hold more marked relay tiles than the opponent at the end of a round to score. First to three wins; otherwise the round-limit lead wins. Eliminations alone do not win.</p>
           <div className="t-arena-row">
             <button type="button" className="t-btn t-btn-primary" disabled={busy||!ready||!preview||!!match&&!match.result} onClick={()=>void transact(async()=>{
