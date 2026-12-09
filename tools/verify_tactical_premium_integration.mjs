@@ -9,6 +9,14 @@ const heads=['02908d0c2e9d65c16efc406cff3fae3f6316cade','de5a506d1142b2c61eb8fd8
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1024});
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
+/* tools/verify_tactical_arena_premium_combat_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_tactical_arena_premium_combat_provenance.mjs').trim()) {
+ const expected='d75de4f3cc47c6b5303bf8a0c77740649ec8df45';
+ assert.equal(git('rev-parse','HEAD:tools/verify_tactical_arena_premium_combat_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_tactical_arena_premium_combat_provenance.mjs','tools/verify_tactical_arena_premium_combat_provenance.mjs').trim(),expected);
+ const {verifyTacticalArenaPremiumCombat}=await import('./verify_tactical_arena_premium_combat_provenance.mjs');
+ verifyTacticalArenaPremiumCombat(expected);process.exit(0);
+}
 /* tools/verify_tactical_arena_preview_recovery_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_tactical_arena_preview_recovery_provenance.mjs').trim()) {
  const expected='7a9a2b2614732c2b8ee608d257ae66b98d8d9d2a';

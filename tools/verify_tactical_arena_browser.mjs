@@ -85,7 +85,11 @@ if(video)await fs.mkdir(video,{recursive:true});
 if(out)await fs.mkdir(out,{recursive:true});
 const launches=[];
 async function open(width=390){
- const page=await browser.newPage({viewport:{width,height:width<360?720:844},isMobile:true,hasTouch:true,reducedMotion:"reduce",...(video&&phase!=="legacy"?{recordVideo:{dir:video,size:{width:390,height:844}}}:{})});
+ const page=await browser.newPage({viewport:{width,height:width<360?720:844},isMobile:true,hasTouch:true,reducedMotion:process.env.ARENA_QA_MOTION==="1"?"no-preference":"reduce",...(video&&phase!=="legacy"?{recordVideo:{dir:video,size:{width:390,height:844}}}:{})});
+ if(process.env.ARENA_QA_INSETS==="1")await page.addInitScript(()=>document.addEventListener("DOMContentLoaded",()=>{
+   document.documentElement.style.setProperty("--tg-safe-area-inset-top","24px");
+   document.documentElement.style.setProperty("--tg-content-safe-area-inset-top","28px");
+ }));
  const errors=[];page.on("pageerror",e=>errors.push(e.message));launches.push(errors);
  // Existing fonts are optionally loaded by the host; no other live origins in QA.
  await page.route("**/*",route=>route.request().url().startsWith(url)?route.continue():route.abort());
@@ -119,17 +123,24 @@ try{
  await challenges(page);
  await page.getByRole("button",{name:"Open Tactical Arena",exact:true}).tap();
  await page.getByRole("heading",{name:"Prepare your squad"}).waitFor();
- if(target||stored.find(x=>x.path.endsWith("/tactical-arena/start"))?.body?.squadIds?.some(x=>x.startsWith("pet:"))){
-   await page.getByRole("checkbox",{name:"Shadow",exact:true}).uncheck();
-   const pet=page.locator(".t-arena-picks label").filter({hasText:/HUSKY|COMPANION/i}).getByRole("checkbox");
-   await pet.check();
+ assert.equal(await page.getByRole("group",{name:"Squad slots"}).getByRole("button").count(),3);
+ assert.equal(await page.getByRole("checkbox").count(),0,"No developer checkbox controls");
+ if(process.env.ARENA_QA_INSETS==="1")assert.ok((await page.locator(".t-arena-header").boundingBox()).y>=52,"Telegram top controls do not overlap Arena header");
+ if((target&&process.env.ARENA_QA_SQUAD!=="shadow")||(!target&&stored.find(x=>x.path.endsWith("/tactical-arena/start"))?.body?.squadIds?.some(x=>x.startsWith("pet:")))){
+   await page.getByRole("button",{name:/^Squad slot 3: Shadow$/i}).tap();
+   const available=page.getByRole("group",{name:"Available fighters"});
+   assert.ok(await available.getByRole("button",{name:"CNC",exact:true}).isDisabled(),"Cannot duplicate a fighter");
+   await available.getByRole("button",{name:/HUSKY|COMPANION/i}).tap();
+   assert.equal(await available.count(),0);
  }
- await page.getByRole("combobox",{name:"Opponent snapshot"}).selectOption("control");
+ await page.getByRole("combobox",{name:"Opponent"}).selectOption("control");
  const deploy=page.getByRole("button",{name:"Deploy",exact:true});
  await page.waitForFunction(()=>!Array.from(document.querySelectorAll("button")).find(b=>b.textContent.trim()==="Deploy")?.disabled);
  assert.match(await page.locator(".t-arena-opponent").innerText(),/training/i);
+ assert.equal(await page.getByText("Build details",{exact:true}).count(),6);
+ assert.equal(await page.locator(".t-arena-roster details[open]").count(),0);
  failPreview=true;
- await page.getByRole("combobox",{name:"Opponent snapshot"}).selectOption("reach");
+ await page.getByRole("combobox",{name:"Opponent"}).selectOption("reach");
  assert.equal(await deploy.isDisabled(),true,"previous opponent preview cannot authorize Deploy");
  const alert=page.getByRole("alert").filter({hasText:"arena_companion_unsupported"});
  await alert.waitFor();
@@ -139,10 +150,12 @@ try{
  failPreview=false;
  await page.getByRole("button",{name:"Retry build preview"}).tap();
  await page.waitForFunction(()=>!Array.from(document.querySelectorAll("button")).find(b=>b.textContent.trim()==="Deploy")?.disabled);
- await page.getByRole("combobox",{name:"Opponent snapshot"}).selectOption("control");
+ await page.getByRole("combobox",{name:"Opponent"}).selectOption("control");
  await page.waitForFunction(()=>!Array.from(document.querySelectorAll("button")).find(b=>b.textContent.trim()==="Deploy")?.disabled);
  if(out)await page.screenshot({path:resolve(out,"war-table-arena-preparation.png")});
- await deploy.tap();
+ const [deployed]=await Promise.all([page.waitForResponse(r=>r.url().endsWith("/tactical-arena/start")),deploy.tap()]);
+ const opening=(await deployed.json()).match;
+ assert.ok(opening);
  const board=page.getByRole("region",{name:"Tactical Arena battlefield"});
  await board.waitFor();
  assert.equal(await board.getByLabel("Relay control tile").count(),6);
@@ -157,17 +170,30 @@ try{
  assert.equal(await board.getByLabel("Relay control tile").first().evaluate(n=>getComputedStyle(n).borderTopStyle),"dashed");
  assert.equal(stylesheetRequests,1,"Arena stylesheet requested once for the active UI.");
  const bounds=await board.getByLabel("Duel battlefield").boundingBox();
+ assert.ok(await page.locator(".t-arena-screen").evaluate(el=>el.scrollWidth<=el.clientWidth),"Arena has no horizontal overflow");
+ const anchors=await board.locator(".t-arena-marker").evaluateAll(els=>els.map(e=>[parseFloat(e.style.left),parseFloat(e.style.top)]));
+ const living=opening.battle.units.filter(u=>!u.defeated&&u.hp>0);
+ assert.equal(anchors.length,living.length);
+ living.forEach((u,i)=>{
+   assert.ok(Math.abs(anchors[i][0]-(12+76*u.c/(opening.cols-1)))<.001);
+   assert.ok(Math.abs(anchors[i][1]-(24+58*u.r/(opening.rows-1)))<.001);
+ });
  assert(bounds&&bounds.height>190&&bounds.height<380,"Battlefield should fit the War Table layout");
  if(out)await page.screenshot({path:resolve(out,"war-table-arena-battle.png")});
  const move=board.getByRole("button",{name:"Move",exact:true});
  await move.tap();
- const select=board.getByLabel("Legal target");
- const priorTarget=await select.inputValue();
- assert.ok(priorTarget);
+ assert.equal(await board.getByRole("combobox").count(),0);
+ const marked=board.getByRole("button",{name:/Move to column/});
+ assert.ok(await marked.count());
+ const selected=await marked.first().getAttribute("aria-label");
+ const coords=selected.match(/column (\d+), row (\d+)/);
+ assert.ok(coords);
+ assert.equal(apiLog.filter(x=>x.route.endsWith("/tactical-arena/command")).length,0);
  if(video)await page.waitForTimeout(650);
- const moveReply=page.waitForResponse(r=>r.url().endsWith("/tactical-arena/command"));
- await board.getByRole("button",{name:"Confirm action"}).tap();
- const moved=await (await moveReply).json();
+ const [moveReply]=await Promise.all([page.waitForResponse(r=>r.url().endsWith("/tactical-arena/command")),marked.first().tap()]);
+ const sent=apiLog.filter(x=>x.route.endsWith("/tactical-arena/command")).at(-1).body.command;
+ assert.deepEqual([sent.type,sent.c,sent.r],["move",Number(coords[1])-1,Number(coords[2])-1]);
+ const moved=await moveReply.json();
  assert.equal(moved.match.revision,1);
  await toggle(false);
  if(video)await page.waitForTimeout(700);
@@ -184,15 +210,30 @@ try{
  assert.equal(stylesheetRequests,2,"Resuming a saved duel still loads Arena styles while admission is OFF.");
  const first=apiLog.filter(x=>x.route.endsWith("/tactical-arena/start"));
  assert.equal(first.length,1,"No implicit duplicate start on refresh.");
+ let targeted=0;
  for(let i=0;i<50;i++){
   if(await page.getByRole("region",{name:"Duel result"}).count())break;
-  const end=boardOn(page).getByRole("button",{name:"End turn",exact:true});
-  const accepted=page.waitForResponse(r=>r.url().endsWith("/tactical-arena/command"));
-  await end.tap();
-  const next=await (await accepted).json();
+  const combat=boardOn(page), end=combat.getByRole("button",{name:"End turn",exact:true});
+  let target=null;
+  if(!targeted&&process.env.ARENA_QA_BOARD_SKILL==="1"){
+   const orders=combat.getByLabel("Legal orders").getByRole("button");
+   for(const order of await orders.all()){
+    if(/^Move$|^End turn$/.test(await order.innerText()))continue;
+    await order.tap();
+    const found=combat.getByRole("button",{name:/Legal target/});
+    if(await found.count()){target=found.first();break;}
+   }
+  }
+  const id=target?await target.getAttribute("data-unit-id"):null;
+  const [accepted]=await Promise.all([page.waitForResponse(r=>r.url().endsWith("/tactical-arena/command")),(target??end).tap()]);
+  if(id){targeted++; const order=apiLog.filter(x=>x.route.endsWith("/tactical-arena/command")).at(-1).body.command;
+   assert.equal(order.targetId,id);assert.equal(order.type,"skill");
+  }
+  const next=await accepted.json();
   assert.ok(next.match,next.code);
   if(video)await page.waitForTimeout(490);
  }
+ if(process.env.ARENA_QA_BOARD_SKILL==="1")assert.equal(targeted,1,"A real legal skill target was selected via board touch");
  const result=page.getByRole("region",{name:"Duel result"});
  await result.waitFor();
  assert.match(await result.innerText(),/No rewards/i);
@@ -215,7 +256,7 @@ try{
   await challenges(page);
   await page.getByRole("button",{name:"Open Tactical Arena",exact:true}).tap();
   await page.getByRole("button",{name:"Choose another opponent"}).tap();
-  await page.getByRole("combobox",{name:"Opponent snapshot"}).selectOption("guard");
+  await page.getByRole("combobox",{name:"Opponent"}).selectOption("guard");
   const nextStart=page.waitForResponse(r=>r.url().endsWith("/tactical-arena/start"));
   await page.getByRole("button",{name:"Deploy",exact:true}).tap();
   const rematch=await (await nextStart).json();

@@ -225,7 +225,7 @@ export function Token({
   confirmedPulse?: boolean;
   impactKey?: number;
   traversal?: ConfirmedTraversal;
-  arena?: {cols:number;rows:number;onTap?:()=>void;busy:boolean};
+  arena?: {cols:number;rows:number;onTap?:()=>void;busy:boolean;contactPose?:"strike"|"rend"};
 }) {
   const tokenRef=useRef<HTMLDivElement>(null);
   const pos = arena ? fieldPercentForGrid(unit.c,unit.r,arena.cols,arena.rows) : fieldPercent(unit.c, unit.r);
@@ -237,6 +237,7 @@ export function Token({
   const directionalAlpha = !arena && allowDirectional(unit, identity);
   const directionalHound = !!houndView(unit, "front");
   const [artFailed, setArtFailed] = useState(false);
+  const [arenaArtError,setArenaArtError]=useState<string>();
   const [keyPoseFailed, setKeyPoseFailed] = useState(false);
   const keyPoseKind = unifiedHound && directionalHound && !keyPoseFailed
     ? unit.archetype === "DISRUPTOR" ? "disruptor-pulse" : unit.archetype === "COURIER" ? "courier-sprint" : null
@@ -377,7 +378,8 @@ export function Token({
         <HoundKeyPoseLayer src={keyPoseUrl} kind={keyPoseKind} facing={facing} onError={()=>setKeyPoseFailed(true)} /> : null}
       {battleSkin ? <SkinnedActor skin={battleSkin} direction={facing}
           key={hitReacting ? impactKey : "base"}
-          pose={visualPose} />
+          pose={hitReacting?visualPose:arena?.contactPose??visualPose} />
+        : arena&&(!src||arenaArtError===src)?<span className="t-arena-role-glyph" aria-hidden>{unit.role==="companion"?<PawPrint/>:<Shield/>}</span>
         : <img key={houndPose && hitReacting ? impactKey : "legacy"} data-unit-pose={houndPose}
           data-hound={houndPose ? unit.archetype : undefined} data-facing={houndPose ? facing : undefined}
           className={`body${showKeyPose ? " t-hound-key-base" : ""}${attackPose ? " t-enemy-ranged-pose" : ""}${attackPoseMirrored ? " is-mirrored" : ""}`} src={src} alt="" draggable={false} style={rc4Reaction?.target ? {visibility:"hidden"} : undefined} onError={e => {
@@ -391,6 +393,7 @@ export function Token({
             e.currentTarget.src = baseSrc;
           }
         } else if (!artFailed && (directionalAlpha || directionalHound)) setArtFailed(true);
+        else if (arena) setArenaArtError(src);
       }} />}
       {rc4Reaction?.target ? <RC4Atlas active={rc4Reaction} clip={rc4Reaction.target} direction={rc4Reaction.targetFacing}
         style={{position:"absolute",left:"50%",top:"100%",transform:rc4GroundTransform,width:"165%"}} /> : null}

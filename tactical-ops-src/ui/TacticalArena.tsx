@@ -1,17 +1,22 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { Swords } from "lucide-react";
+import { ChevronLeft, Crosshair, Flag, PawPrint, Plus, Swords } from "lucide-react";
 import { cellKey, fieldPercentForGrid } from "../combat/movement";
 import { missionBattlefield, getMissionDef } from "../data/operations";
 import { getSkill } from "../data/skills";
 import type { CombatUnit } from "../combat/types";
 import { Token } from "./Battle";
+import { useBattleSkinArt } from "./combatPresentation/SkinnedActor";
 import { cellTouchStyle } from "./battlePresentation";
 import { tacticalActionImageForCommand, tacticalActionImageForSkill } from "./tacticalActionIcons";
-import { commandArenaMatch, loadArenaReplay, loadArenaState, previewArenaMatch, setArenaPublished, startArenaMatch,
+import { arenaRosterArt, commandArenaMatch, loadArenaReplay, loadArenaState, previewArenaMatch, setArenaPublished, startArenaMatch,
   type ArenaLegal, type ArenaMatch, type ArenaReplay, type ArenaRosterUnit, type ArenaState, type ArenaView } from "../host/tacticalArena";
 import { CACHE_KEY } from "../version";
 import { FoundationProgressionError } from "../host/foundationProgression";
 
+const baseAlphaArt="/images/tactical_ops/alpha.png";
+const defaultArenaAppearance={equippedBattleSkinKey:"default"} as const;
+const rosterPortrait=(id:string)=>arenaRosterArt[id==="alpha"?"alpha":id==="ally-02"?"skirmisher":id==="ally-03"?"support":""];
+const arenaName=(name:string)=>name==="ALPHA"?"Howler":name;
 const labelUnit=(u:CombatUnit)=>`${u.name} · ${u.team==="ally"?"Your squad":"Opponent"}`;
 const group=(c:ArenaLegal)=>c.type==="skill"?c.skillId:c.type;
 function knownSkillName(id:string){try{const skill=getSkill(id);return skill?.name??id;}catch{return id;}}
@@ -36,7 +41,7 @@ function loadArenaStyle(){
     const link=document.createElement("link");
     link.rel="stylesheet";
     link.href="/css/tactical_arena_v1.css?v="+CACHE_KEY;
-    link.integrity="sha256-uqnfE/xD45gMzmtvv+gyB+6IicwoyVEKFnXPZuva4i8=";
+    link.integrity="sha256-VL80UOeBRreL18x3MApDN+t4LejT0jWOhSSTESdHtcE=";
     link.onload=()=>resolve();
     link.onerror=()=>{link.remove();arenaStyle=undefined;reject(new Error("Arena stylesheet unavailable"));};
     document.head.append(link);
@@ -67,31 +72,71 @@ export function TacticalArenaEntry({capable,command,onOpen}:{capable:boolean;com
   </section>;
 }
 
-function Board({view,choices,busy,chosen,onCommand}:{view:ArenaView;choices:ArenaLegal[];busy:boolean;chosen:string|null;onCommand:(c:ArenaLegal)=>void}){
+function Board({view,choices,busy,chosen,onCommand,tape}:{view:ArenaView;choices:ArenaLegal[];busy:boolean;chosen:string|null;onCommand:(c:ArenaLegal)=>void;tape:string}){
+  const last=useRef({tape,length:view.log.length});
+  const [cue,setCue]=useState<{view:ArenaView;rows:ArenaView["log"]}>();
+  useEffect(()=>{
+    const prior=last.current;
+    last.current={tape,length:view.log.length};
+    setCue(undefined);
+    if(prior.tape!==tape||prior.length>=view.log.length)return;
+    const rows=view.log.slice(prior.length);
+    setCue({view,rows});
+    const timer=window.setTimeout(()=>setCue(undefined),460);
+    return ()=>window.clearTimeout(timer);
+  },[view,tape]);
+  const cues=cue?.view===view?cue.rows:[];
+  const resolved=cues.flatMap(row=>row.events.map(event=>({event,row})));
+  const actorIds=new Set(cues.filter(row=>row.skillId).map(row=>row.actorId));
   const {battle,cols,rows,zone}=view;
+  const atlas=useBattleSkinArt(defaultArenaAppearance);
   const intents=new Map(choices.flatMap(c=>c.type==="move"?[[cellKey(c.c,c.r),c] as const]:[]));
   const targets=new Map(choices.flatMap(c=>c.type==="skill"&&c.targetId?[[c.targetId,c] as const]:[]));
   const place=(c:number,r:number)=>{const p=fieldPercentForGrid(c,r,cols,rows);return {left:`${p.x}%`,top:`${p.y}%`};};
   const active = battle.units.find(u=>u.id===battle.activeId);
   const living=battle.units.filter(u=>!u.defeated&&u.hp>0);
   const presence=new Set(living.filter(u=>zone.some(c=>c.c===u.c&&c.r===u.r)).map(u=>u.team));
-  const relay=presence.size===2?"Contested":presence.has("ally")?"Your squad inside":presence.has("enemy")?"Opponent inside":"Unoccupied";
-  return <div className="t-arena-field-wrap"><div className="t-field" aria-label="Duel battlefield">
+  const relaySide=presence.size===2?"contested":presence.has("ally")?"ally":presence.has("enemy")?"enemy":"neutral";
+  const relay=relaySide==="contested"?"Contested":relaySide==="ally"?"Your squad inside":relaySide==="enemy"?"Opponent inside":"Unoccupied";
+  return <div className="t-arena-field-wrap" data-relay={relaySide}><div className="t-field" aria-label="Duel battlefield">
     <img className="t-field-art" src={missionBattlefield(getMissionDef("field-relay-recovery")).art} alt=""/><div className="t-field-grade"/>
     <div className="t-grid" aria-hidden>{Array.from({length:cols*rows},(_,i)=><i key={i} style={place(i%cols,Math.floor(i/cols))}/>)}</div>
     {zone.map(({c,r})=><div key={cellKey(c,r)} className="t-hold-cell is-hold-area t-arena-relay-tile" aria-label="Relay control tile" style={place(c,r)}/>)}
     {[...intents.values()].map(c=><button type="button" disabled={busy} key={cellKey(c.c,c.r)} className="t-hit t-cell-hit t-arena-move-target" style={{...place(c.c,c.r),...cellTouchStyle(c.r,cols,rows)} as CSSProperties} aria-label={`Move to column ${c.c+1}, row ${c.r+1}`} onClick={()=>onCommand(c)}><span aria-hidden>◆</span></button>)}
-    {battle.units.map(u=><Token key={u.id} unit={u} selected={active?.id===u.id&&!view.result} validTarget={targets.has(u.id)}
-      targeting={Boolean(chosen&&chosen!=="move"&&targets.size)} attacking={false} inspecting={false} signalCarrier={false}
+    {battle.units.map(u=>{
+      const impact=resolved.find(({event})=>event.unitId===u.id&&(event.type==="damage"||event.type==="defeat"));
+      const attacker=impact&&battle.units.find(other=>other.id===impact.row.actorId);
+      const direction=battle.units.find(other=>other.id===resolved.find(({event,row})=>row.actorId===u.id&&event.type==="damage")?.event.unitId);
+      const contact=cues.find(row=>row.actorId===u.id&&["alpha-strike","alpha-rend","alpha-reach-rend"].includes(row.skillId??""))?.skillId;
+      return <Token key={u.id} unit={u} selected={active?.id===u.id&&!view.result} validTarget={targets.has(u.id)}
+      targeting={Boolean(chosen&&chosen!=="move"&&targets.size)} attacking={actorIds.has(u.id)} hitReacting={Boolean(impact)} hitFrom={attacker} facingTarget={direction} battleSkin={u.role==="alpha"&&u.sprite===baseAlphaArt?atlas:null} inspecting={false} signalCarrier={false}
       idleTarget={battle.units.filter(e=>e.team!==u.team&&!e.defeated).sort((a,b)=>Math.hypot(a.c-u.c,a.r-u.r)-Math.hypot(b.c-u.c,b.r-u.r))[0]}
-      arena={{cols,rows,busy,onTap:targets.has(u.id)?()=>onCommand(targets.get(u.id)!):undefined}}/>)}
+      arena={{cols,rows,busy,contactPose:contact==="alpha-strike"?"strike":contact?"rend":undefined,onTap:targets.has(u.id)?()=>onCommand(targets.get(u.id)!):undefined}}/>;
+    })}
+    {resolved.filter(({event})=>["damage","heal","defeat"].includes(event.type)).slice(-6).map(({event},i)=>{
+      const target=battle.units.find(u=>u.id===event.unitId);
+      if(!target)return null;
+      const amount=typeof event.amount==="number"&&Number.isFinite(event.amount)?event.amount:null;
+      return <span key={i} className="t-arena-effect" data-kind={event.type} style={place(target.c,target.r)} aria-hidden>
+        {event.type==="defeat"?"×":event.type==="heal"?amount===null?"+":`+${amount}`:amount===null?"✦":`−${amount}`}
+      </span>;
+    })}
     {living.map(u=><i key={"marker:"+u.id} className="t-arena-marker" data-side={u.team} data-active={u.id===active?.id&&!view.result} style={place(u.c,u.r)} aria-hidden="true"/>)}
   </div><span className="t-arena-zone-label">Relay zone · {relay}</span></div>;
 }
-function Composition({name,units}:{name:string;units:ArenaRosterUnit[]}){
-  return <section className="t-arena-roster"><h3>{name}</h3>{units.length?<ul>{units.map((u,i)=><li key={i}><strong>{u.name}{u.discipline?` · ${u.discipline}`:""}</strong>
-    <span>{u.hp} HP · {u.atk} ATK · {u.spd} SPD · {u.move} MOVE</span>
-    <small>{u.skills.map(s=>knownSkillName(s.name)).join(" / ")}</small></li>)}</ul>:<p>Select a complete squad to preview its actual abilities.</p>}</section>;
+function Portrait({src}:{src?:string}){
+  const [failed,setFailed]=useState(false);
+  useEffect(()=>setFailed(false),[src]);
+  return src&&!failed?<img src={src} alt="" onError={()=>setFailed(true)} draggable={false} />:<PawPrint aria-hidden/>;
+}
+function Composition({name,units,side}:{name:string;units:ArenaRosterUnit[];side:"ally"|"enemy"}){
+  return <section className="t-arena-roster" data-side={side}><h3>{name}</h3>{units.length?<ul>{units.map((u,i)=><li key={i}>
+    <div className="t-arena-preview-id"><span className="t-arena-portrait"><Portrait src={u.portrait??arenaRosterArt[u.role]}/></span><strong>{arenaName(u.name)}</strong></div>
+    <span>{u.hp} HP · {u.atk} ATK</span>
+    <details><summary aria-label={`Inspect ${arenaName(u.name)} build`}>Build details</summary>
+      <small>{u.discipline?u.discipline+" · ":""}{u.def==null?"":`${u.def} DEF · `}{u.spd} SPD · {u.move} MOVE</small>
+      <ul className="t-arena-preview-skills">{u.skills.map((s,j)=>{const icon=s.id?tacticalActionImageForSkill(s.id):null;return <li key={j}>{icon?<img src={icon} alt="" />:<Crosshair aria-hidden/>}{knownSkillName(s.name)}</li>;})}</ul>
+    </details></li>)}</ul>:<p>{side==="ally"?"Choose three fighters.":"Choose a rival."}</p>}</section>;
 }
 function battleEvent(view:ArenaView,index:number){
   const row=view.log[index];
@@ -100,7 +145,8 @@ function battleEvent(view:ArenaView,index:number){
   const effects=row.events.flatMap(e=>{
     if(!["damage","heal","status","defeat","ticker"].includes(e.type))return [];
     const target=view.battle.units.find(u=>u.id===e.unitId);
-    const detail=e.type==="damage"?`${e.amount??0} damage`:e.type==="heal"?`${e.amount??0} healing`:e.text||e.type;
+    const amount=typeof e.amount==="number"&&Number.isFinite(e.amount)?e.amount:null;
+    const detail=e.type==="damage"?amount===null?"Hit":`${amount} damage`:e.type==="heal"?amount===null?"Healed":`${amount} healing`:e.text||e.type;
     return [target?`${detail} · ${target.name}`:detail];
   });
   const action=row.skillId?knownSkillName(row.skillId):row.command==="skip"?"Held":row.command==="score"?"Scored":row.command==="move"?"Moved":"Activated";
@@ -116,7 +162,7 @@ export function TacticalArena({initial,onExit}:{initial:ArenaState;onExit:()=>vo
   const [previewRetry,setPreviewRetry]=useState(0);
   const [showMatch,setShowMatch]=useState(Boolean(initial.match));
   const [chosen,setChosen]=useState<string|null>(null);
-  const [selected,setSelected]=useState("");
+  const [slot,setSlot]=useState<number|null>(null);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [confirmPublish,setConfirmPublish]=useState(false);
@@ -151,15 +197,16 @@ export function TacticalArena({initial,onExit}:{initial:ArenaState;onExit:()=>vo
       e.preventDefault();
       if(replay){setReplay(null);return;}
       if(chosen){setChosen(null);return;}
+      if(slot!==null){setSlot(null);return;}
       onExit();
     };
     window.addEventListener("keydown",back);
     return ()=>window.removeEventListener("keydown",back);
-  },[onExit,replay,chosen]);
+  },[onExit,replay,chosen,slot]);
   const legal=useMemo(()=>match?.legal??[],[match]);
   const menu=useMemo(()=>Array.from(new Map(legal.map(c=>[group(c),c] as const)).values()),[legal]);
   const choices=legal.filter(c=>group(c)===chosen);
-  const actionChoice=choices.find(c=>String(legal.indexOf(c))===selected)??choices[0];
+  const immediate=choices.find(c=>c.type==="skill"&&!c.targetId);
   const transact=async(action:()=>Promise<void>,resync=false)=>{
     if(opLock.current)return;
     opLock.current=true;setBusy(true);setError("");
@@ -171,47 +218,54 @@ export function TacticalArena({initial,onExit}:{initial:ArenaState;onExit:()=>vo
   };
   const submit=(command:ArenaLegal)=>{
     if(!match||match.result||busy||replay)return;
-    setChosen(null);setSelected("");
+    if(!legal.includes(command))return;
+    setChosen(null);
     void transact(async()=>{const next=await commandArenaMatch(match,command);if(alive.current)setState(s=>({...s,match:next}));},true);
   };
   const terminal=showMatch&&match?.result;
   const view=replay?replay.frames[replayIndex]:showMatch?match:null;
   const unit=view?.battle.units.find(u=>u.id===view.battle.activeId);
-  const targetLabel=(a:ArenaLegal)=>a.type==="move"?`Column ${a.c+1}, row ${a.r+1}`:a.type==="skip"?"End turn":
-    a.targetId?view?.battle.units.find(u=>u.id===a.targetId)?.name??"Target":"Self / area";
   const startsPaused=!state.enabled;
   const score=view?`${view.score.ally} – ${view.score.enemy}`:"";
   const lastEvent=view?view.log.reduce((last,row,i)=>row.command==="score"||row.events.some(e=>["damage","heal","defeat"].includes(e.type))?i:last,-1):-1;
   return <div className="t-fill t-arena-root" data-tactical-escape-owner>
-    <div className="t-brief t-war-table-premium t-arena-screen">
-      <header className="t-panel t-arena-header"><div><span className="t-kicker">WAR TABLE · ASYNC DUEL</span><h1 className="t-title">TACTICAL ARENA</h1></div>
-        <button type="button" className="t-btn" disabled={busy} onClick={onExit}>War Table</button></header>
-      <p className="t-arena-fine">Duel against an AI-controlled frozen squad. No rank, rewards or stakes.</p>
+    <div className="t-brief t-war-table-premium t-arena-screen" data-phase={view?"combat":"prepare"}>
+      <header className="t-panel t-arena-header"><div><span className="t-kicker">RELAY CONTROL</span><h1 className="t-title">TACTICAL ARENA</h1></div>
+        <button type="button" className="t-btn" disabled={busy} onClick={onExit}><ChevronLeft aria-hidden/> War Table</button></header>
       {error?<p role="alert" className="t-wt-error">{error}</p>:null}
       {!view?<section className="t-panel t-arena-brief" aria-label="Prepare Tactical Arena squad">
         <h2>Prepare your squad</h2>
         {startsPaused?<p>New duels are paused. Accepted duels can still be resumed.</p>:<>
-          <p>Select three available fighters. Stats and companion abilities come from your current server-confirmed build.</p>
-          <div className="t-arena-picks">
-            {state.challenger.options.map(o=>{
-              const checked=squad.includes(o.id);
-              return <label key={o.id}><input type="checkbox" checked={checked} disabled={busy||o.id==="alpha"||!checked&&squad.length>=3}
-                onChange={()=>{setConfirmPublish(false);setSquad(s=>checked?s.filter(x=>x!==o.id):[...s,o.id]);}}/>{o.name}</label>;
+          <div role="group" aria-label="Squad slots" className="t-arena-picks">
+            {[0,1,2].map(i=>{const id=squad[i];const opt=state.challenger.options.find(o=>o.id===id);
+              return <button type="button" key={i} disabled={busy||i===0} aria-expanded={slot===i}
+                aria-label={`Squad slot ${i+1}: ${opt?.name??"Empty"}`} onClick={()=>setSlot(slot===i?null:i)}>
+                <span className="t-arena-portrait">{opt?<Portrait src={preview?.ally[i]?.portrait??rosterPortrait(id)}/>:<Plus aria-hidden/>}</span>
+                <span>{opt?.name??"Fill slot"}</span>
+              </button>;
             })}
           </div>
-          <label className="t-arena-opponent">Opponent snapshot
+          {slot!==null?<div role="group" aria-label="Available fighters" className="t-arena-reserves">
+            {state.challenger.options.filter(o=>o.id!=="alpha").map(o=><button className="t-btn" key={o.id}
+              disabled={busy||squad.some((id,i)=>id===o.id&&i!==slot)}
+              onClick={()=>{const next=[...squad];next[slot]=o.id;setSquad(next.filter(Boolean));setConfirmPublish(false);setSlot(null);}}>
+              <span className="t-arena-portrait"><Portrait src={rosterPortrait(o.id)}/></span>{o.name}
+            </button>)}
+          </div>:null}
+          <label className="t-arena-opponent">Opponent
             <select value={opponentId} disabled={busy} onChange={e=>setOpponent(e.currentTarget.value)}>
               {!state.opponents.length?<option value="">No challenge available</option>:null}
-              {state.opponents.map(o=><option key={o.id} value={o.id}>{o.name}{o.training?" (training template)":""}</option>)}
+              {state.opponents.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}
             </select>
           </label>
-          {!preview&&enemy?.composition.length?<p>Frozen roles: {enemy.composition.join(" · ")}</p>:null}
-          <div className="t-arena-compositions"><Composition name="Your build" units={preview?.ally??[]}/><Composition name={enemy?.name??"Opponent"} units={preview?.enemy??[]}/></div>
+          {state.opponents.length&&!state.opponents.some(o=>!o.training)?<p className="t-arena-fine">No player squads yet. Training squads are ready.</p>:null}
+          {!preview&&enemy?.composition.length?<p className="t-arena-fine">{enemy.composition.join(" · ")}</p>:null}
+
           {currentPreview?.error?<>
             <p role="alert">{currentPreview.error} <small>({currentPreview.code})</small></p>
             <button className="t-btn" disabled={busy} onClick={()=>setPreviewRetry(n=>n+1)}>Retry build preview</button>
           </>:ready&&!preview?<p role="status">Checking squad…</p>:null}
-          <p>Hold more marked relay tiles than the opponent at the end of a round to score. First to three wins; otherwise the round-limit lead wins. Eliminations alone do not win.</p>
+          <p className="t-arena-objective"><Flag aria-hidden/><span><strong>Control the relay</strong><small>Hold more marked tiles at round end. First to 3 wins.</small></span></p>
           <div className="t-arena-row">
             <button type="button" className="t-btn t-btn-primary" disabled={busy||!ready||!preview||!!match&&!match.result} onClick={()=>void transact(async()=>{
               const next=await startArenaMatch(opponentId,squad);
@@ -219,6 +273,7 @@ export function TacticalArena({initial,onExit}:{initial:ArenaState;onExit:()=>vo
             },true)}>Deploy</button>
             <button type="button" className="t-btn" disabled={busy} onClick={()=>void transact(async()=>{const s=await loadArenaState();if(alive.current){setState(s);if(!s.opponents.some(o=>o.id===opponentId))setOpponent(s.opponents[0]?.id??"");}})}>Refresh opponents</button>
           </div>
+          <div className="t-arena-compositions"><Composition side="ally" name="Your build" units={preview?.ally??[]}/><Composition side="enemy" name="Opponent" units={preview?.enemy??[]}/></div>
           <details className="t-arena-snapshot"><summary>Your challenge snapshot</summary>
             <p>{state.published?"Your frozen squad is available as an AI opponent.":"Your squad is private unless you publish a frozen snapshot."} Publishing changes no equipment or progression.</p>
             {state.published?<button className="t-btn" disabled={busy} onClick={()=>void transact(async()=>{const s=await setArenaPublished(false,[]);if(alive.current)setState(s);})}>Remove snapshot</button>:
@@ -230,12 +285,12 @@ export function TacticalArena({initial,onExit}:{initial:ArenaState;onExit:()=>vo
       </section>:<>
       <section className="t-panel t-arena-battle" aria-label={replay?"Recorded duel replay":"Tactical Arena battlefield"}>
         <div className="t-arena-row t-arena-status"><div><strong>{replay?"Recorded replay":terminal?"Duel finished":`ROUND ${view.battle.round}`}</strong>
-          <span>{replay||terminal?null:unit?` · ${unit.name} to act`:""}</span></div><b aria-label="Relay score">Relay {score}</b></div>
-        <Board view={view} choices={replay?[]:choices} busy={busy} chosen={chosen} onCommand={submit}/>
+          <span>{replay||terminal?null:unit?` · ${arenaName(unit.name)} to act`:""}</span></div><b aria-label="Relay score">Relay {score}</b></div>
+        <Board view={view} choices={replay?[]:choices} busy={busy} chosen={chosen} onCommand={submit} tape={`${match?.id}:${replay?"replay":"live"}`}/>
         <div className="t-arena-hp-rack" aria-label="Squad health">
           {(["ally","enemy"] as const).map(team=><section key={team} data-side={team} aria-label={team==="ally"?"Your squad health":"Opponent squad health"}>
             <strong>{team==="ally"?"YOUR SQUAD":"OPPONENT"}</strong><ul>
-            {view.battle.units.filter(u=>u.team===team).map(u=><li key={u.id}><span>{u.name}</span>
+            {view.battle.units.filter(u=>u.team===team).map(u=><li key={u.id}><span>{arenaName(u.name)}</span>
               <b aria-label={`${u.hp} of ${u.maxHp} HP`}>{u.hp}/{u.maxHp}</b></li>)}
             </ul></section>)}
         </div>
@@ -249,13 +304,16 @@ export function TacticalArena({initial,onExit}:{initial:ArenaState;onExit:()=>vo
           {menu.map(c=>{
             const icon=c.type==="skill"?tacticalActionImageForSkill(c.skillId):tacticalActionImageForCommand(c.type==="move"?"move":"skip");
             return <button type="button" className={`t-btn${chosen===group(c)?" t-btn-primary":""}`} key={group(c)} disabled={busy} aria-pressed={chosen===group(c)}
-              onClick={()=>{setSelected("");if(c.type==="skip")submit(c);else setChosen(chosen===group(c)?null:group(c));}}>{icon?<img src={icon} alt="" aria-hidden/>:null}{c.name}</button>;
+              onClick={()=>{if(c.type==="skip")submit(c);else setChosen(chosen===group(c)?null:group(c));}}>{icon?<img src={icon} alt="" aria-hidden/>:null}{c.name}</button>;
           })}
           </div>
-          {chosen&&actionChoice?<div className="t-arena-row"><label>Legal target
-            <select aria-label="Legal target" value={String(legal.indexOf(actionChoice))} disabled={busy} onChange={e=>setSelected(e.currentTarget.value)}>
-              {choices.map(c=><option key={legal.indexOf(c)} value={legal.indexOf(c)}>{targetLabel(c)}</option>)}
-            </select></label><button className="t-btn t-btn-primary" disabled={busy} onClick={()=>submit(actionChoice)}>Confirm action</button></div>:null}
+          {immediate?<button className="t-btn t-btn-primary" disabled={busy} onClick={()=>submit(immediate)}>Use {immediate.name}</button>:null}
+          {chosen&&!immediate?<div className="t-arena-touch-hint"><span>{chosen==="move"?"Tap a marked tile.":"Tap a marked fighter."}</span>
+            <details><summary>List legal targets</summary><div className="t-arena-row">
+              {choices.map(c=><button key={legal.indexOf(c)} type="button" className="t-btn" disabled={busy} onClick={()=>submit(c)}>
+                {c.type==="move"?`Column ${c.c+1}, row ${c.r+1}`:c.type==="skill"?view.battle.units.find(u=>u.id===c.targetId)?.name??c.name:c.name}
+              </button>)}
+            </div></details></div>:null}
           <p role="status">{busy?"Confirming turn…":lastEvent>=0?battleEvent(view,lastEvent):"Choose a legal action or end your turn."}</p>
         </div>:null}
       </section>
