@@ -1,0 +1,2 @@
+# Private LAN prototype; never serve the QA host/client from Vercel.
+/tools/tactical-arena-prototype/
