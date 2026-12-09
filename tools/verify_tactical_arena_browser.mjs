@@ -9,6 +9,7 @@ import {chromium} from "playwright";
 const root=fileURLToPath(new URL("../",import.meta.url));
 const capture=process.env.ARENA_QA_CAPTURE;
 const target=process.env.ARENA_QA_BACKEND?JSON.parse(await fs.readFile(process.env.ARENA_QA_BACKEND,"utf8")):null;
+const ranking=process.env.ARENA_QA_RANKING==="1";
 const competition=process.env.ARENA_QA_COMPETITION==="1";
 if(target&&!/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(target.url))throw Error("Backend QA must be isolated loopback.");
 if(competition&&!target?.opponentInitData)throw Error("Competition QA requires two signed loopback fixtures.");
@@ -133,6 +134,10 @@ async function competitionFlow(){
  await toggle(true);
  await setup(d);
  await setup(a);
+ if(ranking){
+   await button(a,"Ranking").tap();
+   await a.getByText("No ranked finishers yet. Find a player squad to earn a place.").waitFor();
+ }
  await a.close();a=await open(duelWidth);await openArena(a);
  await button(a,"Squad slot 3: Equipped companion").waitFor();
  assert.equal(await a.getByRole("combobox",{name:"Opponent"}).locator("option").count(),3);
@@ -146,10 +151,12 @@ async function competitionFlow(){
  await p.locator("option").getByText(/^Player build/).waitFor({state:"attached"});
  await p.selectOption({index:0});
  await a.getByText("Challenge a saved player squad controlled by AI, not a live player.").waitFor();
+ if(ranking)await a.getByText("Ranked duel",{exact:true}).waitFor();
  const start=a.waitForResponse(r=>r.url().endsWith("/tactical-arena/start"));
  await button(a,"Deploy").tap();
  const match=(await (await start).json()).match;
  assert.equal(match.opponent.training,false);
+ if(ranking)assert.deepEqual(match.ranking,{rated:true,change:null});
  await button(d,"Remove snapshot").tap();
  await d.getByText("Build withdrawn. Accepted duels are unchanged.").waitFor();
  await a.close();a=await open(duelWidth);await button(a,"Resume Tactical Arena").tap();
@@ -164,6 +171,11 @@ async function competitionFlow(){
  assert.ok(result);
  const finished=a.getByRole("region",{name:"Duel result"});
  await finished.waitFor();
+ if(ranking){
+   await finished.getByLabel("Rating change").waitFor();
+   assert.match(await finished.getByLabel("Rating change").innerText(),/[+-]16 rating/);
+   if(out)await a.screenshot({path:resolve(out,"ranking-match-result.png")});
+ }
  await button(a,"Choose another opponent").tap();
  await button(a,"Battle History").tap();
  await a.getByRole("region",{name:"Recent duels"}).getByText(/^Attack · /).waitFor();
@@ -174,11 +186,42 @@ async function competitionFlow(){
  await d.getByRole("region",{name:"Recent duels"}).getByText(/^Defense · /).waitFor();
  assert.equal(await button(d,"Replay duel").count(),0);
  if(out)await d.screenshot({path:resolve(out,"competition-defense-history.png")});
- await button(d,"Counter-challenge").tap();
+ if(ranking){
+   await button(a,"Ranking").tap();
+   const own=a.getByRole("region",{name:"Tactical Arena ranking"});
+   await own.getByRole("list",{name:"Top 3"}).getByText("You",{exact:true}).waitFor();
+   assert.match(await own.getByText(/Your position/).innerText(),/#1/);
+   await button(d,"Ranking").tap();
+   const rivals=d.getByRole("region",{name:"Tactical Arena ranking"});
+   await rivals.getByText("Complete a ranked duel to place.").waitFor();
+   const rankedFight=rivals.getByRole("button",{name:/^Challenge Player build/});
+   assert.ok(await rankedFight.evaluate(el=>el.scrollWidth<=el.clientWidth&&el.getBoundingClientRect().height>=44&&getComputedStyle(el).whiteSpace==="nowrap"),"Podium CTA fits in one line and remains touch-sized");
+   await rankedFight.tap();
+   await d.getByText("Ranked duel",{exact:true}).waitFor();
+ }else await button(d,"Counter-challenge").tap();
  const counter=d.waitForResponse(r=>r.url().endsWith("/tactical-arena/start"));
  await button(d,"Deploy").tap();
  const reply=(await (await counter).json()).match;
  assert.notEqual(reply.id,match.id);assert.equal(reply.opponent.training,false);
+ if(ranking){
+   assert.deepEqual(reply.ranking,{rated:true,change:null});
+   for(let n=0;n<45;n++){
+     const ack=d.waitForResponse(r=>r.url().endsWith("/tactical-arena/command"));
+     await button(d,"End turn").tap();
+     const changed=(await (await ack).json()).match;
+     assert.equal(changed.id,reply.id);
+     if(changed.result)break;
+   }
+   await d.getByLabel("Rating change").waitFor();
+   await button(d,"Choose another opponent").tap();
+   await button(d,"Ranking").tap();
+   const podium=d.getByRole("list",{name:"Top 3"});
+   await podium.getByText("You",{exact:true}).waitFor();
+   assert.equal(await podium.getByRole("listitem").count(),2);
+   assert.equal(await d.locator(".t-arena-screen").evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+   if(out)await d.screenshot({path:resolve(out,"ranking-podium.png")});
+   console.log("PASS Tactical Ranking mobile "+duelWidth+"px: preflight rated label, genuine terminal receipt, self place, two-player podium and challenge from ranking.");
+ }
  for(const errors of launches)assert.deepEqual(errors,[]);
  if(video){const av=a.video(),dv=d.video();await a.close();await d.close();await av?.saveAs(resolve(video,"competition-attack-replay.webm"));await dv?.saveAs(resolve(video,"competition-defense-revenge.webm"));}
  if(process.env.ARENA_QA_TOGGLE==="1")await toggle(false);
