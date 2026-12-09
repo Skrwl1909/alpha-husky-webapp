@@ -14,7 +14,9 @@ const stored=target?null:JSON.parse(gunzipSync(await fs.readFile(new URL("./fixt
 const records=[];
 let simulateOff=false,command=0,phase="initial";
 const apiLog=[];
-const MIMES={".js":"application/javascript",".webp":"image/webp",".png":"image/png",".jpg":"image/jpeg",".mp4":"video/mp4"};
+const stylesheet="/css/tactical_arena_v1.css";
+let stylesheetRequests=0;
+const MIMES={".css":"text/css",".js":"application/javascript",".webp":"image/webp",".png":"image/png",".jpg":"image/jpeg",".mp4":"video/mp4"};
 const pageCode=`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="/js/tactical_ops.js"></script><script>
 window.apiPost=async(path,body={})=>{
  const r=await fetch("/__api"+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
@@ -65,7 +67,8 @@ const app=createServer(async(req,res)=>{
    }else result=lookup(route,body);
    res.writeHead(status,{"Content-Type":"application/json"}).end(JSON.stringify(result));return;
   }
-  if(!/^\/(?:js\/tactical_ops\.js|images\/[\w./-]+|assets\/[\w./-]+)$/.test(path)||path.split("/").includes("..")){res.writeHead(404).end();return;}
+  if(path!==stylesheet&&!/^\/(?:js\/tactical_ops\.js|images\/[\w./-]+|assets\/[\w./-]+)$/.test(path)||path.split("/").includes("..")){res.writeHead(404).end();return;}
+  if(path===stylesheet)stylesheetRequests++;
   const file=resolve(root,path.slice(1));const ext=path.slice(path.lastIndexOf("."));
   res.writeHead(200,{"Content-Type":MIMES[ext]??"application/octet-stream"}).end(await fs.readFile(file));
  }catch(e){if(!res.headersSent)res.writeHead(500);res.end(String(e));}
@@ -101,10 +104,12 @@ try{
  for(const width of [320,360,430]){
   const page=await open(width);await challenges(page);
   assert.equal(await page.getByRole("region",{name:"Tactical Arena",exact:true}).count(),0);
+  assert.equal(await page.locator('link[href^="'+stylesheet+'?v="]').count(),0);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.close();
  }
  assert.equal(apiLog.filter(x=>x.route.includes("/tactical-arena/")).length,0,"No speculative Arena API on old clients.");
+ assert.equal(stylesheetRequests,0,"No Arena asset request before the server grants capability.");
  phase="initial";
  await toggle(true);
  let page=await open();
@@ -126,6 +131,7 @@ try{
  await board.waitFor();
  assert.equal(await board.getByLabel("Relay control tile").count(),6);
  assert.equal(await board.getByLabel("Squad health").locator("li").count(),6);
+ assert.equal(stylesheetRequests,1,"Arena stylesheet requested once for the active UI.");
  const bounds=await board.getByLabel("Duel battlefield").boundingBox();
  assert(bounds&&bounds.height>190&&bounds.height<380,"Battlefield should fit the War Table layout");
  if(out)await page.screenshot({path:resolve(out,"war-table-arena-battle.png")});
@@ -151,6 +157,7 @@ try{
  page=await open();
  await page.getByRole("button",{name:"Resume Tactical Arena",exact:true}).tap();
  await boardOn(page).waitFor();
+ assert.equal(stylesheetRequests,2,"Resuming a saved duel still loads Arena styles while admission is OFF.");
  const first=apiLog.filter(x=>x.route.endsWith("/tactical-arena/start"));
  assert.equal(first.length,1,"No implicit duplicate start on refresh.");
  for(let i=0;i<50;i++){

@@ -9,6 +9,7 @@ import { cellTouchStyle } from "./battlePresentation";
 import { tacticalActionImageForCommand, tacticalActionImageForSkill } from "./tacticalActionIcons";
 import { commandArenaMatch, loadArenaReplay, loadArenaState, previewArenaMatch, setArenaPublished, startArenaMatch,
   type ArenaLegal, type ArenaMatch, type ArenaReplay, type ArenaRosterUnit, type ArenaState, type ArenaView } from "../host/tacticalArena";
+import { CACHE_KEY } from "../version";
 import { FoundationProgressionError } from "../host/foundationProgression";
 
 const labelUnit=(u:CombatUnit)=>`${u.name} · ${u.team==="ally"?"Your squad":"Opponent"}`;
@@ -24,6 +25,19 @@ function errorCopy(error:unknown){
   if(e==="unauthorized"||e==="http_401")return "Sign in again to reach Tactical Arena.";
   return "Could not reach Tactical Arena. Your last confirmed turn is safe.";
 }
+// Arena uses the common Tactical renderer; its private styling is paid for only by eligible clients.
+let arenaStyle:Promise<void>|undefined;
+function loadArenaStyle(){
+  return arenaStyle??=new Promise<void>((resolve,reject)=>{
+    const link=document.createElement("link");
+    link.rel="stylesheet";
+    link.href="/css/tactical_arena_v1.css?v="+CACHE_KEY;
+    link.integrity="sha256-03GwNOtW428OsPKlb8CasdpUBsBTk4BwknX859d2N3c=";
+    link.onload=()=>resolve();
+    link.onerror=()=>{link.remove();arenaStyle=undefined;reject(new Error("Arena stylesheet unavailable"));};
+    document.head.append(link);
+  });
+}
 export function TacticalArenaEntry({capable,command,onOpen}:{capable:boolean;command:boolean;onOpen:(s:ArenaState)=>void}){
   const [state,setState]=useState<ArenaState|null>(null);
   const [attempt,retry]=useState(0);
@@ -32,7 +46,10 @@ export function TacticalArenaEntry({capable,command,onOpen}:{capable:boolean;com
     if(!capable){setState(null);return;}
     let current=true;
     setError("");
-    loadArenaState().then(s=>{if(current)setState(s);},e=>{if(current){setError(errorCopy(e));setState(null);}});
+    loadArenaState().then(async s=>{
+      if(current&&(s.enabled||(s.match&&!s.match.result)))await loadArenaStyle();
+      if(current)setState(s);
+    }).catch(e=>{if(current){setError(errorCopy(e));setState(null);}});
     return ()=>{current=false;};
   },[capable,attempt]);
   if(!capable)return null;

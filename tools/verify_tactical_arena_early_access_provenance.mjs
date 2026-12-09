@@ -11,19 +11,23 @@ const ANCHOR="/* tools/verify_companion_duel_stage_provenance.mjs */";
 const approved={
   ".github/workflows/tactical-arena-v1.yml": [
     "A",
-    "b3224acbb08ce79f9e479ee053abc54ea8185b08"
+    "57248ad20f3d79d4d46b4e58dbe69867be5a674d"
   ],
   ".vercelignore": [
     "A",
     "a2a23accb6cd5c4a65d3c16240e7f7b5eed80e25"
   ],
+  "css/tactical_arena_v1.css": [
+    "A",
+    "bc6c86b7dbb49bd90a8cdc41541fe4b68e19417c"
+  ],
   "js/boot_loaders.js": [
     "M",
-    "6238bf57d5b1aec549e6fc770944195669f8812e"
+    "da71dfab51595eda2a21e0c9516118aea81311ec"
   ],
   "js/tactical_ops.js": [
     "M",
-    "520cd63f5602eda4a5cacb9d584a4d171c6cd836"
+    "a15e4efb43434df3ecd8e4ec9d8af8bc096ad45d"
   ],
   "tactical-ops-src/host/foundationProgression.ts": [
     "M",
@@ -32,10 +36,6 @@ const approved={
   "tactical-ops-src/host/tacticalArena.ts": [
     "A",
     "9d94f777b3ee916654eba36d978a227bf791bbb7"
-  ],
-  "tactical-ops-src/styles.ts": [
-    "M",
-    "f32c6e44410bab422668e6b14377b4f71c42b6d7"
   ],
   "tactical-ops-src/ui/App.tsx": [
     "M",
@@ -47,19 +47,11 @@ const approved={
   ],
   "tactical-ops-src/ui/TacticalArena.tsx": [
     "A",
-    "c43980c1001af68138d618d3042c2de42dea6060"
-  ],
-  "tactical-ops-src/ui/tacticalArena.css": [
-    "A",
-    "bc6c86b7dbb49bd90a8cdc41541fe4b68e19417c"
+    "986194b440bcbcf1a210ecb4bfb76e5519f8dc0e"
   ],
   "tactical-ops-src/version.ts": [
     "M",
-    "c11f88080db026b413705c826cfd026a10c4f13b"
-  ],
-  "tools/final_rc_css_profile.mjs": [
-    "M",
-    "cb42ab317f32a99380ceefe09f96e8799e8073d8"
+    "85d0021b99110fa5aceb1b5a31ed2d7ebbe00d71"
   ],
   "tools/fixtures/tactical-arena-v1-browser.json.gz": [
     "A",
@@ -91,7 +83,7 @@ const approved={
   ],
   "tools/verify_tactical_arena_browser.mjs": [
     "A",
-    "e9afe9f864de15c534c1397f575d99e6a4b0fe85"
+    "368f4bb516b0f9b884c75bb279c70fcb95e28ca6"
   ],
   "tools/verify_tactical_combat_motion_v1.mjs": [
     "M",

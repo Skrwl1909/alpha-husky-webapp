@@ -6,6 +6,7 @@ on:
       - 'tools/tactical-arena-production/**'
       - 'tools/tactical-arena-prototype/engine.ts'
       - 'js/tactical_ops.js'
+      - 'css/tactical_arena_v1.css'
       - 'js/boot_loaders.js'
       - 'tactical-ops-src/**'
       - 'tools/final_rc_css_profile.mjs'
