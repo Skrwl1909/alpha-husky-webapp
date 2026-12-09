@@ -92,6 +92,10 @@ const approved={
   "tools/verify_tactical_arena_browser.mjs": [
     "A",
     "e9afe9f864de15c534c1397f575d99e6a4b0fe85"
+  ],
+  "tools/verify_tactical_combat_motion_v1.mjs": [
+    "M",
+    "6e48b64cd20cad297c1ecdb70f1de96e93ad213e"
   ]
 };
 const git=(...args)=>execFileSync("git",args,{encoding:"utf8",maxBuffer:32*1024*1024}).trim();

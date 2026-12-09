@@ -11,7 +11,7 @@ const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
 /* tools/verify_tactical_arena_early_access_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_tactical_arena_early_access_provenance.mjs').trim()) {
- const expected='032d2f19e1d3ecfd2f2ecc4c4d7cc0b0c24b89e9';
+ const expected='d26625feb2bd8593444ef30307c6f9a79e76f66a';
  assert.equal(git('rev-parse','HEAD:tools/verify_tactical_arena_early_access_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--path=tools/verify_tactical_arena_early_access_provenance.mjs','tools/verify_tactical_arena_early_access_provenance.mjs').trim(),expected);
  const {verifyTacticalArenaEarlyAccess}=await import('./verify_tactical_arena_early_access_provenance.mjs');
