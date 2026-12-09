@@ -11,7 +11,7 @@ const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
 /* tools/verify_tactical_companion_synergy_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_tactical_companion_synergy_provenance.mjs').trim()) {
- const expected='c4734eff93219ee3d744c151a30847d1d4d30754';
+ const expected='8caafd588765768ecbe7d9163a93da0d32b89324';
  assert.equal(git('rev-parse','HEAD:tools/verify_tactical_companion_synergy_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--path=tools/verify_tactical_companion_synergy_provenance.mjs','tools/verify_tactical_companion_synergy_provenance.mjs').trim(),expected);
  const {verifyTacticalCompanionSynergy}=await import('./verify_tactical_companion_synergy_provenance.mjs');

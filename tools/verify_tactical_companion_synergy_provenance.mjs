@@ -19,7 +19,7 @@ const approved={
   ],
   "tools/tactical-companion-synergy/README.md": [
     "A",
-    "dc612f19834dfb3db62b93c88012f2a3885de0de"
+    "789a027d02992cf31372a93ec79a1ff3c2d0129b"
   ],
   "tools/tactical-companion-synergy/compare.mjs": [
     "A",
