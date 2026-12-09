@@ -9,6 +9,14 @@ const heads=['02908d0c2e9d65c16efc406cff3fae3f6316cade','de5a506d1142b2c61eb8fd8
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1024});
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
+/* tools/verify_companion_combat_v_two_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_companion_combat_v_two_provenance.mjs').trim()) {
+ const expected='55f0ff7e4916f8c2c6263fb25f82ea166f1c8590';
+ assert.equal(git('rev-parse','HEAD:tools/verify_companion_combat_v_two_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_companion_combat_v_two_provenance.mjs','tools/verify_companion_combat_v_two_provenance.mjs').trim(),expected);
+ const {verifyCompanionCombatVTwo}=await import('./verify_companion_combat_v_two_provenance.mjs');
+ verifyCompanionCombatVTwo(expected);process.exit(0);
+}
 /* tools/verify_companion_duel_stage_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_companion_duel_stage_provenance.mjs').trim()) {
  const expected='ed596ef418b17b9755f391375c13bad9e0cb860f';

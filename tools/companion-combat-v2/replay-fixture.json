@@ -1,0 +1,203 @@
+{
+  "id": "isolated-sha-fixture-1",
+  "mode": "practice",
+  "outcome": "loss",
+  "reason": "KO",
+  "wager": 0,
+  "player": {
+    "name": "Husky Alpha",
+    "species": "husky_alpha",
+    "pet_key": "husky_alpha",
+    "archetype": "feral",
+    "level": 10,
+    "hpMax": 364,
+    "icon": "/images/pet_progression/v1/husky_alpha.webp"
+  },
+  "opponent": {
+    "name": "Icy Wolf Alpha",
+    "species": "icywolf_alpha",
+    "pet_key": "icywolf_alpha",
+    "archetype": "mystic",
+    "level": 15,
+    "hpMax": 386,
+    "icon": "/images/pet_progression/v1/icywolf_alpha.webp"
+  },
+  "events": [
+    {
+      "round": 1,
+      "actor": "player",
+      "playerHp": 364,
+      "opponentHp": 281,
+      "damage": 105,
+      "critical": true,
+      "dodge": false,
+      "effects": [
+        {
+          "key": "blood_rage",
+          "side": "player"
+        }
+      ]
+    },
+    {
+      "round": 1,
+      "actor": "opponent",
+      "playerHp": 285,
+      "opponentHp": 285,
+      "damage": 79,
+      "critical": false,
+      "dodge": false,
+      "effects": [
+        {
+          "key": "void_howl",
+          "side": "opponent"
+        },
+        {
+          "key": "iron_fur",
+          "side": "player"
+        },
+        {
+          "key": "soul_drain",
+          "side": "opponent",
+          "amount": 4
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "actor": "player",
+      "playerHp": 285,
+      "opponentHp": 285,
+      "damage": 0,
+      "critical": false,
+      "dodge": true,
+      "effects": []
+    },
+    {
+      "round": 2,
+      "actor": "opponent",
+      "playerHp": 191,
+      "opponentHp": 289,
+      "damage": 94,
+      "critical": false,
+      "dodge": false,
+      "effects": [
+        {
+          "key": "void_howl",
+          "side": "opponent"
+        },
+        {
+          "key": "iron_fur",
+          "side": "player"
+        },
+        {
+          "key": "soul_drain",
+          "side": "opponent",
+          "amount": 4
+        }
+      ]
+    },
+    {
+      "round": 3,
+      "actor": "player",
+      "playerHp": 191,
+      "opponentHp": 289,
+      "damage": 0,
+      "critical": false,
+      "dodge": true,
+      "effects": []
+    },
+    {
+      "round": 3,
+      "actor": "opponent",
+      "playerHp": 101,
+      "opponentHp": 293,
+      "damage": 90,
+      "critical": false,
+      "dodge": false,
+      "effects": [
+        {
+          "key": "void_howl",
+          "side": "opponent"
+        },
+        {
+          "key": "iron_fur",
+          "side": "player"
+        },
+        {
+          "key": "soul_drain",
+          "side": "opponent",
+          "amount": 4
+        }
+      ]
+    },
+    {
+      "round": 4,
+      "actor": "player",
+      "playerHp": 101,
+      "opponentHp": 232,
+      "damage": 61,
+      "critical": false,
+      "dodge": false,
+      "effects": []
+    },
+    {
+      "round": 4,
+      "actor": "opponent",
+      "playerHp": 12,
+      "opponentHp": 236,
+      "damage": 89,
+      "critical": false,
+      "dodge": false,
+      "effects": [
+        {
+          "key": "void_howl",
+          "side": "opponent"
+        },
+        {
+          "key": "iron_fur",
+          "side": "player"
+        },
+        {
+          "key": "soul_drain",
+          "side": "opponent",
+          "amount": 4
+        }
+      ]
+    },
+    {
+      "round": 5,
+      "actor": "player",
+      "playerHp": 12,
+      "opponentHp": 172,
+      "damage": 64,
+      "critical": false,
+      "dodge": false,
+      "effects": []
+    },
+    {
+      "round": 5,
+      "actor": "opponent",
+      "playerHp": 0,
+      "opponentHp": 178,
+      "damage": 131,
+      "critical": true,
+      "dodge": false,
+      "effects": [
+        {
+          "key": "void_howl",
+          "side": "opponent"
+        },
+        {
+          "key": "iron_fur",
+          "side": "player"
+        },
+        {
+          "key": "soul_drain",
+          "side": "opponent",
+          "amount": 6
+        }
+      ]
+    }
+  ],
+  "rewards": {}
+}

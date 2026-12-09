@@ -2,6 +2,20 @@
 // Lightweight animated pet spritesheet renderer with static image fallback.
 (function (global) {
   const STATES = ["idle", "walk", "attack", "hurt", "victory", "sleep"];
+  // Opt-in format from the Pet Motion pilot. Legacy sheets still use numeric rows.
+  function timedClips(rows, cols) {
+    const result = {};
+    for (const name of ["idle", "attack", "hurt", "dodge"]) {
+      const spec = rows[name];
+      if (!spec || ![spec.row, spec.frames, spec.fps].every(Number.isInteger)
+          || spec.row < 0 || spec.row > 16 || spec.frames < 1 || spec.frames > cols
+          || spec.fps < 1 || spec.fps > 30) return null;
+      const hold = spec.leadFrames ?? 0;
+      if (!Number.isInteger(hold) || hold < 0 || hold > 4 || (name==="idle" && hold !== 0)) return null;
+      result[name] = {row:spec.row,frames:spec.frames,fps:spec.fps,hold,loop:name==="idle"};
+    }
+    return result;
+  }
 
   function toNum(v, fallback) {
     const n = Number(v);
@@ -82,7 +96,13 @@
     const cols = Math.max(1, Math.floor(toNum(meta.cols, 1)));
     const fps = Math.max(1, toNum(opts.fps ?? meta.fps, 8));
     const url = spriteUrl(pet);
+    const clips = opts.timedClips === true && timedClips(rows, cols);
     const initialState = STATES.includes(opts.state) ? opts.state : "idle";
+    const reduce = clips && global.matchMedia?.("(prefers-reduced-motion: reduce)");
+    const eligible = () => !clips || (!document.hidden && !reduce?.matches
+      && !document.documentElement.classList.contains("ah-perf-lite"));
+    let visible = true;
+    let disposed = false;
 
     const wrap = document.createElement("div");
     wrap.className = opts.className || "petSprite";
@@ -93,6 +113,7 @@
     wrap.style.justifyContent = wrap.style.justifyContent || "center";
     wrap.style.overflow = wrap.style.overflow || "hidden";
     if (opts.mirror) wrap.style.transform = "scaleX(-1)";
+    if (clips) wrap.dataset.petTimedClips = "1";
 
     const canvas = document.createElement("canvas");
     canvas.className = "petSpriteCanvas";
@@ -102,13 +123,13 @@
     canvas.style.height = "100%";
     canvas.style.objectFit = "contain";
     canvas.style.display = "none";
-    setCrisp(canvas);
+    if (!clips) setCrisp(canvas);
 
     const fallback = makeFallback(pet, opts);
     fallback.style.width = "100%";
     fallback.style.height = "100%";
     fallback.style.objectFit = "contain";
-    setCrisp(fallback);
+    if (!clips) setCrisp(fallback);
 
     wrap.appendChild(canvas);
     wrap.appendChild(fallback);
@@ -146,12 +167,13 @@
 
     function draw() {
       if (!ready || failed || !ctx || !frameW || !frameH) return;
-      const row = rowFor(state);
+      const row = clips ? clips[state].row : rowFor(state);
+      const cell = clips ? Math.max(0, frame - clips[state].hold) : frame;
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, frameW, frameH);
       ctx.drawImage(
         image,
-        frame * frameW,
+        cell * frameW,
         row * frameH,
         frameW,
         frameH,
@@ -163,18 +185,37 @@
     }
 
     function tick(ts) {
-      if (!ready || failed) return;
-      const delay = 1000 / fps;
-      if (!last || (ts - last) >= delay) {
-        frame = (frame + 1) % cols;
+      if (!ready || failed || disposed || !visible || !eligible()) {
+        raf = 0;
+        if (clips && !disposed) showFallback();
+        return;
+      }
+      if (!clips) {
+        if (!last || (ts - last) >= 1000 / fps) {
+          frame = (frame + 1) % cols;
+          draw();
+          last = ts;
+        }
+        raf = global.requestAnimationFrame(tick);
+        return;
+      }
+      const clip = clips[state];
+      const delay = 1000 / clip.fps;
+      if (!last) last = ts;
+      const steps = Math.floor((ts - last) / delay);
+      if (steps > 0) {
+        if (!clip.loop && frame + steps >= clip.frames + clip.hold) {
+          state = "idle";
+          frame = 0;
+        } else frame = (frame + steps) % (clip.frames + clip.hold);
         draw();
-        last = ts;
+        last += steps * delay;
       }
       raf = global.requestAnimationFrame(tick);
     }
 
     function start() {
-      if (raf || failed || !ready) return;
+      if (raf || failed || !ready || disposed || !visible || !eligible()) return;
       draw();
       raf = global.requestAnimationFrame(tick);
     }
@@ -186,7 +227,7 @@
     }
 
     function play(nextState) {
-      state = STATES.includes(nextState) ? nextState : "idle";
+      state = (clips ? Object.hasOwn(clips,nextState) : STATES.includes(nextState)) ? nextState : "idle";
       frame = 0;
       last = 0;
       draw();
@@ -194,7 +235,28 @@
       return api;
     }
 
+    function refresh() {
+      if (!ready || failed || disposed || !clips) return;
+      if (eligible() && visible) { showCanvas(); last = 0; start(); }
+      else { stop(); showFallback(); }
+    }
+    const visibility = clips && global.IntersectionObserver && new global.IntersectionObserver(([entry]) => {
+      visible = Boolean(entry?.isIntersecting);
+      refresh();
+    });
+    const lite = clips && global.MutationObserver && new global.MutationObserver(refresh);
+    if (clips) {
+      visibility && visibility.observe(wrap);
+      lite && lite.observe(document.documentElement,{attributes:true,attributeFilter:["class"]});
+      reduce?.addEventListener?.("change",refresh);
+      document.addEventListener("visibilitychange",refresh);
+    }
     function destroy() {
+      disposed = true;
+      visibility && visibility.disconnect();
+      lite && lite.disconnect();
+      reduce?.removeEventListener?.("change",refresh);
+      if (clips) document.removeEventListener("visibilitychange",refresh);
       stop();
       image.onload = null;
       image.onerror = null;
@@ -229,8 +291,8 @@
     image.onload = () => {
       ready = true;
       failed = false;
-      showCanvas();
-      play(state);
+      if (clips) refresh();
+      else { showCanvas(); play(state); }
     };
     image.onerror = () => {
       failed = true;
@@ -268,6 +330,7 @@
 
   global.PetSprite = {
     STATES: STATES.slice(),
+    supportsTimedClips: true,
     hasSprite,
     create,
     mount,

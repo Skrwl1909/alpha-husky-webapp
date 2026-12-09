@@ -137,3 +137,31 @@
 #petArenaModal .pa-actor[data-recorded-role=critical] .pa-actor-footprint{border-color:#ffd595de;background:#a076394d}
 #petArenaModal .pa-actor[data-recorded-role=dodge] .pa-actor-footprint{border-style:dashed;border-color:#b8edfa9e}
 #petArenaModal .pa-actor .pa-art>img,#petArenaModal .pa-actor .pa-art [data-pet-sprite]{min-width:0;min-height:0}
+
+/* Pivot-articulated clips use the canonical full-size frame registration.
+   Static fallback and Lite retain the same floor anchor. */
+#petArenaModal .pa-actor [data-pet-timed-clips] > img:not(.pa-sprite-missing){translate:0 6%}
+#petArenaModal .pa-actor[data-confirmed-passive=blood_rage] .pa-actor-footprint{
+  border-color:#fb9168;background:radial-gradient(ellipse,#a941294f,transparent 72%);
+}
+#petArenaModal .pa-actor[data-confirmed-passive=void_howl] .pa-actor-footprint{
+  border-color:#8be8f3;background:radial-gradient(ellipse,#2b658a69,transparent 72%);
+}
+/* The bottom-docked modal must not visually move the planted paws when an
+   event has one passive icon or three. Keep all log text in the existing UI. */
+#petArenaModal .pa-stage:has([data-pet-timed-clips]) .pa-event{
+  display:grid;grid-template-columns:auto minmax(22px,72px) minmax(0,1fr);
+  block-size:82px;min-block-size:82px;align-items:center;justify-content:stretch;overflow-y:auto;
+}
+#petArenaModal .pa-stage:has([data-pet-timed-clips]) .pa-event:has(.pa-effect-icons:empty){
+  grid-template-columns:auto minmax(0,1fr);
+}
+#petArenaModal .pa-stage:has([data-pet-timed-clips]) .pa-effect-icons{
+  justify-content:center;
+}
+.ah-perf-lite #petArenaModal [data-pet-timed-clips] .petSpriteCanvas{display:none!important}
+.ah-perf-lite #petArenaModal [data-pet-timed-clips] .petSpriteFallback[src]{display:block!important}
+@media(prefers-reduced-motion:reduce){
+  #petArenaModal [data-pet-timed-clips] .petSpriteCanvas{display:none!important}
+  #petArenaModal [data-pet-timed-clips] .petSpriteFallback[src]{display:block!important}
+}
