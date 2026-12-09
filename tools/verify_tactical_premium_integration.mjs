@@ -11,7 +11,7 @@ const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
 /* tools/verify_companion_combat_v_two_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_companion_combat_v_two_provenance.mjs').trim()) {
- const expected='c9eaf17d28e81dee61e544d70ff6f5c4c9fe97ef';
+ const expected='55f0ff7e4916f8c2c6263fb25f82ea166f1c8590';
  assert.equal(git('rev-parse','HEAD:tools/verify_companion_combat_v_two_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--path=tools/verify_companion_combat_v_two_provenance.mjs','tools/verify_companion_combat_v_two_provenance.mjs').trim(),expected);
  const {verifyCompanionCombatVTwo}=await import('./verify_companion_combat_v_two_provenance.mjs');

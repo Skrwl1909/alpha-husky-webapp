@@ -13,7 +13,7 @@
   const COMBAT_MOTION = Object.freeze({
     frameW:192, frameH:192, cols:10, rows:Object.freeze({
       idle:{row:0,frames:9,fps:7}, attack:{row:1,frames:10,fps:24},
-      hurt:{row:2,frames:7,fps:24}, dodge:{row:3,frames:8,fps:24}
+      hurt:{row:2,frames:7,fps:24,leadFrames:4}, dodge:{row:3,frames:8,fps:24}
     })
   });
   const MOTION_PASSIVES = new Set(["blood_rage","void_howl"]);

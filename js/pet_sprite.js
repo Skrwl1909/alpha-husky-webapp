@@ -10,7 +10,9 @@
       if (!spec || ![spec.row, spec.frames, spec.fps].every(Number.isInteger)
           || spec.row < 0 || spec.row > 16 || spec.frames < 1 || spec.frames > cols
           || spec.fps < 1 || spec.fps > 30) return null;
-      result[name] = {row:spec.row,frames:spec.frames,fps:spec.fps,loop:name==="idle"};
+      const hold = spec.leadFrames ?? 0;
+      if (!Number.isInteger(hold) || hold < 0 || hold > 4 || (name==="idle" && hold !== 0)) return null;
+      result[name] = {row:spec.row,frames:spec.frames,fps:spec.fps,hold,loop:name==="idle"};
     }
     return result;
   }
@@ -166,11 +168,12 @@
     function draw() {
       if (!ready || failed || !ctx || !frameW || !frameH) return;
       const row = clips ? clips[state].row : rowFor(state);
+      const cell = clips ? Math.max(0, frame - clips[state].hold) : frame;
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, frameW, frameH);
       ctx.drawImage(
         image,
-        frame * frameW,
+        cell * frameW,
         row * frameH,
         frameW,
         frameH,
@@ -196,14 +199,15 @@
         raf = global.requestAnimationFrame(tick);
         return;
       }
-      const delay = 1000 / clips[state].fps;
+      const clip = clips[state];
+      const delay = 1000 / clip.fps;
       if (!last) last = ts;
       const steps = Math.floor((ts - last) / delay);
       if (steps > 0) {
-        if (!clips[state].loop && frame + steps >= clips[state].frames) {
+        if (!clip.loop && frame + steps >= clip.frames + clip.hold) {
           state = "idle";
           frame = 0;
-        } else frame = (frame + steps) % clips[state].frames;
+        } else frame = (frame + steps) % (clip.frames + clip.hold);
         draw();
         last += steps * delay;
       }

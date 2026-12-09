@@ -59,3 +59,13 @@ compressed, ~11.25 MiB RGBA decoded. Runtime is the existing PetSprite canvas
 with opt-in per-clip frame counts and lazy paint. Mid-replay preferences fall
 back to canonical art; hidden/offscreen renderers pause. No app dependency added.
 Review on physical Telegram before considering rollout.
+
+## Follow-up: contact timing only
+
+The hit target holds its authored neutral cell for four frames so the first
+recoil lands with the attacker's contact by design (frame 5 at 24 fps, about
+208 ms into the visual beat). Evasion already leaves sooner and is unchanged.
+This is an opt-in read of the same atlas cell, not a new timer, atlas, hue or
+rule. Confirmed HP, log and passive cues still update at the existing replay
+event. More expressive attack/evasion and true KO remain HOLD. See
+[registered source pose brief](POSE-HANDOFF.md).

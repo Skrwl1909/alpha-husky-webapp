@@ -27,23 +27,27 @@ const approved={
   ],
   "index.html": [
     "M",
-    "2f3b741e749e8138dccc716f919e9234615f9793"
+    "afb0ccc8568fc7f937a024dd8ea4423a1ba0bf04"
   ],
   "js/arena.js": [
     "M",
-    "6f504f9f8e92db0e67a24582f5fb356e74132169"
+    "2d55704f0cd880eaa69b22da07c58a2d109fba4e"
   ],
   "js/boot_loaders.js": [
     "M",
-    "e48ec0d16c0f4eb7cfdfd610de5bd5db7076778a"
+    "9f4de98cd8b7f1b7ca1061a55eee134c40281b5b"
   ],
   "js/pet_sprite.js": [
     "M",
-    "530c61715e897c6ed51f0333ca8c8754102d579e"
+    "addad44ba85c88fd0e3d56d2bfd5bc77022a55b8"
+  ],
+  "tools/companion-combat-v2/POSE-HANDOFF.md": [
+    "A",
+    "e1e539c2cff2cbd8b9f4b010be9825bcbd936b54"
   ],
   "tools/companion-combat-v2/README.md": [
     "A",
-    "0a2bae1d49def2659e689fd5edf82a2183386ffc"
+    "5d59c0082415806ca5b161b5cff35b8a50a0c763"
   ],
   "tools/companion-combat-v2/bake.py": [
     "A",
@@ -59,7 +63,7 @@ const approved={
   ],
   "tools/companion-combat-v2/verify.mjs": [
     "A",
-    "464deb5afaa7d19f315a91745967a9c7489c1705"
+    "b375137e1fb499058ce17d1c3bafddfa002bf37c"
   ]
 };
 const git=(...args)=>execFileSync("git",args,{encoding:"utf8",maxBuffer:32*1024*1024}).trim();

@@ -94,6 +94,7 @@ try {
        assert.equal(await images.count(),2);
      }
      const prior=[];
+     let contact=null;
      const verifiedClips=new Set();
      for(let i=0;i<tape.events.length;i++) {
        if(i||['reduced','lite'].includes(tag)) await page.getByRole('button',{name:'Next event'}).tap();
@@ -122,6 +123,19 @@ try {
      if(tag==='after') {
        await page.evaluate(()=>{
          window.rcMotionVerified=[];
+         window.rcContactFrames=[];
+         const draw=CanvasRenderingContext2D.prototype.drawImage;
+         CanvasRenderingContext2D.prototype.drawImage = function (...args) {
+           const actor=this.canvas.closest("[data-pet-timed-clips]")?.closest("[data-actor]");
+           const step=parseInt(document.querySelector('[data-pa-event-count]')?.textContent,10);
+           if(actor && step && args.length===9 && args[2]>=192) {
+             const record={step,side:actor.dataset.actor,row:args[2]/192,frame:args[1]/192};
+             if(!window.rcContactFrames.some(a=>a.step===record.step && a.side===record.side && a.row===record.row && a.frame===record.frame)) {
+               window.rcContactFrames.push({...record,time:performance.now()});
+             }
+           }
+           return draw.apply(this,args);
+         };
          new MutationObserver(()=>{
            const count=document.querySelector('[data-pa-event-count]')?.textContent;
            const step=parseInt(count,10);
@@ -157,9 +171,21 @@ try {
          }
          assert.equal(verifiedClips.size,3);
          const floors=motion.map(x=>x.floor);assert.ok(Math.max(...floors)-Math.min(...floors)<=1,'no floor jump with changing passive icon count: '+floors.join(', '));
+         // The existing replay event and HP advance immediately. Only the pose
+         // waits behind the attack windup; no extra scheduler runs.
+         const frames=await page.evaluate(()=>window.rcContactFrames);
+         const check=(step,row,frame)=>frames.find(x=>x.step===step&&x.row===row&&x.frame===frame);
+         const biteContact=check(1,1,5), recoilAtContact=check(1,2,1);
+         const preparing=check(1,1,1), evadeBeforeContact=check(3,3,3), missedContact=check(3,1,5);
+         assert.ok(preparing && biteContact && recoilAtContact && evadeBeforeContact && missedContact);
+         assert.ok(recoilAtContact.time-preparing.time >= 95,'target does not recoil during the attack windup');
+         assert.ok(Math.abs(recoilAtContact.time-biteContact.time)<=55,'visible recoil and contact within one frame at 24 fps plus one paint delay');
+         assert.ok(evadeBeforeContact.time<missedContact.time,'recorded evasion still leads the miss');
+         contact={firstContact:biteContact.time-preparing.time,visibleOffset:recoilAtContact.time-biteContact.time,
+           evadeLead:missedContact.time-evadeBeforeContact.time};
        }
      }
-     results[tag]={prior,result,width,artCount:await art.count(),verifiedClips:[...verifiedClips]};
+     results[tag]={prior,result,width,artCount:await art.count(),contact,verifiedClips:[...verifiedClips]};
    } finally { await page.close(); await new Promise(r=>server.close(r)); }
  }
  for(const row of Object.values(results)) { assert.deepEqual(row.prior,results.before.prior);assert.equal(row.result,results.before.result); }
