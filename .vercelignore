@@ -1,0 +1,3 @@
+# Arena QA/worker sources are not public frontend assets.
+/tools/tactical-arena-prototype/
+/tools/tactical-arena-production/

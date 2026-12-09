@@ -33,7 +33,7 @@ try {
   assert.match(battle, /attackPose=\{rangedPose\}/);
   assert.match(battle, /t-enemy-attack-pose/);
   assert.match(battle, /travelActors\.add\(enemyScene\.actorId\)/);
-  assert.match(battle, /!unit\.defeated && unit\.hp > 0 \? <button/);
+  assert.match(battle, /!unit\.defeated && unit\.hp > 0 && \(!arena \|\| arena\.onTap\) \? <button/);
   assert.match(css, /\.t-token img\.t-enemy-ranged-pose/);
   assert.match(css, /\.t-hostile-scene img\.t-enemy-attack-pose/);
   assert.match(css, /\.t-enemy-ranged-pose\.is-mirrored/);

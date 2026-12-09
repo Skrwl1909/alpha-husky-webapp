@@ -23,7 +23,12 @@ test("melee overlays own the sprite while touch positions remain engine-owned", 
   assert.match(battle, /t-motion-actor t-motion-\$\{roleClass\(actor\)/);
   assert.match(battle, /t-choreo-actor t-motion-actor/);
   assert.match(motion, /\.t-token\.travel-ghost img\.body\s*\{visibility:hidden;/);
-  assert.match(battle, /!unit\.defeated && unit\.hp > 0 \? <button/);
+  const hitZone = battle.match(/!unit\.defeated && unit\.hp > 0 && \(!arena \|\| arena\.onTap\) \? <button([\s\S]*?)\/> : null\}/)?.[1];
+  assert.ok(hitZone, "Defeated or zero-HP units must not intercept touch, in PvE or Arena.");
+  assert.match(hitZone, /disabled=\{arena\?\.busy \?\? busy\}/, "PvE and Arena honor their own action locks.");
+  assert.match(hitZone, /left: `\$\{pos\.x\}%`, top: `\$\{pos\.y\}%`, \.\.\.cellTouchStyle\(unit\.r, arena\?\.cols \?\? GRID_COLS, arena\?\.rows \?\? GRID_ROWS\)/);
+  assert.match(hitZone, /e\.stopPropagation\(\);\s*unlockAudio\(\);\s*if\(arena\)\{arena\.onTap\?\.\(\);return;\}\s*if \(targeting\) selectTarget\(unit\.id\);\s*else inspectUnit\(unit\.id\);/,
+    "Arena accepts only a supplied legal callback; original PvE target/inspect routing is unchanged.");
   assert.match(cohesion, /\.t-token\.is-moving:not\(\.attacking\)/);
   assert.match(battle, /previousCell\.current = current/);
 });

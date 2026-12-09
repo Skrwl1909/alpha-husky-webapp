@@ -1,0 +1,218 @@
+/** Real Tactical Ops production bundle / War Table UI, optional signed isolated backend. */
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import {gunzipSync} from "node:zlib";
+import {createServer} from "node:http";
+import {resolve} from "node:path";
+import {fileURLToPath} from "node:url";
+import {chromium} from "playwright";
+const root=fileURLToPath(new URL("../",import.meta.url));
+const capture=process.env.ARENA_QA_CAPTURE;
+const target=process.env.ARENA_QA_BACKEND?JSON.parse(await fs.readFile(process.env.ARENA_QA_BACKEND,"utf8")):null;
+if(target&&!/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(target.url))throw Error("Backend QA must be isolated loopback.");
+const stored=target?null:JSON.parse(gunzipSync(await fs.readFile(new URL("./fixtures/tactical-arena-v1-browser.json.gz",import.meta.url))));
+const records=[];
+let simulateOff=false,command=0,phase="initial";
+const apiLog=[];
+const stylesheet="/css/tactical_arena_v1.css";
+let stylesheetRequests=0;
+const MIMES={".css":"text/css",".js":"application/javascript",".webp":"image/webp",".png":"image/png",".jpg":"image/jpeg",".mp4":"video/mp4"};
+const pageCode=`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="/js/tactical_ops.js"></script><script>
+window.apiPost=async(path,body={})=>{
+ const r=await fetch("/__api"+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+ const data=await r.json();
+ if(!r.ok)throw {status:r.status,data};
+ return data;
+};
+TacticalOps.init({apiPost:window.apiPost});
+TacticalOps.open();
+</script>`;
+function lookup(path,body){
+ const action=path.replace("/webapp/tactical-arena/","");
+ if(path.endsWith("/tactical-foundation/state")){
+  const v=structuredClone(stored.find(x=>x.path===path).result);
+  if((simulateOff&&command===0)||phase==="legacy") delete v.data.tacticalArenaV1;
+  return v;
+ }
+ if(action==="state"){
+  const v=structuredClone(stored.find(x=>x.path===path).result);
+  if(simulateOff){v.enabled=false;v.challenger=null;v.opponents=[];}
+  if(command>0)v.match=stored.filter(x=>x.path.endsWith("/tactical-arena/command"))[command-1].result.match;
+  return v;
+ }
+ if(action==="command") {
+  const entry=stored.filter(x=>x.path===path)[command];
+  assert.deepEqual(body,entry.body);
+  command++;
+  return entry.result;
+ }
+ const hit=stored.find(x=>x.path===path&&JSON.stringify(body)===JSON.stringify(x.body))??stored.find(x=>x.path===path);
+ return hit?.result??{ok:false,code:"fixture_unavailable"};
+}
+const app=createServer(async(req,res)=>{
+ try{
+  const path=new URL(req.url,"http://local").pathname;
+  if(path==="/"){res.setHeader("Content-Type","text/html; charset=utf-8");res.end(pageCode);return;}
+  if(path.startsWith("/__api/")){
+   let content="";for await(const chunk of req)content+=chunk;
+   const body=JSON.parse(content),route=path.slice(6);
+   let result,status=200;
+   apiLog.push({route,body});
+   if(target){
+    const r=await fetch(target.url+route,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...body,initData:target.initData})});
+    status=r.status;result=await r.json();
+    if(capture && ((!simulateOff&&phase!=="legacy")||route.endsWith("/tactical-arena/command")||route.endsWith("/tactical-arena/replay")))records.push({path:route,body,result});
+    if(route.endsWith("/tactical-arena/command"))command++;
+    if(phase==="legacy"&&route.endsWith("/tactical-foundation/state")&&result.data)delete result.data.tacticalArenaV1;
+   }else result=lookup(route,body);
+   res.writeHead(status,{"Content-Type":"application/json"}).end(JSON.stringify(result));return;
+  }
+  if(path!==stylesheet&&!/^\/(?:js\/tactical_ops\.js|images\/[\w./-]+|assets\/[\w./-]+)$/.test(path)||path.split("/").includes("..")){res.writeHead(404).end();return;}
+  if(path===stylesheet)stylesheetRequests++;
+  const file=resolve(root,path.slice(1));const ext=path.slice(path.lastIndexOf("."));
+  res.writeHead(200,{"Content-Type":MIMES[ext]??"application/octet-stream"}).end(await fs.readFile(file));
+ }catch(e){if(!res.headersSent)res.writeHead(500);res.end(String(e));}
+});
+await new Promise(ok=>app.listen(0,"127.0.0.1",ok));
+const url="http://127.0.0.1:"+app.address().port+"/";
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE,args:["--no-sandbox"]});
+const out=process.env.ARENA_QA_SHOTS;
+const duelWidth=Number(process.env.ARENA_QA_WIDTH??390);
+const video=process.env.ARENA_QA_VIDEO;
+if(video)await fs.mkdir(video,{recursive:true});
+if(out)await fs.mkdir(out,{recursive:true});
+const launches=[];
+async function open(width=390){
+ const page=await browser.newPage({viewport:{width,height:width<360?720:844},isMobile:true,hasTouch:true,reducedMotion:"reduce",...(video&&phase!=="legacy"?{recordVideo:{dir:video,size:{width:390,height:844}}}:{})});
+ const errors=[];page.on("pageerror",e=>errors.push(e.message));launches.push(errors);
+ // Existing fonts are optionally loaded by the host; no other live origins in QA.
+ await page.route("**/*",route=>route.request().url().startsWith(url)?route.continue():route.abort());
+ await page.goto(url);page.setDefaultTimeout(9000);
+ await page.getByRole("button",{name:"Browse Challenges",exact:true}).waitFor().catch(async e=>{console.error("OPEN",await page.locator("body").innerText(),errors,apiLog.slice(-5));throw e;});
+ return page;
+}
+async function challenges(page){await page.getByRole("button",{name:"Browse Challenges",exact:true}).tap();await page.getByRole("region",{name:"Challenges directory"}).waitFor();}
+async function toggle(on){
+ simulateOff=!on;
+ if(target && process.env.ARENA_QA_TOGGLE==="1"){
+   const r=await fetch(target.url+"/test-only/toggle/"+(on?"on":"off"),{method:"POST"});
+   assert.equal(r.status,200);
+   assert.equal((await r.json()).playerStoreUnchanged,true,"Arena may not mutate ordinary user stores");
+ }
+}
+try{
+ phase="legacy";
+ for(const width of [320,360,430]){
+  const page=await open(width);await challenges(page);
+  assert.equal(await page.getByRole("region",{name:"Tactical Arena",exact:true}).count(),0);
+  assert.equal(await page.locator('link[href^="'+stylesheet+'?v="]').count(),0);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await page.close();
+ }
+ assert.equal(apiLog.filter(x=>x.route.includes("/tactical-arena/")).length,0,"No speculative Arena API on old clients.");
+ assert.equal(stylesheetRequests,0,"No Arena asset request before the server grants capability.");
+ phase="initial";
+ await toggle(true);
+ let page=await open(duelWidth);
+ await challenges(page);
+ await page.getByRole("button",{name:"Open Tactical Arena",exact:true}).tap();
+ await page.getByRole("heading",{name:"Prepare your squad"}).waitFor();
+ if(target||stored.find(x=>x.path.endsWith("/tactical-arena/start"))?.body?.squadIds?.some(x=>x.startsWith("pet:"))){
+   await page.getByRole("checkbox",{name:"Shadow",exact:true}).uncheck();
+   const pet=page.locator(".t-arena-picks label").filter({hasText:/HUSKY|COMPANION/i}).getByRole("checkbox");
+   await pet.check();
+ }
+ await page.getByRole("combobox",{name:"Opponent snapshot"}).selectOption("control");
+ const deploy=page.getByRole("button",{name:"Deploy",exact:true});
+ await page.waitForFunction(()=>!Array.from(document.querySelectorAll("button")).find(b=>b.textContent.trim()==="Deploy")?.disabled);
+ assert.match(await page.locator(".t-arena-opponent").innerText(),/training/i);
+ if(out)await page.screenshot({path:resolve(out,"war-table-arena-preparation.png")});
+ await deploy.tap();
+ const board=page.getByRole("region",{name:"Tactical Arena battlefield"});
+ await board.waitFor();
+ assert.equal(await board.getByLabel("Relay control tile").count(),6);
+ assert.equal(await board.getByLabel("Squad health").locator("li").count(),6);
+ assert.equal(await board.locator('.t-arena-marker[data-side="ally"]').count(),3);
+ assert.equal(await board.locator('.t-arena-marker[data-side="enemy"]').count(),3);
+ assert.equal(await board.locator('.t-arena-marker[data-active="true"]').count(),1);
+ assert.match(await board.locator(".t-arena-zone-label").innerText(),/^Relay zone · /);
+ const cueShape=side=>board.locator('.t-arena-marker[data-side="'+side+'"]').first().evaluate(n=>getComputedStyle(n,"::before").transform);
+ assert.equal(await cueShape("ally"),"none");
+ assert.notEqual(await cueShape("enemy"),"none","Opponents are marked by a different shape, not just color.");
+ assert.equal(await board.getByLabel("Relay control tile").first().evaluate(n=>getComputedStyle(n).borderTopStyle),"dashed");
+ assert.equal(stylesheetRequests,1,"Arena stylesheet requested once for the active UI.");
+ const bounds=await board.getByLabel("Duel battlefield").boundingBox();
+ assert(bounds&&bounds.height>190&&bounds.height<380,"Battlefield should fit the War Table layout");
+ if(out)await page.screenshot({path:resolve(out,"war-table-arena-battle.png")});
+ const move=board.getByRole("button",{name:"Move",exact:true});
+ await move.tap();
+ const select=board.getByLabel("Legal target");
+ const priorTarget=await select.inputValue();
+ assert.ok(priorTarget);
+ if(video)await page.waitForTimeout(650);
+ const moveReply=page.waitForResponse(r=>r.url().endsWith("/tactical-arena/command"));
+ await board.getByRole("button",{name:"Confirm action"}).tap();
+ const moved=await (await moveReply).json();
+ assert.equal(moved.match.revision,1);
+ await toggle(false);
+ if(video)await page.waitForTimeout(700);
+ const openingVideo=page.video();
+ await page.close();
+ if(video&&openingVideo)await openingVideo.saveAs(resolve(video,"01-deploy-and-command.webm"));
+ if(!target||process.env.ARENA_QA_TOGGLE==="1"){
+  // Fresh app instance and flag OFF must still resume an already accepted duel.
+  phase="resume";
+ }
+ page=await open(duelWidth);
+ await page.getByRole("button",{name:"Resume Tactical Arena",exact:true}).tap();
+ await boardOn(page).waitFor();
+ assert.equal(stylesheetRequests,2,"Resuming a saved duel still loads Arena styles while admission is OFF.");
+ const first=apiLog.filter(x=>x.route.endsWith("/tactical-arena/start"));
+ assert.equal(first.length,1,"No implicit duplicate start on refresh.");
+ for(let i=0;i<50;i++){
+  if(await page.getByRole("region",{name:"Duel result"}).count())break;
+  const end=boardOn(page).getByRole("button",{name:"End turn",exact:true});
+  const accepted=page.waitForResponse(r=>r.url().endsWith("/tactical-arena/command"));
+  await end.tap();
+  const next=await (await accepted).json();
+  assert.ok(next.match,next.code);
+  if(video)await page.waitForTimeout(490);
+ }
+ const result=page.getByRole("region",{name:"Duel result"});
+ await result.waitFor();
+ assert.match(await result.innerText(),/No rewards/i);
+ if(simulateOff&&(!target||process.env.ARENA_QA_TOGGLE==="1"))assert.equal(await result.getByRole("button",{name:"Choose another opponent"}).count(),0);
+ await result.getByRole("button",{name:"Replay duel"}).tap();
+ const replay=page.getByRole("region",{name:"Recorded duel replay"});
+ await replay.waitFor();
+ await replay.getByRole("button",{name:"Next",exact:true}).tap();
+ assert.ok(await replay.getByText(/^2 \/ /).count());
+ await page.keyboard.press("Escape");
+ await result.waitFor();
+ if(out)await page.screenshot({path:resolve(out,"war-table-arena-result.png")});
+ assert.equal(apiLog.filter(x=>x.route.endsWith("/tactical-arena/start")).length,1);
+ assert.equal(apiLog.filter(x=>x.route.endsWith("/tactical-arena/replay")).length,1);
+ assert.ok(apiLog.every(x=>!x.route.endsWith("/continue")&&!x.route.endsWith("/settle")));
+ if(target&&process.env.ARENA_QA_REMATCH==="1"){
+  const oldMatch=apiLog.find(x=>x.route.endsWith("/tactical-arena/replay")).body.matchId;
+  await toggle(true);
+  await page.close();page=await open(duelWidth);
+  await challenges(page);
+  await page.getByRole("button",{name:"Open Tactical Arena",exact:true}).tap();
+  await page.getByRole("button",{name:"Choose another opponent"}).tap();
+  await page.getByRole("combobox",{name:"Opponent snapshot"}).selectOption("guard");
+  const nextStart=page.waitForResponse(r=>r.url().endsWith("/tactical-arena/start"));
+  await page.getByRole("button",{name:"Deploy",exact:true}).tap();
+  const rematch=await (await nextStart).json();
+  assert.notEqual(rematch.match.id,oldMatch);
+  assert.equal(rematch.match.revision,0);
+  assert.deepEqual(rematch.match.score,{ally:0,enemy:0});
+  assert.ok(!rematch.match.result);
+  console.log("PASS signed rematch selects another opponent and starts a new zero-score duel.");
+ }
+ for(const errors of launches)assert.deepEqual(errors,[]);
+ if(video){await page.waitForTimeout(1000);const complete=page.video();await page.close();await complete?.saveAs(resolve(video,"02-resume-and-replay.webm"));}
+ if(capture&&target)await fs.writeFile(capture,JSON.stringify(records.filter(x=>x.result?.ok===true))+"\n");
+ console.log("PASS Tactical Ops War Table Arena: legacy hidden 320/360/430px, signed preview/deploy/command/refresh/OFF resume/defeat/replay at "+duelWidth+"px"+(target?" (real signed backend)":" (captured backend contract)"));
+}finally{await browser.close();await new Promise(ok=>app.close(ok));}
+function boardOn(page){return page.getByRole("region",{name:"Tactical Arena battlefield"});}

@@ -1,3 +1,5 @@
+import {TacticalArenaEntry,TacticalArena} from "./TacticalArena";
+import type {ArenaState} from "../host/tacticalArena";
 import { LegacyChapterRecovery } from "./LegacyChapterRecovery";
 import {CampaignReplay,ReplayResult,useReplay} from "./CampaignReplay";
 import type {ReplayBinding,ReplayOperation,ReplayPick} from "../host/campaignReplay";
@@ -289,7 +291,7 @@ function holdBrief(progression: FoundationProgressionState | null) {
   return { mission: resolved, copy: `${trace} · HOUND round ${round}. ${entry} entry.` };
 }
 
-function WarTable() {
+function WarTable({openArena}:{openArena:(state:ArenaState)=>void}) {
   const [deckTab, setDeckTab] = useState<"command" | "missions" | "squad" | "archive">("command");
   // Category selection is presentation state only; it never starts or accepts a run.
   const [operationCategory, setOperationCategory] = useState<WarTableCategory | null>(null);
@@ -570,6 +572,7 @@ function WarTable() {
         {deckTab === "command" ? <div className="t-command-pane t-cdv2-overview" aria-label="Command overview">
         {op03Error?<p className="t-wt-error" role="alert">{op03Error}</p>:null}
         <WarTableAccepted actions={accepted} busy={loading||replayBusy} onSelect={selectSaved}/>
+        <TacticalArenaEntry capable={progression?.tacticalArenaV1===true} command onOpen={openArena}/>
         {!accepted.length ? <>{nextCampaign && !firstReward ? <section className="t-panel t-wtv3-next" aria-label="Recommended next operation">
           <span className="t-wtv2-eyebrow">STORY CAMPAIGN · OPERATION 03</span><h2>{nextCampaign.title}</h2>
           <p>{nextCampaign.detail}</p>
@@ -783,6 +786,7 @@ function WarTable() {
             <button type="button" className="t-btn" onClick={() => { setOperationCategory(null); setDeckTab("command"); deckRef.current?.scrollTo({ top: 0 }); }}>COMMAND RECORDS</button>
           </div>
         </section> : null}
+        <TacticalArenaEntry capable={progression?.tacticalArenaV1===true} command={false} onOpen={openArena}/>
         <CounterstrikeCard />
         {progression?.lastHowl ? <LastHowlCard /> : null}
         {trials?.enabled || trials?.activeRun ? <section className="t-panel t-wt-section" aria-label="Relay Pressure levels">
@@ -1944,6 +1948,8 @@ export function TacticalApp() {
   const receipt = firstSession()?.view().result;
 
   const screen = useBattleStore((s) => s.screen);
+  const [arena,setArena]=useState<ArenaState|null>(null);
+  useEffect(()=>{if(screen!=="war-table")setArena(null);},[screen]);
   const replayOp03=useBattleStore(s=>s.replayRun?.operationId==="op03"&&s.replayRun.runId===s.currentRunKey);
   const lastHowl = useBattleStore((s) => s.lastHowl);
   const selectSkill = useBattleStore((s) => s.selectSkill);
@@ -1959,6 +1965,7 @@ export function TacticalApp() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (arena) return;
       if (document.querySelector("#tacticalOpsRoot dialog[data-op03-cinematic][open], #tacticalOpsRoot dialog[data-origin-cinematic][open]")) return;
       const st = useBattleStore.getState();
       const actor = st.battle.units.find((u) => u.id === st.battle.activeId);
@@ -1974,7 +1981,7 @@ export function TacticalApp() {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("pointerdown", unlock);
     };
-  }, [selectSkill, skipTurn]);
+  }, [selectSkill, skipTurn, arena]);
 
   useEffect(() => {
     setMuted(muted);
@@ -1984,7 +1991,7 @@ export function TacticalApp() {
     <div className="t-shell" data-screen={receipt?.confirmed ? "results" : screen}>
       {receipt?.confirmed ? <RecordedFirstResult receipt={receipt} /> : <>
       {screen === "hub" ? <Hub /> : null}
-      {screen === "war-table" ? <WarTable /> : null}
+      {screen === "war-table" ? arena ? <TacticalArena initial={arena} onExit={()=>setArena(null)}/> : <WarTable openArena={setArena}/> : null}
       {screen === "brief" ? useBattleStore.getState().selectedMissionId===COUNTERSTRIKE_ID ? <CounterstrikeBrief/> : <Brief /> : null}
       {screen === "battle" ? <><BattleScreen />{!replayOp03?<><DeadAirArrival key={"dead:"+useBattleStore.getState().currentRunKey}/><C1ArrivalCinematic key={useBattleStore.getState().currentRunKey}/></>:null}</> : null}
       {screen === "sector" ? <Sector /> : null}
