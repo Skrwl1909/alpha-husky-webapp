@@ -238,7 +238,7 @@
       // Dedicated cache key so Telegram cannot keep the v2.2.1 IIFE
       // even when window.WEBAPP_VER is stale.
       const prev = global.WEBAPP_VER;
-      global.WEBAPP_VER = "tops-3.9.24-tactical-arena-v1";
+      global.WEBAPP_VER = "tops-3.9.25-tactical-arena-preview";
       try {
         await loadScript("js/tactical_ops.js");
       } finally {
