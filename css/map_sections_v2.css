@@ -2726,3 +2726,20 @@ body.ah-perf-lite #mapV2Mount .map-v2-poi[data-map-v2-ftue-target="true"] .map-v
   #mapBack.is-map-v2-active .map-head{min-height:38px;gap:6px}
   #mapBack.is-map-v2-active .map-v2-map-mode > .map-v2-objective{top:calc(49px + env(safe-area-inset-top));}
 }
+
+/* A ready V3 iframe owns the title; keep the native close control and V2 HUD. */
+#mapBack.is-map-v2-active:has(#mapV2Mount[data-map-v3-immersive="true"]) .map-head{
+  top:max(6px,calc(var(--ah-chrome-top,0px) - var(--ah-inset-top,0px) + 4px));
+  left:auto;right:10px;
+  min-height:44px;
+  padding:0;
+  border:0;
+  background:none;
+  backdrop-filter:none;
+  box-shadow:none;
+  clip-path:none;
+}
+#mapBack.is-map-v2-active:has(#mapV2Mount[data-map-v3-immersive="true"]) .map-head-main{display:none}
+#mapBack.is-map-v2-active:has(#mapV2Mount[data-map-v3-immersive="true"]) #closeMap{
+  width:44px;height:44px;flex:0 0 44px;border-radius:5px;
+}
