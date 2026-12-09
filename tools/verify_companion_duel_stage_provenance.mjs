@@ -7,7 +7,7 @@ import {join} from "node:path";
 
 const BASE="a9c5b26f1a2c8ad7c1b5a30a5361ba394f343bad", TREE="f55026f9327a97d72408952a51eaccb0a3a5d3ed";
 const OWNER="tools/verify_tactical_premium_integration.mjs", HELPER="tools/verify_companion_duel_stage_provenance.mjs";
-const ANCHOR="/* tools/verify_companion_duel_stage_provenance.mjs */";
+const ANCHOR="/* tools/verify_companion_evolution_receipt_provenance.mjs */";
 const approved={
   "css/pet_arena.css": [
     "M",

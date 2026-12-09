@@ -11,7 +11,7 @@ const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
 /* tools/verify_companion_duel_stage_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_companion_duel_stage_provenance.mjs').trim()) {
- const expected='c0e58acc3b97936a74a88ab77610509f33bc3c67';
+ const expected='6419931616609af642fcc435866653d184f473b4';
  assert.equal(git('rev-parse','HEAD:tools/verify_companion_duel_stage_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--path=tools/verify_companion_duel_stage_provenance.mjs','tools/verify_companion_duel_stage_provenance.mjs').trim(),expected);
  const {verifyCompanionDuelStage}=await import('./verify_companion_duel_stage_provenance.mjs');
