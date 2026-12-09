@@ -68,6 +68,7 @@
     arena_already_queued: "Another Arena search is already in progress. It must resolve or expire first.",
     arena_unavailable_on_dev_fresh: "This isolated account can inspect the Arena but cannot enter or spend materials.",
     practice_free_only: "This search is not eligible for free practice.", match_unavailable: "The match is no longer available.",
+    leave_free_only: "This entry can’t be cancelled here.",
     queue_unavailable: "The matchmaker could not start a search right now.", insufficient_dust: "The pending upgrade needs more Rune Dust.",
     pending_conflict: "An earlier upgrade is awaiting confirmation. Finish that request first.",
     request_conflict: "This request no longer matches the server’s record. Refresh the Arena and check the result.",
@@ -371,6 +372,7 @@
         render();
         if (focus) el(focus)?.focus({preventScroll:true});
       } else {
+        syncWaitingStatus();
         syncQueueCountdown();
         schedulePoll();
       }
@@ -388,6 +390,7 @@
         render();
         if (focus) el(focus)?.focus({preventScroll:true});
       } else {
+        syncWaitingStatus(false);
         schedulePoll();
       }
       return false;
@@ -494,36 +497,55 @@
   function renderLobby(target, card) {
     const model = state.model, queue = queueInfo(), rank = model.rank;
     const disabled = state.busy || !!state.pending;
-    const opponent = model.opponent;
     const ready = model.available !== false && model.canQueue !== false && (integer(model.freeLeft) ?? 0) > 0;
     const equipped = state.selectedPetId === text(model.equippedPetId);
     const queuedPet = model.pets.find(p => text(p.id) === text(queue?.petId));
+    const receipt = normalizeReceipt(model);
+    const points = typeof rank?.points === "number" && Number.isInteger(rank.points) ? rank.points : shown(rank?.points);
     target.innerHTML = `<section class="pa-compact">${card}
-      ${rank?.name ? `<div class="pa-card pa-card-title"><strong>${e(rank.name)}</strong><span class="pa-muted">${shown(rank.points)} pts · ${shown(rank.wins)} W / ${shown(rank.losses)} L</span></div>` : ""}
+      ${rank?.name ? `<div class="pa-card pa-card-title"><strong>${e(rank.name)}</strong><span class="pa-muted">${points} pts · ${shown(rank.wins)} W / ${shown(rank.losses)} L</span></div>` : ""}
       <div class="pa-card pa-compact"><div class="pa-card-title"><h3>${queue ? "Match search" : "Free Duel"}</h3><span class="pa-chip">${shown(model.freeLeft)} free left</span></div>
-        ${queue ? `<p class="pa-muted">${(queue.petName || queuedPet?.name) ? e(queue.petName || queuedPet.name) + " is queued. " : ""}The match is resolved automatically by the Arena once an opponent is found.</p>
+        <p class="pa-muted" role="status" data-pa-waiting></p>
+        ${queue ? `${(queue.petName || queuedPet?.name) ? `<p class="pa-muted">${e(queue.petName || queuedPet.name)} is queued.</p>` : ""}
           <p class="pa-muted" data-pa-countdown></p>
-          ${state.queueDeadline !== null ? `<button type="button" class="pa-primary" data-pa-practice disabled>Enter practice</button>` : ""}`
-          : `<p class="pa-muted">${opponent?.name ? "Opponent: " + e(opponent.name) + (opponent.archetype ? " · " + e(label(opponent.archetype)) : "") : "Your opponent is found through the existing Arena matchmaker. Watch the server-confirmed duel after it resolves."}</p>
-            ${!equipped ? '<p class="pa-muted">Only your equipped companion can queue. Equipping also changes your Tactical Ops companion.</p>' : ""}
+          <div class="pa-actions">${state.queueDeadline !== null ? '<button type="button" class="pa-primary" data-pa-practice disabled>Enter practice</button>' : ""}
+            ${queue.canLeave === true ? `<button type="button" data-pa-leave ${disabled ? "disabled" : ""}>Leave queue</button>` : ""}</div>`
+          : `${!equipped ? '<p class="pa-muted">Equip this pet to enter. This also changes your Tactical Ops companion.</p>' : ""}
             ${ready && !equipped
               ? `<button type="button" data-pa-equip ${disabled ? "disabled" : ""}>Equip companion</button>`
-              : `<button type="button" class="pa-primary" data-pa-queue ${disabled || !ready ? "disabled" : ""}>${ready ? "Find opponent" : model.available === false ? "Arena unavailable" : "No free entries available"}</button>`}`}
+              : `<button type="button" class="pa-primary" data-pa-queue ${disabled || !ready ? "disabled" : ""}>${ready ? "Find opponent" : model.available === false ? "Arena unavailable" : "No free entries available"}</button>`}
+            ${ready && equipped ? '<p class="pa-muted">No match? Practice unlocks after a short wait.</p>' : ""}`}
         </div>
-      <div class="pa-actions"><button type="button" data-pa-legacy ${disabled ? "disabled" : ""}>Watch last duel</button>
+      <div class="pa-actions"><button type="button" data-pa-legacy ${disabled ? "disabled" : ""}>${receipt?.mode === "ranked" && receipt.id !== state.battleSeenId ? "Watch duel result" : "Watch last duel"}</button>
         <button type="button" data-pa-tab="passives" ${state.busy ? "disabled" : ""}>Improve this pet</button></div></section>`;
+    syncWaitingStatus();
     if (queue) {
       syncQueueCountdown();
       state.queueTimer = w.setInterval(syncQueueCountdown, 1000);
-      schedulePoll();
     }
+    schedulePoll();
+  }
+
+  function syncWaitingStatus(connected = true) {
+    const node = el("[data-pa-waiting]");
+    if (!node) return;
+    const count = integer(state.model?.waitingCount);
+    const q = queueInfo();
+    const message = !connected ? "Couldn’t refresh the queue. Reconnecting…"
+      : q?.resolving ? "Finishing your duel…"
+      : count === null ? "Search for a match in Pet Arena."
+      : count === 0 ? "No opponents waiting right now."
+      : count === 1 ? "1 opponent waiting."
+      : `${count} opponents waiting.`;
+    // Keep focus and avoid repeating the same announcement during polling.
+    if (node.textContent !== message) node.textContent = message;
   }
 
   function syncQueueCountdown() {
     const countdown = el("[data-pa-countdown]"), practice = el("[data-pa-practice]");
     if (!countdown) return;
     if (state.queueDeadline === null) {
-      countdown.textContent = queueInfo()?.resolving ? "The server is resolving the confirmed match." : "Waiting for the matchmaker.";
+      countdown.textContent = queueInfo()?.resolving ? "" : "Waiting for the matchmaker.";
       if (practice) practice.disabled = true;
       return;
     }
@@ -534,11 +556,12 @@
 
   function schedulePoll() {
     w.clearTimeout(state.poll);
-    if (state.open && state.tab === "duel" && !state.battle && !!queueInfo()) {
+    if (state.open && state.tab === "duel" && !state.battle && state.model?.available !== false &&
+        (queueInfo() || integer(state.model?.waitingCount) !== null)) {
       state.poll = w.setTimeout(() => {
         if (document.hidden || state.busy || state.pending) schedulePoll();
         else void loadState({background:true});
-      }, 3500);
+      }, queueInfo() ? 3500 : 5000);
     }
   }
 
@@ -856,7 +879,11 @@
       state.reviewKey = null;
       const model = result.state || result;
       const battle = result.battle || result.receipt?.battle;
-      const note = result.queueRequestExpired ? "The original search expired. No new entry was started." : action.description;
+      const note = result.queueRequestExpired ? "The original search ended. No new entry was started."
+        : result.leaveStatus === "settling" ? "Your match was already found. The duel is finishing."
+        : result.leaveStatus === "matched" ? "Your duel is ready."
+        : result.leaveStatus === "ended" ? "That search has already ended."
+        : action.description;
       if (applyModel(model)) render();
       else await loadState();
       if (view !== state.view) return;
@@ -933,6 +960,11 @@
     if (btn.hasAttribute("data-pa-queue")) {
       if (state.selectedPetId === text(state.model?.equippedPetId)) void mutate(API + "/queue",
         {petId:state.selectedPetId}, "Arena entry confirmed.");
+      return;
+    }
+    if (btn.hasAttribute("data-pa-leave")) {
+      const q = queueInfo();
+      if (q?.canLeave === true && !q.resolving) void mutate(API + "/leave", {queueId:q.id}, "Left the queue.");
       return;
     }
     if (btn.hasAttribute("data-pa-practice")) {

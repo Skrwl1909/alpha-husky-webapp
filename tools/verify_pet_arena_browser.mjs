@@ -117,6 +117,97 @@ async function connect(page, {legacy = false} = {}) {
   });
   return { get upgrades(){return upgrades}, get starts(){return starts},get practices(){return practices} };
 }
+
+async function competitivePair(request, context = {}) {
+  const sides = [];
+  try {
+    for (let index = 0; index < 2; index++) {
+      const page = await browser.newPage({viewport:{width:390,height:844},hasTouch:true,reducedMotion:"reduce"});
+      const dm = page.getByRole("dialog",{name:"Pet Arena"});
+      const open = page.getByRole("button",{name:"Open Arena"});
+      const waiting = dm.locator("[data-pa-waiting]");
+      sides.push({page,dm,open,waiting});
+      await permitOfflineArt(page);
+      await page.route("**/webapp/**", async route => {
+        const path = new URL(route.request().url()).pathname;
+        const body = route.request().postDataJSON();
+        const {status, json} = await request(index,path,body);
+        await route.fulfill({status,json});
+      });
+      await page.goto(url);
+      await open.tap();
+      await waiting.getByText("No opponents waiting right now.",{exact:true}).waitFor();
+    }
+    const [a,b] = sides;
+    const start = side => side.dm.getByRole("button",{name:"Find opponent"}).tap();
+    const leave = side => side.dm.getByRole("button",{name:"Leave queue"}).tap();
+    const close = side => side.dm.getByRole("button",{name:"Close Pet Arena"}).tap();
+    const expectedCount = (side,count) => side.waiting.getByText(count ? "1 opponent waiting." : "No opponents waiting right now.",{exact:true}).waitFor();
+    await start(a);
+    await expectedCount(b,1);
+    if (context.screens) await b.page.screenshot({path:context.screens + "/waiting.png"});
+    await leave(a);
+    await a.dm.getByText("Left the queue.",{exact:true}).waitFor();
+    await expectedCount(b,0);
+    await start(a);
+    await expectedCount(b,1);
+    await close(a);
+    await start(b);
+    const finish = side => side.dm.getByRole("button",{name:"Skip to result"}).tap();
+    await finish(b);
+    await a.open.tap();
+    await a.dm.getByRole("button",{name:"Watch duel result"}).tap();
+    await finish(a);
+    const states = await Promise.all([0,1].map(i=>request(i,"/webapp/pet-arena/state",{}).then(x=>x.json)));
+    assert.ok(states[0].lastBattle.id);
+    assert.equal(states[0].lastBattle.id,states[1].lastBattle.id);
+    assert.deepEqual(states.map(s=>s.rank.points).sort((a,b)=>a-b),[-4,10]);
+    for (const [i, side] of sides.entries()) {
+      const receipt = states[i].lastBattle;
+      assert.match(await side.dm.locator("[data-pa-result]").textContent(),receipt.outcome === "win" ? /Victory/ : /Defeat/);
+      const last = receipt.events.at(-1);
+      assert.match(await side.dm.locator("[data-side=player] progress").getAttribute("aria-valuetext"),new RegExp("^"+last.playerHp+" of "));
+      await side.dm.getByRole("button",{name:"Replay duel"}).tap();
+      await finish(side);
+      assert.deepEqual((await request(i,"/webapp/pet-arena/state",{})).json.rank,states[i].rank);
+    }
+    if (context.screens) await a.page.screenshot({path:context.screens + "/recovered-result.png"});
+    return {matched:true,eventCounts:states.map(s=>s.lastBattle.events.length),recovered:true,rankDeltas:states.map(s=>s.rank.points)};
+  } finally {
+    await Promise.all(sides.map(side=>side.page.close()));
+  }
+}
+
+function competitiveFixture() {
+  let queued = [null,null], battles = [null,null], points = [0,0], id = 0;
+  return async (i,path,body) => {
+    const j = 1-i;
+    const ownPet = pets[i];
+    let leaveStatus, battle;
+    if (path === "/webapp/pet-arena/queue") {
+      assert.equal(body.petId,ownPet.id);
+      assert.ok(body.run_id);
+      queued[i] = {id:"queue-test-"+ ++id,petId:ownPet.id,practiceIn:180,expiresIn:600,canLeave:true};
+      if (queued[j]) {
+        queued = [null,null];
+        battles = [
+          {...duel,mode:"ranked",outcome:"win"},
+          {...duel,mode:"ranked",outcome:"loss"}
+        ];
+        points = [10,-4];
+        battle = battles[i];
+      }
+    } else if (path === "/webapp/pet-arena/leave") {
+      assert.equal(body.queueId,queued[i].id);
+      assert.ok(body.run_id);
+      queued[i] = null;
+      leaveStatus = "cancelled";
+    } else if (path !== "/webapp/pet-arena/state") return {status:404,json:{ok:false}};
+    return {status:200,json:{ok:true,pets:[ownPet],selectedPetId:ownPet.id,equippedPetId:ownPet.id,
+      resources:{},passives:[],queue:queued[i],waitingCount:Number(Boolean(queued[j])),freeLeft:2,
+      rank:{name:"Scout",points:points[i]},lastBattle:battles[i],leaveStatus,battle}};
+  };
+}
 try {
   const page = await browser.newPage({viewport:{width:320,height:640},reducedMotion:'reduce'});
   const fail = [];
@@ -302,6 +393,20 @@ try {
   await lite.close();
 
   console.log('PASS Pet Arena: own-pet/equip, passive preview + idempotent retry, queue/practice, server receipt renderer, zero HP, art anchors/trigger icons, reduced motion, rollback compatibility and 320–430 px');
+
+  console.log("PASS Pet Arena two-browser flow (controlled contract):", await competitivePair(competitiveFixture()));
+  if (process.env.PET_ARENA_QA_SIGNED_PAIR) {
+    const {origin,initData} = JSON.parse(await readFile(process.env.PET_ARENA_QA_SIGNED_PAIR,"utf8"));
+    assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/);
+    assert.equal(initData.length,2);
+    const report = await competitivePair(async (i,path,body) => {
+      if (!path.startsWith("/webapp/pet-arena/")) return {status:404,json:{ok:false}};
+      const result = await fetch(origin+path,{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({...body,initData:initData[i]})});
+      return {status:result.status,json:await result.json()};
+    },{screens:process.env.PET_ARENA_PAIR_SCREENSHOTS});
+    console.log("PASS Pet Arena two-browser flow (isolated signed HTTP):", report);
+  }
 
   // Optional actual server + engine QA, with an explicitly isolated local fixture.
   const qa = process.env.PET_ARENA_QA_BACKEND;
