@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import {createGameSession} from '../world-map-v3/24v-rc1/js/game-session.js';
+import {REGION_NODES} from '../world-map-v3/24v-rc1/js/progression.js';
+const tick=()=>new Promise(r=>setImmediate(r));let count=0;const test=async(name,f)=>{await f();count++;console.log('PASS',name)};
+let requests=[],calls=[],listeners=new Set(),events=new Map(),account='A',fallback=0,view=null,relay={valid:true,canOpenRelay7:false,relay7Available:true};
+const ids=Object.values(REGION_NODES).flat();const catalog=ids.filter(x=>x!=='world_exploration').map(id=>({id,action:'building_enter'}));const sub=fn=>{listeners.add(fn);return()=>listeners.delete(fn)};
+const host={MapRuntimeData:{getCatalog:()=>({nodes:catalog}),subscribe:sub},AHMap:{getNodeRuntimeState:()=>null,subscribe:sub},CTA:{subscribe:sub},WorldExploration:{getSnapshot:()=>relay,subscribe:sub},MapObjectiveResolver:{getCurrent:()=>null},addEventListener:(e,f)=>events.set(e,f),removeEventListener:(e)=>events.delete(e)};
+let nodeReturn=true,hold=null;
+const session=createGameSession({host,readFoundation:()=>new Promise((resolve,reject)=>requests.push({resolve,reject})),readAccount:()=>account,openNode:async id=>{calls.push(['node',id]);return hold?await hold:nodeReturn},openSurface:id=>{calls.push(['surface',id]);return true},onFallback:()=>fallback++});
+session.subscribe(v=>view=v);
+const state=(name='Rustfang')=>({version:1,revision:3,foundationStage:'completed',equippedPet:{id:'private-id',name},packMastery:{'pet:private-id':{stage:2,progress:3}},operations:{'broken-signal':{status:'cleared',missions:{'broken-signal-breach':'cleared'}}}});
+await test('unknown foundation and locked Relay remain independent',()=>{assert.equal(view.companion,null);assert.equal(view.locations.dead_relay_exchange.access,'locked')});
+await test('all 15 nodes and one separate surface use native callbacks',async()=>{for(const [region,nodes] of Object.entries(REGION_NODES))for(const id of nodes)assert.equal(await session.enter(region,id),true);assert.equal(calls.length,16);assert.equal(calls.filter(x=>x[0]==='surface').length,1)});
+await test('foreign region, unknown destination and Locked Horizons rejected',async()=>{assert.equal(await session.enter('locked_horizons','alpha_den'),false);assert.equal(await session.enter('citadel','world_exploration'),false);assert.equal(await session.enter('citadel','__proto__'),false);assert.equal(calls.length,16)});
+await test('parallel attempts rejected; native false preserved',async()=>{let release;hold=new Promise(r=>release=r);const p=session.enter('citadel','alpha_den');assert.equal(await session.enter('citadel','vault_forge'),false);release(false);assert.equal(await p,false);hold=null});
+await test('late response cannot overwrite newer account snapshot',async()=>{const second=session.refresh();requests[1].resolve(state('New pet'));await second;requests[0].resolve(state('Old pet'));await tick();assert.equal(view.companion.name,'New pet');assert.equal(view.mastery.PET.stage,2);assert.ok(!JSON.stringify(view).includes('private-id'))});
+await test('unknown incomplete Relay booleans never become false unlock',async()=>{relay={valid:true,canOpenRelay7:true};for(const f of listeners)f();await tick();assert.equal(view.locations.dead_relay_exchange.access,'unknown');relay={valid:true,canOpenRelay7:true,relay7Available:true};for(const f of listeners)f();await tick();assert.equal(view.locations.dead_relay_exchange.access,'ready')});
+await test('refresh failure removes stale progression',async()=>{const p=session.refresh();assert.equal(view.companion,null);requests[2].reject(Error('offline'));await p;assert.equal(view.operations,null)});
+await test('account change rejects entry and requests V2 fallback',async()=>{account='B';assert.equal(await session.enter('citadel','alpha_den'),false);assert.equal(fallback,1)});
+await test('dispose removes subscriptions and all further dispatch',async()=>{session.dispose();assert.equal(listeners.size,0);assert.equal(events.size,0);assert.equal(await session.enter('citadel','alpha_den'),false)});
+console.log(`${count} game-session contract groups passed (mocked callbacks; no live account or UI).`);
+// Independent pet read is projected without exposing raw IDs, and never needs Foundation to resolve first.
+let v=null;
+const second=createGameSession({host,readFoundation:async()=>null,readPets:async()=>({pets:[{id:'private-pet',type:'rustfang',name:'Rustfang',level:3,is_active:true}]}),openNode:()=>true,openSurface:()=>true,onFallback:()=>{}});
+second.subscribe(x=>v=x);await tick();assert.equal(v.companion.portrait,'rustfang');assert.equal(v.companion.level,3);assert.ok(!JSON.stringify(v).includes('private-pet'));second.dispose();console.log('PASS independent equipped pet read, known local portrait and no raw ID');

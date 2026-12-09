@@ -28,6 +28,9 @@ jobs:
       - run: node tools/verify_first_session_reward_handoff_browser.mjs
       - run: node tools/verify_tactical_targeting_miss_browser.mjs
       - run: node tools/verify_first_session_atlas_map_browser.mjs
+      - run: (cd world-map-v3/24v-rc1 && sha256sum --strict -c ../../docs/world-map-v3-runtime.sha256)
+      - run: node tools/verify_world_map_v3_game_session.mjs
+      - run: node tools/verify_world_map_v3_native_browser.mjs
       - run: node tools/verify_first_session_hub_pets_v1.mjs
       - run: node tools/verify_browser_guest_entry_v1.mjs && node tools/verify_browser_ftue_oath_continuity.mjs
       - run: npm run build:tactical-ops && git diff --exit-code -- js/tactical_ops.js js/boot_loaders.js

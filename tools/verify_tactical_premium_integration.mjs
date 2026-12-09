@@ -9,6 +9,14 @@ const heads=['02908d0c2e9d65c16efc406cff3fae3f6316cade','de5a506d1142b2c61eb8fd8
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1024});
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
+/* tools/verify_world_map_v_three_native_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_world_map_v_three_native_provenance.mjs').trim()) {
+ const expected='314b5ce7a31561977e36ab68d3cb95d4ff7b3c1a';
+ assert.equal(git('rev-parse','HEAD:tools/verify_world_map_v_three_native_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_world_map_v_three_native_provenance.mjs','tools/verify_world_map_v_three_native_provenance.mjs').trim(),expected);
+ const {verifyWorldMapVThreeNative}=await import('./verify_world_map_v_three_native_provenance.mjs');
+ verifyWorldMapVThreeNative(expected);process.exit(0);
+}
 /* tools/verify_tactical_arena_early_access_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_tactical_arena_early_access_provenance.mjs').trim()) {
  const expected='2de646c3c1556384b12852dc2ba8cf8989f5943a';

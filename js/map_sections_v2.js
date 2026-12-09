@@ -12,6 +12,80 @@
     lunarUnsubscribe: null,
   };
 
+  // World Map V3 presentation over the existing native router and V2 fallback.
+  // Emergency Vercel release toggle: set this to false and bump the host cache key.
+  const WORLD_MAP_V3_RELEASE = true;
+  let v3Session = null, v3Loading = false, v3Generation = 0, v3Declined = false, v3Surface = false;
+  let v3Camera = null, v3CameraAccount = null;
+  function v3Account() {
+    // Only compare within the parent document. Never publish auth material to the frame.
+    return global.__ahAlphaAccountSession?.sessionToken || global.__ahAlphaAccountSession?.session_token ||
+      global.Telegram?.WebApp?.initDataUnsafe?.user?.id || null;
+  }
+  function v3Enabled() {
+    if (!WORLD_MAP_V3_RELEASE || global.__AH_WORLD_MAP_V3__ === false) return false;
+    try { return new URLSearchParams(global.location.search).get("map_v3") !== "0"; }
+    catch (_) { return true; }
+  }
+  function stopV3(remember = false) {
+    v3Generation++; v3Loading = false;
+    const session = v3Session; v3Session = null;
+    if (session) {
+      if (remember) { v3Camera = session.snapshot(); v3CameraAccount = v3Account(); }
+      try { session.dispose(); } catch (error) { console.warn("[MapV3] dispose", error); }
+    }
+  }
+  async function readV3Foundation() {
+    // Same authenticated client and read-only endpoint used by FoundationProgression.
+    const post = global.apiPost || global.S?.apiPost || global.AH?.apiPost;
+    if (typeof post !== "function") throw Error("Foundation unavailable");
+    const response = await post("/webapp/tactical-foundation/state", {});
+    if (response?.ok !== true || !response.data || typeof response.data !== "object") throw Error("Foundation unavailable");
+    return response.data;
+  }
+  async function readV3Pets() {
+    const post = global.apiPost || global.S?.apiPost || global.AH?.apiPost;
+    if (typeof post !== "function") throw Error("Pets unavailable");
+    const response = await post("/webapp/pets/state", {});
+    if (!response || response.ok === false) throw Error("Pets unavailable");
+    return response.pets || response.data || response;
+  }
+  function fallbackV3() {
+    stopV3(); v3Declined = true; v3Surface = false; v3Camera = null; v3CameraAccount = null;
+    if (state.active && state.root) renderWorld();
+  }
+  async function startV3() {
+    if (!state.active || !state.root || !v3Enabled() || v3Declined || v3Surface || v3Loading || v3Session || !getCatalogNodes().length) return;
+    const generation = ++v3Generation, root = state.root;
+    v3Loading = true;
+    try {
+      const module = await import("../world-map-v3/24v-rc1/js/game-host.js");
+      if (generation !== v3Generation || !state.active || state.root !== root) return;
+      v3Session = module.mountGameWorld({host:global, container:root,
+        readAccount:v3Account, readFoundation:readV3Foundation, readPets:readV3Pets,
+        restore:v3CameraAccount === v3Account() && v3CameraAccount !== null ? v3Camera : null,
+        closeMap: () => global.closeMapCanonical?.({ source: "world-map-v3-back" }),
+        openNode: async (id) => {
+          if (!state.active || !v3Session) return false;
+          const node = getNode(id);
+          if (!node || typeof global.MapActivityRouter?.open !== "function") return false;
+          // Same invocation as the original V2 POI. Native router owns locks and close.
+          return global.MapActivityRouter.open(node.id, { node });
+        },
+        openSurface: (id) => {
+          if (!state.active || !v3Session || id !== "world_exploration") return false;
+          const section = getSections().find(s => s.campaignSurfaces?.some(x => x.surfaceId === id));
+          if (!section) return false;
+          stopV3(true); v3Surface = true;
+          state.selectedNodeId = null; state.selectedSurfaceId = id;
+          renderSection(section.sectionId); // mounts the real WorldExploration surface
+          return true;
+        }, onFallback:fallbackV3});
+    } catch (error) {
+      if (generation === v3Generation) { console.warn("[MapV3] fallback", error); fallbackV3(); }
+    } finally { if (generation === v3Generation) v3Loading = false; }
+  }
+
   function asText(value) {
     return String(value == null ? "" : value).trim();
   }
@@ -932,6 +1006,8 @@
   }
 
   function renderSection(sectionId) {
+    // A native V2 interaction made while V3 is warming wins.
+    if (v3Loading || v3Session) { stopV3(true); v3Declined = true; }
     if (!state.root || !state.active) return;
     stopRuntimeUpdates();
     unmountWorldExplorationSurface();
@@ -981,6 +1057,7 @@
 
   function mount(root) {
     if (!root || typeof root.replaceChildren !== "function") return false;
+    if (state.root && state.root !== root) { stopV3(); v3Declined = false; v3Surface = false; }
     if (state.root && state.root !== root) {
       stopRuntimeUpdates();
       stopCTAUpdates();
@@ -991,16 +1068,22 @@
 
   function open() {
     if (!state.root) return false;
+    if (state.active) {
+      if (!state.sectionId) void startV3();
+      return true;
+    }
     state.active = true;
     state.root.hidden = false;
     renderWorld();
     startCTAUpdates();
     startLunarUpdates();
+    void startV3();
     return true;
   }
 
   function close() {
     if (!state.root) return;
+    stopV3(true); v3Declined = false; v3Surface = false;
     stopRuntimeUpdates();
     stopCTAUpdates();
     stopLunarUpdates();
@@ -1017,6 +1100,8 @@
 
   function back() {
     if (!state.active) return false;
+    if (v3Session) return v3Session.back();
+    if (v3Surface) { v3Surface = false; renderWorld(); void startV3(); return true; }
     if (state.selectedNodeId || state.selectedSurfaceId) {
       state.selectedNodeId = null;
       state.selectedSurfaceId = null;
@@ -1031,7 +1116,7 @@
   }
 
   global.addEventListener("ah:pursuit-state-changed", () => {
-    if (!state.active) return;
+    if (!state.active || v3Session || v3Loading) return;
     if (state.sectionId) renderSection(state.sectionId);
     else renderWorld();
   });

@@ -18,7 +18,7 @@ init({onboarding:"off"});`;
 const server=await createServer({configFile:false,cacheDir:"node_modules/.vite-first-session-atlas-map",optimizeDeps:{include:["react","react-dom","react-dom/client","react/jsx-dev-runtime","lucide-react","zustand"]},server:{host:"127.0.0.1",port:0},plugins:[{
  name:"first-session-atlas-map",
  configureServer(s){s.middlewares.use((req,res,next)=>{
-  if(req.url==="/__map-shell"){
+  if(req.url?.split("?")[0]==="/__map-shell"){
    res.setHeader("Content-Type","text/html");
    return res.end(readFileSync("index.html","utf8").replace('<base href="https://app.alphahusky.win/"','<base href="/"'));
   }
@@ -84,7 +84,7 @@ try{
    if(u.pathname.startsWith("/webapp/"))return route.fulfill({headers:{"access-control-allow-origin":"*"},json:{ok:false}});
    return stopExternal(route);
   });
-  await page.goto(base+"/__map-shell",{waitUntil:"domcontentloaded"});
+  await page.goto(base+"/__map-shell?map_v3=0",{waitUntil:"domcontentloaded"});
   await page.waitForFunction(()=>window.HomeNav&&window.MapSectionsV2&&window.closeMapCanonical);
   const map=page.locator("#mapBack");
   const mount=page.locator("#mapV2Mount");
