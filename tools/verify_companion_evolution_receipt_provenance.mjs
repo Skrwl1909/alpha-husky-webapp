@@ -5,9 +5,9 @@ import {mkdtempSync,readFileSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 
-const BASE="042cc6b04fd40fa51cef6a3be2eb96e141e3195b", TREE="21b02eb7613833d3eacceb0e84271bf358af6e8c";
+const BASE="1f6f1b6d7af24a1d9d4504cdd09383e4f6b45324", TREE="a1a728b37d0ddcf10cb1316171bc6b11294bc907";
 const OWNER="tools/verify_tactical_premium_integration.mjs", HELPER="tools/verify_companion_evolution_receipt_provenance.mjs";
-const ANCHOR="/* tools/verify_companion_duel_clarity_provenance.mjs */";
+const ANCHOR="/* tools/verify_tactical_build_diversity_provenance.mjs */";
 const approved={
   "index.html": [
     "M",

@@ -11,11 +11,19 @@ const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
 /* tools/verify_companion_evolution_receipt_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_companion_evolution_receipt_provenance.mjs').trim()) {
- const expected='9261fb9d4b565cc5b515174fcfcd785199db6a4a';
+ const expected='f08bf26691e6f662b97c4382175eb68909e1ca87';
  assert.equal(git('rev-parse','HEAD:tools/verify_companion_evolution_receipt_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--path=tools/verify_companion_evolution_receipt_provenance.mjs','tools/verify_companion_evolution_receipt_provenance.mjs').trim(),expected);
  const {verifyCompanionEvolutionReceipt}=await import('./verify_companion_evolution_receipt_provenance.mjs');
  verifyCompanionEvolutionReceipt(expected);process.exit(0);
+}
+/* tools/verify_tactical_build_diversity_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_tactical_build_diversity_provenance.mjs').trim()) {
+ const expected='61beadb9dda35d35ddbe4a8d1ee1627385b40538';
+ assert.equal(git('rev-parse','HEAD:tools/verify_tactical_build_diversity_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_tactical_build_diversity_provenance.mjs','tools/verify_tactical_build_diversity_provenance.mjs').trim(),expected);
+ const {verifyTacticalBuildDiversity}=await import('./verify_tactical_build_diversity_provenance.mjs');
+ verifyTacticalBuildDiversity(expected);process.exit(0);
 }
 /* tools/verify_companion_duel_clarity_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_companion_duel_clarity_provenance.mjs').trim()) {
