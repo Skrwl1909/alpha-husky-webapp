@@ -12,7 +12,7 @@ function compactEffect(unlock: NonNullable<ReturnType<typeof masteryDef>>["train
     "RELAY SCOUT": "RECOVER FROM 2 CELLS", "RELENTLESS": "PRESSURE COOLDOWN -1 TURN",
     "PIN DOWN": "PRESSURE DEBUFFS +1 TURN", "STEADY HAND": "MEND COOLDOWN -1 TURN",
     "SILENT SHELTER": "PACK SUPPORT: NO HEALING / IGNORE DISRUPTION",
-    "REACHING SNARE": "HAMSTRING +1 RANGE", "PATHFINDER": "MOVE +1 CELL",
+    "REACHING SNARE": "COMPANION A2 +1 RANGE", "PATHFINDER": "MOVE +1 CELL",
   };
   return labels[unlock.name] || unlock.copy;
 }
@@ -113,7 +113,7 @@ export function PackMasteryPanel({ snapshot }: { snapshot?: PackMastery }) {
                 </div>
 
                 {m.stage >= 2 ? <p><small>TRAINED · {def.trained.name}: {def.trained.copy}</small></p> : null}
-                {m.stage >= 3 ? <div className="t-growth-delta" aria-label="Saved versus alternate Mastery"><small>{snapshot ? "FROZEN" : "SAVED"} {m.selected} → ALTERNATE {m.selected === "A" ? "B" : "A"}</small>{alternate.length ? alternate.map(row => <b key={row}>{row}</b>) : <small>{snapshot ? "This run uses its frozen A/B. Compare alternatives in the War Table." : "No additional effective change in this composition."}</small>}<small>{id === "ally-02" ? "INTERCEPT: recharge sooner or keep control longer." : id === "ally-03" ? "HOLD: compare MEND timing against healing-free, disruption-safe shelter. MEDIC + STEADY HAND in V2 adds 8 base healing at the cooldown floor." : "RECOVER / INTERCEPT: choose objective mobility or HAMSTRING reach."} Foundation 8/8 is complete. Veteran progress and its optional role capability appear below when supported by the server.</small></div> : null}
+                {m.stage >= 3 ? <div className="t-growth-delta" aria-label="Saved versus alternate Mastery"><small>{snapshot ? "FROZEN" : "SAVED"} {m.selected} → ALTERNATE {m.selected === "A" ? "B" : "A"}</small>{alternate.length ? alternate.map(row => <b key={row}>{row}</b>) : <small>{snapshot ? "This run uses its frozen A/B. Compare alternatives in the War Table." : "No additional effective change in this composition."}</small>}<small>{id === "ally-02" ? "INTERCEPT: recharge sooner or keep control longer." : id === "ally-03" ? "HOLD: compare MEND timing against healing-free, disruption-safe shelter. MEDIC + STEADY HAND in V2 adds 8 base healing at the cooldown floor." : "RECOVER / INTERCEPT: choose objective mobility or a longer-range companion A2."} Foundation 8/8 is complete. Veteran progress and its optional role capability appear below when supported by the server.</small></div> : null}
                 {proof ? <div className="t-growth-delta" aria-label="Saved Pack Mastery power proof"><small>POWER PROOF · {proof.comparison}</small>{proof.changes.map(change => <b key={change}>{change}</b>)}</div> : null}
                 <details className="t-detail t-mastery-detail">
                   <summary>{m.stage >= 3 ? "Specialization" : "Ability details"}</summary>
@@ -134,7 +134,7 @@ export function PackMasteryPanel({ snapshot }: { snapshot?: PackMastery }) {
                           </button>
                         ))}
                       </div>
-                      {(["A", "B"] as const).map((choice) => <p key={choice}><small>{def.options[choice].name}: {id === "ally-03" && choice === "A" && progression?.playerGrowth?.version === 2 ? "MEND cooldown -1, floor 1. With MEDIC at the floor: +8 base healing instead." : def.options[choice].copy}</small></p>)}
+                      {(["A", "B"] as const).map((choice) => <p key={choice}><small>{def.options[choice].name}: {id === "ally-03" && choice === "A" && progression?.playerGrowth?.version === 2 ? "MEND cooldown -1, floor 1. With MEDIC at the floor: +8 base healing instead." : id.startsWith("pet:") && choice === "A" ? "Your companion’s second ability reaches 1 cell farther." : def.options[choice].copy}</small></p>)}
                     </>
                   ) : (
                     <p><small>Specializations unlock at 8 Mastery.</small></p>
