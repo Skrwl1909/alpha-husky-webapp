@@ -6812,6 +6812,7 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
             <span class="ahn-node-label"><span class="ahn-glyph ahn-glyph--moonlab" aria-hidden="true"></span><span>MoonLab</span></span>
           </button>
           <button type="button" class="ahn-node ahn-node--arena" data-action="arena" aria-label="Open Pet Arena">
+            <span class="ahn-arena-waiting" data-pack-signal-status aria-live="polite" hidden>Opponent waiting</span>
             <img src="/assets/images/hub_v3/pet-arena-banner.webp" alt="" loading="eager" width="960" height="384">
             <span class="ahn-node-label"><svg viewBox="0 0 32 32" class="ahn-arena-crest" aria-hidden="true" fill="none" stroke="currentColor"><ellipse cx="16" cy="21" rx="12" ry="6"/><path d="m16 6 8 14H8L16 6Z" opacity=".55"/><circle cx="16" cy="7" r="2"/><circle cx="24" cy="20" r="2"/><circle cx="8" cy="20" r="2"/></svg><span>Pet Arena</span></span>
           </button>
@@ -6918,6 +6919,14 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
             <button class="ah-tile" data-action="howlboard" type="button"><img src="/assets/images/hub_v2/ahn_howlboard.webp" alt="" decoding="async" loading="lazy"><b>Howlboard</b></button>
             <button class="ah-tile" data-hub-route="factions" type="button"><img src="/assets/images/hub_v2/ahn_factions.webp" alt="" decoding="async" loading="lazy"><b>Faction HQ</b></button>
             <button class="ah-tile" data-action="referrals" type="button"><span class="ahn-glyph ahn-glyph--factions" aria-hidden="true"></span><b>Referrals</b></button>
+          </div>
+          <div data-pack-signal hidden>
+            <details>
+              <summary style="min-height:44px;cursor:pointer">Arena notifications</summary>
+              <p>Optional private Telegram messages. Off by default.</p>
+              <fieldset style="border:0;margin:0;padding:0" aria-label="Arena notification preferences"></fieldset>
+              <p role="status"></p>
+            </details>
           </div>
         </section>
         <section class="ah-system-section" aria-label="Identity">
@@ -8161,7 +8170,7 @@ body.bc-open #ahCommunityBtn{
     var q = encodeURIComponent(String(ver || "dev"));
     var link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "/css/hub_premium.css?v=" + q + "-hub-network-concentric-v1-reward-guide-p3b1-hub-v3-live-core";
+    link.href = "/css/hub_premium.css?v=" + q + "-hub-network-concentric-v1-reward-guide-p3b1-hub-v3-live-core-pack-signal-presence-v1";
     document.head.appendChild(link);
   })(window.WEBAPP_VER);
   </script>
@@ -8195,7 +8204,8 @@ body.bc-open #ahCommunityBtn{
   <script src="/js/capp_client.js?v=capp-proof-v1"></script>
   <script src="/js/telegram_shell.js?v=hub-navbar-v3-chrome-v1"></script>
   <script src="/js/start_links.js?v=WEBAPP_VER"></script>
-  <script src="/js/start_router.js?v=WEBAPP_VER"></script>
+  <script src="/js/pack_signal.js?v=pack-signal-v1-presence"></script>
+  <script src="/js/start_router.js?v=pack-signal-v1"></script>
   <!-- Isolated, opt-in browser guest. Never runs in packaged/native or authenticated Telegram runtime. -->
   <script src="/js/browser_guest_entry_v1.js?v=browser-public-entry-20261109"></script>
   
@@ -8218,7 +8228,7 @@ body.bc-open #ahCommunityBtn{
   })(window.WEBAPP_VER);
 </script>
 
-  <script>document.write('<script src="/js/boot_loaders.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-alpha-skill-tree-art-v1-pet-arena-v1-hub-v3-armory-v1-pet-evolution-duel-stage-confirmed-receipt') + '"><\/script>');</script>
+  <script>document.write('<script src="/js/boot_loaders.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-alpha-skill-tree-art-v1-pet-arena-v1-hub-v3-armory-v1-pet-evolution-duel-stage-confirmed-receipt-pack-signal-v1') + '"><\/script>');</script>
   <script>document.write('<script src="/js/map_activity_router.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
   <script src="/js/level_up_monitor_v2.js?v=levelup-global-v2-20261014"></script>
   <!-- 4) Główny skrypt aplikacji -->
@@ -9098,6 +9108,7 @@ async function getInitDataSafe(timeoutMs = 800) {
 
 // Bound only read-only state reads used by the first-session Hub and My Pets.
 const FIRST_SESSION_READ_DEADLINES = new Set([
+  "/webapp/pack-signal/presence",
   "/webapp/tutorial/state", "/webapp/campaign/state", "/webapp/cta/state",
   "/webapp/missions/state", "/webapp/tactical-foundation/state",
   "/webapp/mystats/state", "/webapp/pets/state", "/webapp/forge/state", "/webapp/pet-arena/state",
@@ -13131,7 +13142,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 <script>document.write('<script src="' + window.location.origin + '/js/mypets.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-pet-evolution-receipt-v1') + '"><\/script>');</script>
 <script src="js/pet_quick_actions.js?v=WEBAPP_VER"></script>
 <script src="js/howl_treasury.js?v=2026-06-02-bluemoon-end-2"></script>
-<script src="/js/toast_manager.js?v=2026-06-20-progress-toasts-v1-2-reward-feedback"></script>
+<script src="/js/toast_manager.js?v=2026-06-20-progress-toasts-v1-2-reward-feedback-pack-signal-v1"></script>
 <script>document.write('<script src="/js/alpha_den.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script src="/js/signal_broker.js?v=signal-broker-relay7-identity-v1"></script>
 <script>document.write('<script src="/js/world_exploration_path.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>

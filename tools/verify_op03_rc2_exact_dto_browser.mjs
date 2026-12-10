@@ -57,7 +57,12 @@ if(!progression)throw Error("exact fixture was not accepted by Foundation host")
 realStore.setState({screen:"war-table",progression,foundationCompleted:true,progressionStatus:"ready",onboardingEnabled:true});
 createRoot(document.querySelector("#view")).render(React.createElement(TacticalApp));
 `;
-const vite=await createServer({configFile:false,server:{host:"127.0.0.1",port:0},plugins:[{
+// Warm the one shared React instance before serving this cold-browser fixture.
+// Lazy optimizer reloads can otherwise duplicate React while Zustand mounts.
+const vite=await createServer({configFile:false,
+ resolve:{dedupe:["react","react-dom"]},
+ optimizeDeps:{include:["react","react-dom","react-dom/client","react/jsx-dev-runtime","zustand","lucide-react"]},
+ server:{host:"127.0.0.1",port:0},plugins:[{
  name:"op03-blocker-fixture",
  configureServer(v){v.middlewares.use((req,res,next)=>{if(!req.url?.startsWith("/?case="))return next();
    res.setHeader("Content-Type","text/html");

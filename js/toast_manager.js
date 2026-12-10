@@ -6,7 +6,7 @@
   const queue = [];
   const active = [];
   let bootQueued = false;
-  const VERSION = "2026-06-20-progress-toasts-v1-2-reward-feedback";
+  const VERSION = "2026-06-20-progress-toasts-v1-2-reward-feedback-pack-signal-v1";
 
   const TYPE_STYLES = {
     success: {
@@ -106,6 +106,10 @@
   height:1px;
   background:linear-gradient(90deg, transparent, rgba(214,239,255,.88), transparent);
   opacity:.92;
+}
+#${STACK_ID} .alpha-toast__action{
+  min-height:44px;margin-top:4px;padding:0 10px;border:1px solid var(--toast-border);
+  border-radius:7px;background:#101d2a;color:var(--toast-accent);font:inherit;cursor:pointer;
 }
 #${STACK_ID} .alpha-toast.is-enter{
   opacity:0;
@@ -237,10 +241,14 @@
     const message = String(input.message || "").trim();
     const meta = String(input.meta || "").trim();
     const ttl = Math.max(3000, Math.min(4000, Number(input.ttl) || DEFAULT_TTL));
-    return { type, title, message, meta, ttl };
+    const key = typeof input.key === "string" ? input.key.slice(0,80) : "";
+    const valid = typeof input.valid === "function" ? input.valid : null;
+    const action = typeof input.action?.run === "function" && typeof input.action.label === "string"
+      ? {run:input.action.run,label:input.action.label.trim().slice(0,40)} : null;
+    return { type, title, message, meta, ttl, key, valid, action };
   }
 
-  function removeToast(entry) {
+  function removeToast(entry, immediate = false) {
     if (!entry) return;
     const idx = active.indexOf(entry);
     if (idx >= 0) active.splice(idx, 1);
@@ -249,10 +257,13 @@
       entry.timer = 0;
     }
     if (entry.el) {
-      entry.el.classList.add("is-leave");
-      window.setTimeout(() => {
-        try { entry.el?.remove(); } catch (_) {}
-      }, 220);
+      if (immediate) entry.el.remove();
+      else {
+        entry.el.classList.add("is-leave");
+        window.setTimeout(() => {
+          try { entry.el?.remove(); } catch (_) {}
+        }, 220);
+      }
     }
     flush();
   }
@@ -286,8 +297,20 @@
         </div>
       </div>
     `;
+    const entry = { el, timer: 0, type: toast.type, key: toast.key };
+    if (toast.action?.label) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "alpha-toast__action";
+      button.textContent = toast.action.label;
+      button.addEventListener("click", () => {
+        const run = !toast.valid || toast.valid();
+        removeToast(entry, Boolean(toast.key));
+        if (run) Promise.resolve().then(toast.action.run).catch(() => {});
+      }, {once:true});
+      el.querySelector(".alpha-toast__body").appendChild(button);
+    }
     stack.appendChild(el);
-    const entry = { el, timer: 0, type: toast.type };
     active.push(entry);
     const scheduleFrame = typeof window.requestAnimationFrame === "function"
       ? window.requestAnimationFrame.bind(window)
@@ -305,12 +328,15 @@
       return;
     }
     while (queue.length && active.length < MAX_VISIBLE) {
-      mountToast(stack, queue.shift());
+      const toast=queue.shift();
+      if (!toast.valid || toast.valid()) mountToast(stack, toast);
     }
   }
 
   function show(opts) {
     const toast = normalize(opts);
+    if (toast.valid && !toast.valid()) return;
+    if (toast.key && (queue.some(t=>t.key===toast.key)||active.some(t=>t.key===toast.key))) return;
     if (toast.type === "level") {
       clearQueuedType("level");
       clearActiveType("level");
@@ -354,6 +380,11 @@
   const api = (window.AlphaToast && typeof window.AlphaToast === "object")
     ? window.AlphaToast
     : {};
+  api.dismiss = function dismiss(key) {
+    if (typeof key !== "string" || !key) return;
+    for (let i=queue.length-1;i>=0;i-=1) if (queue[i].key===key) queue.splice(i,1);
+    active.filter(entry=>entry.key===key).forEach(entry=>removeToast(entry,true));
+  };
   api.show = show;
   api.showProgressSummary = showProgressSummary;
   api.flush = flush;
