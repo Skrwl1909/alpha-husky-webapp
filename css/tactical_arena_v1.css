@@ -156,3 +156,259 @@
 #tacticalOpsRoot .t-arena-role-glyph {display:grid;place-items:center;aspect-ratio:1;margin:0 auto 4px;width:80%;max-width:27px;color:#b9dbe8;background:#132534;border:1px solid currentColor;border-radius:30%;box-shadow:0 2px 4px #04090b}
 #tacticalOpsRoot .t-token.enemy .t-arena-role-glyph {color:#f2c8a4}
 #tacticalOpsRoot .t-arena-role-glyph svg {width:68%;height:auto}
+
+/* Mobile closure: arena only. Keep the shared Tactical Ops Token and grid projection. */
+#tacticalOpsRoot .t-arena-entry {
+  position:relative; isolation:isolate; overflow:hidden; gap:.25rem;
+  padding:.9rem; border-color:#759bae80;
+  background:linear-gradient(90deg,#091722 26%,#091722ea 55%,#09172255),url("/images/tactical_ops/presentation/command_deck/operations/alpha_wartable_dead_relay_v1.webp") 50% 52%/cover;
+}
+#tacticalOpsRoot .t-arena-entry :is(p,h2){color:#f0f7fb;max-width:32ch}
+#tacticalOpsRoot .t-arena-entry .t-kicker{color:#a6e4ec}
+#tacticalOpsRoot .t-arena-entry .t-btn{justify-self:start;min-height:44px}
+#tacticalOpsRoot .t-arena-screen{gap:6px}
+#tacticalOpsRoot .t-arena-battle {padding:0;background:none;border:0;border-radius:0;box-shadow:none}
+#tacticalOpsRoot .t-arena-battle[hidden]{display:none}
+#tacticalOpsRoot .t-arena-status{min-height:30px;font-size:.86rem}
+#tacticalOpsRoot .t-arena-status b{background:#122c37;border-color:#69a4b6;color:#e2fbff}
+#tacticalOpsRoot .t-arena-field-wrap{height:clamp(285px,calc(100dvh - 310px - var(--arena-top)),475px);margin:0 0 5px}
+#tacticalOpsRoot .t-arena-field-wrap .t-token{width:min(11cqw,56px,14cqh)!important}
+#tacticalOpsRoot .t-arena-field-wrap .t-grid i{width:7px;height:7px;opacity:.8}
+#tacticalOpsRoot .t-arena-field-wrap .t-hold-cell{width:7.7%; height:14%;background:repeating-linear-gradient(135deg,#bfdde265 0 2px,#0d2430aa 2px 7px)}
+#tacticalOpsRoot .t-arena-zone-label{font-size:.75rem;padding:3px 6px}
+#tacticalOpsRoot .t-arena-marker{width:16px;height:16px;margin:-5px 0 0 -8px}
+#tacticalOpsRoot .t-arena-marker>i{position:absolute;inset:15px -6px auto;height:5px;border-radius:4px;background:#08121b;border:1px solid #dcecf58c;overflow:hidden}
+#tacticalOpsRoot .t-arena-marker>i::before{content:"";display:block;width:var(--arena-hp);height:100%;background:#7deaff}
+#tacticalOpsRoot .t-arena-marker[data-side=enemy]>i::before{background:#ffc18f}
+#tacticalOpsRoot .t-arena-turn{display:flex;gap:5px .75rem;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:7px 9px;background:#101e2b;color:#edfaff;border-left:3px solid #8bd7e5}
+#tacticalOpsRoot .t-arena-turn>span{display:flex;align-items:center;gap:8px;position:relative;min-width:72px;justify-content:center;padding:4px;background:#1b3040;border-radius:4px}
+#tacticalOpsRoot .t-arena-turn>span i{position:absolute;left:0;bottom:0;height:2px;background:#9ae9ef}
+#tacticalOpsRoot .t-arena-turn b{font-size:.82rem;color:#e4fbff}
+#tacticalOpsRoot .t-arena-orders .t-arena-row[aria-label="Legal orders"]{grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:4px}
+#tacticalOpsRoot .t-arena-orders .t-arena-row[aria-label="Legal orders"] .t-btn{font-size:.82rem;min-height:50px;background-color:#142836;border-color:#6b9aafb0}
+#tacticalOpsRoot .t-arena-orders .t-arena-row[aria-label="Legal orders"] .t-btn[aria-pressed=true]{background:#215264;outline:2px solid #b7f2ff;outline-offset:-2px}
+#tacticalOpsRoot .t-arena-orders :is(p,.t-arena-touch-hint){font-size:.84rem;color:#d5e9f2}
+#tacticalOpsRoot .t-arena-intel{padding:0 8px;color:#d5e9f2;background:#0d1c28;border-radius:6px}
+#tacticalOpsRoot .t-arena-intel summary{min-height:44px;align-content:center;cursor:pointer;font-size:.85rem}
+#tacticalOpsRoot .t-arena-intel ol {padding:0 0 10px 1.25rem;font-size:.82rem;margin:4px 0;line-height:1.5}
+#tacticalOpsRoot .t-arena-hp-rack {font-size:.78rem}
+#tacticalOpsRoot .t-arena-brief{padding:.85rem}
+#tacticalOpsRoot .t-arena-picks button{min-height:88px;font-size:.83rem}
+#tacticalOpsRoot .t-arena-brief .t-btn-primary{min-height:48px}
+#tacticalOpsRoot .t-arena-result{padding:clamp(16px,6vw,38px);background:radial-gradient(ellipse at top,#2c5366,#0f1a25 62%);border-color:#6a899b}
+#tacticalOpsRoot .t-arena-result h2{font-size:clamp(2rem,8vw,3.4rem);letter-spacing:.02em}
+#tacticalOpsRoot .t-arena-result .t-arena-result-score{display:grid;gap:4px;margin-block:14px;color:#c1dee9}
+#tacticalOpsRoot .t-arena-result-score b{font-size:2rem;color:#f3fcff}
+#tacticalOpsRoot .t-arena-result .t-arena-row{justify-content:flex-start;margin-block:14px}
+@media(max-height:530px) and (orientation:landscape){
+  #tacticalOpsRoot .t-arena-field-wrap{height:clamp(215px,calc(100dvh - 120px - var(--arena-top)),300px)}
+}
+#tacticalOpsRoot .t-arena-header .t-title{font-size:clamp(.97rem,4.65vw,1.12rem)}
+#tacticalOpsRoot .t-arena-header .t-btn{font-size:.77rem;letter-spacing:.09em;white-space:nowrap}
+#tacticalOpsRoot .t-arena-brief>.t-arena-row{display:grid;grid-template-columns:minmax(7rem,1fr) auto}
+#tacticalOpsRoot .t-arena-brief>.t-arena-row .t-btn:not(.t-btn-primary){font-size:.72rem;letter-spacing:.07em}
+#tacticalOpsRoot .t-arena-rivals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:.35rem 0;color:#ffe6cd}
+#tacticalOpsRoot .t-arena-rivals>div{display:flex;align-items:center;gap:4px;padding:4px;background:#231e20;border-bottom:1px solid #a78164;font-size:.73rem;overflow-wrap:anywhere;min-width:0}
+#tacticalOpsRoot .t-arena-rivals .t-arena-portrait{width:27px;height:27px;flex:none}
+#tacticalOpsRoot .t-arena-rivals svg{width:16px;height:16px}
+#tacticalOpsRoot .t-arena-receipt-label{display:flex;align-items:center;gap:8px;color:#bee8f1;font-size:.75rem;letter-spacing:.15em;font-weight:800}
+#tacticalOpsRoot .t-arena-receipt-label svg{width:20px;height:20px}
+#tacticalOpsRoot .t-arena-result[data-outcome=defeat] .t-arena-receipt-label{color:#f0bc96}
+
+/* Arena-only camera. Overscan changes the viewport around the existing projection,
+   not tactical coordinates. Tokens, tiles, hit zones and effects all share the field. */
+#tacticalOpsRoot .t-arena-field-wrap {
+  --arena-overscan-x: 7%;
+  --arena-overscan-top: 8%;
+  --arena-overscan-bottom: 10%;
+  height:clamp(270px,calc(100dvh - 300px - var(--arena-top,0px)),465px);
+  isolation:isolate;
+  border-color:#587783;
+  background:#14232e;
+  box-shadow:inset 0 0 0 1px #07141e, 0 4px 18px #0613217a;
+}
+#tacticalOpsRoot .t-arena-field-wrap .t-arena-camera {
+  inset:calc(-1 * var(--arena-overscan-top)) calc(-1 * var(--arena-overscan-x)) calc(-1 * var(--arena-overscan-bottom));
+  width:auto;
+  height:auto;
+}
+#tacticalOpsRoot .t-arena-camera .t-field-art {
+  filter:brightness(.71) saturate(.63) contrast(1.04);
+}
+#tacticalOpsRoot .t-arena-camera .t-field-grade {
+  opacity:1;
+  background:linear-gradient(180deg,#09172574,transparent 28%,transparent 70%,#0714228f);
+}
+#tacticalOpsRoot .t-arena-field-wrap .t-token {
+  width:min(13cqw,60px,15cqh)!important;
+}
+#tacticalOpsRoot .t-arena-field-wrap .t-token.pet-actor {
+  width:min(15cqw,64px,16cqh)!important;
+}
+#tacticalOpsRoot .t-arena-camera .t-token :is(img.body,.t-skinned-actor) {
+  filter:brightness(1.29) drop-shadow(0 1px 1px #051018) drop-shadow(0 -1px 1px #c6e8f291);
+}
+#tacticalOpsRoot .t-arena-camera .t-token:is(.alpha,.leader) img.body {
+  filter:brightness(1.42) drop-shadow(0 1px 1px #051018) drop-shadow(0 -1px 1px #d1eaf28c);
+}
+#tacticalOpsRoot .t-arena-camera .t-grid i {
+  width:6px;height:6px;border-color:#7795a2;opacity:.7;
+}
+#tacticalOpsRoot .t-arena-camera .t-hold-cell {
+  width:7.6%;height:11%;
+  background:repeating-linear-gradient(135deg,#c8e4ed47 0 2px,#14283369 2px 6px);
+}
+#tacticalOpsRoot .t-arena-camera + .t-arena-zone-label {
+  inset:auto auto 4px 6px;
+  border-radius:3px;
+  color:#edf8fb;
+}
+#tacticalOpsRoot .t-arena-camera .t-arena-marker[data-status]::after {
+  content:"";position:absolute;right:-4px;top:-3px;width:5px;height:5px;
+  background:#e5d3ab;border-radius:1px;box-shadow:0 0 0 1px #17222b;
+}
+#tacticalOpsRoot .t-arena-camera .t-arena-marker[data-role=companion] > i {
+  border-style:dashed;
+}
+#tacticalOpsRoot .t-arena-battle .t-arena-status {
+  padding:0 5px;
+}
+#tacticalOpsRoot .t-arena-battle .t-arena-status b {
+  color:#c7f3f7;background:#112c36;border-color:#4c7886;
+}
+#tacticalOpsRoot .t-arena-turn > div {
+  display:flex;align-items:center;flex-wrap:wrap;gap:5px;min-width:0;
+}
+#tacticalOpsRoot .t-arena-turn > div svg {
+  width:18px;height:18px;color:#a0e3ef;flex:none;
+}
+#tacticalOpsRoot .t-arena-turn small {
+  padding:2px 4px;border:1px solid #ad976789;border-radius:2px;
+  color:#f9e0a8;background:#2b2420;font-size:.69rem;
+}
+#tacticalOpsRoot .t-arena-orders .t-arena-row[aria-label="Legal orders"] .t-btn {
+  font-size:.8rem;min-height:49px;
+  background:linear-gradient(#202f3c,#11232e);
+  border-color:#547785;
+}
+#tacticalOpsRoot .t-arena-orders .t-arena-row[aria-label="Legal orders"] .t-btn img {
+  width:25px;height:25px;
+}
+#tacticalOpsRoot .t-arena-orders .t-arena-row[aria-label="Legal orders"] .t-btn[aria-pressed=true] {
+  background:#23505f;
+}
+@media(max-height:530px) and (orientation:landscape){
+  #tacticalOpsRoot .t-arena-field-wrap{height:clamp(214px,calc(100dvh - 120px - var(--arena-top,0px)),300px)}
+}
+@media(prefers-reduced-motion:reduce){
+  #tacticalOpsRoot .t-arena-camera {transition:none}
+}
+@media(max-width:360px){
+  #tacticalOpsRoot .t-arena-field-wrap{--arena-overscan-x:5%}
+}
+
+/* Tactical Arena presentation only: same War Table art and a single relay motif. */
+#tacticalOpsRoot .t-arena-discovery {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) clamp(64px,23vw,106px);
+  align-items:center;
+  gap:8px;
+  border:1px solid #709eaa;
+  border-inline-start:3px solid #9fe3ec;
+  border-radius:10px;
+}
+#tacticalOpsRoot .t-arena-discovery-copy {grid-area:1/1;color:#eff8fc;display:grid;align-items:start;justify-items:start;gap:4px}
+#tacticalOpsRoot .t-arena-discovery-copy h2 {font-size:clamp(1.38rem,5.5vw,2.1rem);line-height:1.08;letter-spacing:-.028em;margin:0}
+#tacticalOpsRoot .t-arena-discovery-copy p {color:#d8e8ee;font-size:.86rem;margin:0 0 3px}
+#tacticalOpsRoot .t-arena-discovery-copy .t-btn {font-size:.76rem;letter-spacing:.065em}
+#tacticalOpsRoot .t-arena-discovery-crest {grid-area:1/2;display:grid;place-items:center;min-width:0}
+#tacticalOpsRoot .t-arena-discovery-crest img {display:block;width:100%;height:auto;filter:drop-shadow(0 4px 9px #07101a)}
+#tacticalOpsRoot .t-arena-discovery[data-resumable=true] {border-inline-start-color:#f3ce91}
+#tacticalOpsRoot .t-arena-discovery[data-resumable=true] .t-kicker {color:#ffe4a9}
+
+#tacticalOpsRoot .t-arena-staging {
+  --arena-copy:#d6e8ef;
+  --arena-ally:#a6ecf5;
+  --arena-enemy:#f1c69f;
+  background:linear-gradient(160deg,#111f2b,#0d1721 56%,#161a24);
+  border:1px solid #567686;border-radius:12px;
+  padding:clamp(9px,3vw,16px);
+}
+#tacticalOpsRoot .t-arena-staging-heading {display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;column-gap:9px}
+#tacticalOpsRoot .t-arena-staging-heading h2 {font-size:clamp(1.15rem,4.7vw,1.7rem);letter-spacing:-.02em}
+#tacticalOpsRoot .t-arena-staging-heading .t-kicker {color:#abd9e6;font-size:.61rem}
+#tacticalOpsRoot .t-arena-staging .t-arena-objective {padding:.36rem .53rem;border-style:solid;border-color:#527681;border-radius:6px;background:linear-gradient(110deg,#203846,#121e28)}
+#tacticalOpsRoot .t-arena-staging .t-arena-objective svg {width:17px}
+#tacticalOpsRoot .t-arena-staging .t-arena-lineup-cap {display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:3px 8px;margin:.45rem 0 .24rem}
+#tacticalOpsRoot .t-arena-staging .t-arena-lineup-cap strong {color:var(--arena-ally);font-size:.84rem;font-weight:780}
+#tacticalOpsRoot .t-arena-staging .t-arena-lineup-cap[data-team=enemy] strong {color:var(--arena-enemy)}
+#tacticalOpsRoot .t-arena-staging .t-arena-lineup-cap span {color:var(--arena-copy);font-size:.7rem}
+#tacticalOpsRoot .t-arena-staging .t-arena-picks {margin:.3rem 0 .5rem}
+#tacticalOpsRoot .t-arena-staging .t-arena-picks button {
+  min-height:78px; padding:.25rem .22rem;
+  border-color:#608291;border-block-end:2px solid #77c5d2;
+  background:radial-gradient(ellipse at 52% 45%,#385866,#192c38 55%,#13232f 86%);
+  font-size:clamp(.68rem,3vw,.83rem);font-weight:710;line-height:1.18;
+}
+#tacticalOpsRoot .t-arena-staging .t-arena-picks .t-arena-portrait {width:46px;height:46px;background:#0f1d2abf}
+#tacticalOpsRoot .t-arena-staging .t-arena-picks button:focus-visible,
+#tacticalOpsRoot .t-arena-discovery .t-btn:focus-visible,
+#tacticalOpsRoot .t-arena-result .t-btn:focus-visible {outline:2px solid #f9e1a7;outline-offset:2px}
+#tacticalOpsRoot .t-arena-staging .t-arena-rivals {margin:.35rem 0 .5rem;gap:.28rem}
+#tacticalOpsRoot .t-arena-staging .t-arena-rivals>div {
+  justify-content:start;align-content:center;display:grid;grid-template-columns:auto minmax(0,1fr);
+  min-height:42px;border:1px solid #897466;border-block-end:2px solid #c38f68;border-radius:6px;
+  background:linear-gradient(125deg,#392a27,#221f24);padding:3px;
+  font-size:clamp(.63rem,2.7vw,.77rem);line-height:1.12;
+}
+#tacticalOpsRoot .t-arena-staging .t-arena-rivals .t-arena-portrait {width:clamp(19px,6.2vw,29px);height:auto;aspect-ratio:1;background:#231e23}
+#tacticalOpsRoot .t-arena-staging .t-arena-fine {font-size:.74rem;color:#d1e0e9}
+#tacticalOpsRoot .t-arena-staging .t-arena-intel {margin-top:.4rem}
+
+#tacticalOpsRoot .t-arena-result {
+  --arena-receipt:#a2e5ec;
+  border-radius:12px;border:1px solid #668994;
+  background:linear-gradient(155deg,#1e3b4a,#0f1c27 55%,#121724);
+}
+#tacticalOpsRoot .t-arena-result[data-outcome=defeat] {--arena-receipt:#efc39e;background:linear-gradient(155deg,#3c2e38,#101b26 55%,#121724)}
+#tacticalOpsRoot .t-arena-result[data-outcome=draw] {--arena-receipt:#eed6a8}
+#tacticalOpsRoot .t-arena-result-heading {display:flex;align-items:center;gap:clamp(8px,4vw,22px);padding-bottom:9px}
+#tacticalOpsRoot .t-arena-result-heading img {width:clamp(42px,18vw,90px);height:auto}
+#tacticalOpsRoot .t-arena-result-heading .t-arena-receipt-label {color:var(--arena-receipt)}
+#tacticalOpsRoot .t-arena-receipt-score {display:grid;grid-template-columns:1fr 30px 1fr;align-items:center;gap:4px;padding:5px 0}
+#tacticalOpsRoot .t-arena-receipt-score span {background:#112934;border:1px solid #749daa;border-radius:6px;display:grid;justify-items:center;gap:1px;padding:5px;color:#ceeff5}
+#tacticalOpsRoot .t-arena-receipt-score span[data-team=enemy] {color:#f4d3b5;background:#2f252b;border-color:#a17d70}
+#tacticalOpsRoot .t-arena-receipt-score svg {width:21px;justify-self:center;color:var(--arena-receipt)}
+#tacticalOpsRoot .t-arena-receipt-score b {font-size:2rem;line-height:1.08;font-variant-numeric:tabular-nums}
+#tacticalOpsRoot .t-arena-receipt-footnote {color:#c2d3dd;font-size:.82rem}
+#tacticalOpsRoot .t-arena-result-reason {
+  color:#f3f7f9;
+  font-size:.94rem;
+  line-height:1.35;
+  margin:0;
+}
+#tacticalOpsRoot .t-arena-entry.t-arena-discovery {
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  background:#0a1825;
+}
+#tacticalOpsRoot .t-arena-entry.t-arena-discovery .t-arena-discovery-art {
+  position:absolute;
+  inset:0;
+  z-index:-2;
+  width:100%;
+  height:100%;
+  max-height:none;
+  object-fit:cover;
+  object-position:64% 52%;
+}
+#tacticalOpsRoot .t-arena-entry.t-arena-discovery::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  background:linear-gradient(90deg,#081521 6%,#081521eb 42%,#0716264a 83%,#0c1b258c),
+    linear-gradient(0deg,#08131c80,transparent 65%);
+}

@@ -572,7 +572,7 @@ function WarTable({openArena}:{openArena:(state:ArenaState)=>void}) {
         {deckTab === "command" ? <div className="t-command-pane t-cdv2-overview" aria-label="Command overview">
         {op03Error?<p className="t-wt-error" role="alert">{op03Error}</p>:null}
         <WarTableAccepted actions={accepted} busy={loading||replayBusy} onSelect={selectSaved}/>
-        <TacticalArenaEntry capable={progression?.tacticalArenaV1===true} command onOpen={openArena}/>
+        {!firstReward && !nextCampaign && !primaryPurpose?.chapter ? <TacticalArenaEntry key="arena-command" capable={progression?.tacticalArenaV1===true} command onOpen={openArena}/> : null}
         {!accepted.length ? <>{nextCampaign && !firstReward ? <section className="t-panel t-wtv3-next" aria-label="Recommended next operation">
           <span className="t-wtv2-eyebrow">STORY CAMPAIGN · OPERATION 03</span><h2>{nextCampaign.title}</h2>
           <p>{nextCampaign.detail}</p>
@@ -638,6 +638,7 @@ function WarTable({openArena}:{openArena:(state:ArenaState)=>void}) {
           <button type="button" className="t-btn t-btn-primary" onClick={()=>browseCategory("campaign")}>View campaign <ChevronRight className="t-ico"/></button>
         </section> : <p role="status">Choose an operation or refresh to check the latest orders.</p>}
         </> : null}
+        {firstReward || nextCampaign || primaryPurpose?.chapter ? <TacticalArenaEntry key="arena-command-after-campaign" capable={progression?.tacticalArenaV1===true} command onOpen={openArena}/> : null}
         <WarTableCategories onBrowse={browseCategory} />
         {progression?.equippedPet && getHost().openPetArena ? <section className="t-panel t-field-contract" aria-label="Equipped companion">
           <div className="t-kicker">EQUIPPED COMPANION</div>
