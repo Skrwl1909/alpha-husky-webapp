@@ -198,7 +198,7 @@
   background:radial-gradient(ellipse at 24% 58%,#b4edfc45,transparent 53%),
     radial-gradient(ellipse at 76% 56%,#ffbd7d40,transparent 50%);
 }
-#petArenaModal .pa-actor{bottom:31%;left:26%;width:49%;height:72%}
+#petArenaModal .pa-actor{bottom:31%;left:26%;width:46%;height:68%}
 #petArenaModal .pa-actor[data-actor=opponent]{left:74%}
 #petArenaModal .pa-actor .pa-art{animation:none!important}
 #petArenaModal .pa-actor[data-recorded-role=preparing] .pa-actor-footprint{

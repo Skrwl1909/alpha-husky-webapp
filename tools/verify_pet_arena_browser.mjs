@@ -279,7 +279,7 @@ try {
     assert.ok(anchors.actors.every(a => Math.abs(a.bottom - artY) < 1));
     assert.ok(anchors.actors.every(a => a.width >= arena.width * .37 && a.height >= arena.height * .61 && a.top >= arena.top - 1));
     assert.ok(anchors.actors[0].right < anchors.actors[1].left, 'larger portraits cannot collide');
-    for (const [index,x] of [.20,.80].entries()) {
+    for (const [index,x] of [.26,.74].entries()) {
       assert.ok(Math.abs(anchors.actors[index].x + anchors.actors[index].width/2 - (anchors.image.x + anchors.image.width*x)) < 1);
     }
   }
