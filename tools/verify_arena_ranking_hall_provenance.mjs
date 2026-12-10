@@ -87,6 +87,8 @@ export function verifyScope(hash){
  assert.equal(git("show","HEAD:"+OWNER),dispatch);
  assert.equal(readFileSync(OWNER,"utf8").trim(),dispatch);
  git("diff","--exit-code","HEAD","--");
+ assert.equal(git("ls-files","--others","--exclude-standard","-z","--","index.html","map.json",
+   "tactical-ops-src","js","css","tools","images","assets",".github/workflows","docs").length,0,"Untracked release input");
  console.log("PASS exact Hall ranking visual scope");
 }
 export function verify(hash){
