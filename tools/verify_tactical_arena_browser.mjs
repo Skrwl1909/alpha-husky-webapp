@@ -172,6 +172,13 @@ try{
  assert.ok(opening);
  const board=page.getByRole("region",{name:"Tactical Arena battlefield"});
  await board.waitFor();
+ if(process.env.ARENA_QA_CANONICAL_COMPANION==="1"){
+  const pet=opening.battle.units.find(u=>u.team==="ally"&&u.role==="companion");
+  assert.equal(pet?.sprite,"https://app.alphahusky.win/images/pet_progression/v1/husky_alpha.webp","QA is exercising the real signed catalog alias");
+  const portrait=board.locator('.t-token.ally.pet-actor img.body[src="/images/pet_progression/v1/husky_alpha.webp"]');
+  await portrait.waitFor();
+  await portrait.evaluate(async img=>{await img.decode();assertNaturalWidth(img);function assertNaturalWidth(el){if(!el.naturalWidth)throw Error("Canonical companion art was not decoded");}});
+ }
  assert.equal(await board.getByLabel("Relay control tile").count(),6);
  if(mobileClosure){
   const details=board.locator(".t-arena-intel");
@@ -189,16 +196,24 @@ try{
  const cueShape=side=>board.locator('.t-arena-marker[data-side="'+side+'"]').first().evaluate(n=>getComputedStyle(n,"::before").transform);
  assert.equal(await cueShape("ally"),"none");
  assert.notEqual(await cueShape("enemy"),"none","Opponents are marked by a different shape, not just color.");
- assert.equal(await board.getByLabel("Relay control tile").first().evaluate(n=>getComputedStyle(n).borderTopStyle),"dashed");
+ const wrap=board.locator(".t-arena-field-wrap"), grid=board.locator(".t-grid");
+ assert.equal(await wrap.getAttribute("data-action"),"idle");
+ const gridAlpha=await grid.locator("i").first().evaluate(n=>Number(getComputedStyle(n).opacity)*Number(getComputedStyle(n.parentElement).opacity));
+ assert.ok(gridAlpha<=.25,"Observer grid is quiet; the objective and characters lead");
+ assert.equal(await board.getByRole("button",{name:/Move to column|Legal target/}).count(),0,"No order targets before choosing an action");
+ const relayTiles=board.getByLabel("Relay control tile");
+ const edges=await relayTiles.evaluateAll(nodes=>nodes.map(el=>el.dataset.edge??""));
+ assert.equal(edges.length,6);
+ assert.ok(edges.every(e=>e.length>0),"Only the Relay perimeter is outlined");
+ assert.ok(await relayTiles.evaluateAll(nodes=>nodes.every(n=>getComputedStyle(n).borderTopStyle!=="dashed")),"Relay is part of the floor, without dashed boxes");
  assert.equal(stylesheetRequests,1,"Arena stylesheet requested once for the active UI.");
  const bounds=await board.getByLabel("Duel battlefield").boundingBox();
  assert.ok(await page.locator(".t-arena-screen").evaluate(el=>el.scrollWidth<=el.clientWidth),"Arena has no horizontal overflow");
  const anchors=await board.locator(".t-arena-marker").evaluateAll(els=>els.map(e=>[parseFloat(e.style.left),parseFloat(e.style.top)]));
  const living=opening.battle.units.filter(u=>!u.defeated&&u.hp>0);
  assert.equal(anchors.length,living.length);
- living.forEach((u,i)=>{
-   assert.ok(Math.abs(anchors[i][0]-(12+76*u.c/(opening.cols-1)))<.001);
-   assert.ok(Math.abs(anchors[i][1]-(24+58*u.r/(opening.rows-1)))<.001);
+ living.forEach(u=>{
+   assert.ok(anchors.some(([x,y])=>Math.abs(x-(12+76*u.c/(opening.cols-1)))<.001&&Math.abs(y-(24+58*u.r/(opening.rows-1)))<.001),"Every live unit keeps the authoritative foot position");
  });
  if(mobileClosure){
   const moveBounds=await board.getByRole("button",{name:"Move",exact:true}).boundingBox();
@@ -225,6 +240,8 @@ try{
  assert.equal(await board.getByRole("combobox").count(),0);
  const marked=board.getByRole("button",{name:/Move to column/});
  assert.ok(await marked.count());
+ assert.equal(await wrap.getAttribute("data-action"),"move");
+ assert.equal(await marked.count(),opening.legal.filter(o=>o.type==="move").length,"All and only signed movement destinations are shown");
  if(mobileClosure)assert.ok(await marked.evaluateAll(nodes=>nodes.every(el=>{
    const rect=el.getBoundingClientRect();
    const x=rect.x+rect.width/2,y=rect.y+rect.height/2;
@@ -259,6 +276,8 @@ try{
  for(let i=0;i<50;i++){
   if(await page.getByRole("region",{name:"Duel result"}).count())break;
   const combat=boardOn(page), end=combat.getByRole("button",{name:"End turn",exact:true});
+  const heights=await combat.getByLabel("Legal orders").getByRole("button").evaluateAll(els=>els.map(e=>e.getBoundingClientRect().height));
+  assert.ok(heights.every(h=>h>=44&&h===heights[0]),"Action row does not jump when long labels wrap");
   let target=null;
   if(!targeted&&process.env.ARENA_QA_BOARD_SKILL==="1"){
    const orders=combat.getByLabel("Legal orders").getByRole("button");
@@ -266,7 +285,16 @@ try{
     if(/^Move$|^End turn$/.test(await order.innerText()))continue;
     await order.tap();
     const found=combat.getByRole("button",{name:/Legal target/});
-    if(await found.count()){target=found.first();break;}
+    if(await found.count()){
+      assert.equal(await combat.locator(".t-arena-field-wrap").getAttribute("data-action"),"skill");
+      assert.equal(await combat.getByRole("button",{name:/Move to column/}).count(),0);
+      assert.equal(await combat.locator(".t-arena-marker[data-target=true]").count(),await found.count(),"Each legal unit target has one grounded cue");
+      assert.ok(await found.evaluateAll(nodes=>nodes.every(el=>{
+        const r=el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+      })),"Every confirmed tactical target has an unobstructed touch center");
+      target=found.first();break;
+    }
    }
   }
   const id=target?await target.getAttribute("data-unit-id"):null;
