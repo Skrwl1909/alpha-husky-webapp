@@ -1,5 +1,5 @@
 # Hall of Champions · ranking presentation successor
-Paused as an independent frontend follow-up after the sealed FE405 composition. Baseline: `d5ef084c79d039ad4d6c0556e89843e612c5d62c`. Not required to finish the competitive rollout.
+Paused as an independent frontend follow-up after the sealed FE405 composition. Released baseline (main, after FE #405): `59834adc3c29daf5a7099367efafa6a492d01a95`. Not required to finish the competitive rollout.
 
 Rank rows, scores, placements, personal records, qualification, challenges and matchmaking remain server-owned. Tactical renders the existing `state.leaderboard`; Pet consumes the existing `/webapp/pet-arena/ranking`. No new endpoint, rating rule, gate, retry, wallet, or PvP action. Only actual first/second/third positions use the three decorative images. The empty list draws no podium. Assets load only when the ranking is opened; fallback cards remain legible if an image fails. DOM order follows rank; visual order is silver–gold–bronze. Existing CTA remains in the same mode. No motion is added.
 

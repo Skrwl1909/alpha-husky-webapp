@@ -4,7 +4,7 @@ import {execFileSync} from "node:child_process";
 import {mkdtempSync,readFileSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-const BASE="d5ef084c79d039ad4d6c0556e89843e612c5d62c", TREE="d5ab95c135a3efe4c41ca6f668a29c5342a93ed7";
+const BASE="59834adc3c29daf5a7099367efafa6a492d01a95", TREE="803c975774ef187f03f9ffaf5ed89bb2f9b5ecae";
 const OWNER="tools/verify_tactical_premium_integration.mjs", HELPER="tools/verify_arena_ranking_hall_provenance.mjs";
 const ANCHOR="/* tools/verify_early_progression_provenance.mjs */";
 const approved={
@@ -50,11 +50,11 @@ const approved={
   ],
   "tools/verify_arena_ranking_hall_browser.mjs": [
     "A",
-    "260df77b2a8c7c4fcbad83b7104db0612cfbaa29"
+    "a3c41d18e3fd998f50bde093066d0b6e716a76f6"
   ],
   "docs/arena-ranking-hall-v1.md": [
     "A",
-    "ae94938bda1cfe1169e6ae13713835d8646ecb3f"
+    "025213d66991dd17d54443325535a8caadbb737b"
   ],
   ".github/workflows/arena-ranking-hall-v1.yml": [
     "A",

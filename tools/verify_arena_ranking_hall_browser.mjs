@@ -7,7 +7,7 @@ import {extname,resolve,sep} from "node:path";
 import {gunzipSync} from "node:zlib";
 import {chromium} from "playwright";
 
-const BASE="d5ef084c79d039ad4d6c0556e89843e612c5d62c";
+const BASE="59834adc3c29daf5a7099367efafa6a492d01a95";
 const root=process.cwd(), out=process.env.HALL_QA_SHOTS;
 const dto=JSON.parse(gunzipSync(await fs.readFile("tools/fixtures/tactical-arena-v1-browser.json.gz")));
 const targets=["/js/tactical_ops.js","/js/boot_loaders.js","/js/arena.js","/css/tactical_arena_v1.css","/css/pet_arena.css"];
