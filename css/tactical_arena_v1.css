@@ -467,3 +467,19 @@
     font-size:.72rem;letter-spacing:0;overflow-wrap:normal;word-break:normal;
   }
 }
+
+.t-arena-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.t-arena-history > li {
+  padding: .75rem 0;
+  border-top: 1px solid rgba(159,187,207,.25);
+}
+.t-arena-history > li > p {
+  margin: .35rem 0;
+}
+.t-arena-root nav[aria-label="Arena sections"] > button {
+  min-height: 44px;
+}

@@ -29,7 +29,10 @@ export type ArenaView = {battle:BattleState;score:{ally:number;enemy:number};res
 export type ArenaMatch = ArenaView & {id:string;revision:number;legal:ArenaLegal[]};
 export type ArenaRosterUnit = {name:string;role:string;hp:number;atk:number;def?:number;spd:number;move:number;discipline:string|null;portrait?:string;skills:{name:string;id?:string}[]};
 export type ArenaOpponent = {id:string;name:string;training:boolean;composition:string[]};
-export type ArenaState = {enabled:boolean;opponents:ArenaOpponent[];challenger:{options:{id:string;name:string}[];squadIds:string[]};match:ArenaMatch|null;published:boolean};
+export type ArenaHistory = {id:string; direction:"attack"|"defense"; opponent:string; training:boolean; revision:number|null;
+  result:ArenaOutcome["outcome"]; finishedAt:number; you:number; rival:number; challenge:ArenaOpponent|null};
+type ArenaCompetition = {build:{savedSquadIds:string[]|null;published:{name:string;squadIds:string[];composition:string[];available:boolean}|null}; history:ArenaHistory[]};
+export type ArenaState = {enabled:boolean;opponents:ArenaOpponent[];challenger:{options:{id:string;name:string}[];squadIds:string[]};match:ArenaMatch|null;published:boolean;competition?:ArenaCompetition};
 export type ArenaReplay = {frames:ArenaView[]};
 const cell=(v:unknown,cols:number,rows:number):v is Cell=>{const p=obj(v);return nat(p.c)&&p.c<cols&&nat(p.r)&&p.r<rows;};
 function unit(raw:unknown,cols:number,rows:number):CombatUnit{
@@ -85,6 +88,33 @@ function roster(raw:unknown):ArenaRosterUnit[] {
       skills:(u.skills as unknown[]).map(k=>{const skill=obj(k),name=skill.name;if(!text(name))return fail();return {name,id:id(skill.id)?skill.id:undefined};})};
   });
 }
+function opponent(raw:unknown):ArenaOpponent {
+  const r=obj(raw);
+  if(!id(r.id)||!text(r.name)||typeof r.training!=="boolean"||!Array.isArray(r.composition)||r.composition.length>3||!r.composition.every(text))return fail();
+  return {id:r.id,name:r.name,training:r.training,composition:r.composition};
+}
+function squad(raw:unknown):string[] {
+  if(!Array.isArray(raw)||raw.length!==3||!raw.every(id)||new Set(raw).size!==3||raw[0]!=="alpha")return fail();
+  return raw;
+}
+function competition(raw:unknown):ArenaCompetition {
+  const c=obj(raw), b=obj(c.build), p=b.published===null?null:obj(b.published);
+  if(p&&(!text(p.name)||!Array.isArray(p.composition)||p.composition.length!==3||!p.composition.every(text)||typeof p.available!=="boolean"))return fail();
+  if(!Array.isArray(c.history)||c.history.length>12)return fail();
+  const history=c.history.map(item=>{
+    const h=obj(item);
+    if(!id(h.id)||(h.direction!=="attack"&&h.direction!=="defense")||!text(h.opponent)||typeof h.training!=="boolean"||
+       (h.revision!==null&&(h.direction!=="attack"||!nat(h.revision)))||
+       (h.result!=="victory"&&h.result!=="defeat"&&h.result!=="draw")||
+       !nat(h.finishedAt)||!nat(h.you)||!nat(h.rival))return fail();
+    const challenge=h.challenge===null?null:opponent(h.challenge);
+    if(challenge?.training||h.training&&(challenge||h.direction==="defense"))return fail();
+    return {id:h.id,direction:h.direction,opponent:h.opponent,training:h.training,revision:h.revision,
+        result:h.result,finishedAt:h.finishedAt,you:h.you,rival:h.rival,challenge} as ArenaHistory;
+  });
+  return {build:{savedSquadIds:b.savedSquadIds===null?null:squad(b.savedSquadIds),
+    published:p?{name:p.name as string,squadIds:squad(p.squadIds),composition:p.composition as string[],available:p.available===true}:null},history};
+}
 function state(raw:unknown):ArenaState{
   const v=obj(raw);
   if(typeof v.enabled!=="boolean"||!Array.isArray(v.opponents)||v.opponents.length>12)fail();
@@ -92,10 +122,8 @@ function state(raw:unknown):ArenaState{
   if(!Array.isArray(c.options)||c.options.length>16||!Array.isArray(c.squadIds)||c.squadIds.length>3||!c.squadIds.every(id))return fail();
   const options=(c.options as unknown[]).map(value=>{const a=obj(value);if(!id(a.id)||!text(a.name))return fail();return {id:a.id,name:a.name};});
   return {enabled:v.enabled,challenger:{options,squadIds:c.squadIds},published:v.published===true,
-    opponents:(v.opponents as unknown[]).map(o=>{const r=obj(o);if(!id(r.id)||!text(r.name)||typeof r.training!=="boolean")return fail();
-      if(!Array.isArray(r.composition)||r.composition.length>3||!r.composition.every(text))return fail();
-      return {id:r.id,name:r.name,training:r.training,composition:r.composition};}),
-    match:v.match==null?null:match(v.match)};
+    opponents:(v.opponents as unknown[]).map(opponent),match:v.match==null?null:match(v.match),
+    competition:v.competition==null?undefined:competition(v.competition)};
 }
 export const loadArenaState=async()=>state(await request(ROOT+"state"));
 export const startArenaMatch=async(opponentId:string,squadIds:string[])=>match((await request(ROOT+"start",{opponentId,squadIds})).match);
@@ -110,13 +138,17 @@ export const setArenaPublished=async(publish:boolean,squadIds:string[])=>{
  await request(ROOT+(publish?"publish":"unpublish"),publish?{squadIds}:{});
  return loadArenaState();
 };
+export const saveArenaBuild=async(squadIds:string[])=>{
+ await request(ROOT+"save-build",{squadIds});
+ return loadArenaState();
+};
 export async function commandArenaMatch(current:ArenaMatch,legal:ArenaLegal){
   const {name:_,...command}=legal;
   const next=match((await request(ROOT+"command",{matchId:current.id,expectedRevision:current.revision,command})).match);
   if(next.id!==current.id||next.revision!==current.revision+1)fail();
   return next;
 }
-export async function loadArenaReplay(current:ArenaMatch):Promise<ArenaReplay>{
+export async function loadArenaReplay(current:Pick<ArenaMatch,"id"|"revision">):Promise<ArenaReplay>{
   const raw=obj((await request(ROOT+"replay",{matchId:current.id})).replay);
   if(raw.id!==current.id||raw.revision!==current.revision)return fail();
   const full=frame(raw);
