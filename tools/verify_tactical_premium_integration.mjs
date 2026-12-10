@@ -9,6 +9,62 @@ const heads=['02908d0c2e9d65c16efc406cff3fae3f6316cade','de5a506d1142b2c61eb8fd8
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1024});
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
+/* tools/verify_living_pet_arena_replant_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_living_pet_arena_replant_provenance.mjs').trim()) {
+ const expected='fac2b443fafbcc5205db2bab75686a71aa739790';
+ assert.equal(git('rev-parse','HEAD:tools/verify_living_pet_arena_replant_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_living_pet_arena_replant_provenance.mjs','tools/verify_living_pet_arena_replant_provenance.mjs').trim(),expected);
+ const {verifyLivingPetArenaReplant}=await import('./verify_living_pet_arena_replant_provenance.mjs');
+ verifyLivingPetArenaReplant(expected);process.exit(0);
+}
+/* tools/verify_living_pet_arena_recoil_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_living_pet_arena_recoil_provenance.mjs').trim()) {
+ const expected='d54ca3eaf9e051dffad19b762014d28ffd84c111';
+ assert.equal(git('rev-parse','HEAD:tools/verify_living_pet_arena_recoil_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_living_pet_arena_recoil_provenance.mjs','tools/verify_living_pet_arena_recoil_provenance.mjs').trim(),expected);
+ const {verifyLivingPetArenaRecoil}=await import('./verify_living_pet_arena_recoil_provenance.mjs');
+ verifyLivingPetArenaRecoil(expected);process.exit(0);
+}
+/* tools/verify_living_pet_arena_travel_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_living_pet_arena_travel_provenance.mjs').trim()) {
+ const expected='ab06264c0a2f75a12f2d2a5c962e7d59332ea185';
+ assert.equal(git('rev-parse','HEAD:tools/verify_living_pet_arena_travel_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_living_pet_arena_travel_provenance.mjs','tools/verify_living_pet_arena_travel_provenance.mjs').trim(),expected);
+ const {verifyLivingPetArenaTravel}=await import('./verify_living_pet_arena_travel_provenance.mjs');
+ verifyLivingPetArenaTravel(expected);process.exit(0);
+}
+/* tools/verify_living_pet_arena_defeat_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_living_pet_arena_defeat_provenance.mjs').trim()) {
+ const expected='821a2d7306c3cbbd025eac9ea54ce67e8e032b83';
+ assert.equal(git('rev-parse','HEAD:tools/verify_living_pet_arena_defeat_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_living_pet_arena_defeat_provenance.mjs','tools/verify_living_pet_arena_defeat_provenance.mjs').trim(),expected);
+ const {verifyLivingPetArenaDefeat}=await import('./verify_living_pet_arena_defeat_provenance.mjs');
+ verifyLivingPetArenaDefeat(expected);process.exit(0);
+}
+/* tools/verify_living_pet_arena_snap_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_living_pet_arena_snap_provenance.mjs').trim()) {
+ const expected='835389b773e6fcbbfea8a98690dc4f5fbe35eb5b';
+ assert.equal(git('rev-parse','HEAD:tools/verify_living_pet_arena_snap_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_living_pet_arena_snap_provenance.mjs','tools/verify_living_pet_arena_snap_provenance.mjs').trim(),expected);
+ const {verifyLivingPetArenaSnap}=await import('./verify_living_pet_arena_snap_provenance.mjs');
+ verifyLivingPetArenaSnap(expected);process.exit(0);
+}
+/* tools/verify_living_pet_arena_art_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_living_pet_arena_art_provenance.mjs').trim()) {
+ const expected='5fd703081bbcb93a1adbde22026c895da9c3122c';
+ assert.equal(git('rev-parse','HEAD:tools/verify_living_pet_arena_art_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_living_pet_arena_art_provenance.mjs','tools/verify_living_pet_arena_art_provenance.mjs').trim(),expected);
+ const {verifyLivingPetArenaArt}=await import('./verify_living_pet_arena_art_provenance.mjs');
+ verifyLivingPetArenaArt(expected);process.exit(0);
+}
+/* tools/verify_living_pet_arena_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_living_pet_arena_provenance.mjs').trim()) {
+ const expected='433a6a06c46d0beffa984a46e917422dc1505953';
+ assert.equal(git('rev-parse','HEAD:tools/verify_living_pet_arena_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_living_pet_arena_provenance.mjs','tools/verify_living_pet_arena_provenance.mjs').trim(),expected);
+ const {verifyLivingPetArena}=await import('./verify_living_pet_arena_provenance.mjs');
+ verifyLivingPetArena(expected);process.exit(0);
+}
 /* tools/verify_pack_signal_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_pack_signal_provenance.mjs').trim()) {
  const expected='35945aed0ba98c29e04d3f1deaeed2fc3629d9dc';

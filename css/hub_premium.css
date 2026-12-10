@@ -2163,3 +2163,20 @@ body.ah-perf-lite #hubBack.ah-hub-network-v3 :is(.ahn-command-core-orbit,.ahn-co
 #hubBack.ah-hub-network-v3 .ahn-node--arena [data-pack-signal-status][hidden] {
   display:none;
 }
+
+/* One local response to the authoritative existing Pack Signal state. */
+#hubBack.ah-hub-network-v3 .ahn-node--arena[data-pack-signal-presence=waiting]{
+  border-color:#b5ebeb;box-shadow:inset 0 0 16px #8fced33f,0 0 12px #72ccdf4d;
+}
+#hubBack.ah-hub-network-v3 .ahn-node--arena[data-pack-signal-presence=waiting] [data-pack-signal-status]{
+  color:#f5faf1;border-color:#d1ecd2;background:#162b34;
+}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.ah-perf-lite) #hubBack.ah-hub-network-v3[data-open="1"] .ahn-node--arena[data-pack-signal-presence=waiting] [data-pack-signal-status]{
+    animation:ahn-pet-ring-signal .52s ease-out both;
+  }
+}
+@keyframes ahn-pet-ring-signal{
+  from{opacity:.35;transform:translateY(-3px)}
+  to{opacity:1;transform:none}
+}

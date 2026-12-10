@@ -1,0 +1,78 @@
+{
+  "husky_alpha": {
+    "source_sha256": "d7da7a805a257ff09f7f2dbcc811d3ff45713f0deb28fef9915064b76664d63d",
+    "atlas_sha256": "8511e53bace5e42f06836f4d8573921a193e6f58b020115a1c30b135215b4f2c",
+    "bytes": 457870,
+    "texture": [
+      1920,
+      1152
+    ],
+    "frames": 52,
+    "attack_jaw_deg": [
+      0,
+      0,
+      0,
+      5,
+      11,
+      19,
+      13,
+      5,
+      0,
+      0
+    ],
+    "victory_pose_count": 9,
+    "defeat_illustration_sha256": {
+      "brace": "1b28d3bdb2a3ce825367c8b68e3e9c848d495a9d5db3e449ddb6ae7d1bc6088b",
+      "lower": "2dfee36893aa14c4e358164029d548311b530797a46a381f688398669dfa7125",
+      "settled": "e8e6b43e96fa2d02d1d5887dc9ba7203b5fa13be3b1d40a3ff0d29fd4b413cac"
+    },
+    "defeat_floor_px": 175,
+    "defeat_pose_count": 7,
+    "defeat_contact_and_hold_ms": [
+      0,
+      250
+    ],
+    "defeat_compression_minimum_inverse_jacobian": 0.8086,
+    "minimum_locomotion_inverse_jacobian": 0.4868,
+    "minimum_recoil_inverse_jacobian": 0.6384,
+    "minimum_inverse_jacobian": 0.4868
+  },
+  "icywolf_alpha": {
+    "source_sha256": "f4d1e4417223b7233b450f46d6420c0b4053e03aa66d28fc292888235e4ae372",
+    "atlas_sha256": "c068b5bd6fc5b4dd6e62d5fbb774852ee6992c10cd5fc999eb2f09febf344abe",
+    "bytes": 422954,
+    "texture": [
+      1920,
+      1152
+    ],
+    "frames": 52,
+    "attack_jaw_deg": [
+      0,
+      0,
+      0,
+      5,
+      11,
+      19,
+      13,
+      5,
+      0,
+      0
+    ],
+    "victory_pose_count": 9,
+    "defeat_illustration_sha256": {
+      "brace": "cb5b9d59ffbd33dec5148e80b688ba86a126ebaf23575a025a05af7b5c6c4118",
+      "lower": "0d2c68e95e2ccad8c8726c40a3ec8acfbbad0356eb9f8756e269fb254409c77f",
+      "settled": "ede0e056840fb1aeab47a4379c86c6fd426e83635f09eca8511de5c382d027fc"
+    },
+    "defeat_floor_px": 170,
+    "defeat_pose_count": 7,
+    "defeat_contact_and_hold_ms": [
+      0,
+      250
+    ],
+    "defeat_compression_minimum_inverse_jacobian": 0.8211,
+    "minimum_locomotion_inverse_jacobian": 0.4542,
+    "minimum_recoil_inverse_jacobian": 0.4586,
+    "minimum_inverse_jacobian": 0.4542
+  }
+}
