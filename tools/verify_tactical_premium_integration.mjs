@@ -9,6 +9,14 @@ const heads=['02908d0c2e9d65c16efc406cff3fae3f6316cade','de5a506d1142b2c61eb8fd8
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1024});
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
+/* tools/verify_living_pet_arena_defeat_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_living_pet_arena_defeat_provenance.mjs').trim()) {
+ const expected='821a2d7306c3cbbd025eac9ea54ce67e8e032b83';
+ assert.equal(git('rev-parse','HEAD:tools/verify_living_pet_arena_defeat_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_living_pet_arena_defeat_provenance.mjs','tools/verify_living_pet_arena_defeat_provenance.mjs').trim(),expected);
+ const {verifyLivingPetArenaDefeat}=await import('./verify_living_pet_arena_defeat_provenance.mjs');
+ verifyLivingPetArenaDefeat(expected);process.exit(0);
+}
 /* tools/verify_living_pet_arena_snap_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_living_pet_arena_snap_provenance.mjs').trim()) {
  const expected='835389b773e6fcbbfea8a98690dc4f5fbe35eb5b';
