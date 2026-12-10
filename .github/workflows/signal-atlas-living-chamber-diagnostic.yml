@@ -1,0 +1,45 @@
+name: Signal Atlas Living Chamber - diagnostic only
+on:
+  push:
+    branches:
+      - visual/signal-atlas-living-chamber-v1
+permissions:
+  contents: read
+jobs:
+  chamber-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.23.5
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Canonical candidate build and evidence (not release approval)
+        run: |
+          mkdir -p artifacts/chamber-build/js
+          git rev-parse HEAD > artifacts/chamber-build/source-commit.txt
+          npm run build:tactical-ops
+          git diff --exit-code -- package-lock.json
+          cp js/tactical_ops.js js/boot_loaders.js artifacts/chamber-build/js/
+          (cd artifacts/chamber-build && sha256sum js/tactical_ops.js js/boot_loaders.js > SHA256SUMS)
+      - name: Existing Atlas engine regression
+        run: npm run verify:tactical-ops:atlas-v3
+      - run: npx playwright install --with-deps chromium
+      - name: Browser alignment and transaction fixture
+        run: node tools/verify_signal_atlas_chamber_browser.mjs
+      - name: Upload diagnostic artifacts even if QA fails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: signal-atlas-chamber-diagnostic
+          path: |
+            artifacts/chamber-build/
+            artifacts/atlas-chamber/
+            artifacts/atlas-v3/
+          if-no-files-found: error
+          retention-days: 7
