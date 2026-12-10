@@ -45,7 +45,7 @@ function loadArenaStyle(){
     const link=document.createElement("link");
     link.rel="stylesheet";
     link.href="/css/tactical_arena_v1.css?v="+CACHE_KEY;
-    link.integrity="sha256-nFJFKXy9c1FwnIKA3owoUcsoTcl6s94SxzsIPJdOHC4=";
+    link.integrity="sha256-0/8mCxv9+3PdXj5oBF0eRu6qeZegFme/JuKFQkicQe0=";
     link.onload=()=>resolve();
     link.onerror=()=>{link.remove();arenaStyle=undefined;reject(new Error("Arena stylesheet unavailable"));};
     document.head.append(link);
@@ -176,7 +176,7 @@ function battleEvent(view:ArenaView,index:number){
 }
 function Ranking({board,busy,onChallenge}:{board:ArenaLeaderboard;busy:boolean;onChallenge:(r:ArenaOpponent)=>void}){
   const row=(entry:ArenaLeaderboard["rows"][number],index:number)=>(
-    <li key={index} data-you={entry.you}>
+    <li key={index} data-you={entry.you} data-place={entry.position}>
       <b aria-label={`Position ${entry.position}`}>#{entry.position}</b>
       <strong>{entry.you?"You":entry.name}</strong>
       <span>{entry.points} pts</span>
@@ -184,6 +184,7 @@ function Ranking({board,busy,onChallenge}:{board:ArenaLeaderboard;busy:boolean;o
         aria-label={`Challenge ${entry.name}`}>Fight</button>:null}
     </li>);
   return <section aria-label="Tactical Arena ranking" className="t-arena-ranking">
+    <header className="t-arena-rank-heading"><p>TACTICAL ARENA RANKINGS</p><h3>Hall of Champions</h3></header>
     {board.self?<p className="t-arena-ranking-you">Your position <strong>#{board.self.position} · {board.self.points} pts</strong></p>:
       <p className="t-arena-fine">Complete a ranked duel to place.</p>}
     {board.rows.length?<>

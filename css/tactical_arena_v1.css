@@ -498,3 +498,20 @@
 .t-arena-podium li button,.t-arena-rank-list li button{padding:.35rem .3rem;font-size:.68rem;letter-spacing:0;min-height:44px;white-space:nowrap}
 .t-arena-rank-list li{grid-template-columns:max-content minmax(0,1fr) max-content auto;align-items:center}
 .t-arena-ranking li[data-you=true]{outline:1px solid #8ad1f3;outline-offset:-3px}
+
+/* Hall of Champions: bitmap props decorate only confirmed top placements. */
+.t-arena-rank-heading{padding:.65rem .8rem;border:1px solid #547177;border-radius:.6rem;background:radial-gradient(ellipse at 75% 0,#315061,#102031 55%,#121a23);color:#fff0cf}
+.t-arena-rank-heading p{margin:0;color:#accddd;font-size:.66rem;letter-spacing:.16em;font-weight:800}
+.t-arena-rank-heading h3{margin:.18rem 0 0;font-size:clamp(1.02rem,5vw,1.5rem);line-height:1.13}
+.t-arena-podium{gap:.33rem;align-items:stretch;grid-auto-flow:row}
+.t-arena-podium li{align-content:start;text-align:center;grid-template-rows:var(--hall-art-size,3.25rem) auto minmax(2.45em,1fr) auto minmax(44px,auto);font-size:clamp(.74rem,3.1vw,.94rem)}
+.t-arena-podium li[data-place="1"]{grid-column:2;grid-row:1;--hall-art-size:clamp(3.1rem,17vw,4.25rem);--hall-art:url("/images/arena_ranking/v1/gold.webp")}
+.t-arena-podium li[data-place="2"]{grid-column:1;grid-row:1;--hall-art:url("/images/arena_ranking/v1/silver.webp")}
+.t-arena-podium li[data-place="3"]{grid-column:3;grid-row:1;--hall-art:url("/images/arena_ranking/v1/bronze.webp")}
+.t-arena-podium li::before{content:"";display:block;inline-size:100%;min-block-size:0;background:var(--hall-art,none) center bottom/contain no-repeat;pointer-events:none}
+.t-arena-podium li[data-place="2"] b{color:#e2eef5}
+.t-arena-podium li[data-place="3"] b{color:#ffd0ac}
+.t-arena-podium li strong{line-height:1.18;overflow-wrap:anywhere}
+.t-arena-podium li button{font-size:.72rem;min-height:44px}
+.t-arena-rank-list li{grid-template-columns:auto minmax(0,1fr) auto;align-items:center}
+.t-arena-rank-list li button{grid-column:2/-1;justify-self:end;min-width:5.5rem}
