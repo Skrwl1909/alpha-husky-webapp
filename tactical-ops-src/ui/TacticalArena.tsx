@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ChevronLeft, Crosshair, Flag, PawPrint, Plus } from "lucide-react";
 import { STATUS_SHORT } from "../combat/effects";
-import { cellKey, fieldPercentForGrid } from "../combat/movement";
+import { cellKey, FIELD_PROJECTION, fieldPercentForGrid } from "../combat/movement";
 import { missionBattlefield, getMissionDef } from "../data/operations";
 import { getSkill } from "../data/skills";
 import type { CombatUnit } from "../combat/types";
@@ -44,7 +44,7 @@ function loadArenaStyle(){
     const link=document.createElement("link");
     link.rel="stylesheet";
     link.href="/css/tactical_arena_v1.css?v="+CACHE_KEY;
-    link.integrity="sha256-pGNT2HR2481zU8k923JVrWRSrpiVmpBLqElDNY+ngWs=";
+    link.integrity="sha256-FNhTL8FYabWESS8OCOzYU54bmHUhoCjojM1dHtGCQK8=";
     link.onload=()=>resolve();
     link.onerror=()=>{link.remove();arenaStyle=undefined;reject(new Error("Arena stylesheet unavailable"));};
     document.head.append(link);
@@ -106,10 +106,16 @@ function Board({view,choices,busy,chosen,onCommand,tape}:{view:ArenaView;choices
   const presence=new Set(living.filter(u=>zone.some(c=>c.c===u.c&&c.r===u.r)).map(u=>u.team));
   const relaySide=presence.size===2?"contested":presence.has("ally")?"ally":presence.has("enemy")?"enemy":"neutral";
   const relay=relaySide==="contested"?"Contested":relaySide==="ally"?"Your squad inside":relaySide==="enemy"?"Opponent inside":"Unoccupied";
-  return <div className="t-arena-field-wrap" data-relay={relaySide}><div className="t-field t-arena-camera" aria-label="Duel battlefield">
+  const relayCells=new Set(zone.map(({c,r})=>cellKey(c,r)));
+  return <div className="t-arena-field-wrap" data-relay={relaySide} data-action={intents.size?"move":targets.size?"skill":"idle"}><div className="t-field t-arena-camera" aria-label="Duel battlefield">
     <img className="t-field-art" src={missionBattlefield(getMissionDef("field-relay-recovery")).art} alt=""/><div className="t-field-grade"/>
     <div className="t-grid" aria-hidden>{Array.from({length:cols*rows},(_,i)=><i key={i} style={place(i%cols,Math.floor(i/cols))}/>)}</div>
-    {zone.map(({c,r})=><div key={cellKey(c,r)} className="t-hold-cell is-hold-area t-arena-relay-tile" aria-label="Relay control tile" style={place(c,r)}/>)}
+    {zone.map(({c,r})=>{
+      const edge=(relayCells.has(cellKey(c,r-1))?"":"n")+(relayCells.has(cellKey(c+1,r))?"":"e")+
+        (relayCells.has(cellKey(c,r+1))?"":"s")+(relayCells.has(cellKey(c-1,r))?"":"w");
+      return <div key={cellKey(c,r)} className="t-hold-cell is-hold-area t-arena-relay-tile" data-edge={edge}
+        aria-label="Relay control tile" style={{...place(c,r),width:`${(FIELD_PROJECTION.right-FIELD_PROJECTION.left)/Math.max(1,cols-1)}%`,height:`${(FIELD_PROJECTION.bottom-FIELD_PROJECTION.top)/Math.max(1,rows-1)}%`}}/>;
+    })}
     {[...intents.values()].map(c=><button type="button" disabled={busy} key={cellKey(c.c,c.r)} className="t-hit t-cell-hit t-arena-move-target" style={{...place(c.c,c.r),...cellTouchStyle(c.r,cols,rows)} as CSSProperties} aria-label={`Move to column ${c.c+1}, row ${c.r+1}`} onClick={()=>onCommand(c)}><span aria-hidden>◆</span></button>)}
     {battle.units.map(u=>{
       const impact=resolved.find(({event})=>event.unitId===u.id&&(event.type==="damage"||event.type==="defeat"));
@@ -129,7 +135,14 @@ function Board({view,choices,busy,chosen,onCommand,tape}:{view:ArenaView;choices
         {event.type==="defeat"?"×":event.type==="heal"?amount===null?"+":`+${amount}`:amount===null?"✦":`−${amount}`}
       </span>;
     })}
-    {living.map(u=><i key={"marker:"+u.id} className="t-arena-marker" data-side={u.team} data-active={u.id===active?.id&&!view.result} data-role={u.role} data-status={u.statuses.length>0||undefined} style={{...place(u.c,u.r),"--arena-hp":Math.max(0,Math.min(100,100*u.hp/Math.max(1,u.maxHp)))+"%"} as CSSProperties} aria-hidden="true"><i/></i>)}
+    {living.map(u=>{
+      const crowded=living.some(v=>v.c===u.c&&v.r===u.r+1);
+      const side=crowded?(u.c>=cols-2||living.some(v=>v.c===u.c+1&&v.r===u.r)?"left":"right"):undefined;
+      const acting=u.id===active?.id&&!view.result, target=targets.has(u.id);
+      return <i key={"marker:"+u.id} className="t-arena-marker" data-side={u.team} data-active={acting} data-target={target||undefined}
+        data-role={u.role} data-crowded={side} data-status={u.statuses.length>0||undefined} data-guarding={u.statuses.some(st=>st.type==="GUARD")||undefined}
+        style={{...place(u.c,u.r),zIndex:acting||target?99:crowded?80+u.r:7+u.r*4,"--arena-hp":Math.max(0,Math.min(100,100*u.hp/Math.max(1,u.maxHp)))+"%"} as CSSProperties} aria-hidden="true"><i/></i>;
+    })}
   </div><span className="t-arena-zone-label">Relay zone · {relay}</span></div>;
 }
 function Portrait({src}:{src?:string}){
