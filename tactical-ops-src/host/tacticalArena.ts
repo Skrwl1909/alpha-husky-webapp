@@ -26,13 +26,19 @@ export type ArenaLegal = ArenaCommand & {name:string};
 export type ArenaOutcome = {outcome:"victory"|"defeat"|"draw";reason:string;round:number};
 export type ArenaLog = {round:number;turn:number;actorId:string|null;team:"ally"|"enemy"|null;command:string;skillId?:string;events:BattleEvent[]};
 export type ArenaView = {battle:BattleState;score:{ally:number;enemy:number};result:ArenaOutcome|null;zone:Cell[];cols:number;rows:number;log:ArenaLog[]};
-export type ArenaMatch = ArenaView & {id:string;revision:number;legal:ArenaLegal[]};
+export type ArenaRankReceipt = {rated:true;change:{delta:number;points:number;position:number}|null};
+export type ArenaQualification = {rated:boolean;reason:"pair_limit"|"rating_gap"|"training"|"disabled"|null};
+export type ArenaRankPosition = {points:number;position:number};
+export type ArenaRankRow = ArenaRankPosition & {name:string;you:boolean;challenge:ArenaOpponent|null};
+export type ArenaLeaderboard = {rows:ArenaRankRow[];self:ArenaRankPosition|null};
+export type ArenaPreview = {ally:ArenaRosterUnit[];enemy:ArenaRosterUnit[];ranking?:ArenaQualification};
+export type ArenaMatch = ArenaView & {id:string;revision:number;legal:ArenaLegal[];ranking?:ArenaRankReceipt};
 export type ArenaRosterUnit = {name:string;role:string;hp:number;atk:number;def?:number;spd:number;move:number;discipline:string|null;portrait?:string;skills:{name:string;id?:string}[]};
 export type ArenaOpponent = {id:string;name:string;training:boolean;composition:string[]};
 export type ArenaHistory = {id:string; direction:"attack"|"defense"; opponent:string; training:boolean; revision:number|null;
   result:ArenaOutcome["outcome"]; finishedAt:number; you:number; rival:number; challenge:ArenaOpponent|null};
 type ArenaCompetition = {build:{savedSquadIds:string[]|null;published:{name:string;squadIds:string[];composition:string[];available:boolean}|null}; history:ArenaHistory[]};
-export type ArenaState = {enabled:boolean;opponents:ArenaOpponent[];challenger:{options:{id:string;name:string}[];squadIds:string[]};match:ArenaMatch|null;published:boolean;competition?:ArenaCompetition};
+export type ArenaState = {enabled:boolean;opponents:ArenaOpponent[];challenger:{options:{id:string;name:string}[];squadIds:string[]};match:ArenaMatch|null;published:boolean;competition?:ArenaCompetition;leaderboard?:ArenaLeaderboard};
 export type ArenaReplay = {frames:ArenaView[]};
 const cell=(v:unknown,cols:number,rows:number):v is Cell=>{const p=obj(v);return nat(p.c)&&p.c<cols&&nat(p.r)&&p.r<rows;};
 function unit(raw:unknown,cols:number,rows:number):CombatUnit{
@@ -76,7 +82,15 @@ function match(raw:unknown):ArenaMatch{
     return fail();
   });
   if(v.result?legal.length!==0:!v.battle.units.some(u=>u.id===v.battle.activeId&&u.team==="ally"&&!u.defeated)||legal.length===0)fail();
-  return {...v,id:m.id,revision:m.revision,legal};
+  const r=m.ranking===undefined?undefined:obj(m.ranking);
+  let ranking:ArenaRankReceipt|undefined;
+  if(r){
+    if(r.rated!==true)return fail();
+    const c=r.change===null?null:obj(r.change);
+    if(c&&!Number.isSafeInteger(c.delta)||Boolean(c)!==Boolean(v.result))return fail();
+    ranking={rated:true,change:c?{...rankPosition(c),delta:c.delta as number}:null};
+  }
+  return {...v,id:m.id,revision:m.revision,legal,ranking};
 }
 function roster(raw:unknown):ArenaRosterUnit[] {
   const list=Array.isArray(raw)?raw:obj(raw).composition;
@@ -115,6 +129,30 @@ function competition(raw:unknown):ArenaCompetition {
   return {build:{savedSquadIds:b.savedSquadIds===null?null:squad(b.savedSquadIds),
     published:p?{name:p.name as string,squadIds:squad(p.squadIds),composition:p.composition as string[],available:p.available===true}:null},history};
 }
+function rankPosition(raw:unknown):ArenaRankPosition{
+  const v=obj(raw);
+  if(!Number.isSafeInteger(v.points)||!nat(v.position)||v.position<1)return fail();
+  return {points:v.points as number,position:v.position};
+}
+function leaderboard(raw:unknown):ArenaLeaderboard{
+  const v=obj(raw);
+  if(!Array.isArray(v.rows)||v.rows.length>24)return fail();
+  const rows=v.rows.map(value=>{
+    const r=obj(value);
+    if(!text(r.name)||typeof r.you!=="boolean")return fail();
+    const challenge=r.challenge===null?null:opponent(r.challenge);
+    if(challenge&&(r.you||challenge.training))return fail();
+    return {...rankPosition(r),name:r.name,you:r.you,challenge};
+  });
+  return {rows,self:v.self===null?null:rankPosition(v.self)};
+}
+function qualification(raw:unknown):ArenaQualification{
+  const v=obj(raw);
+  if(v.rated===true&&v.reason===null)return {rated:true,reason:null};
+  if(v.rated===false&&(v.reason==="pair_limit"||v.reason==="rating_gap"||v.reason==="training"||v.reason==="disabled"))
+    return {rated:false,reason:v.reason};
+  return fail();
+}
 function state(raw:unknown):ArenaState{
   const v=obj(raw);
   if(typeof v.enabled!=="boolean"||!Array.isArray(v.opponents)||v.opponents.length>12)fail();
@@ -123,16 +161,18 @@ function state(raw:unknown):ArenaState{
   const options=(c.options as unknown[]).map(value=>{const a=obj(value);if(!id(a.id)||!text(a.name))return fail();return {id:a.id,name:a.name};});
   return {enabled:v.enabled,challenger:{options,squadIds:c.squadIds},published:v.published===true,
     opponents:(v.opponents as unknown[]).map(opponent),match:v.match==null?null:match(v.match),
-    competition:v.competition==null?undefined:competition(v.competition)};
+    competition:v.competition==null?undefined:competition(v.competition),
+    leaderboard:v.leaderboard===undefined?undefined:leaderboard(v.leaderboard)};
 }
 export const loadArenaState=async()=>state(await request(ROOT+"state"));
-export const startArenaMatch=async(opponentId:string,squadIds:string[])=>match((await request(ROOT+"start",{opponentId,squadIds})).match);
-export async function previewArenaMatch(opponentId:string,squadIds:string[]):Promise<{ally:ArenaRosterUnit[];enemy:ArenaRosterUnit[]}>{
+export const startArenaMatch=async(opponentId:string,squadIds:string[],expectedRated?:boolean)=>
+  match((await request(ROOT+"start",{opponentId,squadIds,...(expectedRated===undefined?{}:{expectedRated})})).match);
+export async function previewArenaMatch(opponentId:string,squadIds:string[]):Promise<ArenaPreview>{
  const v=obj((await request(ROOT+"preview",{opponentId,squadIds})).preview);
  const lineups=obj(v.lineups);
  const ally=roster(lineups.ally),enemy=roster(lineups.enemy);
  if(ally.length!==3||enemy.length!==3)return fail();
- return {ally,enemy};
+ return {ally,enemy,ranking:v.ranking===undefined?undefined:qualification(v.ranking)};
 }
 export const setArenaPublished=async(publish:boolean,squadIds:string[])=>{
  await request(ROOT+(publish?"publish":"unpublish"),publish?{squadIds}:{});
