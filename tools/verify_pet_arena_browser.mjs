@@ -158,6 +158,18 @@ async function competitivePair(request, context = {}) {
       assert.doesNotMatch(await search.textContent(),/Pack Signal|Telegram|notified/i);
       assert.match(await search.locator("[data-pa-countdown]").textContent(),/^Practice (unlocks in [1-9][0-9]*s|ready)/);
       assert.equal(await search.locator(".pa-search-radar i").evaluate(e=>getComputedStyle(e).animationName),"none");
+      await a.page.evaluate(()=>document.documentElement.classList.add("ah-perf-lite"));
+      await a.page.emulateMedia({reducedMotion:"no-preference"});
+      const scan=search.locator(".pa-search-radar i");
+      assert.equal(await scan.evaluate(e=>getComputedStyle(e).animationName),"pa-search-scan");
+      const angle=await scan.evaluate(e=>getComputedStyle(e).transform);
+      await a.page.waitForFunction(before=>getComputedStyle(document.querySelector(".pa-search-radar i")).transform!==before,angle);
+      await a.page.evaluate(()=>document.getElementById("petArenaModal").setAttribute("data-pa-background",""));
+      assert.equal(await scan.evaluate(e=>getComputedStyle(e).animationName),"none");
+      await a.page.evaluate(()=>document.getElementById("petArenaModal").removeAttribute("data-pa-background"));
+      await a.page.emulateMedia({reducedMotion:"reduce"});
+      assert.equal(await scan.evaluate(e=>getComputedStyle(e).animationName),"none");
+
       if (context.screens) await a.page.screenshot({path:context.screens + "/own-search.png"});
       dropped = true;
       await search.getByText("Reconnecting…",{exact:true}).waitFor();
@@ -370,9 +382,10 @@ try {
     document.documentElement.style.setProperty('--ah-chrome-top','87px');
     document.documentElement.style.setProperty('--ah-safe-right','24px');
     document.documentElement.style.setProperty('--tg-content-safe-area-inset-bottom','21px');
+    document.documentElement.style.setProperty('--tg-safe-area-inset-bottom','28px');
   });
   const safe = await dialog.evaluate(node => node.getBoundingClientRect().toJSON());
-  assert.ok(safe.top >= 87 && safe.bottom <= 720 - 21 && safe.right <= 430 - 24, JSON.stringify(safe));
+  assert.ok(safe.top >= 87 && safe.bottom <= 720 - 49 && safe.right <= 430 - 24, JSON.stringify(safe));
   if (process.env.PET_ARENA_SCREENSHOT) await page.screenshot({path:process.env.PET_ARENA_SCREENSHOT,fullPage:true});
   await page.evaluate(() => document.documentElement.style.removeProperty('--ah-chrome-top'));
   const combined = await dialog.boundingBox();

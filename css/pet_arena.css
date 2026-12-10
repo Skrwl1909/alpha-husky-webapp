@@ -1,4 +1,4 @@
-#petArenaModal{--pa-line:#40566c;--pa-ice:#9be4f4;--pa-text:#f0f5fc;--pa-muted:#c0cfde;--pa-gold:#f6cf8b;position:fixed;inset:0;z-index:10030;box-sizing:border-box;display:grid;align-items:end;justify-items:center;background:#050810d9;grid-template-rows:minmax(0,1fr);padding:max(8px,var(--ah-chrome-top,0px),var(--ah-safe-top,0px),calc(max(env(safe-area-inset-top,0px),var(--tg-safe-area-inset-top,0px)) + var(--tg-content-safe-area-inset-top,0px))) max(8px,env(safe-area-inset-right,0px),var(--ah-safe-right,0px)) max(8px,env(safe-area-inset-bottom,0px),var(--tg-content-safe-area-inset-bottom,0px),var(--ah-safe-bottom,0px)) max(8px,env(safe-area-inset-left,0px),var(--ah-safe-left,0px));color:var(--pa-text);font-family:inherit;font-size:14px;line-height:1.45}
+#petArenaModal{--pa-line:#40566c;--pa-ice:#9be4f4;--pa-text:#f0f5fc;--pa-muted:#c0cfde;--pa-gold:#f6cf8b;position:fixed;inset:0;z-index:10030;box-sizing:border-box;display:grid;align-items:end;justify-items:center;background:#050810d9;grid-template-rows:minmax(0,1fr);padding:max(8px,var(--ah-chrome-top,0px),var(--ah-safe-top,0px),calc(max(env(safe-area-inset-top,0px),var(--tg-safe-area-inset-top,0px)) + var(--tg-content-safe-area-inset-top,0px))) max(8px,env(safe-area-inset-right,0px),var(--ah-safe-right,0px)) max(8px,var(--ah-safe-bottom,0px),calc(max(env(safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px)) + var(--tg-content-safe-area-inset-bottom,0px))) max(8px,env(safe-area-inset-left,0px),var(--ah-safe-left,0px));color:var(--pa-text);font-family:inherit;font-size:14px;line-height:1.45}
 #petArenaModal[hidden]{display:none}
 #petArenaModal *,#petArenaModal *::before,#petArenaModal *::after{box-sizing:border-box}
 #petArenaModal [hidden]{display:none!important}
@@ -175,5 +175,6 @@
 #petArenaModal .pa-search[data-phase="resolving"] .pa-search-radar{border-color:var(--pa-gold);color:var(--pa-gold)}
 #petArenaModal .pa-search .pa-actions button{flex:1 1 120px}
 @keyframes pa-search-scan{to{transform:rotate(1turn)}}
-.ah-perf-lite #petArenaModal .pa-search-radar i,#petArenaModal[data-pa-background] .pa-search-radar i{animation:none;opacity:.45}
+/* On touch devices perf-lite is automatic. Only pause this small transform offscreen or for Reduced Motion. */
+#petArenaModal[data-pa-background] .pa-search-radar i{animation:none;opacity:.45}
 @media(prefers-reduced-motion:reduce){#petArenaModal .pa-search-radar i{animation:none;opacity:.45}}
