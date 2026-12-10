@@ -10,7 +10,7 @@ const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 /* tools/verify_pet_arena_ranked_signal_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_pet_arena_ranked_signal_provenance.mjs').trim()) {
- const expected='f1718e08f70d44bf4072138cecde0dd655d993f0';
+ const expected='c6e9eeb607bafb4a2583baca78a6b76c33f49892';
  assert.equal(git('rev-parse','HEAD:tools/verify_pet_arena_ranked_signal_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--path=tools/verify_pet_arena_ranked_signal_provenance.mjs','tools/verify_pet_arena_ranked_signal_provenance.mjs').trim(),expected);
  const {verify}=await import('./verify_pet_arena_ranked_signal_provenance.mjs');

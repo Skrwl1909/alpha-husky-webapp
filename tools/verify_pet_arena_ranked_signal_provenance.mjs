@@ -21,6 +21,8 @@ export function verify() {
  git('merge-base','--is-ancestor',base,'HEAD');
  git('merge-base','--is-ancestor',stack,'HEAD');
  assert.equal(git('diff','--name-only','-z','HEAD','--').length,0,'Dirty tracked candidate');
+ assert.equal(git('ls-files','--others','--exclude-standard','-z','--','index.html','map.json',
+   'tactical-ops-src','js','css','tools','images','assets','.github/workflows','docs').length,0,'Untracked release input');
  const actual=git('diff','--name-only','-z',base,'HEAD').toString().split('\0').filter(Boolean).sort();
  assert.deepEqual(actual,[...Object.keys(approved),owner,helper].sort());
  for(const [name,sha] of Object.entries(approved)) assert.equal(git('rev-parse','HEAD:'+name).toString().trim(),sha,name);
