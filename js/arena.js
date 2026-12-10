@@ -3,11 +3,20 @@
   "use strict";
 
   const API = "/webapp/pet-arena";
-  const ART_SHEET = "/css/pet_arena.css?v=living-frostbound-v1";
+  const ART_SHEET = "/css/pet_arena.css?v=living-frostbound-motion-v1";
   const ART_ROOT = "/images/pet_arena/v1";
   // The canonical local adult portraits face left in their source files.
   // Unknown/alternate art and sprite sheet orientation keep the existing contract.
   const LEFT_FACING_DUEL_ART = new Set(["husky_alpha", "icywolf_alpha"]);
+  // Exact canonical match only. Atlas rows share a planted four-paw registration.
+  const ALPHA_MOTION = Object.freeze({
+    frameW:192, frameH:192, cols:10, rows:Object.freeze({
+      idle:{row:0,frames:9,fps:7}, attack:{row:1,frames:10,fps:24},
+      hurt:{row:2,frames:7,fps:24}, dodge:{row:3,frames:8,fps:24},
+      defeat:{row:4,frames:3,fps:8}
+    })
+  });
+  const ALPHA_CONTACT_MS = Math.round(5 * 1000 / ALPHA_MOTION.rows.attack.fps);
   const PASSIVE_ART = new Set(["savage_execute","iron_fur","blood_rage","phantom_step","backstab","venom_fang","void_howl","soul_drain","glitch_burst"]);
   function crest(key, className = "") {
     const id = text(key).toLowerCase();
@@ -205,10 +214,16 @@
       } else mark.textContent = "◆";
       return mark;
     };
-    const spriteSheetUrl = safeArtUrl(pet.spriteSheetUrl || pet.sprite_sheet_url);
-    if (animate && !staticMotion() && art && spriteSheetUrl && w.PetSprite?.hasSprite?.({...pet, spriteSheetUrl})) {
+    const signedIdentity = pet.species == null || pet.pet_key == null || pet.species === pet.pet_key;
+    const localMotion = animate && !staticMotion() && localAdult && art === localAdult && signedIdentity
+      && w.PetSprite?.supportsTimedClips === true;
+    const spriteSheetUrl = localMotion ? `/images/pet_arena/motion-v2/${species}-2.webp`
+      : safeArtUrl(pet.spriteSheetUrl || pet.sprite_sheet_url);
+    const spritePet = localMotion ? {...pet,spriteSheetUrl,sprite:ALPHA_MOTION} : {...pet,spriteSheetUrl};
+    if (animate && !staticMotion() && art && spriteSheetUrl && w.PetSprite?.hasSprite?.(spritePet)) {
       try {
-        const api = w.PetSprite.mount(container, {...pet, spriteSheetUrl}, {state:"idle", fallbackUrl:art, mirror, alt:text(pet.name)});
+        const api = w.PetSprite.mount(container, spritePet, {state:"idle",fallbackUrl:art,
+          mirror:localMotion ? !mirror : mirror, timedClips:Boolean(localMotion), alt:text(pet.name)});
         if (api) {
           state.sprites.push(api);
           const fallback = api.fallback;
@@ -672,6 +687,8 @@
         <div class="pa-arena-view">
           <div class="pa-ground" aria-hidden="true"></div>
           <div class="pa-ring-light" aria-hidden="true"></div>
+          <div class="pa-ice-haze" aria-hidden="true"></div>
+          <div class="pa-lens-bed" aria-hidden="true"></div>
           <span class="pa-versus" aria-hidden="true">VS</span>
           <div class="pa-actor" data-actor="player"><span class="pa-actor-footprint" aria-hidden="true"></span><div class="pa-art"></div></div>
           <div class="pa-actor" data-actor="opponent"><span class="pa-actor-footprint" aria-hidden="true"></span><div class="pa-art"></div></div>
@@ -727,6 +744,7 @@
     [player, opponent].forEach(unit => {
       delete unit.dataset.phase;
       delete unit.dataset.recordedRole;
+      delete unit.dataset.confirmedPassive;
     });
     if (announce) {
       // Spatial echo of the authoritative event, not a damage calculation.
@@ -756,6 +774,10 @@
       }
       event.dataset.emphasis = step.critical === true && damage > 0 ? "critical" : step.dodge === true ? "dodge" : effects.length ? "passive" : damage > 0 ? "hit" : "";
       const actual = Array.isArray(step.effects) ? [...new Set(step.effects.map(a => a?.key).filter(a => PASSIVE_ART.has(a)))] : [];
+      for (const effect of Array.isArray(step.effects) ? step.effects : []) {
+        const anchor = effect?.side === "player" ? player : effect?.side === "opponent" ? opponent : null;
+        if (anchor && PASSIVE_ART.has(effect.key)) anchor.dataset.confirmedPassive = effect.key;
+      }
       el("[data-pa-effect-icons]").innerHTML = actual.map(key => passiveIcon(key, "pa-trigger-icon")).join("");
     }
     updateHp("player", step.playerHp, integer(b.player.hpMax ?? b.player.maxHp ?? b.player.max_hp));
@@ -807,7 +829,7 @@
       : battle.rewards.status === "cap" ? "No payout: the daily practice reward limit was reached." : null;
   }
 
-  function finish() {
+  function finish(animate = false) {
     w.clearTimeout(state.timer); state.timer = 0; state.playing = false;
     if (!state.battle || !el("[data-pa-result]")) return;
     const b = state.battle, result = el("[data-pa-result]"), outcome = normalizeOutcome(b.outcome);
@@ -820,6 +842,7 @@
     el(".pa-arena-view").querySelectorAll(".pa-actor").forEach(unit => {
       delete unit.dataset.phase;
       delete unit.dataset.recordedRole;
+      delete unit.dataset.confirmedPassive;
     });
     result.hidden = false;
     result.dataset.outcome = outcome || "";
@@ -832,7 +855,18 @@
       const loser = winner === "player" ? "opponent" : "player";
       el(`[data-actor="${winner}"]`).dataset.phase = "victory";
       el(`[data-actor="${loser}"]`).dataset.phase = "defeat";
-      if (!staticMotion()) (winner === "player" ? state.playerSprite : state.opponentSprite)?.play?.("victory");
+      if (!staticMotion()) {
+        const victor = winner === "player" ? state.playerSprite : state.opponentSprite;
+        const other = winner === "player" ? state.opponentSprite : state.playerSprite;
+        if (victor?.el?.dataset.petTimedClips) victor.park?.();
+        else victor?.play?.("victory");
+        // Only a confirmed KO gets a supported settled silhouette. A duel
+        // decided by HP can leave both companions standing.
+        if (text(b.reason).toLowerCase() === "ko" && other?.el?.dataset.petTimedClips) {
+          if (animate) other.play("defeat");
+          else other.park("defeat",ALPHA_MOTION.rows.defeat.frames-1);
+        } else other?.park?.();
+      }
     }
     renderControls();
   }
@@ -845,7 +879,7 @@
     applyEvent(event, animate);
     const run = state.run;
     if (state.step === battle.events.length) {
-      if (animate && state.playing) state.timer = w.setTimeout(() => { if (run === state.run) finish(); }, 410);
+      if (animate && state.playing) state.timer = w.setTimeout(() => { if (run === state.run) finish(true); }, 410);
       else finish();
       return;
     }
@@ -871,10 +905,13 @@
     }
     el("[data-pa-strike-cue]").hidden = true;
     const sourceSprite = active === "player" ? state.playerSprite : state.opponentSprite;
+    const targetSprite = active === "player" ? state.opponentSprite : state.playerSprite;
     el(`[data-actor="${active}"]`).dataset.recordedRole = "preparing";
     sourceSprite?.play?.("attack");
+    if (event.dodge === true && targetSprite?.ready && targetSprite.el.dataset.petTimedClips) targetSprite.play("dodge");
+    const contactDelay = sourceSprite?.ready && sourceSprite.el.dataset.petTimedClips ? ALPHA_CONTACT_MS : 145;
     const run = state.run;
-    state.contact = w.setTimeout(() => { if (run === state.run) releaseContact(true); }, 145);
+    state.contact = w.setTimeout(() => { if (run === state.run) releaseContact(true); }, contactDelay);
   }
 
   function pause() {
@@ -882,6 +919,7 @@
     state.run++;
     w.clearTimeout(state.timer); state.timer = 0;
     w.clearTimeout(state.contact); state.contact = 0;
+    state.playerSprite?.park?.(); state.opponentSprite?.park?.();
     for (const actor of root()?.querySelectorAll('[data-recorded-role="preparing"]') || []) delete actor.dataset.recordedRole;
     if (state.battle && state.step >= state.battle.events.length) finish();
     else renderControls();

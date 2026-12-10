@@ -1,6 +1,7 @@
 /** Real versioned Mini App modules with signed local QA only; no remote API/send. */
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
 import { resolve, sep, extname } from "node:path";
 import { chromium } from "playwright";
@@ -9,6 +10,12 @@ const target=JSON.parse(await readFile(process.env.PACK_SIGNAL_QA));
 assert.match(target.url,/^http:\/\/127\.0\.0\.1:\d+$/);
 const served=[];
 const livingCapture = process.env.LIVING_PET_CAPTURE;
+const expectMotion = process.env.LIVING_EXPECT_ALPHA_MOTION === "1";
+const compareArt = process.env.LIVING_PET_ART_AB === "1";
+const functionalBase = "736e0991473691233f29d59e60262e171d4a9d5a";
+const baselineFiles = compareArt ? Object.fromEntries(
+  ["js/arena.js","css/pet_arena.css","js/pet_sprite.js"].map(name=>
+    ["/"+name,execFileSync("git",["show",functionalBase+":"+name])])) : {};
 if (livingCapture) await mkdir(livingCapture,{recursive:true});
 const gameHTML=await readFile(resolve(root,"index.html"),"utf8");
 const waitingTile=gameHTML.match(/<button[^>]+class="ahn-node ahn-node--arena"[^>]*>[\s\S]*?<\/button>/)?.[0];
@@ -70,11 +77,31 @@ await new Promise(ok=>server.listen(0,"127.0.0.1",ok));
 const base="http://127.0.0.1:"+server.address().port+"/";
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE,args:["--no-sandbox"]});
 try {
-  async function open(width,token=null,mode="owner",living=false,record=false){
+  async function open(width,token=null,mode="owner",living=false,record=false,baseline=false,trace=false){
     const page=await browser.newPage({viewport:{width,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,
       reducedMotion:living ? "no-preference" : "reduce",
       ...(record && livingCapture ? {recordVideo:{dir:livingCapture,size:{width,height:844}}} : {})});
-    await page.route("**/*",r=>r.request().url().startsWith(base)?r.continue():r.abort());
+    if (trace) await page.addInitScript(()=>{
+      window.receiptFrames=[];
+      let n=0;
+      const observer=new MutationObserver(()=>{
+        const lines=document.querySelectorAll("[data-pa-log] li");
+        if (lines.length<=n) return;
+        n=lines.length;
+        window.receiptFrames.push({
+          event:lines[n-1].textContent,hp:[...document.querySelectorAll(".pa-fighter progress")].map(x=>x.value)
+        });
+      });
+      observer.observe(document,{childList:true,attributes:true,subtree:true});
+    });
+    await page.route("**/*",r=>{
+      const url=r.request().url();
+      if (!url.startsWith(base)) return r.abort();
+      const name=new URL(url).pathname;
+      if (baseline && baselineFiles[name]) return r.fulfill({status:200,
+        contentType:mime[extname(name)],body:baselineFiles[name]});
+      return r.continue();
+    });
     await page.goto(base+"?"+new URLSearchParams({mode,...(token?{startapp:"ps1_"+token}:{})}));
     await page.waitForFunction(()=>Boolean(window.PackSignal));
     return page;
@@ -158,6 +185,27 @@ try {
   await b.getByRole("button",{name:/Find opponent/i}).tap();
   const receipt = await (await duelResponse).json();
   await b.getByRole("button",{name:/Skip to result/i}).waitFor();
+  if (expectMotion) {
+    await b.waitForFunction(()=>[...document.querySelectorAll(".pa-actor [data-pet-timed-clips]")].length===2 &&
+      [...document.querySelectorAll(".pa-actor [data-pet-timed-clips]")].every(x=>x.__petSprite?.ready));
+    const portraitNames=await b.locator(".pa-fighter strong").allTextContents();
+    assert.ok(portraitNames.some(x=>x.includes("Husky Alpha")) && portraitNames.some(x=>x.includes("Icy Wolf Alpha")));
+    const firstMovement=await b.evaluate(()=>new Promise(resolve=>{
+      const pane=document.querySelector(".pa-arena-view");
+      const originals=[...pane.querySelectorAll("canvas")].map(c=>c.toDataURL());
+      const deadline=performance.now()+1700;
+      const test=()=>{
+        const log=document.querySelectorAll("[data-pa-log] li").length;
+        const source=pane.querySelector('[data-recorded-role="preparing"] [data-pet-timed-clips]');
+        if(source?.__petSprite?.state==="attack" && source.querySelector("canvas").toDataURL()!==originals[
+          source.closest("[data-actor]").dataset.actor==="player" ? 0:1]) resolve(log===0);
+        else if(performance.now()>deadline) resolve(false);
+        else requestAnimationFrame(test);
+      };
+      test();
+    }));
+    assert.equal(firstMovement,true,"authored attack pixels change before HP/log contact");
+  }
   assert.equal(served.filter(path=>path.endsWith("/pet-arena/queue")).length,callsBefore+1);
   const battle = receipt.battle || receipt.receipt?.battle || receipt.state?.lastBattle;
   assert.ok(battle?.id && battle?.events?.length > 0,"signed pair returns canonical tape");
@@ -209,6 +257,8 @@ try {
   await lite.goto(base+"?"+new URLSearchParams({mode:"owner",startapp:"ps1_"+target.pet}));
   await lite.locator('[data-pa-scene="faceoff"]').waitFor();
   await lite.waitForTimeout(850);
+  assert.equal(await lite.locator('[data-pet-timed-clips]').count(),0);
+  if (expectMotion) assert.ok(await lite.locator('.pa-actor .pa-art > img').count()>=2);
   assert.equal(await lite.locator("[data-pa-log] li").count(),0);
   assert.equal(await lite.getByRole("button",{name:"Next event",exact:true}).isVisible(),true);
   assert.equal(await lite.locator('.pa-actor').first().evaluate(el=>el.getAnimations().length),0);
@@ -216,5 +266,33 @@ try {
   await lite.locator('[data-pa-scene="verdict"] [data-pa-result]').waitFor();
   await lite.close();
   console.log("PASS Living Frostbound on signed replay at 320/390/430: faceoff, exchange, pause/step, receipt verdict, Hub return, Lite static; real queue receipt HP and outcome parity.");
+  if (compareArt) {
+    const trails=[];
+    for (const [name,baseline] of [["A",true],["B",false]]) {
+      const page=await open(390,null,"owner",true,true,baseline,true);
+      await page.getByRole("button",{name:"Open Pet Arena",exact:true}).tap();
+      await page.getByRole("button",{name:/Watch (last duel|duel result)/i}).tap();
+      const verdict=page.locator("[data-pa-result]");
+      await verdict.waitFor({timeout:25000});
+      await page.waitForTimeout(800);
+      trails.push({
+        events:await page.evaluate(()=>window.receiptFrames),
+        result:await verdict.textContent()
+      });
+      assert.equal(await page.locator("[data-pet-timed-clips]").count(),baseline ? 0 : 2);
+      if (!baseline && /knockout/i.test(trails.at(-1).result)) {
+        await page.waitForFunction(()=>document.querySelector('[data-phase=defeat] [data-pet-timed-clips]')?.__petSprite?.state==="defeat");
+      }
+      if (livingCapture) {
+        await page.screenshot({path:livingCapture+"/signed-identical-receipt-"+name+".png"});
+        const video=page.video();
+        await page.close();
+        await video?.saveAs(livingCapture+"/signed-identical-receipt-"+name+".webm");
+      } else await page.close();
+    }
+    assert.ok(trails[0].events.length>=2);
+    assert.deepEqual(trails[0],trails[1],"pixel presentation cannot change receipt HP or text");
+    console.log("PASS identical signed receipt A/B; identical event/HP trace and result across",trails[0].events.length,"events.");
+  }
   console.log("PASS two signed Mini App accounts: Find opponent, live HUB badge and toast, leave clears, new ticket, toast opens Arena, no auto-join, real paired match.");
 } finally { await browser.close(); server.close(); }

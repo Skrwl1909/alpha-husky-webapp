@@ -247,3 +247,38 @@
 @media(prefers-reduced-motion:no-preference){
   html:not(.ah-perf-lite) #petArenaModal .pa-frostbound-gate{animation:pa-frostbound-faceoff .35s ease-out both}
 }
+
+/* Authored companion clips and depth planes; no background video or running fog loops. */
+#petArenaModal .pa-ice-haze,#petArenaModal .pa-lens-bed{
+  position:absolute;inset:0;pointer-events:none;
+}
+#petArenaModal .pa-ice-haze{
+  z-index:0;opacity:.72;
+  background:radial-gradient(ellipse at 50% 18%,#a3e0f134,transparent 50%),
+    linear-gradient(180deg,transparent 36%,#a6c9dc23 59%,transparent 76%);
+}
+#petArenaModal .pa-lens-bed{
+  z-index:0;
+  background:radial-gradient(ellipse at 49% 61%,transparent 39%,#071423a0 91%),
+    linear-gradient(180deg,#0713218a,transparent 26%,transparent 69%,#071321b0);
+}
+#petArenaModal .pa-actor [data-pet-timed-clips]>.petSpriteFallback{translate:0 6%}
+#petArenaModal .pa-actor[data-confirmed-passive] .pa-actor-footprint{
+  border-color:#d8bdffbb;box-shadow:0 0 13px #c5aaff5d;
+}
+#petArenaModal .pa-actor[data-confirmed-passive=blood_rage] .pa-actor-footprint{border-color:#ffb587;box-shadow:0 0 14px #f28a5082}
+#petArenaModal .pa-actor[data-confirmed-passive=void_howl] .pa-actor-footprint{border-color:#89dce8;box-shadow:0 0 14px #68e5f388}
+#petArenaModal .pa-stage:has([data-pet-timed-clips]) .pa-event{
+  min-block-size:63px;block-size:63px;overflow-y:auto;overscroll-behavior:contain;
+}
+#petArenaModal[data-pa-scene=verdict] .pa-ice-haze{opacity:.38}
+.ah-perf-lite #petArenaModal [data-pet-timed-clips] .petSpriteCanvas{display:none!important}
+.ah-perf-lite #petArenaModal [data-pet-timed-clips] .petSpriteFallback[src]{display:block!important}
+@media(prefers-reduced-motion:reduce){
+  #petArenaModal [data-pet-timed-clips] .petSpriteCanvas{display:none!important}
+  #petArenaModal [data-pet-timed-clips] .petSpriteFallback[src]{display:block!important}
+}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.ah-perf-lite) #petArenaModal[data-pa-scene=faceoff] .pa-ice-haze{animation:pa-haze-enter .64s ease-out both}
+}
+@keyframes pa-haze-enter{from{opacity:0;transform:translateY(3%)}to{opacity:.72;transform:none}}
