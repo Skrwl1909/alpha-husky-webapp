@@ -112,3 +112,12 @@ reduced motion paths keep their earlier presentation. New atlases total
 880,600 bytes (+7,232 versus the articulation candidate) with the same
 1920×1152 allocation. Interior inverse Jacobian during hurt: Husky .6384,
 Icy Wolf .4586, checked on original project portraits.
+
+### Increment: planted near-hind recovery
+Attack/dodge set a near hind pad to its floor before returning to neutral.
+The 4px / 2px source-art offsets are canceled by the mirrored arena translation.
+The opposite foreleg remains lifted, rather than the whole model bobbing.
+Both 1920×1152 atlases take 880,824 bytes (+224). Other clip rows, baseline
+portraits, contact key and clock, recorded misses and Grounded KO are unchanged.
+This is two-frame replanting, not full contact locking throughout a gallop.
+Verify the decoded silhouette with `python tools/companion-combat-v2/verify_replant.py`.

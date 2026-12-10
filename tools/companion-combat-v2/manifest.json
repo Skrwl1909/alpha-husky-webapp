@@ -1,8 +1,8 @@
 {
   "husky_alpha": {
     "source_sha256": "d7da7a805a257ff09f7f2dbcc811d3ff45713f0deb28fef9915064b76664d63d",
-    "atlas_sha256": "c58a28f888e498d3fdc7dff45392cc0123bd780f39f8341406b15b68d5f0eb3c",
-    "bytes": 457658,
+    "atlas_sha256": "8511e53bace5e42f06836f4d8573921a193e6f58b020115a1c30b135215b4f2c",
+    "bytes": 457870,
     "texture": [
       1920,
       1152
@@ -39,8 +39,8 @@
   },
   "icywolf_alpha": {
     "source_sha256": "f4d1e4417223b7233b450f46d6420c0b4053e03aa66d28fc292888235e4ae372",
-    "atlas_sha256": "2da26e9a2e61d467f7c36583c1652590ec42cd3211c289d8ccc595f1333ec903",
-    "bytes": 422942,
+    "atlas_sha256": "c068b5bd6fc5b4dd6e62d5fbb774852ee6992c10cd5fc999eb2f09febf344abe",
+    "bytes": 422954,
     "texture": [
       1920,
       1152

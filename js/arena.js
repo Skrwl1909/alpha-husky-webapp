@@ -3,7 +3,7 @@
   "use strict";
 
   const API = "/webapp/pet-arena";
-  const ART_SHEET = "/css/pet_arena.css?v=living-frostbound-motion-v5";
+  const ART_SHEET = "/css/pet_arena.css?v=living-frostbound-motion-v6";
   const ART_ROOT = "/images/pet_arena/v1";
   // The canonical local adult portraits face left in their source files.
   // Unknown/alternate art and sprite sheet orientation keep the existing contract.
@@ -18,7 +18,7 @@
   });
   const LUNGE = [0,-.05,-.07,.08,.62,1,.86,.59,.23,0];
   const EVADE = [0,-.05,.18,.51,.88,1,.65,.31,.10,0];
-  const ATTACK_LIFT = [0,0,0,-.008,-.039,0,-.027,-.019,-.008,0];
+  const ATTACK_LIFT = [0,0,0,-.008,-.039,0,-.027,-.019,0,0];
   const DODGE_LIFT = [0,0,0,-.012,-.02,0,-.016,-.008,0,0];
   // Registered mouth and forward-shoulder points in the exact two battle atlases.
   const HIT_ANCHORS = {
@@ -38,9 +38,14 @@
     }
     const progress=(clip === "attack" ? LUNGE : EVADE)[frame] || 0;
     const lift=(clip === "attack" ? ATTACK_LIFT : DODGE_LIFT)[frame] || 0;
+    // The penultimate key re-plants the near hind paw on its neutral
+    // mark. Its local atlas offset is canceled by the mirrored root.
+    const replantOffset = frame === 8 ? (clip === "attack" ? 4 : 2) : null;
+    const dx = replantOffset === null ? motion.dx*progress
+      : Math.sign(motion.dx)*motion.size*replantOffset/192;
     container.dataset.paTravel=String(frame);
-    container.closest("[data-actor]")?.style.setProperty("--pa-shadow-shift", (motion.dx*progress).toFixed(2)+"px");
-    container.style.translate=`${(motion.dx*progress).toFixed(2)}px ${(motion.size*lift).toFixed(2)}px`;
+    container.closest("[data-actor]")?.style.setProperty("--pa-shadow-shift", dx.toFixed(2)+"px");
+    container.style.translate=`${dx.toFixed(2)}px ${(motion.size*lift).toFixed(2)}px`;
   }
   function choreography(source, target, dodge) {
     if (!source?.ready || !target?.ready || !source.el.dataset.paSpecies || !target.el.dataset.paSpecies) return;
@@ -268,7 +273,7 @@
     const signedIdentity = pet.species == null || pet.pet_key == null || pet.species === pet.pet_key;
     const localMotion = animate && !staticMotion() && localAdult && art === localAdult && signedIdentity
       && w.PetSprite?.supportsTimedClips === true;
-    const spriteSheetUrl = localMotion ? `/images/pet_arena/motion-v2/${species}-6.webp`
+    const spriteSheetUrl = localMotion ? `/images/pet_arena/motion-v2/${species}-7.webp`
       : safeArtUrl(pet.spriteSheetUrl || pet.sprite_sheet_url);
     const spritePet = localMotion ? {...pet,spriteSheetUrl,sprite:ALPHA_MOTION} : {...pet,spriteSheetUrl};
     if (animate && !staticMotion() && art && spriteSheetUrl && w.PetSprite?.hasSprite?.(spritePet)) {

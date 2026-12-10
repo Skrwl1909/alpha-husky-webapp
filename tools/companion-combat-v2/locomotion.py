@@ -47,6 +47,15 @@ def articulated_pose(base_transform, species, rig, key, frame):
     src,dst=base_transform(rig,tuple(value*scale*art_scale for value in params),is_wolf)
     paws_at=sum(len(rig[k]) for k in ('head','neck','rib','tail'))
     paws=np.array((ATT_FEET if key=='attack' else DOD_FEET)[frame])*192/512*art_scale*(.91 if is_wolf else 1)
+    # As the body reaches its original lane, land a support foot before
+    # the final neutral key. Offset equals inverse stage root in atlas px.
+    if frame == 8:
+        if key == 'attack':
+            paws[3]=(4,0)
+            paws[1]=(1.0,-3.0) if is_wolf else (0.0,-4.0)
+        else:
+            paws[3]=(-2,0)
+            paws[1]=(0.0,-4.0) if is_wolf else (1.5,-3.0)
     dst[paws_at:paws_at+4]+=paws
     leg_start=paws_at+4
     for joint,paw,weight in ((0,0,.18),(1,1,.20),(2,0,.60),(3,1,.62),(4,2,.60),(5,3,.62),(6,2,.30),(7,3,.30)):

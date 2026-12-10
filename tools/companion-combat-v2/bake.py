@@ -133,7 +133,7 @@ def bake(species, rig):
                 atlas.paste(frame,(frame_no*SIZE,offset))
                 brace_floor.append(round(deformation_floor,4))
         key_hashes[pose]=sha256(key.read_bytes()).hexdigest()
-    out = OUT / f'{species}-6.webp'
+    out = OUT / f'{species}-7.webp'
     atlas.save(out,method=6,quality=84)
     return dict(source_sha256=sha256(source.read_bytes()).hexdigest(),atlas_sha256=sha256(out.read_bytes()).hexdigest(),
                 bytes=out.stat().st_size, texture=list(atlas.size),frames=sum(map(len,POSES.values()))+7+len(VICTORY),
