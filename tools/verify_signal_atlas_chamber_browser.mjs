@@ -34,6 +34,8 @@ try{
    return {buttons:buttons.length,sockets:sockets.length,mismatches};
   });
   assert(result.buttons>10);assert.equal(result.buttons,result.sockets);assert.deepEqual(result.mismatches,[]);
+  assert.equal(await page.locator('[data-chamber-bay]').count(),3);
+  assert.equal(await page.locator('[data-chamber-doctrine]').count(),2);
  }
  for(const width of [320,390,430,1280]){
   const page=await browser.newPage({viewport:{width,height:844}});
@@ -44,6 +46,7 @@ try{
    await page.getByRole('button',{name:'Zoom in'}).click();
    await page.getByRole('button',{name:'Go to capstones'}).click();
    await geometry(page);
+   if(width===390)await page.screenshot({path:out+'/'+hero.toLowerCase()+'-capstones-390.png'});
    await page.getByRole('button',{name:'Fit map width'}).click();
    await page.getByRole('button',{name:'Go to combat core'}).click();
    await geometry(page);
@@ -54,6 +57,7 @@ try{
  for(const reducedMotion of ['no-preference','reduce'])for(const outcome of ['reject','stale','success']){
   const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion});
   await page.goto(url);await page.locator('.sav3-map').waitFor();
+  if(reducedMotion==='reduce')assert.equal(await page.locator('.sav3-chamber-idle-light').evaluate(e=>getComputedStyle(e).animationName),'none');
   await page.locator('[data-atlas-node="alpha-strike:1"]').click();
   await page.getByRole('button',{name:/^UNLOCK/}).click();
   await page.waitForFunction(()=>window.chamberFixture.calls()===1);

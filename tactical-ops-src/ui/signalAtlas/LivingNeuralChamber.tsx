@@ -13,7 +13,14 @@ export function LivingNeuralChamber({width:w,height:h,compact,heroId,nodes}:Prop
  const id=(name:string)=>prefix+'-'+name;
  const paint=(name:string)=>'url(#'+id(name)+')';
  const cx=w/2;
- const accent=heroId==='alpha'?'#79dbe1':heroId==='ally-02'?'#a8b7ee':'#8fc4da';
+ const accent=heroId==='alpha'?'#79dbe1':heroId==='ally-02'?'#a8b7ee':'#b6a4ea';
+ const metal=heroId==='alpha'?'#ad7950':heroId==='ally-02'?'#8294b2':'#826a9a';
+ const bays=nodes.filter(n=>n.family==='active');
+ const doctrines=nodes.filter(n=>n.family==='doctrine');
+ const bayWidth=compact?100:154;
+ const branchWidth=compact?164:340;
+ const chamfer=(x:number,y:number,ww:number,hh:number,k:number)=>`M${x+k} ${y}H${x+ww-k}L${x+ww} ${y+k}V${y+hh-k}L${x+ww-k} ${y+hh}H${x+k}L${x} ${y+hh-k}V${y+k}Z`;
+ const bayBottom=Math.max(...nodes.filter(n=>n.family==='active'||n.family==='upgrade').map(n=>n.y))+57;
  const byId=new Map(nodes.map(n=>[n.id,n]));
  const rows=[...new Set(nodes.map(n=>n.y))].sort((a,b)=>a-b);
  const joints=rows.slice(1).map((y,i)=>(rows[i]+y)/2+10);
@@ -47,6 +54,15 @@ export function LivingNeuralChamber({width:w,height:h,compact,heroId,nodes}:Prop
    <mask id={id('artMask')} maskUnits="userSpaceOnUse" x="0" y="0" width={w} height={artHeight}>
     <rect width={w} height={artHeight} fill={paint('fade')}/>
    </mask>
+   <linearGradient id={id('bayWall')} x1="0" y1="0" x2="1" y2="0">
+    <stop stopColor="#060c12"/><stop offset=".1" stopColor="#1a2b34"/><stop offset=".16" stopColor="#0b151e"/><stop offset=".5" stopColor="#101e28"/><stop offset=".84" stopColor="#0b151e"/><stop offset=".92" stopColor="#243943"/><stop offset="1" stopColor="#070d14"/>
+   </linearGradient>
+   <linearGradient id={id('bayFloor')} x1="0" y1="0" x2="0" y2="1">
+    <stop stopColor="#354853"/><stop offset=".15" stopColor="#152631"/><stop offset=".58" stopColor="#0d1720"/><stop offset="1" stopColor="#080f16"/>
+   </linearGradient>
+   <radialGradient id={id('reactorLight')}>
+    <stop stopColor={accent} stopOpacity=".3"/><stop offset=".65" stopColor={accent} stopOpacity=".1"/><stop offset="1" stopColor={accent} stopOpacity="0"/>
+   </radialGradient>
    <radialGradient id={id('socketLight')}>
     <stop offset=".46" stopColor={accent} stopOpacity="0"/>
     <stop offset=".7" stopColor={accent} stopOpacity=".13"/>
@@ -66,8 +82,36 @@ export function LivingNeuralChamber({width:w,height:h,compact,heroId,nodes}:Prop
    <path d={'M20 '+(y-5)+'H'+(cx-24)+'L'+(cx-17)+' '+y+'H'+(cx+17)+'L'+(cx+24)+' '+(y-5)+'H'+(w-20)} stroke="#51636b" strokeWidth="1" fill="none"/>
    <path d={'M20 '+(y-3)+'H'+(cx-25)+' M'+(cx+25)+' '+(y-3)+'H'+(w-20)} stroke="#040a0f" strokeWidth="3"/>
   </g>)}
+  {/* Recessed module bays use the graph's actual columns and never introduce fake routes. */}
+  {bays.map((n,i)=>{
+    const x=n.x-bayWidth/2,y=n.y-53,hh=bayBottom-y;
+    return <g key={n.id} data-chamber-bay={n.id}>
+     <path d={chamfer(x-3,y-3,bayWidth+6,hh+6,13)} fill="#070d13" stroke="#384952" strokeWidth="1.5"/>
+     <path d={chamfer(x,y,bayWidth,hh,11)} fill={paint('bayWall')} fillOpacity=".83" stroke={metal} strokeOpacity=".58"/>
+     <path d={chamfer(x+7,y+7,bayWidth-14,hh-14,8)} fill={paint('bayFloor')} fillOpacity=".46" stroke="#68808a" strokeOpacity=".34"/>
+     <path d={`M${x+7} ${y+22}V${y+hh-20} M${x+bayWidth-7} ${y+22}V${y+hh-20}`} stroke="#03080c" strokeWidth="3"/>
+     <path d={`M${x+9} ${y+26}V${y+hh-24} M${x+bayWidth-9} ${y+26}V${y+hh-24}`} stroke={metal} strokeOpacity=".5"/>
+     {[0,1,2].map(j=><g key={j} transform={`translate(${n.x} ${n.y+j*110})`}>
+      <path d={`M${-bayWidth/2+8} -15H-26 M26 -15H${bayWidth/2-8} M${-bayWidth/2+8} 15H-26 M26 15H${bayWidth/2-8}`} stroke="#060c11" strokeWidth="7"/>
+      <path d={`M${-bayWidth/2+8} -15H-26 M26 -15H${bayWidth/2-8}`} stroke="#60727a" strokeOpacity=".62" strokeWidth="1.2"/>
+     </g>)}
+     <path d={`M${x+14} ${y+6}H${x+bayWidth-14}`} stroke={accent} strokeOpacity=".56" strokeWidth="1.5" strokeDasharray={i===0?'9 4':i===1?'3 4':'1 4'}/>
+    </g>;
+  })}
+  {doctrines.map(n=>{
+    const x=n.x-branchWidth/2,y=n.y-44,hh=h-y-14;
+    return <g key={n.id} data-chamber-doctrine={n.id}>
+     <path d={chamfer(x,y,branchWidth,hh,17)} fill={paint('bayWall')} fillOpacity=".67" stroke="#49616b" strokeOpacity=".64"/>
+     <path d={chamfer(x+7,y+7,branchWidth-14,hh-14,13)} fill="none" stroke={metal} strokeOpacity=".46"/>
+     <path d={`M${x+16} ${y+8}H${x+branchWidth-16}`} stroke={n.state==='owned'?accent:metal} strokeOpacity=".7" strokeWidth="2"/>
+    </g>;
+  })}
   <ellipse cx={core?.x??cx} cy={core?.y??70} rx={Math.min(136,w/2-12)} ry="106" fill={paint('coreGlow')}/>
   {core&&<g transform={`translate(${core.x} ${core.y})`} className="sav3-chamber-reactor" fill="none">
+   <path d={chamfer(-68,-65,136,130,22)} fill={paint('steel')} fillOpacity=".92" stroke="#637881" strokeWidth="1.5"/>
+   <path d={chamfer(-61,-59,122,118,19)} fill="#09121b" stroke={metal} strokeWidth="1.2"/>
+   <circle className="sav3-chamber-idle-light" r="66" fill={paint('reactorLight')} stroke="none"/>
+   <path d="M-67 -25H-57M57 -25H67M-67 25H-57M57 25H67" stroke={accent} strokeWidth="2" opacity=".8"/>
    <circle r="61" stroke="#0a1017" strokeWidth="8"/><circle r="59" stroke={accent} strokeOpacity=".35" strokeWidth="1.5"/>
    <circle r="65" stroke={accent} strokeOpacity=".28" strokeDasharray="2 9"/>
    {[0,90,180,270].map(a=><g key={a} transform={`rotate(${a})`}><path d="M-12 -53L-8 -60H8L12 -53" stroke="#77868a" strokeWidth="2"/><path d="M-5 -58H5" stroke={accent} strokeWidth="2"/></g>)}
@@ -85,6 +129,8 @@ export function LivingNeuralChamber({width:w,height:h,compact,heroId,nodes}:Prop
    return <g key={n.id} data-chamber-node={n.id} transform={'translate('+n.x+' '+n.y+')'} className={'sav3-chamber-socket '+n.state+(n.selected?' selected':'')+(n.acquired?' acquired':'')}>
     {n.state==='owned'&&<circle r={r+16} fill={paint('socketLight')}/>}
     {n.acquired&&n.state==='owned'&&<circle className="sav3-chamber-unlock" r={r+10} fill="none" stroke="#c4f9ef" strokeWidth="3"/>}
+    {n.family==='upgrade'?<path d={chamfer(-r-8,-r-6,2*r+16,2*r+12,10)} fill={paint('steel')} stroke={metal} strokeOpacity=".7"/>:
+     n.family==='capstone'||n.family==='doctrine'?<path d={`M0 ${-r-12}L${r+10} -18V18L0 ${r+12}L${-r-10} 18V-18Z`} fill={paint('steel')} stroke={tone} strokeOpacity=".72"/>:null}
     <path d={`M${-r-13} -8 H${-r-5} V8 H${-r-13} Z M${r+5} -8 H${r+13} V8 H${r+5} Z`} fill={paint('steel')} stroke="#526069" strokeWidth=".8"/>
     <circle r={r+7} fill="#090f15" stroke="#35464f" strokeWidth="1.2"/>
     <circle r={r+5} fill={paint('steel')} stroke="#080f15" strokeWidth="1.1"/>
