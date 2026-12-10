@@ -1,0 +1,8 @@
+# Pet Arena Ranking V1
+Separate candidate above Pet Arena Competitive Flow (Phase B). No changes to the duel engine, rank formula, free queue, wagers or rewards. Ship backend first; if its capability is absent, the new tab is hidden. No assets or dependencies.
+
+- The signed Pet Arena Ranking endpoint returns top 20 placements and a self row even below the top 20. It uses the canonical user store, including User Store V2 players after restart, with existing ranked-record eligibility (at least one win/loss). Points descending, wins descending, stable account tie-break internal only. Players receive only existing public Arena @username (otherwise “Arena contender”), points, W/L, placement and self flag. No accounts/tickets/Telegram IDs in payload.
+- Ranking scans run on demand only, with one shared read in flight and a four-second cache. A successful local scoring mutation invalidates that cache immediately.
+- Ranked duel results display the confirmed score delta from the participant's own replay receipt, recorded in the same existing per-user mutation as the score. Practice and pre-update receipts never show a guessed delta. Recovering and replaying read the same receipt and do not score again.
+- The Arena uses the existing free matchmaker. `Go to matchmaking` is a labeled navigation affordance, not a direct challenge of a named Pet Arena user. No new pairing preference or targeted invitation.
+- The existing engine commits the two users sequentially, not atomically together; interruption between the commits remains a pre-existing limitation. This candidate neither claims nor adds a new mechanism to reconcile incomplete settlements. Capture physical Telegram evidence separately from mobile Chromium.

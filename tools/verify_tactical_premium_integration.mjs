@@ -8,6 +8,14 @@ const base='040831f33c34c1a1b02b282215097b0f8f4c0e1d';
 const heads=['02908d0c2e9d65c16efc406cff3fae3f6316cade','de5a506d1142b2c61eb8fd8e6b112d0eedfa9a0c'];
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1024});
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
+/* tools/verify_early_competitive_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_early_competitive_provenance.mjs').trim()) {
+ const expected='1a991e05c1ceeb7c0fe1393fffd74839c8a7ccfa';
+ assert.equal(git('rev-parse','HEAD:tools/verify_early_competitive_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_early_competitive_provenance.mjs','tools/verify_early_competitive_provenance.mjs').trim(),expected);
+ const {verify}=await import('./verify_early_competitive_provenance.mjs');
+ verify();process.exit(0);
+}
 
 /* tools/verify_pack_signal_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_pack_signal_provenance.mjs').trim()) {
