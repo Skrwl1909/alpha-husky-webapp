@@ -11,7 +11,7 @@ const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
 /* tools/verify_pet_arena_ranking_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_pet_arena_ranking_provenance.mjs').trim()) {
- const expected='7dacbdaed92184c2b6f754b0c17cf6638f74fd36';
+ const expected='dfb0ddda588f47efb6c4f4eb5d468bb3158ab29e';
  assert.equal(git('rev-parse','HEAD:tools/verify_pet_arena_ranking_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--path=tools/verify_pet_arena_ranking_provenance.mjs','tools/verify_pet_arena_ranking_provenance.mjs').trim(),expected);
  const {verifyPetArenaRanking}=await import('./verify_pet_arena_ranking_provenance.mjs');
@@ -19,11 +19,27 @@ if (git('ls-tree','HEAD','tools/verify_pet_arena_ranking_provenance.mjs').trim()
 }
 /* tools/verify_pet_arena_competitive_flow_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_pet_arena_competitive_flow_provenance.mjs').trim()) {
- const expected='d12f8905f159742a3d9daf17bf065544f2f52375';
+ const expected='52dd2035675bf03bfb0248c28f9edc0cc3a0edb4';
  assert.equal(git('rev-parse','HEAD:tools/verify_pet_arena_competitive_flow_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--path=tools/verify_pet_arena_competitive_flow_provenance.mjs','tools/verify_pet_arena_competitive_flow_provenance.mjs').trim(),expected);
  const {verifyPetArenaCompetitiveFlow}=await import('./verify_pet_arena_competitive_flow_provenance.mjs');
  verifyPetArenaCompetitiveFlow(expected);process.exit(0);
+}
+/* tools/verify_tactical_arena_ranking_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_tactical_arena_ranking_provenance.mjs').trim()) {
+ const expected='5ff688e46dc040221f57d4e01bec7ed04f3cbd50';
+ assert.equal(git('rev-parse','HEAD:tools/verify_tactical_arena_ranking_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_tactical_arena_ranking_provenance.mjs','tools/verify_tactical_arena_ranking_provenance.mjs').trim(),expected);
+ const {verifyTacticalArenaRanking}=await import('./verify_tactical_arena_ranking_provenance.mjs');
+ verifyTacticalArenaRanking(expected);process.exit(0);
+}
+/* tools/verify_tactical_arena_competition_phase_b_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_tactical_arena_competition_phase_b_provenance.mjs').trim()) {
+ const expected='c48196ad3b6952e691f0830642fc88b08c23eb97';
+ assert.equal(git('rev-parse','HEAD:tools/verify_tactical_arena_competition_phase_b_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_tactical_arena_competition_phase_b_provenance.mjs','tools/verify_tactical_arena_competition_phase_b_provenance.mjs').trim(),expected);
+ const {verifyTacticalArenaCompetitionPhaseB}=await import('./verify_tactical_arena_competition_phase_b_provenance.mjs');
+ verifyTacticalArenaCompetitionPhaseB(expected);process.exit(0);
 }
 /* tools/verify_tactical_arena_battlefield_clarity_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_tactical_arena_battlefield_clarity_provenance.mjs').trim()) {
