@@ -1,0 +1,9 @@
+# Pet Arena Match Search V1
+
+Frontend-only successor to the exact Progression Integrity draft (#405). The existing signed Pet Arena owner queue drives a dedicated Frostbound search view. The decorative radar has no player blips or counts. Practice uses the existing server-provided `practiceIn` countdown and action guards. Leave and found/receipt transitions reuse the existing commands. A failed refresh says **Reconnecting…** and temporarily disables Practice rather than claiming that a stale timer is authoritative. Lite Mode, reduced motion, hidden document, and non-search phases stop the scan.
+
+## Visibility and notification truth
+
+The existing signed Pet Arena state confirms the current owner's queue, not who can see that ticket. Pack Signal's signed presence route is deliberately recipient-oriented: it filters the owner's own ticket out and checks the viewing account's current eligibility. Preference settings describe opt-in, not outbound delivery or visibility of a given search. Therefore this view does not claim that Pack Signal is active, that another player sees the ticket, or that a Telegram notification was delivered. No polling or backend dependency was added.
+
+If a later release needs an initiator-side publication label, add an optional server-computed field to the signed **own queue** DTO (e.g. `packSignalVisibility: "eligible_viewers"`). Return it only when Pack Signal is enabled and the exact live, free WebApp ticket passes the same current visibility checks that produce public-to-eligible-opponents presence, including its minimum age and expiry; omit it for unsupported, stale, resolving or offline state. It means it can appear to eligible opponents, **not** that one exists, viewed it or received a Telegram message. Do not return any recipient identities/count or shell out to the bot layer. On failure, keep generic search wording.

@@ -3,7 +3,7 @@
   "use strict";
 
   const API = "/webapp/pet-arena";
-  const ART_SHEET = "/css/pet_arena.css?v=pet-ranking-hall-v1";
+  const ART_SHEET = "/css/pet_arena.css?v=pet-arena-ranking-hall-own-signal-v1";
   const ART_ROOT = "/images/pet_arena/v1";
   // The canonical local adult portraits face left in their source files.
   // Unknown/alternate art and sprite sheet orientation keep the existing contract.
@@ -19,7 +19,7 @@
   const state = {
     open: false, view: 0, read: 0, tab: "duel", selectedPetId: "", model: null, compatibility: false,
     loading: false, pending: null, busy: false, note: "", onReturn: null, returnLabel: "", navStack: false, battle: null, battleSeenId: null,
-    queueDeadline: null, queueBaseline: null, queueTimer: 0, poll: 0, timer: 0, step: 0, playing: false, sprites: [], overflow: "",
+    queueDeadline: null, queueSignalDeadline: 0, queueSync: false, queueBaseline: null, queueTimer: 0, poll: 0, timer: 0, step: 0, playing: false, sprites: [], overflow: "",
     opener: null, back: null, reviewKey: null, ranking: null, rankLoading: false, rankRead: 0
   };
   const reduced = w.matchMedia?.("(prefers-reduced-motion: reduce)");
@@ -131,6 +131,7 @@
       }
     }, true);
     document.addEventListener("visibilitychange", () => {
+      root().toggleAttribute("data-pa-background", document.hidden);
       if (document.hidden && state.playing) pause();
     });
   }
@@ -339,11 +340,16 @@
     return battle;
   }
 
-  function applyModel(model) {
+  function applyModel(model, requestedAt) {
     if (!model || !Array.isArray(model.pets) || !Array.isArray(model.passives)) return false;
     state.model = model;
     state.selectedPetId = text(model.selectedPetId || "");
     const q = queueInfo(model);
+    state.queueSync = !!q;
+    const signal = q?.packSignalVisibility;
+    state.queueSignalDeadline = q && !q.resolving && signal?.state === "eligible_viewers"
+      && Number.isInteger(signal.ttlMs) && signal.ttlMs > 0 && signal.ttlMs <= 9500
+      ? requestedAt + Math.max(0, signal.ttlMs - 1000) : 0;
     if (q && state.queueBaseline?.id !== q.id) state.queueBaseline = {id:q.id,last:battleIdOf(model)};
     else if (!q) state.queueBaseline = null;
     const second = integer(q?.practiceIn);
@@ -360,9 +366,10 @@
     const previousBattle = state.queueBaseline?.last ?? battleIdOf(state.model);
     if (!background) { state.loading = true; render(); }
     try {
+      const requestedAt = performance.now();
       const res = await post(API + "/state", state.selectedPetId ? { petId: state.selectedPetId } : {});
       if (view !== state.view || read !== state.read) return false;
-      if (!applyModel(res.state || res)) throw new Error("invalid_response");
+      if (!applyModel(res.state || res, requestedAt)) throw new Error("invalid_response");
       if (state.compatibility) setNote("");
       state.loading = false; state.compatibility = false;
       const battle = normalizeReceipt(res.state || res);
@@ -392,7 +399,9 @@
         render();
         if (focus) el(focus)?.focus({preventScroll:true});
       } else {
+        state.queueSync = false;
         syncWaitingStatus(false);
+        syncQueueCountdown();
         schedulePoll();
       }
       return false;
@@ -554,20 +563,33 @@
     const queuedPet = model.pets.find(p => text(p.id) === text(queue?.petId));
     const receipt = normalizeReceipt(model);
     const points = typeof rank?.points === "number" && Number.isInteger(rank.points) ? rank.points : shown(rank?.points);
-    target.innerHTML = `<section class="pa-compact">${card}
-      ${rank?.name ? `<div class="pa-card pa-card-title"><strong>${e(rank.name)}</strong><span class="pa-muted">${points} pts · ${shown(rank.wins)} W / ${shown(rank.losses)} L</span></div>` : ""}
-      <div class="pa-card pa-compact"><div class="pa-card-title"><h3>${queue ? "Match search" : "Free Duel"}</h3><span class="pa-chip">${shown(model.freeLeft)} free left</span></div>
-        <p class="pa-muted" role="status" data-pa-waiting></p>
-        ${queue ? `${(queue.petName || queuedPet?.name) ? `<p class="pa-muted">${e(queue.petName || queuedPet.name)} is queued.</p>` : ""}
-          <p class="pa-muted" data-pa-countdown></p>
-          <div class="pa-actions">${state.queueDeadline !== null ? '<button type="button" class="pa-primary" data-pa-practice disabled>Enter practice</button>' : ""}
-            ${queue.canLeave === true ? `<button type="button" data-pa-leave ${disabled ? "disabled" : ""}>Leave queue</button>` : ""}</div>`
-          : `${!equipped ? '<p class="pa-muted">Equip this pet to enter. This also changes your Tactical Ops companion.</p>' : ""}
-            ${ready && !equipped
-              ? `<button type="button" data-pa-equip ${disabled ? "disabled" : ""}>Equip companion</button>`
-              : `<button type="button" class="pa-primary" data-pa-queue ${disabled || !ready ? "disabled" : ""}>${ready ? "Find opponent" : model.available === false ? "Arena unavailable" : "No free entries available"}</button>`}
-            ${ready && equipped ? '<p class="pa-muted">No match? Practice unlocks after a short wait.</p>' : ""}`}
+    const petName = queue?.petName || queuedPet?.name;
+    const search = queue ? `<section class="pa-search" aria-label="Match search" data-pa-search>
+      <div class="pa-search-display">
+        <div class="pa-search-radar" aria-hidden="true"><i></i></div>
+        <div class="pa-search-copy">
+          <p class="pa-kicker">Frostbound Ring</p>
+          <h3><span role="status" data-pa-waiting></span></h3>
+          ${petName ? `<p class="pa-muted pa-search-pet">${e(petName)}</p>` : ""}
+          <div class="pa-search-time" data-pa-countdown></div>
+          <p class="pa-muted" data-pa-signal hidden>Pack Signal active · Eligible players can see this search in game.</p>
         </div>
+      </div>
+      <div class="pa-actions">
+        ${state.queueDeadline !== null ? '<button type="button" class="pa-primary" data-pa-practice disabled>Enter practice</button>' : ""}
+        ${queue.canLeave === true ? `<button type="button" data-pa-leave ${disabled ? "disabled" : ""}>Leave queue</button>` : ""}
+      </div>
+    </section>` : "";
+    target.innerHTML = `<section class="pa-compact">${search}${card}
+      ${rank?.name ? `<div class="pa-card pa-card-title"><strong>${e(rank.name)}</strong><span class="pa-muted">${points} pts · ${shown(rank.wins)} W / ${shown(rank.losses)} L</span></div>` : ""}
+      ${queue ? "" : `<div class="pa-card pa-compact"><div class="pa-card-title"><h3>Free Duel</h3><span class="pa-chip">${shown(model.freeLeft)} free left</span></div>
+        <p class="pa-muted" role="status" data-pa-waiting></p>
+        ${!equipped ? '<p class="pa-muted">Equip this pet to enter. This also changes your Tactical Ops companion.</p>' : ""}
+        ${ready && !equipped
+          ? `<button type="button" data-pa-equip ${disabled ? "disabled" : ""}>Equip companion</button>`
+          : `<button type="button" class="pa-primary" data-pa-queue ${disabled || !ready ? "disabled" : ""}>${ready ? "Find opponent" : model.available === false ? "Arena unavailable" : "No free entries available"}</button>`}
+        ${ready && equipped ? '<p class="pa-muted">No match? Practice unlocks after a short wait.</p>' : ""}
+      </div>`}
       <div class="pa-actions"><button type="button" data-pa-legacy ${disabled ? "disabled" : ""}>${receipt?.mode === "ranked" && receipt.id !== state.battleSeenId ? "Watch duel result" : "Watch last duel"}</button>
         <button type="button" data-pa-tab="passives" ${state.busy ? "disabled" : ""}>Improve this pet</button></div></section>`;
     syncWaitingStatus();
@@ -578,13 +600,16 @@
     schedulePoll();
   }
 
-  function syncWaitingStatus(connected = true) {
+  function syncWaitingStatus(connected = !queueInfo() || state.queueSync) {
     const node = el("[data-pa-waiting]");
     if (!node) return;
     const count = integer(state.model?.waitingCount);
     const q = queueInfo();
-    const message = !connected ? "Couldn’t refresh the queue. Reconnecting…"
-      : q?.resolving ? "Finishing your duel…"
+    const search = el("[data-pa-search]");
+    if (search) search.dataset.phase = !connected ? "reconnecting" : q.resolving ? "resolving" : "searching";
+    const message = !connected ? "Reconnecting…"
+      : q?.resolving ? "Match found. Finishing your duel…"
+      : q ? "Searching for an opponent…"
       : count === null ? "Search for a match in Pet Arena."
       : count === 0 ? "No opponents waiting right now."
       : count === 1 ? "1 opponent waiting."
@@ -595,14 +620,18 @@
 
   function syncQueueCountdown() {
     const countdown = el("[data-pa-countdown]"), practice = el("[data-pa-practice]");
+    const signal = el("[data-pa-signal]");
+    if (signal) signal.hidden = !state.queueSync || performance.now() >= state.queueSignalDeadline;
     if (!countdown) return;
-    if (state.queueDeadline === null) {
-      countdown.textContent = queueInfo()?.resolving ? "" : "Waiting for the matchmaker.";
+    if (!state.queueSync || state.queueDeadline === null) {
+      const message = !state.queueSync ? "Checking your search with the Arena." : "";
+      if (countdown.textContent !== message) countdown.textContent = message;
       if (practice) practice.disabled = true;
       return;
     }
     const seconds = Math.max(0, Math.ceil((state.queueDeadline - Date.now()) / 1000));
-    countdown.textContent = seconds > 0 ? `Practice available in ${seconds}s if a match isn’t found.` : "Practice is available. You can also keep waiting for a match.";
+    const message = seconds > 0 ? `Practice unlocks in ${seconds}s` : "Practice ready · Or keep searching";
+    if (countdown.textContent !== message) countdown.textContent = message;
     if (practice) practice.disabled = seconds > 0 || state.busy || !!state.pending;
   }
 
@@ -927,6 +956,7 @@
     setNote("Waiting for confirmation…");
     render();
     try {
+      const requestedAt = performance.now();
       const result = await boundedCommand(action);
       if (view !== state.view) return;
       state.pending = null;
@@ -938,8 +968,8 @@
         : result.leaveStatus === "settling" ? "Your match was already found. The duel is finishing."
         : result.leaveStatus === "matched" ? "Your duel is ready."
         : result.leaveStatus === "ended" ? "That search has already ended."
-        : action.description;
-      if (applyModel(model)) render();
+        : action.path.endsWith("/queue") && model.queue?.id ? "" : action.description;
+      if (applyModel(model, requestedAt)) render();
       else await loadState();
       if (view !== state.view) return;
       setNote(note);
@@ -1031,7 +1061,7 @@
     }
     if (btn.hasAttribute("data-pa-practice")) {
       const q = queueInfo();
-      if (q && state.queueDeadline !== null && Date.now() >= state.queueDeadline) void mutate(API + "/practice",
+      if (q && state.queueSync && state.queueDeadline !== null && Date.now() >= state.queueDeadline) void mutate(API + "/practice",
         {queueId:q.id}, "Practice confirmed.");
       return;
     }

@@ -8,6 +8,14 @@ const base='040831f33c34c1a1b02b282215097b0f8f4c0e1d';
 const heads=['02908d0c2e9d65c16efc406cff3fae3f6316cade','de5a506d1142b2c61eb8fd8e6b112d0eedfa9a0c'];
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1024});
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
+/* tools/verify_pet_arena_ranked_signal_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_pet_arena_ranked_signal_provenance.mjs').trim()) {
+ const expected='c6e9eeb607bafb4a2583baca78a6b76c33f49892';
+ assert.equal(git('rev-parse','HEAD:tools/verify_pet_arena_ranked_signal_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_pet_arena_ranked_signal_provenance.mjs','tools/verify_pet_arena_ranked_signal_provenance.mjs').trim(),expected);
+ const {verify}=await import('./verify_pet_arena_ranked_signal_provenance.mjs');
+ verify();process.exit(0);
+}
 /* tools/verify_arena_ranking_hall_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_arena_ranking_hall_provenance.mjs').trim()) {
  const expected='8d1de1ac328dd2442aba59d14f619f9bc03d965c';
