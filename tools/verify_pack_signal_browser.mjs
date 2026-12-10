@@ -282,6 +282,7 @@ try {
       assert.equal(await page.locator("[data-pet-timed-clips]").count(),baseline ? 0 : 2);
       if (!baseline && /knockout/i.test(trails.at(-1).result)) {
         await page.waitForFunction(()=>document.querySelector('[data-phase=defeat] [data-pet-timed-clips]')?.__petSprite?.state==="defeat");
+        await page.waitForFunction(()=>document.querySelector('[data-phase=victory] [data-pet-timed-clips]')?.__petSprite?.state==="victory");
       }
       if (livingCapture) {
         await page.screenshot({path:livingCapture+"/signed-identical-receipt-"+name+".png"});

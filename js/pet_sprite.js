@@ -5,15 +5,15 @@
   // Opt-in format from the Pet Motion pilot. Legacy sheets still use numeric rows.
   function timedClips(rows, cols) {
     const result = {};
-    for (const name of ["idle", "attack", "hurt", "dodge", "defeat"]) {
+    for (const name of ["idle", "attack", "hurt", "dodge", "defeat", "victory"]) {
       const spec = rows[name];
-      if (!spec && name === "defeat") continue;
+      if (!spec && (name === "defeat" || name === "victory")) continue;
       if (!spec || ![spec.row, spec.frames, spec.fps].every(Number.isInteger)
           || spec.row < 0 || spec.row > 16 || spec.frames < 1 || spec.frames > cols
           || spec.fps < 1 || spec.fps > 30) return null;
       const hold = spec.leadFrames ?? 0;
       if (!Number.isInteger(hold) || hold < 0 || hold > 4 || (name==="idle" && hold !== 0)) return null;
-      result[name] = {row:spec.row,frames:spec.frames,fps:spec.fps,hold,loop:name==="idle",holdLast:name==="defeat"};
+      result[name] = {row:spec.row,frames:spec.frames,fps:spec.fps,hold,loop:name==="idle",holdLast:name==="defeat" || name==="victory"};
     }
     return result;
   }

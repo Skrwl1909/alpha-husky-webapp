@@ -141,7 +141,7 @@
     if (global.PetSprite?.create) return true;
     const loadScript = getLoadScript();
     return await once("pet_sprite", async () => {
-      await loadScript("js/pet_sprite.js?release=living-frostbound-motion-v1");
+      await loadScript("js/pet_sprite.js?release=living-frostbound-motion-v2");
       return true;
     });
   }
@@ -531,7 +531,7 @@
     }
     const loadScript = getLoadScript();
     return await once("arena", async () => {
-      const path = "js/arena.js?release=living-frostbound-motion-v1";
+      const path = "js/arena.js?release=living-frostbound-motion-v2";
       try {
         await loadScript(path);
         if (typeof global.Arena?.open !== "function") throw new Error("Pet Arena module unavailable");

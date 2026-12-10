@@ -1,13 +1,26 @@
 {
   "husky_alpha": {
     "source_sha256": "d7da7a805a257ff09f7f2dbcc811d3ff45713f0deb28fef9915064b76664d63d",
-    "atlas_sha256": "6b6a3dd0d12134c433fb11efadbe2cb3a1f7970c85c41f6c8d5f0943238722be",
-    "bytes": 317450,
+    "atlas_sha256": "1c19db195136d7d3025f4e9138ab4e81cb4748d44ad62334828559bf84c12de1",
+    "bytes": 392882,
     "texture": [
       1920,
-      960
+      1152
     ],
-    "frames": 37,
+    "frames": 46,
+    "attack_jaw_deg": [
+      0,
+      0,
+      0,
+      5,
+      11,
+      19,
+      13,
+      5,
+      0,
+      0
+    ],
+    "victory_pose_count": 9,
     "defeat_illustration_sha256": {
       "brace": "1b28d3bdb2a3ce825367c8b68e3e9c848d495a9d5db3e449ddb6ae7d1bc6088b",
       "settled": "e8e6b43e96fa2d02d1d5887dc9ba7203b5fa13be3b1d40a3ff0d29fd4b413cac"
@@ -17,13 +30,26 @@
   },
   "icywolf_alpha": {
     "source_sha256": "f4d1e4417223b7233b450f46d6420c0b4053e03aa66d28fc292888235e4ae372",
-    "atlas_sha256": "601f08bf525e69b8cfd6166c73d41d0c49b0be69c0613dbb6da89cc9d146c8fc",
-    "bytes": 294032,
+    "atlas_sha256": "8a429660c834c80c451649c60e3f4b3b8dd4224c8f8f5ea8064e8fe0330f6be5",
+    "bytes": 365318,
     "texture": [
       1920,
-      960
+      1152
     ],
-    "frames": 37,
+    "frames": 46,
+    "attack_jaw_deg": [
+      0,
+      0,
+      0,
+      5,
+      11,
+      19,
+      13,
+      5,
+      0,
+      0
+    ],
+    "victory_pose_count": 9,
     "defeat_illustration_sha256": {
       "brace": "cb5b9d59ffbd33dec5148e80b688ba86a126ebaf23575a025a05af7b5c6c4118",
       "settled": "ede0e056840fb1aeab47a4379c86c6fd426e83635f09eca8511de5c382d027fc"

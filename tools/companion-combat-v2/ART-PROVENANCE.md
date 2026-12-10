@@ -40,3 +40,16 @@ Use the existing two-account signed Pack Signal fixture and set
 `LIVING_EXPECT_ALPHA_MOTION=1 LIVING_PET_ART_AB=1` with the canonical Alpha test
 companions for the visual A/B, immutable tape, and DOM-trigger controls.
 No production test, activation or separate gameplay mode is part of this draft.
+
+### Grounded mouth hinge and victory
+
+`jaw.py` annotates each canonical muzzle seam, lower-jaw mask and posterior
+hinge at native source scale. It rotates only that jaw cut and paints the tiny
+revealed inner-mouth plane; top muzzle, cheek, eyes and coat remain the
+registered canon. The available generated full lunge is **not** a runtime frame.
+The canonical joint bake maps these layers through the existing braced neck
+trajectory. Contact still has the same engine event and frame-5 anchor.
+Neutral/recoil/dodge uses canonical source, and victory adds nine planted
+lift-and-return keys, bounded by the original alpha/canvas geometry checks.
+Victory plays once only when automatic replay reaches a confirmed winner.
+Long locomotion evasion, full lunge and additional species remain HOLD.

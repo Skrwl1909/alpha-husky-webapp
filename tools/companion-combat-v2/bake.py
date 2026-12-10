@@ -11,6 +11,7 @@ from PIL import Image
 from scipy.interpolate import RBFInterpolator
 from scipy.ndimage import map_coordinates
 import json, numpy as np
+from jaw import JAW_KEYS, mouth_pose
 
 ROOT = Path(__file__).resolve().parents[2]
 SIZE, COLS = 192, 10
@@ -29,7 +30,7 @@ RIGS = {
     leg=[(82,251),(130,262),(84,286),(132,306),(194,271),(248,273),(238,232),(207,225)], cap=384)
 }
 # (head angle, forward head reach, head elevation, rib drop, tail flex); still ends
-# attacks close with a braced, closed-muzzle snap, not a step or a fake bite opening.
+# attacks use braced down-load; paws remain planted while the separate jaw hinges.
 POSES = {
  'idle': ((0,0,0,0,0),(.7,0,-1.8,-1.5,1.8),(1.0,.4,-3,-2.5,3),(.6,.4,-3.3,-2.7,4),
      (-.3,0,-2.8,-2.4,4.4),(-.75,-.35,-1.9,-1.6,3.3),(-.7,0,-.9,-.9,2.1),(-.25,0,-.15,-.4,.85),(0,0,0,0,0)),
@@ -40,6 +41,9 @@ POSES = {
  'dodge': ((0,0,0,0,0),(5,10,17,8,-1),(12,19,29,16,-5),(11,17,33,18,-5),
      (7,13,23,12,-3),(4,7,13,6,-1),(2,3,6,3,-.5),(0,0,0,0,0))
 }
+VICTORY = ((0,0,0,0,0),(4,-1,-3,-2,.9),(8,-3,-6,-4,1.3),
+           (10,-6,-4,-4,1.7),(11,-8,-4,-4,2.3),(9,-6,-4,-3,2.6),
+           (7,-3,-6,-2,1.5),(4,-1,-3,-1,.7),(0,0,0,0,0))
 FPS = {'idle':7,'attack':24,'hurt':24,'dodge':24}
 
 def transform(rig, params, wolf):
@@ -62,14 +66,21 @@ def transform(rig, params, wolf):
 
 def bake(species, rig):
     source = SOURCE / f'{species}.webp'
-    raster = np.array(Image.open(source).convert('RGBA').resize((SIZE,SIZE),Image.Resampling.LANCZOS),dtype=np.float32)
-    raster[:,:,:3] *= raster[:,:,3:4]/255
+    master=Image.open(source).convert('RGBA')
+    def premultiply(image):
+        layer=np.array(image.resize((SIZE,SIZE),Image.Resampling.LANCZOS),dtype=np.float32)
+        layer[:,:,:3] *= layer[:,:,3:4]/255
+        return layer
+    neutral=premultiply(master)
+    mouths=[premultiply(mouth_pose(master,species,amount)) if amount else neutral for amount in JAW_KEYS]
     yy,xx = np.mgrid[:SIZE,:SIZE]
     grid=np.column_stack((xx.ravel(),yy.ravel()))
-    atlas=Image.new('RGBA',(SIZE*COLS,SIZE*(len(POSES)+1)))
+    atlas=Image.new('RGBA',(SIZE*COLS,SIZE*(len(POSES)+2)))
     min_jacobian = 1
-    for y,(name,keys) in enumerate(POSES.items()):
+    beats=[*(enumerate(POSES.items())),(5,('victory',VICTORY))]
+    for y,(name,keys) in beats:
         for col,k in enumerate(keys):
+            raster=mouths[col] if name=='attack' else neutral
             src,dst=transform(rig,k,species=='icywolf_alpha')
             coords=RBFInterpolator(dst,src,degree=1)(grid).reshape(SIZE,SIZE,2)
             cx,cy=coords.transpose(2,0,1)
@@ -81,7 +92,7 @@ def bake(species, rig):
             frame=Image.fromarray(np.rint(frame_).clip(0,255).astype('uint8'))
             frame.putalpha(frame.getchannel('A'))
             bbox=frame.getbbox()
-            assert bbox[0] > 0 and bbox[2] < SIZE and bbox[1] > 0 and bbox[3] < SIZE
+            assert bbox[0] > 0 and bbox[2] < SIZE and bbox[1] > 0 and bbox[3] < SIZE, (species, name, col, bbox)
             atlas.paste(frame,(col*SIZE,y*SIZE))
     assert min_jacobian > .35, (species,min_jacobian)
     # Three separate drawn keys: the near-contact recoil already authored
@@ -103,10 +114,11 @@ def bake(species, rig):
         last_floor=b[3]
         atlas.paste(authored,(col*SIZE,offset))
         key_hashes[pose]=sha256(key.read_bytes()).hexdigest()
-    out = OUT / f'{species}-2.webp'
+    out = OUT / f'{species}-3.webp'
     atlas.save(out,method=6,quality=84)
     return dict(source_sha256=sha256(source.read_bytes()).hexdigest(),atlas_sha256=sha256(out.read_bytes()).hexdigest(),
-                bytes=out.stat().st_size, texture=list(atlas.size),frames=sum(map(len,POSES.values()))+3,
+                bytes=out.stat().st_size, texture=list(atlas.size),frames=sum(map(len,POSES.values()))+3+len(VICTORY),
+                attack_jaw_deg=list(JAW_KEYS), victory_pose_count=len(VICTORY),
                 defeat_illustration_sha256=key_hashes, defeat_floor_px=last_floor,
                 minimum_inverse_jacobian=round(min_jacobian,4))
 
