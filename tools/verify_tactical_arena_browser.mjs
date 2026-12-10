@@ -10,7 +10,9 @@ const root=fileURLToPath(new URL("../",import.meta.url));
 const capture=process.env.ARENA_QA_CAPTURE;
 const mobileClosure=process.env.ARENA_QA_BASELINE!=="392";
 const target=process.env.ARENA_QA_BACKEND?JSON.parse(await fs.readFile(process.env.ARENA_QA_BACKEND,"utf8")):null;
+const competition=process.env.ARENA_QA_COMPETITION==="1";
 if(target&&!/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(target.url))throw Error("Backend QA must be isolated loopback.");
+if(competition&&!target?.opponentInitData)throw Error("Competition QA requires two signed loopback fixtures.");
 const stored=target?null:JSON.parse(gunzipSync(await fs.readFile(new URL("./fixtures/tactical-arena-v1-browser.json.gz",import.meta.url))));
 const records=[];
 let simulateOff=false,command=0,phase="initial",failPreview=false;
@@ -62,7 +64,8 @@ const app=createServer(async(req,res)=>{
    if(failPreview&&route.endsWith("/tactical-arena/preview")){
     status=422;result={ok:false,code:"arena_companion_unsupported",details:{private:"must-not-render"}};
    }else if(target){
-    const r=await fetch(target.url+route,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...body,initData:target.initData})});
+    const initData=competition&&req.headers["x-qa-signer"]==="defender"?target.opponentInitData:target.initData;
+    const r=await fetch(target.url+route,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...body,initData})});
     status=r.status;result=await r.json();
     if(capture && ((!simulateOff&&phase!=="legacy")||route.endsWith("/tactical-arena/command")||route.endsWith("/tactical-arena/replay")))records.push({path:route,body,result});
     if(route.endsWith("/tactical-arena/command"))command++;
@@ -86,8 +89,8 @@ const duelHeight=Number(process.env.ARENA_QA_HEIGHT??(duelWidth<360?720:844));
 if(video)await fs.mkdir(video,{recursive:true});
 if(out)await fs.mkdir(out,{recursive:true});
 const launches=[];
-async function open(width=390){
- const page=await browser.newPage({viewport:{width,height:width===duelWidth?duelHeight:width<360?720:844},isMobile:true,hasTouch:true,reducedMotion:process.env.ARENA_QA_MOTION==="1"?"no-preference":"reduce",...(video&&phase!=="legacy"?{recordVideo:{dir:video,size:{width:390,height:844}}}:{})});
+async function open(width=390, signer="attacker"){
+ const page=await browser.newPage({viewport:{width,height:width===duelWidth?duelHeight:width<360?720:844},isMobile:true,hasTouch:true,reducedMotion:process.env.ARENA_QA_MOTION==="1"?"no-preference":"reduce",...(video&&phase!=="legacy"?{recordVideo:{dir:video,size:{width:390,height:844}}}:{}),...(competition?{extraHTTPHeaders:{"x-qa-signer":signer}}:{})});
  if(process.env.ARENA_QA_INSETS==="1")await page.addInitScript(()=>document.addEventListener("DOMContentLoaded",()=>{
    document.documentElement.style.setProperty("--tg-safe-area-inset-top","24px");
    document.documentElement.style.setProperty("--tg-content-safe-area-inset-top","28px");
@@ -108,7 +111,85 @@ async function toggle(on){
    assert.equal((await r.json()).playerStoreUnchanged,true,"Arena may not mutate ordinary user stores");
  }
 }
+async function competitionFlow(){
+ const button=(page,name)=>page.getByRole("button",{name,exact:true});
+ async function openArena(p){await challenges(p);await button(p,"Open Tactical Arena").tap();}
+ async function publish(p){
+  await button(p,"Publish snapshot…").tap();
+  await button(p,"Confirm publication").tap();
+  await p.getByText("Build published for new challenges.").waitFor();
+ }
+ const setup=async(p)=>{
+  await openArena(p);
+  await button(p,"My Build").tap();
+  await button(p,"Squad slot 3: Shadow").tap();
+  await p.getByRole("group",{name:"Available fighters"}).getByRole("button",{name:"Equipped companion"}).tap();
+  await button(p,"Save build").tap();
+  await p.getByText("Build saved privately.").waitFor();
+  return p;
+ };
+ // The standard War Table boot may initialize an empty fixture's Foundation record.
+ // Pin both stores after that boot, before any competitive action.
+ const d=await open(duelWidth,"defender");
+ let a=await open(duelWidth,"attacker");
+ await toggle(true);
+ await setup(d);
+ await setup(a);
+ await a.close();a=await open(duelWidth);await openArena(a);
+ await button(a,"Squad slot 3: Equipped companion").waitFor();
+ assert.equal(await a.getByRole("combobox",{name:"Opponent"}).locator("option").count(),3);
+ await button(a,"My Build").tap();await publish(a);
+ await publish(d);
+ if(out)await d.screenshot({path:resolve(out,"competition-my-build.png")});
+ for(const page of [a,d])assert.ok(await page.locator(".t-arena-screen").evaluate(el=>el.scrollWidth<=el.clientWidth));
+ await button(a,"Battle").tap();
+ await button(a,"Refresh opponents").tap();
+ const p=a.getByRole("combobox",{name:"Opponent"});
+ await p.locator("option").getByText(/^Player build/).waitFor({state:"attached"});
+ await p.selectOption({index:0});
+ await a.getByText("Challenge a saved player squad controlled by AI, not a live player.").waitFor();
+ const start=a.waitForResponse(r=>r.url().endsWith("/tactical-arena/start"));
+ await button(a,"Deploy").tap();
+ const match=(await (await start).json()).match;
+ assert.equal(match.opponent.training,false);
+ await button(d,"Remove snapshot").tap();
+ await d.getByText("Build withdrawn. Accepted duels are unchanged.").waitFor();
+ await a.close();a=await open(duelWidth);await button(a,"Resume Tactical Arena").tap();
+ let result;
+ for(let n=0;n<45;n++){
+  const ack=a.waitForResponse(r=>r.url().endsWith("/tactical-arena/command"));
+  await button(a,"End turn").tap();
+  const changed=(await (await ack).json()).match;
+  assert.equal(changed.id,match.id);
+  if(changed.result){result=changed.result;break;}
+ }
+ assert.ok(result);
+ const finished=a.getByRole("region",{name:"Duel result"});
+ await finished.waitFor();
+ await button(a,"Choose another opponent").tap();
+ await button(a,"Battle History").tap();
+ await a.getByRole("region",{name:"Recent duels"}).getByText(/^Attack · /).waitFor();
+ await button(a,"Replay duel").tap();
+ await a.getByRole("region",{name:"Recorded duel replay"}).waitFor();
+ await button(a,"Close replay").tap();
+ await button(d,"Battle History").tap();
+ await d.getByRole("region",{name:"Recent duels"}).getByText(/^Defense · /).waitFor();
+ assert.equal(await button(d,"Replay duel").count(),0);
+ if(out)await d.screenshot({path:resolve(out,"competition-defense-history.png")});
+ await button(d,"Counter-challenge").tap();
+ const counter=d.waitForResponse(r=>r.url().endsWith("/tactical-arena/start"));
+ await button(d,"Deploy").tap();
+ const reply=(await (await counter).json()).match;
+ assert.notEqual(reply.id,match.id);assert.equal(reply.opponent.training,false);
+ for(const errors of launches)assert.deepEqual(errors,[]);
+ if(video){const av=a.video(),dv=d.video();await a.close();await d.close();await av?.saveAs(resolve(video,"competition-attack-replay.webm"));await dv?.saveAs(resolve(video,"competition-defense-revenge.webm"));}
+ if(process.env.ARENA_QA_TOGGLE==="1")await toggle(false);
+ console.log("PASS signed two-player Arena (mobile "+duelWidth+"px): private saved build, published challenge, withdrawn defense stays frozen, resume, historical replay and counter-challenge.");
+}
 try{
+ if(competition){
+  await competitionFlow();
+ }else{
  phase="legacy";
  for(const width of [320,360,430]){
   const page=await open(width);await challenges(page);
@@ -344,5 +425,6 @@ try{
  if(video){await page.waitForTimeout(1000);const complete=page.video();await page.close();await complete?.saveAs(resolve(video,"02-resume-and-replay.webm"));}
  if(capture&&target)await fs.writeFile(capture,JSON.stringify(records.filter(x=>x.result?.ok===true))+"\n");
  console.log("PASS Tactical Ops War Table Arena: legacy hidden 320/360/430px, signed preview/deploy/command/refresh/OFF resume/defeat/replay at "+duelWidth+"px"+(target?" (real signed backend)":" (captured backend contract)"));
+ }
 }finally{await browser.close();await new Promise(ok=>app.close(ok));}
 function boardOn(page){return page.getByRole("region",{name:"Tactical Arena battlefield"});}
