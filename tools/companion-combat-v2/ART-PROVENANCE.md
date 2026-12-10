@@ -53,3 +53,28 @@ Neutral/recoil/dodge uses canonical source, and victory adds nine planted
 lift-and-return keys, bounded by the original alpha/canvas geometry checks.
 Victory plays once only when automatic replay reaches a confirmed winner.
 Long locomotion evasion, full lunge and additional species remain HOLD.
+
+### Increment: grounded knockout follow-through
+
+- The 7-frame, 24 fps KO row is contact recoil → original brace →
+  three local shoulder, ruff, and hip compression frames → newly drawn
+  lowered posture → the unchanged final illustration. The settled pose
+  still arrives at 250 ms; the 11 replay events, health and result are
+  identical to the prior-art control. Starts only for an actual KO, not a
+  decision loss, and remains settled. Lite and reduced motion stay static.
+- The lowered Husky Alpha and Icy Wolf Alpha keys are opt-in KO-art candidates
+  originally drawn with OpenAI image generation using only the existing
+  accepted brace and settled frames as visual references. Normalized copies
+  retain the original floor (Husky y=175, Icy y=170); original art, contacts
+  and neutral identity remain in the repo. No other candidate pose, source
+  portraits, or data is rewritten. Registration metadata and SHA256 are
+  emitted by the CPU bake. Minimum inverse Jacobian in the planted brace
+  transition is 0.8086 for Husky / 0.8211 for Icy; visual QA, not this number
+  alone, grades continuity. This is a damped shoulder collapse followed
+  by a separately drawn lowered pose, not a physically simulated fall.
+- Full lunge and traveling evade remain HOLD. Four-pose experimental sheets
+  failed continuity: the Husky's extended key is airborne and does not
+  match its support and recovery; the Icy Wolf's body/ruff scale and head
+  landmarks drift, and oversized crystals change canonical identity. No
+  experimental traveling pose is referenced by the runtime. Use the source
+  handoff's independently layered limbs and dedicated recovery keys.

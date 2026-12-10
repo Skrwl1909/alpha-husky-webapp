@@ -3,7 +3,7 @@
   "use strict";
 
   const API = "/webapp/pet-arena";
-  const ART_SHEET = "/css/pet_arena.css?v=living-frostbound-motion-v2";
+  const ART_SHEET = "/css/pet_arena.css?v=living-frostbound-motion-v3";
   const ART_ROOT = "/images/pet_arena/v1";
   // The canonical local adult portraits face left in their source files.
   // Unknown/alternate art and sprite sheet orientation keep the existing contract.
@@ -13,7 +13,7 @@
     frameW:192, frameH:192, cols:10, rows:Object.freeze({
       idle:{row:0,frames:9,fps:7}, attack:{row:1,frames:10,fps:24},
       hurt:{row:2,frames:7,fps:24}, dodge:{row:3,frames:8,fps:24},
-      defeat:{row:4,frames:3,fps:8}, victory:{row:5,frames:9,fps:12}
+      defeat:{row:4,frames:7,fps:24}, victory:{row:5,frames:9,fps:12}
     })
   });
   const ALPHA_CONTACT_MS = Math.round(5 * 1000 / ALPHA_MOTION.rows.attack.fps);
@@ -217,7 +217,7 @@
     const signedIdentity = pet.species == null || pet.pet_key == null || pet.species === pet.pet_key;
     const localMotion = animate && !staticMotion() && localAdult && art === localAdult && signedIdentity
       && w.PetSprite?.supportsTimedClips === true;
-    const spriteSheetUrl = localMotion ? `/images/pet_arena/motion-v2/${species}-3.webp`
+    const spriteSheetUrl = localMotion ? `/images/pet_arena/motion-v2/${species}-4.webp`
       : safeArtUrl(pet.spriteSheetUrl || pet.sprite_sheet_url);
     const spritePet = localMotion ? {...pet,spriteSheetUrl,sprite:ALPHA_MOTION} : {...pet,spriteSheetUrl};
     if (animate && !staticMotion() && art && spriteSheetUrl && w.PetSprite?.hasSprite?.(spritePet)) {

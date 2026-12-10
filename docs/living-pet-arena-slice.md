@@ -19,3 +19,13 @@ Production code touched: Pet Arena modal JS, its CSS, and an existing lazy loade
 - Frostbound uses fixed canonical background plus composited atmosphere and short scoped highlights. Pack Signal adds local card/indicator lighting on the existing real queue-state attribute only; no timer, fetch, scene rerender or host change.
 - Two WebP atlases, together **758,200 bytes** (1920×1152 each, ~16.9 MiB RGBA if both decoded), loaded on demand only for the matching battle; no new runtime libraries/video. Files in `tools/` are never runtime dependencies.
 - The side-by-side QA loads the **same authenticated immutable receipt** twice, replacing only the three presentation files by their exact functional-baseline bytes in A. The test compares each emitted log/HP pair and the verdict, and observes real attack pixels change before the first receipt contact. This does not imply physical Telegram or a measured low-end phone frame rate.
+
+### Grounded KO follow-through, same replay
+
+Both approved hero companions now settle through a seven-frame motion row
+rather than three held keys. The terminal 250 ms pose, replay cadence,
+receipt, legal controls, and resource accounting are unchanged. Both optional
+atlases are 1920×1152, total **811,286 bytes** (+53,086 bytes over the previous
+art), with identical texture allocation and the existing exact-species,
+visible, full-motion lazy-load gate. Full charging and traveling dodge are not
+active; the character identity and support-paw checks rejected those sources.

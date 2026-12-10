@@ -12,6 +12,7 @@ from scipy.interpolate import RBFInterpolator
 from scipy.ndimage import map_coordinates
 import json, numpy as np
 from jaw import JAW_KEYS, mouth_pose
+from brace import flex
 
 ROOT = Path(__file__).resolve().parents[2]
 SIZE, COLS = 192, 10
@@ -95,15 +96,16 @@ def bake(species, rig):
             assert bbox[0] > 0 and bbox[2] < SIZE and bbox[1] > 0 and bbox[3] < SIZE, (species, name, col, bbox)
             atlas.paste(frame,(col*SIZE,y*SIZE))
     assert min_jacobian > .35, (species,min_jacobian)
-    # Three separate drawn keys: the near-contact recoil already authored
-    # against the canonical portrait, then cut-out brace and settled poses.
-    # No in-between warping of tucked legs, no synthetic floor motion.
+    # Loss follow-through: contact recoil, compression through the existing
+    # brace with grounded paw pads, separately drawn lowered key, then the
+    # unchanged settled pose at the existing 250ms time. No pose crossfade.
     offset=SIZE*len(POSES)
     atlas.paste(atlas.crop((2*SIZE,2*SIZE,3*SIZE,3*SIZE)),(0,offset))
     key_hashes={}
     last_floor=None
+    brace_floor=[]
     floors=[175,170]
-    for col,pose in enumerate(('brace','settled'),1):
+    for col,pose in ((1,'brace'),(5,'lower'),(6,'settled')):
         key=KEYS/f'{species}-{pose}.png'
         authored=Image.open(key).convert('RGBA')
         assert authored.size == (SIZE,SIZE)
@@ -113,13 +115,22 @@ def bake(species, rig):
             assert b[3]==last_floor, (species,pose,b,last_floor)
         last_floor=b[3]
         atlas.paste(authored,(col*SIZE,offset))
+        if pose=='brace':
+            for frame_no, factor in enumerate((.35,.67,1),2):
+                frame, deformation_floor=flex(authored,species,factor)
+                paw_bbox=frame.getchannel('A').point(lambda x:255 if x>128 else 0).getbbox()
+                assert paw_bbox[3]==last_floor, (species,frame_no,paw_bbox)
+                assert abs(paw_bbox[0]-b[0])<=1 and abs(paw_bbox[2]-b[2])<=1, (species,frame_no,paw_bbox)
+                atlas.paste(frame,(frame_no*SIZE,offset))
+                brace_floor.append(round(deformation_floor,4))
         key_hashes[pose]=sha256(key.read_bytes()).hexdigest()
-    out = OUT / f'{species}-3.webp'
+    out = OUT / f'{species}-4.webp'
     atlas.save(out,method=6,quality=84)
     return dict(source_sha256=sha256(source.read_bytes()).hexdigest(),atlas_sha256=sha256(out.read_bytes()).hexdigest(),
-                bytes=out.stat().st_size, texture=list(atlas.size),frames=sum(map(len,POSES.values()))+3+len(VICTORY),
+                bytes=out.stat().st_size, texture=list(atlas.size),frames=sum(map(len,POSES.values()))+7+len(VICTORY),
                 attack_jaw_deg=list(JAW_KEYS), victory_pose_count=len(VICTORY),
-                defeat_illustration_sha256=key_hashes, defeat_floor_px=last_floor,
+                defeat_illustration_sha256=key_hashes, defeat_floor_px=last_floor, defeat_pose_count=7,
+                defeat_contact_and_hold_ms=[0,250], defeat_compression_minimum_inverse_jacobian=min(brace_floor),
                 minimum_inverse_jacobian=round(min_jacobian,4))
 
 if __name__=='__main__':

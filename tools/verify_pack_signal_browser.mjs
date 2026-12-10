@@ -12,9 +12,11 @@ const served=[];
 const livingCapture = process.env.LIVING_PET_CAPTURE;
 const expectMotion = process.env.LIVING_EXPECT_ALPHA_MOTION === "1";
 const compareArt = process.env.LIVING_PET_ART_AB === "1";
-const functionalBase = "736e0991473691233f29d59e60262e171d4a9d5a";
+const previousArt = process.env.LIVING_PET_COMPARE_PREVIOUS === "1";
+const functionalBase = previousArt ? "4274cd7528e7a016461e47700db6b97ad3e8244c" : "736e0991473691233f29d59e60262e171d4a9d5a";
 const baselineFiles = compareArt ? Object.fromEntries(
-  ["js/arena.js","css/pet_arena.css","js/pet_sprite.js"].map(name=>
+  ["js/arena.js","css/pet_arena.css","js/pet_sprite.js",
+    ...(previousArt ? ["images/pet_arena/motion-v2/husky_alpha-3.webp","images/pet_arena/motion-v2/icywolf_alpha-3.webp"] : [])].map(name=>
     ["/"+name,execFileSync("git",["show",functionalBase+":"+name])])) : {};
 if (livingCapture) await mkdir(livingCapture,{recursive:true});
 const gameHTML=await readFile(resolve(root,"index.html"),"utf8");
@@ -83,6 +85,13 @@ try {
       ...(record && livingCapture ? {recordVideo:{dir:livingCapture,size:{width,height:844}}} : {})});
     if (trace) await page.addInitScript(()=>{
       window.receiptFrames=[];
+      window.lossCells=[];
+      const draw=CanvasRenderingContext2D.prototype.drawImage;
+      CanvasRenderingContext2D.prototype.drawImage=function(...args) {
+        if (this.canvas.closest('[data-phase=defeat]') && args.length===9 && args[2]===768)
+          window.lossCells.push(args[1]/192);
+        return Reflect.apply(draw,this,args);
+      };
       let n=0;
       const observer=new MutationObserver(()=>{
         const lines=document.querySelectorAll("[data-pa-log] li");
@@ -279,10 +288,19 @@ try {
         events:await page.evaluate(()=>window.receiptFrames),
         result:await verdict.textContent()
       });
-      assert.equal(await page.locator("[data-pet-timed-clips]").count(),baseline ? 0 : 2);
+      assert.equal(await page.locator("[data-pet-timed-clips]").count(),baseline && !previousArt ? 0 : 2);
       if (!baseline && /knockout/i.test(trails.at(-1).result)) {
         await page.waitForFunction(()=>document.querySelector('[data-phase=defeat] [data-pet-timed-clips]')?.__petSprite?.state==="defeat");
         await page.waitForFunction(()=>document.querySelector('[data-phase=victory] [data-pet-timed-clips]')?.__petSprite?.state==="victory");
+      }
+      if (previousArt) {
+        assert.match(trails.at(-1).result,/knockout/i,"loss-motion A/B requires a genuine signed knockout");
+        const cells=[...new Set(await page.evaluate(()=>window.lossCells))];
+        const expected=baseline ? 2 : 6;
+        assert.equal(cells.at(-1),expected,"final loss pose freezes at the correct atlas cell");
+        assert.ok(cells.includes(0),"loss begins with initial recoil");
+        if (!baseline) assert.ok(cells.includes(5),"losing companion displayed the new lowered recovery key");
+        console.log("PASS "+name+" signed knockout loss cell trace: "+cells.join(","));
       }
       if (livingCapture) {
         await page.screenshot({path:livingCapture+"/signed-identical-receipt-"+name+".png"});
