@@ -3,7 +3,7 @@
   "use strict";
 
   const API = "/webapp/pet-arena";
-  const ART_SHEET = "/css/pet_arena.css?v=companion-duel-stage-v1";
+  const ART_SHEET = "/css/pet_arena.css?v=pet-ranking-v1";
   const ART_ROOT = "/images/pet_arena/v1";
   // The canonical local adult portraits face left in their source files.
   // Unknown/alternate art and sprite sheet orientation keep the existing contract.
@@ -20,7 +20,7 @@
     open: false, view: 0, read: 0, tab: "duel", selectedPetId: "", model: null, compatibility: false,
     loading: false, pending: null, busy: false, note: "", onReturn: null, returnLabel: "", navStack: false, battle: null, battleSeenId: null,
     queueDeadline: null, queueBaseline: null, queueTimer: 0, poll: 0, timer: 0, step: 0, playing: false, sprites: [], overflow: "",
-    opener: null, back: null, reviewKey: null
+    opener: null, back: null, reviewKey: null, ranking: null, rankLoading: false, rankRead: 0
   };
   const reduced = w.matchMedia?.("(prefers-reduced-motion: reduce)");
   const staticMotion = () => reduced?.matches || document.documentElement.classList.contains("ah-perf-lite");
@@ -97,6 +97,7 @@
         <nav class="pa-tabs" aria-label="Pet Arena sections">
           <button type="button" data-pa-tab="duel" aria-pressed="true">Arena</button>
           <button type="button" data-pa-tab="passives" aria-pressed="false">Passives</button>
+          <button type="button" data-pa-tab="ranking" aria-pressed="false" hidden>Ranking</button>
         </nav>
         <div class="pa-scroll" data-pa-scroll>
           <div class="pa-note" role="status" aria-atomic="true" data-pa-note></div>
@@ -314,6 +315,7 @@
     state.battleSeenId = null;
     state.model = null;
     state.queueBaseline = null;
+    state.ranking = null; state.rankLoading = false; state.rankRead++;
     state.compatibility = false;
     state.loading = true;
     setNote(state.pending ? "There’s a request whose result wasn’t received. Retry it safely to confirm the result." : "");
@@ -408,7 +410,9 @@
     clearTimers();
     const selector = el("[data-pa-selector]"), content = el("[data-pa-content]"), footer = el("[data-pa-footer]");
     el(".pa-tabs").hidden = !state.model || state.compatibility;
+    el(".pa-tabs").classList.toggle("pa-tabs-ranked", state.model?.rankingAvailable === true);
     root().querySelectorAll("[data-pa-tab]").forEach(tab => {
+      if (tab.dataset.paTab === "ranking") tab.hidden = state.model?.rankingAvailable !== true;
       tab.setAttribute("aria-pressed", String(tab.dataset.paTab === state.tab));
       tab.disabled = state.busy;
     });
@@ -427,6 +431,7 @@
         : '<button type="button" data-pa-refresh>Try again</button>';
       return;
     }
+    if (state.tab === "ranking") { renderRanking(content); return; }
     const { pets } = state.model;
     if (!pets.length) {
       content.innerHTML = '<article class="pa-card"><h3>No companions yet</h3><p class="pa-muted">Adopt a pet first. Then you can enter the Arena, train its passives and use it in Tactical Ops.</p></article>';
@@ -492,6 +497,52 @@
            ${active ? `<button type="button" data-pa-dismiss>Cancel</button><button type="button" class="pa-primary" data-pa-upgrade="${e(p.key)}" ${canUpgrade ? "" : "disabled"}>Confirm Lv ${(level ?? 0)+1}</button>`
              : `<button type="button" data-pa-review="${e(p.key)}" ${canUpgrade ? "" : "disabled"}>${canUpgrade ? "Upgrade" : "Unavailable"}</button>`}</div>` : ""}</article>`;
       }).join("") || '<p class="pa-muted">No Arena passives are available for this companion.</p>'}</div></section>`;
+  }
+
+  const score = value => Number.isSafeInteger(value) ? value : null;
+  function renderRanking(target) {
+    const model = state.ranking;
+    if (state.rankLoading) { target.innerHTML = '<p role="status" data-pa-rank-status>Loading rankings…</p>'; return; }
+    if (!model) {
+      target.innerHTML = '<section class="pa-card pa-compact"><p role="status">Rankings could not be loaded.</p><button type="button" data-pa-rank-refresh>Retry</button></section>';
+      return;
+    }
+    const podium = model.rows.slice(0, 3).map(row =>
+      `<li class="pa-card pa-podium-slot" data-place="${row.position}" ${row.you ? 'data-you="true"' : ''}>
+        <span class="pa-podium-place">#${row.position}</span>
+        <strong>${e(row.name)}</strong><span>${row.points} pts</span>
+      </li>`).join("");
+    const table = model.rows.slice(3).map(row =>
+      `<li class="pa-rank-row" ${row.you ? 'data-you="true"' : ''}><span>#${row.position}</span><strong>${e(row.name)}</strong><span>${row.points} pts</span></li>`).join("");
+    const own = model.self ? `<p><strong>#${model.self.position}</strong> · ${model.self.points} pts · ${model.self.wins} W / ${model.self.losses} L</p>`
+      : '<p class="pa-muted">Finish a ranked duel to place. Practice is not ranked.</p>';
+    target.innerHTML = `<section class="pa-compact" data-pa-ranking>
+      <h3>Pet Arena Rankings</h3>
+      ${podium ? `<ol class="pa-podium" aria-label="Top three">${podium}</ol>` : '<p class="pa-muted">No ranked contenders yet.</p>'}
+      <div class="pa-card pa-compact" data-pa-your-rank><span class="pa-kicker">Your position</span>${own}</div>
+      ${table ? `<ol class="pa-rank-table" aria-label="Other placements" start="4">${table}</ol>` : ""}
+      <button type="button" class="pa-primary" data-pa-rank-queue>Go to matchmaking</button>
+    </section>`;
+  }
+
+  async function loadRanking() {
+    if (!state.open || state.tab !== "ranking" || state.model?.rankingAvailable !== true) return;
+    const view = state.view, read = ++state.rankRead;
+    state.rankLoading = true; state.ranking = null;
+    render();
+    try {
+      const res = await post(API + "/ranking");
+      const valid = row => row && typeof row.name === "string" && Number.isSafeInteger(row.position) && row.position > 0 &&
+        score(row.points) !== null && score(row.wins) !== null && score(row.losses) !== null && typeof row.you === "boolean";
+      if (!Array.isArray(res.rows) || res.rows.length > 20 || !res.rows.every(valid) || (res.self !== null && !valid(res.self))) throw new Error("invalid_ranking");
+      if (view !== state.view || read !== state.rankRead) return;
+      state.ranking = res;
+    } catch (_) {
+      if (view !== state.view || read !== state.rankRead) return;
+      state.ranking = null;
+    }
+    state.rankLoading = false;
+    if (state.tab === "ranking") render();
   }
 
   function renderLobby(target, card) {
@@ -794,6 +845,8 @@
     const b = state.battle, result = el("[data-pa-result]"), outcome = normalizeOutcome(b.outcome);
     const award = awardText(b);
     const detail = FINISH[text(b.reason).toLowerCase()];
+    const change = b.mode === "ranked" ? b.rankChange : null;
+    const delta = score(change?.delta), points = score(change?.pointsAfter);
     el("[data-pa-strike-cue]").hidden = true;
     el(".pa-arena-view").querySelectorAll(".pa-actor").forEach(unit => {
       delete unit.dataset.phase;
@@ -803,7 +856,8 @@
     result.dataset.outcome = outcome || "";
     result.innerHTML = `<h3>${outcome ? label(outcome) : "Duel complete"}</h3>
       ${detail ? `<p class="pa-muted">${e(detail)}</p>` : ""}
-      ${award ? `<p>${e(award)}</p>` : ""}`;
+      ${award ? `<p>${e(award)}</p>` : ""}
+      ${delta !== null && points !== null ? `<p data-pa-rank-delta>Ranking: ${delta > 0 ? "+" : ""}${delta} pts · ${points} pts after duel</p>` : ""}`;
     if (outcome === "victory" || outcome === "defeat") {
       const winner = outcome === "victory" ? "player" : "opponent";
       const loser = winner === "player" ? "opponent" : "player";
@@ -918,10 +972,17 @@
     if (tab) {
       if (state.tab !== tab) {
         state.tab = tab; state.reviewKey = null;
-        if (state.model && !(tab === "duel" && queueInfo())) render();
+        if (tab === "ranking") void loadRanking();
+        else if (state.model && !(tab === "duel" && queueInfo())) render();
         else void loadState();
         el(`.pa-tabs [data-pa-tab="${tab}"]`)?.focus({preventScroll:true});
       }
+      return;
+    }
+    if (btn.hasAttribute("data-pa-rank-refresh")) { void loadRanking(); return; }
+    if (btn.hasAttribute("data-pa-rank-queue")) {
+      state.tab = "duel";
+      void loadState({focus: "[data-pa-queue], [data-pa-leave], [data-pa-equip]"});
       return;
     }
     if (btn.hasAttribute("data-pa-return")) { close({returnToHost:true}); return; }
