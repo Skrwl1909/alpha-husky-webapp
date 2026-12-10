@@ -8,6 +8,7 @@ import {fileURLToPath} from "node:url";
 import {chromium} from "playwright";
 const root=fileURLToPath(new URL("../",import.meta.url));
 const capture=process.env.ARENA_QA_CAPTURE;
+const mobileClosure=process.env.ARENA_QA_BASELINE!=="392";
 const target=process.env.ARENA_QA_BACKEND?JSON.parse(await fs.readFile(process.env.ARENA_QA_BACKEND,"utf8")):null;
 if(target&&!/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(target.url))throw Error("Backend QA must be isolated loopback.");
 const stored=target?null:JSON.parse(gunzipSync(await fs.readFile(new URL("./fixtures/tactical-arena-v1-browser.json.gz",import.meta.url))));
@@ -120,7 +121,13 @@ try{
  phase="initial";
  await toggle(true);
  let page=await open(duelWidth);
- await challenges(page);
+ if(!mobileClosure)await challenges(page);
+ else {
+  const entry=page.getByRole("region",{name:"Tactical Arena",exact:true});
+  await entry.getByRole("button",{name:"Open Tactical Arena",exact:true}).waitFor();
+  assert.ok(await page.locator('.t-command-pane[aria-label="Command overview"]').getByRole("region",{name:"Tactical Arena",exact:true}).count(),"Arena reachable without browsing Challenges");
+  if(out)await page.screenshot({path:resolve(out,"war-table-arena-entry.png")});
+ }
  await page.getByRole("button",{name:"Open Tactical Arena",exact:true}).tap();
  await page.getByRole("heading",{name:"Prepare your squad"}).waitFor();
  assert.equal(await page.getByRole("group",{name:"Squad slots"}).getByRole("button").count(),3);
@@ -159,7 +166,15 @@ try{
  const board=page.getByRole("region",{name:"Tactical Arena battlefield"});
  await board.waitFor();
  assert.equal(await board.getByLabel("Relay control tile").count(),6);
- assert.equal(await board.getByLabel("Squad health").locator("li").count(),6);
+ if(mobileClosure){
+  const details=board.locator(".t-arena-intel");
+  assert.equal(await details.evaluate(el=>el.open),false);
+  assert.equal(await board.getByLabel("Squad health",{exact:true}).isVisible(),false);
+  await details.locator("summary").tap();
+  assert.equal(await board.getByLabel("Squad health",{exact:true}).locator("li").count(),6);
+  await details.locator("summary").tap();
+  assert.ok(await board.locator(".t-arena-turn").getByText(/HP/).isVisible());
+ }else assert.equal(await board.getByLabel("Squad health",{exact:true}).locator("li").count(),6);
  assert.equal(await board.locator('.t-arena-marker[data-side="ally"]').count(),3);
  assert.equal(await board.locator('.t-arena-marker[data-side="enemy"]').count(),3);
  assert.equal(await board.locator('.t-arena-marker[data-active="true"]').count(),1);
@@ -178,7 +193,12 @@ try{
    assert.ok(Math.abs(anchors[i][0]-(12+76*u.c/(opening.cols-1)))<.001);
    assert.ok(Math.abs(anchors[i][1]-(24+58*u.r/(opening.rows-1)))<.001);
  });
- assert(bounds&&bounds.height>190&&bounds.height<380,"Battlefield should fit the War Table layout");
+ if(mobileClosure){
+  const moveBounds=await board.getByRole("button",{name:"Move",exact:true}).boundingBox();
+  assert.ok(bounds&&bounds.width/duelWidth>.92&&bounds.height>=285,"Arena battlefield fills usable width and height");
+  assert.ok(moveBounds&&moveBounds.height>=44&&moveBounds.y+moveBounds.height<=(duelWidth<360?720:844),"Primary orders accessible without scrolling");
+  if(out)await fs.writeFile(resolve(out,"layout.json"),JSON.stringify({width:duelWidth,board:bounds,move:moveBounds},null,2)+"\n");
+ }else assert(bounds&&bounds.height>190&&bounds.height<380,"Battlefield should fit the War Table layout");
  if(out)await page.screenshot({path:resolve(out,"war-table-arena-battle.png")});
  const move=board.getByRole("button",{name:"Move",exact:true});
  await move.tap();
@@ -255,6 +275,7 @@ try{
   await page.close();page=await open(duelWidth);
   await challenges(page);
   await page.getByRole("button",{name:"Open Tactical Arena",exact:true}).tap();
+  if(out)await page.screenshot({path:resolve(out,"war-table-arena-result-rematch.png")});
   await page.getByRole("button",{name:"Choose another opponent"}).tap();
   await page.getByRole("combobox",{name:"Opponent"}).selectOption("guard");
   const nextStart=page.waitForResponse(r=>r.url().endsWith("/tactical-arena/start"));

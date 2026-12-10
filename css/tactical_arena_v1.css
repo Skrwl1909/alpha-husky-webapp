@@ -156,3 +156,61 @@
 #tacticalOpsRoot .t-arena-role-glyph {display:grid;place-items:center;aspect-ratio:1;margin:0 auto 4px;width:80%;max-width:27px;color:#b9dbe8;background:#132534;border:1px solid currentColor;border-radius:30%;box-shadow:0 2px 4px #04090b}
 #tacticalOpsRoot .t-token.enemy .t-arena-role-glyph {color:#f2c8a4}
 #tacticalOpsRoot .t-arena-role-glyph svg {width:68%;height:auto}
+
+/* Mobile closure: arena only. Keep the shared Tactical Ops Token and grid projection. */
+#tacticalOpsRoot .t-arena-entry {
+  position:relative; isolation:isolate; overflow:hidden; gap:.25rem;
+  padding:.9rem; border-color:#759bae80;
+  background:linear-gradient(90deg,#091722 26%,#091722ea 55%,#09172255),url("/images/tactical_ops/presentation/command_deck/operations/alpha_wartable_dead_relay_v1.webp") 50% 52%/cover;
+}
+#tacticalOpsRoot .t-arena-entry :is(p,h2){color:#f0f7fb;max-width:32ch}
+#tacticalOpsRoot .t-arena-entry .t-kicker{color:#a6e4ec}
+#tacticalOpsRoot .t-arena-entry .t-btn{justify-self:start;min-height:44px}
+#tacticalOpsRoot .t-arena-screen{gap:6px}
+#tacticalOpsRoot .t-arena-battle {padding:0;background:none;border:0;border-radius:0;box-shadow:none}
+#tacticalOpsRoot .t-arena-battle[hidden]{display:none}
+#tacticalOpsRoot .t-arena-status{min-height:30px;font-size:.86rem}
+#tacticalOpsRoot .t-arena-status b{background:#122c37;border-color:#69a4b6;color:#e2fbff}
+#tacticalOpsRoot .t-arena-field-wrap{height:clamp(285px,calc(100dvh - 310px - var(--arena-top)),475px);margin:0 0 5px}
+#tacticalOpsRoot .t-arena-field-wrap .t-token{width:min(11cqw,56px,14cqh)!important}
+#tacticalOpsRoot .t-arena-field-wrap .t-grid i{width:7px;height:7px;opacity:.8}
+#tacticalOpsRoot .t-arena-field-wrap .t-hold-cell{width:7.7%; height:14%;background:repeating-linear-gradient(135deg,#bfdde265 0 2px,#0d2430aa 2px 7px)}
+#tacticalOpsRoot .t-arena-zone-label{font-size:.75rem;padding:3px 6px}
+#tacticalOpsRoot .t-arena-marker{width:16px;height:16px;margin:-5px 0 0 -8px}
+#tacticalOpsRoot .t-arena-marker>i{position:absolute;inset:15px -6px auto;height:5px;border-radius:4px;background:#08121b;border:1px solid #dcecf58c;overflow:hidden}
+#tacticalOpsRoot .t-arena-marker>i::before{content:"";display:block;width:var(--arena-hp);height:100%;background:#7deaff}
+#tacticalOpsRoot .t-arena-marker[data-side=enemy]>i::before{background:#ffc18f}
+#tacticalOpsRoot .t-arena-turn{display:flex;gap:5px .75rem;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:7px 9px;background:#101e2b;color:#edfaff;border-left:3px solid #8bd7e5}
+#tacticalOpsRoot .t-arena-turn>span{display:flex;align-items:center;gap:8px;position:relative;min-width:72px;justify-content:center;padding:4px;background:#1b3040;border-radius:4px}
+#tacticalOpsRoot .t-arena-turn>span i{position:absolute;left:0;bottom:0;height:2px;background:#9ae9ef}
+#tacticalOpsRoot .t-arena-turn b{font-size:.82rem;color:#e4fbff}
+#tacticalOpsRoot .t-arena-orders .t-arena-row[aria-label="Legal orders"]{grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:4px}
+#tacticalOpsRoot .t-arena-orders .t-arena-row[aria-label="Legal orders"] .t-btn{font-size:.82rem;min-height:50px;background-color:#142836;border-color:#6b9aafb0}
+#tacticalOpsRoot .t-arena-orders .t-arena-row[aria-label="Legal orders"] .t-btn[aria-pressed=true]{background:#215264;outline:2px solid #b7f2ff;outline-offset:-2px}
+#tacticalOpsRoot .t-arena-orders :is(p,.t-arena-touch-hint){font-size:.84rem;color:#d5e9f2}
+#tacticalOpsRoot .t-arena-intel{padding:0 8px;color:#d5e9f2;background:#0d1c28;border-radius:6px}
+#tacticalOpsRoot .t-arena-intel summary{min-height:44px;align-content:center;cursor:pointer;font-size:.85rem}
+#tacticalOpsRoot .t-arena-intel ol {padding:0 0 10px 1.25rem;font-size:.82rem;margin:4px 0;line-height:1.5}
+#tacticalOpsRoot .t-arena-hp-rack {font-size:.78rem}
+#tacticalOpsRoot .t-arena-brief{padding:.85rem}
+#tacticalOpsRoot .t-arena-picks button{min-height:88px;font-size:.83rem}
+#tacticalOpsRoot .t-arena-brief .t-btn-primary{min-height:48px}
+#tacticalOpsRoot .t-arena-result{padding:clamp(16px,6vw,38px);background:radial-gradient(ellipse at top,#2c5366,#0f1a25 62%);border-color:#6a899b}
+#tacticalOpsRoot .t-arena-result h2{font-size:clamp(2rem,8vw,3.4rem);letter-spacing:.02em}
+#tacticalOpsRoot .t-arena-result .t-arena-result-score{display:grid;gap:4px;margin-block:14px;color:#c1dee9}
+#tacticalOpsRoot .t-arena-result-score b{font-size:2rem;color:#f3fcff}
+#tacticalOpsRoot .t-arena-result .t-arena-row{justify-content:flex-start;margin-block:14px}
+@media(max-height:530px) and (orientation:landscape){
+  #tacticalOpsRoot .t-arena-field-wrap{height:clamp(215px,calc(100dvh - 120px - var(--arena-top)),300px)}
+}
+#tacticalOpsRoot .t-arena-header .t-title{font-size:clamp(.97rem,4.65vw,1.12rem)}
+#tacticalOpsRoot .t-arena-header .t-btn{font-size:.77rem;letter-spacing:.09em;white-space:nowrap}
+#tacticalOpsRoot .t-arena-brief>.t-arena-row{display:grid;grid-template-columns:minmax(7rem,1fr) auto}
+#tacticalOpsRoot .t-arena-brief>.t-arena-row .t-btn:not(.t-btn-primary){font-size:.72rem;letter-spacing:.07em}
+#tacticalOpsRoot .t-arena-rivals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:.35rem 0;color:#ffe6cd}
+#tacticalOpsRoot .t-arena-rivals>div{display:flex;align-items:center;gap:4px;padding:4px;background:#231e20;border-bottom:1px solid #a78164;font-size:.73rem;overflow-wrap:anywhere;min-width:0}
+#tacticalOpsRoot .t-arena-rivals .t-arena-portrait{width:27px;height:27px;flex:none}
+#tacticalOpsRoot .t-arena-rivals svg{width:16px;height:16px}
+#tacticalOpsRoot .t-arena-receipt-label{display:flex;align-items:center;gap:8px;color:#bee8f1;font-size:.75rem;letter-spacing:.15em;font-weight:800}
+#tacticalOpsRoot .t-arena-receipt-label svg{width:20px;height:20px}
+#tacticalOpsRoot .t-arena-result[data-outcome=defeat] .t-arena-receipt-label{color:#f0bc96}
