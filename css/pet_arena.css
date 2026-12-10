@@ -1,4 +1,4 @@
-#petArenaModal{--pa-line:#40566c;--pa-ice:#9be4f4;--pa-text:#f0f5fc;--pa-muted:#c0cfde;--pa-gold:#f6cf8b;position:fixed;inset:0;z-index:10030;box-sizing:border-box;display:grid;align-items:end;justify-items:center;background:#050810d9;grid-template-rows:minmax(0,1fr);padding:max(8px,var(--ah-chrome-top,0px),var(--ah-safe-top,0px),calc(max(env(safe-area-inset-top,0px),var(--tg-safe-area-inset-top,0px)) + var(--tg-content-safe-area-inset-top,0px))) max(8px,env(safe-area-inset-right,0px),var(--ah-safe-right,0px)) max(8px,env(safe-area-inset-bottom,0px),var(--tg-content-safe-area-inset-bottom,0px),var(--ah-safe-bottom,0px)) max(8px,env(safe-area-inset-left,0px),var(--ah-safe-left,0px));color:var(--pa-text);font-family:inherit;font-size:14px;line-height:1.45}
+#petArenaModal{--pa-line:#40566c;--pa-ice:#9be4f4;--pa-text:#f0f5fc;--pa-muted:#c0cfde;--pa-gold:#f6cf8b;position:fixed;inset:0;z-index:10030;box-sizing:border-box;display:grid;align-items:end;justify-items:center;background:#050810d9;grid-template-rows:minmax(0,1fr);padding:max(8px,var(--ah-chrome-top,0px),var(--ah-safe-top,0px),calc(max(env(safe-area-inset-top,0px),var(--tg-safe-area-inset-top,0px)) + var(--tg-content-safe-area-inset-top,0px))) max(8px,env(safe-area-inset-right,0px),var(--ah-safe-right,0px)) max(8px,var(--ah-safe-bottom,0px),calc(max(env(safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px)) + var(--tg-content-safe-area-inset-bottom,0px))) max(8px,env(safe-area-inset-left,0px),var(--ah-safe-left,0px));color:var(--pa-text);font-family:inherit;font-size:14px;line-height:1.45}
 #petArenaModal[hidden]{display:none}
 #petArenaModal *,#petArenaModal *::before,#petArenaModal *::after{box-sizing:border-box}
 #petArenaModal [hidden]{display:none!important}
@@ -150,3 +150,31 @@
 #petArenaModal .pa-podium-slot[data-you],#petArenaModal .pa-rank-row[data-you]{outline:1px solid var(--pa-ice);outline-offset:-1px}
 #petArenaModal .pa-rank-row{display:grid;grid-template-columns:minmax(25px,auto) minmax(0,1fr) auto;gap:8px;padding:8px 6px;border-bottom:1px solid var(--pa-line);overflow-wrap:anywhere}
 #petArenaModal [data-pa-rank-delta]{color:var(--pa-ice);font-weight:700}
+
+/* Same podium props as Tactical; data and queue come from Pet Arena as before. */
+#petArenaModal .pa-rank-heading{padding:.65rem .8rem;border:1px solid #547177;border-radius:.6rem;background:radial-gradient(ellipse at 75% 0,#315061,#102031 55%,#121a23);color:#fff0cf}
+#petArenaModal .pa-rank-heading h3{margin:.18rem 0 0;font-size:clamp(1.02rem,5vw,1.5rem);line-height:1.13}
+#petArenaModal .pa-podium{gap:.33rem}
+#petArenaModal .pa-podium-slot{grid-template-rows:var(--hall-art-size,clamp(3.45rem,17vw,4.65rem)) auto auto auto;font-size:clamp(.77rem,3.3vw,.94rem);line-height:1.2}
+#petArenaModal .pa-podium-slot[data-place="1"]{justify-content:stretch;--hall-art-size:clamp(4.35rem,22vw,5.7rem);--hall-art:url("/images/arena_ranking/v1/gold.webp");background:radial-gradient(ellipse at 50% 31%,#654624,transparent 59%),linear-gradient(#372c25,#141b29)}
+#petArenaModal .pa-podium-slot[data-place="2"]{--hall-art:url("/images/arena_ranking/v1/silver.webp");background:linear-gradient(#27384a,#131c29);color:#e2eef5}
+#petArenaModal .pa-podium-slot[data-place="3"]{--hall-art:url("/images/arena_ranking/v1/bronze.webp");background:linear-gradient(#3a2924,#171c28);color:#ffd0ac}
+#petArenaModal .pa-podium-slot::before{content:"";display:block;inline-size:100%;min-block-size:0;background:var(--hall-art,none) center bottom/contain no-repeat;pointer-events:none}
+
+/* Match search: the radar is a mood cue, not a player location or count. */
+#petArenaModal .pa-search{display:grid;gap:10px;padding:12px;border:1px solid #547a8e;border-radius:12px;background:linear-gradient(155deg,#192c3c,#0a141f 72%);box-shadow:inset 0 1px #a5d5e835}
+#petArenaModal .pa-search-display{display:grid;grid-template-columns:clamp(58px,19vw,78px) minmax(0,1fr);align-items:center;gap:12px}
+#petArenaModal .pa-search-copy{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+#petArenaModal .pa-search h3{font-size:17px;line-height:1.18}
+#petArenaModal .pa-search-time{min-height:1.45em;font-size:12px;color:var(--pa-gold);font-variant-numeric:tabular-nums}
+#petArenaModal .pa-search-radar{position:relative;isolation:isolate;aspect-ratio:1;border:1px solid #81c3d199;border-radius:50%;overflow:hidden;background:repeating-radial-gradient(circle,#132b37 0 9px,#7ec5d44f 10px 11px,#132b37 12px 13px);color:#b5f1ff;box-shadow:inset 0 0 10px #0a1420}
+#petArenaModal .pa-search-radar::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent calc(50% - 1px),#6cb3c25e 50%,transparent calc(50% + 1px)),linear-gradient(0deg,transparent calc(50% - 1px),#6cb3c25e 50%,transparent calc(50% + 1px))}
+#petArenaModal .pa-search-radar::after{content:"";position:absolute;inset:calc(50% - 2px);background:currentColor;border-radius:50%}
+#petArenaModal .pa-search-radar i{position:absolute;inset:0;background:conic-gradient(from 0deg,transparent 270deg,#7bdae785);animation:pa-search-scan 4.5s linear infinite}
+#petArenaModal .pa-search:not([data-phase="searching"]) .pa-search-radar i{animation:none;opacity:.24}
+#petArenaModal .pa-search[data-phase="resolving"] .pa-search-radar{border-color:var(--pa-gold);color:var(--pa-gold)}
+#petArenaModal .pa-search .pa-actions button{flex:1 1 120px}
+@keyframes pa-search-scan{to{transform:rotate(1turn)}}
+/* On touch devices perf-lite is automatic. Only pause this small transform offscreen or for Reduced Motion. */
+#petArenaModal[data-pa-background] .pa-search-radar i{animation:none;opacity:.45}
+@media(prefers-reduced-motion:reduce){#petArenaModal .pa-search-radar i{animation:none;opacity:.45}}
