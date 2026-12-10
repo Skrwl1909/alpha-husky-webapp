@@ -2,7 +2,7 @@ import {useId} from 'react';
 
 type ChamberNode = {
  id:string; x:number; y:number; family:string; requires:string[];
- state:'owned'|'available'|'locked'; selected:boolean;
+ state:'owned'|'available'|'locked'; selected:boolean; acquired:boolean;
 };
 type Props = {width:number;height:number;compact:boolean;heroId:string;nodes:ChamberNode[]};
 
@@ -46,13 +46,15 @@ export function LivingNeuralChamber({width:w,height:h,compact,heroId,nodes}:Prop
    <mask id={id('artMask')} maskUnits="userSpaceOnUse" x="0" y="0" width={w} height={artHeight}>
     <rect width={w} height={artHeight} fill={paint('fade')}/>
    </mask>
-   <pattern id={id('grain')} width="7" height="7" patternUnits="userSpaceOnUse">
-    <path d="M0 7L7 0" stroke="#8aafb7" strokeOpacity=".035" strokeWidth=".55"/>
-   </pattern>
+   <radialGradient id={id('socketLight')}>
+    <stop offset=".46" stopColor={accent} stopOpacity="0"/>
+    <stop offset=".7" stopColor={accent} stopOpacity=".13"/>
+    <stop offset="1" stopColor={accent} stopOpacity="0"/>
+   </radialGradient>
   </defs>
   <rect width={w} height={h} fill={paint('wall')}/>
   <image href="/images/tactical_ops/signal_atlas/v3/runtime/backgrounds/atlas_relay_chamber_v3.webp" width={w} height={artHeight} preserveAspectRatio="xMidYMid slice" mask={paint('artMask')}/>
-  <rect width={w} height={h} fill={paint('grain')}/>
+
   <path d={'M8 0V'+h+' M'+(w-8)+' 0V'+h} stroke="#68808a" opacity=".28" strokeWidth="2"/>
   <rect x="11" y="0" width="10" height={h} fill={paint('rail')} opacity=".85"/>
   <rect x={w-21} y="0" width="10" height={h} fill={paint('rail')} opacity=".85"/>
@@ -71,7 +73,9 @@ export function LivingNeuralChamber({width:w,height:h,compact,heroId,nodes}:Prop
   {nodes.map(n=>{
    const r=n.family==='core'?(compact?44:46):n.family==='capstone'?(compact?37:41):compact?32:36;
    const tone=n.state==='owned'?accent:n.state==='available'?'#d7ae68':'#536673';
-   return <g key={n.id} transform={'translate('+n.x+' '+n.y+')'} className={'sav3-chamber-socket '+n.state+(n.selected?' selected':'')}>
+   return <g key={n.id} data-chamber-node={n.id} transform={'translate('+n.x+' '+n.y+')'} className={'sav3-chamber-socket '+n.state+(n.selected?' selected':'')+(n.acquired?' acquired':'')}>
+    {n.state==='owned'&&<circle r={r+16} fill={paint('socketLight')}/>}
+    {n.acquired&&<circle className="sav3-chamber-unlock" r={r+10} fill="none" stroke="#c4f9ef" strokeWidth="3"/>}
     <circle r={r+7} fill="#090f15" stroke="#35464f" strokeWidth="1.2"/>
     <circle r={r+5} fill={paint('steel')} stroke="#080f15" strokeWidth="1.1"/>
     <circle r={r+2} fill={paint('socket')} stroke={tone} strokeOpacity={n.state==='locked'?.36:.7} strokeWidth="1"/>
