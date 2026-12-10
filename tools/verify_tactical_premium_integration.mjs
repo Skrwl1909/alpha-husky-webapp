@@ -9,6 +9,14 @@ const heads=['02908d0c2e9d65c16efc406cff3fae3f6316cade','de5a506d1142b2c61eb8fd8
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1024});
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
+/* tools/verify_living_pet_arena_art_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_living_pet_arena_art_provenance.mjs').trim()) {
+ const expected='5fd703081bbcb93a1adbde22026c895da9c3122c';
+ assert.equal(git('rev-parse','HEAD:tools/verify_living_pet_arena_art_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_living_pet_arena_art_provenance.mjs','tools/verify_living_pet_arena_art_provenance.mjs').trim(),expected);
+ const {verifyLivingPetArenaArt}=await import('./verify_living_pet_arena_art_provenance.mjs');
+ verifyLivingPetArenaArt(expected);process.exit(0);
+}
 /* tools/verify_living_pet_arena_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_living_pet_arena_provenance.mjs').trim()) {
  const expected='433a6a06c46d0beffa984a46e917422dc1505953';
