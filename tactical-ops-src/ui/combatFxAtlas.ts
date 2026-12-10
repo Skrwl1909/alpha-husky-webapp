@@ -1,5 +1,7 @@
 import { canonicalGrowthSkillId } from "../data/playerGrowth";
-import type { BattleEvent, CombatUnit } from "../combat/types";
+import { GRID_COLS, GRID_ROWS, type BattleEvent, type CombatUnit } from "../combat/types";
+import { unitSkills } from "../combat/skills";
+import { confirmedSkillCue, withSkillCueFootprint, type SkillCue } from "./confirmedSkillCue";
 export const FX_ROOT = "/images/tactical_ops/combat_fx/v1/";
 const DURATIONS: Record<string, number> = {
  alpha_strike:540,alpha_rend:680,alpha_howl:820,alpha_guard:640,
@@ -44,7 +46,7 @@ export function combatFxContactMs(effects: readonly CombatFx[]): number {
   if(!traveling)return 0;
   return Math.max(80,Math.round(traveling.durationMs*(combatFxTravelKind(traveling.name)==="beam"?.46:.37)));
 }
-export interface CombatFx { id:number; name:string; targetId?:string; terminal?:{c:number;r:number}; durationMs:number; actorId?:string; from?:{c:number;r:number}; }
+export interface CombatFx { id:number; name:string; targetId?:string; terminal?:{c:number;r:number}; durationMs:number; actorId?:string; confirmedCue?:SkillCue; confirmedCueSibling?:boolean; from?:{c:number;r:number}; }
 export function fx(name:string,id:number,targetId?:string,terminal?:{c:number;r:number}): CombatFx {
  if (!(name in DURATIONS)) throw Error("Unknown combat FX "+name);
  return {id,name,targetId,terminal,durationMs:DURATIONS[name]};
@@ -78,6 +80,13 @@ export function spriteEvents(actor:CombatUnit,skillId:string,events:readonly Bat
    if(status("GUARD"))add("shadow_pack_guard");break;
  case "pet-bite":if(damage)add("pet_bite",target);break;
  case "pet-hamstring":if(status("SPD DOWN"))add("pet_hamstring",target);break;
+ }
+ const cue=confirmedSkillCue(skillId,actor,events,interrupted);
+ if(cue&&list.length){
+   const lead=list.find(e=>e.name==="cnc_interrupt")??list[0];
+   const resolved = actor.skillIds && (cue.kind==="howl"||cue.kind==="pack") ? unitSkills(actor).find(skill=>skill.id===skillId) : undefined;
+   const display = resolved?.targetType==="ALLY_AOE" ? withSkillCueFootprint(cue,resolved.radius,GRID_COLS,GRID_ROWS) : cue;
+   for(const e of list){if(e===lead)e.confirmedCue=display;else e.confirmedCueSibling=true;}
  }
  return list;
 }
