@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ChevronLeft, Crosshair, Flag, PawPrint, Plus, Swords } from "lucide-react";
+import { ChevronLeft, Crosshair, Flag, PawPrint, Plus } from "lucide-react";
+import { STATUS_SHORT } from "../combat/effects";
 import { cellKey, fieldPercentForGrid } from "../combat/movement";
 import { missionBattlefield, getMissionDef } from "../data/operations";
 import { getSkill } from "../data/skills";
@@ -13,6 +14,8 @@ import { arenaRosterArt, commandArenaMatch, loadArenaReplay, loadArenaState, pre
 import { CACHE_KEY } from "../version";
 import { FoundationProgressionError } from "../host/foundationProgression";
 
+const relayDiscoveryArt="/images/tactical_ops/presentation/command_deck/operations/alpha_wartable_dead_relay_v1.webp";
+const relayCrest="/images/tactical_ops/presentation/command_deck/mission_emblems/alpha_emblem_hold_v1_256.webp";
 const baseAlphaArt="/images/tactical_ops/alpha.png";
 const defaultArenaAppearance={equippedBattleSkinKey:"default"} as const;
 const rosterPortrait=(id:string)=>arenaRosterArt[id==="alpha"?"alpha":id==="ally-02"?"skirmisher":id==="ally-03"?"support":""];
@@ -41,7 +44,7 @@ function loadArenaStyle(){
     const link=document.createElement("link");
     link.rel="stylesheet";
     link.href="/css/tactical_arena_v1.css?v="+CACHE_KEY;
-    link.integrity="sha256-GAEKQH+ia6qlDhNP9FCaqRA8+p9y96DuaeGuHxp7538=";
+    link.integrity="sha256-pGNT2HR2481zU8k923JVrWRSrpiVmpBLqElDNY+ngWs=";
     link.onload=()=>resolve();
     link.onerror=()=>{link.remove();arenaStyle=undefined;reject(new Error("Arena stylesheet unavailable"));};
     document.head.append(link);
@@ -64,10 +67,16 @@ export function TacticalArenaEntry({capable,command,onOpen}:{capable:boolean;com
   if(!capable)return null;
   const resumable=Boolean(state?.match&&!state.match.result);
   if(!state?.enabled&&!resumable&&!error)return null;
-  return <section className="t-panel t-arena-entry" data-placement={command?"command":"challenges"} aria-label="Tactical Arena">
-    <span className="t-kicker">3 VS 3 · RELAY CONTROL</span><h2><Swords className="t-ico" aria-hidden/> Tactical Arena</h2>
-    <p>{resumable?"Pick up your duel from its last confirmed turn.":"Pick your squad, take the relay, and outplay an AI-controlled rival."}</p>
-    {error?<><p role="alert">{error}</p><button className="t-btn" onClick={()=>retry(n=>n+1)}>Retry Tactical Arena</button></>:state?<button className="t-btn t-btn-primary" onClick={()=>onOpen(state)}>{resumable?"Resume Tactical Arena":"Open Tactical Arena"}</button>:null}
+  return <section className="t-panel t-arena-entry t-arena-discovery" data-placement={command?"command":"challenges"}
+    data-resumable={resumable||undefined} aria-label="Tactical Arena">
+    <img className="t-arena-discovery-art" src={relayDiscoveryArt} alt="" decoding="async" onError={e=>{e.currentTarget.hidden=true;}}/>
+    <span className="t-arena-discovery-crest" aria-hidden><img src={relayCrest} alt="" decoding="async"/></span>
+    <div className="t-arena-discovery-copy">
+      <span className="t-kicker">{resumable?"DUEL IN PROGRESS":"3 VS 3 · RELAY CONTROL"}</span>
+      <h2>Tactical Arena</h2>
+      <p>{resumable?"Return to your last confirmed turn.":"Lead your squad against an AI-controlled rival."}</p>
+      {error?<><p role="alert">{error}</p><button className="t-btn" onClick={()=>retry(n=>n+1)}>Retry Tactical Arena</button></>:state?<button className="t-btn t-btn-primary" onClick={()=>onOpen(state)}>{resumable?"Resume Tactical Arena":"Open Tactical Arena"}</button>:null}
+    </div>
   </section>;
 }
 
@@ -97,7 +106,7 @@ function Board({view,choices,busy,chosen,onCommand,tape}:{view:ArenaView;choices
   const presence=new Set(living.filter(u=>zone.some(c=>c.c===u.c&&c.r===u.r)).map(u=>u.team));
   const relaySide=presence.size===2?"contested":presence.has("ally")?"ally":presence.has("enemy")?"enemy":"neutral";
   const relay=relaySide==="contested"?"Contested":relaySide==="ally"?"Your squad inside":relaySide==="enemy"?"Opponent inside":"Unoccupied";
-  return <div className="t-arena-field-wrap" data-relay={relaySide}><div className="t-field" aria-label="Duel battlefield">
+  return <div className="t-arena-field-wrap" data-relay={relaySide}><div className="t-field t-arena-camera" aria-label="Duel battlefield">
     <img className="t-field-art" src={missionBattlefield(getMissionDef("field-relay-recovery")).art} alt=""/><div className="t-field-grade"/>
     <div className="t-grid" aria-hidden>{Array.from({length:cols*rows},(_,i)=><i key={i} style={place(i%cols,Math.floor(i/cols))}/>)}</div>
     {zone.map(({c,r})=><div key={cellKey(c,r)} className="t-hold-cell is-hold-area t-arena-relay-tile" aria-label="Relay control tile" style={place(c,r)}/>)}
@@ -120,7 +129,7 @@ function Board({view,choices,busy,chosen,onCommand,tape}:{view:ArenaView;choices
         {event.type==="defeat"?"×":event.type==="heal"?amount===null?"+":`+${amount}`:amount===null?"✦":`−${amount}`}
       </span>;
     })}
-    {living.map(u=><i key={"marker:"+u.id} className="t-arena-marker" data-side={u.team} data-active={u.id===active?.id&&!view.result} style={{...place(u.c,u.r),"--arena-hp":Math.max(0,Math.min(100,100*u.hp/Math.max(1,u.maxHp)))+"%"} as CSSProperties} aria-hidden="true"><i/></i>)}
+    {living.map(u=><i key={"marker:"+u.id} className="t-arena-marker" data-side={u.team} data-active={u.id===active?.id&&!view.result} data-role={u.role} data-status={u.statuses.length>0||undefined} style={{...place(u.c,u.r),"--arena-hp":Math.max(0,Math.min(100,100*u.hp/Math.max(1,u.maxHp)))+"%"} as CSSProperties} aria-hidden="true"><i/></i>)}
   </div><span className="t-arena-zone-label">Relay zone · {relay}</span></div>;
 }
 function Portrait({src}:{src?:string}){
@@ -235,10 +244,11 @@ export function TacticalArena({initial,onExit}:{initial:ArenaState;onExit:()=>vo
       <header className="t-panel t-arena-header"><div><span className="t-kicker">RELAY CONTROL</span><h1 className="t-title">TACTICAL ARENA</h1></div>
         <button type="button" className="t-btn" disabled={busy} onClick={onExit}><ChevronLeft aria-hidden/> War Table</button></header>
       {error?<p role="alert" className="t-wt-error">{error}</p>:null}
-      {!view?<section className="t-panel t-arena-brief" aria-label="Prepare Tactical Arena squad">
-        <h2>Prepare your squad</h2>
+      {!view?<section className="t-panel t-arena-brief t-arena-staging" aria-label="Prepare Tactical Arena squad">
+        <div className="t-arena-staging-heading"><span className="t-kicker">MATCH PREPARATION</span><h2>Prepare your squad</h2></div>
         {startsPaused?<p>New duels are paused. Accepted duels can still be resumed.</p>:<>
           <p className="t-arena-objective"><Flag aria-hidden/><span><strong>Control the relay</strong><small>Hold more marked tiles at round end. First to 3 wins.</small></span></p>
+          <p className="t-arena-lineup-cap" data-team="ally"><strong>Your squad</strong><span>Tap a slot to change fighters</span></p>
           <div role="group" aria-label="Squad slots" className="t-arena-picks">
             {[0,1,2].map(i=>{const id=squad[i];const opt=state.challenger.options.find(o=>o.id===id);
               return <button type="button" key={i} disabled={busy||i===0} aria-expanded={slot===i}
@@ -255,17 +265,20 @@ export function TacticalArena({initial,onExit}:{initial:ArenaState;onExit:()=>vo
               <span className="t-arena-portrait"><Portrait src={rosterPortrait(o.id)}/></span>{o.name}
             </button>)}
           </div>:null}
-          <label className="t-arena-opponent">Opponent
-            <select value={opponentId} disabled={busy} onChange={e=>setOpponent(e.currentTarget.value)}>
+          <label className="t-arena-opponent"><span className="t-arena-lineup-cap" data-team="enemy"><strong>Opponent</strong><span>{enemy?.training?"Training":enemy?"Player squad · AI-controlled":""}</span></span>
+            <select aria-label="Opponent" value={opponentId} disabled={busy} onChange={e=>setOpponent(e.currentTarget.value)}>
               {!state.opponents.length?<option value="">No challenge available</option>:null}
               {state.opponents.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}
             </select>
           </label>
           {state.opponents.length&&!state.opponents.some(o=>!o.training)?<p className="t-arena-fine">No player squads yet. Training squads are ready.</p>:null}
-          {preview?<div className="t-arena-rivals" aria-label="Opponent lineup">{preview.enemy.map((u,i)=><div key={i}>
-            <span className="t-arena-portrait"><Portrait src={u.portrait??arenaRosterArt[u.role]}/></span>
-            <strong>{arenaName(u.name)}</strong>
-          </div>)}</div>:enemy?.composition.length?<p className="t-arena-fine">{enemy.composition.join(" · ")}</p>:null}
+          <div className="t-arena-rivals" aria-label="Opponent lineup">{[0,1,2].map(i=>{
+            const rival=preview?.enemy[i];
+            return <div key={i}>
+              <span className="t-arena-portrait"><Portrait src={rival?(rival.portrait??arenaRosterArt[rival.role]):undefined}/></span>
+              <strong>{rival?arenaName(rival.name):enemy?.composition[i]??"—"}</strong>
+            </div>;
+          })}</div>
 
           {currentPreview?.error?<>
             <p role="alert">{currentPreview.error} <small>({currentPreview.code})</small></p>
@@ -292,7 +305,7 @@ export function TacticalArena({initial,onExit}:{initial:ArenaState;onExit:()=>vo
         {match&&!match.result?<button className="t-btn t-btn-primary" disabled={busy} onClick={()=>setShowMatch(true)}>Resume confirmed duel</button>:null}
       </section>:<>
       <section hidden={Boolean(terminal&&!replay)} className="t-panel t-arena-battle" aria-label={replay?"Recorded duel replay":"Tactical Arena battlefield"}>
-        <div className="t-arena-row t-arena-status"><div><strong>{replay?"Recorded replay":terminal?"Duel finished":`ROUND ${view.battle.round}`}</strong>
+        <div className="t-arena-row t-arena-status"><div><strong>{replay?"Recorded replay":terminal?"Duel finished":`Round ${view.battle.round}`}</strong>
           </div><b aria-label="Relay score">Relay {score}</b></div>
         <Board view={view} choices={replay?[]:choices} busy={busy} chosen={chosen} onCommand={submit} tape={`${match?.id}:${replay?"replay":"live"}`}/>
         {replay?<><div className="t-arena-row">
@@ -301,8 +314,12 @@ export function TacticalArena({initial,onExit}:{initial:ArenaState;onExit:()=>vo
           <button className="t-btn" disabled={replayIndex+1===replay.frames.length} onClick={()=>setReplayIndex(i=>i+1)}>Next</button>
           <button className="t-btn" onClick={()=>setReplay(null)}>Close replay</button>
         </div><p role="status">{view.log.length?battleEvent(view,view.log.length-1):"Recorded starting formation"}</p></>:!terminal?<div className="t-arena-orders">
-          <div className="t-arena-turn"><strong>{unit?arenaName(unit.name):"Choose an action"}</strong>{unit?<span><i style={{width:Math.max(0,Math.min(100,unit.hp/Math.max(1,unit.maxHp)*100))+"%"}}/> <b>{unit.hp}/{unit.maxHp} HP</b></span>:null}</div>
-          <div className="t-arena-row" aria-label="Legal orders">
+          <div className="t-arena-turn">
+            {unit?<div>{unit.role==="companion"?<PawPrint aria-hidden/>:<Crosshair aria-hidden/>}<strong>{arenaName(unit.name)}</strong>
+              {unit.statuses.slice(0,2).map(st=><small key={st.id}>{STATUS_SHORT[st.type]}</small>)}</div>:<strong>Choose an action</strong>}
+            {unit?<span><i style={{width:Math.max(0,Math.min(100,unit.hp/Math.max(1,unit.maxHp)*100))+"%"}}/> <b>{unit.hp}/{unit.maxHp} HP</b></span>:null}
+          </div>
+          <div className="t-arena-row" aria-label="Legal orders" aria-busy={busy}>
           {menu.map(c=>{
             const icon=c.type==="skill"?tacticalActionImageForSkill(c.skillId):tacticalActionImageForCommand(c.type==="move"?"move":"skip");
             return <button type="button" className={`t-btn${chosen===group(c)?" t-btn-primary":""}`} key={group(c)} disabled={busy} aria-pressed={chosen===group(c)}
@@ -330,9 +347,21 @@ export function TacticalArena({initial,onExit}:{initial:ArenaState;onExit:()=>vo
         </details>:null}
       </section>
       {terminal&&!replay?<section className="t-panel t-arena-result" aria-label="Duel result" data-outcome={terminal.outcome}>
-        <span className="t-arena-receipt-label"><Flag aria-hidden/> MATCH COMPLETE</span>
-        <h2>{terminal.outcome==="victory"?"Victory":terminal.outcome==="defeat"?"Defeat":"Draw"}</h2>
-        <p className="t-arena-result-score">Relay score <b>{score}</b></p><p>Round {terminal.round} · No rewards</p>
+        <div className="t-arena-result-heading">
+          <img src={relayCrest} alt="" decoding="async"/>
+          <div><span className="t-arena-receipt-label">MATCH COMPLETE</span>
+            <h2>{terminal.outcome==="victory"?"Victory":terminal.outcome==="defeat"?"Defeat":"Draw"}</h2></div>
+        </div>
+        <div className="t-arena-receipt-score" aria-label={`Relay score ${score}`}>
+          <span data-team="ally"><small>Your squad</small><b>{view.score.ally}</b></span>
+          <Flag aria-hidden/>
+          <span data-team="enemy"><small>Opponent</small><b>{view.score.enemy}</b></span>
+        </div>
+        {terminal.reason==="relay"?<p className="t-arena-result-reason">{terminal.outcome==="victory"?"Your squad reached three Relay points first.":"Opponent reached three Relay points first."}</p>
+          :terminal.reason==="time"?<p className="t-arena-result-reason">{terminal.outcome==="draw"?"Relay score tied at the round limit.":"The Relay score at the round limit decided the duel."}</p>
+          :terminal.reason==="no-squads"?<p className="t-arena-result-reason">Neither squad could claim the relay.</p>
+          :terminal.reason==="elimination"?<p className="t-arena-result-reason">{terminal.outcome==="victory"?"Opponent squad eliminated.":"Your squad was eliminated."}</p>:null}
+        <p className="t-arena-receipt-footnote">Round {terminal.round} · No rewards</p>
         <div className="t-arena-row"><button className="t-btn" disabled={busy} onClick={()=>void transact(async()=>{if(!match)return;const r=await loadArenaReplay(match);if(alive.current){setReplay(r);setReplayIndex(0);}})}>Replay duel</button>
           {state.enabled?<button className="t-btn t-btn-primary" disabled={busy} onClick={()=>{setShowMatch(false);setError("");}}>Choose another opponent</button>:null}</div>
         <details className="t-arena-intel"><summary>Round highlights</summary><ol>{view.log.map((_,i)=>i).slice(-8).reverse().map(i=><li key={i}>{battleEvent(view,i)}</li>)}</ol></details>
