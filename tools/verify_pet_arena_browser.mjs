@@ -271,7 +271,8 @@ try {
   await dialog.getByRole('button',{name:'Next event'}).click();
   assert.match(await page.locator('[data-pa-event]').textContent(),/was dodged/);
   assert.equal(await page.locator('[data-pa-event-count]').textContent(),'1 / 3');
-  assert.equal(await page.locator('.pa-matchup').textContent(),'Mystic has the archetype edge');
+  assert.equal(await page.locator('.pa-matchup').textContent(),'Practice · no archetype matchup bonus');
+  assert.equal(await page.locator('.pa-fighter[data-side=opponent] .pa-badge').count(),0,'Training bot has no applicable matchup badge');
   const cue = page.locator("[data-pa-strike-cue]");
   assert.equal(await cue.textContent(),'Dodge');
   assert.equal(await cue.getAttribute('data-side'),'player');

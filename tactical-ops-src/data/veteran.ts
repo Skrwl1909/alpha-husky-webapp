@@ -18,5 +18,5 @@ export function veteranRequirement(v: VeteranProgress | undefined, role?: string
 export const VETERAN_OPTIONS = {
   CNC:{name:"STATIC FIELD",copy:"PRESSURE becomes radius-1 control with no damage. Range -1 and cooldown +1. A/B control timing still applies."},
   SHADOW:{name:"FOCUSED WARD",copy:"PACK SUPPORT becomes 3-turn GUARD with no healing, radius -1 and cooldown +1. Trade coverage for protection duration."},
-  PET:{name:"EXTRACTION SCOUT",copy:"RECOVER reaches 3 cells. HAMSTRING cooldown +1. Trade control frequency for objective reach."},
+  PET:{name:"EXTRACTION SCOUT",copy:"RECOVER reaches 3 cells. Companion A2 cooldown +1. Trade control frequency for objective reach."},
 } as const;

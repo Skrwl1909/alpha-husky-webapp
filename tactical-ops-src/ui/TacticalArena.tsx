@@ -385,6 +385,7 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
           </details>
           </>:<>
             <Composition side="ally" name="Current lineup" units={preview?.ally??[]}/>
+            <p className="t-arena-fine">These are the tactical stats and skills this squad will use. Gear and progression can change them; raw stat gains may not cross a Tactical threshold.</p>
             <button type="button" className="t-btn t-btn-primary" disabled={busy||!preview} onClick={()=>void transact(async()=>{
               const s=await saveArenaBuild(squad);if(alive.current){setState(s);setNotice("Build saved privately.");}
             })}>Save build</button>
@@ -393,6 +394,8 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
             <p>{state.published?"Your frozen squad is available as an AI opponent.":"Your squad is private unless you publish a frozen snapshot."} Publishing changes no equipment or progression.</p>
             {state.competition?.build.published?<p className="t-arena-fine">Published as <strong>{state.competition.build.published.name}</strong> · {state.competition.build.published.composition.join(" · ")}
               {!state.competition.build.published.available?" · Update to accept new challenges.":""}</p>:null}
+            {state.competition?.build.published?.freshness==="outdated"?<p className="t-arena-fine" role="status"><strong>Published build is out of date.</strong> Update snapshot to use your current squad and tactical stats for new challenges. Existing duels and replays stay unchanged.
+              {state.competition.build.published.statChanges.length?<small> Projected stats, published → current: {state.competition.build.published.statChanges.map(d=>`${d.unit==="alpha"?"Alpha":"Companion"} ${d.stat.toUpperCase()} ${d.published} → ${d.current}`).join(" · ")}.</small>:null}</p>:null}
             {state.published?<button className="t-btn" disabled={busy} onClick={()=>void transact(async()=>{const s=await setArenaPublished(false,[]);if(alive.current){setState(s);setNotice("Build withdrawn. Accepted duels are unchanged.");}})}>Remove snapshot</button>:null}
             {confirmPublish?<div className="t-arena-row"><button className="t-btn t-btn-primary" disabled={busy||!preview} onClick={()=>void transact(async()=>{const s=await setArenaPublished(true,squad);if(alive.current){setState(s);setConfirmPublish(false);setNotice("Build published for new challenges.");}})}>Confirm publication</button><button className="t-btn" disabled={busy} onClick={()=>setConfirmPublish(false)}>Cancel</button></div>:
               !state.published||state.competition?<button className="t-btn" disabled={busy||!preview} onClick={()=>setConfirmPublish(true)}>{state.published?"Update snapshot…":"Publish snapshot…"}</button>:null}
