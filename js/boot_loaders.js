@@ -531,7 +531,7 @@
     }
     const loadScript = getLoadScript();
     return await once("arena", async () => {
-      const path = "js/arena.js?release=pet-arena-match-search-v1";
+      const path = "js/arena.js?release=pet-arena-own-signal-v1";
       try {
         await loadScript(path);
         if (typeof global.Arena?.open !== "function") throw new Error("Pet Arena module unavailable");

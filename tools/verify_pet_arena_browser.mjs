@@ -155,13 +155,20 @@ async function competitivePair(request, context = {}) {
     if (context.matchSearch) {
       const search = a.dm.locator('[data-pa-search]');
       await search.getByText("Searching for an opponent…",{exact:true}).waitFor();
-      assert.doesNotMatch(await search.textContent(),/Pack Signal|Telegram|notified/i);
+      assert.doesNotMatch(await search.innerText(),/Pack Signal|Telegram|notified/i);
+      const mustConfirmSignal = !context.ranking || process.env.OWN_TICKET_QA;
+      if (mustConfirmSignal) {
+        const signal = search.locator("[data-pa-signal]");
+        await signal.waitFor({state:"visible",timeout:20000});
+        assert.match(await signal.textContent(),/Eligible players can see this search in game/);
+      }
       assert.match(await search.locator("[data-pa-countdown]").textContent(),/^Practice (unlocks in [1-9][0-9]*s|ready)/);
       assert.equal(await search.locator(".pa-search-radar i").evaluate(e=>getComputedStyle(e).animationName),"none");
       if (context.screens) await a.page.screenshot({path:context.screens + "/own-search.png"});
       dropped = true;
       await search.getByText("Reconnecting…",{exact:true}).waitFor();
       assert.equal(await search.getByRole("button",{name:"Enter practice"}).isDisabled(),true);
+      if (mustConfirmSignal) assert.equal(await search.locator("[data-pa-signal]").isVisible(),false);
       dropped = false;
       await search.getByText("Searching for an opponent…",{exact:true}).waitFor();
     } else if (context.screens) {
@@ -252,7 +259,8 @@ function competitiveFixture() {
       leaveStatus = "cancelled";
     } else if (path !== "/webapp/pet-arena/state") return {status:404,json:{ok:false}};
     return {status:200,json:{ok:true,pets:[ownPet],selectedPetId:ownPet.id,equippedPetId:ownPet.id,
-      resources:{},passives:[],queue:queued[i],waitingCount:Number(Boolean(queued[j])),freeLeft:2,
+      resources:{},passives:[],queue:queued[i] && {...queued[i],...(path.endsWith("/state") ? {
+        packSignalVisibility:{state:"eligible_viewers",ttlMs:9500}} : {})},waitingCount:Number(Boolean(queued[j])),freeLeft:2,
       rank:{name:"Scout",points:points[i]},lastBattle:battles[i],leaveStatus,battle}};
   };
 }
