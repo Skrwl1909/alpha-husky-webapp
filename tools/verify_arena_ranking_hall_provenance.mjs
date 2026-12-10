@@ -10,11 +10,11 @@ const ANCHOR="/* tools/verify_early_progression_provenance.mjs */";
 const approved={
   "css/pet_arena.css": [
     "M",
-    "77ff1cd356931e289c746f1df9153454d80a9670"
+    "e380d20dfa3b0e94057f665720d04505636b393a"
   ],
   "css/tactical_arena_v1.css": [
     "M",
-    "870ceff6b0df25bfedf31ad1c98c1a8ffa988158"
+    "e6a3e612a875464807c664c1447f236596245be7"
   ],
   "js/arena.js": [
     "M",
@@ -22,7 +22,7 @@ const approved={
   ],
   "js/tactical_ops.js": [
     "M",
-    "fe5ed7ce51f5e934e02caf09bc28e1d4245a4225"
+    "3559bccb7f93344bc6dd4b9398e55641ef8a7bb1"
   ],
   "js/boot_loaders.js": [
     "M",
@@ -30,7 +30,7 @@ const approved={
   ],
   "tactical-ops-src/ui/TacticalArena.tsx": [
     "M",
-    "cbf707dd23c83396ec6082625c563f82934a6059"
+    "bfeb263832aaa192fdebdca6915b886a1f86a927"
   ],
   "tactical-ops-src/version.ts": [
     "M",
@@ -50,11 +50,11 @@ const approved={
   ],
   "tools/verify_arena_ranking_hall_browser.mjs": [
     "A",
-    "a3c41d18e3fd998f50bde093066d0b6e716a76f6"
+    "0eb542b2b0851d2a269db0e1cf33102206e344f5"
   ],
   "docs/arena-ranking-hall-v1.md": [
     "A",
-    "025213d66991dd17d54443325535a8caadbb737b"
+    "3f8858b9b764edba86971bf22ad044cc547bc4fd"
   ],
   ".github/workflows/arena-ranking-hall-v1.yml": [
     "A",

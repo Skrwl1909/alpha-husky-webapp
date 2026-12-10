@@ -70,6 +70,14 @@ try{
     assert.equal(await list.locator("li").count(),3);
     assert.match(await list.textContent(),/856 pts[\s\S]*123 pts[\s\S]*-4 pts/);
     assert.match(await list.textContent(),/Hawke <b>/,"Keep untrusted text escaped");
+    const champion=list.locator('li').first().locator("strong");
+    assert.equal(await champion.textContent(),rows[0].name,"Preserve the full long player name");
+    assert.ok(await champion.evaluate(el=>el.scrollWidth<=el.clientWidth),"Name wraps inside the podium");
+    assert.ok(await champion.evaluate(el=>{
+      const range=document.createRange();range.selectNodeContents(el);
+      const box=el.closest("li").getBoundingClientRect(),contents=range.getBoundingClientRect();
+      return contents.top>=box.top&&contents.bottom<=box.bottom&&getComputedStyle(el).overflowY==="visible";
+    }),"No clipped name lines");
     const selector=mode==="tactical"?".t-arena-ranking":"[data-pa-ranking]";
     assert.match(await page.locator(selector).textContent(),/-5 pts/);
     assert.equal(await list.evaluate(el=>el.scrollWidth<=el.clientWidth),true);
@@ -80,6 +88,13 @@ try{
       await page.waitForFunction(sel=>["gold","silver","bronze"].every((id,i)=>
         getComputedStyle(document.querySelector(sel).children[i],"::before").backgroundImage.includes(id+".webp")),
         mode==="tactical"?".t-arena-podium":".pa-podium");
+      const stageHeight=await list.locator("li").evaluateAll(xs=>xs.map(x=>parseFloat(getComputedStyle(x,"::before").height)));
+      assert.ok(stageHeight[0]>=stageHeight[1]+12&&stageHeight[0]>=stageHeight[2]+12,"Gold monument gets the tallest stage");
+      assert.ok(stageHeight[0]>=width*(mode==="tactical"?.25:.20),"Monument uses the available mobile height");
+      if(mode==="tactical"){
+        const stageGeometry=await list.locator("li").evaluateAll(xs=>xs.map(x=>x.getBoundingClientRect().top+parseFloat(getComputedStyle(x,"::before").height)));
+        assert.ok(Math.max(...stageGeometry)-Math.min(...stageGeometry)<=1,"All Tactical monuments stand on the same presentation baseline");
+      }
       const slots=await list.locator("li").evaluateAll(xs=>xs.map(x=>x.getBoundingClientRect().left));
       assert.ok(slots[1]<slots[0]&&slots[0]<slots[2],"Confirm classic silver / gold / bronze position");
       await page.waitForLoadState("networkidle");
