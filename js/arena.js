@@ -3,7 +3,7 @@
   "use strict";
 
   const API = "/webapp/pet-arena";
-  const ART_SHEET = "/css/pet_arena.css?v=companion-duel-stage-v1";
+  const ART_SHEET = "/css/pet_arena.css?v=living-frostbound-v1";
   const ART_ROOT = "/images/pet_arena/v1";
   // The canonical local adult portraits face left in their source files.
   // Unknown/alternate art and sprite sheet orientation keep the existing contract.
@@ -19,7 +19,7 @@
   const state = {
     open: false, view: 0, read: 0, tab: "duel", selectedPetId: "", model: null, compatibility: false,
     loading: false, pending: null, busy: false, note: "", onReturn: null, returnLabel: "", navStack: false, battle: null, battleSeenId: null,
-    queueDeadline: null, queueBaseline: null, queueTimer: 0, poll: 0, timer: 0, step: 0, playing: false, sprites: [], overflow: "",
+    queueDeadline: null, queueBaseline: null, queueTimer: 0, poll: 0, timer: 0, contact: 0, run: 0, step: 0, playing: false, sprites: [], overflow: "",
     opener: null, back: null, reviewKey: null
   };
   const reduced = w.matchMedia?.("(prefers-reduced-motion: reduce)");
@@ -305,6 +305,7 @@
     }
     state.view++; state.read++;
     pause(); clearTimers(); destroySprites();
+    root().dataset.paScene = "entrance";
     state.onReturn = typeof options.onReturn === "function" ? options.onReturn : null;
     state.returnLabel = ["Hub", "My Pets", "War Table"].includes(options.returnLabel) ? options.returnLabel : "War Table";
     state.tab = options.tab === "passives" ? "passives" : "duel";
@@ -502,7 +503,9 @@
     const queuedPet = model.pets.find(p => text(p.id) === text(queue?.petId));
     const receipt = normalizeReceipt(model);
     const points = typeof rank?.points === "number" && Number.isInteger(rank.points) ? rank.points : shown(rank?.points);
-    target.innerHTML = `<section class="pa-compact">${card}
+    target.innerHTML = `<section class="pa-compact">
+      <div class="pa-frostbound-gate"><div><span>COMPANION DUELS</span><strong>Frostbound Ring</strong></div></div>
+      ${card}
       ${rank?.name ? `<div class="pa-card pa-card-title"><strong>${e(rank.name)}</strong><span class="pa-muted">${points} pts · ${shown(rank.wins)} W / ${shown(rank.losses)} L</span></div>` : ""}
       <div class="pa-card pa-compact"><div class="pa-card-title"><h3>${queue ? "Match search" : "Free Duel"}</h3><span class="pa-chip">${shown(model.freeLeft)} free left</span></div>
         <p class="pa-muted" role="status" data-pa-waiting></p>
@@ -629,9 +632,18 @@
     pause(); clearTimers(); destroySprites();
     state.tab = "duel"; state.battle = battle; state.battleSeenId = battle.id; state.step = 0;
     renderBattle();
-    el("[data-pa-battle-heading]")?.focus();
-    if (!staticMotion() && battle.events.length) play();
-    else if (!battle.events.length) finish();
+    el("[data-pa-battle-heading]")?.focus({preventScroll:true});
+    el("[data-pa-scroll]").scrollTop = 0;
+    if (!battle.events.length) { finish(); return; }
+    if (!staticMotion()) {
+      state.playing = true;
+      renderControls();
+      const run = state.run;
+      state.timer = w.setTimeout(() => {
+        if (run !== state.run) return;
+        stepOnce();
+      }, 670);
+    }
   }
 
   function fighterMarkup(p, side) {
@@ -651,16 +663,19 @@
     const b = state.battle;
     const tag = b.mode ? label(b.mode) : "Confirmed duel";
     const matchup = matchupLine(b.player,b.opponent);
+    root().dataset.paScene = "faceoff";
     el("[data-pa-content]").innerHTML = `<div class="pa-duel">
-      <div class="pa-card-title"><h3 tabindex="-1" data-pa-battle-heading>${e(tag)}</h3>
+      <div class="pa-duel-caption"><h3 tabindex="-1" data-pa-battle-heading>${e(tag)}</h3>
         ${integer(b.wager) !== null ? `<span class="pa-muted">${integer(b.wager) ? shown(b.wager) + " Bones wager" : "No wager"}</span>` : ""}</div>
       <div class="pa-stage">
         <div class="pa-combatants">${fighterMarkup(b.player,"player")}${fighterMarkup(b.opponent,"opponent")}</div>
         <div class="pa-arena-view">
-          <span class="pa-versus" aria-hidden="true">VS</span>
           <div class="pa-ground" aria-hidden="true"></div>
+          <div class="pa-ring-light" aria-hidden="true"></div>
+          <span class="pa-versus" aria-hidden="true">VS</span>
           <div class="pa-actor" data-actor="player"><span class="pa-actor-footprint" aria-hidden="true"></span><div class="pa-art"></div></div>
           <div class="pa-actor" data-actor="opponent"><span class="pa-actor-footprint" aria-hidden="true"></span><div class="pa-art"></div></div>
+          <div class="pa-contact" aria-hidden="true"></div>
           <div class="pa-strike-cue" data-pa-strike-cue aria-hidden="true" hidden></div>
         </div>
         ${matchup ? `<p class="pa-matchup">${e(matchup)}</p>` : ""}
@@ -727,25 +742,28 @@
       cue.textContent = kind === "dodge" ? "Dodge" : kind ? (kind === "critical" ? "Critical · " : "") + damage + " dmg" : "";
       el("[data-pa-event]").textContent = log;
       el("[data-pa-event-count]").textContent = `${state.step} / ${b.events.length}`;
-      const event = el(".pa-event");
+      const event = el(".pa-event"), contact = el(".pa-contact");
+      delete contact.dataset.kind;
+      delete contact.dataset.side;
+      const passiveSide = Array.isArray(step.effects)
+        ? step.effects.find(effect => PASSIVE_ART.has(effect?.key) && (effect.side === "player" || effect.side === "opponent"))?.side : "";
+      if (!staticMotion() && animate && (kind || passiveSide)) {
+        // Match the rendered position to a recorded attack or passive, never a predicted roll.
+        contact.getAnimations?.().forEach(a => a.cancel());
+        contact.dataset.side = kind ? target.dataset.actor : passiveSide;
+        contact.dataset.kind = kind || "passive";
+        contact.animate?.([{opacity:0,transform:"scale(.76)"},{opacity:1,transform:"scale(1)",offset:.36},{opacity:0,transform:"scale(1.18)"}], {duration:330,easing:"ease-out"});
+      }
       event.dataset.emphasis = step.critical === true && damage > 0 ? "critical" : step.dodge === true ? "dodge" : effects.length ? "passive" : damage > 0 ? "hit" : "";
       const actual = Array.isArray(step.effects) ? [...new Set(step.effects.map(a => a?.key).filter(a => PASSIVE_ART.has(a)))] : [];
       el("[data-pa-effect-icons]").innerHTML = actual.map(key => passiveIcon(key, "pa-trigger-icon")).join("");
     }
     updateHp("player", step.playerHp, integer(b.player.hpMax ?? b.player.maxHp ?? b.player.max_hp));
     updateHp("opponent", step.opponentHp, integer(b.opponent.hpMax ?? b.opponent.maxHp ?? b.opponent.max_hp));
-    if (animate && attacked && target && !staticMotion()) {
-      // Skip synthetic reactions: replay animates only a recorded hit or dodge.
-      if (step.dodge === true || damage > 0) {
-        void attacked.offsetWidth;
-        const sourceSprite = step.actor === "player" ? state.playerSprite : state.opponentSprite;
-        const targetSprite = step.actor === "player" ? state.opponentSprite : state.playerSprite;
-        // Sprite-native motion already articulates the animal. Do not add a whole-art slide on top.
-        if (sourceSprite) sourceSprite.play?.("attack");
-        else attacked.dataset.phase = "attack";
-        if (step.dodge !== true && targetSprite) targetSprite.play?.("hurt");
-        else target.dataset.phase = step.dodge === true ? "dodge" : "hurt";
-      }
+    if (animate && attacked && target && !staticMotion() && step.dodge !== true && damage > 0) {
+      const targetSprite = step.actor === "player" ? state.opponentSprite : state.playerSprite;
+      // A canonical sprite may react; a static portrait is lit in place, never moved.
+      targetSprite?.play?.("hurt");
     }
   }
 
@@ -762,7 +780,8 @@
     const done = state.step >= state.battle.events.length;
     const active = document.activeElement?.getAttribute("data-pa-battle-action");
     const output = done
-      ? `<button type="button" data-pa-battle-action="lobby">${state.model ? "Back to Arena" : "Arena lobby"}</button>
+      ? `<button type="button" class="pa-primary" data-pa-battle-action="lobby">${state.model ? "Back to Arena" : "Arena lobby"}</button>
+        ${!state.onReturn && typeof w.HomeNav?.openHub === "function" ? '<button type="button" data-pa-battle-action="hub">Return to Hub</button>' : ""}
         <button type="button" data-pa-battle-action="passives">Improve pet</button>
         ${state.battle.events.length ? '<button type="button" data-pa-battle-action="replay">Replay duel</button>' : ""}`
       : `<button type="button" data-pa-battle-action="play">${state.playing ? "Pause" : "Play"}</button>
@@ -794,16 +813,20 @@
     const b = state.battle, result = el("[data-pa-result]"), outcome = normalizeOutcome(b.outcome);
     const award = awardText(b);
     const detail = FINISH[text(b.reason).toLowerCase()];
+    if (root().dataset.paScene === "verdict") return;
+    root().dataset.paScene = "verdict";
     el("[data-pa-strike-cue]").hidden = true;
+    el(".pa-contact").getAnimations?.().forEach(a => a.cancel());
     el(".pa-arena-view").querySelectorAll(".pa-actor").forEach(unit => {
       delete unit.dataset.phase;
       delete unit.dataset.recordedRole;
     });
     result.hidden = false;
     result.dataset.outcome = outcome || "";
-    result.innerHTML = `<h3>${outcome ? label(outcome) : "Duel complete"}</h3>
-      ${detail ? `<p class="pa-muted">${e(detail)}</p>` : ""}
-      ${award ? `<p>${e(award)}</p>` : ""}`;
+    result.innerHTML = `<div class="pa-verdict-copy"><span class="pa-kicker">CONFIRMED DUEL</span>
+      <h3>${outcome ? label(outcome) : "Duel complete"}</h3>
+      ${detail ? `<p class="pa-muted">${e(detail)}</p>` : ""}</div>
+      ${award ? `<p class="pa-verdict-award">${e(award)}</p>` : ""}`;
     if (outcome === "victory" || outcome === "defeat") {
       const winner = outcome === "victory" ? "player" : "opponent";
       const loser = winner === "player" ? "opponent" : "player";
@@ -814,24 +837,52 @@
     renderControls();
   }
 
-  function stepOnce(animate = true) {
+  function releaseContact(animate = false) {
     if (!state.battle || state.step >= state.battle.events.length) return;
-    state.playerSprite?.play?.("idle");
-    state.opponentSprite?.play?.("idle");
-    const step = state.battle.events[state.step++];
-    applyEvent(step, animate);
-    if (state.step === state.battle.events.length) {
-      if (animate && state.playing) state.timer = w.setTimeout(finish, 320);
+    w.clearTimeout(state.contact); state.contact = 0;
+    const battle = state.battle;
+    const event = battle.events[state.step++];
+    applyEvent(event, animate);
+    const run = state.run;
+    if (state.step === battle.events.length) {
+      if (animate && state.playing) state.timer = w.setTimeout(() => { if (run === state.run) finish(); }, 410);
       else finish();
       return;
     }
-    if (state.playing) state.timer = w.setTimeout(stepOnce, 490);
+    if (state.playing) state.timer = w.setTimeout(() => { if (run === state.run) stepOnce(); }, 505);
     else renderControls();
+  }
+
+  function stepOnce(animate = true) {
+    if (!state.battle || state.step >= state.battle.events.length) return;
+    if (state.contact) { releaseContact(false); return; }
+    const event = state.battle.events[state.step];
+    const active = event.actor === "player" || event.actor === "opponent" ? event.actor : "";
+    root().dataset.paScene = "exchange";
+    state.playerSprite?.play?.("idle");
+    state.opponentSprite?.play?.("idle");
+    if (!animate || staticMotion() || !active || !(event.dodge === true || integer(event.damage) > 0)) {
+      releaseContact(animate && !staticMotion());
+      return;
+    }
+    for (const actor of root().querySelectorAll(".pa-actor")) {
+      delete actor.dataset.phase;
+      delete actor.dataset.recordedRole;
+    }
+    el("[data-pa-strike-cue]").hidden = true;
+    const sourceSprite = active === "player" ? state.playerSprite : state.opponentSprite;
+    el(`[data-actor="${active}"]`).dataset.recordedRole = "preparing";
+    sourceSprite?.play?.("attack");
+    const run = state.run;
+    state.contact = w.setTimeout(() => { if (run === state.run) releaseContact(true); }, 145);
   }
 
   function pause() {
     state.playing = false;
+    state.run++;
     w.clearTimeout(state.timer); state.timer = 0;
+    w.clearTimeout(state.contact); state.contact = 0;
+    for (const actor of root()?.querySelectorAll('[data-recorded-role="preparing"]') || []) delete actor.dataset.recordedRole;
     if (state.battle && state.step >= state.battle.events.length) finish();
     else renderControls();
   }
@@ -854,6 +905,7 @@
   function backToLobby(tab = "duel") {
     pause(); destroySprites();
     state.battle = null;
+    root().dataset.paScene = "entrance";
     state.tab = tab;
     state.reviewKey = null;
     void loadState();
@@ -979,6 +1031,7 @@
       case "skip": skip(); break;
       case "replay": showBattle(state.battle); break;
       case "lobby": backToLobby(); break;
+      case "hub": if (close({returnToHost:false})) w.HomeNav?.openHub?.(); break;
       case "passives": backToLobby("passives"); break;
     }
   }

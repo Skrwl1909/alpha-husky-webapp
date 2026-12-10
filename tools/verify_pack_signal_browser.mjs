@@ -1,6 +1,6 @@
 /** Real versioned Mini App modules with signed local QA only; no remote API/send. */
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { resolve, sep, extname } from "node:path";
 import { chromium } from "playwright";
@@ -8,6 +8,8 @@ const root=process.cwd();
 const target=JSON.parse(await readFile(process.env.PACK_SIGNAL_QA));
 assert.match(target.url,/^http:\/\/127\.0\.0\.1:\d+$/);
 const served=[];
+const livingCapture = process.env.LIVING_PET_CAPTURE;
+if (livingCapture) await mkdir(livingCapture,{recursive:true});
 const gameHTML=await readFile(resolve(root,"index.html"),"utf8");
 const waitingTile=gameHTML.match(/<button[^>]+class="ahn-node ahn-node--arena"[^>]*>[\s\S]*?<\/button>/)?.[0];
 const character=gameHTML.match(/<div id="charBack"[\s\S]*?(?=\n<!--[^\n]*[Ss]hare)/)?.[0];
@@ -15,7 +17,7 @@ assert.ok(waitingTile&&waitingTile.includes("data-pack-signal-status"));
 assert.ok(character&&character.includes('aria-label="Character"'));
 
 const mime={".js":"application/javascript",".css":"text/css",".webp":"image/webp",".png":"image/png",".mp4":"video/mp4"};
-const markup=mode=>`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+const markup=mode=>`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
   #hubBack {position:relative;height:auto;min-height:0}
   #hubBack .ahn-node--arena {position:relative;max-width:100%;height:100px;overflow:hidden}
@@ -68,8 +70,10 @@ await new Promise(ok=>server.listen(0,"127.0.0.1",ok));
 const base="http://127.0.0.1:"+server.address().port+"/";
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE,args:["--no-sandbox"]});
 try {
-  async function open(width,token=null,mode="owner"){
-    const page=await browser.newPage({viewport:{width,height:844},isMobile:true,hasTouch:true,reducedMotion:"reduce"});
+  async function open(width,token=null,mode="owner",living=false,record=false){
+    const page=await browser.newPage({viewport:{width,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,
+      reducedMotion:living ? "no-preference" : "reduce",
+      ...(record && livingCapture ? {recordVideo:{dir:livingCapture,size:{width,height:844}}} : {})});
     await page.route("**/*",r=>r.request().url().startsWith(base)?r.continue():r.abort());
     await page.goto(base+"?"+new URLSearchParams({mode,...(token?{startapp:"ps1_"+token}:{})}));
     await page.waitForFunction(()=>Boolean(window.PackSignal));
@@ -112,7 +116,7 @@ try {
   // B stays outside Arena. A and B use distinct signed accounts with live
   // queue entries. No notification fixtures, Playwright route responses,
   // direct Telegram calls or manual refresh of B.
-  const b=await open(390), a=await open(390,null,"other");
+  const b=await open(390,null,"owner",true,true), a=await open(390,null,"other");
   b.setDefaultTimeout(15000); a.setDefaultTimeout(15000);
   const badge=b.locator("[data-pack-signal-status]");
   const toast=b.getByRole("button",{name:"Open Arena",exact:true});
@@ -150,9 +154,67 @@ try {
   await b.getByRole("button",{name:/Open Pet Arena, opponent waiting/i}).tap();
   await b.locator("#petArenaModal").waitFor();
   const callsBefore=served.filter(path=>path.endsWith("/pet-arena/queue")).length;
+  const duelResponse = b.waitForResponse(res=>res.url().endsWith("/webapp/pet-arena/queue"));
   await b.getByRole("button",{name:/Find opponent/i}).tap();
+  const receipt = await (await duelResponse).json();
   await b.getByRole("button",{name:/Skip to result/i}).waitFor();
   assert.equal(served.filter(path=>path.endsWith("/pet-arena/queue")).length,callsBefore+1);
-  await a.close(); await b.close();
+  const battle = receipt.battle || receipt.receipt?.battle || receipt.state?.lastBattle;
+  assert.ok(battle?.id && battle?.events?.length > 0,"signed pair returns canonical tape");
+  await b.locator("[data-pa-result]").waitFor({timeout:25000});
+  const last = battle.events.at(-1);
+  assert.equal(await b.locator('[data-side="player"] progress').evaluate(x=>x.value),last.playerHp);
+  assert.equal(await b.locator('[data-side="opponent"] progress').evaluate(x=>x.value),last.opponentHp);
+  assert.equal(await b.locator("[data-pa-log] li").count(),battle.events.length);
+  const outcome = {win:"victory", won:"victory", loss:"defeat", lost:"defeat"}[battle.outcome] || battle.outcome;
+  assert.equal(await b.locator("[data-pa-result]").getAttribute("data-outcome"),outcome);
+  await b.getByRole("button",{name:"Back to Hub",exact:true}).tap();
+  assert.equal(await b.locator("#hubBack").getAttribute("data-open"),"1");
+  await a.close();
+  const loopVideo = b.video();
+  await b.close();
+  if (loopVideo) await loopVideo.saveAs(livingCapture+"/living-loop.webm");
+  if (process.env.LIVING_PET_SCREENSHOTS) await mkdir(process.env.LIVING_PET_SCREENSHOTS,{recursive:true});
+  for (const width of [320,390,430]){
+    const motion = await open(width,target.pet,"owner",true);
+    const stage = motion.locator("#petArenaModal");
+    await stage.waitFor();
+    await motion.locator('[data-pa-scene="faceoff"]').waitFor();
+    const scene=motion.locator(".pa-arena-view");
+    const layout=await scene.evaluate(node=>({
+      width:node.clientWidth, height:node.clientHeight, scroll:node.scrollWidth,
+      panel:node.getBoundingClientRect().right, viewport:window.innerWidth
+    }));
+    assert.ok(layout.height >= 215 && layout.scroll <= layout.width && layout.panel <= layout.viewport,`mobile scene ${width}: ${JSON.stringify(layout)}`);
+    if (process.env.LIVING_PET_SCREENSHOTS) await motion.screenshot({path:process.env.LIVING_PET_SCREENSHOTS+`/faceoff-${width}.png`});
+    await motion.locator('[data-pa-scene="exchange"] [data-pa-log] li').first().waitFor({state:"attached"});
+    if (width===390 && process.env.LIVING_PET_SCREENSHOTS) await motion.screenshot({path:process.env.LIVING_PET_SCREENSHOTS+"/contact-390.png"});
+    await motion.getByRole("button",{name:"Pause",exact:true}).tap();
+    const paused=await motion.locator("[data-pa-log] li").count();
+    await motion.waitForTimeout(720);
+    assert.equal(await motion.locator("[data-pa-log] li").count(),paused,"pause cancels armed contact");
+    await motion.getByRole("button",{name:"Next event",exact:true}).tap();
+    assert.equal(await motion.locator("[data-pa-log] li").count(),paused+1);
+    await motion.getByRole("button",{name:"Skip to result",exact:true}).tap();
+    await motion.locator('[data-pa-scene="verdict"] [data-pa-result]').waitFor();
+    if (process.env.LIVING_PET_SCREENSHOTS) await motion.screenshot({path:process.env.LIVING_PET_SCREENSHOTS+`/verdict-${width}.png`});
+    await motion.getByRole("button",{name:"Return to Hub",exact:true}).tap();
+    await stage.waitFor({state:"hidden"});
+    assert.equal(await motion.locator("#hubBack").getAttribute("data-open"),"1");
+    await motion.close();
+  }
+  const lite=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:"no-preference"});
+  await lite.addInitScript(()=>document.addEventListener("DOMContentLoaded",()=>document.documentElement.classList.add("ah-perf-lite")));
+  await lite.route("**/*",r=>r.request().url().startsWith(base)?r.continue():r.abort());
+  await lite.goto(base+"?"+new URLSearchParams({mode:"owner",startapp:"ps1_"+target.pet}));
+  await lite.locator('[data-pa-scene="faceoff"]').waitFor();
+  await lite.waitForTimeout(850);
+  assert.equal(await lite.locator("[data-pa-log] li").count(),0);
+  assert.equal(await lite.getByRole("button",{name:"Next event",exact:true}).isVisible(),true);
+  assert.equal(await lite.locator('.pa-actor').first().evaluate(el=>el.getAnimations().length),0);
+  await lite.getByRole("button",{name:"Skip to result",exact:true}).tap();
+  await lite.locator('[data-pa-scene="verdict"] [data-pa-result]').waitFor();
+  await lite.close();
+  console.log("PASS Living Frostbound on signed replay at 320/390/430: faceoff, exchange, pause/step, receipt verdict, Hub return, Lite static; real queue receipt HP and outcome parity.");
   console.log("PASS two signed Mini App accounts: Find opponent, live HUB badge and toast, leave clears, new ticket, toast opens Arena, no auto-join, real paired match.");
 } finally { await browser.close(); server.close(); }
