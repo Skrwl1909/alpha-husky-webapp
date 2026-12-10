@@ -11,7 +11,7 @@ const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 
 /* tools/verify_pet_arena_ranking_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_pet_arena_ranking_provenance.mjs').trim()) {
- const expected='003c96caf55c775774c20f42ebab04697b485276';
+ const expected='7dacbdaed92184c2b6f754b0c17cf6638f74fd36';
  assert.equal(git('rev-parse','HEAD:tools/verify_pet_arena_ranking_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--path=tools/verify_pet_arena_ranking_provenance.mjs','tools/verify_pet_arena_ranking_provenance.mjs').trim(),expected);
  const {verifyPetArenaRanking}=await import('./verify_pet_arena_ranking_provenance.mjs');
@@ -19,11 +19,43 @@ if (git('ls-tree','HEAD','tools/verify_pet_arena_ranking_provenance.mjs').trim()
 }
 /* tools/verify_pet_arena_competitive_flow_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_pet_arena_competitive_flow_provenance.mjs').trim()) {
- const expected='4b2da722c25ffdc768c23422a5fca0c70134db07';
+ const expected='d12f8905f159742a3d9daf17bf065544f2f52375';
  assert.equal(git('rev-parse','HEAD:tools/verify_pet_arena_competitive_flow_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--path=tools/verify_pet_arena_competitive_flow_provenance.mjs','tools/verify_pet_arena_competitive_flow_provenance.mjs').trim(),expected);
  const {verifyPetArenaCompetitiveFlow}=await import('./verify_pet_arena_competitive_flow_provenance.mjs');
  verifyPetArenaCompetitiveFlow(expected);process.exit(0);
+}
+/* tools/verify_tactical_arena_battlefield_clarity_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_tactical_arena_battlefield_clarity_provenance.mjs').trim()) {
+ const expected='0a55dc2afa571e3ed97224f868d5712de7a1d653';
+ assert.equal(git('rev-parse','HEAD:tools/verify_tactical_arena_battlefield_clarity_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_tactical_arena_battlefield_clarity_provenance.mjs','tools/verify_tactical_arena_battlefield_clarity_provenance.mjs').trim(),expected);
+ const {verifyArenaBattlefieldClarity}=await import('./verify_tactical_arena_battlefield_clarity_provenance.mjs');
+ verifyArenaBattlefieldClarity(expected);process.exit(0);
+}
+/* tools/verify_tactical_arena_mobile_art_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_tactical_arena_mobile_art_provenance.mjs').trim()) {
+ const expected='dbe6fd62e034ee4d98f180571acf8f74dec478ec';
+ assert.equal(git('rev-parse','HEAD:tools/verify_tactical_arena_mobile_art_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_tactical_arena_mobile_art_provenance.mjs','tools/verify_tactical_arena_mobile_art_provenance.mjs').trim(),expected);
+ const {verifyArenaMobileArt}=await import('./verify_tactical_arena_mobile_art_provenance.mjs');
+ verifyArenaMobileArt(expected);process.exit(0);
+}
+/* tools/verify_tactical_arena_mobile_closure_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_tactical_arena_mobile_closure_provenance.mjs').trim()) {
+ const expected='b917d6341139a3a89d877dbfe650597d08ee34fa';
+ assert.equal(git('rev-parse','HEAD:tools/verify_tactical_arena_mobile_closure_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_tactical_arena_mobile_closure_provenance.mjs','tools/verify_tactical_arena_mobile_closure_provenance.mjs').trim(),expected);
+ const {verifyArenaMobileClosure}=await import('./verify_tactical_arena_mobile_closure_provenance.mjs');
+ verifyArenaMobileClosure(expected);process.exit(0);
+}
+/* tools/verify_tactical_arena_premium_combat_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_tactical_arena_premium_combat_provenance.mjs').trim()) {
+ const expected='0f6164596f64fea22c8dbacec44ce373e087444e';
+ assert.equal(git('rev-parse','HEAD:tools/verify_tactical_arena_premium_combat_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_tactical_arena_premium_combat_provenance.mjs','tools/verify_tactical_arena_premium_combat_provenance.mjs').trim(),expected);
+ const {verifyTacticalArenaPremiumCombat}=await import('./verify_tactical_arena_premium_combat_provenance.mjs');
+ verifyTacticalArenaPremiumCombat(expected);process.exit(0);
 }
 /* tools/verify_world_map_v_three_immersive_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_world_map_v_three_immersive_provenance.mjs').trim()) {

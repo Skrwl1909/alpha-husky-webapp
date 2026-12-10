@@ -8,6 +8,7 @@ import {fileURLToPath} from "node:url";
 import {chromium} from "playwright";
 const root=fileURLToPath(new URL("../",import.meta.url));
 const capture=process.env.ARENA_QA_CAPTURE;
+const mobileClosure=process.env.ARENA_QA_BASELINE!=="392";
 const target=process.env.ARENA_QA_BACKEND?JSON.parse(await fs.readFile(process.env.ARENA_QA_BACKEND,"utf8")):null;
 if(target&&!/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(target.url))throw Error("Backend QA must be isolated loopback.");
 const stored=target?null:JSON.parse(gunzipSync(await fs.readFile(new URL("./fixtures/tactical-arena-v1-browser.json.gz",import.meta.url))));
@@ -81,11 +82,16 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTA
 const out=process.env.ARENA_QA_SHOTS;
 const duelWidth=Number(process.env.ARENA_QA_WIDTH??390);
 const video=process.env.ARENA_QA_VIDEO;
+const duelHeight=Number(process.env.ARENA_QA_HEIGHT??(duelWidth<360?720:844));
 if(video)await fs.mkdir(video,{recursive:true});
 if(out)await fs.mkdir(out,{recursive:true});
 const launches=[];
 async function open(width=390){
- const page=await browser.newPage({viewport:{width,height:width<360?720:844},isMobile:true,hasTouch:true,reducedMotion:"reduce",...(video&&phase!=="legacy"?{recordVideo:{dir:video,size:{width:390,height:844}}}:{})});
+ const page=await browser.newPage({viewport:{width,height:width===duelWidth?duelHeight:width<360?720:844},isMobile:true,hasTouch:true,reducedMotion:process.env.ARENA_QA_MOTION==="1"?"no-preference":"reduce",...(video&&phase!=="legacy"?{recordVideo:{dir:video,size:{width:390,height:844}}}:{})});
+ if(process.env.ARENA_QA_INSETS==="1")await page.addInitScript(()=>document.addEventListener("DOMContentLoaded",()=>{
+   document.documentElement.style.setProperty("--tg-safe-area-inset-top","24px");
+   document.documentElement.style.setProperty("--tg-content-safe-area-inset-top","28px");
+ }));
  const errors=[];page.on("pageerror",e=>errors.push(e.message));launches.push(errors);
  // Existing fonts are optionally loaded by the host; no other live origins in QA.
  await page.route("**/*",route=>route.request().url().startsWith(url)?route.continue():route.abort());
@@ -116,20 +122,39 @@ try{
  phase="initial";
  await toggle(true);
  let page=await open(duelWidth);
- await challenges(page);
+ if(!mobileClosure)await challenges(page);
+ else {
+  const entry=page.getByRole("region",{name:"Tactical Arena",exact:true});
+  await entry.getByRole("button",{name:"Open Tactical Arena",exact:true}).waitFor();
+  assert.ok(await page.locator('.t-command-pane[aria-label="Command overview"]').getByRole("region",{name:"Tactical Arena",exact:true}).count(),"Arena reachable without browsing Challenges");
+  const prioritization=await entry.evaluate(el=>{
+   const first=el.parentElement.querySelector('[data-first-reward-opportunity]');
+   return !first||Boolean(first.compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+  assert.ok(prioritization,"First Session's next operation retains priority over the Arena");
+  await entry.locator(".t-arena-discovery-art").evaluate(async img=>{await img.decode();});
+  if(out){await entry.scrollIntoViewIfNeeded();await page.screenshot({path:resolve(out,"war-table-arena-entry.png")});}
+ }
  await page.getByRole("button",{name:"Open Tactical Arena",exact:true}).tap();
  await page.getByRole("heading",{name:"Prepare your squad"}).waitFor();
- if(target||stored.find(x=>x.path.endsWith("/tactical-arena/start"))?.body?.squadIds?.some(x=>x.startsWith("pet:"))){
-   await page.getByRole("checkbox",{name:"Shadow",exact:true}).uncheck();
-   const pet=page.locator(".t-arena-picks label").filter({hasText:/HUSKY|COMPANION/i}).getByRole("checkbox");
-   await pet.check();
+ assert.equal(await page.getByRole("group",{name:"Squad slots"}).getByRole("button").count(),3);
+ assert.equal(await page.getByRole("checkbox").count(),0,"No developer checkbox controls");
+ if(process.env.ARENA_QA_INSETS==="1")assert.ok((await page.locator(".t-arena-header").boundingBox()).y>=52,"Telegram top controls do not overlap Arena header");
+ if((target&&process.env.ARENA_QA_SQUAD!=="shadow")||(!target&&stored.find(x=>x.path.endsWith("/tactical-arena/start"))?.body?.squadIds?.some(x=>x.startsWith("pet:")))){
+   await page.getByRole("button",{name:/^Squad slot 3: Shadow$/i}).tap();
+   const available=page.getByRole("group",{name:"Available fighters"});
+   assert.ok(await available.getByRole("button",{name:"CNC",exact:true}).isDisabled(),"Cannot duplicate a fighter");
+   await available.getByRole("button",{name:/HUSKY|COMPANION/i}).tap();
+   assert.equal(await available.count(),0);
  }
- await page.getByRole("combobox",{name:"Opponent snapshot"}).selectOption("control");
+ await page.getByRole("combobox",{name:/^Opponent(?:\s|$)/}).selectOption("control");
  const deploy=page.getByRole("button",{name:"Deploy",exact:true});
  await page.waitForFunction(()=>!Array.from(document.querySelectorAll("button")).find(b=>b.textContent.trim()==="Deploy")?.disabled);
  assert.match(await page.locator(".t-arena-opponent").innerText(),/training/i);
+ assert.equal(await page.getByText("Build details",{exact:true}).count(),6);
+ assert.equal(await page.locator(".t-arena-roster details[open]").count(),0);
  failPreview=true;
- await page.getByRole("combobox",{name:"Opponent snapshot"}).selectOption("reach");
+ await page.getByRole("combobox",{name:/^Opponent(?:\s|$)/}).selectOption("reach");
  assert.equal(await deploy.isDisabled(),true,"previous opponent preview cannot authorize Deploy");
  const alert=page.getByRole("alert").filter({hasText:"arena_companion_unsupported"});
  await alert.waitFor();
@@ -139,14 +164,31 @@ try{
  failPreview=false;
  await page.getByRole("button",{name:"Retry build preview"}).tap();
  await page.waitForFunction(()=>!Array.from(document.querySelectorAll("button")).find(b=>b.textContent.trim()==="Deploy")?.disabled);
- await page.getByRole("combobox",{name:"Opponent snapshot"}).selectOption("control");
+ await page.getByRole("combobox",{name:/^Opponent(?:\s|$)/}).selectOption("control");
  await page.waitForFunction(()=>!Array.from(document.querySelectorAll("button")).find(b=>b.textContent.trim()==="Deploy")?.disabled);
  if(out)await page.screenshot({path:resolve(out,"war-table-arena-preparation.png")});
- await deploy.tap();
+ const [deployed]=await Promise.all([page.waitForResponse(r=>r.url().endsWith("/tactical-arena/start")),deploy.tap()]);
+ const opening=(await deployed.json()).match;
+ assert.ok(opening);
  const board=page.getByRole("region",{name:"Tactical Arena battlefield"});
  await board.waitFor();
+ if(process.env.ARENA_QA_CANONICAL_COMPANION==="1"){
+  const pet=opening.battle.units.find(u=>u.team==="ally"&&u.role==="companion");
+  assert.equal(pet?.sprite,"https://app.alphahusky.win/images/pet_progression/v1/husky_alpha.webp","QA is exercising the real signed catalog alias");
+  const portrait=board.locator('.t-token.ally.pet-actor img.body[src="/images/pet_progression/v1/husky_alpha.webp"]');
+  await portrait.waitFor();
+  await portrait.evaluate(async img=>{await img.decode();assertNaturalWidth(img);function assertNaturalWidth(el){if(!el.naturalWidth)throw Error("Canonical companion art was not decoded");}});
+ }
  assert.equal(await board.getByLabel("Relay control tile").count(),6);
- assert.equal(await board.getByLabel("Squad health").locator("li").count(),6);
+ if(mobileClosure){
+  const details=board.locator(".t-arena-intel");
+  assert.equal(await details.evaluate(el=>el.open),false);
+  assert.equal(await board.getByLabel("Squad health",{exact:true}).isVisible(),false);
+  await details.locator("summary").tap();
+  assert.equal(await board.getByLabel("Squad health",{exact:true}).locator("li").count(),6);
+  await details.locator("summary").tap();
+  assert.ok(await board.locator(".t-arena-turn").getByText(/HP/).isVisible());
+ }else assert.equal(await board.getByLabel("Squad health",{exact:true}).locator("li").count(),6);
  assert.equal(await board.locator('.t-arena-marker[data-side="ally"]').count(),3);
  assert.equal(await board.locator('.t-arena-marker[data-side="enemy"]').count(),3);
  assert.equal(await board.locator('.t-arena-marker[data-active="true"]').count(),1);
@@ -154,20 +196,66 @@ try{
  const cueShape=side=>board.locator('.t-arena-marker[data-side="'+side+'"]').first().evaluate(n=>getComputedStyle(n,"::before").transform);
  assert.equal(await cueShape("ally"),"none");
  assert.notEqual(await cueShape("enemy"),"none","Opponents are marked by a different shape, not just color.");
- assert.equal(await board.getByLabel("Relay control tile").first().evaluate(n=>getComputedStyle(n).borderTopStyle),"dashed");
+ const wrap=board.locator(".t-arena-field-wrap"), grid=board.locator(".t-grid");
+ assert.equal(await wrap.getAttribute("data-action"),"idle");
+ const gridAlpha=await grid.locator("i").first().evaluate(n=>Number(getComputedStyle(n).opacity)*Number(getComputedStyle(n.parentElement).opacity));
+ assert.ok(gridAlpha<=.25,"Observer grid is quiet; the objective and characters lead");
+ assert.equal(await board.getByRole("button",{name:/Move to column|Legal target/}).count(),0,"No order targets before choosing an action");
+ const relayTiles=board.getByLabel("Relay control tile");
+ const edges=await relayTiles.evaluateAll(nodes=>nodes.map(el=>el.dataset.edge??""));
+ assert.equal(edges.length,6);
+ assert.ok(edges.every(e=>e.length>0),"Only the Relay perimeter is outlined");
+ assert.ok(await relayTiles.evaluateAll(nodes=>nodes.every(n=>getComputedStyle(n).borderTopStyle!=="dashed")),"Relay is part of the floor, without dashed boxes");
  assert.equal(stylesheetRequests,1,"Arena stylesheet requested once for the active UI.");
  const bounds=await board.getByLabel("Duel battlefield").boundingBox();
- assert(bounds&&bounds.height>190&&bounds.height<380,"Battlefield should fit the War Table layout");
+ assert.ok(await page.locator(".t-arena-screen").evaluate(el=>el.scrollWidth<=el.clientWidth),"Arena has no horizontal overflow");
+ const anchors=await board.locator(".t-arena-marker").evaluateAll(els=>els.map(e=>[parseFloat(e.style.left),parseFloat(e.style.top)]));
+ const living=opening.battle.units.filter(u=>!u.defeated&&u.hp>0);
+ assert.equal(anchors.length,living.length);
+ living.forEach(u=>{
+   assert.ok(anchors.some(([x,y])=>Math.abs(x-(12+76*u.c/(opening.cols-1)))<.001&&Math.abs(y-(24+58*u.r/(opening.rows-1)))<.001),"Every live unit keeps the authoritative foot position");
+ });
+ if(mobileClosure){
+  const moveBounds=await board.getByRole("button",{name:"Move",exact:true}).boundingBox();
+  assert.ok(bounds&&bounds.width/duelWidth>.92&&bounds.height>=270,"Arena battlefield fills usable width and height");
+  assert.ok(moveBounds&&moveBounds.height>=44&&moveBounds.y+moveBounds.height<=duelHeight,"Primary orders accessible without scrolling");
+  const geometry=await board.getByLabel("Duel battlefield").evaluate(el=>{
+   const rect=e=>{const {x,y,width,height}=e.getBoundingClientRect();return {x,y,width,height};};
+   const wrap=el.parentElement;
+   const field=rect(wrap);
+   const markers=[...el.querySelectorAll(".t-arena-marker")].map(rect);
+   const tiles=[...el.querySelectorAll(".t-grid i")].map(rect);
+   const tokens=[...el.querySelectorAll(".t-token")].map(rect);
+   const controls=[...wrap.closest(".t-arena-battle").querySelectorAll('[aria-label="Legal orders"] button')].map(rect);
+   const within=(p,box)=>p.x>=box.x-1&&p.y>=box.y-1&&p.x+p.width<=box.x+box.width+1&&p.y+p.height<=box.y+box.height+1;
+   return {field,markers,tiles,tokens,controls,allTilesVisible:tiles.every(p=>within(p,field)),allMarkersVisible:markers.every(p=>within(p,field))};
+  });
+  assert.ok(geometry.allTilesVisible&&geometry.allMarkersVisible,"Neither camera nor artwork may crop legal board cells or unit markers");
+  assert.ok(geometry.controls.every(b=>b.height>=44&&b.y+b.height<=duelHeight),"All opening actions meet the touch and visibility target");
+  if(out)await fs.writeFile(resolve(out,"layout.json"),JSON.stringify({width:duelWidth,height:duelHeight,board:bounds,move:moveBounds,...geometry},null,2)+"\n");
+ }else assert(bounds&&bounds.height>190&&bounds.height<380,"Battlefield should fit the War Table layout");
  if(out)await page.screenshot({path:resolve(out,"war-table-arena-battle.png")});
  const move=board.getByRole("button",{name:"Move",exact:true});
  await move.tap();
- const select=board.getByLabel("Legal target");
- const priorTarget=await select.inputValue();
- assert.ok(priorTarget);
+ assert.equal(await board.getByRole("combobox").count(),0);
+ const marked=board.getByRole("button",{name:/Move to column/});
+ assert.ok(await marked.count());
+ assert.equal(await wrap.getAttribute("data-action"),"move");
+ assert.equal(await marked.count(),opening.legal.filter(o=>o.type==="move").length,"All and only signed movement destinations are shown");
+ if(mobileClosure)assert.ok(await marked.evaluateAll(nodes=>nodes.every(el=>{
+   const rect=el.getBoundingClientRect();
+   const x=rect.x+rect.width/2,y=rect.y+rect.height/2;
+   return el.contains(document.elementFromPoint(x,y));
+ })),"All legal move affordances have a usable touch center that is not covered by the scenery or HUD");
+ const selected=await marked.first().getAttribute("aria-label");
+ const coords=selected.match(/column (\d+), row (\d+)/);
+ assert.ok(coords);
+ assert.equal(apiLog.filter(x=>x.route.endsWith("/tactical-arena/command")).length,0);
  if(video)await page.waitForTimeout(650);
- const moveReply=page.waitForResponse(r=>r.url().endsWith("/tactical-arena/command"));
- await board.getByRole("button",{name:"Confirm action"}).tap();
- const moved=await (await moveReply).json();
+ const [moveReply]=await Promise.all([page.waitForResponse(r=>r.url().endsWith("/tactical-arena/command")),marked.first().tap()]);
+ const sent=apiLog.filter(x=>x.route.endsWith("/tactical-arena/command")).at(-1).body.command;
+ assert.deepEqual([sent.type,sent.c,sent.r],["move",Number(coords[1])-1,Number(coords[2])-1]);
+ const moved=await moveReply.json();
  assert.equal(moved.match.revision,1);
  await toggle(false);
  if(video)await page.waitForTimeout(700);
@@ -184,15 +272,41 @@ try{
  assert.equal(stylesheetRequests,2,"Resuming a saved duel still loads Arena styles while admission is OFF.");
  const first=apiLog.filter(x=>x.route.endsWith("/tactical-arena/start"));
  assert.equal(first.length,1,"No implicit duplicate start on refresh.");
+ let targeted=0;
  for(let i=0;i<50;i++){
   if(await page.getByRole("region",{name:"Duel result"}).count())break;
-  const end=boardOn(page).getByRole("button",{name:"End turn",exact:true});
-  const accepted=page.waitForResponse(r=>r.url().endsWith("/tactical-arena/command"));
-  await end.tap();
-  const next=await (await accepted).json();
+  const combat=boardOn(page), end=combat.getByRole("button",{name:"End turn",exact:true});
+  const heights=await combat.getByLabel("Legal orders").getByRole("button").evaluateAll(els=>els.map(e=>e.getBoundingClientRect().height));
+  assert.ok(heights.every(h=>h>=44&&h===heights[0]),"Action row does not jump when long labels wrap");
+  let target=null;
+  if(!targeted&&process.env.ARENA_QA_BOARD_SKILL==="1"){
+   const orders=combat.getByLabel("Legal orders").getByRole("button");
+   for(const order of await orders.all()){
+    if(/^Move$|^End turn$/.test(await order.innerText()))continue;
+    await order.tap();
+    const found=combat.getByRole("button",{name:/Legal target/});
+    if(await found.count()){
+      assert.equal(await combat.locator(".t-arena-field-wrap").getAttribute("data-action"),"skill");
+      assert.equal(await combat.getByRole("button",{name:/Move to column/}).count(),0);
+      assert.equal(await combat.locator(".t-arena-marker[data-target=true]").count(),await found.count(),"Each legal unit target has one grounded cue");
+      assert.ok(await found.evaluateAll(nodes=>nodes.every(el=>{
+        const r=el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+      })),"Every confirmed tactical target has an unobstructed touch center");
+      target=found.first();break;
+    }
+   }
+  }
+  const id=target?await target.getAttribute("data-unit-id"):null;
+  const [accepted]=await Promise.all([page.waitForResponse(r=>r.url().endsWith("/tactical-arena/command")),(target??end).tap()]);
+  if(id){targeted++; const order=apiLog.filter(x=>x.route.endsWith("/tactical-arena/command")).at(-1).body.command;
+   assert.equal(order.targetId,id);assert.equal(order.type,"skill");
+  }
+  const next=await accepted.json();
   assert.ok(next.match,next.code);
   if(video)await page.waitForTimeout(490);
  }
+ if(process.env.ARENA_QA_BOARD_SKILL==="1")assert.equal(targeted,1,"A real legal skill target was selected via board touch");
  const result=page.getByRole("region",{name:"Duel result"});
  await result.waitFor();
  assert.match(await result.innerText(),/No rewards/i);
@@ -214,8 +328,9 @@ try{
   await page.close();page=await open(duelWidth);
   await challenges(page);
   await page.getByRole("button",{name:"Open Tactical Arena",exact:true}).tap();
+  if(out)await page.screenshot({path:resolve(out,"war-table-arena-result-rematch.png")});
   await page.getByRole("button",{name:"Choose another opponent"}).tap();
-  await page.getByRole("combobox",{name:"Opponent snapshot"}).selectOption("guard");
+  await page.getByRole("combobox",{name:/^Opponent(?:\s|$)/}).selectOption("guard");
   const nextStart=page.waitForResponse(r=>r.url().endsWith("/tactical-arena/start"));
   await page.getByRole("button",{name:"Deploy",exact:true}).tap();
   const rematch=await (await nextStart).json();

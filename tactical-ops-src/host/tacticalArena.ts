@@ -9,14 +9,25 @@ const nat=(v:unknown):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&
 const text=(v:unknown):v is string=>typeof v==="string"&&v.length>0&&v.length<=160;
 const id=(v:unknown):v is string=>text(v)&&/^[a-z0-9:_-]+$/i.test(v);
 const localArt=(v:unknown)=>typeof v==="string"&&/^\/(?:images|assets)\/[\w/.-]+\.(?:webp|png|jpe?g)$/i.test(v)&&!v.split("/").includes("..")?v:undefined;
-const rosterArt:Record<string,string>={alpha:"/images/tactical_ops/default_combat_v1/front.webp",ranged:"/images/tactical_ops/ally02.png",skirmisher:"/images/tactical_ops/ally02.png",support:"/images/tactical_ops/ally03.png",companion:"/images/pet_progression/v1/defaultpup.webp"};
+export const arenaRosterArt:Record<string,string>={
+  alpha:"/images/tactical_ops/alpha-portrait.jpg",
+  ranged:"/images/tactical_ops/cnc_portrait.webp",
+  skirmisher:"/images/tactical_ops/cnc_portrait.webp",
+  support:"/images/tactical_ops/ally03.png",
+};
+// The service owns the frozen asset selection, including species. Do not derive
+// a URL from a nickname or accidentally fetch untrusted remote images.
+const huskyAlphaPortrait="/images/pet_progression/v1/husky_alpha.webp";
+// The signed catalog emits this absolute first-party portrait. Load only this
+// exact alias from our own origin; never infer species from player-facing names.
+const art=(v:unknown)=>v==="https://app.alphahusky.win"+huskyAlphaPortrait?huskyAlphaPortrait:localArt(v)??(typeof v==="string"&&/^https:\/\/res\.cloudinary\.com\/dnjwvxinh\/image\/upload\/(?:v[0-9]+\/)?pets\/[a-z0-9_-]+\.(?:webp|png|jpe?g)$/i.test(v)?v:undefined);
 export type ArenaCommand = { turn:number } & ({type:"move"}&Cell | {type:"skill";skillId:string;targetId?:string} | {type:"skip"});
 export type ArenaLegal = ArenaCommand & {name:string};
 export type ArenaOutcome = {outcome:"victory"|"defeat"|"draw";reason:string;round:number};
 export type ArenaLog = {round:number;turn:number;actorId:string|null;team:"ally"|"enemy"|null;command:string;skillId?:string;events:BattleEvent[]};
 export type ArenaView = {battle:BattleState;score:{ally:number;enemy:number};result:ArenaOutcome|null;zone:Cell[];cols:number;rows:number;log:ArenaLog[]};
 export type ArenaMatch = ArenaView & {id:string;revision:number;legal:ArenaLegal[]};
-export type ArenaRosterUnit = {name:string;role:string;hp:number;atk:number;def?:number;spd:number;move:number;discipline:string|null;skills:{name:string}[]};
+export type ArenaRosterUnit = {name:string;role:string;hp:number;atk:number;def?:number;spd:number;move:number;discipline:string|null;portrait?:string;skills:{name:string;id?:string}[]};
 export type ArenaOpponent = {id:string;name:string;training:boolean;composition:string[]};
 export type ArenaState = {enabled:boolean;opponents:ArenaOpponent[];challenger:{options:{id:string;name:string}[];squadIds:string[]};match:ArenaMatch|null;published:boolean};
 export type ArenaReplay = {frames:ArenaView[]};
@@ -27,7 +38,7 @@ function unit(raw:unknown,cols:number,rows:number):CombatUnit{
      !nat(u.hp)||!nat(u.maxHp)||u.maxHp===0||u.hp>u.maxHp||typeof u.defeated!=="boolean"||
      !Array.isArray(u.statuses)||u.statuses.length>60||!u.statuses.every(s=>s&&typeof s==="object"&&id(s.id)&&id(s.type))||
      !Array.isArray(u.skillIds)||!u.skillIds.every(id))fail();
-  return {...u,sprite:localArt(u.sprite)??rosterArt[String(u.role)]??rosterArt.alpha,attackSprite:localArt(u.attackSprite),portrait:localArt(u.portrait)} as unknown as CombatUnit;
+  return {...u,sprite:art(u.sprite)??arenaRosterArt[String(u.role)]??"",attackSprite:art(u.attackSprite),portrait:art(u.portrait)} as unknown as CombatUnit;
 }
 function frame(raw:unknown, fallback?: Pick<ArenaView,"cols"|"rows"|"zone">):ArenaView{
   const v=obj(raw), cols=v.cols??fallback?.cols,rows=v.rows??fallback?.rows;
@@ -70,8 +81,8 @@ function roster(raw:unknown):ArenaRosterUnit[] {
   return list.map(v=>{
     const u=obj(v);
     if(!text(u.name)||!text(u.role)||!nat(u.hp)||!nat(u.atk)||!nat(u.spd)||!nat(u.move)||!Array.isArray(u.skills)||u.skills.length>16)fail();
-    return {name:u.name,role:u.role,hp:u.hp,atk:u.atk,def:nat(u.def)?u.def:undefined,spd:u.spd,move:u.move,discipline:text(u.discipline)?u.discipline:null,
-      skills:(u.skills as unknown[]).map(k=>{const name=obj(k).name;if(!text(name))return fail();return {name};})};
+    return {name:u.name,role:u.role,hp:u.hp,atk:u.atk,def:nat(u.def)?u.def:undefined,spd:u.spd,move:u.move,discipline:text(u.discipline)?u.discipline:null,portrait:art(u.portrait)??art(u.sprite),
+      skills:(u.skills as unknown[]).map(k=>{const skill=obj(k),name=skill.name;if(!text(name))return fail();return {name,id:id(skill.id)?skill.id:undefined};})};
   });
 }
 function state(raw:unknown):ArenaState{

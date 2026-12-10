@@ -5,9 +5,9 @@ import {mkdtempSync,readFileSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 
-const BASE="0ab5fb89f5761d466279639bc01852298324c782", TREE="0e0bfccfccba4e92f1476baa33961a9ee400044b";
+const BASE="a8091ba8a9c97d1315a900b8a74a761f0b2df47d", TREE="5c39e486f5cdf9e705c1a027bc5df6b1dc37e18a";
 const OWNER="tools/verify_tactical_premium_integration.mjs", HELPER="tools/verify_pet_arena_competitive_flow_provenance.mjs";
-const ANCHOR="/* tools/verify_world_map_v_three_immersive_provenance.mjs */";
+const ANCHOR="/* tools/verify_tactical_arena_battlefield_clarity_provenance.mjs */";
 const approved={
   "docs/pet-arena-competitive-flow-v1.md": [
     "A",
@@ -19,7 +19,7 @@ const approved={
   ],
   "js/boot_loaders.js": [
     "M",
-    "e402d2079b88904b610caabb4049021ad7c40e47"
+    "f006abfa3f285b67e1bb1a4fd59ed22bbc9863d2"
   ],
   "tools/verify_pet_arena_browser.mjs": [
     "M",
