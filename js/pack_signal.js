@@ -53,7 +53,132 @@
     return true;
   }
 
+  // One visible-session reader drives both the tile and toast. No Telegram send
+  // preference is needed for an in-game signal or changed by this reader.
+  function presence() {
+    const status = document.querySelector("[data-pack-signal-status]");
+    if (!status || !signed()) return;
+    const tile = status.closest("button");
+    const localKey = "ah.packSignalPresenceSeen.v1";
+    let seen = [];
+    try {
+      const saved = JSON.parse(w.sessionStorage.getItem(localKey)||"[]");
+      if (Array.isArray(saved)) seen = saved.filter(k=>typeof k==="string"&&id.test(k)).slice(-40);
+    } catch (_) {}
+    let latest = "", validUntil = 0, timer = 0, expiryTimer = 0;
+    let serial = 0, request = null, paused = true, disabled = false;
+    const toastKey = key => "pet-arena-waiting:"+key;
+    const arenaOpen = () => {
+      const pet=document.getElementById("petArenaModal"), tactical=document.getElementById("tacticalOpsRoot");
+      return (pet && !pet.hidden) ||
+        (tactical?.dataset.open === "1" && Boolean(tactical.querySelector(".t-arena-root")));
+    };
+    const visible = () => document.visibilityState !== "hidden" && !arenaOpen();
+    const safeNow = key => visible() && latest === key && performance.now() < validUntil;
+    const paint = key => {
+      if (latest && latest !== key) w.AlphaToast?.dismiss?.(toastKey(latest));
+      latest=key;
+      status.hidden=!key;
+      if (tile) {
+        if (key) tile.dataset.packSignalPresence="waiting";
+        else delete tile.dataset.packSignalPresence;
+        tile.setAttribute("aria-label", key ? "Open Pet Arena, opponent waiting" : "Open Pet Arena");
+      }
+    };
+    const stopPaint = () => {
+      clearTimeout(expiryTimer);
+      validUntil=0;
+      paint("");
+    };
+    async function openWaitingArena(key) {
+      if (!safeNow(key)) return;
+      if (request) await request.catch(()=>{}); else await read();
+      if (!safeNow(key)) return;
+      if (tile && document.getElementById("hubBack")?.dataset.open === "1") {
+        tile.click(); // Existing Hub route also preserves return/focus.
+        return;
+      }
+      try {
+        await w.ensureArenaLoaded?.();
+        if (safeNow(key) && typeof w.Arena?.open==="function") await w.Arena.open();
+      } catch (_) { tell("Pet Arena could not be opened. Try again from the Hub."); }
+    }
+    function receive(waiting, started) {
+      if (!waiting || typeof waiting.key!=="string" || !id.test(waiting.key) ||
+          !Number.isFinite(waiting.ttlMs) || waiting.ttlMs<=0) {stopPaint();return;}
+      // Count request round trip against TTL to never extend server validity.
+      validUntil = started+Math.min(9500,waiting.ttlMs);
+      if (performance.now()>=validUntil) {stopPaint();return;}
+      paint(waiting.key);
+      clearTimeout(expiryTimer);
+      expiryTimer=setTimeout(stopPaint,validUntil-performance.now());
+      if (seen.includes(waiting.key) || !w.AlphaToast?.show) return;
+      seen = [...seen.slice(-39),waiting.key];
+      try {w.sessionStorage.setItem(localKey,JSON.stringify(seen));} catch (_) {}
+      w.AlphaToast.show({
+        key:toastKey(waiting.key),type:"pet",title:"Pet Arena",message:"An opponent is waiting.",
+        valid:()=>safeNow(waiting.key),
+        action:{label:"Open Arena",run:()=>openWaitingArena(waiting.key)}
+      });
+    }
+    function schedule(delay) {
+      clearTimeout(timer);
+      if (!paused && !disabled && !request) timer=setTimeout(read,delay);
+    }
+    async function read() {
+      if (paused || disabled || !visible() || request) return;
+      const post=api();
+      if (typeof post!=="function") {schedule(1500);return;}
+      const generation=serial, started=performance.now();
+      let next=5000;
+      request=Promise.resolve().then(()=>post(base+"presence",{}));
+      try {
+        const result=await request;
+        if (generation!==serial || !visible()) return;
+        receive(result?.ok ? result.waiting : null,started);
+      } catch (err) {
+        if (generation===serial) stopPaint();
+        disabled=err?.status===404 && generation===serial; // older backend / flag OFF
+        next=15000;
+      } finally {
+        request=null;
+        schedule(generation===serial ? next : 0);
+      }
+    }
+    function lifecycle() {
+      const next=!visible();
+      if (next===paused) return;
+      paused=next;
+      serial++;
+      stopPaint();
+      schedule(0);
+    }
+    const overlayObserver=new MutationObserver(lifecycle);
+    function bindOverlay(root) {
+      if (!root) return;
+      if (root.id==="petArenaModal") overlayObserver.observe(root,{attributes:true,attributeFilter:["hidden"]});
+      if (root.id==="tacticalOpsRoot") overlayObserver.observe(root,{
+        attributes:true,attributeFilter:["data-open"],childList:true,subtree:true
+      });
+    }
+    for (const name of ["petArenaModal","tacticalOpsRoot"]) bindOverlay(document.getElementById(name));
+    new MutationObserver(records=>{
+      let relevant=false;
+      for (const record of records) for (const added of [...record.addedNodes,...record.removedNodes]) {
+        if (added.id==="petArenaModal"||added.id==="tacticalOpsRoot") { bindOverlay(added); relevant=true; }
+      }
+      if (relevant) lifecycle();
+    }).observe(document.body,{childList:true});
+    document.addEventListener("visibilitychange",lifecycle);
+    w.addEventListener("pagehide",()=>{
+      paused=true; serial++; stopPaint(); clearTimeout(timer);
+    });
+    w.addEventListener("pageshow",lifecycle);
+    lifecycle();
+  }
+
   function setup() {
+    presence();
     const root = document.querySelector("[data-pack-signal]");
     const drawer = document.getElementById("hubSystemsDrawer");
     if (!root || !drawer || !signed()) return;

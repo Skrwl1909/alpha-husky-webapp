@@ -8,8 +8,23 @@ const root=process.cwd();
 const target=JSON.parse(await readFile(process.env.PACK_SIGNAL_QA));
 assert.match(target.url,/^http:\/\/127\.0\.0\.1:\d+$/);
 const served=[];
+const gameHTML=await readFile(resolve(root,"index.html"),"utf8");
+const waitingTile=gameHTML.match(/<button[^>]+class="ahn-node ahn-node--arena"[^>]*>[\s\S]*?<\/button>/)?.[0];
+const character=gameHTML.match(/<div id="charBack"[\s\S]*?(?=\n<!--[^\n]*[Ss]hare)/)?.[0];
+assert.ok(waitingTile&&waitingTile.includes("data-pack-signal-status"));
+assert.ok(character&&character.includes('aria-label="Character"'));
+
 const mime={".js":"application/javascript",".css":"text/css",".webp":"image/webp",".png":"image/png",".mp4":"video/mp4"};
 const markup=mode=>`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  #hubBack {position:relative;height:auto;min-height:0}
+  #hubBack .ahn-node--arena {position:relative;max-width:100%;height:100px;overflow:hidden}
+  #hubBack .ahn-node--arena img {max-width:100%;height:auto}
+  #hubSystemsDrawer {position:relative}
+</style>
+<button id="heroFrame" type="button">Open Character</button>
+${character}
+<section id="hubBack" class="ah-hub-network-v3" data-open="1"><div class="ahn-command-network">${waitingTile}</div></section>
 <div id="hubSystemsDrawer" data-open="0"><section data-pack-signal hidden aria-label="Arena notifications"><fieldset aria-label="Preferences"></fieldset><p role="status"></p></section></div>
 <script>
 const mode=${JSON.stringify(mode)};
@@ -22,7 +37,9 @@ window.apiPost=async(path,body={})=>{
   return data;
 };
 </script>
-<script src="/js/boot_loaders.js"></script>
+<link rel="stylesheet" href="/css/hub_premium.css">
+<script src="/js/toast_manager.js"></script><script src="/js/boot_loaders.js"></script>
+<script src="/js/home_nav.js"></script>
 <script src="/js/pack_signal.js"></script><script src="/js/start_router.js"></script>
 <script>
 AHBootLoaders.init({apiPost:window.apiPost,tg:Telegram.WebApp});
@@ -91,4 +108,51 @@ try {
   assert.ok(served.includes("/webapp/tactical-arena/state"));
   assert.equal(served.some(path=>/\/(queue|practice|start|command|publish)$/.test(path)),false);
   console.log("PASS Pack preferences at 320/390/430 CSS px; signed Pet replay, defense history and forwarded link; read-only navigation.");
+
+  // B stays outside Arena. A and B use distinct signed accounts with live
+  // queue entries. No notification fixtures, Playwright route responses,
+  // direct Telegram calls or manual refresh of B.
+  const b=await open(390), a=await open(390,null,"other");
+  b.setDefaultTimeout(15000); a.setDefaultTimeout(15000);
+  const badge=b.locator("[data-pack-signal-status]");
+  const toast=b.getByRole("button",{name:"Open Arena",exact:true});
+  await a.getByRole("button",{name:"Open Pet Arena",exact:true}).tap();
+  const find=a.getByRole("button",{name:/Find opponent/i});
+  const leave=a.getByRole("button",{name:/Leave queue/i});
+  const first=Date.now();
+  await find.tap();
+  await badge.waitFor();
+  await toast.waitFor();
+  console.log("QA Find opponent → Hub badge and toast:",Date.now()-first,"ms");
+  assert.equal(await b.locator("[data-pack-signal-presence=waiting]").count(),1);
+  assert.equal(await a.locator("[data-pack-signal-status]").isVisible(),false);
+  await leave.tap();
+  await badge.waitFor({state:"hidden"});
+  await toast.waitFor({state:"hidden"});
+  await b.evaluate(()=>HomeNav.closeAll());
+  await b.getByRole("button",{name:"Open Character"}).tap();
+  const char=b.getByRole("dialog",{name:"Character"});
+  await char.waitFor();
+  const outside=Date.now();
+  await find.tap();
+  await toast.waitFor();
+  assert.equal(await badge.isVisible(),false);
+  console.log("QA Find opponent → toast over Character:",Date.now()-outside,"ms");
+  await toast.tap();
+  await b.locator("#petArenaModal").waitFor();
+  assert.equal(await badge.isVisible(),false);
+  assert.equal(await toast.isVisible(),false);
+  await b.getByRole("button",{name:"Close Pet Arena",exact:true}).tap();
+  await char.waitFor();
+  await b.evaluate(()=>{HomeNav.closeAll();HomeNav.openHub();});
+  await badge.waitFor();
+  assert.equal(await toast.isVisible(),false);
+  await b.getByRole("button",{name:/Open Pet Arena, opponent waiting/i}).tap();
+  await b.locator("#petArenaModal").waitFor();
+  const callsBefore=served.filter(path=>path.endsWith("/pet-arena/queue")).length;
+  await b.getByRole("button",{name:/Find opponent/i}).tap();
+  await b.getByRole("button",{name:/Skip to result/i}).waitFor();
+  assert.equal(served.filter(path=>path.endsWith("/pet-arena/queue")).length,callsBefore+1);
+  await a.close(); await b.close();
+  console.log("PASS two signed Mini App accounts: Find opponent, live HUB badge and toast, leave clears, new ticket, toast opens Arena, no auto-join, real paired match.");
 } finally { await browser.close(); server.close(); }

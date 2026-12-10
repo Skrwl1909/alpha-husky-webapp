@@ -2144,3 +2144,22 @@ body.ah-perf-lite #hubBack.ah-hub-network-v3 :is(.ahn-command-core-orbit,.ahn-co
 #hubBack.ah-hub-network-v3 .ahn-deep-links summary {min-height:44px;cursor:pointer;}
 #hubBack.ah-hub-network-v3 .ahn-deep-links summary::after {height:12px;flex:0 0 12px;background:none;border:solid var(--command-cyan);border-width:0 1px 1px 0;transform:rotate(-45deg) scale(.55);}
 #hubBack.ah-hub-network-v3 .ahn-deep-links[open] summary::after {transform:rotate(45deg) scale(.55);}
+
+
+/* Stable Pack Signal hook; no continuous motion or layout shift. */
+#hubBack.ah-hub-network-v3 .ahn-node--arena [data-pack-signal-status] {
+  position:absolute;
+  z-index:3;
+  inset:6px 6px auto auto;
+  max-width:calc(100% - 12px);
+  padding:3px 6px;
+  border-radius:4px;
+  background:#111e28;
+  border:1px solid #7aa5bd;
+  color:#d8eeff;
+  font:700 clamp(9px,2.3vw,11px)/1.25 system-ui,sans-serif;
+  pointer-events:none;
+}
+#hubBack.ah-hub-network-v3 .ahn-node--arena [data-pack-signal-status][hidden] {
+  display:none;
+}
