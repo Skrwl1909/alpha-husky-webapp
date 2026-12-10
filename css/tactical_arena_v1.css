@@ -467,3 +467,34 @@
     font-size:.72rem;letter-spacing:0;overflow-wrap:normal;word-break:normal;
   }
 }
+
+.t-arena-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.t-arena-history > li {
+  padding: .75rem 0;
+  border-top: 1px solid rgba(159,187,207,.25);
+}
+.t-arena-history > li > p {
+  margin: .35rem 0;
+}
+.t-arena-root nav[aria-label="Arena sections"] > button {
+  min-height: 44px;
+}
+
+/* Tactical ranking: ordered podium, current player and match consent. */
+.t-arena-ranking{display:grid;gap:.75rem;min-width:0}
+.t-arena-ranking-you,.t-arena-rank-mode{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.25rem .7rem;margin:0;padding:.6rem .7rem;border:1px solid #426176;border-radius:.55rem;background:#111e29;color:#dfedf9}
+.t-arena-rank-mode[data-rated=true]{border-color:#a9864c;color:#ffdc9c;background:#251d14}
+.t-arena-podium,.t-arena-rank-list{margin:0;padding:0;list-style:none;display:grid;gap:.45rem}
+.t-arena-podium{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+.t-arena-podium li,.t-arena-rank-list li{display:grid;gap:.3rem;min-width:0;padding:.48rem;border:1px solid #4a5e6f;border-radius:.55rem;background:#16212e;overflow-wrap:anywhere}
+.t-arena-podium li:nth-child(1){border-color:#ba8e50;background:linear-gradient(#3a291c,#191b20)}
+.t-arena-podium li:nth-child(2){border-color:#a8b6c4;background:linear-gradient(#303d49,#19212b)}
+.t-arena-podium li:nth-child(3){border-color:#a97562;background:linear-gradient(#392c27,#1d2028)}
+.t-arena-podium li b,.t-arena-rank-list li b{color:#ffdc9c;font-size:1.12em}
+.t-arena-podium li button,.t-arena-rank-list li button{padding:.35rem .3rem;font-size:.68rem;letter-spacing:0;min-height:44px;white-space:nowrap}
+.t-arena-rank-list li{grid-template-columns:max-content minmax(0,1fr) max-content auto;align-items:center}
+.t-arena-ranking li[data-you=true]{outline:1px solid #8ad1f3;outline-offset:-3px}
