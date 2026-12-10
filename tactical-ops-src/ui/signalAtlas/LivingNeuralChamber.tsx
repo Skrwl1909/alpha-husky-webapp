@@ -104,6 +104,19 @@ export function LivingNeuralChamber({width:w,height:h,compact,heroId,nodes}:Prop
      <path d={chamfer(x,y,branchWidth,hh,17)} fill={paint('bayWall')} fillOpacity=".67" stroke="#49616b" strokeOpacity=".64"/>
      <path d={chamfer(x+7,y+7,branchWidth-14,hh-14,13)} fill="none" stroke={metal} strokeOpacity=".46"/>
      <path d={`M${x+16} ${y+8}H${x+branchWidth-16}`} stroke={n.state==='owned'?accent:metal} strokeOpacity=".7" strokeWidth="2"/>
+     {/* Structural mounts are centered on the actual talent rows; no extra graph edges. */}
+     {nodes.filter(t=>t.y>n.y&&Math.abs(t.x-n.x)<branchWidth/2).map(t=>{
+      const rw=t.family==='capstone'?(compact?40:44):compact?36:40;
+      const left=x+12,right=x+branchWidth-12;
+      const railY=t.y+16;
+      return <g key={t.id} opacity={t.state==='owned'?.84:.52}>
+       {t.x-rw>left&&<path d={`M${left} ${railY+12}L${left+8} ${railY}H${t.x-rw}`} fill="none" stroke="#050b11" strokeWidth="7"/>}
+       {t.x+rw<right&&<path d={`M${right} ${railY+12}L${right-8} ${railY}H${t.x+rw}`} fill="none" stroke="#050b11" strokeWidth="7"/>}
+       {t.x-rw>left&&<path d={`M${left} ${railY+10}L${left+8} ${railY-2}H${t.x-rw}`} fill="none" stroke={metal} strokeWidth="1.2"/>}
+       {t.x+rw<right&&<path d={`M${right} ${railY+10}L${right-8} ${railY-2}H${t.x+rw}`} fill="none" stroke={metal} strokeWidth="1.2"/>}
+       <path d={`M${t.x-10} ${t.y-rw-8}h20`} stroke={t.state==='owned'?accent:metal} strokeWidth="2" strokeDasharray="3 4"/>
+      </g>;
+     })}
     </g>;
   })}
   <ellipse cx={core?.x??cx} cy={core?.y??70} rx={Math.min(136,w/2-12)} ry="106" fill={paint('coreGlow')}/>

@@ -43,3 +43,35 @@ jobs:
             artifacts/atlas-v3/
           if-no-files-found: error
           retention-days: 7
+  # Temporary branch-only bundle handoff. This job does not execute build scripts.
+  record-reviewed-build:
+    needs: chamber-evidence
+    if: github.event_name == 'push' && github.ref == 'refs/heads/visual/signal-atlas-living-chamber-v1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: signal-atlas-chamber-diagnostic
+          path: /tmp/atlas-evidence
+      - name: Record exactly the tested canonical bundle on the Atlas draft branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(cat /tmp/atlas-evidence/chamber-build/source-commit.txt)" = "$GITHUB_SHA"
+          (cd /tmp/atlas-evidence/chamber-build && sha256sum -c SHA256SUMS)
+          test "$(git ls-remote origin refs/heads/visual/signal-atlas-living-chamber-v1 | cut -f1)" = "$GITHUB_SHA"
+          cp /tmp/atlas-evidence/chamber-build/js/tactical_ops.js js/tactical_ops.js
+          cp /tmp/atlas-evidence/chamber-build/js/boot_loaders.js js/boot_loaders.js
+          grep -q 'v3.9.33-atlas-chamber-v2' js/tactical_ops.js
+          grep -q 'tops-3.9.33-atlas-chamber-v2' js/boot_loaders.js
+          git add -- js/tactical_ops.js js/boot_loaders.js
+          test "$(git diff --cached --name-only | sort)" = "$(printf 'js/boot_loaders.js\njs/tactical_ops.js')"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'build(atlas): record canonical tested chamber bundle'
+          git push origin HEAD:refs/heads/visual/signal-atlas-living-chamber-v1
