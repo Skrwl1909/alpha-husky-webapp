@@ -18,6 +18,8 @@ export function verify(){
  const git=(...args)=>execFileSync('git',args,{cwd:root,maxBuffer:24*1024*1024});
  git('merge-base','--is-ancestor',base,'HEAD');git('merge-base','--is-ancestor',stage,'HEAD');
  assert.equal(git('diff','--name-only','-z','HEAD','--').length,0,'Dirty tracked candidate');
+ assert.equal(git('ls-files','--others','--exclude-standard','-z','--','index.html','map.json',
+   'tactical-ops-src','js','css','tools','images','assets','.github/workflows','docs').length,0,'Untracked release input');
  const tree=ref=>new Map(git('ls-tree','-r','-z',ref).toString().split('\0').filter(Boolean).map(s=>{
    const i=s.indexOf("\t");return [s.slice(i+1),s.slice(0,i)];
  }));
