@@ -493,6 +493,7 @@
           <div class="pa-card-title"><span class="pa-badge">${passiveIcon(p.key)}<h4>${e(p.name)}</h4></span><span class="pa-chip">Lv ${level ?? "—"}/${max ?? "—"}</span></div>
           <dl><div><dt>Current</dt><dd>${e(summarizeEffect(p.currentEffect) || "No effect listed")}</dd></div>
             <div class="pa-passive-next"><dt>${level !== null && level === max ? "Status" : "Next level"}</dt><dd>${e(level !== null && level === max ? "Fully upgraded" : summarizeEffect(p.nextEffect) || "Unavailable")}</dd></div></dl>
+          ${p.upgradeNote ? `<p class="pa-muted">${e(p.upgradeNote)}</p>` : ""}
           ${p.cost ? `<div class="pa-actions"><span class="pa-cost">${e(costText(p.cost))}</span>
            ${active ? `<button type="button" data-pa-dismiss>Cancel</button><button type="button" class="pa-primary" data-pa-upgrade="${e(p.key)}" ${canUpgrade ? "" : "disabled"}>Confirm Lv ${(level ?? 0)+1}</button>`
              : `<button type="button" data-pa-review="${e(p.key)}" ${canUpgrade ? "" : "disabled"}>${canUpgrade ? "Upgrade" : "Unavailable"}</button>`}</div>` : ""}</article>`;
@@ -701,12 +702,12 @@
     el("[data-pa-footer]").innerHTML = returnButton();
     const b = state.battle;
     const tag = b.mode ? label(b.mode) : "Confirmed duel";
-    const matchup = matchupLine(b.player,b.opponent);
+    const matchup = b.mode === "practice" ? "Practice · no archetype matchup bonus" : b.mode === "ranked" ? matchupLine(b.player,b.opponent) : "";
     el("[data-pa-content]").innerHTML = `<div class="pa-duel">
       <div class="pa-card-title"><h3 tabindex="-1" data-pa-battle-heading>${e(tag)}</h3>
         ${integer(b.wager) !== null ? `<span class="pa-muted">${integer(b.wager) ? shown(b.wager) + " Bones wager" : "No wager"}</span>` : ""}</div>
       <div class="pa-stage">
-        <div class="pa-combatants">${fighterMarkup(b.player,"player")}${fighterMarkup(b.opponent,"opponent")}</div>
+        <div class="pa-combatants">${fighterMarkup(b.player,"player")}${fighterMarkup(b.mode === "practice" ? {...b.opponent, archetype: null} : b.opponent,"opponent")}</div>
         <div class="pa-arena-view">
           <span class="pa-versus" aria-hidden="true">VS</span>
           <div class="pa-ground" aria-hidden="true"></div>
