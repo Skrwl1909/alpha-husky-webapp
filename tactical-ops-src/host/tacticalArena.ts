@@ -37,7 +37,18 @@ export type ArenaRosterUnit = {name:string;role:string;hp:number;atk:number;def?
 export type ArenaOpponent = {id:string;name:string;training:boolean;composition:string[]};
 export type ArenaHistory = {id:string; direction:"attack"|"defense"; opponent:string; training:boolean; revision:number|null;
   result:ArenaOutcome["outcome"]; finishedAt:number; you:number; rival:number; challenge:ArenaOpponent|null};
-type ArenaCompetition = {build:{savedSquadIds:string[]|null;published:{name:string;squadIds:string[];composition:string[];available:boolean}|null}; history:ArenaHistory[]};
+type ArenaStatChange = {unit:"alpha"|"pet";stat:"hp"|"atk"|"def"|"spd";published:number;current:number};
+function statChanges(raw:unknown):ArenaStatChange[] {
+  if(!Array.isArray(raw)||raw.length>8)return [];
+  return raw.flatMap(row=>{
+    if(!row||typeof row!=="object"||Array.isArray(row))return [];
+    const v=obj(row);
+    const unit=v.unit,stat=v.stat;
+    if((unit!=="alpha"&&unit!=="pet")||(stat!=="hp"&&stat!=="atk"&&stat!=="def"&&stat!=="spd")||!nat(v.published)||!nat(v.current)||v.published===v.current)return [];
+    return [{unit,stat,published:v.published,current:v.current}];
+  });
+}
+type ArenaCompetition = {build:{savedSquadIds:string[]|null;published:{name:string;squadIds:string[];composition:string[];available:boolean;freshness?:"current"|"outdated";statChanges:ArenaStatChange[]}|null}; history:ArenaHistory[]};
 export type ArenaState = {enabled:boolean;opponents:ArenaOpponent[];challenger:{options:{id:string;name:string}[];squadIds:string[]};match:ArenaMatch|null;published:boolean;competition?:ArenaCompetition;leaderboard?:ArenaLeaderboard};
 export type ArenaReplay = {frames:ArenaView[]};
 const cell=(v:unknown,cols:number,rows:number):v is Cell=>{const p=obj(v);return nat(p.c)&&p.c<cols&&nat(p.r)&&p.r<rows;};
@@ -127,7 +138,7 @@ function competition(raw:unknown):ArenaCompetition {
         result:h.result,finishedAt:h.finishedAt,you:h.you,rival:h.rival,challenge} as ArenaHistory;
   });
   return {build:{savedSquadIds:b.savedSquadIds===null?null:squad(b.savedSquadIds),
-    published:p?{name:p.name as string,squadIds:squad(p.squadIds),composition:p.composition as string[],available:p.available===true}:null},history};
+    published:p?{name:p.name as string,squadIds:squad(p.squadIds),composition:p.composition as string[],available:p.available===true,freshness:p.freshness==="outdated"||p.freshness==="current"?p.freshness:undefined,statChanges:statChanges(p.statChanges)}:null},history};
 }
 function rankPosition(raw:unknown):ArenaRankPosition{
   const v=obj(raw);

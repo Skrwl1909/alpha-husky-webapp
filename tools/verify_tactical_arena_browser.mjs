@@ -16,7 +16,7 @@ if(target&&!/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(target.url))throw Error("Back
 if(competition&&!target?.opponentInitData)throw Error("Competition QA requires two signed loopback fixtures.");
 const stored=target?null:JSON.parse(gunzipSync(await fs.readFile(new URL("./fixtures/tactical-arena-v1-browser.json.gz",import.meta.url))));
 const records=[];
-let simulateOff=false,command=0,phase="initial",failPreview=false;
+let simulateOff=false,command=0,phase="initial",failPreview=false,freshness="outdated";
 const apiLog=[];
 const stylesheet="/css/tactical_arena_v1.css";
 let stylesheetRequests=0;
@@ -41,9 +41,16 @@ function lookup(path,body){
  if(action==="state"){
   const v=structuredClone(stored.find(x=>x.path===path).result);
   if(simulateOff){v.enabled=false;v.challenger=null;v.opponents=[];}
+  if(phase==="progression"){
+   const squadIds=v.challenger.squadIds;
+   v.published=true;
+   v.competition={build:{savedSquadIds:squadIds,published:{name:"Owner sample build",squadIds,composition:["Howler","CNC","Shadow"],available:true,
+    freshness,statChanges:freshness==="outdated"?[{unit:"alpha",stat:"atk",published:28,current:29}]:[]}},history:[]};
+  }
   if(command>0)v.match=stored.filter(x=>x.path.endsWith("/tactical-arena/command"))[command-1].result.match;
   return v;
  }
+ if(action==="publish"&&phase==="progression") { freshness="current";return {ok:true}; }
  if(action==="command") {
   const entry=stored.filter(x=>x.path===path)[command];
   assert.deepEqual(body,entry.body);
@@ -230,7 +237,25 @@ async function competitionFlow(){
  console.log("PASS signed two-player Arena (mobile "+duelWidth+"px): private saved build, published challenge, withdrawn defense stays frozen, resume, historical replay and counter-challenge.");
 }
 try{
- if(competition){
+ if(process.env.ARENA_QA_PROGRESSION==="1"){
+  assert.ok(!target,"Projection browser fixtures run separately from signed server cases");
+  phase="progression";
+  const p=await open(duelWidth);
+  await challenges(p);
+  await p.getByRole("button",{name:"Open Tactical Arena",exact:true}).tap();
+  await p.getByRole("button",{name:"My Build",exact:true}).tap();
+  await p.getByText("Published build is out of date.",{exact:true}).waitFor();
+  await p.getByText(/Projected stats, published → current: Alpha ATK 28 → 29/).waitFor();
+  const update=p.getByRole("button",{name:"Update snapshot…",exact:true});
+  await update.tap();
+  assert.equal(apiLog.filter(x=>x.route.endsWith("/publish")).length,0,"No write before explicit confirmation");
+  await p.getByRole("button",{name:"Confirm publication",exact:true}).tap();
+  await p.getByText("Build published for new challenges.",{exact:true}).waitFor();
+  assert.equal(await p.getByText("Published build is out of date.",{exact:true}).count(),0);
+  assert.equal(apiLog.filter(x=>x.route.endsWith("/publish")).length,1);
+  assert.ok(await p.locator(".t-arena-screen").evaluate(el=>el.scrollWidth<=el.clientWidth));
+  console.log("PASS Tactical Arena progression feedback: confirms Update snapshot, clear stale status and real projected stat delta at "+duelWidth+" px");
+ }else if(competition){
   await competitionFlow();
  }else{
  phase="legacy";
