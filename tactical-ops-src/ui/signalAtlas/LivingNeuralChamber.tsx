@@ -20,8 +20,9 @@ export function LivingNeuralChamber({width:w,height:h,compact,heroId,nodes}:Prop
  const edges=nodes.flatMap(n=>n.requires.flatMap(key=>{
   const p=byId.get(key);if(!p)return [];
   const mid=(p.y+n.y)/2;
-  return [{key:n.id+':'+key,d:'M '+p.x+' '+p.y+' C '+p.x+' '+mid+', '+n.x+' '+mid+', '+n.x+' '+n.y}];
+  return [{key:n.id+':'+key,energized:p.state==='owned'&&n.state==='owned',acquired:p.state==='owned'&&n.state==='owned'&&n.acquired,d:'M '+p.x+' '+p.y+' C '+p.x+' '+mid+', '+n.x+' '+mid+', '+n.x+' '+n.y}];
  }));
+ const core=nodes.find(n=>n.family==='core');
  const artHeight=Math.min(h,540);
  return <div className="sav3-chamber" aria-hidden="true"><svg width={w} height={h} viewBox={'0 0 '+w+' '+h} focusable="false">
   <defs>
@@ -65,17 +66,26 @@ export function LivingNeuralChamber({width:w,height:h,compact,heroId,nodes}:Prop
    <path d={'M20 '+(y-5)+'H'+(cx-24)+'L'+(cx-17)+' '+y+'H'+(cx+17)+'L'+(cx+24)+' '+(y-5)+'H'+(w-20)} stroke="#51636b" strokeWidth="1" fill="none"/>
    <path d={'M20 '+(y-3)+'H'+(cx-25)+' M'+(cx+25)+' '+(y-3)+'H'+(w-20)} stroke="#040a0f" strokeWidth="3"/>
   </g>)}
-  <ellipse cx={cx} cy={70} rx={Math.min(136,w/2-12)} ry="106" fill={paint('coreGlow')}/>
+  <ellipse cx={core?.x??cx} cy={core?.y??70} rx={Math.min(136,w/2-12)} ry="106" fill={paint('coreGlow')}/>
+  {core&&<g transform={`translate(${core.x} ${core.y})`} className="sav3-chamber-reactor" fill="none">
+   <circle r="61" stroke="#0a1017" strokeWidth="8"/><circle r="59" stroke={accent} strokeOpacity=".35" strokeWidth="1.5"/>
+   <circle r="65" stroke={accent} strokeOpacity=".28" strokeDasharray="2 9"/>
+   {[0,90,180,270].map(a=><g key={a} transform={`rotate(${a})`}><path d="M-12 -53L-8 -60H8L12 -53" stroke="#77868a" strokeWidth="2"/><path d="M-5 -58H5" stroke={accent} strokeWidth="2"/></g>)}
+   {nodes.some(n=>n.acquired&&n.state==='owned')&&<circle className="sav3-chamber-unlock" r="65" stroke={accent} strokeWidth="3"/>}
+  </g>}
   <g className="sav3-chamber-conduits" fill="none" strokeLinecap="round" strokeLinejoin="round">
    {edges.map(e=><path key={e.key} d={e.d} stroke="#42545d" strokeWidth="7.5" opacity=".65"/>)}
    {edges.map(e=><path key={e.key} d={e.d} stroke="#080f16" strokeWidth="5.5"/>)}
+   {edges.filter(e=>e.energized).map(e=><path key={e.key} d={e.d} stroke={accent} strokeWidth="4" opacity=".27"/>)}
+   {edges.filter(e=>e.acquired).map(e=><path key={e.key} d={e.d} className="sav3-chamber-charge" stroke="#e2fff8" strokeWidth="3.5" pathLength="1"/>)}
   </g>
   {nodes.map(n=>{
    const r=n.family==='core'?(compact?44:46):n.family==='capstone'?(compact?37:41):compact?32:36;
    const tone=n.state==='owned'?accent:n.state==='available'?'#d7ae68':'#536673';
    return <g key={n.id} data-chamber-node={n.id} transform={'translate('+n.x+' '+n.y+')'} className={'sav3-chamber-socket '+n.state+(n.selected?' selected':'')+(n.acquired?' acquired':'')}>
     {n.state==='owned'&&<circle r={r+16} fill={paint('socketLight')}/>}
-    {n.acquired&&<circle className="sav3-chamber-unlock" r={r+10} fill="none" stroke="#c4f9ef" strokeWidth="3"/>}
+    {n.acquired&&n.state==='owned'&&<circle className="sav3-chamber-unlock" r={r+10} fill="none" stroke="#c4f9ef" strokeWidth="3"/>}
+    <path d={`M${-r-13} -8 H${-r-5} V8 H${-r-13} Z M${r+5} -8 H${r+13} V8 H${r+5} Z`} fill={paint('steel')} stroke="#526069" strokeWidth=".8"/>
     <circle r={r+7} fill="#090f15" stroke="#35464f" strokeWidth="1.2"/>
     <circle r={r+5} fill={paint('steel')} stroke="#080f15" strokeWidth="1.1"/>
     <circle r={r+2} fill={paint('socket')} stroke={tone} strokeOpacity={n.state==='locked'?.36:.7} strokeWidth="1"/>
