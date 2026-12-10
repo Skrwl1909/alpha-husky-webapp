@@ -150,3 +150,13 @@
 #petArenaModal .pa-podium-slot[data-you],#petArenaModal .pa-rank-row[data-you]{outline:1px solid var(--pa-ice);outline-offset:-1px}
 #petArenaModal .pa-rank-row{display:grid;grid-template-columns:minmax(25px,auto) minmax(0,1fr) auto;gap:8px;padding:8px 6px;border-bottom:1px solid var(--pa-line);overflow-wrap:anywhere}
 #petArenaModal [data-pa-rank-delta]{color:var(--pa-ice);font-weight:700}
+
+/* Same podium props as Tactical; data and queue come from Pet Arena as before. */
+#petArenaModal .pa-rank-heading{padding:.65rem .8rem;border:1px solid #547177;border-radius:.6rem;background:radial-gradient(ellipse at 75% 0,#315061,#102031 55%,#121a23);color:#fff0cf}
+#petArenaModal .pa-rank-heading h3{margin:.18rem 0 0;font-size:clamp(1.02rem,5vw,1.5rem);line-height:1.13}
+#petArenaModal .pa-podium{gap:.33rem}
+#petArenaModal .pa-podium-slot{grid-template-rows:var(--hall-art-size,clamp(3.45rem,17vw,4.65rem)) auto auto auto;font-size:clamp(.77rem,3.3vw,.94rem);line-height:1.2}
+#petArenaModal .pa-podium-slot[data-place="1"]{justify-content:stretch;--hall-art-size:clamp(4.35rem,22vw,5.7rem);--hall-art:url("/images/arena_ranking/v1/gold.webp");background:radial-gradient(ellipse at 50% 31%,#654624,transparent 59%),linear-gradient(#372c25,#141b29)}
+#petArenaModal .pa-podium-slot[data-place="2"]{--hall-art:url("/images/arena_ranking/v1/silver.webp");background:linear-gradient(#27384a,#131c29);color:#e2eef5}
+#petArenaModal .pa-podium-slot[data-place="3"]{--hall-art:url("/images/arena_ranking/v1/bronze.webp");background:linear-gradient(#3a2924,#171c28);color:#ffd0ac}
+#petArenaModal .pa-podium-slot::before{content:"";display:block;inline-size:100%;min-block-size:0;background:var(--hall-art,none) center bottom/contain no-repeat;pointer-events:none}
