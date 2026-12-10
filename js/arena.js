@@ -3,7 +3,7 @@
   "use strict";
 
   const API = "/webapp/pet-arena";
-  const ART_SHEET = "/css/pet_arena.css?v=living-frostbound-motion-v4";
+  const ART_SHEET = "/css/pet_arena.css?v=living-frostbound-motion-v5";
   const ART_ROOT = "/images/pet_arena/v1";
   // The canonical local adult portraits face left in their source files.
   // Unknown/alternate art and sprite sheet orientation keep the existing contract.
@@ -22,8 +22,8 @@
   const DODGE_LIFT = [0,0,0,-.012,-.02,0,-.016,-.008,0,0];
   // Registered mouth and forward-shoulder points in the exact two battle atlases.
   const HIT_ANCHORS = {
-    husky_alpha: {jaw:32,pelage:42},
-    icywolf_alpha:{jaw:21,pelage:32},
+    husky_alpha: {jaw:32,pelage:42,impactY:63},
+    icywolf_alpha:{jaw:21,pelage:32,impactY:65},
   };
   const motionPlans = new WeakMap();
   function advanceClip(container, clip, frame) {
@@ -58,7 +58,12 @@
     // Visual relocation is possible only on the two registered, decoded sprites.
     // Do not overshoot or move a legacy/proxy sprite.
     if (Math.abs(travel)>size*.80 || travel*(left?1:-1)<0) return;
-    motionPlans.set(sourceArt,{clip:"attack",size,dx:travel});
+    const stage=sourceArt.closest(".pa-arena-view").getBoundingClientRect();
+    const contactPoint={
+      x:shoulder-stage.left,
+      y:targetBounds.bottom-(1-dest.impactY/192)*rivalSize-stage.top
+    };
+    motionPlans.set(sourceArt,{clip:"attack",size,dx:travel,contactPoint});
     if (dodge) motionPlans.set(targetArt,{clip:"dodge",size:rivalSize,dx:(left?1:-1)*rivalSize*.105});
     else motionPlans.delete(targetArt);
   }
@@ -263,7 +268,7 @@
     const signedIdentity = pet.species == null || pet.pet_key == null || pet.species === pet.pet_key;
     const localMotion = animate && !staticMotion() && localAdult && art === localAdult && signedIdentity
       && w.PetSprite?.supportsTimedClips === true;
-    const spriteSheetUrl = localMotion ? `/images/pet_arena/motion-v2/${species}-5.webp`
+    const spriteSheetUrl = localMotion ? `/images/pet_arena/motion-v2/${species}-6.webp`
       : safeArtUrl(pet.spriteSheetUrl || pet.sprite_sheet_url);
     const spritePet = localMotion ? {...pet,spriteSheetUrl,sprite:ALPHA_MOTION} : {...pet,spriteSheetUrl};
     if (animate && !staticMotion() && art && spriteSheetUrl && w.PetSprite?.hasSprite?.(spritePet)) {
@@ -811,6 +816,9 @@
       const event = el(".pa-event"), contact = el(".pa-contact");
       delete contact.dataset.kind;
       delete contact.dataset.side;
+      delete contact.dataset.impactPinned;
+      contact.style.removeProperty("--pa-impact-x");
+      contact.style.removeProperty("--pa-impact-y");
       const passiveSide = Array.isArray(step.effects)
         ? step.effects.find(effect => PASSIVE_ART.has(effect?.key) && (effect.side === "player" || effect.side === "opponent"))?.side : "";
       if (!staticMotion() && animate && (kind || passiveSide)) {
@@ -818,6 +826,13 @@
         contact.getAnimations?.().forEach(a => a.cancel());
         contact.dataset.side = kind ? target.dataset.actor : passiveSide;
         contact.dataset.kind = kind || "passive";
+        const sourceArt=attacked?.querySelector(".pa-art");
+        const pin=sourceArt?.dataset.paTravel==="5" ? motionPlans.get(sourceArt)?.contactPoint : null;
+        if (pin && (kind==="hit" || kind==="critical")) {
+          contact.dataset.impactPinned="true";
+          contact.style.setProperty("--pa-impact-x",pin.x.toFixed(2)+"px");
+          contact.style.setProperty("--pa-impact-y",pin.y.toFixed(2)+"px");
+        }
         contact.animate?.([{opacity:0,transform:"scale(.76)"},{opacity:1,transform:"scale(1)",offset:.36},{opacity:0,transform:"scale(1.18)"}], {duration:330,easing:"ease-out"});
       }
       event.dataset.emphasis = step.critical === true && damage > 0 ? "critical" : step.dodge === true ? "dodge" : effects.length ? "passive" : damage > 0 ? "hit" : "";

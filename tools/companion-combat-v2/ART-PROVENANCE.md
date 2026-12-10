@@ -98,3 +98,17 @@ motion clips; measured minima Husky .4868 and Icy Wolf .4542. The short
 motion retains the accepted model silhouettes and never sources the rejected
 generated charge or dodge sheets. QA should check movement quality at mobile
 scale, not infer naturalness from the Jacobian alone.
+
+### Optional next pass: impact clarity and planted recoil
+
+Husky Alpha and Icy Wolf Alpha use separately eased sternum/shoulder and
+elbow compression after confirmed hits, with all four authored foot support
+pins unchanged. No alteration to charge, traveling dodge, verdict, XP or
+event clock. The scene projects a single local glint to the opponent's
+registered shoulder when the exact canonical pair reaches frame 5 on a
+confirmed hit. The generic fallback remains; a recorded dodge cannot
+activate the contact pin. The unchanged static, Lite, noncanonical and
+reduced motion paths keep their earlier presentation. New atlases total
+880,600 bytes (+7,232 versus the articulation candidate) with the same
+1920×1152 allocation. Interior inverse Jacobian during hurt: Husky .6384,
+Icy Wolf .4586, checked on original project portraits.

@@ -286,3 +286,14 @@
 #petArenaModal .pa-actor:has(.pa-art[data-pa-travel]){z-index:2}
 #petArenaModal .pa-actor .pa-art[data-pa-travel]{will-change:translate}
 #petArenaModal .pa-actor::before{translate:var(--pa-shadow-shift,0px) 0;}
+
+/* A confirmed contact on the exact alpha pair is luminous at the physical
+   shoulder contact point, not on the ground marker. Dodge keeps its ring. */
+#petArenaModal .pa-contact[data-impact-pinned=true]{
+  left:var(--pa-impact-x);top:var(--pa-impact-y);width:clamp(40px,14vw,60px);
+  height:clamp(40px,14vw,60px);translate:-50% -50%;
+  background:radial-gradient(ellipse,#fff6d9cc 5%,#e9bb957e 21%,#e2794838 41%,transparent 68%);
+}
+#petArenaModal .pa-contact[data-impact-pinned=true][data-kind=critical]{
+  background:radial-gradient(ellipse,#fff5c8ef 5%,#ffc577ac 18%,#f1934f58 37%,transparent 69%);
+}

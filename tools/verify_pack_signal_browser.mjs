@@ -13,10 +13,10 @@ const livingCapture = process.env.LIVING_PET_CAPTURE;
 const expectMotion = process.env.LIVING_EXPECT_ALPHA_MOTION === "1";
 const compareArt = process.env.LIVING_PET_ART_AB === "1";
 const previousArt = process.env.LIVING_PET_COMPARE_PREVIOUS === "1";
-const functionalBase = previousArt ? "8636a1d2c529118f2969d8d9b700b1ff889699b1" : "736e0991473691233f29d59e60262e171d4a9d5a";
+const functionalBase = previousArt ? "7ecd455a41f2ec788064d13a8865401657c73c6c" : "736e0991473691233f29d59e60262e171d4a9d5a";
 const baselineFiles = compareArt ? Object.fromEntries(
   ["js/arena.js","css/pet_arena.css","js/pet_sprite.js",
-    ...(previousArt ? ["images/pet_arena/motion-v2/husky_alpha-4.webp","images/pet_arena/motion-v2/icywolf_alpha-4.webp"] : [])].map(name=>
+    ...(previousArt ? ["images/pet_arena/motion-v2/husky_alpha-5.webp","images/pet_arena/motion-v2/icywolf_alpha-5.webp"] : [])].map(name=>
     ["/"+name,execFileSync("git",["show",functionalBase+":"+name])])) : {};
 if (livingCapture) await mkdir(livingCapture,{recursive:true});
 const gameHTML=await readFile(resolve(root,"index.html"),"utf8");
@@ -102,7 +102,10 @@ try {
           return { frame:Number(art?.dataset.paTravel ?? -1), x:parseFloat(art?.style.translate || "0"),
             clip:art?.querySelector("[data-pet-timed-clips]")?.__petSprite?.state };
         };
-        window.motionAtEvent.push({player:member("player"),opponent:member("opponent"),event:lines[n-1].textContent});
+        const pin=document.querySelector(".pa-contact");
+        window.motionAtEvent.push({player:member("player"),opponent:member("opponent"),event:lines[n-1].textContent,
+          pin:pin?.dataset.impactPinned, sound:pin?.dataset.kind,
+          y:parseFloat(pin?.style.getPropertyValue("--pa-impact-y")||"0")});
         window.receiptFrames.push({
           event:lines[n-1].textContent,hp:[...document.querySelectorAll(".pa-fighter progress")].map(x=>x.value)
         });
@@ -310,15 +313,17 @@ try {
         const motion=await page.evaluate(()=>window.motionAtEvent);
         const damage=motion.filter(item=>/ damage(?: · Critical)?(?: •|$)/.test(item.event));
         assert.ok(damage.length>=2);
-        if (baseline) assert.ok(motion.every(row=>row.player.x===0&&row.opponent.x===0));
+        if (baseline) assert.ok(damage.every(row=>!row.pin));
         else {
           const attackers=damage.map(row=>row.player.clip==="attack"?row.player:row.opponent);
           assert.ok(attackers.every(a=>a.clip==="attack"&&a.frame===5&&Math.abs(a.x)>=40),"physical contact on the same displayed frame as confirmed damage");
           assert.ok(attackers.some(a=>a.x>0) && attackers.some(a=>a.x<0),"both hero companions performed a charge");
+          assert.ok(damage.every(hit=>hit.pin==="true"&&hit.y>18),"confirmed physical hits alone pin impact near the actual target shoulder");
           const misses=motion.filter(item=>/was dodged/.test(item.event));
           for(const e of misses) {
             const d=e.player.clip==="dodge"?e.player:e.opponent, a=e.player.clip==="attack"?e.player:e.opponent;
             assert.equal(d.clip,"dodge");
+            assert.ok(!e.pin,"no hit pin on a recorded dodge");
             assert.equal(d.frame,5);
             assert.ok(Math.abs(d.x)>10 && Math.sign(d.x)===Math.sign(a.x),"using recorded dodge to move away before impact");
           }

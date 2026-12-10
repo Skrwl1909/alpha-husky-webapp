@@ -14,6 +14,7 @@ import json, numpy as np
 from jaw import JAW_KEYS, mouth_pose
 from brace import flex
 from locomotion import ATT,DOD,articulated_pose
+from recoil import transfer
 
 ROOT = Path(__file__).resolve().parents[2]
 SIZE, COLS = 192, 10
@@ -78,11 +79,13 @@ def bake(species, rig):
     atlas=Image.new('RGBA',(SIZE*COLS,SIZE*(len(POSES)+2)))
     min_jacobian = 1
     locomotion_jacobian = 1
+    recoil_jacobian=1
     beats=[*(enumerate(POSES.items())),(5,('victory',VICTORY))]
     for y,(name,keys) in beats:
         for col,k in enumerate(keys):
             raster=mouths[col] if name=='attack' else neutral
             src,dst=(articulated_pose(transform,species,rig,name,col) if name in ('attack','dodge')
+                     else transfer(transform,species,rig,k,col) if name=="hurt"
                      else transform(rig,k,species=='icywolf_alpha'))
             coords=RBFInterpolator(dst,src,degree=1)(grid).reshape(SIZE,SIZE,2)
             cx,cy=coords.transpose(2,0,1)
@@ -92,6 +95,7 @@ def bake(species, rig):
             local_min=float(jac[frame_[:,:,3]>128].min())
             min_jacobian=min(min_jacobian,local_min)
             if name in ('attack','dodge'): locomotion_jacobian=min(locomotion_jacobian,local_min)
+            if name=='hurt': recoil_jacobian=min(recoil_jacobian,local_min)
             frame_[:,:,:3] *= 255/np.maximum(1,frame_[:,:,3:4])
             frame=Image.fromarray(np.rint(frame_).clip(0,255).astype('uint8'))
             frame.putalpha(frame.getchannel('A'))
@@ -99,6 +103,7 @@ def bake(species, rig):
             assert bbox[0] > 0 and bbox[2] < SIZE and bbox[1] > 0 and bbox[3] < SIZE, (species, name, col, bbox)
             atlas.paste(frame,(col*SIZE,y*SIZE))
     assert min_jacobian > .35, (species,min_jacobian)
+    assert recoil_jacobian > .45, (species,recoil_jacobian)
     assert locomotion_jacobian > .43, (species,locomotion_jacobian)
     # Loss follow-through: contact recoil, compression through the existing
     # brace with grounded paw pads, separately drawn lowered key, then the
@@ -128,7 +133,7 @@ def bake(species, rig):
                 atlas.paste(frame,(frame_no*SIZE,offset))
                 brace_floor.append(round(deformation_floor,4))
         key_hashes[pose]=sha256(key.read_bytes()).hexdigest()
-    out = OUT / f'{species}-5.webp'
+    out = OUT / f'{species}-6.webp'
     atlas.save(out,method=6,quality=84)
     return dict(source_sha256=sha256(source.read_bytes()).hexdigest(),atlas_sha256=sha256(out.read_bytes()).hexdigest(),
                 bytes=out.stat().st_size, texture=list(atlas.size),frames=sum(map(len,POSES.values()))+7+len(VICTORY),
@@ -136,6 +141,7 @@ def bake(species, rig):
                 defeat_illustration_sha256=key_hashes, defeat_floor_px=last_floor, defeat_pose_count=7,
                 defeat_contact_and_hold_ms=[0,250], defeat_compression_minimum_inverse_jacobian=min(brace_floor),
                 minimum_locomotion_inverse_jacobian=round(locomotion_jacobian,4),
+                minimum_recoil_inverse_jacobian=round(recoil_jacobian,4),
                 minimum_inverse_jacobian=round(min_jacobian,4))
 
 if __name__=='__main__':
