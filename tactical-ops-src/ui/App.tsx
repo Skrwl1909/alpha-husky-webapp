@@ -1943,13 +1943,14 @@ function Op03ReplayResult(){
  </section>;
 }
 
-export function TacticalApp() {
+export function TacticalApp({defense}:{defense?:{state:ArenaState; id:string; pending:boolean}}={}) {
   const [, refreshSpine] = useState(0);
   useEffect(() => firstSession()?.subscribe(() => refreshSpine(n => n + 1)), []);
   const receipt = firstSession()?.view().result;
 
   const screen = useBattleStore((s) => s.screen);
-  const [arena,setArena]=useState<ArenaState|null>(null);
+  const [arena,setArena]=useState<ArenaState|null>(defense?.state??null);
+  useEffect(()=>{if(defense)setArena(defense.state);},[defense]);
   useEffect(()=>{if(screen!=="war-table")setArena(null);},[screen]);
   const replayOp03=useBattleStore(s=>s.replayRun?.operationId==="op03"&&s.replayRun.runId===s.currentRunKey);
   const lastHowl = useBattleStore((s) => s.lastHowl);
@@ -1992,7 +1993,8 @@ export function TacticalApp() {
     <div className="t-shell" data-screen={receipt?.confirmed ? "results" : screen}>
       {receipt?.confirmed ? <RecordedFirstResult receipt={receipt} /> : <>
       {screen === "hub" ? <Hub /> : null}
-      {screen === "war-table" ? arena ? <TacticalArena initial={arena} onExit={()=>setArena(null)}/> : <WarTable openArena={setArena}/> : null}
+      {screen === "war-table" ? arena ? <TacticalArena key={arena===defense?.state?defense.id:"arena"} initial={arena}
+        defense={arena===defense?.state?defense:undefined} onExit={()=>setArena(null)}/> : <WarTable openArena={setArena}/> : null}
       {screen === "brief" ? useBattleStore.getState().selectedMissionId===COUNTERSTRIKE_ID ? <CounterstrikeBrief/> : <Brief /> : null}
       {screen === "battle" ? <><BattleScreen />{!replayOp03?<><DeadAirArrival key={"dead:"+useBattleStore.getState().currentRunKey}/><C1ArrivalCinematic key={useBattleStore.getState().currentRunKey}/></>:null}</> : null}
       {screen === "sector" ? <Sector /> : null}

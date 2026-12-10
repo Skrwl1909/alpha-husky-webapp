@@ -193,18 +193,19 @@ function Ranking({board,busy,onChallenge}:{board:ArenaLeaderboard;busy:boolean;o
     <p className="t-arena-fine">Challenge an AI-controlled saved squad. Defense does not change your rating.</p>
   </section>;
 }
-export function TacticalArena({initial,onExit}:{initial:ArenaState;onExit:()=>void}){
+export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExit:()=>void;defense?:{id:string;pending:boolean}}){
   const [state,setState]=useState(initial);
   const [opponentId,setOpponent]=useState(initial.opponents[0]?.id??"");
   const [squad,setSquad]=useState(initial.competition?.build.savedSquadIds??initial.challenger.squadIds);
-  const [screen,setScreen]=useState<"battle"|"build"|"history"|"ranking">("battle");
+  const [screen,setScreen]=useState<"battle"|"build"|"history"|"ranking">(defense?"history":"battle");
   const [historyRival,setHistoryRival]=useState<ArenaOpponent|null>(null);
-  const [notice,setNotice]=useState("");
+  const [notice,setNotice]=useState(defense?.pending&&!initial.competition?.history.some(h=>h.id===defense.id&&h.direction==="defense")
+    ? "Your published squad defends with AI. The result appears here when the duel finishes." : "");
   const [previewState,setPreview]=useState<{
     key:string; value?:ArenaPreview; error?:string; code?:string
   }|null>(null);
   const [previewRetry,setPreviewRetry]=useState(0);
-  const [showMatch,setShowMatch]=useState(Boolean(initial.match));
+  const [showMatch,setShowMatch]=useState(!defense&&Boolean(initial.match));
   const [chosen,setChosen]=useState<string|null>(null);
   const [slot,setSlot]=useState<number|null>(null);
   const [busy,setBusy]=useState(false);
@@ -311,6 +312,7 @@ export function TacticalArena({initial,onExit}:{initial:ArenaState;onExit:()=>vo
           <section aria-label="Recent duels">
             {state.competition?.history.length?<ol className="t-arena-history">{state.competition.history.map(h=>
               <li key={h.id}>
+                {defense?.id===h.id&&h.direction==="defense"?<span className="t-kicker">FROM YOUR ARENA SIGNAL</span>:null}
                 <strong>{h.direction==="defense"?"Defense":h.training?"Training":"Attack"} · {h.result==="victory"?"Victory":h.result==="defeat"?"Defeat":"Draw"}</strong>
                 <p>{h.opponent} · Relay {h.you} – {h.rival}</p>
                 <div className="t-arena-row">

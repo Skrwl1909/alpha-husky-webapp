@@ -224,7 +224,8 @@
     var param = consumeTelegramStartRoute();
     if (!param) return false;
 
-    var handler = ROUTE_HANDLERS[param];
+    var signal = /^ps1_([0-9a-f]{32})$/.exec(param);
+    var handler = signal ? function () { return global.PackSignal?.open(signal[1]) || false; } : ROUTE_HANDLERS[param];
     if (typeof handler !== "function") {
       global.__AH_STARTAPP_ROUTED__ = true;
       dbgWarn("Unsupported startapp param", param);
@@ -267,7 +268,7 @@
             global.__AH_STARTAPP_ROUTED__ = true;
             state.running = false;
             clearTimer();
-            dbgWarn("Startapp route not opened in retry window", { param: param, attempts: attempt });
+            dbgWarn("Startapp route not opened in retry window", { param: signal ? "pack-signal" : param, attempts: attempt });
             return;
           }
 
