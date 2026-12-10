@@ -13,6 +13,7 @@ from scipy.ndimage import map_coordinates
 import json, numpy as np
 from jaw import JAW_KEYS, mouth_pose
 from brace import flex
+from locomotion import ATT,DOD,articulated_pose
 
 ROOT = Path(__file__).resolve().parents[2]
 SIZE, COLS = 192, 10
@@ -35,12 +36,10 @@ RIGS = {
 POSES = {
  'idle': ((0,0,0,0,0),(.7,0,-1.8,-1.5,1.8),(1.0,.4,-3,-2.5,3),(.6,.4,-3.3,-2.7,4),
      (-.3,0,-2.8,-2.4,4.4),(-.75,-.35,-1.9,-1.6,3.3),(-.7,0,-.9,-.9,2.1),(-.25,0,-.15,-.4,.85),(0,0,0,0,0)),
- 'attack': ((0,0,0,0,0),(4,5,5,2,1),(8,11,12,4,2),(4,4,13,7,-1),(-4,-15,17,11,-4),
-     (-8,-29,21,14,-5),(-5,-24,18,12,-4),(-3,-10,13,8,-2),(0,-2,5,3,-.5),(0,0,0,0,0)),
+ "attack": ATT,
  'hurt': ((0,0,0,0,0),(-12,16,7,6,-3),(-9,13,12,8,-4),(-6,8,8,6,-3),
      (-3,3,5,3,-2),(-1,1,2,1,-1),(0,0,0,0,0)),
- 'dodge': ((0,0,0,0,0),(5,10,17,8,-1),(12,19,29,16,-5),(11,17,33,18,-5),
-     (7,13,23,12,-3),(4,7,13,6,-1),(2,3,6,3,-.5),(0,0,0,0,0))
+ "dodge": DOD
 }
 VICTORY = ((0,0,0,0,0),(4,-1,-3,-2,.9),(8,-3,-6,-4,1.3),
            (10,-6,-4,-4,1.7),(11,-8,-4,-4,2.3),(9,-6,-4,-3,2.6),
@@ -78,17 +77,21 @@ def bake(species, rig):
     grid=np.column_stack((xx.ravel(),yy.ravel()))
     atlas=Image.new('RGBA',(SIZE*COLS,SIZE*(len(POSES)+2)))
     min_jacobian = 1
+    locomotion_jacobian = 1
     beats=[*(enumerate(POSES.items())),(5,('victory',VICTORY))]
     for y,(name,keys) in beats:
         for col,k in enumerate(keys):
             raster=mouths[col] if name=='attack' else neutral
-            src,dst=transform(rig,k,species=='icywolf_alpha')
+            src,dst=(articulated_pose(transform,species,rig,name,col) if name in ('attack','dodge')
+                     else transform(rig,k,species=='icywolf_alpha'))
             coords=RBFInterpolator(dst,src,degree=1)(grid).reshape(SIZE,SIZE,2)
             cx,cy=coords.transpose(2,0,1)
             dxdy,dxdx=np.gradient(cx); dydy,dydx=np.gradient(cy)
             jac=(dxdx*dydy - dxdy*dydx)
             frame_ = np.stack([map_coordinates(raster[:,:,i],[cy,cx],order=1,mode='constant') for i in range(4)],axis=2)
-            min_jacobian=min(min_jacobian,float(jac[frame_[:,:,3]>128].min()))
+            local_min=float(jac[frame_[:,:,3]>128].min())
+            min_jacobian=min(min_jacobian,local_min)
+            if name in ('attack','dodge'): locomotion_jacobian=min(locomotion_jacobian,local_min)
             frame_[:,:,:3] *= 255/np.maximum(1,frame_[:,:,3:4])
             frame=Image.fromarray(np.rint(frame_).clip(0,255).astype('uint8'))
             frame.putalpha(frame.getchannel('A'))
@@ -96,6 +99,7 @@ def bake(species, rig):
             assert bbox[0] > 0 and bbox[2] < SIZE and bbox[1] > 0 and bbox[3] < SIZE, (species, name, col, bbox)
             atlas.paste(frame,(col*SIZE,y*SIZE))
     assert min_jacobian > .35, (species,min_jacobian)
+    assert locomotion_jacobian > .43, (species,locomotion_jacobian)
     # Loss follow-through: contact recoil, compression through the existing
     # brace with grounded paw pads, separately drawn lowered key, then the
     # unchanged settled pose at the existing 250ms time. No pose crossfade.
@@ -124,13 +128,14 @@ def bake(species, rig):
                 atlas.paste(frame,(frame_no*SIZE,offset))
                 brace_floor.append(round(deformation_floor,4))
         key_hashes[pose]=sha256(key.read_bytes()).hexdigest()
-    out = OUT / f'{species}-4.webp'
+    out = OUT / f'{species}-5.webp'
     atlas.save(out,method=6,quality=84)
     return dict(source_sha256=sha256(source.read_bytes()).hexdigest(),atlas_sha256=sha256(out.read_bytes()).hexdigest(),
                 bytes=out.stat().st_size, texture=list(atlas.size),frames=sum(map(len,POSES.values()))+7+len(VICTORY),
                 attack_jaw_deg=list(JAW_KEYS), victory_pose_count=len(VICTORY),
                 defeat_illustration_sha256=key_hashes, defeat_floor_px=last_floor, defeat_pose_count=7,
                 defeat_contact_and_hold_ms=[0,250], defeat_compression_minimum_inverse_jacobian=min(brace_floor),
+                minimum_locomotion_inverse_jacobian=round(locomotion_jacobian,4),
                 minimum_inverse_jacobian=round(min_jacobian,4))
 
 if __name__=='__main__':

@@ -159,6 +159,7 @@
     function showFallback() {
       canvas.style.display = "none";
       fallback.style.display = "";
+      opts.onClipFrame?.("idle",0);
     }
 
     function showCanvas() {
@@ -183,6 +184,7 @@
         frameW,
         frameH
       );
+      opts.onClipFrame?.(state,cell);
     }
 
     function tick(ts) {
@@ -232,10 +234,21 @@
       parked = false;
       state = (clips ? Object.hasOwn(clips,nextState) : STATES.includes(nextState)) ? nextState : "idle";
       frame = 0;
-      last = 0;
+      last = opts.onClipFrame ? global.performance.now() : 0;
       draw();
       start();
       return api;
+    }
+
+    // Match the contact artwork to the existing authoritative replay timeout
+    // without changing event scheduling or pushing a new combat action.
+    function syncClipFrame(name, cell) {
+      if (!clips || !opts.onClipFrame || disposed || !eligible() || !visible || !ready || state!==name) return;
+      const limit=clips[name].frames-1;
+      if (!Number.isInteger(cell) || cell<0 || cell>limit || frame>cell+clips[name].hold) return;
+      frame=cell+clips[name].hold;
+      last=global.performance.now();
+      draw();
     }
 
     function park(nextState, cell) {
@@ -283,6 +296,7 @@
       canvas,
       fallback,
       play,
+      syncClipFrame,
       park,
       destroy,
       get state() { return state; },

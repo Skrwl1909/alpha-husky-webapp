@@ -13,10 +13,10 @@ const livingCapture = process.env.LIVING_PET_CAPTURE;
 const expectMotion = process.env.LIVING_EXPECT_ALPHA_MOTION === "1";
 const compareArt = process.env.LIVING_PET_ART_AB === "1";
 const previousArt = process.env.LIVING_PET_COMPARE_PREVIOUS === "1";
-const functionalBase = previousArt ? "4274cd7528e7a016461e47700db6b97ad3e8244c" : "736e0991473691233f29d59e60262e171d4a9d5a";
+const functionalBase = previousArt ? "8636a1d2c529118f2969d8d9b700b1ff889699b1" : "736e0991473691233f29d59e60262e171d4a9d5a";
 const baselineFiles = compareArt ? Object.fromEntries(
   ["js/arena.js","css/pet_arena.css","js/pet_sprite.js",
-    ...(previousArt ? ["images/pet_arena/motion-v2/husky_alpha-3.webp","images/pet_arena/motion-v2/icywolf_alpha-3.webp"] : [])].map(name=>
+    ...(previousArt ? ["images/pet_arena/motion-v2/husky_alpha-4.webp","images/pet_arena/motion-v2/icywolf_alpha-4.webp"] : [])].map(name=>
     ["/"+name,execFileSync("git",["show",functionalBase+":"+name])])) : {};
 if (livingCapture) await mkdir(livingCapture,{recursive:true});
 const gameHTML=await readFile(resolve(root,"index.html"),"utf8");
@@ -85,7 +85,7 @@ try {
       ...(record && livingCapture ? {recordVideo:{dir:livingCapture,size:{width,height:844}}} : {})});
     if (trace) await page.addInitScript(()=>{
       window.receiptFrames=[];
-      window.lossCells=[];
+      window.lossCells=[]; window.motionAtEvent=[];
       const draw=CanvasRenderingContext2D.prototype.drawImage;
       CanvasRenderingContext2D.prototype.drawImage=function(...args) {
         if (this.canvas.closest('[data-phase=defeat]') && args.length===9 && args[2]===768)
@@ -97,6 +97,12 @@ try {
         const lines=document.querySelectorAll("[data-pa-log] li");
         if (lines.length<=n) return;
         n=lines.length;
+        const member = side=> {
+          const art=document.querySelector('[data-actor="'+side+'"] .pa-art');
+          return { frame:Number(art?.dataset.paTravel ?? -1), x:parseFloat(art?.style.translate || "0"),
+            clip:art?.querySelector("[data-pet-timed-clips]")?.__petSprite?.state };
+        };
+        window.motionAtEvent.push({player:member("player"),opponent:member("opponent"),event:lines[n-1].textContent});
         window.receiptFrames.push({
           event:lines[n-1].textContent,hp:[...document.querySelectorAll(".pa-fighter progress")].map(x=>x.value)
         });
@@ -296,11 +302,28 @@ try {
       if (previousArt) {
         assert.match(trails.at(-1).result,/knockout/i,"loss-motion A/B requires a genuine signed knockout");
         const cells=[...new Set(await page.evaluate(()=>window.lossCells))];
-        const expected=baseline ? 2 : 6;
+        const expected=6;
         assert.equal(cells.at(-1),expected,"final loss pose freezes at the correct atlas cell");
         assert.ok(cells.includes(0),"loss begins with initial recoil");
         if (!baseline) assert.ok(cells.includes(5),"losing companion displayed the new lowered recovery key");
         console.log("PASS "+name+" signed knockout loss cell trace: "+cells.join(","));
+        const motion=await page.evaluate(()=>window.motionAtEvent);
+        const damage=motion.filter(item=>/ damage(?: · Critical)?(?: •|$)/.test(item.event));
+        assert.ok(damage.length>=2);
+        if (baseline) assert.ok(motion.every(row=>row.player.x===0&&row.opponent.x===0));
+        else {
+          const attackers=damage.map(row=>row.player.clip==="attack"?row.player:row.opponent);
+          assert.ok(attackers.every(a=>a.clip==="attack"&&a.frame===5&&Math.abs(a.x)>=40),"physical contact on the same displayed frame as confirmed damage");
+          assert.ok(attackers.some(a=>a.x>0) && attackers.some(a=>a.x<0),"both hero companions performed a charge");
+          const misses=motion.filter(item=>/was dodged/.test(item.event));
+          for(const e of misses) {
+            const d=e.player.clip==="dodge"?e.player:e.opponent, a=e.player.clip==="attack"?e.player:e.opponent;
+            assert.equal(d.clip,"dodge");
+            assert.equal(d.frame,5);
+            assert.ok(Math.abs(d.x)>10 && Math.sign(d.x)===Math.sign(a.x),"using recorded dodge to move away before impact");
+          }
+          console.log("PASS signed authored impact at frame 5 for",damage.length,"contacts; actual displacement on",misses.length,"recorded dodges.");
+        }
       }
       if (livingCapture) {
         await page.screenshot({path:livingCapture+"/signed-identical-receipt-"+name+".png"});

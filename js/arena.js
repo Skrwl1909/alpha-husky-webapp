@@ -3,7 +3,7 @@
   "use strict";
 
   const API = "/webapp/pet-arena";
-  const ART_SHEET = "/css/pet_arena.css?v=living-frostbound-motion-v3";
+  const ART_SHEET = "/css/pet_arena.css?v=living-frostbound-motion-v4";
   const ART_ROOT = "/images/pet_arena/v1";
   // The canonical local adult portraits face left in their source files.
   // Unknown/alternate art and sprite sheet orientation keep the existing contract.
@@ -12,10 +12,56 @@
   const ALPHA_MOTION = Object.freeze({
     frameW:192, frameH:192, cols:10, rows:Object.freeze({
       idle:{row:0,frames:9,fps:7}, attack:{row:1,frames:10,fps:24},
-      hurt:{row:2,frames:7,fps:24}, dodge:{row:3,frames:8,fps:24},
+      hurt:{row:2,frames:7,fps:24}, dodge:{row:3,frames:10,fps:24},
       defeat:{row:4,frames:7,fps:24}, victory:{row:5,frames:9,fps:12}
     })
   });
+  const LUNGE = [0,-.05,-.07,.08,.62,1,.86,.59,.23,0];
+  const EVADE = [0,-.05,.18,.51,.88,1,.65,.31,.10,0];
+  const ATTACK_LIFT = [0,0,0,-.008,-.039,0,-.027,-.019,-.008,0];
+  const DODGE_LIFT = [0,0,0,-.012,-.02,0,-.016,-.008,0,0];
+  // Registered mouth and forward-shoulder points in the exact two battle atlases.
+  const HIT_ANCHORS = {
+    husky_alpha: {jaw:32,pelage:42},
+    icywolf_alpha:{jaw:21,pelage:32},
+  };
+  const motionPlans = new WeakMap();
+  function advanceClip(container, clip, frame) {
+    const motion=motionPlans.get(container);
+    if (!motion || motion.clip!==clip) {
+      if (container.hasAttribute("data-pa-travel")) {
+        delete container.dataset.paTravel;
+        container.style.removeProperty("translate");
+        container.closest("[data-actor]")?.style.removeProperty("--pa-shadow-shift");
+      }
+      return;
+    }
+    const progress=(clip === "attack" ? LUNGE : EVADE)[frame] || 0;
+    const lift=(clip === "attack" ? ATTACK_LIFT : DODGE_LIFT)[frame] || 0;
+    container.dataset.paTravel=String(frame);
+    container.closest("[data-actor]")?.style.setProperty("--pa-shadow-shift", (motion.dx*progress).toFixed(2)+"px");
+    container.style.translate=`${(motion.dx*progress).toFixed(2)}px ${(motion.size*lift).toFixed(2)}px`;
+  }
+  function choreography(source, target, dodge) {
+    if (!source?.ready || !target?.ready || !source.el.dataset.paSpecies || !target.el.dataset.paSpecies) return;
+    const sourceArt=source.el.parentElement, targetArt=target.el.parentElement;
+    const left=sourceArt.closest("[data-actor]").dataset.actor==="player";
+    const sourceBounds=source.canvas.getBoundingClientRect(), targetBounds=target.canvas.getBoundingClientRect();
+    const size=Math.min(sourceBounds.width,sourceBounds.height);
+    const rivalSize=Math.min(targetBounds.width,targetBounds.height);
+    if (!size || !rivalSize) return;
+    const xAt=(rect,displaySize,coord,mirrored)=>rect.left+rect.width/2+(coord/192-.5)*displaySize*(mirrored?-1:1);
+    const src=HIT_ANCHORS[source.el.dataset.paSpecies], dest=HIT_ANCHORS[target.el.dataset.paSpecies];
+    const muzzle=xAt(sourceBounds,size,src.jaw,left);
+    const shoulder=xAt(targetBounds,rivalSize,dest.pelage,!left);
+    const travel=shoulder-muzzle;
+    // Visual relocation is possible only on the two registered, decoded sprites.
+    // Do not overshoot or move a legacy/proxy sprite.
+    if (Math.abs(travel)>size*.80 || travel*(left?1:-1)<0) return;
+    motionPlans.set(sourceArt,{clip:"attack",size,dx:travel});
+    if (dodge) motionPlans.set(targetArt,{clip:"dodge",size:rivalSize,dx:(left?1:-1)*rivalSize*.105});
+    else motionPlans.delete(targetArt);
+  }
   const ALPHA_CONTACT_MS = Math.round(5 * 1000 / ALPHA_MOTION.rows.attack.fps);
   const PASSIVE_ART = new Set(["savage_execute","iron_fur","blood_rage","phantom_step","backstab","venom_fang","void_howl","soul_drain","glitch_burst"]);
   function crest(key, className = "") {
@@ -217,13 +263,15 @@
     const signedIdentity = pet.species == null || pet.pet_key == null || pet.species === pet.pet_key;
     const localMotion = animate && !staticMotion() && localAdult && art === localAdult && signedIdentity
       && w.PetSprite?.supportsTimedClips === true;
-    const spriteSheetUrl = localMotion ? `/images/pet_arena/motion-v2/${species}-4.webp`
+    const spriteSheetUrl = localMotion ? `/images/pet_arena/motion-v2/${species}-5.webp`
       : safeArtUrl(pet.spriteSheetUrl || pet.sprite_sheet_url);
     const spritePet = localMotion ? {...pet,spriteSheetUrl,sprite:ALPHA_MOTION} : {...pet,spriteSheetUrl};
     if (animate && !staticMotion() && art && spriteSheetUrl && w.PetSprite?.hasSprite?.(spritePet)) {
       try {
         const api = w.PetSprite.mount(container, spritePet, {state:"idle",fallbackUrl:art,
-          mirror:localMotion ? !mirror : mirror, timedClips:Boolean(localMotion), alt:text(pet.name)});
+          mirror:localMotion ? !mirror : mirror, timedClips:Boolean(localMotion), alt:text(pet.name),
+          ...(localMotion ? {onClipFrame:(clip,i)=>advanceClip(container,clip,i)} : {})});
+        if(api&&localMotion) api.el.dataset.paSpecies=species;
         if (api) {
           state.sprites.push(api);
           const fallback = api.fallback;
@@ -879,6 +927,12 @@
     w.clearTimeout(state.contact); state.contact = 0;
     const battle = state.battle;
     const event = battle.events[state.step++];
+    if (animate && (event.actor==="player" || event.actor==="opponent")) {
+      const primary=event.actor==="player" ? state.playerSprite : state.opponentSprite;
+      const secondary=event.actor==="player" ? state.opponentSprite : state.playerSprite;
+      primary?.syncClipFrame?.("attack",5);
+      if(event.dodge===true) secondary?.syncClipFrame?.("dodge",5);
+    }
     applyEvent(event, animate);
     const run = state.run;
     if (state.step === battle.events.length) {
@@ -910,6 +964,7 @@
     const sourceSprite = active === "player" ? state.playerSprite : state.opponentSprite;
     const targetSprite = active === "player" ? state.opponentSprite : state.playerSprite;
     el(`[data-actor="${active}"]`).dataset.recordedRole = "preparing";
+    choreography(sourceSprite,targetSprite,event.dodge===true);
     sourceSprite?.play?.("attack");
     if (event.dodge === true && targetSprite?.ready && targetSprite.el.dataset.petTimedClips) targetSprite.play("dodge");
     const contactDelay = sourceSprite?.ready && sourceSprite.el.dataset.petTimedClips ? ALPHA_CONTACT_MS : 145;

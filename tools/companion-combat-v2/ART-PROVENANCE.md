@@ -78,3 +78,23 @@ Long locomotion evasion, full lunge and additional species remain HOLD.
   landmarks drift, and oversized crystals change canonical identity. No
   experimental traveling pose is referenced by the runtime. Use the source
   handoff's independently layered limbs and dedicated recovery keys.
+
+### Increment: canonical approach, contact, evasion and recovery
+
+The new attack/dodge keys are projected entirely from each unchanged canonical
+master and its existing local jaw hinge. The four separate paw tracks are
+annotated for counter-motion during preparation, one push-off phase, airborne
+approach, grounded contact, and separated recovery. Joint derivatives from
+each foot drive the corresponding lower leg and upstream limb independently,
+rather than offsetting a static master. Floor-plane root travel is then applied
+at each presented frame, with small lift interpolation and separate shadow
+shift. The target's path on evasion is away from the registered contact point.
+At the existing replay contact timer a presentation-only sample prioritizes
+the fifth-index key; the timer, event, log, HP and outcome are unaffected.
+
+A deeper neck-angle test folded Husky facial topology and was discarded.
+This CPU bake asserts interior inverse Jacobian >0.43 for the authored
+motion clips; measured minima Husky .4868 and Icy Wolf .4542. The short
+motion retains the accepted model silhouettes and never sources the rejected
+generated charge or dodge sheets. QA should check movement quality at mobile
+scale, not infer naturalness from the Jacobian alone.

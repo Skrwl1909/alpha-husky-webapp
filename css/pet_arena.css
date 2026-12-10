@@ -282,3 +282,7 @@
   html:not(.ah-perf-lite) #petArenaModal[data-pa-scene=faceoff] .pa-ice-haze{animation:pa-haze-enter .64s ease-out both}
 }
 @keyframes pa-haze-enter{from{opacity:0;transform:translateY(3%)}to{opacity:.72;transform:none}}
+/* Paired, physically authored clips can travel within the stage, not the HUD. */
+#petArenaModal .pa-actor:has(.pa-art[data-pa-travel]){z-index:2}
+#petArenaModal .pa-actor .pa-art[data-pa-travel]{will-change:translate}
+#petArenaModal .pa-actor::before{translate:var(--pa-shadow-shift,0px) 0;}

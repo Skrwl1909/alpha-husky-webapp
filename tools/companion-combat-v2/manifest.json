@@ -1,13 +1,13 @@
 {
   "husky_alpha": {
     "source_sha256": "d7da7a805a257ff09f7f2dbcc811d3ff45713f0deb28fef9915064b76664d63d",
-    "atlas_sha256": "a6310a25c3b9b72566458fb1626ad914210f26722aad394c56a36a01cb1cd6a4",
-    "bytes": 418042,
+    "atlas_sha256": "cbbb8d5f3e3c74ba942aa00d3cc1b8c13e865223acc924056b864b24c23ff7e6",
+    "bytes": 454902,
     "texture": [
       1920,
       1152
     ],
-    "frames": 50,
+    "frames": 52,
     "attack_jaw_deg": [
       0,
       0,
@@ -33,17 +33,18 @@
       250
     ],
     "defeat_compression_minimum_inverse_jacobian": 0.8086,
-    "minimum_inverse_jacobian": 0.4682
+    "minimum_locomotion_inverse_jacobian": 0.4868,
+    "minimum_inverse_jacobian": 0.4868
   },
   "icywolf_alpha": {
     "source_sha256": "f4d1e4417223b7233b450f46d6420c0b4053e03aa66d28fc292888235e4ae372",
-    "atlas_sha256": "1d2df7a532171c4091bc93e996b6a8d51b1b36d4c921d55ba53494cd68c29b8c",
-    "bytes": 393244,
+    "atlas_sha256": "5440406e653b129233cebc7bf0c11c257b4ebb4288ee92d687045d5daf3d6f7c",
+    "bytes": 418466,
     "texture": [
       1920,
       1152
     ],
-    "frames": 50,
+    "frames": 52,
     "attack_jaw_deg": [
       0,
       0,
@@ -69,6 +70,7 @@
       250
     ],
     "defeat_compression_minimum_inverse_jacobian": 0.8211,
-    "minimum_inverse_jacobian": 0.392
+    "minimum_locomotion_inverse_jacobian": 0.4542,
+    "minimum_inverse_jacobian": 0.4542
   }
 }

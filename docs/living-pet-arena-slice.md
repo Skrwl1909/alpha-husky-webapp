@@ -29,3 +29,24 @@ atlases are 1920×1152, total **811,286 bytes** (+53,086 bytes over the previous
 art), with identical texture allocation and the existing exact-species,
 visible, full-motion lazy-load gate. Full charging and traveling dodge are not
 active; the character identity and support-paw checks rejected those sources.
+
+### Alpha-pair contact and evasive movement
+
+This review candidate adds independent joint/paw columns for load, push-off,
+forward travel, planted contact and recovery, plus a backward evasive step
+before the recorded miss. The shot stays within the same arena stage. A
+registered jaw aligns horizontally with the other hero's forward shoulder;
+a dodge shifts that target away from the original approach. The lighting
+anchor follows horizontal travel; no hit is invented, and HP/log release
+retains the current replay timer. The renderer paints the authored fifth-index
+contact cell at that existing time. Touch controls and defeat/victory rows
+remain unchanged.
+
+The shot is limited to the canonical Husky Alpha and Icy Wolf Alpha. Lite,
+reduced motion, failed assets, other identities and offscreen frames retain
+the current fallback. Exact art loads on demand. The two atlases total
+873,368 bytes (+62,082 bytes over the grounded-KO candidate), still
+1920×1152 each, with no extra atlas or texture allocation. The more extreme
+neck extension failed visual QA and is not present in the candidate. This
+is an owner-review draft of stylized articulated motion, not physical
+capture, and physical Android / Telegram review remains outstanding.
