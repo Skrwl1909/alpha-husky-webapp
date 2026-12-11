@@ -280,7 +280,7 @@
     const signedIdentity = pet.species == null || pet.pet_key == null || pet.species === pet.pet_key;
     const localMotion = animate && !staticMotion() && localAdult && art === localAdult && signedIdentity
       && w.PetSprite?.supportsTimedClips === true;
-    const spriteSheetUrl = localMotion ? (species === "icywolf_alpha" ? "/images/pet_arena/motion-v2/icywolf_alpha-shoulder-pilot-1.webp" : `/images/pet_arena/motion-v2/${species}-7.webp`)
+    const spriteSheetUrl = localMotion ? (species === "icywolf_alpha" ? "/images/pet_arena/motion-v2/icywolf_alpha-shoulder-pilot-1.webp" : species === "husky_alpha" ? "/images/pet_arena/motion-v2/husky_alpha-organic-q82-1.webp" : `/images/pet_arena/motion-v2/${species}-7.webp`)
       : safeArtUrl(pet.spriteSheetUrl || pet.sprite_sheet_url);
     const spritePet = localMotion ? {...pet,spriteSheetUrl,sprite:ALPHA_MOTION} : {...pet,spriteSheetUrl};
     if (animate && !staticMotion() && art && spriteSheetUrl && w.PetSprite?.hasSprite?.(spritePet)) {
