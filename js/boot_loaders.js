@@ -531,7 +531,7 @@
     }
     const loadScript = getLoadScript();
     return await once("arena", async () => {
-      const path = "js/arena.js?release=pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7";
+      const path = "js/arena.js?release=pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-icy-shoulder-pilot-1";
       try {
         await loadScript(path);
         if (typeof global.Arena?.open !== "function") throw new Error("Pet Arena module unavailable");
