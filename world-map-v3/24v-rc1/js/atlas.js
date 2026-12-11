@@ -12,6 +12,10 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
  // fetched only after the angle settles; never repeatedly decode during a drag.
  const cache=new Map(),loading=new Map(),retryAfter=new Map();let current=0,desired=0,w=320,h=700,pr=1,scale=1,offx=0,offy=0,active=true;
  let sheet=null,sheetNight=null,md=null,stableAt=performance.now(),lastDesired=0,actualLoads=0;
+ // Citadel's matched projections only; preserve the original renderer for other regions.
+ const coherent=base.pathname.endsWith('/citadel-continuous-v1/');
+ let handoffAt=0,wasInteractive=false,heldIndex=-1,heldQuality=0,previousQuality=1,qualityArt=null,qualityCtx=null;
+ const smooth=v=>{v=clamp(v,0,1);return v*v*(3-2*v)};
  function prune(){while(cache.size>2){const k=[...cache.keys()].find(k=>k!==current&&k!==desired);if(k===undefined)break;cache.delete(k)}}
  function night(index,entry){if(entry.night||entry.loadingNight||(entry.retryNightAt||0)>performance.now())return;entry.loadingNight=true;image(url(frames[index].nightFile)).then(i=>{entry.loadingNight=false;if(active&&cache.get(index)===entry){entry.night=i;artKey=''}}).catch(()=>{entry.loadingNight=false;entry.retryNightAt=performance.now()+15000})}
  async function acquire(index,withNight=false){index=(index+frames.length)%frames.length;if(cache.has(index)){let e=cache.get(index);if(withNight)night(index,e);return e}if(loading.has(index))return loading.get(index);if((retryAfter.get(index)||0)>performance.now())throw Error("Atlas view temporarily unavailable");
@@ -25,8 +29,8 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
    const dayImage=await image(url(info.day));if(!active)return;sheet=dayImage;artKey='';gestureKey='';
    try{const nightImage=await image(url(info.night));if(active){sheetNight=nightImage;artKey='';gestureKey=''}}catch{}
  }catch{}};
- void initSheet();
- await acquire(0,false);
+ if(coherent){await acquire(0,false);void initSheet();}
+ else{void initSheet();await acquire(0,false);}
  function drawSheet(src,index,ctx,x,y,dw,dh){const sx=(index%md.columns)*md.width,sy=Math.floor(index/md.columns)*md.height;ctx.drawImage(src,sx,sy,md.width,md.height,x,y,dw,dh)}
  let positions=[];let seed=382,rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
  for(let i=0;i<38;i++)positions.push([rand(),rand(),.012+rand()*.025,.5+rand()]);
@@ -43,10 +47,24 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
   }
   const settled=!interactive&&performance.now()-stableAt>145;
   if(settled&&(!cache.has(current)||(phase>.025&&!cache.get(current).night)))void acquire(current,phase>.025).catch(()=>{});
-  calc(state);let f=frames[current],im=cache.get(current);const useHQ=!!im&&(!interactive||!sheet);const src=useHQ?im.day:sheet||im?.day;const srcNight=useHQ?(im.night||sheetNight):sheetNight||im?.night;
-  metrics.atlasFrames=cache.size;metrics.motionReady=!!sheet;metrics.nightMotionReady=!!sheetNight;metrics.imageLoads=actualLoads;metrics.angle=f.angle;
+  calc(state);let f=frames[current],im=cache.get(current);
   const light=Math.round(phase*28)/28,ih=scale*f.size[1]/f.size[0];
-  const key=[current,Math.round(offx*2),Math.round(offy*2),Math.round(scale*2),light,useHQ,!!srcNight].join(':');
+  const useHQ=!!im&&(!interactive||!sheet);const src=useHQ?im.day:sheet||im?.day;const srcNight=useHQ?(im.night||sheetNight):sheetNight||im?.night;
+  let quality=useHQ?1:0;
+  if(coherent){
+   if(interactive&&!wasInteractive){heldIndex=current;heldQuality=previousQuality;}
+   if(heldIndex!==current)heldQuality=0;
+   if(interactive&&!heldQuality)handoffAt=0;
+   if(interactive&&heldQuality){quality=heldQuality;}
+   else if(!sheet){quality=im?1:0;}
+   else if(interactive||!settled||!im||((light>.02)&&!im.night)){quality=0;handoffAt=0;}
+   else{handoffAt||=performance.now();quality=motion?Math.round(16*smooth((performance.now()-handoffAt)/235))/16:1;}
+   if(!interactive&&wasInteractive&&heldQuality===1&&im){quality=1;handoffAt=performance.now()-235;}
+   previousQuality=quality;wasInteractive=interactive;
+  }
+  metrics.atlasFrames=cache.size;metrics.motionReady=!!sheet;metrics.nightMotionReady=!!sheetNight;metrics.imageLoads=actualLoads;metrics.angle=f.angle;
+  const key=[current,Math.round(offx*2),Math.round(offy*2),Math.round(scale*2),light,coherent?quality:useHQ,!!srcNight].join(':');
+  if(coherent&&canvas.dataset.citadelTier!==String(quality))canvas.dataset.citadelTier=String(quality);
   if(interactive&&key===gestureKey){metrics.skippedPaints=(metrics.skippedPaints||0)+1;return}
   gestureKey=interactive?key:'';metrics.paints=(metrics.paints||0)+1;if(interactive)metrics.interactivePaints=(metrics.interactivePaints||0)+1;
   ctx.setTransform(pr,0,0,pr,0,0);ctx.clearRect(0,0,w,h);
@@ -55,10 +73,35 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
     if(compact)drawSheet(src,current,dst,offx,offy,scale,ih);else dst.drawImage(src,offx,offy,scale,ih);dst.filter='none';
     if(srcNight&&light>.01){dst.globalAlpha=light;if(srcNight===sheetNight)drawSheet(srcNight,current,dst,offx,offy,scale,ih);else dst.drawImage(srcNight,offx,offy,scale,ih);dst.globalAlpha=1}
    };
+   const texture=(dst,day,night)=>{
+    // Both passes share one camera and matte; pure night draws one texture.
+    const draw=t=>{if(t===sheet||t===sheetNight)drawSheet(t,current,dst,offx,offy,scale,ih);else dst.drawImage(t,offx,offy,scale,ih);};
+    if(light>=.99&&night){draw(night);return;}
+    if(day){
+     dst.filter=!night&&light>.02?'brightness('+lerp(1,.44,light).toFixed(3)+') saturate('+lerp(1,.75,light).toFixed(3)+')':'none';
+     draw(day);dst.filter='none';
+    }
+    if(night&&light>.01){dst.globalAlpha=light;draw(night);dst.globalAlpha=1;}
+   };
+   const drawCoherent=dst=>{
+    if(quality===1){texture(dst,im?.day||sheet,im?.night||(!sheetNight?null:sheetNight));return;}
+    texture(dst,sheet||im?.day,sheetNight||(!sheet?im?.night:null));
+    if(quality===0||!im)return;
+    if(light<=.01||light>=.99){
+     const exact=light>=.99?im.night:im.day;if(!exact)return;dst.globalAlpha=quality;dst.drawImage(exact,offx,offy,scale,ih);dst.globalAlpha=1;return;
+    }
+    // Mixed daylight/twilight gets a matched composite, never HQ day + compact night.
+    if(!qualityArt){qualityArt=document.createElement('canvas');qualityCtx=qualityArt.getContext('2d',{alpha:true});}
+    if(!qualityCtx)return;
+    if(qualityArt.width!==canvas.width||qualityArt.height!==canvas.height){qualityArt.width=canvas.width;qualityArt.height=canvas.height;}
+    qualityCtx.setTransform(pr,0,0,pr,0,0);qualityCtx.clearRect(0,0,w,h);texture(qualityCtx,im.day,im.night);
+    dst.globalAlpha=quality;dst.drawImage(qualityArt,0,0,w,h);dst.globalAlpha=1;
+   };
+   const stageDraw=coherent?drawCoherent:drawArt;
    // During interaction draw directly, avoiding an extra full-canvas copy each frame.
    // When stationary cache the background and animate the much cheaper overlays.
-   if(interactive){drawArt(ctx);artKey=''}else{
-    if(key!==artKey){artKey=key;artCtx.setTransform(pr,0,0,pr,0,0);artCtx.clearRect(0,0,w,h);drawArt(artCtx)}ctx.drawImage(art,0,0,w,h)
+   if(interactive){stageDraw(ctx);artKey=''}else{
+    if(key!==artKey){artKey=key;artCtx.setTransform(pr,0,0,pr,0,0);artCtx.clearRect(0,0,w,h);stageDraw(artCtx)}ctx.drawImage(art,0,0,w,h)
    }
   }
   // Gesture path draws only the terrain. No dozens of glow, actor or snow draws.
@@ -91,5 +134,5 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
    ctx.strokeStyle=hue;ctx.globalAlpha=.65;ctx.lineWidth=.8;ctx.beginPath();ctx.ellipse(q.x,q.y,clamp(scale*.016,5,11),clamp(scale*.009,3,7),0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;
   }
   ctx.fillStyle='#d9e7ec';for(let i=0;i<positions.length;i++){let p=positions[i];if(motion){p[0]=(p[0]+dt*.014+1)%1;p[1]=(p[1]+dt*p[2])%1}ctx.globalAlpha=.18+p[3]*.24;ctx.fillRect(p[0]*w,p[1]*h,Math.max(.65,p[3]*1.12),Math.max(.65,p[3]*1.12))}ctx.globalAlpha=1;metrics.triangles=0;metrics.drawCalls=1;
- },project(p,id){let f=frames[current];return {...coord(f.pins[id]||[.5,.5,0]),occluded:f.visiblePins?.[id]===false}},resize(x,y){w=x;h=y;pr=Math.min(devicePixelRatio||1,1.12,Math.sqrt(650000/(x*y)));canvas.width=Math.round(x*pr);canvas.height=Math.round(y*pr);art.width=canvas.width;art.height=canvas.height;artKey='';gestureKey=''},dispose(){active=false;cache.clear();loading.clear();retryAfter.clear();sheet=sheetNight=null;md=null;canvas.width=canvas.height=art.width=art.height=1}}
+ },project(p,id){let f=frames[current];return {...coord(f.pins[id]||[.5,.5,0]),occluded:f.visiblePins?.[id]===false}},resize(x,y){w=x;h=y;pr=Math.min(devicePixelRatio||1,1.12,Math.sqrt(650000/(x*y)));canvas.width=Math.round(x*pr);canvas.height=Math.round(y*pr);art.width=canvas.width;art.height=canvas.height;artKey='';gestureKey=''},dispose(){active=false;cache.clear();loading.clear();retryAfter.clear();sheet=sheetNight=null;md=null;if(qualityArt){qualityArt.width=qualityArt.height=1;qualityArt=null;qualityCtx=null;}canvas.width=canvas.height=art.width=art.height=1}}
 }

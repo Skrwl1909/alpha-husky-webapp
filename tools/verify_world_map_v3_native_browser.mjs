@@ -24,6 +24,7 @@ try {
   {width:320},{width:390},{width:430},{width:844,height:390},{width:390,gesture:true},{width:390,safe:true,height:690},
   {width:390, fail:true},{width:390, query:"?map_v3=0"},{width:390, query:"?map_v3=1",kill:true},
   {width:390, slow:true},{width:390, frontierBaseline:true},{width:390, frontierAssetFail:true},
+  {width:390,citadelAssetFail:true},{width:390,citadelRollback:true},{width:390,citadelMotionFail:true},{width:390,citadelProjectionMismatch:true},
   ...(process.env.MAP_V3_VIDEO?[{width:390,gesture:true,frontierBaseline:true}]:[]),
  ].filter(s=>!process.env.MAP_V3_CASE||(process.env.MAP_V3_CASE==="gesture"&&s.gesture)||(process.env.MAP_V3_CASE==="safe"&&s.safe)||(process.env.MAP_V3_CASE==="landscape"&&s.width===844))) {
   const page=await browser.newPage({isMobile:true,hasTouch:true,reducedMotion:!spec.gesture&&spec.width===390&&!spec.safe?"no-preference":"reduce",viewport:{width:spec.width,height:spec.height||844},...(process.env.MAP_V3_VIDEO&&spec.gesture?{recordVideo:{dir:process.env.MAP_V3_VIDEO+"/"+(spec.frontierBaseline?"baseline":"expanded"),size:{width:390,height:844}}}:{})});
@@ -33,13 +34,21 @@ try {
   },spec);
   page.on("pageerror",e=>console.warn("App:",e.message));
   const pathRoot="/world-map-v3/24v-rc1/";
-  let assets=0, failed=false, forgeReads=0, releaseHost;
+  let assets=0, citadelCandidateRequests=0, failed=false, forgeReads=0, releaseHost;
   const unlockHost=new Promise(resolve=>{releaseHost=resolve});
   await page.route("**/*", async route=>{
    const r=route.request(), u=new URL(r.url());
    if(u.pathname.startsWith(pathRoot))assets++;
    if(spec.slow&&u.pathname===pathRoot+"js/game-host.js")await unlockHost;
    if(spec.frontierAssetFail&&u.pathname===pathRoot+"assets/world/expanded-night-010.webp"){failed=true;return route.fulfill({status:503,body:"QA forced unavailable"});}
+   if(u.pathname.startsWith(pathRoot+"assets/citadel-continuous-v1/"))citadelCandidateRequests++;
+   if(spec.citadelProjectionMismatch&&u.pathname===pathRoot+"assets/citadel-continuous-v1/views.json"){
+    const views=JSON.parse(readFileSync("world-map-v3/24v-rc1/assets/citadel-continuous-v1/views.json","utf8"));
+    views[0].pins.vault_forge[0]+=.1; // Valid JSON/angles, wrong canonical geometry.
+    failed=true;return route.fulfill({json:views});
+   }
+   if(spec.citadelMotionFail&&u.pathname===pathRoot+"assets/citadel-continuous-v1/motion.json"){failed=true;return route.fulfill({status:503,body:"QA motion manifest unavailable"});}
+   if((spec.fail||spec.citadelAssetFail)&&u.pathname===pathRoot+"assets/citadel-continuous-v1/view-025.webp"){failed=true;return route.fulfill({status:503,body:"QA forced unavailable"});}
    if(spec.fail&&u.pathname===pathRoot+"assets/citadel/view-025.webp"){failed=true;return route.fulfill({status:503,body:"QA forced unavailable"});}
    if(r.method()==="OPTIONS")return route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"POST","access-control-allow-headers":"authorization,content-type"}});
    if(u.pathname.startsWith("/webapp/")){
@@ -49,7 +58,7 @@ try {
    return u.origin===url?route.continue():route.abort();
   });
   try {
-   await page.goto(url+"/__world_map_v3"+(spec.query||(spec.frontierBaseline?"?frontier=baseline":"")),{waitUntil:"domcontentloaded"});
+   await page.goto(url+"/__world_map_v3"+(spec.query||(spec.frontierBaseline?"?frontier=baseline":spec.citadelRollback?"?citadel=baseline":"")),{waitUntil:"domcontentloaded"});
    await page.waitForFunction(()=>window.HomeNav&&window.MapSectionsV2&&window.closeMapCanonical);
    if(spec.safe)await page.evaluate(()=>{
     // A known progression gate (not a substitute for the native entry router).
@@ -148,6 +157,21 @@ try {
    await frame.locator("#stage[data-first-paint=true]").waitFor();
    const lens=await canvas.evaluate(()=>({angles:window.__livingQA?.angleCount,ready:window.__livingQA?.ready}));
    assert.deepEqual(lens,{angles:24,ready:true});
+   assert.equal(await frame.locator("#stage").getAttribute("data-regional-context"),spec.citadelAssetFail||spec.citadelRollback||spec.citadelProjectionMismatch?"baseline":"citadel");
+   if(spec.citadelRollback)assert.equal(citadelCandidateRequests,0,"Citadel-only rollback never loads the new render pack");
+   if(spec.citadelAssetFail)assert.ok(failed,"a failed candidate primary frame must fall back to LIVE V3 Citadel");
+   if(spec.citadelProjectionMismatch)assert.ok(failed,"an altered projection must fall back instead of moving any POI");
+   if(spec.citadelMotionFail){
+    const subframe=await (await frameElement.elementHandle()).contentFrame();
+    await subframe.waitForFunction(()=>window.__livingQA?.angle===25);
+    await canvas.press("ArrowRight");
+    await subframe.waitForFunction(()=>window.__livingQA?.angle===40);
+    assert.ok(failed);
+    assert.equal(await subframe.evaluate(()=>window.__livingQA?.motionReady),false,"without a motion manifest draw decoded HQ views, never an invented blend");
+    console.log("PASS Citadel HQ-only fallback when motion metadata is unavailable");
+   }
+
+
    const regionMs=Date.now()-regionStart;
    const board=await canvas.boundingBox(),toolbar=await frame.locator("#places").boundingBox();
    assert.ok(board.height>=embed.height*.98&&board.width>=embed.width*.98,"region art expands to the real viewport");
