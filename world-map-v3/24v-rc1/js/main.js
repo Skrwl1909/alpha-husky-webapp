@@ -26,6 +26,7 @@ const citadelContextBase=base('citadel-continuous-v1');
 const unifiedContext=Object.freeze({
  blackglass_reach:['blackglass-continuous-v1','32ca4cf14f85ad8cb1dfd0a6ab788382b53d6e43cf52d8c9f5a29aacb32ca0eb'],
  iron_march:['iron-march-continuous-v1','daa23fe0d12f68d3b0dfe7f5939fac69f2fff2af26c886d8bfe13d6df250d764'],
+ locked_horizons:['locked-horizons-continuous-v1','653fadf7832de97eb499681d35cea991da16ace61efbf2e77603f93b94f65b2e'],
 });
 const citadelProjectionSha='3ea1f6d5b428f60545f0936a88132df4577b4006b301aff7d9e3049d890ab63e';
 const contextFor=id=>!embedded?null:id==='citadel'?(citadelContext?[citadelContextBase,citadelProjectionSha]:null):

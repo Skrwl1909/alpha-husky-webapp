@@ -44,6 +44,8 @@ jobs:
           (cd "$historical/world-map-v3/24v-rc1" && sha256sum --strict -c ../../docs/world-map-v3-expanded-frontier.sha256)
           git archive b9de087d4b789ee098386cc9d531202d2b554832 world-map-v3/24v-rc1 docs/world-map-v3-continuous-citadel.sha256 | tar -x -C "$historical"
           (cd "$historical/world-map-v3/24v-rc1" && sha256sum --strict -c ../../docs/world-map-v3-continuous-citadel.sha256)
+          git archive 332ad871800621c0020adaedab8187376e043c96 world-map-v3/24v-rc1 docs/world-map-v3-unified-regions.sha256 | tar -x -C "$historical"
+          (cd "$historical/world-map-v3/24v-rc1" && sha256sum --strict -c ../../docs/world-map-v3-unified-regions.sha256)
           (cd world-map-v3/24v-rc1 && sha256sum --strict -c ../../docs/world-map-v3-unified-regions.sha256)
       - run: node tools/verify_world_map_v3_game_session.mjs
       - run: node tools/verify_world_map_v3_native_browser.mjs

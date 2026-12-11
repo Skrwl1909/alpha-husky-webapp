@@ -10,7 +10,7 @@ const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 /* tools/verify_unified_continuous_world_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_unified_continuous_world_provenance.mjs').trim()) {
- const expected='3c1e1d14e9866552e95819747a7604690a007ed1';
+ const expected='30b425d450e9f4100e55dc6630a05382003e462b';
  assert.equal(git('rev-parse','HEAD:tools/verify_unified_continuous_world_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--path=tools/verify_unified_continuous_world_provenance.mjs','tools/verify_unified_continuous_world_provenance.mjs').trim(),expected);
  const {verifyUnifiedContinuousWorld}=await import('./verify_unified_continuous_world_provenance.mjs');
