@@ -3,11 +3,81 @@
   "use strict";
 
   const API = "/webapp/pet-arena";
-  const ART_SHEET = "/css/pet_arena.css?v=pet-arena-ranking-hall-match-search-v1-mobile-1";
+  const ART_SHEET = "/css/pet_arena.css?v=pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7";
   const ART_ROOT = "/images/pet_arena/v1";
   // The canonical local adult portraits face left in their source files.
   // Unknown/alternate art and sprite sheet orientation keep the existing contract.
   const LEFT_FACING_DUEL_ART = new Set(["husky_alpha", "icywolf_alpha"]);
+  // Exact canonical match only. Atlas rows share a planted four-paw registration.
+  const ALPHA_MOTION = Object.freeze({
+    frameW:192, frameH:192, cols:10, rows:Object.freeze({
+      idle:{row:0,frames:9,fps:7}, attack:{row:1,frames:10,fps:24},
+      hurt:{row:2,frames:7,fps:24}, dodge:{row:3,frames:10,fps:24},
+      defeat:{row:4,frames:7,fps:24}, victory:{row:5,frames:9,fps:12}
+    })
+  });
+  const LUNGE = [0,-.05,-.07,.08,.62,1,.86,.59,.23,0];
+  const EVADE = [0,-.05,.18,.51,.88,1,.65,.31,.10,0];
+  const ATTACK_LIFT = [0,0,0,-.008,-.039,0,-.027,-.019,0,0];
+  const DODGE_LIFT = [0,0,0,-.012,-.02,0,-.016,-.008,0,0];
+  // Registered mouth and forward-shoulder points in the exact two battle atlases.
+  const HIT_ANCHORS = {
+    husky_alpha: {jaw:32,pelage:42,impactY:63},
+    icywolf_alpha:{jaw:21,pelage:32,impactY:65},
+  };
+  const motionPlans = new WeakMap();
+  function advanceClip(container, clip, frame) {
+    const motion=motionPlans.get(container);
+    if (!motion || motion.clip!==clip) {
+      if (container.hasAttribute("data-pa-travel")) {
+        delete container.dataset.paTravel;
+        container.style.removeProperty("translate");
+        container.closest("[data-actor]")?.style.removeProperty("--pa-shadow-shift");
+      }
+      return;
+    }
+    const progress=(clip === "attack" ? LUNGE : EVADE)[frame] || 0;
+    const lift=(clip === "attack" ? ATTACK_LIFT : DODGE_LIFT)[frame] || 0;
+    // The penultimate key re-plants the near hind paw on its neutral
+    // mark. Its local atlas offset is canceled by the mirrored root.
+    const replantOffset = frame === 8 ? (clip === "attack" ? 4 : 2) : null;
+    const dx = replantOffset === null ? motion.dx*progress
+      : Math.sign(motion.dx)*motion.size*replantOffset/192;
+    container.dataset.paTravel=String(frame);
+    container.closest("[data-actor]")?.style.setProperty("--pa-shadow-shift", dx.toFixed(2)+"px");
+    container.style.translate=`${dx.toFixed(2)}px ${(motion.size*lift).toFixed(2)}px`;
+  }
+  function choreography(source, target, dodge) {
+    // Layout or sprite readiness can change between recorded exchanges.
+    for (const unit of [source, target]) {
+      const art = unit?.el?.parentElement;
+      if (art) motionPlans.delete(art);
+    }
+    if (!source?.ready || !target?.ready || !source.el.dataset.paSpecies || !target.el.dataset.paSpecies) return;
+    const sourceArt=source.el.parentElement, targetArt=target.el.parentElement;
+    const left=sourceArt.closest("[data-actor]").dataset.actor==="player";
+    const sourceBounds=source.canvas.getBoundingClientRect(), targetBounds=target.canvas.getBoundingClientRect();
+    const size=Math.min(sourceBounds.width,sourceBounds.height);
+    const rivalSize=Math.min(targetBounds.width,targetBounds.height);
+    if (!size || !rivalSize) return;
+    const xAt=(rect,displaySize,coord,mirrored)=>rect.left+rect.width/2+(coord/192-.5)*displaySize*(mirrored?-1:1);
+    const src=HIT_ANCHORS[source.el.dataset.paSpecies], dest=HIT_ANCHORS[target.el.dataset.paSpecies];
+    const muzzle=xAt(sourceBounds,size,src.jaw,left);
+    const shoulder=xAt(targetBounds,rivalSize,dest.pelage,!left);
+    const travel=shoulder-muzzle;
+    // Visual relocation is possible only on the two registered, decoded sprites.
+    // Do not overshoot or move a legacy/proxy sprite.
+    if (Math.abs(travel)>size*.80 || travel*(left?1:-1)<0) return;
+    const stage=sourceArt.closest(".pa-arena-view").getBoundingClientRect();
+    const contactPoint={
+      x:shoulder-stage.left,
+      y:targetBounds.bottom-(1-dest.impactY/192)*rivalSize-stage.top
+    };
+    motionPlans.set(sourceArt,{clip:"attack",size,dx:travel,contactPoint});
+    if (dodge) motionPlans.set(targetArt,{clip:"dodge",size:rivalSize,dx:(left?1:-1)*rivalSize*.105});
+    else motionPlans.delete(targetArt);
+  }
+  const ALPHA_CONTACT_MS = Math.round(5 * 1000 / ALPHA_MOTION.rows.attack.fps);
   const PASSIVE_ART = new Set(["savage_execute","iron_fur","blood_rage","phantom_step","backstab","venom_fang","void_howl","soul_drain","glitch_burst"]);
   function crest(key, className = "") {
     const id = text(key).toLowerCase();
@@ -19,7 +89,7 @@
   const state = {
     open: false, view: 0, read: 0, tab: "duel", selectedPetId: "", model: null, compatibility: false,
     loading: false, pending: null, busy: false, note: "", onReturn: null, returnLabel: "", navStack: false, battle: null, battleSeenId: null,
-    queueDeadline: null, queueSync: false, queueBaseline: null, queueTimer: 0, poll: 0, timer: 0, step: 0, playing: false, sprites: [], overflow: "",
+    queueDeadline: null, queueSync: false, queueBaseline: null, queueTimer: 0, poll: 0, timer: 0, contact: 0, run: 0, step: 0, playing: false, sprites: [], overflow: "",
     opener: null, back: null, reviewKey: null, ranking: null, rankLoading: false, rankRead: 0
   };
   const reduced = w.matchMedia?.("(prefers-reduced-motion: reduce)");
@@ -207,10 +277,18 @@
       } else mark.textContent = "◆";
       return mark;
     };
-    const spriteSheetUrl = safeArtUrl(pet.spriteSheetUrl || pet.sprite_sheet_url);
-    if (animate && !staticMotion() && art && spriteSheetUrl && w.PetSprite?.hasSprite?.({...pet, spriteSheetUrl})) {
+    const signedIdentity = pet.species == null || pet.pet_key == null || pet.species === pet.pet_key;
+    const localMotion = animate && !staticMotion() && localAdult && art === localAdult && signedIdentity
+      && w.PetSprite?.supportsTimedClips === true;
+    const spriteSheetUrl = localMotion ? `/images/pet_arena/motion-v2/${species}-7.webp`
+      : safeArtUrl(pet.spriteSheetUrl || pet.sprite_sheet_url);
+    const spritePet = localMotion ? {...pet,spriteSheetUrl,sprite:ALPHA_MOTION} : {...pet,spriteSheetUrl};
+    if (animate && !staticMotion() && art && spriteSheetUrl && w.PetSprite?.hasSprite?.(spritePet)) {
       try {
-        const api = w.PetSprite.mount(container, {...pet, spriteSheetUrl}, {state:"idle", fallbackUrl:art, mirror, alt:text(pet.name)});
+        const api = w.PetSprite.mount(container, spritePet, {state:"idle",fallbackUrl:art,
+          mirror:localMotion ? !mirror : mirror, timedClips:Boolean(localMotion), alt:text(pet.name),
+          ...(localMotion ? {onClipFrame:(clip,i)=>advanceClip(container,clip,i)} : {})});
+        if(api&&localMotion) api.el.dataset.paSpecies=species;
         if (api) {
           state.sprites.push(api);
           const fallback = api.fallback;
@@ -307,6 +385,7 @@
     }
     state.view++; state.read++;
     pause(); clearTimers(); destroySprites();
+    root().dataset.paScene = "entrance";
     state.onReturn = typeof options.onReturn === "function" ? options.onReturn : null;
     state.returnLabel = ["Hub", "My Pets", "War Table"].includes(options.returnLabel) ? options.returnLabel : "War Table";
     state.tab = options.tab === "passives" ? "passives" : "duel";
@@ -522,7 +601,7 @@
     const own = model.self ? `<p><strong>#${model.self.position}</strong> · ${model.self.points} pts · ${model.self.wins} W / ${model.self.losses} L</p>`
       : '<p class="pa-muted">Finish a ranked duel to place. Practice is not ranked.</p>';
     target.innerHTML = `<section class="pa-compact" data-pa-ranking>
-      <header class="pa-rank-heading"><span class="pa-kicker">Pet Arena Rankings</span><h3>Hall of Champions</h3></header>
+      <header class="pa-rank-heading"><span class="pa-kicker">Pet Arena Rankings</span><h3 tabindex="-1">Hall of Champions</h3></header>
       ${podium ? `<ol class="pa-podium" aria-label="Top three">${podium}</ol>` : '<p class="pa-muted">No ranked contenders yet.</p>'}
       <div class="pa-card pa-compact" data-pa-your-rank><span class="pa-kicker">Your position</span>${own}</div>
       ${table ? `<ol class="pa-rank-table" aria-label="Other placements" start="4">${table}</ol>` : ""}
@@ -574,7 +653,7 @@
         ${queue.canLeave === true ? `<button type="button" data-pa-leave ${disabled ? "disabled" : ""}>Leave queue</button>` : ""}
       </div>
     </section>` : "";
-    target.innerHTML = `<section class="pa-compact">${search}${card}
+    target.innerHTML = `<section class="pa-compact">${queue ? search : '<div class="pa-frostbound-gate"><div><span>COMPANION DUELS</span><strong>Frostbound Ring</strong></div></div>'}${card}
       ${rank?.name ? `<div class="pa-card pa-card-title"><strong>${e(rank.name)}</strong><span class="pa-muted">${points} pts · ${shown(rank.wins)} W / ${shown(rank.losses)} L</span></div>` : ""}
       ${queue ? "" : `<div class="pa-card pa-compact"><div class="pa-card-title"><h3>Free Duel</h3><span class="pa-chip">${shown(model.freeLeft)} free left</span></div>
         <p class="pa-muted" role="status" data-pa-waiting></p>
@@ -702,9 +781,18 @@
     pause(); clearTimers(); destroySprites();
     state.tab = "duel"; state.battle = battle; state.battleSeenId = battle.id; state.step = 0;
     renderBattle();
-    el("[data-pa-battle-heading]")?.focus();
-    if (!staticMotion() && battle.events.length) play();
-    else if (!battle.events.length) finish();
+    el("[data-pa-battle-heading]")?.focus({preventScroll:true});
+    el("[data-pa-scroll]").scrollTop = 0;
+    if (!battle.events.length) { finish(); return; }
+    if (!staticMotion()) {
+      state.playing = true;
+      renderControls();
+      const run = state.run;
+      state.timer = w.setTimeout(() => {
+        if (run !== state.run) return;
+        stepOnce();
+      }, 670);
+    }
   }
 
   function fighterMarkup(p, side) {
@@ -724,16 +812,21 @@
     const b = state.battle;
     const tag = b.mode ? label(b.mode) : "Confirmed duel";
     const matchup = b.mode === "practice" ? "Practice · no archetype matchup bonus" : b.mode === "ranked" ? matchupLine(b.player,b.opponent) : "";
+    root().dataset.paScene = "faceoff";
     el("[data-pa-content]").innerHTML = `<div class="pa-duel">
-      <div class="pa-card-title"><h3 tabindex="-1" data-pa-battle-heading>${e(tag)}</h3>
+      <div class="pa-duel-caption"><h3 tabindex="-1" data-pa-battle-heading>${e(tag)}</h3>
         ${integer(b.wager) !== null ? `<span class="pa-muted">${integer(b.wager) ? shown(b.wager) + " Bones wager" : "No wager"}</span>` : ""}</div>
       <div class="pa-stage">
         <div class="pa-combatants">${fighterMarkup(b.player,"player")}${fighterMarkup(b.mode === "practice" ? {...b.opponent, archetype: null} : b.opponent,"opponent")}</div>
         <div class="pa-arena-view">
-          <span class="pa-versus" aria-hidden="true">VS</span>
           <div class="pa-ground" aria-hidden="true"></div>
+          <div class="pa-ring-light" aria-hidden="true"></div>
+          <div class="pa-ice-haze" aria-hidden="true"></div>
+          <div class="pa-lens-bed" aria-hidden="true"></div>
+          <span class="pa-versus" aria-hidden="true">VS</span>
           <div class="pa-actor" data-actor="player"><span class="pa-actor-footprint" aria-hidden="true"></span><div class="pa-art"></div></div>
           <div class="pa-actor" data-actor="opponent"><span class="pa-actor-footprint" aria-hidden="true"></span><div class="pa-art"></div></div>
+          <div class="pa-contact" aria-hidden="true"></div>
           <div class="pa-strike-cue" data-pa-strike-cue aria-hidden="true" hidden></div>
         </div>
         ${matchup ? `<p class="pa-matchup">${e(matchup)}</p>` : ""}
@@ -785,6 +878,7 @@
     [player, opponent].forEach(unit => {
       delete unit.dataset.phase;
       delete unit.dataset.recordedRole;
+      delete unit.dataset.confirmedPassive;
     });
     if (announce) {
       // Spatial echo of the authoritative event, not a damage calculation.
@@ -800,25 +894,42 @@
       cue.textContent = kind === "dodge" ? "Dodge" : kind ? (kind === "critical" ? "Critical · " : "") + damage + " dmg" : "";
       el("[data-pa-event]").textContent = log;
       el("[data-pa-event-count]").textContent = `${state.step} / ${b.events.length}`;
-      const event = el(".pa-event");
+      const event = el(".pa-event"), contact = el(".pa-contact");
+      delete contact.dataset.kind;
+      delete contact.dataset.side;
+      delete contact.dataset.impactPinned;
+      contact.style.removeProperty("--pa-impact-x");
+      contact.style.removeProperty("--pa-impact-y");
+      const passiveSide = Array.isArray(step.effects)
+        ? step.effects.find(effect => PASSIVE_ART.has(effect?.key) && (effect.side === "player" || effect.side === "opponent"))?.side : "";
+      if (!staticMotion() && animate && (kind || passiveSide)) {
+        // Match the rendered position to a recorded attack or passive, never a predicted roll.
+        contact.getAnimations?.().forEach(a => a.cancel());
+        contact.dataset.side = kind ? target.dataset.actor : passiveSide;
+        contact.dataset.kind = kind || "passive";
+        const sourceArt=attacked?.querySelector(".pa-art");
+        const pin=sourceArt?.dataset.paTravel==="5" ? motionPlans.get(sourceArt)?.contactPoint : null;
+        if (pin && (kind==="hit" || kind==="critical")) {
+          contact.dataset.impactPinned="true";
+          contact.style.setProperty("--pa-impact-x",pin.x.toFixed(2)+"px");
+          contact.style.setProperty("--pa-impact-y",pin.y.toFixed(2)+"px");
+        }
+        contact.animate?.([{opacity:0,transform:"scale(.76)"},{opacity:1,transform:"scale(1)",offset:.36},{opacity:0,transform:"scale(1.18)"}], {duration:330,easing:"ease-out"});
+      }
       event.dataset.emphasis = step.critical === true && damage > 0 ? "critical" : step.dodge === true ? "dodge" : effects.length ? "passive" : damage > 0 ? "hit" : "";
       const actual = Array.isArray(step.effects) ? [...new Set(step.effects.map(a => a?.key).filter(a => PASSIVE_ART.has(a)))] : [];
+      for (const effect of Array.isArray(step.effects) ? step.effects : []) {
+        const anchor = effect?.side === "player" ? player : effect?.side === "opponent" ? opponent : null;
+        if (anchor && PASSIVE_ART.has(effect.key)) anchor.dataset.confirmedPassive = effect.key;
+      }
       el("[data-pa-effect-icons]").innerHTML = actual.map(key => passiveIcon(key, "pa-trigger-icon")).join("");
     }
     updateHp("player", step.playerHp, integer(b.player.hpMax ?? b.player.maxHp ?? b.player.max_hp));
     updateHp("opponent", step.opponentHp, integer(b.opponent.hpMax ?? b.opponent.maxHp ?? b.opponent.max_hp));
-    if (animate && attacked && target && !staticMotion()) {
-      // Skip synthetic reactions: replay animates only a recorded hit or dodge.
-      if (step.dodge === true || damage > 0) {
-        void attacked.offsetWidth;
-        const sourceSprite = step.actor === "player" ? state.playerSprite : state.opponentSprite;
-        const targetSprite = step.actor === "player" ? state.opponentSprite : state.playerSprite;
-        // Sprite-native motion already articulates the animal. Do not add a whole-art slide on top.
-        if (sourceSprite) sourceSprite.play?.("attack");
-        else attacked.dataset.phase = "attack";
-        if (step.dodge !== true && targetSprite) targetSprite.play?.("hurt");
-        else target.dataset.phase = step.dodge === true ? "dodge" : "hurt";
-      }
+    if (animate && attacked && target && !staticMotion() && step.dodge !== true && damage > 0) {
+      const targetSprite = step.actor === "player" ? state.opponentSprite : state.playerSprite;
+      // A canonical sprite may react; a static portrait is lit in place, never moved.
+      targetSprite?.play?.("hurt");
     }
   }
 
@@ -829,13 +940,19 @@
         : value === "draw" ? "draw" : null;
   }
 
+  function canOpenBattleRanking() {
+    return state.battle?.mode === "ranked" && state.model?.rankingAvailable === true;
+  }
+
   function renderControls() {
     if (!state.battle || !el("[data-pa-battle-controls]")) return;
     const controls = el("[data-pa-battle-controls]");
     const done = state.step >= state.battle.events.length;
     const active = document.activeElement?.getAttribute("data-pa-battle-action");
     const output = done
-      ? `<button type="button" data-pa-battle-action="lobby">${state.model ? "Back to Arena" : "Arena lobby"}</button>
+      ? `<button type="button" class="pa-primary" data-pa-battle-action="lobby">${state.model ? "Back to Arena" : "Arena lobby"}</button>
+        ${canOpenBattleRanking() ? '<button type="button" data-pa-battle-action="ranking">Leaderboard</button>' : ""}
+        ${!state.onReturn && typeof w.HomeNav?.openHub === "function" ? '<button type="button" data-pa-battle-action="hub">Return to Hub</button>' : ""}
         <button type="button" data-pa-battle-action="passives">Improve pet</button>
         ${state.battle.events.length ? '<button type="button" data-pa-battle-action="replay">Replay duel</button>' : ""}`
       : `<button type="button" data-pa-battle-action="play">${state.playing ? "Pause" : "Play"}</button>
@@ -861,53 +978,111 @@
       : battle.rewards.status === "cap" ? "No payout: the daily practice reward limit was reached." : null;
   }
 
-  function finish() {
+  function finish(animate = false) {
     w.clearTimeout(state.timer); state.timer = 0; state.playing = false;
     if (!state.battle || !el("[data-pa-result]")) return;
     const b = state.battle, result = el("[data-pa-result]"), outcome = normalizeOutcome(b.outcome);
     const award = awardText(b);
     const detail = FINISH[text(b.reason).toLowerCase()];
+    if (root().dataset.paScene === "verdict") return;
+    root().dataset.paScene = "verdict";
     const change = b.mode === "ranked" ? b.rankChange : null;
     const delta = score(change?.delta), points = score(change?.pointsAfter);
     el("[data-pa-strike-cue]").hidden = true;
+    el(".pa-contact").getAnimations?.().forEach(a => a.cancel());
     el(".pa-arena-view").querySelectorAll(".pa-actor").forEach(unit => {
       delete unit.dataset.phase;
       delete unit.dataset.recordedRole;
+      delete unit.dataset.confirmedPassive;
     });
     result.hidden = false;
     result.dataset.outcome = outcome || "";
-    result.innerHTML = `<h3>${outcome ? label(outcome) : "Duel complete"}</h3>
-      ${detail ? `<p class="pa-muted">${e(detail)}</p>` : ""}
-      ${award ? `<p>${e(award)}</p>` : ""}
+    result.innerHTML = `<div class="pa-verdict-copy"><span class="pa-kicker">CONFIRMED DUEL</span>
+      <h3>${outcome ? label(outcome) : "Duel complete"}</h3>
+      ${detail ? `<p class="pa-muted">${e(detail)}</p>` : ""}</div>
+      ${award ? `<p class="pa-verdict-award">${e(award)}</p>` : ""}
       ${delta !== null && points !== null ? `<p data-pa-rank-delta>Ranking: ${delta > 0 ? "+" : ""}${delta} pts · ${points} pts after duel</p>` : ""}`;
     if (outcome === "victory" || outcome === "defeat") {
       const winner = outcome === "victory" ? "player" : "opponent";
       const loser = winner === "player" ? "opponent" : "player";
       el(`[data-actor="${winner}"]`).dataset.phase = "victory";
       el(`[data-actor="${loser}"]`).dataset.phase = "defeat";
-      if (!staticMotion()) (winner === "player" ? state.playerSprite : state.opponentSprite)?.play?.("victory");
+      if (!staticMotion()) {
+        const victor = winner === "player" ? state.playerSprite : state.opponentSprite;
+        const other = winner === "player" ? state.opponentSprite : state.playerSprite;
+        if (victor?.el?.dataset.petTimedClips) {
+          if (animate) victor.play("victory");
+          else victor.park?.();
+        }
+        else victor?.play?.("victory");
+        // Only a confirmed KO gets a supported settled silhouette. A duel
+        // decided by HP can leave both companions standing.
+        if (text(b.reason).toLowerCase() === "ko" && other?.el?.dataset.petTimedClips) {
+          if (animate) other.play("defeat");
+          else other.park("defeat",ALPHA_MOTION.rows.defeat.frames-1);
+        } else other?.park?.();
+      }
     }
     renderControls();
   }
 
-  function stepOnce(animate = true) {
+  function releaseContact(animate = false) {
     if (!state.battle || state.step >= state.battle.events.length) return;
-    state.playerSprite?.play?.("idle");
-    state.opponentSprite?.play?.("idle");
-    const step = state.battle.events[state.step++];
-    applyEvent(step, animate);
-    if (state.step === state.battle.events.length) {
-      if (animate && state.playing) state.timer = w.setTimeout(finish, 320);
+    w.clearTimeout(state.contact); state.contact = 0;
+    const battle = state.battle;
+    const event = battle.events[state.step++];
+    if (animate && (event.actor==="player" || event.actor==="opponent")) {
+      const primary=event.actor==="player" ? state.playerSprite : state.opponentSprite;
+      const secondary=event.actor==="player" ? state.opponentSprite : state.playerSprite;
+      primary?.syncClipFrame?.("attack",5);
+      if(event.dodge===true) secondary?.syncClipFrame?.("dodge",5);
+    }
+    applyEvent(event, animate);
+    const run = state.run;
+    if (state.step === battle.events.length) {
+      if (animate && state.playing) state.timer = w.setTimeout(() => { if (run === state.run) finish(true); }, 410);
       else finish();
       return;
     }
-    if (state.playing) state.timer = w.setTimeout(stepOnce, 490);
+    if (state.playing) state.timer = w.setTimeout(() => { if (run === state.run) stepOnce(); }, 505);
     else renderControls();
+  }
+
+  function stepOnce(animate = true) {
+    if (!state.battle || state.step >= state.battle.events.length) return;
+    if (state.contact) { releaseContact(false); return; }
+    const event = state.battle.events[state.step];
+    const active = event.actor === "player" || event.actor === "opponent" ? event.actor : "";
+    root().dataset.paScene = "exchange";
+    state.playerSprite?.play?.("idle");
+    state.opponentSprite?.play?.("idle");
+    if (!animate || staticMotion() || !active || !(event.dodge === true || integer(event.damage) > 0)) {
+      releaseContact(animate && !staticMotion());
+      return;
+    }
+    for (const actor of root().querySelectorAll(".pa-actor")) {
+      delete actor.dataset.phase;
+      delete actor.dataset.recordedRole;
+    }
+    el("[data-pa-strike-cue]").hidden = true;
+    const sourceSprite = active === "player" ? state.playerSprite : state.opponentSprite;
+    const targetSprite = active === "player" ? state.opponentSprite : state.playerSprite;
+    el(`[data-actor="${active}"]`).dataset.recordedRole = "preparing";
+    choreography(sourceSprite,targetSprite,event.dodge===true);
+    sourceSprite?.play?.("attack");
+    if (event.dodge === true && targetSprite?.ready && targetSprite.el.dataset.petTimedClips) targetSprite.play("dodge");
+    const contactDelay = sourceSprite?.ready && sourceSprite.el.dataset.petTimedClips ? ALPHA_CONTACT_MS : 145;
+    const run = state.run;
+    state.contact = w.setTimeout(() => { if (run === state.run) releaseContact(true); }, contactDelay);
   }
 
   function pause() {
     state.playing = false;
+    state.run++;
     w.clearTimeout(state.timer); state.timer = 0;
+    w.clearTimeout(state.contact); state.contact = 0;
+    state.playerSprite?.park?.(); state.opponentSprite?.park?.();
+    for (const actor of root()?.querySelectorAll('[data-recorded-role="preparing"]') || []) delete actor.dataset.recordedRole;
     if (state.battle && state.step >= state.battle.events.length) finish();
     else renderControls();
   }
@@ -927,12 +1102,19 @@
     finish();
   }
 
-  function backToLobby(tab = "duel") {
+  async function backToLobby(tab = "duel") {
     pause(); destroySprites();
     state.battle = null;
+    root().dataset.paScene = "entrance";
     state.tab = tab;
     state.reviewKey = null;
-    void loadState();
+    const view = state.view;
+    if (await loadState() && view === state.view && state.tab === "ranking"
+        && state.model?.rankingAvailable === true) {
+      await loadRanking();
+      if (view === state.view && state.tab === "ranking")
+        (el("[data-pa-ranking] h3") || el("[data-pa-rank-refresh]"))?.focus({preventScroll:true});
+    }
   }
 
   async function mutate(path, body, description) {
@@ -1061,7 +1243,11 @@
       case "step": stepOnce(false); break;
       case "skip": skip(); break;
       case "replay": showBattle(state.battle); break;
-      case "lobby": backToLobby(); break;
+      case "lobby": void backToLobby(); break;
+      case "ranking":
+        if (canOpenBattleRanking() && root().dataset.paScene === "verdict") void backToLobby("ranking");
+        break;
+      case "hub": if (close({returnToHost:false})) w.HomeNav?.openHub?.(); break;
       case "passives": backToLobby("passives"); break;
     }
   }
