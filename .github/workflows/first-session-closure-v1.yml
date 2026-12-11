@@ -9,6 +9,7 @@ on:
       - 'world-map-v3/**'
       - 'docs/world-map-v3-expanded-frontier.sha256'
       - 'docs/world-map-v3-continuous-citadel.sha256'
+      - 'docs/world-map-v3-unified-regions.sha256'
       - 'tools/verify_first_session*.mjs'
       - 'tools/verify_tactical_targeting_miss_browser.mjs'
       - '.github/workflows/first-session-closure-v1.yml'
@@ -31,7 +32,7 @@ jobs:
       - run: node tools/verify_first_session_reward_handoff_browser.mjs
       - run: node tools/verify_tactical_targeting_miss_browser.mjs
       - run: node tools/verify_first_session_atlas_map_browser.mjs
-      - name: Verify immutable historical map and current Citadel runtime
+      - name: Verify immutable historical maps and current Unified Regions runtime
         run: |
           reference=1e054b0964826d4e3fd3e359f6fcfc49dc16a105
           historical="$(mktemp -d)"
@@ -41,7 +42,9 @@ jobs:
           expanded=d942601533cd5163ec4ecbf7a7c3c414f5bcd42b
           git archive "$expanded" world-map-v3/24v-rc1 docs/world-map-v3-expanded-frontier.sha256 | tar -x -C "$historical"
           (cd "$historical/world-map-v3/24v-rc1" && sha256sum --strict -c ../../docs/world-map-v3-expanded-frontier.sha256)
-          (cd world-map-v3/24v-rc1 && sha256sum --strict -c ../../docs/world-map-v3-continuous-citadel.sha256)
+          git archive b9de087d4b789ee098386cc9d531202d2b554832 world-map-v3/24v-rc1 docs/world-map-v3-continuous-citadel.sha256 | tar -x -C "$historical"
+          (cd "$historical/world-map-v3/24v-rc1" && sha256sum --strict -c ../../docs/world-map-v3-continuous-citadel.sha256)
+          (cd world-map-v3/24v-rc1 && sha256sum --strict -c ../../docs/world-map-v3-unified-regions.sha256)
       - run: node tools/verify_world_map_v3_game_session.mjs
       - run: node tools/verify_world_map_v3_native_browser.mjs
       - run: node tools/verify_first_session_hub_pets_v1.mjs
