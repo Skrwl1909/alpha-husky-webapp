@@ -13,7 +13,7 @@ import { relayPressureMission } from "../data/relayPressure";
 import { signalTrialRevision } from "../data/signalTrials";
 import { resolveCurrentEncounter } from "../data/onboarding";
 import { foundationBattleGuidance } from "./playerGuidance";
-import { Profiler, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { Fragment, Profiler, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { Axe, ChevronDown, ChevronsRight, Crosshair, HeartPulse, LogOut, PawPrint, Shield, Slash, Swords, Target, Volume2, VolumeX } from "lucide-react";
 import { useBattleStore, moveCellsNow, skillFailureGuidance } from "../store/battleStore";
 import { fieldPercent, fieldPercentForGrid, cellKey, chebyshev } from "../combat/movement";
@@ -21,6 +21,7 @@ import { availableSkills } from "../combat/skills";
 import { getSkill } from "../data/skills";
 import { getActionPresentation, RECOVER_PRESENTATION, type ActionArchetype } from "./actionPresentation";
 import { affinityFor, combatIdentityLabel, combatTier, skillRankLabel } from "./combatIdentity";
+import { ConfirmedSkillFx } from "./ConfirmedSkillFx";
 import { FX_ROOT, combatFxVisualClasses, combatFxTravelKind, combatFxContactMs } from "./combatFxAtlas";
 import { tacticalEmblemFor } from "./tacticalEmblems";
 import { tacticalActionImageForSkill, tacticalActionImageForCommand } from "./tacticalActionIcons";
@@ -1122,18 +1123,21 @@ export function BattleScreen() {
             if (traveling && pendingContactFxId === combatFx[0]?.id) return null;
             // Travel keeps its original budget; the target atlas uses the time left after contact.
             const impactDuration = traveling ? effect.durationMs - combatFxContactMs(combatFx) : effect.durationMs;
+            if(effect.confirmedCueSibling)return null;
+            const premium=effect.confirmedCue&&<ConfirmedSkillFx cue={effect.confirmedCue} units={units} project={fieldPercent} ms={impactDuration}/>;
+            if(effect.confirmedCue?.kind!=="rend"&&premium)return <Fragment key={effect.id}>{premium}</Fragment>;
             const unit=units.find(u=>u.id===effect.targetId);
             const anchor=effect.terminal||unit;
             if(!anchor)return null;
             const pos=fieldPercent(anchor.c,anchor.r);
-            return <div key={effect.id} className={`t-sprite-fx ${["alpha_howl","shadow_pack_heal_def","shadow_pack_def_only","shadow_pack_guard"].includes(effect.name) ? "fx-area fx-support" : ""} ${combatFxVisualClasses(effect.name)}`} style={{left:pos.x+"%",top:pos.y+"%"}} aria-hidden="true">
+            return <Fragment key={effect.id}>{premium}<div className={`t-sprite-fx ${["alpha_howl","shadow_pack_heal_def","shadow_pack_def_only","shadow_pack_guard"].includes(effect.name) ? "fx-area fx-support" : ""} ${combatFxVisualClasses(effect.name)}`} style={{left:pos.x+"%",top:pos.y+"%"}} aria-hidden="true">
               <div className="t-sprite-fx-clip" style={{animationDuration:impactDuration+"ms"}}>
                 <div className="t-sprite-fx-sheet" style={{
                   backgroundImage:`url("${FX_ROOT}${effect.name}.webp")`,
                   animationDuration:impactDuration+"ms"
                 }}/>
               </div>
-            </div>;
+            </div></Fragment>;
           })}
           {combatMoment && presentation.showFallbackMasterFx && (() => {
             const target = units.find(u => u.id === combatMoment.targetId);
