@@ -10,15 +10,15 @@ const ANCHOR="/* tools/verify_pet_arena_mobile_search_provenance.mjs */";
 const approved={
   ".github/workflows/player-armory-premium-v1.yml": [
     "M",
-    "5b9658ca96327df4a91000fd4bce7679c26c3704"
+    "d5f593e446156e58021806926270e7a71f5648fe"
   ],
   "index.html": [
     "M",
-    "72a08087f748a71e8a9c3a28d9036b2c35e9ea79"
+    "24d2214a7d4eb08acdfb7d2c27c16aca3d4977cf"
   ],
   "js/equipment_instances_v1.js": [
     "A",
-    "7d1c3c8a36d18b4d629857790e0f45addec08814"
+    "907a623a6f2b5af75a7556683a274429a1c68055"
   ],
   "js/equipped.js": [
     "M",
@@ -26,11 +26,15 @@ const approved={
   ],
   "js/forge.js": [
     "M",
-    "56925b598af8ad8947f82b921d18a185fdaa3a68"
+    "02aa3c5c7957733f4796810b68251037804ab905"
   ],
   "js/inventory.js": [
     "M",
     "178f8f5d7f0e8f8c9bf8075261cfbd4facf3634e"
+  ],
+  "js/shop.js": [
+    "M",
+    "2e1e60c46d53eaf3c3a3565a1caff71b6b726101"
   ],
   "tools/verify_equipment_instance_forge_browser.mjs": [
     "A",
@@ -47,6 +51,10 @@ const approved={
   "tools/verify_equipment_instance_signed_browser.mjs": [
     "A",
     "9e3144d6d999f799b65fd1424340751a898a9281"
+  ],
+  "tools/verify_equipment_paid_retry.mjs": [
+    "A",
+    "5a1ba11bf9589d5b388257d4e3603ea762a93d88"
   ]
 };
 const git=(...args)=>execFileSync("git",args,{encoding:"utf8",maxBuffer:32*1024*1024}).trim();

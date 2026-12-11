@@ -10,7 +10,7 @@ const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 /* tools/verify_equipment_instance_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_equipment_instance_provenance.mjs').trim()) {
- const expected='784dfe9eb24135bca05335f670c6709a15b1d8d2';
+ const expected='1a5a1766c272e95d91c79f489c54a12024cb278a';
  assert.equal(git('rev-parse','HEAD:tools/verify_equipment_instance_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--path=tools/verify_equipment_instance_provenance.mjs','tools/verify_equipment_instance_provenance.mjs').trim(),expected);
  const {verify}=await import('./verify_equipment_instance_provenance.mjs');

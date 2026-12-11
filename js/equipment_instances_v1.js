@@ -139,5 +139,38 @@
       throw err;
     } finally { busy = false; }
   }
-  window.EquipmentInstancesV1 = Object.freeze({read,forge,slotIdentity,acknowledgesUpgrade,committedUpgrade,conflict,inactive,ref,activeGear,available,validateRows,load,newest,binding,request,mutate});
+  // Preserve a single uncertain paid attempt across retry/reload. Do not
+  // store credentials, responses, or balances. Separate deliberate orders
+  // receive separate IDs after the server has acknowledged the last one.
+  const paidPending = new Map();
+  const paidScope = (kind, parts) => {
+    const uid = String(window.__PROFILE__?.uid ?? window.__PROFILE__?.id ?? "");
+    return JSON.stringify([uid,kind,parts]);
+  };
+  function paidIntent(kind, parts) {
+    const key=paidScope(kind,parts), storageKey="ah.eq.paid.v1:"+key;
+    const durable=/^[1-9][0-9]{0,19}$/.test(String(window.__PROFILE__?.uid ?? window.__PROFILE__?.id ?? ""));
+    let id=paidPending.get(key);
+    if (!id && durable) {
+      try { id=localStorage.getItem(storageKey); } catch (_) {}
+    }
+    if (typeof id!=="string" || !/^[A-Za-z0-9][A-Za-z0-9_.:@-]{0,140}$/.test(id)) id=null;
+    const pending=Boolean(id);
+    return {pending,
+      begin(makeId) {
+        id=id || paidPending.get(key) || makeId();
+        paidPending.set(key,id);
+        if (durable) { try { localStorage.setItem(storageKey,id); } catch (_) {} }
+        return id;
+      },
+      finish(reply, error) {
+        const reason=String(error?.data?.detail || error?.data?.reason || reply?.detail || reply?.reason || "").toLowerCase();
+        const known=/^(not_in_today|unknown_item|missing_price|insufficient_[a-z_]+|not_enough_[a-z_]+|daily_limit(?:_reached)?|bad_slot|no_slot|no_pool|no_item|wrong_faction|alpha_lord_howl_exclusive|equipment_paid_request_conflict|equipment_craft_legacy_receipt)$/;
+        if (reply?.ok!==true && !known.test(reason)) return;
+        if (paidPending.get(key)===id) paidPending.delete(key);
+        if (durable) { try { if (localStorage.getItem(storageKey)===id) localStorage.removeItem(storageKey); } catch (_) {} }
+      }
+    };
+  }
+  window.EquipmentInstancesV1 = Object.freeze({read,forge,slotIdentity,acknowledgesUpgrade,committedUpgrade,conflict,inactive,ref,activeGear,available,validateRows,load,newest,binding,request,mutate,paidIntent});
 })();

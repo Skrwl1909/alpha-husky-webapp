@@ -1846,14 +1846,15 @@
       const per = (cfg.baseCost || 5) + refine * (cfg.refineCost || 2);
       const total = per * count;
       const have = shardsHave(slot);
-      if (have < total) {
+      const intent=window.EquipmentInstancesV1?.paidIntent("shard_craft",[_ctx.buildingId,slot,count,refine]);
+      if (have < total && !intent?.pending) {
         toast(`Not enough ${slot}_shards (need ${total}, have ${have}).`);
         return;
       }
       _busy = true;
       draw();
       try {
-        const run_id = rid("web_craft");
+        const run_id = intent?.begin(() => rid("web_craft")) || rid("web_craft");
         const res = await post("/webapp/forge/craft", {
           buildingId: _ctx.buildingId,
           slot,
@@ -1862,6 +1863,7 @@
           run_id,
           client_preview: { per, total, have, slot, count, refine },
         });
+        intent?.finish(res);
         if (!res || res.ok === false || res.result?.ok === false) {
           throw new Error(res?.reason || res?.result?.reason || "Craft rejected");
         }
@@ -1896,6 +1898,7 @@
         const uiErrorEl = document.getElementById("forge-error");
         if (uiErrorEl) uiErrorEl.textContent = "";
       } catch (e) {
+        intent?.finish(null,e);
         let uiErrorEl = document.getElementById("forge-error");
         if (!uiErrorEl) {
           uiErrorEl = document.createElement("pre");
