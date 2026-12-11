@@ -36,3 +36,56 @@
 @media(max-width:390px){.sav3-header{padding-inline:8px;gap:4px}.sav3-header h2{font-size:14px}.sav3-header h2 span{font-size:9px}.sav3-points strong{font-size:21px}.sav3 nav{padding-inline:7px}.sav3 nav img{width:25px;height:25px}.sav3 nav button{gap:4px}.sav3-map-tools{justify-content:center}.sav3-legend{gap:6px}.sav3-map-tools .sav3-legend{width:100%;justify-content:center;margin:1px 0}.sav3-map-controls{margin:auto}.sav3 .sav3-inspector-toggle{padding:7px 9px;gap:6px}.sav3-inspector-heading strong{font-size:14px}.sav3-inspector-toggle img{width:33px;height:33px}}
 @media(max-height:570px) and (max-width:700px){.sav3-buildbar{min-height:44px}.sav3-inspector.expanded{height:min(220px,47%);min-height:128px}.sav3 .sav3-inspector-toggle{min-height:50px;padding-block:4px}.sav3-legend{display:none}}
 @media(prefers-reduced-motion:reduce){.sav3 *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Living Neural Chamber — all artwork belongs to map space, not the stationary viewport.
+   A single, pointer-transparent SVG underlay shares the original graph's coordinates. */
+.sav3-graph{background:#07121a}
+.sav3-scroll{background:linear-gradient(90deg,#070f16,#101e26 48%,#070f16)}
+.sav3-map{isolation:isolate}
+.sav3-chamber{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.sav3-chamber>svg{display:block;width:100%;height:100%}
+.sav3-map>svg path{stroke:#657680;stroke-opacity:.75;stroke-width:1.35;stroke-dasharray:3 6;opacity:.64;stroke-linecap:round}
+.sav3-map>svg path.owned{stroke:#85d4d9;stroke-opacity:1;stroke-width:2;stroke-dasharray:none;opacity:.9}
+.sav3-map>svg path.available{stroke:#e6be77;stroke-opacity:1;stroke-width:1.9;stroke-dasharray:4 4;opacity:.95}
+.sav3-map>svg path.route{stroke:#edc986;stroke-opacity:1;stroke-width:2.7;opacity:1}
+.sav3-map>svg path.route.owned{stroke:#b9f4ed;stroke-opacity:1}
+.sav3 .sav3-node{box-shadow:inset 0 1px 2px #9caeb72b,0 2px 4px #000b}
+.sav3 .sav3-node.owned{box-shadow:0 0 5px #69ccd744,inset 0 1px 2px #b6ebf044}
+.sav3 .sav3-node.available{box-shadow:0 0 9px #e7b85b42}
+.sav3 .sav3-node.selected{outline-offset:5px;outline-width:1px}
+.sav3-node .sav3-node-title{background:linear-gradient(90deg,transparent,#080f16f2 13%,#080f16f2 87%,transparent);border-bottom:1px solid #47606b66}
+.sav3-chamber-focus{animation:sav3-chamber-focus 3s ease-in-out infinite}
+@keyframes sav3-chamber-focus{0%,100%{opacity:.48}50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.sav3-chamber-focus{animation:none}}
+
+/* One-shot world-space activation. No perpetual compositor workload. */
+.sav3-chamber-focus{animation:none;opacity:.78}
+.sav3-chamber-unlock{animation:sav3-chamber-discharge .85s ease-out both;transform-box:fill-box;transform-origin:center}
+.sav3-chamber-charge{stroke-dasharray:.18 .82;animation:sav3-chamber-travel .85s ease-out both}
+@keyframes sav3-chamber-discharge{0%{opacity:1;transform:scale(.95)}100%{opacity:0;transform:scale(1.34)}}
+@keyframes sav3-chamber-travel{0%{stroke-dashoffset:1;opacity:0}15%{opacity:1}75%{opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+@media(prefers-reduced-motion:reduce){.sav3-chamber-unlock,.sav3-chamber-charge{animation:none!important;transform:none;opacity:.8;stroke-dasharray:none}}
+
+/* V2 chamber: preserve original icons and interaction geometry; ranks are inset cartridges. */
+.sav3 .sav3-node.upgrade{background-image:none!important;background-color:#0b151ddd;border-radius:13px;padding:12px;box-shadow:inset 0 2px 6px #000c,0 2px 3px #0008}
+.sav3-map.compact .sav3-node.upgrade{padding:10px}
+.sav3 .sav3-node.upgrade.owned{border-color:#7dcbd3}.sav3 .sav3-node.upgrade.available{border-color:#edc986}.sav3 .sav3-node.upgrade.locked{border-color:#425665}
+.sav3 .sav3-node.upgrade .sav3-rank{left:0;top:0;border-radius:3px 0 5px 0}
+.sav3-chamber-idle-light{animation:sav3-reactor-breathe 5.2s ease-in-out infinite;opacity:.72}
+@keyframes sav3-reactor-breathe{0%,100%{opacity:.55}50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.sav3-chamber-idle-light{animation:none;opacity:.72}}
+
+/* Chamber art: only the reactor's inlaid current moves at rest; graph and touch targets stay fixed. */
+.sav3-chamber-core-current{opacity:.66;animation:sav3-core-current 4.8s ease-in-out infinite}
+.sav3-chamber[data-chamber-identity="cnc"] .sav3-chamber-core-current{animation-timing-function:steps(3,end)}
+.sav3-chamber[data-chamber-identity="shadow"] .sav3-chamber-core-current{animation-duration:7.1s}
+@keyframes sav3-core-current{0%,100%{opacity:.42}46%{opacity:.88}62%{opacity:.63}}
+@media(prefers-reduced-motion:reduce){.sav3-chamber-core-current{animation:none;opacity:.64}}
+.sav3-chamber-core-confirm{stroke-linecap:round;stroke-dasharray:.22 .78;animation:sav3-core-confirm .94s cubic-bezier(.22,.61,.36,1) both}
+.sav3-chamber[data-chamber-identity="cnc"] .sav3-chamber-core-confirm{stroke-dasharray:.12 .13;animation-timing-function:steps(5,end)}
+.sav3-chamber[data-chamber-identity="shadow"] .sav3-chamber-core-confirm{stroke-dasharray:.42 .58;animation-duration:1.08s}
+@keyframes sav3-core-confirm{0%{stroke-dashoffset:1;opacity:.18}32%{opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+@media(prefers-reduced-motion:reduce){.sav3-chamber-core-confirm{animation:none;stroke-dasharray:none;opacity:.67}}
+.sav3-chamber-socket-confirm{stroke-dasharray:.19 .06;animation:sav3-socket-confirm .94s ease-out both}
+@keyframes sav3-socket-confirm{0%{opacity:.26;stroke-dashoffset:.25}28%{opacity:1}100%{opacity:0;stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){.sav3-chamber-socket-confirm{animation:none;opacity:.62}}
