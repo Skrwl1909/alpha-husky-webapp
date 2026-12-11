@@ -18,23 +18,37 @@ export function ConfirmedSkillFx({cue,units,project,ms}:{cue:SkillCue;units:read
   const support = cue.kind === "pack" ? targets.filter(t=>t.x!==at.x||t.y!==at.y).map(t=>{
     return `M${at.x} ${at.y} Q${(at.x+t.x)/2} ${(at.y+t.y)/2-3} ${t.x} ${t.y}`;
   }).join(" ") : "";
+  const cell = project(cue.from.c + 1, cue.from.r + 1);
+  const stepX = Math.abs(cell.x-at.x), stepY=Math.abs(cell.y-at.y);
+  const course = Math.atan2((first.y-at.y)/Math.max(stepY, .01), (first.x-at.x)/Math.max(stepX, .01))*180/Math.PI;
   const low = cue.area && project(cue.area.min.c, cue.area.min.r);
   const high = cue.area && project(cue.area.max.c, cue.area.max.r);
   return <div className="t-confirmed-fx" data-effect={cue.kind} style={{"--cue-ms": `${ms}ms`} as CSSProperties} aria-hidden="true">
-    {cue.kind==="howl" && low && high && <div className="t-confirmed-fx-wave" style={{
-      left:`${low.x}%`,top:`${low.y}%`,width:`${high.x-low.x}%`,height:`${high.y-low.y}%`,
-      "--wave-x":`${100*(at.x-low.x)/(high.x-low.x)}%`,"--wave-y":`${100*(at.y-low.y)/(high.y-low.y)}%`,
-    } as CSSProperties}/>}
+    {cue.kind==="howl" && <div className="t-confirmed-fx-wave" data-local={!cue.area||undefined} style={{
+      left:`${low?.x??at.x-stepX*.6}%`,top:`${low?.y??at.y-stepY*.6}%`,
+      width:`${low&&high?high.x-low.x:stepX*1.2}%`,height:`${low&&high?high.y-low.y:stepY*1.2}%`,
+      "--wave-x":`${low&&high?100*(at.x-low.x)/(high.x-low.x):50}%`,
+      "--wave-y":`${low&&high?100*(at.y-low.y)/(high.y-low.y):50}%`,
+    } as CSSProperties}>
+      <svg className="t-vfx-howl-front" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <path d="M51 8C69 3 88 13 92 26C104 37 93 56 92 61C84 85 69 95 52 94C43 100 21 95 14 80C0 67 7 50 5 40C10 21 28 4 51 8Z"/>
+        <path d="M47 14C69 7 84 20 89 33C96 50 85 73 72 83C54 98 28 87 16 74C6 61 13 36 24 27C31 21 39 19 47 14Z"/>
+      </svg>
+    </div>}
     {low && high && <svg className="t-confirmed-fx-footprint" viewBox="0 0 100 100" preserveAspectRatio="none">
       <rect x={low.x} y={low.y} width={high.x-low.x} height={high.y-low.y} vectorEffect="non-scaling-stroke"/>
     </svg>}
-    {support && <svg className="t-confirmed-fx-support" viewBox="0 0 100 100" preserveAspectRatio="none">
-      <path d={support} pathLength="100" vectorEffect="non-scaling-stroke"/>
+    {support && <svg className="t-confirmed-fx-support t-vfx-premium-thread" viewBox="0 0 100 100" preserveAspectRatio="none">
+      <path className="t-vfx-thread-bed" d={support} vectorEffect="non-scaling-stroke"/>
+      <path className="t-vfx-thread-core" d={support} pathLength="100" vectorEffect="non-scaling-stroke"/>
     </svg>}
-    {ranged && <svg className="t-confirmed-fx-ray" viewBox="0 0 100 100" preserveAspectRatio="none">
-      <line x1={at.x} y1={at.y} x2={first.x} y2={first.y} vectorEffect="non-scaling-stroke"/>
+    {ranged && <svg className="t-confirmed-fx-ray t-vfx-pressure-line" viewBox="0 0 100 100" preserveAspectRatio="none">
+      <line className="t-vfx-line-bed" x1={at.x} y1={at.y} x2={first.x} y2={first.y} vectorEffect="non-scaling-stroke"/>
+      <line className="t-vfx-line-core" x1={at.x} y1={at.y} x2={first.x} y2={first.y} vectorEffect="non-scaling-stroke"/>
     </svg>}
-    {cue.kind === "howl" && <i className="t-confirmed-fx-origin" style={{left:`${at.x}%`,top:`${at.y}%`}}/>}
+    {cue.kind!=="howl"&&cue.kind!=="rend"&&<i className="t-vfx-caster-light" aria-hidden style={{left:`${at.x}%`,top:`${at.y}%`}}/>}
+    {cue.kind!=="howl"&&targets.map(target=><i key={`impact-${target.id}`} className="t-vfx-ground-impact" aria-hidden data-impact={target.mark}
+      style={{left:`${target.x}%`,top:`${target.y}%`,"--vfx-course":`${course}deg`} as CSSProperties}/>)}
     {targets.map(target => <span key={target.id} className="t-confirmed-fx-mark" data-mark={target.mark}
       style={{left:`${target.x}%`,top:`${target.y}%`}}>{glyph[target.mark]}</span>)}
   </div>;

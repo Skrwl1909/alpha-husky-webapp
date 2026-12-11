@@ -38,3 +38,55 @@
 #tacticalOpsRoot .t-confirmed-fx[data-effect=howl] .t-confirmed-fx-footprint{stroke-opacity:.57}
 :where(html.ah-perf-lite,body.ah-perf-lite) #tacticalOpsRoot .t-confirmed-fx-wave::before{animation:none;opacity:.44;transform:translate(-50%,-50%) scale(.76)}
 @media(prefers-reduced-motion:reduce){#tacticalOpsRoot .t-confirmed-fx-wave{display:none}}
+
+/* Premium: distinct planes of low overdraw, localized to verified contacts.
+   The mobile policy removes these decorative passes, not the confirmed cue. */
+#tacticalOpsRoot .t-vfx-caster-light,
+#tacticalOpsRoot .t-vfx-ground-impact{position:absolute;display:block;width:clamp(36px,14%,74px);height:clamp(15px,5%,32px);opacity:0;pointer-events:none;transform:translate(-50%,-50%)}
+#tacticalOpsRoot .t-vfx-caster-light{background:radial-gradient(ellipse,#fff0c185 2%,#ffab485d 21%,#bb5f271f 56%,transparent 71%);animation:t-vfx-caster-light var(--cue-ms) ease-out both}
+#tacticalOpsRoot .t-confirmed-fx[data-effect=pack] .t-vfx-caster-light{background:radial-gradient(ellipse,#d7ffee99 2%,#6ef8bc4d 28%,#1ee3a321 59%,transparent 72%)}
+#tacticalOpsRoot .t-confirmed-fx[data-effect=suppression] .t-vfx-caster-light{background:radial-gradient(ellipse,#cef8ffaf 2%,#4fbeee46 27%,transparent 72%)}
+#tacticalOpsRoot .t-vfx-ground-impact{background:radial-gradient(ellipse,#fff0b78c 3%,#faca6754 31%,#fbb95d26 58%,transparent 71%);animation:t-vfx-ground-impact var(--cue-ms) cubic-bezier(.2,.65,.3,1) both}
+#tacticalOpsRoot .t-confirmed-fx[data-effect=howl] .t-confirmed-fx-mark::after{content:"";position:absolute;z-index:-1;inset:-11px -16px;background:radial-gradient(ellipse,#fff5bdcc 3%,#faca6770 38%,#fbb95d2f 59%,transparent 73%);animation:t-vfx-wave-arrival var(--cue-ms) ease-out both;left:50%;top:28%;width:52px;height:26px}
+#tacticalOpsRoot .t-confirmed-fx[data-effect=pack] .t-vfx-ground-impact{background:radial-gradient(ellipse,#ddfff3c2 0%,#52edbb67 30%,#42bfb045 51%,transparent 72%);animation-name:t-vfx-wave-arrival}
+#tacticalOpsRoot .t-confirmed-fx[data-effect=pack] .t-vfx-ground-impact::after{content:"";position:absolute;inset:-27% 5% -4%;background:linear-gradient(110deg,transparent 10%,#c0ffe75e 20%,#59e4c216 39%,transparent 60%),linear-gradient(247deg,transparent 15%,#72f6d95e 22%,transparent 57%);clip-path:polygon(0 0,39% 22%,61% 22%,100% 0,89% 70%,50% 100%,11% 70%)}
+#tacticalOpsRoot .t-confirmed-fx[data-effect=suppression] .t-vfx-ground-impact{background:radial-gradient(ellipse,#e5fbffb0 3%,#46caf46e 27%,#00b0eb2e 48%,transparent 73%)}
+#tacticalOpsRoot .t-confirmed-fx[data-effect=suppression] .t-vfx-ground-impact::after{content:"";position:absolute;inset:-20% 4% 4%;background:#72d9f3;clip-path:polygon(0 38%,26% 38%,26% 48%,4% 48%,7% 61%,0 61%,0 38%,100% 38%,100% 61%,93% 61%,96% 48%,74% 48%,74% 38%,100% 38%)}
+#tacticalOpsRoot .t-confirmed-fx[data-effect=rend] .t-vfx-ground-impact{background:radial-gradient(ellipse,#ffe3a5d2 2%,#ff932f5c 29%,#ae39203b 51%,transparent 73%);animation-name:t-vfx-rend-contact}
+#tacticalOpsRoot .t-confirmed-fx[data-effect=rend] .t-vfx-ground-impact::after{content:"";position:absolute;inset:-48% -28% -9%;transform:rotate(calc(var(--vfx-course) + 12deg));background:linear-gradient(165deg,transparent 17%,#ffb65193 36%,#fff5d5 52%,#ee7139a9 62%,transparent 76%);clip-path:polygon(0 8%,42% 36%,88% 42%,100% 20%,89% 64%,51% 69%,9% 36%,34% 60%,83% 81%,61% 92%,20% 59%)}
+#tacticalOpsRoot .t-vfx-howl-front{position:absolute;left:var(--wave-x);top:var(--wave-y);width:188%;height:188%;fill:none;stroke:#ffe9a9;stroke-width:1.1;animation:t-vfx-howl-front var(--cue-ms) cubic-bezier(.2,.55,.32,1) both}
+#tacticalOpsRoot .t-vfx-howl-front path+path{opacity:.53;stroke:#ff9f54;stroke-width:2}
+#tacticalOpsRoot .t-confirmed-fx-wave::before{background:radial-gradient(ellipse at 49% 53%,transparent 35%,#9e502d38 49%,#ffb46472 55%,#ffe7a6b0 59%,#ffc45e60 64%,#ed914e24 69%,transparent 74%);animation-name:t-vfx-howl-front}
+#tacticalOpsRoot .t-confirmed-fx[data-effect=howl] .t-confirmed-fx-footprint{stroke-opacity:.35}
+#tacticalOpsRoot .t-confirmed-fx-wave[data-local]{opacity:.82}
+#tacticalOpsRoot .t-vfx-premium-thread{stroke-dasharray:none;animation:t-vfx-line-dissolve var(--cue-ms) ease-out both}
+#tacticalOpsRoot .t-vfx-thread-bed{stroke:#7ce5c2;stroke-opacity:.28;stroke-width:5}
+#tacticalOpsRoot .t-vfx-thread-core{stroke:#d5ffef;stroke-width:1.5;stroke-dasharray:32 68;animation:t-vfx-thread-flight var(--cue-ms) ease-out both}
+#tacticalOpsRoot .t-vfx-pressure-line{stroke-dasharray:none;animation:t-vfx-pressure-flash var(--cue-ms) ease-out both}
+#tacticalOpsRoot .t-vfx-line-bed{stroke:#32b1ec5f;stroke-width:6}
+#tacticalOpsRoot .t-vfx-line-core{stroke:#d7f6ff;stroke-width:1.35}
+#tacticalOpsRoot .t-confirmed-fx[data-effect=rend] .t-confirmed-fx-mark::before{display:none}
+@keyframes t-vfx-caster-light{0%{opacity:.16;transform:translate(-50%,-50%) scale(.72)}17%{opacity:.95}65%{opacity:.33}to{opacity:0;transform:translate(-50%,-50%) scale(1.35)}}
+@keyframes t-vfx-ground-impact{0%{opacity:.15;transform:translate(-50%,-50%) scale(.58)}17%{opacity:1}63%{opacity:.46}to{opacity:0;transform:translate(-50%,-50%) scale(1.24)}}
+@keyframes t-vfx-rend-contact{0%{opacity:.25;transform:translate(-50%,-50%) scale(.64)}12%{opacity:1}36%{opacity:.9}to{opacity:0;transform:translate(-50%,-50%) scale(1.26)}}
+@keyframes t-vfx-wave-arrival{0%,19%{opacity:0;transform:translate(-50%,-50%) scale(.55)}38%{opacity:.95}73%{opacity:.54}to{opacity:0;transform:translate(-50%,-50%) scale(1.29)}}
+@keyframes t-vfx-howl-front{0%{opacity:.08;transform:translate(-50%,-50%) scale(.09)}23%{opacity:.96}64%{opacity:.67}to{opacity:0;transform:translate(-50%,-50%) scale(1.35)}}
+@keyframes t-vfx-pressure-flash{0%{opacity:.3}11%{opacity:1}33%{opacity:.66}to{opacity:0}}
+@keyframes t-vfx-thread-flight{from{stroke-dashoffset:32}70%,to{stroke-dashoffset:-100}}
+@keyframes t-vfx-line-dissolve{0%{opacity:.24}24%{opacity:.96}70%{opacity:.47}to{opacity:0}}
+:where(html.ah-perf-lite,body.ah-perf-lite) #tacticalOpsRoot :is(.t-vfx-howl-front,.t-vfx-caster-light,.t-vfx-ground-impact){display:none}
+:where(html.ah-perf-lite,body.ah-perf-lite) #tacticalOpsRoot .t-confirmed-fx-wave[data-local]{display:none}
+@media(prefers-reduced-motion:reduce){#tacticalOpsRoot :is(.t-vfx-howl-front,.t-vfx-caster-light,.t-vfx-ground-impact){display:none}
+#tacticalOpsRoot .t-confirmed-fx[data-effect=howl] .t-confirmed-fx-mark::after{display:none}}
+:where(html.ah-perf-lite,body.ah-perf-lite) #tacticalOpsRoot .t-confirmed-fx[data-effect=howl] .t-confirmed-fx-mark::after{display:none}
+/* Keep the crest tilted into the floor, not upright around the unit. */
+#tacticalOpsRoot .t-vfx-howl-front,
+#tacticalOpsRoot .t-confirmed-fx-wave::before{height:108%}
+#tacticalOpsRoot .t-vfx-howl-front{stroke-width:1.3}
+#tacticalOpsRoot .t-confirmed-fx-wave::before{animation-name:t-vfx-howl-ground}
+@keyframes t-vfx-howl-ground{0%{opacity:.1;transform:translate(-50%,-50%) scale(.10,.12)}28%{opacity:.95}62%{opacity:.72}to{opacity:0;transform:translate(-50%,-50%) scale(1.32,1.9)}}
+#tacticalOpsRoot .t-vfx-howl-front{animation-name:t-vfx-howl-ground}
+#tacticalOpsRoot .t-vfx-thread-bed{stroke-opacity:.48;stroke-width:5}
+#tacticalOpsRoot .t-vfx-thread-core{stroke-width:2;stroke-dasharray:45 55}
+#tacticalOpsRoot .t-confirmed-fx[data-effect=pack] .t-vfx-ground-impact{background:radial-gradient(ellipse,#e0fff4e2 0%,#52edbb9b 30%,#42bfb05c 51%,transparent 72%)}
+:where(html.ah-perf-lite,body.ah-perf-lite) #tacticalOpsRoot .t-confirmed-fx-wave::before{height:180%}

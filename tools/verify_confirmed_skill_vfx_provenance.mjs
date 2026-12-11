@@ -10,11 +10,11 @@ const ANCHOR="/* tools/verify_pet_arena_mobile_search_provenance.mjs */";
 const approved={
   "js/boot_loaders.js": [
     "M",
-    "0b4c6b7e778a95c2be51786b3fa258279a0d9cd6"
+    "1b1a9e705fb0ef68461b4f1c1c2947de27f91f6d"
   ],
   "js/tactical_ops.js": [
     "M",
-    "dd13c655c6bdc1ed05e37b2d02f2a931c902e4e3"
+    "647bd145f1ffe41f25a16f5101770c02d7932c5f"
   ],
   "tactical-ops-src/styles.ts": [
     "M",
@@ -26,7 +26,7 @@ const approved={
   ],
   "tactical-ops-src/ui/ConfirmedSkillFx.tsx": [
     "A",
-    "6636d13fcb53d6a9b92056d85e7f4e9daeecd607"
+    "c3cf071723ba39c4394613dbd72e3e462546dfe2"
   ],
   "tactical-ops-src/ui/TacticalArena.tsx": [
     "M",
@@ -42,15 +42,15 @@ const approved={
   ],
   "tactical-ops-src/ui/confirmedSkillFx.css": [
     "A",
-    "85bdf82d21964ae9b0d33429c1073dd2e688ea12"
+    "8b30a8f5171f3d94857128a478858486620408d2"
   ],
   "tactical-ops-src/version.ts": [
     "M",
-    "48bae758039621a514d0242e1a2d7fda17c2b1c0"
+    "9cdf892abb05eb946100191bf40d4377d5b41f49"
   ],
   "tools/final_rc_css_profile.mjs": [
     "M",
-    "8c5e9ea90e782fc0fd1a424cd0d755ef8c3723de"
+    "4e98bf51d272dceb76035075bd809c865abbd3eb"
   ],
   "tools/verify_confirmed_skill_cues.mjs": [
     "A",
