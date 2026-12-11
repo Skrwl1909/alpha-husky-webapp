@@ -1,0 +1,8 @@
+# Continuous Citadel (World Map V3)
+Independent visual release candidate. Keeps the accepted Eroded Massif, Surface Finish and Nocturne art. Shared physical geometry and 24 day/night camera poses, original Forge links/permissions, other regions, overview and World Map V2 remain unchanged.
+
+The embedded game's Citadel uses the new regional pack. On missing manifest or primary image, it reuses the existing complete Citadel V3 pack. The old pack can also be requested with `?citadel=baseline`; existing `?map_v3=0` stays independent. If only the motion manifest or sheets fail, the renderer uses the bounded high-detail image path (or available sheet and local light approximation); it never invents a different camera or scene. No pack is loaded at game startup. In a valid pack, detail retains the current grade while the finger rests, and recovers over approximately 235 ms on the same settled angle. Reduced Motion restores detail without blending. The 15° perspective spacing remains. No angle mixing, reprojection, extra angle, blur pass or added runtime dependencies.
+
+Published assets are only approved runtime WebPs and projection JSON. Original art sources, render inputs, tools and QA captures remain private. The earlier World Map V3 and Expanded Frontier checklists stay byte-identical and are reproduced from their pinned revisions; this candidate has its own complete runtime manifest.
+
+QA entry: `node tools/verify_world_map_v3_native_browser.mjs`. Owner Telegram mobile review required before deployment. Do not interpret Chromium recordings with controlled API responses as actual S26 or production account evidence.
