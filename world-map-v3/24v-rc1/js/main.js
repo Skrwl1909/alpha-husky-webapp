@@ -22,16 +22,22 @@ function setIntelOpen(open){
 const base=id=>new URL('../assets/'+id+'/',import.meta.url);
 const citadelContext=embedded&&new URLSearchParams(location.search).get('citadel')!=='baseline';
 const citadelContextBase=base('citadel-continuous-v1');
-const contextualCitadel=id=>citadelContext&&id==='citadel';
-// Pin the exact paired projection without downloading a second 24-view manifest.
+// Exact matched projection prevents mixed packs during a rolling deploy.
+const unifiedContext=Object.freeze({
+ blackglass_reach:['blackglass-continuous-v1','32ca4cf14f85ad8cb1dfd0a6ab788382b53d6e43cf52d8c9f5a29aacb32ca0eb'],
+ iron_march:['iron-march-continuous-v1','daa23fe0d12f68d3b0dfe7f5939fac69f2fff2af26c886d8bfe13d6df250d764'],
+ locked_horizons:['locked-horizons-continuous-v1','653fadf7832de97eb499681d35cea991da16ace61efbf2e77603f93b94f65b2e'],
+});
 const citadelProjectionSha='3ea1f6d5b428f60545f0936a88132df4577b4006b301aff7d9e3049d890ab63e';
-async function loadCitadelViews(){
- if(!globalThis.crypto?.subtle)throw Error('Citadel projection provenance unavailable');
- const source=await timedFetch(new URL('views.json',citadelContextBase),3000);
+const contextFor=id=>!embedded?null:id==='citadel'?(citadelContext?[citadelContextBase,citadelProjectionSha]:null):
+ (Object.hasOwn(unifiedContext,id)?[base(unifiedContext[id][0]),unifiedContext[id][1]]:null);
+async function loadContextViews([pack,expected]){
+ if(!globalThis.crypto?.subtle)throw Error('Regional projection provenance unavailable');
+ const source=await timedFetch(new URL('views.json',pack),3000);
  const bytes=await source.arrayBuffer();
  const digest=new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256',bytes));
  const sha=Array.from(digest,n=>n.toString(16).padStart(2,'0')).join('');
- if(sha!==citadelProjectionSha)throw Error('Citadel context projection mismatch');
+ if(sha!==expected)throw Error('Regional context projection mismatch');
  return JSON.parse(new TextDecoder().decode(bytes));
 }
 
@@ -166,7 +172,7 @@ async function initWorld(){
 function enterRegion(id){if(opening||r)return;const item=R.find(x=>x.id===id);if(!item)return;opening=true;setIntelOpen(false);worldFocus=id;lastRegion=id;placeWorldLabels();
  const f=worldOriginal?worldV2:worldData,at=worldOriginal?f?.[id]?.label:f?.pins[id];worldPlate.style.transformOrigin=at?lo(at[0],.1,.9)*100+'% '+lo(at[1],.1,.9)*100+'%':'50% 50%';
  // Prime the accepted view during the brief descent. No duplicated renderer.
- const poster=new Image();poster.src=contextualCitadel(id)?new URL(worldLight()>.6?'night-025.webp':'view-025.webp',citadelContextBase):new URL('view-025.webp',base(id));
+ const pack=contextFor(id); const poster=new Image();poster.src=pack?new URL(worldLight()>.6?'night-025.webp':'view-025.webp',pack[0]):new URL('view-025.webp',base(id));
  if(!reduced())worldPlate.classList.add('entering');
  openingTimer=setTimeout(()=>{opening=false;openingTimer=0;worldPlate.classList.remove('entering');worldFocus=null;go(id)},reduced()?0:285);
 }
@@ -229,19 +235,20 @@ function resume(){if(ready&&!frame&&!document.hidden&&!isOriginal){last=0;frame=
 async function go(id){
  const data=R.find(x=>x.id===id);if(!data)return;if(data===r&&engine){return}
  const token=++gen;stopWorldAmbient();release();setIntelOpen(false);r=data;$('stage').dataset.regionalContext='baseline';$('angle').textContent='25° · 100%';isOriginal=false;cine=false;showPins=true;$('region').hidden=false;$('overview').hidden=true;$('region').querySelector('.panel').classList.remove('open');$('places').setAttribute('aria-expanded','false');$('region-code').textContent=r.code+' // LIVING REGION';$('region-name').textContent=r.name;$('loading').hidden=false;$('loading').textContent='Preparing '+r.name+'…';const poster=$('region-poster'),startImage=worldLight()>.6?'night-025.webp':'view-025.webp';
- poster.onerror=contextualCitadel(id)?()=>{poster.onerror=null;if(token===gen)poster.src=new URL(startImage,base(id));}:null;
- poster.src=new URL(startImage,contextualCitadel(id)?citadelContextBase:base(id));$('region-poster').hidden=false;$('reference').hidden=true;$('pins').hidden=false;$('canvas-host').hidden=false;$('angle').hidden=false;$('weather').hidden=false;for(let n of ['minus','plus','reset','light','cinema','label'])$(n).disabled=false;if(!embedded)$('reference').src='images/'+id+'-reference.webp';$('label').setAttribute('aria-pressed','true');$('label').disabled=Object.keys(r.pins).length===0;$('cinema').setAttribute('aria-pressed','false');$('original').setAttribute('aria-pressed','false');$('living').setAttribute('aria-pressed','true');$('light').textContent=phase==='auto'?'LIGHT':phase.toUpperCase();$('places').setAttribute('aria-expanded','false');$('render-tag').textContent='ARCHITECTURAL SURVEY';$('hint').textContent=embedded?'Drag to rotate · Pinch to zoom':'DRAG TO ROTATE · PINCH TO ZOOM';for(let n of nav.children)n.setAttribute('aria-current',String(n.dataset.region===id));buildPlaces();urlFor(id);metrics={};current={};target={};lastInteraction=performance.now();first=performance.now();
+ const regionalContext=contextFor(id);
+ poster.onerror=regionalContext?()=>{poster.onerror=null;if(token===gen)poster.src=new URL(startImage,base(id));}:null;
+ poster.src=new URL(startImage,regionalContext?.[0]||base(id));$('region-poster').hidden=false;$('reference').hidden=true;$('pins').hidden=false;$('canvas-host').hidden=false;$('angle').hidden=false;$('weather').hidden=false;for(let n of ['minus','plus','reset','light','cinema','label'])$(n).disabled=false;if(!embedded)$('reference').src='images/'+id+'-reference.webp';$('label').setAttribute('aria-pressed','true');$('label').disabled=Object.keys(r.pins).length===0;$('cinema').setAttribute('aria-pressed','false');$('original').setAttribute('aria-pressed','false');$('living').setAttribute('aria-pressed','true');$('light').textContent=phase==='auto'?'LIGHT':phase.toUpperCase();$('places').setAttribute('aria-expanded','false');$('render-tag').textContent='ARCHITECTURAL SURVEY';$('hint').textContent=embedded?'Drag to rotate · Pinch to zoom':'DRAG TO ROTATE · PINCH TO ZOOM';for(let n of nav.children)n.setAttribute('aria-current',String(n.dataset.region===id));buildPlaces();urlFor(id);metrics={};current={};target={};lastInteraction=performance.now();first=performance.now();
  try{const regionBase=base(id);
- const contextualPack=contextualCitadel(id)?loadCitadelViews().catch(()=>null):null;
+ const contextualPack=regionalContext?loadContextViews(regionalContext).catch(()=>null):null;
  const baselinePack=()=>timedFetch(new URL('views.json',regionBase)).then(x=>x.json());
  const [m,eagerBaseline]=await Promise.all([timedFetch(new URL('scene.json',regionBase)).then(x=>x.json()),contextualPack?null:baselinePack()]);if(token!==gen)return;
  let c=mk('canvas');c.tabIndex=0;c.setAttribute('aria-label','Rotate and zoom '+data.name);$('canvas-host').append(c);let instance,f;
  if(contextualPack){
   try{
    f=await contextualPack;if(token!==gen)return;
-   if(!f)throw Error('Citadel projection unavailable');
-   instance=await atlasRenderer(c,m,f,citadelContextBase,metrics);
-   if(token===gen)$('stage').dataset.regionalContext='citadel';
+   if(!f)throw Error('Regional projection unavailable');
+   instance=await atlasRenderer(c,m,f,regionalContext[0],metrics);
+   if(token===gen)$('stage').dataset.regionalContext=id;
   }catch(error){console.warn('Context asset fallback',error.message)}
  }
  if(!instance){
