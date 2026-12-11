@@ -966,8 +966,17 @@
     },
 
     async buy(itemKey) {
-      const rid = (crypto?.randomUUID?.() || (String(Date.now()) + ":" + Math.random()));
-      const res = await this._apiPost("/webapp/shop/buy", { itemKey, item_key: itemKey, run_id: rid });
+      const intent=window.EquipmentInstancesV1?.paidIntent("shop",[itemKey]);
+      const makeId=()=>crypto?.randomUUID?.() || (String(Date.now()) + ":" + Math.random());
+      const rid=intent?.begin(makeId) || makeId();
+      let res;
+      try {
+        res=await this._apiPost("/webapp/shop/buy",{itemKey,item_key:itemKey,run_id:rid});
+        intent?.finish(res);
+      } catch (error) {
+        intent?.finish(null,error);
+        throw error;
+      }
 
       if (!res || !res.ok) {
         const msg = res?.message || res?.reason || "Buy failed";
