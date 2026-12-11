@@ -5,6 +5,10 @@ on:
       - 'index.html'
       - 'css/equipped_v2.css'
       - 'js/equipped.js'
+      - 'js/inventory.js'
+      - 'js/forge.js'
+      - 'js/equipment_instances_v1.js'
+      - 'tools/verify_equipment_instance_*.mjs'
       - 'js/player_appearance.js'
       - 'js/player_profile.js'
       - 'js/skins.js'
@@ -30,4 +34,10 @@ jobs:
       - run: node tools/verify_forge_upgrade_impact_v1.mjs
       - run: node tools/verify_browser_guest_entry_v1.mjs
       - run: node tools/verify_player_armory_browser.mjs
+      - run: node tools/verify_equipment_instance_forge_client.mjs
+      - run: node tools/verify_equipment_instance_forge_browser.mjs
+      - run: |
+          for width in 320 390 430; do
+            EQUIPMENT_QA_WIDTH=$width node tools/verify_equipment_instance_lifecycle_browser.mjs
+          done
       - run: npm run build:tactical-ops && git diff --exit-code -- js/tactical_ops.js js/boot_loaders.js

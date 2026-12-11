@@ -169,6 +169,10 @@
     return String(item.item_key || item.itemKey || item.key || item.item || "").trim();
   }
 
+  function itemRefOf(item) {
+    return window.EquipmentInstancesV1?.ref(item) || itemKeyOf(item);
+  }
+
   function itemNameOf(item) {
     if (!item || typeof item !== "object") return "";
     return String(item.name || item.itemName || item.label || itemKeyOf(item) || "").trim();
@@ -307,7 +311,7 @@
   }
 
   function itemLevelOf(item) {
-    const n = Number(item?.level ?? item?.item_level ?? item?.itemLevel);
+    const n = Number(item?.stars ?? item?.level ?? item?.item_level ?? item?.itemLevel ?? item?.data?.level);
     return Number.isFinite(n) && n > 0 ? n : null;
   }
 
@@ -768,7 +772,7 @@
       try {
         return await apiPost(path, payload || {});
       } catch (err) {
-        if (!initData) throw err;
+        if (!initData || payload?.equipmentInstancesV1 === true) throw err;
       }
     }
     if (!initData) {
@@ -786,6 +790,7 @@
     }
     if (!resp.ok) {
       console.error("Equipped API error", resp.status, data);
+      if (payload?.equipmentInstancesV1 === true) throw Object.assign(Error(data?.reason || "Cannot reach equipment."),{status:resp.status,data});
       return data || { ok: false, reason: "http_" + resp.status };
     }
     return data;
@@ -1008,7 +1013,7 @@
         this._renderLoadoutInspect();
         return;
       }
-      this.selectedBackpackItemKey = itemKeyOf(item);
+      this.selectedBackpackItemKey = itemRefOf(item);
       const slot = itemSlotOf(item);
       if (this._canonicalSlotKeys().includes(slot)) this.selectedEquippedSlotKey = slot;
       this._paintSelection();
@@ -1021,7 +1026,7 @@
     _backpackItemByKey(key) {
       const want = String(key || "");
       if (!want) return null;
-      return (this.backpackItems || []).find((it) => itemKeyOf(it) === want) || null;
+      return (this.backpackItems || []).find((it) => itemRefOf(it) === want) || null;
     },
 
     _isEquipmentItem(it) {
@@ -1322,6 +1327,7 @@
         else if (action === "inspect") this.inspectSelected();
         else if (action === "unequip") this.unequipSelected();
         else if (action === "equip") this.equipSelected();
+        else if (action === "instance-lock") this.toggleWornInstanceLock();
         else if (action === "close-inspect") this._closeLoadoutInspect();
         else if (action === "open-inventory") this.openInventory();
         else if (action === "manage-pet") this.managePet();
@@ -1370,7 +1376,19 @@
       this._syncPetCompanion();
     },
 
+    _equipmentBinding(item,slot,worn=false) {
+      if (!this.equippedReady || (!worn && !this.backpackReady)) throw Error("Refresh equipment and try again.");
+      if (!this._equippedIdentity && !this._backpackIdentity) return null;
+      if (slot === "pet") throw Error("Use Manage pet to change your companion.");
+      if (!this._equippedIdentity || (!worn && this._backpackIdentity?.revision !== this._equippedIdentity.revision)) {
+        throw Error("Equipment changed. Refresh both lists and choose this copy again.");
+      }
+      return window.EquipmentInstancesV1.binding(this._equippedIdentity,item,worn,slot);
+    },
+
     async _loadEquipped() {
+      const readToken = this._equippedReadToken = {};
+      this.equippedReady = false;
       if (!hasInitData() && previewFixtureAllowed()) {
         this._syncExternalState(previewFixtureState());
         this.equippedError = null;
@@ -1378,7 +1396,9 @@
         return;
       }
       try {
-        const res = await equippedPost("/webapp/equipped/state", {});
+        const identity = window.EquipmentInstancesV1;
+        const res = await equippedPost("/webapp/equipped/state", identity?.request || {});
+        if (readToken !== this._equippedReadToken) return;
         if (!res || !res.ok) {
           this.equippedError = res?.reason || res?.message || "Failed to load equipped state.";
           this.equippedReady = false;
@@ -1389,10 +1409,14 @@
           return;
         }
         const data = res.data || res.state || res;
+        const next = identity?.load(identity.newest(this._equippedIdentity,this._backpackIdentity),res);
+        if (next) identity.validateRows(next,data.slots,row => itemSlotOf(row) !== "pet" && CANONICAL_SLOTS.includes(itemSlotOf(row)) && itemKeyOf(row),true,true);
+        this._equippedIdentity = next;
         this._syncExternalState(data);
         this.equippedError = null;
         this.equippedReady = true;
       } catch (err) {
+        if (readToken !== this._equippedReadToken) return;
         console.error("Equipped.refresh error", err);
         this.equippedError = err?.message === "NO_INIT_DATA"
           ? "Equipped needs a live Telegram session."
@@ -1403,6 +1427,8 @@
     },
 
     async _loadBackpack() {
+      const readToken = this._backpackReadToken = {};
+      this.backpackReady = false;
       if (!hasInitData() && previewFixtureAllowed()) {
         this.backpackItems = previewFixtureBackpack();
         this.backpackError = null;
@@ -1411,7 +1437,9 @@
         return;
       }
       try {
-        const res = await equippedPost("/webapp/inventory/state", {});
+        const identity = window.EquipmentInstancesV1;
+        const res = await equippedPost("/webapp/inventory/state", identity?.request || {});
+        if (readToken !== this._backpackReadToken) return;
         if (!res || res.ok === false) {
           this.backpackError = res?.reason || res?.message || "Failed to load backpack.";
           this.backpackReady = false;
@@ -1419,11 +1447,15 @@
           return;
         }
         const items = res.slots || res.data?.slots || res.items || [];
+        const next = identity?.load(identity.newest(this._backpackIdentity,this._equippedIdentity),res);
+        if (next) identity.validateRows(next,items,row => itemSlotOf(row) !== "pet" && this._isEquipmentItem(row),false,true);
+        this._backpackIdentity = next;
         this.backpackItems = Array.isArray(items) ? items : [];
         this.backpackError = null;
         this.backpackReady = true;
         try { window.__AH_EQUIPPED_BACKPACK_AUDIT__ = auditBackpackCategories(this.backpackItems); } catch (_) {}
       } catch (err) {
+        if (readToken !== this._backpackReadToken) return;
         console.error("Equipped backpack error", err);
         this.backpackError = err?.message === "NO_INIT_DATA"
           ? "Backpack needs a live Telegram session."
@@ -1436,7 +1468,7 @@
     _renderLoadout() {
       const list = document.getElementById("eq-loadout-list");
       if (!list) return;
-      if (this.equippedError && !this.state) {
+      if (this.equippedError) {
         list.innerHTML = `
           <div class="eq-error">${esc(this.equippedError)}</div>
           <div style="text-align:center;">
@@ -1458,7 +1490,7 @@
         const rarityText = empty ? "" : rarityLabel(slot.rarity);
         const meta = empty
           ? slotLabel(slotKey, slot)
-          : [rarityText, level != null ? `LV ${level}` : ""].filter(Boolean).join(" · ");
+          : [rarityText, level != null ? (slot.instanceId ? `★${level}` : `LV ${level}`) : ""].filter(Boolean).join(" · ");
         return `
           <button type="button" class="eq-slot${empty ? " is-empty" : ""}${slotKey === selected ? " is-selected" : ""}"
                   data-equip-slot="${esc(slotKey)}" data-rarity="${rarity}" data-gear-rarity="${rarity}"
@@ -1838,7 +1870,7 @@
                 data-eq-cat="${c.id}">${c.label}</button>`).join("");
       const tiles = items.length
         ? items.map((it) => {
-            const key = itemKeyOf(it);
+            const key = itemRefOf(it);
             const rarity = normRarity(it.rarity);
             const level = itemLevelOf(it);
             const qty = itemQtyOf(it);
@@ -1846,9 +1878,9 @@
             return `
               <button type="button" class="eq-tile${selected ? " is-selected" : ""}"
                       data-backpack-key="${esc(key)}" data-rarity="${rarity}" data-gear-rarity="${rarity}"
-                      aria-label="${esc(itemNameOf(it) || key)}" aria-pressed="${selected ? "true" : "false"}">
+                      aria-label="${esc([itemNameOf(it) || key, it.instanceId && level != null ? level + " stars" : "", it.locked ? "Locked" : ""].filter(Boolean).join(" · "))}" aria-pressed="${selected ? "true" : "false"}">
                 <span class="eq-icon" data-bp-icon="${esc(key)}" data-rarity="${rarity}" data-gear-rarity="${rarity}"></span>
-                ${level != null ? `<span class="eq-tile-lv">LV ${esc(level)}</span>` : ""}
+                ${level != null ? `<span class="eq-tile-lv">${it.instanceId ? "★" : "LV "}${esc(level)}</span>` : ""}
                 ${qty != null ? `<span class="eq-tile-qty">${esc(qty)}</span>` : ""}
               </button>`;
           }).join("")
@@ -1875,7 +1907,7 @@
       `;
 
       items.forEach((it) => {
-        const key = itemKeyOf(it);
+        const key = itemRefOf(it);
         const box = body.querySelector('[data-bp-icon="' + String(key).replace(/"/g, "") + '"]');
         if (!box) return;
         if (!_mountPetSprite(box, it, "equip-pet-sprite")) {
@@ -1901,6 +1933,12 @@
       }
       const slotKey = this._ensureSelectedSlot();
       const equipped = slotKey ? this._slotState(slotKey) : null;
+      if ((this._backpackIdentity || this._equippedIdentity) &&
+          (!this.equippedReady || !this.backpackReady || !this._equippedIdentity ||
+           this._equippedIdentity.revision !== this._backpackIdentity?.revision)) {
+        host.innerHTML = `<div class="eq-empty">Equipment could not be compared. <button type="button" data-equipped-action="retry-equipped">Refresh</button></div>`;
+        return;
+      }
       const selected = this._backpackItemByKey(this.selectedBackpackItemKey);
       const pending = !!this.pendingAction;
       const isPetSlot = slotKey === "pet";
@@ -1927,8 +1965,8 @@
             <div class="eq-side-name">${esc(itemNameOf(item) || "Unknown")}</div>
             <div class="eq-side-meta">${esc([
               item.rarity ? rarityLabel(item.rarity) : "",
-              level != null ? `LV ${level}` : "",
-              itemSetOf(item)
+              level != null ? (item.instanceId ? `★${level}` : `LV ${level}`) : "",
+              itemSetOf(item), item.locked === true ? "Locked" : ""
             ].filter(Boolean).join(" · "))}</div>
           </div>
         </div>`;
@@ -1977,9 +2015,13 @@
 
       const actions = [];
       if (selected) {
-        actions.push(`<button type="button" class="eq-action is-equip" data-equipped-action="equip" ${pending ? "disabled" : ""}>${pending && this.pendingAction === "equip" ? "Equipping…" : "Equip selected"}</button>`);
-        if (equipped && !equipped.empty) {
-          actions.push(`<button type="button" class="eq-action is-unequip" data-equipped-action="unequip" ${pending ? "disabled" : ""}>${pending && this.pendingAction === "unequip" ? "Unequipping…" : "Unequip"}</button>`);
+        const canEquip = !isPetSlot || !this._equippedIdentity;
+        if (canEquip) actions.push(`<button type="button" class="eq-action is-equip" data-equipped-action="equip" ${pending ? "disabled" : ""}>${pending && this.pendingAction === "equip" ? "Equipping…" : "Equip selected"}</button>`);
+        if (canEquip && equipped && !equipped.empty) {
+          if (!isPetSlot || !this._equippedIdentity) actions.push(`<button type="button" class="eq-action is-unequip" data-equipped-action="unequip" ${pending ? "disabled" : ""}>${pending && this.pendingAction === "unequip" ? "Unequipping…" : "Unequip"}</button>`);
+        }
+        if (this._equippedIdentity && equipped?.instanceId) {
+          actions.push(`<button type="button" class="eq-action" data-equipped-action="instance-lock" ${pending ? "disabled" : ""}>${equipped.locked ? "Unlock equipped copy" : "Lock equipped copy"}</button>`);
         }
         if (isPetSlot && typeof window.MyPets?.open === "function") {
           actions.push(`<button type="button" class="eq-action is-pet" data-equipped-action="manage-pet">Manage pet</button>`);
@@ -2022,7 +2064,7 @@
       const name = itemNameOf(item) || "Unknown";
       const level = itemLevelOf(item);
       const rarityText = rarityLabel(item?.rarity);
-      const meta = [rarityText, level != null ? `LV ${level}` : ""].filter(Boolean).join(" · ");
+      const meta = [rarityText, level != null ? (item.instanceId ? `★${level}` : `LV ${level}`) : ""].filter(Boolean).join(" · ");
       const slotName = slotLabel(slotKey, item);
       const setName = itemSetOf(item);
       const stats = itemStatsOf(item);
@@ -2042,7 +2084,10 @@
         : "";
 
       const actions = [];
-      actions.push(`<button type="button" class="eq-action is-unequip" data-equipped-action="unequip" ${pending ? "disabled" : ""}>${pending && this.pendingAction === "unequip" ? "Unequipping…" : "Unequip"}</button>`);
+      if (!isPetSlot || !this._equippedIdentity) actions.push(`<button type="button" class="eq-action is-unequip" data-equipped-action="unequip" ${pending ? "disabled" : ""}>${pending && this.pendingAction === "unequip" ? "Unequipping…" : "Unequip"}</button>`);
+      if (this._equippedIdentity && item.instanceId) {
+        actions.push(`<button type="button" class="eq-action" data-equipped-action="instance-lock" ${pending ? "disabled" : ""}>${item.locked ? "Unlock equipped copy" : "Lock equipped copy"}</button>`);
+      }
       if (canInspect) {
         actions.push(`<button type="button" class="eq-action" data-equipped-action="inspect">Inspect</button>`);
       }
@@ -2245,11 +2290,12 @@
     },
 
     inspectSelected() {
+      if (!this.equippedReady) return this._toast("Refresh equipment and try again.","error");
       const slot = this._slotState(this.selectedEquippedSlotKey);
       if (!slot || slot.empty) return;
       const key = itemKeyOf(slot);
       if (!key || typeof window.Inventory?.openEquippedItem !== "function") return;
-      window.Inventory.openEquippedItem(key);
+      window.Inventory.openEquippedItem(itemRefOf(slot),itemSlotOf(slot));
     },
 
     managePet() {
@@ -2287,10 +2333,13 @@
           this._loadActivePet().then(() => this._syncPetCompanion());
           return;
         }
-        const res = await equippedPost("/webapp/equipped/unequip", { slot: slotKey });
+        const binding = this._equipmentBinding(slot,slotKey,true);
+        const res = binding
+          ? await window.EquipmentInstancesV1.mutate(equippedPost,"/webapp/equipped/unequip",{...binding,slot:slotKey},this._gearRunId())
+          : await equippedPost("/webapp/equipped/unequip", { slot: slotKey });
         if (res && res.ok) {
           const data = res.data || res.state || res;
-          if (data && Array.isArray(data.slots)) {
+          if (!binding && data && Array.isArray(data.slots)) {
             this._syncExternalState(data);
             this.equippedReady = true;
           } else await this._loadEquipped();
@@ -2322,8 +2371,41 @@
         this.pendingAction = null;
         this._renderCompare();
         this._renderLoadoutInspect();
-        this._toast("Failed to unequip.", "error");
+        this._toast(err?.data?.message || err.message || "Failed to unequip.", "error");
+        if (window.EquipmentInstancesV1?.conflict(err?.data || err)) await this.refresh();
       }
+    },
+
+    async toggleWornInstanceLock() {
+      if (this.pendingAction || !this._equippedIdentity) return;
+      const slot = this.selectedEquippedSlotKey;
+      const item = this._slotState(slot);
+      if (!item?.instanceId) return;
+      this.pendingAction = "instance-lock";
+      this._renderCompare();
+      this._renderLoadoutInspect();
+      try {
+        const binding = this._equipmentBinding(item,slot,true);
+        const locked = !item.locked;
+        await window.EquipmentInstancesV1.mutate(equippedPost,"/webapp/inventory/instance-lock",{
+          ...binding,key:itemKeyOf(item),locked
+        },this._gearRunId());
+        await this.refresh();
+        if (this.equippedReady && this._slotState(slot)?.instanceId === binding.instanceId && this._slotState(slot).locked === locked) {
+          this._toast(locked ? "This copy is locked." : "This copy is unlocked.","success");
+        }
+      } catch (error) {
+        this._toast(error?.data?.message || error.message || "Could not change this lock.", "error");
+        if (window.EquipmentInstancesV1?.conflict(error?.data || error)) await this.refresh();
+      } finally {
+        this.pendingAction = null;
+        this._renderCompare();
+        this._renderLoadoutInspect();
+      }
+    },
+
+    _gearRunId() {
+      return "w_equipped_" + (window.crypto?.randomUUID?.() || (Date.now().toString(36) + "_" + Math.random().toString(36).slice(2)));
     },
 
     async equipSelected() {
@@ -2331,7 +2413,7 @@
       const key = itemKeyOf(item);
       if (!key || this.pendingAction) return;
       const slot = itemSlotOf(item);
-      const previouslyEquipped = itemKeyOf(this._slotState(slot));
+      const previouslyEquipped = itemRefOf(this._slotState(slot));
       const feedbackRoot = document.getElementById("equipped-root");
       const before = statSnapshot(this.state);
       if (this._canonicalSlotKeys().includes(slot)) this.selectedEquippedSlotKey = slot;
@@ -2340,7 +2422,10 @@
       this._renderLoadoutInspect();
       haptic("medium");
       try {
-        const res = await equippedPost("/webapp/inventory/equip", { key });
+        const binding = this._equipmentBinding(item,slot);
+        const res = binding
+          ? await window.EquipmentInstancesV1.mutate(equippedPost,"/webapp/inventory/equip",{...binding,key},this._gearRunId())
+          : await equippedPost("/webapp/inventory/equip", { key });
         if (res && res.ok) {
           await this._loadEquipped();
           await this._loadBackpack();
@@ -2357,7 +2442,7 @@
           this._renderLoadoutInspect();
           this._requestCharacterImage(true);
           this._loadActivePet().then(() => this._syncPetCompanion());
-          if (previouslyEquipped !== key && itemKeyOf(this._slotState(slot)) === key) this._confirmedFeedback(feedbackRoot, slot, before, (itemNameOf(item) || "Item") + " equipped");
+          if (previouslyEquipped !== itemRefOf(item) && itemRefOf(this._slotState(slot)) === itemRefOf(item)) this._confirmedFeedback(feedbackRoot, slot, before, (itemNameOf(item) || "Item") + " equipped");
           try { await window.Onboarding?.afterManualEquip(res, key); } catch (_) {}
         } else {
           hapticNotify("error");
@@ -2372,7 +2457,8 @@
         this.pendingAction = null;
         this._renderCompare();
         this._renderLoadoutInspect();
-        this._toast("Failed to equip.", "error");
+        this._toast(err?.data?.message || err.message || "Failed to equip.", "error");
+        if (window.EquipmentInstancesV1?.conflict(err?.data || err)) await this.refresh();
       }
     },
 
@@ -2396,7 +2482,7 @@
     renderInspect(d) {
       const key = itemKeyOf(d);
       if (key && typeof window.Inventory?.openEquippedItem === "function") {
-        return window.Inventory.openEquippedItem(key);
+        return window.Inventory.openEquippedItem(itemRefOf(d),itemSlotOf(d));
       }
       return false;
     },

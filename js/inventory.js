@@ -34,6 +34,7 @@ window.Inventory = {
     const r = String(reason || "").trim();
     const label = String(name || "item");
     const map = {
+      instance_salvage_unavailable: "Salvage is temporarily unavailable for this equipment.",
       locked_item: `${label} is locked and cannot be salvaged.`,
       equipped_item: `${label} is equipped and cannot be salvaged.`,
       slot_pet_blocked: `Pet slot items cannot be salvaged.`,
@@ -606,7 +607,62 @@ window.Inventory = {
     }
   },
 
+  _gearRef(item) {
+    return window.EquipmentInstancesV1?.ref(item) || this._safeText(item?.key || item?.item_key || item?.item, "");
+  },
+
+  _findAvailable(ref) {
+    return (this.items || []).find(item => this._gearRef(item) === String(ref)) || null;
+  },
+
+  _equipmentReady() {
+    if (this._equipmentStateUnavailable === true) throw Error("Equipment could not be verified. Refresh Inventory and retry.");
+    return this._equipmentIdentity;
+  },
+
+  _equipmentRequest(ref, worn = false, slot) {
+    const active = this._equipmentReady();
+    if (!active) return null;
+    const item = worn ? this.equippedBySlot?.[slot] : this._findAvailable(ref);
+    if (!item || (!worn && !this._isGear(item))) throw Error("This copy is no longer available.");
+    return window.EquipmentInstancesV1.binding(active,item,worn,slot || this._normSlot(item));
+  },
+
+  _gearUnavailable() {
+    this._toast("Refresh Inventory to verify this equipment action.");
+  },
+
+  async toggleInstanceLock(ref) {
+    let binding;
+    try {
+      binding = this._equipmentRequest(ref);
+      if (!binding?.instanceId) return this._gearUnavailable();
+      const item = this._findAvailable(ref);
+      const locked = !item.locked;
+      const post = window.S?.apiPost || window.apiPost;
+      const response = await window.EquipmentInstancesV1.mutate(post,"/webapp/inventory/instance-lock",{
+        ...binding,key:item.key || item.item_key || item.itemKey || item.item,locked
+      },this._mkRunId("w_inv_lock"));
+      this.closeItem();
+      await this.open();
+      if (this._equipmentIdentity?.revision >= binding.gearRevision+1
+          && this._equipmentIdentity?.instances[binding.instanceId]?.locked === locked) {
+        this.openItem(ref);
+        this._toast(locked ? "This copy is locked." : "This copy is unlocked.");
+      }
+      return response;
+    } catch (error) {
+      this._toast(error?.data?.message || error.message || "Cannot update this lock.");
+      if (window.EquipmentInstancesV1?.conflict(error?.data || error)) await this.open();
+    }
+  },
+
   async _refreshInventoryFromResponse(res) {
+    // Loot/consumable replies may carry legacy summaries, not a coherent item snapshot.
+    if (this._equipmentIdentity || this._equipmentStateUnavailable) {
+      await this.open();
+      return;
+    }
     if (Array.isArray(res?.slots)) this.items = res.slots;
     else if (Array.isArray(res?.items)) this.items = res.items;
     if (Array.isArray(res?.activeEffects)) this.activeEffects = res.activeEffects;
@@ -820,6 +876,9 @@ window.Inventory = {
 
   async open(focusItemKey) {
     const perfT0 = window.__ahPerf?.now?.() || Date.now();
+    this._equipmentStateUnavailable = true;
+    this._salvageRecoveryOffered = false;
+    this.closeItem();
     this.selectedItemKey = null;
     this._selectedItemModalOptions = null;
     this._setItemModalScrollLock(false);
@@ -859,11 +918,23 @@ window.Inventory = {
 
     try {
       const apiPost = window.S?.apiPost || window.apiPost;
-      const res = await apiPost("/webapp/inventory/state", {});
+      const identity = window.EquipmentInstancesV1;
+      const res = await apiPost("/webapp/inventory/state", identity?.request || {});
+      if (!scrollPane?.isConnected) return;
       if (!res?.ok) throw new Error(res?.reason || "No response");
 
       // slots = UNEQUIPPED ONLY
-      this.items = res.slots || [];
+      const nextIdentity = identity?.load(this._equipmentIdentity,res);
+      const worn = (res.equippedBySlot && typeof res.equippedBySlot === "object") ? res.equippedBySlot : {};
+      const rows = res.slots || [];
+      if (nextIdentity) {
+        identity.validateRows(nextIdentity,rows,row => this._isGear(row),false,true);
+        identity.validateRows(nextIdentity,Object.entries(worn).filter(([_,row])=>row && !row.empty)
+          .map(([slot,row])=>({...row,slot})),row => this._isGear(row),true,true);
+      }
+      this._equipmentIdentity = nextIdentity;
+      this._equipmentStateUnavailable = false;
+      this.items = rows;
       this.activeEffects = this._activeEffectsFromResponse(res);
       this.equipped = {}; // no equipped fallback in this view
       this.equippedBySlot = (res.equippedBySlot && typeof res.equippedBySlot === "object") ? res.equippedBySlot : {};
@@ -904,11 +975,21 @@ window.Inventory = {
         }
       } catch (_) {}
     } catch (err) {
-      console.error("Inventory open error:", err);
+      if (!scrollPane?.isConnected) return;
       const grid = document.getElementById("inventory-grid");
+      const pendingSalvage = err?.data?.reason === "equipment_salvage_pending";
+      if (!pendingSalvage) console.error("Inventory open error:", err);
       if (grid) {
-        grid.innerHTML =
-          `<p style="grid-column:1/-1;color:#f66;text-align:center;">Connection error</p>`;
+        if (pendingSalvage) {
+          this._salvageRecoveryOffered = true;
+          grid.innerHTML = `<div class="inv-state" style="grid-column:1/-1" role="status">
+            <p>Your previous salvage is waiting to finish. Retrying it won't salvage another copy.</p>
+            <button type="button" class="inv-destructive-action" data-gear-salvage-retry>Finish earlier salvage</button>
+          </div>`;
+          grid.querySelector("[data-gear-salvage-retry]").addEventListener("click",event=>this._resumePreparedSalvage(event.currentTarget));
+        } else {
+          grid.innerHTML = `<p style="grid-column:1/-1;color:#f66;text-align:center;">Connection error</p>`;
+        }
       }
     } finally {
       this._perfAction("inventory_open", perfT0);
@@ -937,12 +1018,12 @@ window.Inventory = {
     const eqKey = String(equipped?.key || equipped?.item_key || equipped?.itemKey || equipped?.item || "");
     // Inventory counts include only available, unequipped copies. A matching
     // canonical key in an equipped slot describes a different copy.
-    if (key && key === eqKey) return "Spare · match equipped";
+    if (key && key === eqKey) return item.instanceId ? "Separate copy · same gear" : "Spare · match equipped";
     return "";
   },
 
   _itemLevel(item) {
-    const raw = item?.level ?? item?.itemLevel ?? item?.item_level ?? item?.data?.level;
+    const raw = item?.stars ?? item?.level ?? item?.itemLevel ?? item?.item_level ?? item?.data?.level;
     const value = Number(raw);
     return raw != null && Number.isFinite(value) && value > 0 ? Math.trunc(value) : null;
   },
@@ -1017,6 +1098,7 @@ window.Inventory = {
     if (!key || !name) return { ok: false, reason: "unknown_item", scrap: 0, runeDust: 0 };
     if (key === "moonstone_orb" || name.toLowerCase() === "moonstone orb") return { ok: false, reason: "moonstone_orb_blocked", scrap: 0, runeDust: 0 };
     if (item?.locked) return { ok: false, reason: "locked_item", scrap: 0, runeDust: 0 };
+    if (this._equipmentStateUnavailable || (this._equipmentIdentity && item?.salvageAvailable !== true)) return { ok: false, reason: "instance_salvage_unavailable", scrap: 0, runeDust: 0 };
     if (slot === "pet") return { ok: false, reason: "slot_pet_blocked", scrap: 0, runeDust: 0 };
     if (slot === "rune") return { ok: false, reason: "slot_rune_blocked", scrap: 0, runeDust: 0 };
     if (slot === "badge") return { ok: false, reason: "slot_badge_blocked", scrap: 0, runeDust: 0 };
@@ -1114,6 +1196,7 @@ window.Inventory = {
 
   _detailActions(item) {
     const key = this._safeText(item?.key || item?.item_key || item?.item, "");
+    const ref = this._gearRef(item);
     const salvage = this._salvagePreview(item);
     const salvageQty = this._salvageableCopyCount(item);
     const actions = [];
@@ -1165,26 +1248,30 @@ window.Inventory = {
     }
     if (this._isGear(item)) {
       actions.push(`
-        <button class="inv-equip-action" onclick="event.stopPropagation(); Inventory.equip('${this._esc(key)}')" type="button"
+        <button class="inv-equip-action" onclick="event.stopPropagation(); Inventory.equip('${this._esc(ref)}')" type="button"
                 style="flex:1 1 140px;padding:12px 14px;border-radius:14px;border:none;background:linear-gradient(180deg,#6caeff,#2d65ff);color:#f5f9ff;font-weight:900;letter-spacing:.4px;cursor:pointer;">
           EQUIP
         </button>
       `);
+    }
+    if (this._equipmentIdentity && item?.instanceId && this._isGear(item)) {
+      actions.push(`<button type="button" class="inv-equip-action inv-instance-lock"
+          onclick="event.stopPropagation(); Inventory.toggleInstanceLock('${this._esc(ref)}')">${item.locked ? "UNLOCK COPY" : "LOCK COPY"}</button>`);
     }
     if (salvage.ok) {
       if (salvageQty > 1) {
         const x5Disabled = salvageQty < 5;
         actions.push(`
           <div class="inv-salvage-actions" style="display:flex;flex:1 1 100%;flex-wrap:wrap;gap:8px;">
-            <button class="inv-destructive-action" onclick="event.stopPropagation(); Inventory.removeItem('${this._esc(key)}','one')" type="button"
+            <button class="inv-destructive-action" onclick="event.stopPropagation(); Inventory.removeItem('${this._esc(ref)}','one')" type="button"
                     style="flex:1 1 140px;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,120,120,.22);background:rgba(98,21,31,.85);color:#ffd7dc;font-weight:800;letter-spacing:.3px;cursor:pointer;">
               x1
             </button>
-            <button onclick="event.stopPropagation(); Inventory.salvageMultiple('${this._esc(key)}', 5)" type="button" ${x5Disabled ? 'disabled' : ''}
+            <button onclick="event.stopPropagation(); Inventory.salvageMultiple('${this._esc(ref)}', 5)" type="button" ${x5Disabled ? 'disabled' : ''}
                     style="flex:1 1 90px;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,120,120,.18);background:${x5Disabled ? 'rgba(255,255,255,.06)' : 'rgba(84,24,35,.78)'};color:${x5Disabled ? '#9ba7b9' : '#ffe0e4'};font-weight:800;letter-spacing:.3px;cursor:${x5Disabled ? 'default' : 'pointer'};opacity:${x5Disabled ? '0.6' : '1'};">
               x5
             </button>
-            <button onclick="event.stopPropagation(); Inventory.salvageMultiple('${this._esc(key)}', 'all')" type="button"
+            <button onclick="event.stopPropagation(); Inventory.salvageMultiple('${this._esc(ref)}', 'all')" type="button"
                     style="flex:1 1 90px;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,120,120,.18);background:rgba(123,31,52,.82);color:#ffe0e4;font-weight:800;letter-spacing:.3px;cursor:pointer;">
               ALL
             </button>
@@ -1192,7 +1279,7 @@ window.Inventory = {
         `);
       } else {
         actions.push(`
-          <button class="inv-destructive-action" onclick="event.stopPropagation(); Inventory.removeItem('${this._esc(key)}','one')" type="button"
+          <button class="inv-destructive-action" onclick="event.stopPropagation(); Inventory.removeItem('${this._esc(ref)}','one')" type="button"
                   style="flex:1 1 140px;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,120,120,.22);background:rgba(98,21,31,.85);color:#ffd7dc;font-weight:800;letter-spacing:.3px;cursor:pointer;">
             SALVAGE
           </button>
@@ -1207,10 +1294,10 @@ window.Inventory = {
       const mounted = window.Equipped?.state?.slots || [];
       const server = Object.values(this.equippedBySlot || {});
       return [...mounted, ...server].find(item =>
-        !item?.empty && String(item?.key || item?.item_key || item?.itemKey || item?.item || "") === String(key)
+        !item?.empty && this._gearRef(item) === String(key) && (!options.slot || this._normSlot(item) === options.slot)
       ) || null;
     }
-    return this.findByKey(key);
+    return this._findAvailable(key);
   },
 
   openItem(key, options = {}) {
@@ -1489,7 +1576,7 @@ window.Inventory = {
         <div class="inv-inspect-identity">
           <span class="inv-rarity-caption">${this._esc(rarity.label)}</span>
           <h3>${this._esc(item?.name || item?.key || "Unknown Item")}</h3>
-          <p>${this._esc([slotLabel || item?.type || item?.category, level ? `Lv. ${level}` : "", options.source === "equipped" ? "" : `${qty} available`].filter(Boolean).join(" · "))}</p>
+          <p>${this._esc([slotLabel || item?.type || item?.category, level ? (item.instanceId ? `★${level}` : `Lv. ${level}`) : "", options.source === "equipped" ? "" : `${qty} available`].filter(Boolean).join(" · "))}</p>
           ${status || locked ? `<p class="inv-inspect-status">${this._esc([status,locked ? "Locked" : ""].filter(Boolean).join(" · "))}</p>` : ""}
           ${setInfo ? `<p class="inv-inspect-set">Set: ${this._esc(setInfo)}</p>` : ""}
         </div>
@@ -1513,7 +1600,7 @@ window.Inventory = {
 
   _renderCompactTiles(filtered) {
     return (filtered || []).map(item => {
-      const key = item.key || item.item_key || item.item;
+      const key = this._gearRef(item);
       const qty = this._qty(item);
       const [icon, ...otherArt] = this._inventoryArtSources(item);
       const name = this._safeText(item.name,key || "Unknown Item");
@@ -1523,7 +1610,7 @@ window.Inventory = {
       const locked = item?.locked === true || item?.isLocked === true || item?.is_locked === true;
       return `
         <button type="button" class="inv-compact-tile ah-gear-prestige" data-inv-item-key="${this._esc(String(key || ""))}" data-gear-rarity="${this._esc(rarity.key)}"
-                aria-label="${this._esc(`View ${name}${qty > 1 ? `, ${qty} available` : ""}${status ? `, ${status}` : ""}${locked ? ", locked" : ""}`)}">
+                aria-label="${this._esc(`View ${name}${item.instanceId && level ? `, ${level} stars` : ""}${qty > 1 ? `, ${qty} available` : ""}${status ? `, ${status}` : ""}${locked ? ", locked" : ""}`)}">
           <span class="inv-art-well ah-gear-prestige-well${icon ? "" : " inv-art-unavailable"}">
             ${this._prestigeCrest(rarity.key)}
             ${icon ? `<img class="inv-compact-art" src="${this._esc(icon)}" alt="" loading="lazy" decoding="async"
@@ -1531,7 +1618,7 @@ window.Inventory = {
             ${qty > 1 ? `<span class="inv-compact-qty">×${qty}</span>` : ""}
           </span>
           <span class="inv-compact-name">${this._esc(name)}</span>
-          <span class="inv-item-meta"><span class="inv-rarity-caption">${this._esc(rarity.label)}</span>${level ? ` <span>Lv. ${level}</span>` : ""}</span>
+          <span class="inv-item-meta"><span class="inv-rarity-caption">${this._esc(rarity.label)}</span>${level ? ` <span>${item.instanceId ? "★" : "Lv. "}${level}</span>` : ""}</span>
           ${status || locked ? `<span class="inv-item-status">${this._esc([status,locked ? "Locked" : ""].filter(Boolean).join(" · "))}</span>` : ""}
         </button>`;
     }).join("");
@@ -1580,10 +1667,7 @@ window.Inventory = {
   // === helper: find item by key ===
   findByKey(key) {
     if (!key) return null;
-    const inventoryItem = (this.items || []).find((it) => {
-      const k = it.key || it.item_key || it.item;
-      return k === key;
-    });
+    const inventoryItem = this._findAvailable(key);
     if (inventoryItem) return inventoryItem;
     return (window.Equipped?.state?.slots || []).find((it) => {
       if (!it || it.empty) return false;
@@ -1592,12 +1676,13 @@ window.Inventory = {
     }) || null;
   },
 
-  openEquippedItem(key) {
-    return this.openItem(key, { actions: false, source: "equipped" });
+  openEquippedItem(key,slot) {
+    return this.openItem(key, { actions: false, source: "equipped",slot });
   },
 
   // === SALVAGE DUPES (killer) ===
   async salvageDupes() {
+    if (this._equipmentIdentity || this._equipmentStateUnavailable) return this._gearUnavailable();
     const perfT0 = window.__ahPerf?.now?.() || Date.now();
     const apiPost = window.S?.apiPost || window.apiPost;
 
@@ -1740,6 +1825,7 @@ async use(key) {
 },
 
   async salvageMultiple(key, quantity) {
+    if (this._equipmentIdentity || this._equipmentStateUnavailable) return this._salvageExactCopy(key,quantity);
     const perfT0 = window.__ahPerf?.now?.() || Date.now();
     const item = this.findByKey(key);
     if (!item) return;
@@ -1815,8 +1901,61 @@ async use(key) {
     }
   },
 
+  async _resumePreparedSalvage(button) {
+    if (!this._salvageRecoveryOffered || this._salvageRecoveryPending) return;
+    this._salvageRecoveryPending = true;
+    button.disabled = true;
+    try {
+      const post = window.S?.apiPost || window.apiPost;
+      const res = await post("/webapp/inventory/salvage-multiple",{equipmentInstancesV1:true,resumePrepared:true});
+      if (res?.ok !== true) throw Object.assign(Error(res?.message || "Could not recover this salvage."),{data:res});
+      const result = res.result ?? res.data ?? res;
+      if (!Number.isSafeInteger(result.salvagedCount) || result.salvagedCount < 1 || !Number.isSafeInteger(result.gearRevision)) {
+        throw Error("Could not verify the salvage receipt.");
+      }
+      const lines = this._buildSalvageToastLines(result,{salvagedCount:result.salvagedCount});
+      await this.open();
+      this._showProgressToast({title:"Salvage Complete",lines},"Your earlier salvage was confirmed.");
+    } catch (error) {
+      this._toast(error?.data?.message || error.message || "Could not recover this salvage.");
+    } finally {
+      this._salvageRecoveryPending = false;
+      if (button.isConnected) button.disabled = false;
+    }
+  },
+
+  async _salvageExactCopy(ref, quantity) {
+    const item = this._findAvailable(ref);
+    if (!item || this._equipmentStateUnavailable || !this._equipmentIdentity || item.salvageAvailable !== true) return this._gearUnavailable();
+    const max = item.instanceId ? 1 : this._salvageableCopyCount(item);
+    const count = quantity === "all" ? max : Number(quantity);
+    if (!Number.isSafeInteger(count) || count < 1 || count > max) return this._gearUnavailable();
+    const eligibility = this._salvagePreview(item);
+    if (!eligibility.ok) return this._toast(this._salvageReasonText(eligibility.reason,item.name));
+    const level = this._itemLevel(item);
+    const shown = (item.instanceId && level ? "★" + level + " " : "") + this._safeText(item.name,"item");
+    if (!confirm(`Salvage ${count} × ${shown}? This destroys the selected ${count === 1 ? "copy" : "copies"}.`)) return;
+    try {
+      const {gearRevision,instanceId} = this._equipmentRequest(ref);
+      const post = window.S?.apiPost || window.apiPost;
+      const response = await window.EquipmentInstancesV1.mutate(post,"/webapp/inventory/salvage-multiple",{
+        itemId:item.key || item.item_key || item.itemKey || item.item,instanceId,gearRevision,quantity:count
+      },this._mkRunId("w_inv_exact_salvage"));
+      const result = response.result ?? response.data ?? response;
+      const lines = this._buildSalvageToastLines(result, {salvagedCount:result.salvagedCount});
+      this.closeItem();
+      await this.open();
+      this._showProgressToast({title:"Salvage Complete",lines},`Salvaged ${result.salvagedCount} × ${shown}.`);
+      return response;
+    } catch (error) {
+      this._toast(error?.data?.message || error.message || "Salvage was not confirmed.");
+      if (window.EquipmentInstancesV1?.conflict(error?.data || error)) await this.open();
+    }
+  },
+
   // === SALVAGE ITEM (single item only) ===
   async removeItem(key, mode = "one") {
+    if (this._equipmentIdentity || this._equipmentStateUnavailable) return this._salvageExactCopy(key,1);
     const perfT0 = window.__ahPerf?.now?.() || Date.now();
     const item = this.findByKey(key);
     if (!item) return;
@@ -1878,19 +2017,23 @@ async use(key) {
   // === EQUIP ===
   async equip(key, options = {}) {
     const perfT0 = window.__ahPerf?.now?.() || Date.now();
-    const item = this.findByKey(key);
+    const item = this._equipmentIdentity ? this._findAvailable(key) : this.findByKey(key);
     const serverValidated = options?.serverValidated === true;
     if ((!item || !this._isGear(item)) && !serverValidated) return;
 
     if (this._equipPending) return {ok:false, reason:"equip_pending"};
     this._equipPending = true;
-    const button = document.querySelector("#invItemBody .inv-equip-action");
+    const button = document.querySelector("#invItemBody .inv-equip-action:not(.inv-instance-lock)");
     if (button) { button.disabled = true; button.textContent = "Equipping…"; }
     window.Telegram?.WebApp?.HapticFeedback?.impactOccurred?.("light");
     const apiPost = window.S?.apiPost || window.apiPost;
 
     try {
-      const res = await apiPost("/webapp/inventory/equip", { key });
+      const binding = this._equipmentRequest(key);
+      const catalogKey = item?.key || item?.item_key || item?.itemKey || item?.item || key;
+      const res = binding
+        ? await window.EquipmentInstancesV1.mutate(apiPost,"/webapp/inventory/equip",{...binding,key:catalogKey},this._mkRunId("w_inv_equip"))
+        : await apiPost("/webapp/inventory/equip", { key });
       if (res.ok) {
         window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred?.("success");
         if (options?.silent !== true) this._showProgressToast({
@@ -1905,7 +2048,7 @@ async use(key) {
             setTimeout(() => tile.classList.remove("inv-equip-confirmed"), 340);
           }
         }
-        try { await window.Onboarding?.afterManualEquip(res, key); } catch (_) {}
+        try { await window.Onboarding?.afterManualEquip(res, catalogKey); } catch (_) {}
         return res;
       } else {
         throw new Error(res.reason || "Failed");
@@ -1913,6 +2056,7 @@ async use(key) {
     } catch (e) {
       window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred?.("error");
       if (options?.silent !== true) this._toast("Cannot equip: " + (e.message || "Error"));
+      if (window.EquipmentInstancesV1?.conflict(e?.data || e)) await this.open();
       return { ok: false, reason: e?.data?.reason || e.message || "equip_failed" };
     } finally {
       this._equipPending = false;
@@ -1923,6 +2067,7 @@ async use(key) {
 
   // kept for compatibility (not used by inventory view anymore)
   async unequip(slot) {
+    if (this._equipmentIdentity || this._equipmentStateUnavailable) return this._gearUnavailable();
     const perfT0 = window.__ahPerf?.now?.() || Date.now();
     const s = String(slot || "").toLowerCase();
     if (!s) return;
@@ -1950,6 +2095,7 @@ async use(key) {
 
   // kept for compatibility (upgrade should be in Equipped panel)
   async upgrade(slot) {
+    if (this._equipmentIdentity || this._equipmentStateUnavailable) return this._gearUnavailable();
     const perfT0 = window.__ahPerf?.now?.() || Date.now();
     const s = String(slot || "").toLowerCase();
     if (!s) return;

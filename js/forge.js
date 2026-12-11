@@ -25,7 +25,7 @@
       body: JSON.stringify({ init_data: initData, ...(payload || {}) }),
     });
     const json = await res.json().catch(() => null);
-    if (!res.ok) throw new Error((json && (json.reason || json.error)) || `HTTP_${res.status}`);
+    if (!res.ok) throw Object.assign(new Error((json && (json.reason || json.error)) || `HTTP_${res.status}`), {status:res.status,data:json});
     if (json && json.ok === false) throw new Error(json.reason || "ERROR");
     return json;
   }
@@ -1152,6 +1152,10 @@
   let _root = null;
   let _tab = "upgrade";
   let _state = null;
+  let _equipmentIdentitySeen = false;
+  let _forgeRecoveryOffered = false;
+  let _forgeRecovering = false;
+  let _versionedForgePending = null; // Exact in-session retry only; never retarget an uncertain request.
   let _busy = false;
   let _closing = false;
   let _ctx = { buildingId: null, name: "Forgotten Tokens’ Vault" };
@@ -1363,8 +1367,21 @@
       _selectedUpgradeKey = eq[0].key;
     }
 
+    const previewState = _state; // Bind the gesture to the exact render, not a later same-key slot.
     async function doUpgrade(it) {
       if (!it || _busy || !it.canUpgrade) return;
+      const identity = window.EquipmentInstancesV1;
+      let binding;
+      try {
+        // Only send identity keys when the server advertises the versioned contract.
+        const versioned = identity?.read(previewState);
+        if (versioned && _state !== previewState) throw Error("Your equipped item changed. Review the updated Forge preview.");
+        if (_equipmentIdentitySeen && !versioned) throw Error("Equipment identity is unavailable. Reopen Forge.");
+        binding = versioned ? identity.forge(versioned,it) : {};
+      } catch (e) {
+        toast(e.message);
+        return;
+      }
       const perfT0 = window.__ahPerf?.now?.() || Date.now();
       const crystalMeta = (it.upgradePreview && it.upgradePreview.iceCrystal) || {};
       const shouldUseIceCrystal = !!(_useIceCrystal && crystalMeta && crystalMeta.canUse);
@@ -1375,16 +1392,32 @@
       _busy = true;
       draw();
       let accepted = false;
+      const versioned = Object.hasOwn(binding,"gearRevision");
+      const operationKey = versioned ? JSON.stringify([_ctx.buildingId,it.slot,it.key,binding.gearRevision,binding.instanceId,shouldUseIceCrystal]) : null;
+      if (versioned && _versionedForgePending && _versionedForgePending.key !== operationKey) {
+        _busy = false;
+        draw();
+        toast("Confirm the previous upgrade before starting another.");
+        return;
+      }
       try {
-        const operation = rid("web_upg");
+        const operation = versioned && _versionedForgePending ? _versionedForgePending.id : rid("web_upg");
+        if (versioned) _versionedForgePending = {key:operationKey,id:operation,revision:binding.gearRevision};
         const response = await post("/webapp/forge/upgrade", {
           buildingId: _ctx.buildingId,
           slot: it.slot,
           run_id: operation,
           use_ice_crystal: shouldUseIceCrystal,
+          ...binding,
         });
-        if (response?.ok === false || response?.result?.ok === false) throw new Error(response?.reason || "Upgrade rejected");
+        if (response?.ok === false || response?.result?.ok === false) {
+          throw Object.assign(new Error(response?.reason || response?.result?.reason || response?.code || "Upgrade rejected"), {gearResponse:response});
+        }
+        if (versioned && !identity.acknowledgesUpgrade(binding,response)) {
+          throw Error("Upgrade receipt is unavailable. Retry this same upgrade to confirm it.");
+        }
         accepted = true;
+        if (versioned) _versionedForgePending = null;
         _lastForgePrestige = window.PrestigeExpansionV1?.forge(response, operation, it.slot, it.key) || null;
         _prestigeRevealQueued = !!_lastForgePrestige;
         _useIceCrystal = false;
@@ -1394,7 +1427,9 @@
         try {
           await loadState();
           const updated = _state?.equipped?.find(item => item.slot === it.slot);
-          _lastForgeProof = confirmedForgeDelta(it, updated);
+          if (!Object.hasOwn(binding,"gearRevision") || identity.committedUpgrade(binding,response,identity.read(_state),updated)) {
+            _lastForgeProof = confirmedForgeDelta(it, updated);
+          }
           _forgeRevealQueued = !!_lastForgeProof;
           if (_lastForgeProof) {
             window.dispatchEvent(new CustomEvent("ah:armory-upgrade-confirmed", { detail: _lastForgeProof }));
@@ -1406,7 +1441,15 @@
           toast("Upgrade accepted, but refreshed stats are unavailable. Reopen Forge to check your gear.");
         }
       } catch (e) {
-        if (!accepted) toast(`Upgrade failed: ${e.message}`);
+        const definite = e.gearResponse?.ok === false || e.gearResponse?.result?.ok === false ||
+          (e.status >= 400 && e.status < 500 && ![408,409,425,429].includes(e.status)) ||
+          identity?.conflict(e.gearResponse || e);
+        if (versioned && !accepted && definite) _versionedForgePending = null;
+        if (!accepted && identity?.conflict(e.gearResponse || e)) {
+          _useIceCrystal = false;
+          try { await loadState(); } catch (_) {}
+          toast("Your equipped item changed. Review the updated Forge preview.");
+        } else if (!accepted) toast(`Upgrade failed: ${e.message}`);
       } finally {
         _busy = false;
         draw();
@@ -1933,6 +1976,18 @@
     const body = _root.querySelector(".ah-forge-body");
     body.innerHTML = "";
 
+    if (!_state && _forgeRecoveryOffered) {
+      clearDock();
+      body.appendChild(el("div","ah-note",`<div class="ah-kicker">Forge recovery</div>
+        <div class="ah-section-title">Finish your earlier upgrade</div>
+        <div class="ah-section-copy">Forge is still processing the previous upgrade. This will not start a new one.</div>`));
+      const retry = el("button","ah-upgrade-cta",_busy ? "Recovering…" : "Finish earlier upgrade");
+      retry.type = "button";
+      retry.disabled = _busy || _forgeRecovering;
+      retry.addEventListener("click",resumePreparedForge);
+      body.appendChild(retry);
+      return;
+    }
     if (!_state) {
       clearDock();
       body.appendChild(el("div", "ah-note",
@@ -1949,17 +2004,79 @@
   }
 
   async function fetchState(buildingId) {
-    const res = await post("/webapp/forge/state", {
-      buildingId,
-      run_id: rid("forge_state")
-    });
-    return (res && (res.data || res)) || null;
+    const payload = {buildingId,run_id:rid("forge_state")};
+    const client = window.EquipmentInstancesV1;
+    let res;
+    try {
+      res = await post("/webapp/forge/state",client ? {...payload,equipmentInstancesV1:true} : payload);
+      if (res?.reason === "forge_operation_pending" && res?.ok === false) throw Object.assign(Error("Previous upgrade pending."),{data:res});
+      if (client?.inactive(res)) throw Object.assign(Error("Equipment identity is not active."), {data:res});
+    } catch (e) {
+      // Legacy routes ignore the opt-in. Explicit inactivity can fall back only before V1 was observed.
+      if (_equipmentIdentitySeen || !client?.inactive(e)) throw e;
+      res = await post("/webapp/forge/state",payload);
+    }
+    const state = (res && (res.data || res)) || null;
+    const identity = window.EquipmentInstancesV1?.read(res);
+    if (_equipmentIdentitySeen && !identity) throw Error("Equipment identity is unavailable. Reopen Forge.");
+    if (identity) {
+      _equipmentIdentitySeen = true;
+      // Reopening onto a newer revision resolves any prior preview; do not replay it on another copy.
+      if (_versionedForgePending && identity.revision > _versionedForgePending.revision) _versionedForgePending = null;
+      return {...state,equipmentInstancesV1:identity};
+    }
+    return state;
   }
 
   async function loadState() {
     const perfT0 = window.__ahPerf?.now?.() || Date.now();
-    _state = await fetchState(_ctx.buildingId);
-    logActionPerf("forge_state", perfT0);
+    _state = null;
+    _forgeRecoveryOffered = false;
+    try {
+      _state = await fetchState(_ctx.buildingId);
+    } catch (error) {
+      if (window.EquipmentInstancesV1 && error?.data?.reason === "forge_operation_pending"
+          && error?.data?.recoverableEquipmentInstanceForge === true) {
+        _equipmentIdentitySeen = true;
+        _forgeRecoveryOffered = true;
+        return;
+      }
+      throw error;
+    } finally { logActionPerf("forge_state", perfT0); }
+  }
+
+  async function resumePreparedForge() {
+    if (_busy || _forgeRecovering || !_forgeRecoveryOffered || !window.EquipmentInstancesV1) return;
+    const view = _root;
+    _busy = true;
+    _forgeRecovering = true;
+    draw();
+    try {
+      const response = await post("/webapp/forge/upgrade",{equipmentInstancesV1:true,resumePrepared:true});
+      const result = response?.result;
+      if (response?.ok !== true || typeof response.recovered !== "boolean"
+          || (response.recovered && (result?.ok !== true || !Number.isSafeInteger(result.gearRevision)
+            || !/^[a-f0-9]{32}$/.test(result.instanceId || "")))) {
+        throw Error("Could not verify recovery. No new upgrade was started.");
+      }
+      _versionedForgePending = null;
+      if (view !== _root || !view?.isConnected) return;
+      await loadState();
+      const signed = window.EquipmentInstancesV1.read(_state);
+      if (!signed || (response.recovered && signed.revision < result.gearRevision)) {
+        throw Error("Could not refresh your current gear. Reopen Forge to check it.");
+      }
+      if (response.recovered) {
+        toast("Your earlier upgrade is confirmed. Current gear refreshed.");
+        window.dispatchEvent(new CustomEvent("ah:session-state-changed",{detail:{source:"forge_upgrade"}}));
+      }
+    } catch (error) {
+      if (view === _root) toast(error?.data?.message || error.message || "Could not recover the earlier upgrade.");
+    } finally {
+      _forgeRecovering = false;
+      if (view === _root) _busy = false;
+      if (_root?.isConnected) draw();
+    }
   }
 
   async function nextUpgrade() {
