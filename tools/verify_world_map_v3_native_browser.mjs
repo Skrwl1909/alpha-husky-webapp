@@ -96,6 +96,22 @@ try {
    }
    const fallback=spec.frontierBaseline||spec.frontierAssetFail;
    assert.equal(await frame.locator("#world-stage").getAttribute("data-frontier-art"),fallback?"baseline":"expanded");
+   if(!fallback && spec.width<=430){
+    // The terrain framing must leave more than a touch target: each surveyed
+    // area's bounded inner scene (including east Blackglass structures) fits.
+    const bbox=await frame.locator("#world-plate").evaluate(async plate=>{
+     const [m]=await fetch("./assets/world/expanded-views.json").then(r=>r.json());
+     const clip=plate.parentElement.getBoundingClientRect(), bounds=plate.getBoundingClientRect();
+     const visible=p=>{
+      const x=bounds.x+p[0]*bounds.width,y=bounds.y+p[1]*bounds.height;
+      return x>=clip.x+5&&x<=clip.right-5&&y>=clip.y+6&&y<=clip.bottom-6;
+     };
+     return {pins:Object.values(m.pins).every(visible),
+             east:m.beacons.filter(p=>p[0]>.52&&p[1]<.54).every(visible),
+             eastCount:m.beacons.filter(p=>p[0]>.52&&p[1]<.54).length};
+    });
+    assert.ok(bbox.pins&&bbox.eastCount>=4&&bbox.east,"world landmarks clipped in the mobile overview: "+JSON.stringify(bbox));
+   }
    if(spec.frontierAssetFail)assert.equal(failed,true,"expanded day/night failure must fall back to the complete V3 baseline pair");
    const markers=await frame.locator("#world-labels .world-label").all();
    assert.equal(markers.length,4);

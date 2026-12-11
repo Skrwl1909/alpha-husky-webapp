@@ -243,7 +243,7 @@
 /* Expanded Frontier #394: the continuous terrain and its click geometry
    share one aspect-ratio-preserving plate, even when the vista is cropped. */
 .native-world .world-stage[data-frontier-art="expanded"] .world-plate{
- width:max(100%, min(130%, calc(100dvh / var(--art-height,1.40))));
+ width:max(100%, min(104%, calc(100dvh / var(--art-height,2.14))));
  margin:0;
 }
 .native-world .world-stage[data-frontier-art="expanded"] .world-plate>img{

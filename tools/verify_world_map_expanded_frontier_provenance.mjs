@@ -17,7 +17,7 @@ const pinned={
   ],
   "docs/world-map-v3-expanded-frontier.sha256": [
     "A",
-    "8a7e47e859413c63bb17938e1ca0711e8a936749"
+    "a7e14b6b3bbf7507c10de63190a6439671740469"
   ],
   "index.html": [
     "M",
@@ -29,19 +29,19 @@ const pinned={
   ],
   "tools/verify_world_map_v3_native_browser.mjs": [
     "M",
-    "f127b1375277cee2f774d567119ea2913df858bf"
+    "eb3615e2f0a0e14f4b0d7d2c3b729cac0f7a28c7"
   ],
   "world-map-v3/24v-rc1/assets/world/expanded-night-010.webp": [
     "A",
-    "c79d2c7f0a2aa45c0e65309e210177db72365199"
+    "88561ed6134c0d51761f3a34b75640ebf8ace488"
   ],
   "world-map-v3/24v-rc1/assets/world/expanded-view-010.webp": [
     "A",
-    "a0ec6ca9bad43da2f1356b60bdded0efc8326cbf"
+    "3708039133bfe9335e48ab7e78065d0ac6c9c8f6"
   ],
   "world-map-v3/24v-rc1/assets/world/expanded-views.json": [
     "A",
-    "b8336814f7d69c9f55350e936f4674852ee29e74"
+    "50a2c9d4230fdf3c540bbc78a9cdecba13768c03"
   ],
   "world-map-v3/24v-rc1/index.html": [
     "M",
@@ -53,11 +53,11 @@ const pinned={
   ],
   "world-map-v3/24v-rc1/js/main.js": [
     "M",
-    "7e1384da96d9bfe834031bd1f2b576fd862d960a"
+    "5d762e55303c0898d51b8e811546652e3fb5ed4d"
   ],
   "world-map-v3/24v-rc1/style.css": [
     "M",
-    "2c409a359a3f78e9bc9f0129f6eee50273bb6439"
+    "ab1687791cebd5f1a3f74ca563cd27833d13d268"
   ]
 };
 const git=(...args)=>execFileSync("git",args,{encoding:"utf8",maxBuffer:32*1024*1024}).trim();

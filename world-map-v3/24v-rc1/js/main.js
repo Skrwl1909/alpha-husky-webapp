@@ -50,6 +50,7 @@ function inspectPin(event,id){
 }
 // Labels are anchored near the approach below each district, leaving signatures visible.
 const labelOffsets={citadel:[-.035,.18],blackglass_reach:[-.015,.12],iron_march:[-.005,.13],locked_horizons:[.00,.18]};
+const expandedLabelOffsets={...labelOffsets,blackglass_reach:[-.045,.13]};
 R.forEach(item=>{
  const entry=mk('button','region-entry'+(item.id==='locked_horizons'?' locked':''));entry.dataset.region=item.id;entry.setAttribute('aria-label','Open '+item.name+' from directory');const copy=mk('div','entry-copy');copy.append(mk('b','',item.name),mk('small','',item.count),mk('small','intel-status'));entry.append(mk('span','entry-code',item.code),copy);entry.onclick=()=>enterRegion(item.id);cards.append(entry);
  const tab=mk('button','',item.name);tab.dataset.region=item.id;tab.onclick=()=>go(item.id);nav.append(tab);
@@ -103,7 +104,7 @@ function placeWorldLabels(){const f=worldOriginal?worldV2:worldData;if(!f)return
  const points=worldOriginal?f[item.id].polygon:f.sectors[item.id],pos=worldOriginal?f[item.id].label:f.pins[item.id];
  const poly=worldPolys.get(item.id);poly.setAttribute('points',points.map(p=>p.map(x=>Math.round(x*1000)).join(',')).join(' '));
  const label=worldButtons.get(item.id);label.hidden=false;
- const half=(label.offsetWidth||100)/2+5, hh=(label.offsetHeight||44)/2+7,delta=worldOriginal?[0,0]:labelOffsets[item.id];
+ const half=(label.offsetWidth||100)/2+5, hh=(label.offsetHeight||44)/2+7,delta=worldOriginal?[0,0]:(expanded?expandedLabelOffsets:labelOffsets)[item.id];
  label.style.left=lo((pos[0]+delta[0])*w,leftCrop+half,w-leftCrop-half)+'px';label.style.top=lo(pos[1]*h+delta[1]*(expanded?w*1.023:h),topCrop+hh+17,h-topCrop-hh-17)+'px';label.classList.toggle('last',lastRegion===item.id);
  poly.classList.toggle('active',worldFocus===item.id);
  }}

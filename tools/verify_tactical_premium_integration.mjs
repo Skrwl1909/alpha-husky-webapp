@@ -10,7 +10,7 @@ const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 /* tools/verify_world_map_expanded_frontier_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_world_map_expanded_frontier_provenance.mjs').trim()) {
- const expected='027879326af5c60cf01b39ed94408403ea561f3d';
+ const expected='9b552a9a33f3ba23f883abe143be88e94a84c0fa';
  assert.equal(git('rev-parse','HEAD:tools/verify_world_map_expanded_frontier_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--path=tools/verify_world_map_expanded_frontier_provenance.mjs','tools/verify_world_map_expanded_frontier_provenance.mjs').trim(),expected);
  const {verifyExpandedFrontier}=await import('./verify_world_map_expanded_frontier_provenance.mjs');
