@@ -4,9 +4,9 @@ import {execFileSync} from "node:child_process";
 import {mkdtempSync,readFileSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-const BASE="1e054b0964826d4e3fd3e359f6fcfc49dc16a105", TREE="79b3b4652e2c62c3d1ea857531a0884c5fd99272";
+const BASE="10fc4972cefa3c56a855d1b1ea6a6db910e610c7", TREE="fd5e312ed757ea07bf698b73508589a844dc5c69";
 const OWNER="tools/verify_tactical_premium_integration.mjs", HELPER="tools/verify_confirmed_skill_vfx_provenance.mjs";
-const ANCHOR="/* tools/verify_equipment_instance_provenance.mjs */";
+const ANCHOR="/* tools/verify_world_map_expanded_frontier_provenance.mjs */";
 const approved={
   "js/boot_loaders.js": [
     "M",
