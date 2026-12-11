@@ -5,6 +5,8 @@ import { cellKey, FIELD_PROJECTION, fieldPercentForGrid } from "../combat/moveme
 import { missionBattlefield, getMissionDef } from "../data/operations";
 import { getSkill } from "../data/skills";
 import type { CombatUnit } from "../combat/types";
+import { confirmedSkillCue } from "./confirmedSkillCue";
+import { ConfirmedSkillFx } from "./ConfirmedSkillFx";
 import { Token } from "./Battle";
 import { useBattleSkinArt } from "./combatPresentation/SkinnedActor";
 import { cellTouchStyle } from "./battlePresentation";
@@ -98,6 +100,20 @@ function Board({view,choices,busy,chosen,onCommand,tape}:{view:ArenaView;choices
   const resolved=cues.flatMap(row=>row.events.map(event=>({event,row})));
   const actorIds=new Set(cues.filter(row=>row.skillId).map(row=>row.actorId));
   const {battle,cols,rows,zone}=view;
+  // Arena log rows contain confirmed recipients but not positional snapshots. Never draw
+  // a historical ray from a fighter who moved in a later row in the same response.
+  const cueRows=cues.flatMap((row,index)=>{
+    const actor=battle.units.find(u=>u.id===row.actorId);
+    if(!actor||!row.skillId)return [];
+    const moved=new Set(cues.slice(index+1).filter(r=>r.command==="move").map(r=>r.actorId));
+    if(moved.has(actor.id))return [];
+    const cue=confirmedSkillCue(row.skillId,actor,row.events);
+    if(!cue)return [];
+    const targets=cue.targets.filter(target=>!moved.has(target.id));
+    return targets.length?[{index,team:row.team,cue:{...cue,targets}}]:[];
+  });
+  const skillCue=cueRows.find(row=>row.team==="ally")??cueRows.at(-1);
+
   const atlas=useBattleSkinArt(defaultArenaAppearance);
   const intents=new Map(choices.flatMap(c=>c.type==="move"?[[cellKey(c.c,c.r),c] as const]:[]));
   const targets=new Map(choices.flatMap(c=>c.type==="skill"&&c.targetId?[[c.targetId,c] as const]:[]));
@@ -128,6 +144,8 @@ function Board({view,choices,busy,chosen,onCommand,tape}:{view:ArenaView;choices
       idleTarget={battle.units.filter(e=>e.team!==u.team&&!e.defeated).sort((a,b)=>Math.hypot(a.c-u.c,a.r-u.r)-Math.hypot(b.c-u.c,b.r-u.r))[0]}
       arena={{cols,rows,busy,contactPose:contact==="alpha-strike"?"strike":contact?"rend":undefined,onTap:targets.has(u.id)?()=>onCommand(targets.get(u.id)!):undefined}}/>;
     })}
+    {skillCue&&<ConfirmedSkillFx key={tape+":"+view.log.length+":"+skillCue.index} cue={skillCue.cue} units={battle.units}
+      project={(c,r)=>fieldPercentForGrid(c,r,cols,rows)} ms={460}/>}
     {resolved.filter(({event})=>["damage","heal","defeat"].includes(event.type)).slice(-6).map(({event},i)=>{
       const target=battle.units.find(u=>u.id===event.unitId);
       if(!target)return null;
