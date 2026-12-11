@@ -23,9 +23,10 @@ try {
  for(const spec of [
   {width:320},{width:390},{width:430},{width:844,height:390},{width:390,gesture:true},{width:390,safe:true,height:690},
   {width:390, fail:true},{width:390, query:"?map_v3=0"},{width:390, query:"?map_v3=1",kill:true},
-  {width:390, slow:true},
- ].filter(s=>!process.env.MAP_V3_CASE||(process.env.MAP_V3_CASE==="gesture"&&s.gesture)||(process.env.MAP_V3_CASE==="safe"&&s.safe))) {
-  const page=await browser.newPage({isMobile:true,hasTouch:true,reducedMotion:!spec.gesture&&spec.width===390&&!spec.safe?"no-preference":"reduce",viewport:{width:spec.width,height:spec.height||844},...(process.env.MAP_V3_VIDEO&&spec.gesture?{recordVideo:{dir:process.env.MAP_V3_VIDEO,size:{width:390,height:844}}}:{})});
+  {width:390, slow:true},{width:390, frontierBaseline:true},{width:390, frontierAssetFail:true},
+  ...(process.env.MAP_V3_VIDEO?[{width:390,gesture:true,frontierBaseline:true}]:[]),
+ ].filter(s=>!process.env.MAP_V3_CASE||(process.env.MAP_V3_CASE==="gesture"&&s.gesture)||(process.env.MAP_V3_CASE==="safe"&&s.safe)||(process.env.MAP_V3_CASE==="landscape"&&s.width===844))) {
+  const page=await browser.newPage({isMobile:true,hasTouch:true,reducedMotion:!spec.gesture&&spec.width===390&&!spec.safe?"no-preference":"reduce",viewport:{width:spec.width,height:spec.height||844},...(process.env.MAP_V3_VIDEO&&spec.gesture?{recordVideo:{dir:process.env.MAP_V3_VIDEO+"/"+(spec.frontierBaseline?"baseline":"expanded"),size:{width:390,height:844}}}:{})});
   await page.addInitScript(({kill,safe})=>{
    if(kill)window.__AH_WORLD_MAP_V3__=false;
    window.Telegram={WebApp:{...(safe?{isFullscreen:true,safeAreaInset:{top:34,right:5,bottom:24,left:5},contentSafeAreaInset:{top:72,right:8,bottom:20,left:8}}:{}),initData:"fixture",initDataUnsafe:{user:{id:1}},ready(){},expand(){},onEvent(){},offEvent(){},BackButton:{show(){},hide(){},onClick(fn){window.__mapQaTelegramBack=fn}}}};
@@ -38,6 +39,7 @@ try {
    const r=route.request(), u=new URL(r.url());
    if(u.pathname.startsWith(pathRoot))assets++;
    if(spec.slow&&u.pathname===pathRoot+"js/game-host.js")await unlockHost;
+   if(spec.frontierAssetFail&&u.pathname===pathRoot+"assets/world/expanded-night-010.webp"){failed=true;return route.fulfill({status:503,body:"QA forced unavailable"});}
    if(spec.fail&&u.pathname===pathRoot+"assets/citadel/view-025.webp"){failed=true;return route.fulfill({status:503,body:"QA forced unavailable"});}
    if(r.method()==="OPTIONS")return route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"POST","access-control-allow-headers":"authorization,content-type"}});
    if(u.pathname.startsWith("/webapp/")){
@@ -47,7 +49,7 @@ try {
    return u.origin===url?route.continue():route.abort();
   });
   try {
-   await page.goto(url+"/__world_map_v3"+(spec.query||""),{waitUntil:"domcontentloaded"});
+   await page.goto(url+"/__world_map_v3"+(spec.query||(spec.frontierBaseline?"?frontier=baseline":"")),{waitUntil:"domcontentloaded"});
    await page.waitForFunction(()=>window.HomeNav&&window.MapSectionsV2&&window.closeMapCanonical);
    if(spec.safe)await page.evaluate(()=>{
     // A known progression gate (not a substitute for the native entry router).
@@ -92,8 +94,25 @@ try {
    for(const label of ["Read-only game state","Game snapshot","Entry listed","Living Architecture"]){
     assert.equal(await frame.getByText(label,{exact:true}).isVisible(),false);
    }
-   if(evidence&&spec.width===390&&!spec.safe&&!spec.gesture&&!spec.fail)
-    await page.screenshot({path:evidence+"/map-v3-immersive-overview-390.png"});
+   const fallback=spec.frontierBaseline||spec.frontierAssetFail;
+   assert.equal(await frame.locator("#world-stage").getAttribute("data-frontier-art"),fallback?"baseline":"expanded");
+   if(spec.frontierAssetFail)assert.equal(failed,true,"expanded day/night failure must fall back to the complete V3 baseline pair");
+   const markers=await frame.locator("#world-labels .world-label").all();
+   assert.equal(markers.length,4);
+   const geometry=[];
+   for(const label of markers){
+    assert.ok(await label.isVisible());
+    const bb=await label.boundingBox();
+    assert.ok(bb.x>=scene.x-1&&bb.x+bb.width<=scene.x+scene.width+1&&bb.y>=scene.y&&bb.y+bb.height<=scene.y+scene.height,"region target clipped: "+await label.getAttribute("data-region"));
+    assert.ok(bb.width>=44&&bb.height>=44);
+    geometry.push({...bb,key:await label.getAttribute("data-region")});
+   }
+   for(let i=0;i<geometry.length;i++)for(let j=i+1;j<geometry.length;j++){
+    const a=geometry[i],b=geometry[j];
+    assert.ok(a.x+a.width<=b.x||b.x+b.width<=a.x||a.y+a.height<=b.y||b.y+b.height<=a.y,"region targets overlap: "+JSON.stringify([a,b]));
+   }
+   if(evidence&&[320,390,430].includes(spec.width)&&!spec.safe&&!spec.gesture&&!spec.fail&&!spec.frontierAssetFail)
+    await page.screenshot({path:evidence+"/frontier-"+(fallback?"baseline":"expanded")+"-"+spec.width+".png"});
    await frame.locator("#world-labels [data-region='citadel']").tap();
    if(spec.fail){
     await frameElement.waitFor({state:"detached"});

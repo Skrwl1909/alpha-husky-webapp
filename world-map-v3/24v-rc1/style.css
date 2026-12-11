@@ -239,3 +239,21 @@
 .native-world .stage .backdrop:after{display:none}
 @media(prefers-reduced-motion:reduce){.native-world *,.native-world *::before,.native-world *::after{scroll-behavior:auto;animation-duration:0s}}
 @media(max-height:430px) and (orientation:landscape){.native-world{--map-chrome:9px}.native-world .world-heading h1,.native-world .region-title h2{font-size:22px}.native-world .stage-bottom{display:none}}
+
+/* Expanded Frontier #394: the continuous terrain and its click geometry
+   share one aspect-ratio-preserving plate, even when the vista is cropped. */
+.native-world .world-stage[data-frontier-art="expanded"] .world-plate{
+ width:max(100%, min(130%, calc(100dvh / var(--art-height,1.40))));
+ margin:0;
+}
+.native-world .world-stage[data-frontier-art="expanded"] .world-plate>img{
+ mask-image:linear-gradient(to bottom,#0000 0%,#000 8%,#000 92%,#0000 100%);
+}
+.native-world .world-stage[data-frontier-art="expanded"]{
+ background:linear-gradient(#142731 0%,#203542 36%,#1b2935 76%,#0d1922 100%);
+}
+@media(orientation:landscape){
+ .native-world .world-stage[data-frontier-art="expanded"] .world-plate{
+  width:min(100%,max(320px,56vw));
+ }
+}

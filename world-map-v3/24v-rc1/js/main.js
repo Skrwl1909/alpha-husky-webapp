@@ -95,21 +95,56 @@ function worldLight(now=performance.now()){return phase==='night'?1:phase==='day
 function paintWorldLight(){let light=worldLight();if(!worldOriginal)$('world-night').style.opacity=String(Math.round(light*32)/32);$('world-weather').textContent=worldOriginal?'ORIGINAL V2':light>.68?'NIGHT':light>.28?'TWILIGHT':'DUSK'}
 function worldAmbient(){if(r||document.hidden||worldTimer)return;paintWorldLight();worldTimer=setInterval(paintWorldLight,650)}
 function stopWorldAmbient(){clearInterval(worldTimer);worldTimer=0}
-function placeWorldLabels(){const f=worldOriginal?worldV2:worldData;if(!f)return;const w=worldPlate.clientWidth,h=worldPlate.clientHeight;for(const item of R){
+function placeWorldLabels(){const f=worldOriginal?worldV2:worldData;if(!f)return;const w=worldPlate.clientWidth,h=worldPlate.clientHeight;
+ const stage=worldPlate.closest('.world-stage'),expanded=stage.dataset.frontierArt==='expanded';
+ const leftCrop=expanded?Math.max(0,(w-stage.clientWidth)/2):0;
+ const topCrop=expanded?Math.max(0,(h-stage.clientHeight)/2):0;
+ for(const item of R){
  const points=worldOriginal?f[item.id].polygon:f.sectors[item.id],pos=worldOriginal?f[item.id].label:f.pins[item.id];
  const poly=worldPolys.get(item.id);poly.setAttribute('points',points.map(p=>p.map(x=>Math.round(x*1000)).join(',')).join(' '));
  const label=worldButtons.get(item.id);label.hidden=false;
  const half=(label.offsetWidth||100)/2+5, hh=(label.offsetHeight||44)/2+7,delta=worldOriginal?[0,0]:labelOffsets[item.id];
- label.style.left=lo((pos[0]+delta[0])*w,half,w-half)+'px';label.style.top=lo((pos[1]+delta[1])*h,hh+17,h-hh-17)+'px';label.classList.toggle('last',lastRegion===item.id);
+ label.style.left=lo((pos[0]+delta[0])*w,leftCrop+half,w-leftCrop-half)+'px';label.style.top=lo(pos[1]*h+delta[1]*(expanded?w*1.023:h),topCrop+hh+17,h-topCrop-hh-17)+'px';label.classList.toggle('last',lastRegion===item.id);
  poly.classList.toggle('active',worldFocus===item.id);
  }}
 function toggleWorldOriginal(value){worldOriginal=value;worldPlate.classList.toggle('original',value);$('world-a').setAttribute('aria-pressed',String(value));$('world-reference').hidden=!value;$('world-day').hidden=value;$('world-night').hidden=value;$('world-light').disabled=value;paintWorldLight();requestAnimationFrame(placeWorldLabels)}
 function showWorldError(){if(embedded&&hostAPI){hostAPI.fallback();return}worldArtFailed=true;if(worldV2)toggleWorldOriginal(true);else $('world-loading').textContent='Map image unavailable. Use the region directory.'}
+const worldFiles=Object.freeze({
+ baseline:{manifest:'views.json',day:'view-010.webp',night:'night-010.webp'},
+ expanded:{manifest:'expanded-views.json',day:'expanded-view-010.webp',night:'expanded-night-010.webp'}
+});
+async function loadWorldArt(variant){
+ const files=worldFiles[variant],root=base('world');
+ const read=timedFetch(new URL(files.manifest,root)).then(x=>x.json());
+ const day=$('world-day'),night=$('world-night');
+ day.src=new URL(files.day,root);night.src=new URL(files.night,root);
+ const [frames]=await Promise.all([read,day.decode(),night.decode()]);
+ const f=frames[0],dims=f?.size;
+ if(!Array.isArray(dims)||dims.length!==2||day.naturalWidth!==dims[0]||day.naturalHeight!==dims[1]
+  ||night.naturalWidth!==dims[0]||night.naturalHeight!==dims[1]
+  ||f.file!==files.day||f.nightFile!==files.night
+  ||R.some(x=>!Array.isArray(f.sectors?.[x.id])||!Array.isArray(f.pins?.[x.id])))throw Error('Invalid world overview pair');
+ return f;
+}
 async function initWorld(){
  $('world-loading').hidden=false;
  if(!embedded)$('world-reference').src=$('world-reference').dataset.src;
  const v2=embedded?Promise.resolve():timedFetch(new URL('../images/world-v2-geometry.json',import.meta.url)).then(x=>x.json()).then(x=>{worldV2=x;if(worldArtFailed)toggleWorldOriginal(true);else if(worldOriginal)placeWorldLabels()}).catch(()=>{});
- try{const frames=await timedFetch(new URL('views.json',base('world'))).then(x=>x.json());worldData=frames[0];if(worldData?.size){worldPlate.style.setProperty('--art-ratio',worldData.size[0]+'/'+worldData.size[1]);worldPlate.style.setProperty('--art-height',String(worldData.size[1]/worldData.size[0]))}if(!worldData?.sectors)throw Error('Missing world geometry');$('world-loading').hidden=true;if(worldArtFailed&&worldV2)toggleWorldOriginal(true);placeWorldLabels();worldAmbient()}catch{await v2;$('world-loading').hidden=!!worldV2;showWorldError()}
+ const preferExpanded=embedded&&new URLSearchParams(location.search).get('frontier')!=='baseline';
+ let variant=preferExpanded?'expanded':'baseline';
+ try{
+  try{worldData=await loadWorldArt(variant)}catch(e){
+   if(variant==='baseline')throw e;
+   variant='baseline';
+   worldData=await loadWorldArt(variant);
+  }
+  worldPlate.style.setProperty('--art-ratio',worldData.size[0]+'/'+worldData.size[1]);
+  worldPlate.style.setProperty('--art-height',String(worldData.size[1]/worldData.size[0]));
+  worldPlate.closest('.world-stage').dataset.frontierArt=variant;
+  $('world-loading').hidden=true;
+  placeWorldLabels();
+  worldAmbient();
+ }catch{await v2;$('world-loading').hidden=!!worldV2;showWorldError()}
  const ro=new ResizeObserver(()=>{if(!r)placeWorldLabels()});ro.observe(worldPlate);
 }
 function enterRegion(id){if(opening||r)return;const item=R.find(x=>x.id===id);if(!item)return;opening=true;setIntelOpen(false);worldFocus=id;lastRegion=id;placeWorldLabels();
@@ -121,7 +156,6 @@ function enterRegion(id){if(opening||r)return;const item=R.find(x=>x.id===id);if
 }
 function nextLight(){phase=phase==='auto'?'day':phase==='day'?'night':'auto';$('light').textContent=phase==='auto'?'LIGHT':phase.toUpperCase();$('world-light').textContent=phase.toUpperCase();paintWorldLight()}
 $('world-a').onclick=()=>embedded?hostAPI?.fallback():toggleWorldOriginal(!worldOriginal);$('world-light').onclick=nextLight;
-$('world-day').addEventListener('error',showWorldError);
 const worldInitialization=initWorld();
 function urlFor(id){const u=new URL(location.href);if(id)u.searchParams.set('region',id);else u.searchParams.delete('region');history.replaceState(null,'',u.pathname+u.search)}
 function suspend(){if(frame)cancelAnimationFrame(frame);frame=0;last=0}
