@@ -4,8 +4,8 @@ import {execFileSync} from "node:child_process";
 import {mkdtempSync,readFileSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-const BASE="1e054b0964826d4e3fd3e359f6fcfc49dc16a105",TREE="79b3b4652e2c62c3d1ea857531a0884c5fd99272";
-const HELPER="tools/verify_frostbound_current_main_provenance.mjs",OWNER="tools/verify_tactical_premium_integration.mjs",ANCHOR="/* tools/verify_equipment_instance_provenance.mjs */";
+const BASE="4fa044a0567f987325651a5d1ccf73e07a0d29f3",TREE="998b4ca28800e54e02fe4571c2b7619c282cf38f";
+const HELPER="tools/verify_frostbound_current_main_provenance.mjs",OWNER="tools/verify_tactical_premium_integration.mjs",ANCHOR="/* tools/verify_confirmed_skill_vfx_provenance.mjs */";
 const pinned={
   "css/hub_premium.css": [
     "M",
@@ -25,7 +25,7 @@ const pinned={
   ],
   "index.html": [
     "M",
-    "75a178ef3767a9f32787489b0086805ab96baa67"
+    "1ae30281c8bb4e692744f0531b88644789f7ff49"
   ],
   "js/arena.js": [
     "M",
@@ -33,7 +33,7 @@ const pinned={
   ],
   "js/boot_loaders.js": [
     "M",
-    "09b26bcae625f73e6fe119c9903db2f96b92e2f8"
+    "dfa9755c174a357e85f4c52d05918fb967894f3c"
   ],
   "js/pet_sprite.js": [
     "M",
