@@ -1,3 +1,4 @@
+import {sfx, unlockAudio} from "../audio";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ChevronLeft, Crosshair, Flag, PawPrint, Plus } from "lucide-react";
 import { STATUS_SHORT } from "../combat/effects";
@@ -22,8 +23,8 @@ const baseAlphaArt="/images/tactical_ops/alpha.png";
 const defaultArenaAppearance={equippedBattleSkinKey:"default"} as const;
 const rosterPortrait=(id:string)=>arenaRosterArt[id==="alpha"?"alpha":id==="ally-02"?"skirmisher":id==="ally-03"?"support":""];
 const arenaName=(name:string)=>name==="ALPHA"?"Howler":name;
-const labelUnit=(u:CombatUnit)=>`${u.name} · ${u.team==="ally"?"Your squad":"Opponent"}`;
 const group=(c:ArenaLegal)=>c.type==="skill"?c.skillId:c.type;
+function skillHint(id:string){try{return getSkill(id).desc;}catch{return null;}}
 function knownSkillName(id:string){try{const skill=getSkill(id);return skill?.name??id;}catch{return id;}}
 function errorCopy(error:unknown){
   const e=error instanceof FoundationProgressionError?error.code:"";
@@ -47,7 +48,7 @@ function loadArenaStyle(){
     const link=document.createElement("link");
     link.rel="stylesheet";
     link.href="/css/tactical_arena_v1.css?v="+CACHE_KEY;
-    link.integrity="sha256-BvVmrCcgEXYKSFoHr1ePIvnl5Bj8J1WOIvxmy6vngf0=";
+    link.integrity="sha256-Go2Mj83PIBeKkr5iDjM2KL5Q/dWolMY9FMwD7RZmj7M=";
     link.onload=()=>resolve();
     link.onerror=()=>{link.remove();arenaStyle=undefined;reject(new Error("Arena stylesheet unavailable"));};
     document.head.append(link);
@@ -83,29 +84,64 @@ export function TacticalArenaEntry({capable,command,onOpen}:{capable:boolean;com
   </section>;
 }
 
+// Only exact frozen catalog art can opt into a Pet Arena motion sheet.
+function motionSheet(sprite?:string){
+  if(sprite==="/images/pet_progression/v1/icywolf_alpha.webp")return "/images/pet_arena/motion-v2/icywolf_alpha-shoulder-pilot-1.webp";
+  if(sprite==="/images/pet_progression/v1/husky_alpha.webp")return "/images/pet_arena/motion-v2/husky_alpha-7.webp";
+}
+function compactMotion(){
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches || !!document.querySelector("html.ah-perf-lite,body.ah-perf-lite");
+}
 function Board({view,choices,busy,chosen,onCommand,tape}:{view:ArenaView;choices:ArenaLegal[];busy:boolean;chosen:string|null;onCommand:(c:ArenaLegal)=>void;tape:string}){
   const last=useRef({tape,length:view.log.length});
-  const [cue,setCue]=useState<{view:ArenaView;rows:ArenaView["log"]}>();
+  const [cue,setCue]=useState<{windup:boolean;view:ArenaView;rows:ArenaView["log"]}>();
   useEffect(()=>{
     const prior=last.current;
     last.current={tape,length:view.log.length};
     setCue(undefined);
     if(prior.tape!==tape||prior.length>=view.log.length)return;
-    const rows=view.log.slice(prior.length);
-    setCue({view,rows});
-    const timer=window.setTimeout(()=>setCue(undefined),460);
-    return ()=>window.clearTimeout(timer);
+    // Split a returned counterattack from the first skill. Never queue input,
+    // and cancel both beats on a newer confirmation or a replay seek.
+    const batch=view.log.slice(prior.length);
+    const animated=!compactMotion()&&!view.result;
+    const first=batch.findIndex(row=>row.skillId);
+    const reply=animated&&first>=0?batch.findIndex((row,i)=>i>first&&row.skillId):-1;
+    const groups=reply<0?[batch]:[batch.slice(0,reply),batch.slice(reply)];
+    const timers:number[]=[];
+    groups.forEach((rows,i)=>{
+      const windup=animated&&rows.some(row=>row.skillId);
+      const start=i*375;
+      if(windup)timers.push(window.setTimeout(()=>setCue({view,rows,windup:true}),start));
+      timers.push(window.setTimeout(()=>{
+        setCue({view,rows,windup:false});
+        if(tape.endsWith(":replay"))return;
+        const events=rows.flatMap(row=>row.events);
+        if(view.result)sfx(view.result.outcome==="victory"?"win":view.result.outcome==="defeat"?"lose":"turn");
+        else if(rows.some(row=>row.command==="score"))sfx("turn");
+        else if(events.some(e=>e.type==="damage"))sfx("hit");
+        else if(events.some(e=>e.type==="heal"))sfx("heal");
+        else if(rows.some(row=>row.skillId))sfx("guard");
+        else if(rows.some(row=>row.command==="move"))sfx("move");
+      },start+(windup?105:0)));
+    });
+    timers.push(window.setTimeout(()=>setCue(undefined),reply<0?575:950));
+    return ()=>timers.forEach(id=>window.clearTimeout(id));
   },[view,tape]);
   const cues=cue?.view===view?cue.rows:[];
+  const windup=!!cue?.windup&&cue.view===view;
   const resolved=cues.flatMap(row=>row.events.map(event=>({event,row})));
-  const actorIds=new Set(cues.filter(row=>row.skillId).map(row=>row.actorId));
+
+  const scored=cues.find(row=>row.command==="score")?.events.find(e=>e.type==="ticker")?.text;
   const {battle,cols,rows,zone}=view;
   // Arena log rows contain confirmed recipients but not positional snapshots. Never draw
   // a historical ray from a fighter who moved in a later row in the same response.
+  const laterMoves=(row:ArenaView["log"][number])=>new Set(view.log.slice(view.log.lastIndexOf(row)+1)
+    .filter(r=>r.command==="move").map(r=>r.actorId));
+  const actorIds=new Set(cues.filter(row=>row.skillId&&!laterMoves(row).has(row.actorId)).map(row=>row.actorId));
   const cueRows=cues.flatMap((row,index)=>{
     const actor=battle.units.find(u=>u.id===row.actorId);
     if(!actor||!row.skillId)return [];
-    const moved=new Set(cues.slice(index+1).filter(r=>r.command==="move").map(r=>r.actorId));
+    const moved=laterMoves(row);
     if(moved.has(actor.id))return [];
     const cue=confirmedSkillCue(row.skillId,actor,row.events);
     if(!cue)return [];
@@ -120,11 +156,13 @@ function Board({view,choices,busy,chosen,onCommand,tape}:{view:ArenaView;choices
   const place=(c:number,r:number)=>{const p=fieldPercentForGrid(c,r,cols,rows);return {left:`${p.x}%`,top:`${p.y}%`};};
   const active = battle.units.find(u=>u.id===battle.activeId);
   const living=battle.units.filter(u=>!u.defeated&&u.hp>0);
-  const presence=new Set(living.filter(u=>zone.some(c=>c.c===u.c&&c.r===u.r)).map(u=>u.team));
+  const inside=living.filter(u=>zone.some(c=>c.c===u.c&&c.r===u.r));
+  const allies=inside.filter(u=>u.team==="ally").length;
+  const presence=new Set(inside.map(u=>u.team));
   const relaySide=presence.size===2?"contested":presence.has("ally")?"ally":presence.has("enemy")?"enemy":"neutral";
   const relay=relaySide==="contested"?"Contested":relaySide==="ally"?"Your squad inside":relaySide==="enemy"?"Opponent inside":"Unoccupied";
   const relayCells=new Set(zone.map(({c,r})=>cellKey(c,r)));
-  return <div className="t-arena-field-wrap" data-relay={relaySide} data-action={intents.size?"move":targets.size?"skill":"idle"}><div className="t-field t-arena-camera" aria-label="Duel battlefield">
+  return <div className="t-arena-field-wrap" data-scored={!!scored||undefined} data-relay={relaySide} data-action={intents.size?"move":targets.size?"skill":"idle"}><div className="t-field t-arena-camera" aria-label="Duel battlefield">
     <img className="t-field-art" src={missionBattlefield(getMissionDef("field-relay-recovery")).art} alt=""/><div className="t-field-grade"/>
     <div className="t-grid" aria-hidden>{Array.from({length:cols*rows},(_,i)=><i key={i} style={place(i%cols,Math.floor(i/cols))}/>)}</div>
     {zone.map(({c,r})=>{
@@ -137,16 +175,25 @@ function Board({view,choices,busy,chosen,onCommand,tape}:{view:ArenaView;choices
     {battle.units.map(u=>{
       const impact=resolved.find(({event})=>event.unitId===u.id&&(event.type==="damage"||event.type==="defeat"));
       const attacker=impact&&battle.units.find(other=>other.id===impact.row.actorId);
-      const direction=battle.units.find(other=>other.id===resolved.find(({event,row})=>row.actorId===u.id&&event.type==="damage")?.event.unitId);
-      const contact=cues.find(row=>row.actorId===u.id&&["alpha-strike","alpha-rend","alpha-reach-rend"].includes(row.skillId??""))?.skillId;
+      const strike=cues.findIndex(row=>row.actorId===u.id&&row.skillId&&row.events.some(e=>e.type==="damage"));
+      const recipient=cues[strike]?.events.find(e=>e.type==="damage")?.unitId;
+      const moved=recipient?laterMoves(cues[strike]):undefined;
+      const direction=recipient&&!moved?.has(u.id)&&!moved?.has(recipient)
+        ?battle.units.find(other=>other.id===recipient):undefined;
+      const contact=direction&&cues.find(row=>row.actorId===u.id&&["alpha-strike","alpha-rend","alpha-reach-rend"].includes(row.skillId??""))?.skillId;
       return <Token key={u.id} unit={u} selected={active?.id===u.id&&!view.result} validTarget={targets.has(u.id)}
-      targeting={Boolean(chosen&&chosen!=="move"&&targets.size)} attacking={actorIds.has(u.id)} hitReacting={Boolean(impact)} hitFrom={attacker} facingTarget={direction} battleSkin={u.role==="alpha"&&u.sprite===baseAlphaArt?atlas:null} inspecting={false} signalCarrier={false}
+      targeting={Boolean(chosen&&chosen!=="move"&&targets.size)} attacking={actorIds.has(u.id)} hitReacting={!windup&&Boolean(impact)} hitFrom={attacker} facingTarget={direction} battleSkin={u.role==="alpha"&&u.sprite===baseAlphaArt?atlas:null} inspecting={false} signalCarrier={false}
       idleTarget={battle.units.filter(e=>e.team!==u.team&&!e.defeated).sort((a,b)=>Math.hypot(a.c-u.c,a.r-u.r)-Math.hypot(b.c-u.c,b.r-u.r))[0]}
-      arena={{cols,rows,busy,contactPose:contact==="alpha-strike"?"strike":contact?"rend":undefined,onTap:targets.has(u.id)?()=>onCommand(targets.get(u.id)!):undefined}}/>;
+      arena={{cols,rows,busy,windup,
+        compact:u.r===0||living.some(v=>v!==u&&Math.abs(v.c-u.c)+Math.abs(v.r-u.r)===1),
+        stacked:living.some(v=>v.c===u.c&&v.r===u.r-1),
+        strike:!!direction,
+        motion:u.role==="companion"&&!compactMotion()?motionSheet(u.sprite):undefined,
+        contactPose:contact==="alpha-strike"?"strike":contact?"rend":undefined,onTap:targets.has(u.id)?()=>onCommand(targets.get(u.id)!):undefined}}/>;
     })}
-    {skillCue&&<ConfirmedSkillFx key={tape+":"+view.log.length+":"+skillCue.index} cue={skillCue.cue} units={battle.units}
+    {!windup&&skillCue&&<ConfirmedSkillFx key={tape+":"+view.log.length+":"+skillCue.index} cue={skillCue.cue} units={battle.units}
       project={(c,r)=>fieldPercentForGrid(c,r,cols,rows)} ms={460}/>}
-    {resolved.filter(({event})=>["damage","heal","defeat"].includes(event.type)).slice(-6).map(({event},i)=>{
+    {!windup&&resolved.filter(({event})=>["damage","heal","defeat"].includes(event.type)).slice(-6).map(({event},i)=>{
       const target=battle.units.find(u=>u.id===event.unitId);
       if(!target)return null;
       const amount=typeof event.amount==="number"&&Number.isFinite(event.amount)?event.amount:null;
@@ -162,7 +209,7 @@ function Board({view,choices,busy,chosen,onCommand,tape}:{view:ArenaView;choices
         data-role={u.role} data-crowded={side} data-status={u.statuses.length>0||undefined} data-guarding={u.statuses.some(st=>st.type==="GUARD")||undefined}
         style={{...place(u.c,u.r),zIndex:acting||target?99:crowded?80+u.r:7+u.r*4,"--arena-hp":Math.max(0,Math.min(100,100*u.hp/Math.max(1,u.maxHp)))+"%"} as CSSProperties} aria-hidden="true"><i/></i>;
     })}
-  </div><span className="t-arena-zone-label">Relay zone · {relay}</span></div>;
+  </div>{scored&&<strong className="t-duel-point">{scored}</strong>}<span className="t-arena-zone-label">Relay zone · {relay} <b>{allies} – {inside.length-allies}</b></span></div>;
 }
 function Portrait({src}:{src?:string}){
   const [failed,setFailed]=useState(false);
@@ -178,18 +225,26 @@ function Composition({name,units,side}:{name:string;units:ArenaRosterUnit[];side
       <ul className="t-arena-preview-skills">{u.skills.map((s,j)=>{const icon=s.id?tacticalActionImageForSkill(s.id):null;return <li key={j}>{icon?<img src={icon} alt="" />:<Crosshair aria-hidden/>}{knownSkillName(s.name)}</li>;})}</ul>
     </details></li>)}</ul>:<p>{side==="ally"?"Choose three fighters.":"Choose a rival."}</p>}</section>;
 }
-function battleEvent(view:ArenaView,index:number){
+function battleEvent(view:ArenaView,index:number,brief=false){
   const row=view.log[index];
   const actor=view.battle.units.find(u=>u.id===row.actorId);
-  const who=actor?labelUnit(actor):"Relay";
+  const who=actor?(actor.team==="ally"?"Your ":"Rival ")+arenaName(actor.name):"Relay";
   const effects=row.events.flatMap(e=>{
     if(!["damage","heal","status","defeat","ticker"].includes(e.type))return [];
+    if(e.type==="ticker"&&row.events.some(event=>["damage","heal","status","defeat"].includes(event.type)))return [];
     const target=view.battle.units.find(u=>u.id===e.unitId);
     const amount=typeof e.amount==="number"&&Number.isFinite(e.amount)?e.amount:null;
     const detail=e.type==="damage"?amount===null?"Hit":`${amount} damage`:e.type==="heal"?amount===null?"Healed":`${amount} healing`:e.text||e.type;
-    return [target?`${detail} · ${target.name}`:detail];
+    return [target?`${detail} · ${target.team==="ally"?"your":"rival"} ${arenaName(target.name)}`:detail];
   });
   const action=row.skillId?knownSkillName(row.skillId):row.command==="skip"?"Held":row.command==="score"?"Scored":row.command==="move"?"Moved":"Activated";
+  if(brief&&effects.length>2){
+    const targets=new Set(row.events.filter(e=>["status","damage","heal","defeat"].includes(e.type)&&e.unitId).map(e=>e.unitId));
+    const labels=[...new Set(row.events.filter(e=>e.type==="status"&&e.text).map(e=>e.text))];
+    if(targets.size>1&&labels.length&&row.events.every(e=>e.type!=="damage"&&e.type!=="heal"&&e.type!=="defeat"))
+      return `${who} · ${action} · ${targets.size} units · ${labels.join(" / ")}`;
+    return `${who} · ${action} · ${effects[0]} · +${effects.length-1} more`;
+  }
   return `R${row.round} · ${who} · ${action}${effects.length?" · "+[...new Set(effects)].join(" / "):""}`;
 }
 function Ranking({board,busy,onChallenge}:{board:ArenaLeaderboard;busy:boolean;onChallenge:(r:ArenaOpponent)=>void}){
@@ -276,6 +331,7 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
   const legal=useMemo(()=>match?.legal??[],[match]);
   const menu=useMemo(()=>Array.from(new Map(legal.map(c=>[group(c),c] as const)).values()),[legal]);
   const choices=legal.filter(c=>group(c)===chosen);
+  const selectedOrder=choices[0];
   const immediate=choices.find(c=>c.type==="skill"&&!c.targetId);
   const transact=async(action:()=>Promise<void>,resync=false)=>{
     if(opLock.current)return;
@@ -289,6 +345,7 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
   const submit=(command:ArenaLegal)=>{
     if(!match||match.result||busy||replay)return;
     if(!legal.includes(command))return;
+    try{unlockAudio();}catch{/* Audio may be unavailable inside a WebView. */}
     setChosen(null);
     void transact(async()=>{const next=await commandArenaMatch(match,command);if(alive.current)setState(s=>({...s,match:next}));},true);
   };
@@ -311,7 +368,7 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
   const unit=view?.battle.units.find(u=>u.id===view.battle.activeId);
   const startsPaused=!state.enabled;
   const score=view?`${view.score.ally} – ${view.score.enemy}`:"";
-  const lastEvent=view?view.log.reduce((last,row,i)=>row.command==="score"||row.events.some(e=>["damage","heal","defeat"].includes(e.type))?i:last,-1):-1;
+  const lastEvent=view?view.log.reduce((last,row,i)=>row.command==="score"||row.events.some(e=>["damage","heal","defeat","status"].includes(e.type))?i:last,-1):-1;
   return <div className="t-fill t-arena-root" data-tactical-escape-owner>
     <div ref={screenRef} className="t-brief t-war-table-premium t-arena-screen" data-phase={phase}>
       <header className="t-panel t-arena-header"><div><span className="t-kicker">RELAY CONTROL</span><h1 className="t-title">TACTICAL ARENA</h1></div>
@@ -424,14 +481,14 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
       </section>:<>
       <section hidden={Boolean(terminal&&!replay)} className="t-panel t-arena-battle" aria-label={replay?"Recorded duel replay":"Tactical Arena battlefield"}>
         <div className="t-arena-row t-arena-status"><div><strong>{replay?"Recorded replay":terminal?"Duel finished":`Round ${view.battle.round}`}</strong>
-          </div><b aria-label="Relay score">Relay {score}</b></div>
+          </div><span className="t-duel-goal">First to 3</span><b aria-label="Relay score">Relay <span>{view.score.ally}</span> – <span>{view.score.enemy}</span></b></div>
         <Board view={view} choices={replay?[]:choices} busy={busy} chosen={chosen} onCommand={submit} tape={replay?`${replayId}:replay`:`${match?.id}:live`}/>
         {replay?<><div className="t-arena-row">
           <button className="t-btn" disabled={replayIndex===0} onClick={()=>setReplayIndex(i=>i-1)}>Previous</button>
           <span role="status">{replayIndex+1} / {replay.frames.length}</span>
           <button className="t-btn" disabled={replayIndex+1===replay.frames.length} onClick={()=>setReplayIndex(i=>i+1)}>Next</button>
           <button className="t-btn" onClick={()=>setReplay(null)}>Close replay</button>
-        </div><p role="status">{view.log.length?battleEvent(view,view.log.length-1):"Recorded starting formation"}</p></>:!terminal?<div className="t-arena-orders">
+        </div><p role="status">{view.log.length?battleEvent(view,view.log.length-1,true):"Recorded starting formation"}</p></>:!terminal?<div className="t-arena-orders">
           <div className="t-arena-turn">
             {unit?<div>{unit.role==="companion"?<PawPrint aria-hidden/>:<Crosshair aria-hidden/>}<strong>{arenaName(unit.name)}</strong>
               {unit.statuses.slice(0,2).map(st=><small key={st.id}>{STATUS_SHORT[st.type]}</small>)}</div>:<strong>Choose an action</strong>}
@@ -444,6 +501,7 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
               onClick={()=>{if(c.type==="skip")submit(c);else setChosen(chosen===group(c)?null:group(c));}}>{icon?<img src={icon} alt="" aria-hidden/>:null}{c.name}</button>;
           })}
           </div>
+          {selectedOrder?.type==="skill"&&<p className="t-duel-rule">{skillHint(selectedOrder.skillId)}</p>}
           {immediate?<button className="t-btn t-btn-primary" disabled={busy} onClick={()=>submit(immediate)}>Use {immediate.name}</button>:null}
           {chosen&&!immediate?<div className="t-arena-touch-hint"><span>{chosen==="move"?"Tap a marked tile.":"Tap a marked fighter."}</span>
             <details><summary>List legal targets</summary><div className="t-arena-row">
@@ -451,7 +509,7 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
                 {c.type==="move"?`Column ${c.c+1}, row ${c.r+1}`:c.type==="skill"?view.battle.units.find(u=>u.id===c.targetId)?.name??c.name:c.name}
               </button>)}
             </div></details></div>:null}
-          <p role="status">{busy?"Confirming turn…":lastEvent>=0?battleEvent(view,lastEvent):"Choose a legal action or end your turn."}</p>
+          <p role="status">{busy?"Confirming turn…":lastEvent>=0?battleEvent(view,lastEvent,true):"Outnumber rivals in the zone at round end to score."}</p>
         </div>:null}
         {!terminal||replay?<details className="t-arena-intel"><summary>Squads & combat log</summary>
         <div className="t-arena-hp-rack" aria-label="Squad health">

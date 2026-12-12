@@ -20,7 +20,8 @@ export const arenaRosterArt:Record<string,string>={
 const huskyAlphaPortrait="/images/pet_progression/v1/husky_alpha.webp";
 // The signed catalog emits this absolute first-party portrait. Load only this
 // exact alias from our own origin; never infer species from player-facing names.
-const art=(v:unknown)=>v==="https://app.alphahusky.win"+huskyAlphaPortrait?huskyAlphaPortrait:localArt(v)??(typeof v==="string"&&/^https:\/\/res\.cloudinary\.com\/dnjwvxinh\/image\/upload\/(?:v[0-9]+\/)?pets\/[a-z0-9_-]+\.(?:webp|png|jpe?g)$/i.test(v)?v:undefined);
+const wolfPortrait="/images/pet_progression/v1/icywolf_alpha.webp";
+const art=(v:unknown)=>v==="https://app.alphahusky.win"+wolfPortrait?wolfPortrait:v==="https://app.alphahusky.win"+huskyAlphaPortrait?huskyAlphaPortrait:localArt(v)??(typeof v==="string"&&/^https:\/\/res\.cloudinary\.com\/dnjwvxinh\/image\/upload\/(?:v[0-9]+\/)?pets\/[a-z0-9_-]+\.(?:webp|png|jpe?g)$/i.test(v)?v:undefined);
 export type ArenaCommand = { turn:number } & ({type:"move"}&Cell | {type:"skill";skillId:string;targetId?:string} | {type:"skip"});
 export type ArenaLegal = ArenaCommand & {name:string};
 export type ArenaOutcome = {outcome:"victory"|"defeat"|"draw";reason:string;round:number};

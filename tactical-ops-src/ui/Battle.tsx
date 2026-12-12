@@ -226,7 +226,7 @@ export function Token({
   confirmedPulse?: boolean;
   impactKey?: number;
   traversal?: ConfirmedTraversal;
-  arena?: {cols:number;rows:number;onTap?:()=>void;busy:boolean;contactPose?:"strike"|"rend"};
+  arena?: {cols:number;rows:number;onTap?:()=>void;busy:boolean;compact:boolean;stacked:boolean;strike:boolean;windup:boolean;motion?:string;contactPose?:"strike"|"rend"};
 }) {
   const tokenRef=useRef<HTMLDivElement>(null);
   const pos = arena ? fieldPercentForGrid(unit.c,unit.r,arena.cols,arena.rows) : fieldPercent(unit.c, unit.r);
@@ -361,10 +361,17 @@ export function Token({
     <>
     <div
       ref={tokenRef}
+      data-stack={arena?.stacked||undefined}
+      data-strike={arena?.strike||undefined}
+      data-compact={arena?.compact||undefined}
+      data-mirror={arena && (arena.motion ? (lookAt?.c??unit.c)>unit.c :
+        (src==="/images/tactical_ops/cnc_map_unit.webp"||src==="/images/tactical_ops/ally03.png") && (lookAt?.c??unit.c)<unit.c) || undefined}
       className={className}
       style={{ left: `${pos.x}%`, top: `${pos.y}%`, ...unitVisualStyle(unit, battleSkin ? 1.23 : 1), zIndex: 4 + unit.r * 4 + (selected ? 2 : 0),
-        "--motion-recoil-x": `${recoilX}px`, "--motion-recoil-y": `${recoilY}px` } as CSSProperties}
+        ...(arena?{"--dir":Math.sign((lookAt?.c??unit.c)-unit.c),"--rise":Math.sign((lookAt?.r??unit.r)-unit.r)}:{}), "--motion-recoil-x": `${recoilX}px`, "--motion-recoil-y": `${recoilY}px` } as CSSProperties}
     >
+      {arena?.motion && <span className="t-duel-sheet" aria-hidden><img key={arena.motion} src={arena.motion} alt=""
+        onLoad={e=>e.currentTarget.dataset.ready="true"} /></span>}
       <Ring selected={selected} guarding={unit.statuses.some((s) => s.type === "GUARD") && !unit.defeated} />
       {selected && !unit.defeated ? <span className="t-p2-active-marker" aria-hidden="true">ACTIVE</span> : null}
       {threatened && !unit.defeated ? <span className="t-p2-threat-marker" aria-hidden="true">!</span> : null}
@@ -378,7 +385,7 @@ export function Token({
       {showKeyPose && keyPoseKind && (facing==="left"||facing==="right") ?
         <HoundKeyPoseLayer src={keyPoseUrl} kind={keyPoseKind} facing={facing} onError={()=>setKeyPoseFailed(true)} /> : null}
       {battleSkin ? <SkinnedActor skin={battleSkin} direction={facing}
-          key={hitReacting ? impactKey : "base"}
+          key={hitReacting ? impactKey : "base"} beat={arena?.windup?"windup":undefined}
           pose={hitReacting?visualPose:arena?.contactPose??visualPose} />
         : arena&&(!src||arenaArtError===src)?<span className="t-arena-role-glyph" aria-hidden>{unit.role==="companion"?<PawPrint/>:<Shield/>}</span>
         : <img key={houndPose && hitReacting ? impactKey : "legacy"} data-unit-pose={houndPose}

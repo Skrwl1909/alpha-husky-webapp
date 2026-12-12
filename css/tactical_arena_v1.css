@@ -517,3 +517,93 @@
 .t-arena-podium li button{font-size:.72rem;min-height:44px;margin-block-start:auto}
 .t-arena-rank-list li{grid-template-columns:auto minmax(0,1fr) auto;align-items:center}
 .t-arena-rank-list li button{grid-column:2/-1;justify-self:end;min-width:5.5rem}
+
+/* Duel staging. The projected tile stays at the feet, including on narrow screens. */
+#tacticalOpsRoot .t-arena-field-wrap {
+  --arena-overscan-top:16%;--arena-overscan-bottom:17%;
+}
+#tacticalOpsRoot .t-arena-camera .t-field-grade {
+  background:radial-gradient(ellipse at 48% 48%,transparent 30%,#02091188 75%),
+    linear-gradient(105deg,#087db42b,transparent 43%,#af492122);
+}
+#tacticalOpsRoot .t-arena-field-wrap .t-arena-camera .t-token {
+  --rim:#64eaff;--gleam:#b0f4ff;--step:1;
+  width:min(18cqw,82px,18cqh)!important;
+}
+#tacticalOpsRoot .t-arena-camera .t-token.enemy {--rim:#ff9148;--gleam:#ffdc96}
+#tacticalOpsRoot .t-arena-field-wrap .t-arena-camera .t-token[data-compact] {
+  width:min(15cqw,65px,11.5cqh)!important;
+}
+#tacticalOpsRoot .t-arena-field-wrap .t-arena-camera .t-token.pet-actor {
+  --lit:1.04;width:min(14cqw,66px,12cqh)!important;
+}
+#tacticalOpsRoot .t-arena-camera .t-token[data-mirror]{--step:-1}
+#tacticalOpsRoot .t-arena-camera .t-token:not(.pet-actor) img.body,
+#tacticalOpsRoot .t-arena-camera .t-duel-sheet {scale:var(--step) 1}
+#tacticalOpsRoot .t-arena-field-wrap .t-arena-camera .t-token:not(.defeated)::before {
+  content:"";position:absolute;bottom:-3%;left:10%;width:80%;height:13%;min-height:7px;
+  border-radius:50%;border-bottom:2px solid var(--rim);
+  background:radial-gradient(ellipse,#000 12%,#020507aa 50%,transparent 72%);
+  box-shadow:0 3px 6px -3px var(--rim);pointer-events:none;
+}
+#tacticalOpsRoot .t-arena-field-wrap .t-arena-camera .t-token:is(.ally,.enemy) :is(img.body,.t-skinned-actor,.t-duel-sheet) {
+  filter:brightness(var(--lit,1.45)) drop-shadow(0 -1px 0 var(--gleam)) drop-shadow(0 1px 2px var(--rim));
+}
+#tacticalOpsRoot .t-arena-camera .t-token.selected::after {
+  content:"";position:absolute;left:50%;top:-12px;width:16px;height:11px;translate:-50% 0;
+  background:#fff3a5;clip-path:polygon(0 0,50% 32%,100% 0,50% 100%);pointer-events:none;
+}
+#tacticalOpsRoot .t-arena-camera .t-token.targetable::after {
+  content:"";position:absolute;inset:6% 12%;border:2px solid #fff1ab;border-radius:45%;box-shadow:0 0 6px #ffc864;
+}
+#tacticalOpsRoot .t-arena-camera .t-arena-marker > i {height:5px;width:min(7cqw,30px)}
+#tacticalOpsRoot .t-arena-camera .t-arena-marker[data-crowded=left] {margin-left:-6cqw}
+#tacticalOpsRoot .t-arena-camera .t-arena-marker[data-crowded=right] {margin-left:3cqw}
+#tacticalOpsRoot .t-arena-camera .t-arena-marker[data-crowded] > i {width:4cqw}
+#tacticalOpsRoot .t-arena-camera .t-arena-role-glyph {
+  width:10cqw;height:10cqw;color:var(--gleam);border-color:var(--rim);background:radial-gradient(#284256,#08111e);border-radius:50% 50% 44% 44%;
+}
+#tacticalOpsRoot .t-arena-zone-label b {margin-left:5px;color:#ffebbc}
+#tacticalOpsRoot .t-arena-battle .t-arena-status b span:first-child {color:#74ecff}
+#tacticalOpsRoot .t-arena-battle .t-arena-status b span:last-child {color:#ffb672}
+#tacticalOpsRoot .t-duel-goal {color:#ffe4ac;font-weight:700;font-size:.75rem}
+#tacticalOpsRoot .t-arena-orders .t-duel-rule {padding:5px 8px;background:#12283a;color:#e0f6ff;border-left:2px solid #89def0}
+#tacticalOpsRoot .t-arena-camera .t-hold-cell.t-arena-relay-tile {border-color:var(--relay-ink);background-image:linear-gradient(120deg,#fff1,transparent)}
+#tacticalOpsRoot .t-arena-battle .t-arena-status {grid-template-columns:1fr auto auto;gap:9px}
+#tacticalOpsRoot .t-arena-camera .t-token[data-stack]:not(.pet-actor) {width:min(13cqw,60px,9cqh)!important}
+#tacticalOpsRoot .t-arena-camera .t-token.selected[data-stack]::after {left:6%;top:24%;rotate:-90deg}
+#tacticalOpsRoot .t-arena-camera .t-token.pet-actor[data-compact] .t-arena-role-glyph {width:min(8cqw,8cqh);height:min(8cqw,8cqh)}
+#tacticalOpsRoot .t-duel-point {
+  position:absolute;inset:6px auto auto 50%;translate:-50% 0;z-index:101;pointer-events:none;
+  padding:5px 9px;color:#ffedb3;background:#151b24ef;border-block:1px solid #ffdc84;font-size:.78rem;white-space:nowrap;
+}
+#tacticalOpsRoot .t-arena-effect[data-kind=damage]::before {
+  content:"";position:absolute;left:50%;top:100%;width:36px;height:26px;translate:-50% 0;
+  background:linear-gradient(135deg,transparent,#fff8be,#ffb552);
+  clip-path:polygon(0 83%,41% 47%,25% 20%,50% 40%,100% 0,59% 52%,78% 80%,52% 60%);
+  animation:duel-spark .21s ease-out both;
+}
+@keyframes duel-spark {0%{scale:.3}34%{scale:1.25}100%{scale:1.4;opacity:0}}
+@media (prefers-reduced-motion:reduce) {
+  #tacticalOpsRoot .t-arena-effect[data-kind=damage]::before {display:none}
+}
+.ah-perf-lite #tacticalOpsRoot .t-arena-effect[data-kind=damage]::before {display:none}
+#tacticalOpsRoot .t-arena-field-wrap[data-scored] .t-arena-zone-label {border:1px solid #ffdc84;color:#fff1bc;box-shadow:0 0 12px #ffb44299}
+
+/* Shared 10x6 Pet Arena sheets. Keep the catalog portrait until decoding succeeds. */
+#tacticalOpsRoot .t-duel-sheet {display:none;position:absolute;bottom:0;left:0;width:100%;aspect-ratio:1;overflow:hidden}
+#tacticalOpsRoot .t-duel-sheet img {display:block;width:1000%;max-width:none;height:600%;opacity:0}
+@media (prefers-reduced-motion:no-preference) {
+  :root:not(.ah-perf-lite) body:not(.ah-perf-lite) #tacticalOpsRoot .t-duel-sheet {display:block}
+  :root:not(.ah-perf-lite) body:not(.ah-perf-lite) #tacticalOpsRoot .t-duel-sheet:has([data-ready]) ~ img.body {opacity:0}
+  #tacticalOpsRoot .t-duel-sheet img[data-ready] {opacity:1;animation:duel-breathe 1.3s steps(9) infinite}
+  #tacticalOpsRoot .attacking .t-duel-sheet img[data-ready] {animation:duel-bite .42s steps(9,end) both}
+  #tacticalOpsRoot .hit-reacting .t-duel-sheet img[data-ready] {animation:duel-hurt .3s steps(6,end) both}
+  :root:not(.ah-perf-lite) body:not(.ah-perf-lite) #tacticalOpsRoot .t-arena-camera .t-token.attacking[data-strike]:not(.hit-reacting,.pet-actor) :is(.t-skinned-actor,img.body) {animation:duel-thrust .42s ease-out}
+  :root:not(.ah-perf-lite) body:not(.ah-perf-lite) #tacticalOpsRoot .t-arena-camera .t-token.hit-reacting :is(img.body,.t-skinned-actor,.t-duel-sheet) {animation:duel-recoil .34s ease-out}
+}
+@keyframes duel-breathe {to{transform:translateX(-90%)}}
+@keyframes duel-bite {from{transform:translateY(-16.6667%)}to{transform:translate(-90%,-16.6667%)}}
+@keyframes duel-hurt {from{transform:translateY(-33.3333%)}to{transform:translate(-60%,-33.3333%)}}
+@keyframes duel-thrust {18%{translate:calc(-4px * var(--dir)) 2px}32%,42%{translate:calc(13px * var(--dir)) calc(16px * var(--rise) - 2px)}80%{translate:0 1px}}
+@keyframes duel-recoil {18%{translate:var(--motion-recoil-x) var(--motion-recoil-y);filter:brightness(2.3)}}
