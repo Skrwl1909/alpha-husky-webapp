@@ -1943,14 +1943,14 @@ function Op03ReplayResult(){
  </section>;
 }
 
-export function TacticalApp({defense}:{defense?:{state:ArenaState; id:string; pending:boolean}}={}) {
+export function TacticalApp({defense,arenaEntry}:{defense?:{state:ArenaState; id:string; pending:boolean};arenaEntry?:ArenaState}={}) {
   const [, refreshSpine] = useState(0);
   useEffect(() => firstSession()?.subscribe(() => refreshSpine(n => n + 1)), []);
   const receipt = firstSession()?.view().result;
 
   const screen = useBattleStore((s) => s.screen);
-  const [arena,setArena]=useState<ArenaState|null>(defense?.state??null);
-  useEffect(()=>{if(defense)setArena(defense.state);},[defense]);
+  const [arena,setArena]=useState<ArenaState|null>(defense?.state??arenaEntry??null);
+  useEffect(()=>{if(defense||arenaEntry)setArena(defense?.state??arenaEntry??null);},[defense,arenaEntry]);
   useEffect(()=>{if(screen!=="war-table")setArena(null);},[screen]);
   const replayOp03=useBattleStore(s=>s.replayRun?.operationId==="op03"&&s.replayRun.runId===s.currentRunKey);
   const lastHowl = useBattleStore((s) => s.lastHowl);

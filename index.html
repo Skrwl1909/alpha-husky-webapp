@@ -6811,12 +6811,17 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
             <img src="/assets/images/hub_v3/moonlab-banner.webp" alt="" loading="eager" width="960" height="384">
             <span class="ahn-node-label"><span class="ahn-glyph ahn-glyph--moonlab" aria-hidden="true"></span><span>MoonLab</span></span>
           </button>
-          <button type="button" class="ahn-node ahn-node--arena" data-action="arena" aria-label="Open Pet Arena">
+          <button type="button" class="ahn-node ahn-node--arena" data-action="arena" aria-label="Open Pet Arena" aria-describedby="ahnPetArenaReason">
             <span class="ahn-arena-waiting" data-pack-signal-status aria-live="polite" hidden>Opponent waiting</span>
             <img src="/assets/images/hub_v3/pet-arena-banner.webp" alt="" loading="eager" width="960" height="384">
-            <span class="ahn-node-label"><svg viewBox="0 0 32 32" class="ahn-arena-crest" aria-hidden="true" fill="none" stroke="currentColor"><ellipse cx="16" cy="21" rx="12" ry="6"/><path d="m16 6 8 14H8L16 6Z" opacity=".55"/><circle cx="16" cy="7" r="2"/><circle cx="24" cy="20" r="2"/><circle cx="8" cy="20" r="2"/></svg><span>Pet Arena</span></span>
+            <span class="ahn-node-label"><svg viewBox="0 0 32 32" class="ahn-arena-crest" aria-hidden="true" fill="none" stroke="currentColor"><ellipse cx="16" cy="21" rx="12" ry="6"/><path d="m16 6 8 14H8L16 6Z" opacity=".55"/><circle cx="16" cy="7" r="2"/><circle cx="24" cy="20" r="2"/><circle cx="8" cy="20" r="2"/></svg><span><strong>Pet Arena</strong><small id="ahnPetArenaReason">Duel or train your companion</small></span></span>
           </button>
           </div>
+          <button type="button" class="ahn-arena-shortcut" data-action="tactical_arena" aria-label="Open Tactical Arena" aria-describedby="ahnTacticalArenaReason">
+            <span class="ahn-glyph ahn-glyph--tactical-ops" aria-hidden="true"></span>
+            <span><strong>Tactical Arena</strong><small id="ahnTacticalArenaReason">Train your squad or challenge a saved player build</small></span>
+            <span class="ahn-arena-arrow" aria-hidden="true">›</span>
+          </button>
         </section>
         <button class="ahn-directory-trigger" data-hub-open-systems aria-expanded="false" aria-controls="hubSystemsDrawer" type="button">
           <svg class="ahn-command-links" viewBox="0 0 360 76" preserveAspectRatio="none" aria-hidden="true" focusable="false">
@@ -8170,7 +8175,7 @@ body.bc-open #ahCommunityBtn{
     var q = encodeURIComponent(String(ver || "dev"));
     var link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "/css/hub_premium.css?v=" + q + "-hub-network-concentric-v1-reward-guide-p3b1-hub-v3-live-core-pack-signal-presence-v1-frostbound";
+    link.href = "/css/hub_premium.css?v=" + q + "-hub-network-concentric-v1-reward-guide-p3b1-hub-v3-live-core-pack-signal-presence-v1-frostbound-discovery-p0";
     document.head.appendChild(link);
   })(window.WEBAPP_VER);
   </script>
@@ -8204,7 +8209,7 @@ body.bc-open #ahCommunityBtn{
   <script src="/js/capp_client.js?v=capp-proof-v1"></script>
   <script src="/js/telegram_shell.js?v=hub-navbar-v3-chrome-v1"></script>
   <script src="/js/start_links.js?v=WEBAPP_VER"></script>
-  <script src="/js/pack_signal.js?v=pack-signal-v1-presence"></script>
+  <script src="/js/pack_signal.js?v=pack-signal-v1-discovery-p0"></script>
   <script src="/js/start_router.js?v=pack-signal-v1"></script>
   <!-- Isolated, opt-in browser guest. Never runs in packaged/native or authenticated Telegram runtime. -->
   <script src="/js/browser_guest_entry_v1.js?v=browser-public-entry-20261109"></script>
@@ -8228,7 +8233,7 @@ body.bc-open #ahCommunityBtn{
   })(window.WEBAPP_VER);
 </script>
 
-  <script>document.write('<script src="/js/boot_loaders.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-alpha-skill-tree-art-v1-pet-arena-v1-hub-v3-armory-v1-pet-evolution-duel-stage-confirmed-receipt-pack-signal-v1-pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-icy-shoulder-pilot-1-husky-organic-1') + '"><\/script>');</script>
+  <script>document.write('<script src="/js/boot_loaders.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-alpha-skill-tree-art-v1-pet-arena-v1-hub-v3-armory-v1-pet-evolution-duel-stage-confirmed-receipt-pack-signal-v1-pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-icy-shoulder-pilot-1-husky-organic-1-arena-discovery-p0') + '"><\/script>');</script>
   <script>document.write('<script src="/js/map_activity_router.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
   <script src="/js/level_up_monitor_v2.js?v=levelup-global-v2-20261014"></script>
   <!-- 4) Główny skrypt aplikacji -->
@@ -13616,7 +13621,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 <script>document.write('<script src="/js/living_world.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="/js/hub_premium.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-first-session-hub-v1-hub-v3"><\/script>');</script>
 <script>document.write('<script src="/js/reward_guide_shell.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-p3c2"><\/script>');</script>
-<script>document.write('<script src="/js/home_nav.js?v=navbar-v3-20261014-' + encodeURIComponent(window.WEBAPP_VER) + '-hub-v3"><\/script>');</script>
+<script>document.write('<script src="/js/home_nav.js?v=navbar-v3-arena-discovery-p0-' + encodeURIComponent(window.WEBAPP_VER) + '-hub-v3"><\/script>');</script>
 <script>document.write('<script src="/js/discovery_guide.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="/js/scout_guide.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="/js/first_session_spine.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>

@@ -201,6 +201,55 @@
     return false;
   }
 
+  let tacticalArenaOpening = false;
+  async function openTacticalArena(opener) {
+    if (tacticalArenaOpening) return;
+    tacticalArenaOpening = true;
+    let hubClosed = false;
+    if (opener) opener.disabled = true;
+    try {
+      await window.ensureTacticalOpsLoaded?.(window.apiPost || window.S?.apiPost, window.Telegram?.WebApp, false);
+      const stillAtHub = () => document.getElementById("hubBack")?.dataset.open === "1";
+      if (!stillAtHub()) return;
+      if (typeof window.TacticalOps?.openArenaFromHub !== "function") {
+        closeBack("hubBack");
+        if (!await openTacticalOps()) openHub();
+        return;
+      }
+      const result = await window.TacticalOps.openArenaFromHub(stillAtHub,()=>{ closeBack("hubBack"); hubClosed=true; });
+      if (result === "resume_operation") window.toast?.("Finish or exit your current Tactical Ops session first.");
+      if (result === "unavailable") window.toast?.("Tactical Arena is unavailable right now. Try again from the War Table.");
+    } catch (_) {
+      if (hubClosed) openHub();
+      window.toast?.("Tactical Arena could not open. Try again.");
+    } finally {
+      tacticalArenaOpening = false;
+      if (opener) opener.disabled = false;
+    }
+  }
+
+  function openArenaAlerts() {
+    if (!window.PackSignal?.preferencesAvailable?.() || !window.HubPremium?.openSystems) return false;
+    openHub();
+    window.HubPremium.openSystems({section:"pack"});
+    const section = document.querySelector("[data-pack-signal]");
+    const detail = section?.querySelector("details");
+    if (detail) detail.open = true;
+    const focus = () => {
+      if (section?.hidden || !window.HubPremium?.isSystemsOpen?.()) return;
+      const summary=detail?.querySelector("summary");
+      summary?.scrollIntoView({block:"nearest"});
+      summary?.focus({preventScroll:true});
+    };
+    requestAnimationFrame(focus);
+    if (section?.hidden) {
+      const observer=new MutationObserver(()=>{if (!section.hidden) {observer.disconnect();focus();}});
+      observer.observe(section,{attributes:true,attributeFilter:["hidden"]});
+      setTimeout(()=>observer.disconnect(),4300);
+    }
+    return true;
+  }
+
   function openForge() {
     try {
       if (typeof window.Forge?.open === "function") {
@@ -321,6 +370,10 @@
       case "missions":
         openMissions();
         break;
+
+      case "tactical_arena":
+        void openTacticalArena(opener);
+        return;
 
       case "tactical_ops":
         void openTacticalOps();
@@ -576,6 +629,7 @@
     openMap: () => openMap(),
     openInventory: () => openInventory(),
     openTacticalOps: () => openTacticalOps(),
+    openArenaAlerts,
     openForge: () => openForge(),
     openMoonLab: () => openMoonLab(),
     openSupport: () => routeAction("support"),

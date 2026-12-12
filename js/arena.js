@@ -661,10 +661,11 @@
         ${ready && !equipped
           ? `<button type="button" data-pa-equip ${disabled ? "disabled" : ""}>Equip companion</button>`
           : `<button type="button" class="pa-primary" data-pa-queue ${disabled || !ready ? "disabled" : ""}>${ready ? "Find opponent" : model.available === false ? "Arena unavailable" : "No free entries available"}</button>`}
-        ${ready && equipped ? '<p class="pa-muted">No match? Practice unlocks after a short wait.</p>' : ""}
+        ${ready && equipped ? '<p class="pa-muted">If no match is found, you can switch to unranked practice to test this companion.</p>' : ""}
       </div>`}
       <div class="pa-actions"><button type="button" data-pa-legacy ${disabled ? "disabled" : ""}>${receipt?.mode === "ranked" && receipt.id !== state.battleSeenId ? "Watch duel result" : "Watch last duel"}</button>
-        <button type="button" data-pa-tab="passives" ${state.busy ? "disabled" : ""}>Improve this pet</button></div></section>`;
+        <button type="button" data-pa-tab="passives" ${state.busy ? "disabled" : ""}>Improve this pet</button>
+        ${!queue && !disabled && w.PackSignal?.preferencesAvailable?.() ? '<button type="button" data-pa-alerts>Arena alerts</button>' : ""}</div></section>`;
     syncWaitingStatus();
     if (queue) {
       syncQueueCountdown();
@@ -1191,6 +1192,11 @@
     }
     if (btn.hasAttribute("data-pa-return")) { close({returnToHost:true}); return; }
     if (btn.hasAttribute("data-pa-refresh")) { void loadState({focus: "[data-pa-refresh], [data-pa-pet]"}); return; }
+    if (btn.hasAttribute("data-pa-alerts")) {
+      if (!w.PackSignal?.preferencesAvailable?.() || !w.HomeNav?.openArenaAlerts) return;
+      if (close({returnToHost:false})) w.HomeNav.openArenaAlerts();
+      return;
+    }
     if (btn.hasAttribute("data-pa-legacy")) { void loadLegacyReplay(); return; }
     if (btn.hasAttribute("data-pa-retry-action")) { void mutate(); return; }
     if (btn.hasAttribute("data-pa-resume-upgrade")) {

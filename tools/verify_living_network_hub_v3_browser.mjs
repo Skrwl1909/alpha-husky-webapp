@@ -149,12 +149,14 @@ try {
     }
 
     assert.equal(await hub.locator(".ahn-node").count(),6);
-    assert.deepEqual(await hub.locator(".ahn-node").evaluateAll(ns=>ns.map(n=>n.querySelector(".ahn-node-label")?.textContent)),["Tactical Ops","MoonLab","Pet Arena","Pets","Forge","Inventory"]);
+    assert.deepEqual(await hub.locator(".ahn-node").evaluateAll(ns=>ns.map(n=>(n.querySelector(".ahn-node-label strong") ?? n.querySelector(".ahn-node-label"))?.textContent)),["Tactical Ops","MoonLab","Pet Arena","Pets","Forge","Inventory"]);
+    assert.equal(await hub.locator("#ahnPetArenaReason").textContent(),"Duel or train your companion");
+    assert.equal(await hub.getByRole("button",{name:"Open Tactical Arena",exact:true}).count(),1);
     const layout=await page.evaluate(() => {
       const footer=document.querySelector(".ahn-footer").getBoundingClientRect();
       const body=document.getElementById("ahnHubScroll");
       return {horizontal:body.scrollWidth-body.clientWidth, bottom:body.getBoundingClientRect().bottom, footer:footer.top,
-        touches:[...document.querySelectorAll(".ahn-node,.ahn-directory-trigger,.ahn-footer button")].map(n=>{
+        touches:[...document.querySelectorAll(".ahn-node,.ahn-arena-shortcut,.ahn-directory-trigger,.ahn-footer button")].map(n=>{
           const r=n.getBoundingClientRect();return {h:r.height,w:r.width,left:r.left,right:r.right};
         })};
     });
