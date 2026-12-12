@@ -238,7 +238,7 @@
       // Dedicated cache key so Telegram cannot keep the v2.2.1 IIFE
       // even when window.WEBAPP_VER is stale.
       const prev = global.WEBAPP_VER;
-      global.WEBAPP_VER = "tops-3.9.35-howl-pressure-v1";
+      global.WEBAPP_VER = "tops-3.9.36-arena-discovery-p0";
       try {
         await loadScript("js/tactical_ops.js");
       } finally {
@@ -531,7 +531,7 @@
     }
     const loadScript = getLoadScript();
     return await once("arena", async () => {
-      const path = "js/arena.js?release=pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-icy-shoulder-pilot-1-husky-organic-1";
+      const path = "js/arena.js?release=pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-icy-shoulder-pilot-1-husky-organic-1-arena-discovery-p0";
       try {
         await loadScript(path);
         if (typeof global.Arena?.open !== "function") throw new Error("Pet Arena module unavailable");

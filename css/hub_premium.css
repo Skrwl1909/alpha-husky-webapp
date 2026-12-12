@@ -2180,3 +2180,22 @@ body.ah-perf-lite #hubBack.ah-hub-network-v3 :is(.ahn-command-core-orbit,.ahn-co
   from{opacity:.35;transform:translateY(-3px)}
   to{opacity:1;transform:none}
 }
+
+/* Discovery P0: keep both routes accessible on the existing Deploy surface. */
+#hubBack.ah-hub-network-v3 .ahn-command-network .ahn-node--arena .ahn-node-label > span:last-child,
+#hubBack.ah-hub-network-v3 .ahn-arena-shortcut > span:nth-child(2) {display:grid;min-width:0;gap:3px}
+#hubBack.ah-hub-network-v3 .ahn-node--arena .ahn-node-label small,
+#hubBack.ah-hub-network-v3 .ahn-arena-shortcut small {
+  color:#c0d6e3;font-size:11px;line-height:1.24;text-transform:none;letter-spacing:0;font-weight:650
+}
+#hubBack.ah-hub-network-v3 .ahn-arena-shortcut {
+  display:grid;grid-template-columns:22px minmax(0,1fr) 16px;align-items:center;gap:8px;
+  min-height:54px;width:100%;margin-top:8px;padding:7px 10px;
+  border:1px solid #759fb2;background:#112534;color:#eaf7fd;border-radius:6px;text-align:left;
+  font:inherit;cursor:pointer
+}
+#hubBack.ah-hub-network-v3 .ahn-arena-shortcut strong {font-size:14px;line-height:1.1}
+#hubBack.ah-hub-network-v3 .ahn-arena-shortcut .ahn-glyph {height:20px;width:20px;color:#a8edff}
+#hubBack.ah-hub-network-v3 .ahn-arena-shortcut .ahn-arena-arrow {justify-self:end;color:#a8edff;font-size:21px;line-height:1}
+#hubBack.ah-hub-network-v3 .ahn-arena-shortcut:focus-visible {outline:2px solid #a8edff;outline-offset:2px}
+#hubBack.ah-hub-network-v3 .ahn-arena-shortcut:disabled {opacity:.64;cursor:wait}
