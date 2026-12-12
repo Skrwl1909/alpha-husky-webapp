@@ -338,7 +338,7 @@
     }
     const loadScript = getLoadScript();
     return await once("mypets", async () => {
-      await loadScript("js/mypets.js?release=pet-evolution-receipt-v1");
+      await loadScript("js/mypets.js?release=pet-evolution-receipt-v1-arena-invite");
       try { global.MyPets?.init?.(deps); } catch (_) {}
       return true;
     });
@@ -531,7 +531,7 @@
     }
     const loadScript = getLoadScript();
     return await once("arena", async () => {
-      const path = "js/arena.js?release=pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-icy-shoulder-pilot-1-husky-organic-1-arena-discovery-p0";
+      const path = "js/arena.js?release=pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-icy-shoulder-pilot-1-husky-organic-1-arena-discovery-p0-own-ticket-v1";
       try {
         await loadScript(path);
         if (typeof global.Arena?.open !== "function") throw new Error("Pet Arena module unavailable");

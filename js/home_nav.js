@@ -311,7 +311,7 @@
 
   // ---------- Hub/Char actions ----------
   let arenaOpening = false;
-  async function openHubArena(opener) {
+  async function openHubArena(opener, petId) {
     if (arenaOpening) return;
     arenaOpening = true;
     if (opener) opener.disabled = true;
@@ -322,7 +322,7 @@
       const fromDirectory = window.HubPremium?.isSystemsOpen?.();
       closeAllBacks();
       if (opener) opener.disabled = false;
-      const opened = await window.Arena.open({ returnLabel: "Hub", onReturn: () => {
+      const opened = await window.Arena.open({ petId, returnLabel: "Hub", onReturn: () => {
         openHub();
         if (fromDirectory) window.HubPremium?.openSystems?.({opener:document.querySelector(".ahn-directory-trigger")});
         if (opener?.getClientRects().length) opener.focus();
@@ -630,6 +630,7 @@
     openInventory: () => openInventory(),
     openTacticalOps: () => openTacticalOps(),
     openArenaAlerts,
+    openPetArenaFromHub: petId => openHubArena(document.querySelector("#hubBack .ahn-node--arena"), petId),
     openForge: () => openForge(),
     openMoonLab: () => openMoonLab(),
     openSupport: () => routeAction("support"),

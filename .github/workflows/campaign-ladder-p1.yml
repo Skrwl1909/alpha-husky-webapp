@@ -13,7 +13,8 @@ permissions:
   contents: read
 jobs:
   mobile-and-receipts:
-    runs-on: ubuntu-latest
+    # Pin the Playwright with-deps runner; 26.04 lacks required font packages.
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
