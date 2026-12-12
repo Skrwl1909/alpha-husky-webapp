@@ -155,7 +155,13 @@ async function competitivePair(request, context = {}) {
     if (context.matchSearch) {
       const search = a.dm.locator('[data-pa-search]');
       await search.getByText("Searching for an opponent…",{exact:true}).waitFor();
-      assert.doesNotMatch(await search.textContent(),/Pack Signal|Telegram|notified/i);
+      const signal = search.locator("[data-pa-signal]");
+      assert.equal(await signal.isVisible(),false,"No proof in queue response");
+      if (context.ownerSignal) {
+        await signal.waitFor({state:"visible",timeout:20000});
+        assert.match(await signal.textContent(),/Eligible players can see this search in game/);
+      }
+      assert.doesNotMatch(await search.innerText(),/Telegram|notified/i);
       assert.match(await search.locator("[data-pa-countdown]").textContent(),/^Practice (unlocks in [1-9][0-9]*s|ready)/);
       assert.equal(await search.locator(".pa-search-radar i").evaluate(e=>getComputedStyle(e).animationName),"none");
       await a.page.evaluate(()=>document.documentElement.classList.add("ah-perf-lite"));
@@ -174,6 +180,7 @@ async function competitivePair(request, context = {}) {
       dropped = true;
       await search.getByText("Reconnecting…",{exact:true}).waitFor();
       assert.equal(await search.getByRole("button",{name:"Enter practice"}).isDisabled(),true);
+      assert.equal(await signal.isVisible(),false,"Disconnected queue must not retain proof");
       dropped = false;
       await search.getByText("Searching for an opponent…",{exact:true}).waitFor();
     } else if (context.screens) {
@@ -238,7 +245,7 @@ async function competitivePair(request, context = {}) {
   }
 }
 
-function competitiveFixture() {
+function competitiveFixture({ownerSignal = false} = {}) {
   let queued = [null,null], battles = [null,null], points = [0,0], id = 0;
   return async (i,path,body) => {
     const j = 1-i;
@@ -264,7 +271,8 @@ function competitiveFixture() {
       leaveStatus = "cancelled";
     } else if (path !== "/webapp/pet-arena/state") return {status:404,json:{ok:false}};
     return {status:200,json:{ok:true,pets:[ownPet],selectedPetId:ownPet.id,equippedPetId:ownPet.id,
-      resources:{},passives:[],queue:queued[i],waitingCount:Number(Boolean(queued[j])),freeLeft:2,
+      resources:{},passives:[],queue:queued[i] && {...queued[i],...(ownerSignal && path.endsWith("/state")
+        ? {packSignalVisibility:{state:"eligible_viewers",ttlMs:9500}} : {})},waitingCount:Number(Boolean(queued[j])),freeLeft:2,
       rank:{name:"Scout",points:points[i]},lastBattle:battles[i],leaveStatus,battle}};
   };
 }
@@ -457,6 +465,7 @@ try {
   console.log('PASS Pet Arena: own-pet/equip, passive preview + idempotent retry, queue/practice, server receipt renderer, zero HP, art anchors/trigger icons, reduced motion, rollback compatibility and 320–430 px');
 
   console.log("PASS Pet Arena two-browser flow (controlled contract):", await competitivePair(competitiveFixture(),{matchSearch:true}));
+  console.log("PASS Pet Arena two-browser flow (own ticket contract):", await competitivePair(competitiveFixture({ownerSignal:true}),{matchSearch:true,ownerSignal:true}));
   if (process.env.PET_ARENA_QA_SIGNED_PAIR) {
     const {origin,initData} = JSON.parse(await readFile(process.env.PET_ARENA_QA_SIGNED_PAIR,"utf8"));
     assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/);
@@ -466,7 +475,7 @@ try {
       const result = await fetch(origin+path,{method:"POST",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({...body,initData:initData[i]})});
       return {status:result.status,json:await result.json()};
-    },{screens:process.env.PET_ARENA_PAIR_SCREENSHOTS,ranking:true,matchSearch:true});
+    },{screens:process.env.PET_ARENA_PAIR_SCREENSHOTS,ranking:true,matchSearch:true,ownerSignal:process.env.OWN_TICKET_QA==="1"});
     console.log("PASS Pet Arena two-browser flow (isolated signed HTTP):", report);
   }
 

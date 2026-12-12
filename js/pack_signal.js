@@ -81,8 +81,8 @@
       latest=key;
       status.hidden=!key;
       if (tile) {
-        if (key) tile.dataset.packSignalPresence="waiting";
-        else delete tile.dataset.packSignalPresence;
+        if (key && tile.dataset.packSignalPresence !== "waiting") tile.dataset.packSignalPresence="waiting";
+        else if (!key) delete tile.dataset.packSignalPresence;
         tile.setAttribute("aria-label", key ? "Open Pet Arena, opponent waiting" : "Open Pet Arena");
       }
     };
@@ -180,7 +180,149 @@
     lifecycle();
   }
 
+  // Progression invitations are local, in-game only. Use the existing Hub
+  // routes and read-only state; never start a search, fight or Telegram send.
+  function setupInvitations() {
+    const hub = document.getElementById("hubBack");
+    const pet = hub?.querySelector(".ahn-node--arena");
+    const tactical = hub?.querySelector(".ahn-arena-shortcut");
+    if (!hub || !pet || !tactical) return;
+    const paths = ["/webapp/pet-arena/state", "/webapp/tactical-arena/state"];
+    const tiles = [pet, tactical];
+    const unlocked = [null, null];
+    const previousAccess = [null, null];
+    const announcedUnlock = [false, false];
+    const pending = [null, null];
+    const activeKey = "arena-progress-invitation";
+    let lastCheck = -Infinity, lastPrompt = -Infinity, checking = false, hubVisit = 0;
+    let account = "";
+    const tacticalReason = tactical.querySelector("small");
+    const defaultReason = tacticalReason?.textContent;
+    const currentAccount = () => {
+      const uid = tg()?.initDataUnsafe?.user?.id;
+      return signed() && Number.isSafeInteger(uid) && uid > 0 ? String(uid) : "";
+    };
+    const hubOpen = () => hub.dataset.open === "1" && document.visibilityState !== "hidden";
+    const safe = () => hubOpen() &&
+      (!w.AH_NAV?.stack?.length || w.AH_NAV.stack.at(-1) === "hubBack") &&
+      !w.HubPremium?.isSystemsOpen?.() &&
+      !w.Onboarding?.isOpen?.() && !w.Awakening?.isOpen?.() && !w.Oath?.isOpen?.();
+    function resetIfChanged() {
+      const next = currentAccount();
+      if (next === account) return;
+      account = next;
+      unlocked.fill(null); previousAccess.fill(null); announcedUnlock.fill(false); pending.fill(null);
+      lastCheck = lastPrompt = -Infinity; ++hubVisit;
+      w.AlphaToast?.dismiss?.(activeKey);
+      if (tacticalReason) tacticalReason.textContent = defaultReason;
+    }
+    function remember(index, message, petId) {
+      resetIfChanged();
+      if (!account) return;
+      pending[index] = {message, petId, until:Date.now()+15*60_000};
+      lastCheck = -Infinity;
+    }
+    w.addEventListener("ah:companion-evolution-confirmed", ({detail}) => {
+      if (typeof detail?.petId === "string" && detail.petId) {
+        remember(0, "Your companion evolved. See how their new form fights in Pet Arena.", detail.petId);
+      }
+    });
+    w.addEventListener("ah:armory-upgrade-confirmed", ({detail}) => {
+      if (Number.isInteger(detail?.afterStars) && detail.afterStars > detail.beforeStars) {
+        remember(1, "Your equipped gear improved. Try your updated build in Tactical Arena training.");
+      }
+    });
+    function show() {
+      if (!safe() || !account || checking || performance.now()-lastPrompt < 5*60_000 || !w.AlphaToast?.show ||
+          pet.dataset.packSignalPresence === "waiting") return;
+      const i = pending.findIndex((p,index)=>p?.until > Date.now() && unlocked[index] === true);
+      if (i < 0) return;
+      const notice = pending[i], owner = account, visit = hubVisit;
+      const valid = () => safe() && owner === currentAccount() && visit === hubVisit &&
+        unlocked[i] === true && notice.until > Date.now() && pet.dataset.packSignalPresence !== "waiting";
+      pending[i] = null;
+      lastPrompt = performance.now();
+      w.AlphaToast.show({
+        key:activeKey, type:i===0 ? "pet" : "success", title:i===0 ? "Pet Arena" : "Tactical Arena",
+        message:notice.message, valid,
+        action:{label:i===0 ? "Open Pet Arena" : "Open Tactical Arena", run:()=>{
+          if (!valid() || tiles[i].disabled) return;
+          if (i===0 && notice.petId) return w.HomeNav?.openPetArenaFromHub?.(notice.petId);
+          tiles[i].click();
+        }}
+      });
+    }
+    function status(index, data) {
+      // A failed/unauthenticated read is unknown, not an account unlock.
+      const access = index===0 ? (data?.ok === true ? data.available : undefined)
+        : (data?.ok !== false && Array.isArray(data?.opponents) ? data.enabled : undefined);
+      if (typeof access !== "boolean") return;
+      if (access && previousAccess[index] === false && !announcedUnlock[index]) {
+        announcedUnlock[index] = true;
+        if (!pending[index] || pending[index].until <= Date.now()) remember(index, index===0
+          ? "Pet Arena is now available. Duel a player or try companion practice."
+          : "Tactical Arena is now available. Train your squad or challenge a published build.");
+      }
+      unlocked[index] = previousAccess[index] = access;
+      if (index===1) {
+        // A published build is challengeable asynchronously, never a live queue.
+        const hasRival = access && (!data.match || data.match.result) && data.opponents.some(o=>o?.training === false && typeof o.id === "string" && o.id.length > 0);
+        if (tacticalReason) tacticalReason.textContent = hasRival
+          ? "A published squad is ready to challenge" : defaultReason;
+      }
+    }
+    let rivalTimer;
+    async function refresh() {
+      resetIfChanged();
+      if (!safe() || !account || checking || !api()) return;
+      const now = performance.now();
+      if (now - lastCheck < 45_000) { show(); return; }
+      const visit = hubVisit, owner = account;
+      checking = true; lastCheck = now;
+      try {
+        await Promise.all(paths.map(async (path,i)=>{
+          let data;
+          try { data=await api()(path,{}); } catch (_) {}
+          if (visit !== hubVisit || !safe() || owner !== currentAccount()) return;
+          if (data) status(i,data);
+          else {
+            unlocked[i] = null;
+            if (i===1 && tacticalReason) tacticalReason.textContent = defaultReason;
+          }
+        }));
+        if (visit !== hubVisit || owner !== currentAccount()) return;
+        clearTimeout(rivalTimer);
+        rivalTimer=setTimeout(()=>{
+          if (tacticalReason) tacticalReason.textContent = defaultReason;
+        }, Math.max(0, now+45_000-performance.now()));
+      } finally {
+        checking = false;
+        if (visit !== hubVisit) {lastCheck=-Infinity; void refresh();}
+        else show();
+      }
+    }
+    function hubLifecycle() {
+      if (!hubOpen()) {
+        ++hubVisit;
+        w.AlphaToast?.dismiss?.(activeKey);
+        clearTimeout(rivalTimer);
+        if (tacticalReason) tacticalReason.textContent = defaultReason;
+      } else void refresh();
+    }
+    new MutationObserver(hubLifecycle).observe(hub,{attributes:true,attributeFilter:["data-open"]});
+    const drawer=document.getElementById("hubSystemsDrawer");
+    if (drawer) new MutationObserver(()=>{ if (!safe()) w.AlphaToast?.dismiss?.(activeKey); else void refresh(); })
+      .observe(drawer,{attributes:true,attributeFilter:["data-open"]});
+    new MutationObserver(()=>{
+      if (pet.dataset.packSignalPresence === "waiting") w.AlphaToast?.dismiss?.(activeKey);
+      else show();
+    }).observe(pet,{attributes:true,attributeFilter:["data-pack-signal-presence"]});
+    document.addEventListener("visibilitychange",hubLifecycle);
+    hubLifecycle();
+  }
+
   function setup() {
+    setupInvitations();
     presence();
     const root = document.querySelector("[data-pack-signal]");
     const drawer = document.getElementById("hubSystemsDrawer");

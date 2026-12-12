@@ -763,6 +763,7 @@
             type: pet.type, icon: pet.icon, img: pet.img, name: receipt.fromName || pet.name
           }};
           _revealNext = true;
+          window.dispatchEvent(new CustomEvent("ah:companion-evolution-confirmed", { detail: { petId: receipt.petId } }));
         }
         _status = res.replayed === true ? "Evolution was already confirmed. Your den is up to date." : "";
         render(res.pets);

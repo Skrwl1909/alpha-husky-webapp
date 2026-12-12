@@ -73,7 +73,8 @@ const offer = {
 };
 const plainOffer = {petType:"husky",name:"Husky Pup",img:colors.starter,price:45,canBuy:true};
 function adapter(state) {
-  window.qa = { state, calls:[], mode:"fresh", canReply:false, delay:null, settled:null };
+  window.qa = { state, invitations:0, calls:[], mode:"fresh", canReply:false, delay:null, settled:null };
+  window.addEventListener("ah:companion-evolution-confirmed", ({detail}) => { ++qa.invitations; qa.invitedPet=detail.petId; });
   window.PhantomEcho = {
     init(){},load:async()=> ({own:true}),isAvailable:()=>true,equippedFor:id => id==="pup-id",
     openPet(id){ window.qa.echoPet = id; }, close(){}
@@ -242,10 +243,12 @@ try {
     await confirm.evaluate(el => el.click());
     assert.equal(await page.evaluate(()=>qa.calls.filter(x=>x[0].endsWith("/evolve")).length),1,"no duplicate in-flight mutation");
     assert.equal(await page.locator(".den-reveal").count(),0,"no early success");
+    assert.equal(await page.evaluate(()=>qa.invitations),0);
     await page.waitForFunction(()=>typeof qa.delay==="function");
     await page.evaluate(()=>qa.delay());
     await page.getByText("EVOLUTION CONFIRMED",{exact:true}).waitFor();
     assert.equal(await page.locator(".den-reveal").count(),1);
+    assert.deepEqual(await page.evaluate(()=>[qa.invitations,qa.invitedPet]),[1,"pup-id"]);
     assert.equal(await page.locator("#mypetsModal .panel").evaluate(el=>el.scrollTop),0);
     const revealBox=await page.locator(".den-reveal .den-stage").boundingBox();
     assert.ok(revealBox.y>=49 && revealBox.y+revealBox.height<=780,"entire new form is visible during the reveal");
@@ -299,6 +302,7 @@ try {
       assert.equal(await page.locator(".den-stage").evaluate(e=>getComputedStyle(e,"::after").animationName),"none");
       assert.equal(await page.locator(".den-hero .den-art").evaluate(e=>getComputedStyle(e).animationName),"none");
     }
+    assert.equal(await page.evaluate(()=>qa.invitations),["stale","lost"].includes(mode)?0:1);
     await context.close();
   }
   for (const spriteUrl of ["/qa-control.svg","/missing-sheet.webp"]) {

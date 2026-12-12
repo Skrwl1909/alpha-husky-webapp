@@ -89,7 +89,7 @@
   const state = {
     open: false, view: 0, read: 0, tab: "duel", selectedPetId: "", model: null, compatibility: false,
     loading: false, pending: null, busy: false, note: "", onReturn: null, returnLabel: "", navStack: false, battle: null, battleSeenId: null,
-    queueDeadline: null, queueSync: false, queueBaseline: null, queueTimer: 0, poll: 0, timer: 0, contact: 0, run: 0, step: 0, playing: false, sprites: [], overflow: "",
+    queueDeadline: null, queueSignalDeadline: 0, queueSync: false, queueBaseline: null, queueTimer: 0, poll: 0, timer: 0, contact: 0, run: 0, step: 0, playing: false, sprites: [], overflow: "",
     opener: null, back: null, reviewKey: null, ranking: null, rankLoading: false, rankRead: 0
   };
   const reduced = w.matchMedia?.("(prefers-reduced-motion: reduce)");
@@ -419,12 +419,16 @@
     return battle;
   }
 
-  function applyModel(model) {
+  function applyModel(model, requestedAt) {
     if (!model || !Array.isArray(model.pets) || !Array.isArray(model.passives)) return false;
     state.model = model;
     state.selectedPetId = text(model.selectedPetId || "");
     const q = queueInfo(model);
     state.queueSync = !!q;
+    const signal = q?.packSignalVisibility;
+    state.queueSignalDeadline = q && !q.resolving && signal?.state === "eligible_viewers"
+      && Number.isInteger(signal.ttlMs) && signal.ttlMs > 0 && signal.ttlMs <= 9500
+      ? requestedAt + Math.max(0, signal.ttlMs - 1000) : 0;
     if (q && state.queueBaseline?.id !== q.id) state.queueBaseline = {id:q.id,last:battleIdOf(model)};
     else if (!q) state.queueBaseline = null;
     const second = integer(q?.practiceIn);
@@ -441,9 +445,10 @@
     const previousBattle = state.queueBaseline?.last ?? battleIdOf(state.model);
     if (!background) { state.loading = true; render(); }
     try {
+      const requestedAt = performance.now();
       const res = await post(API + "/state", state.selectedPetId ? { petId: state.selectedPetId } : {});
       if (view !== state.view || read !== state.read) return false;
-      if (!applyModel(res.state || res)) throw new Error("invalid_response");
+      if (!applyModel(res.state || res, requestedAt)) throw new Error("invalid_response");
       if (state.compatibility) setNote("");
       state.loading = false; state.compatibility = false;
       const battle = normalizeReceipt(res.state || res);
@@ -646,6 +651,7 @@
           <h3><span role="status" data-pa-waiting></span></h3>
           ${petName ? `<p class="pa-muted pa-search-pet">${e(petName)}</p>` : ""}
           <div class="pa-search-time" data-pa-countdown></div>
+          <p class="pa-muted" data-pa-signal hidden>Pack Signal active · Eligible players can see this search in game.</p>
         </div>
       </div>
       <div class="pa-actions">
@@ -694,6 +700,8 @@
 
   function syncQueueCountdown() {
     const countdown = el("[data-pa-countdown]"), practice = el("[data-pa-practice]");
+    const signal = el("[data-pa-signal]");
+    if (signal) signal.hidden = !state.queueSync || state.busy || !!state.pending || performance.now() >= state.queueSignalDeadline;
     if (!countdown) return;
     if (!state.queueSync || state.queueDeadline === null) {
       const message = !state.queueSync ? "Checking your search with the Arena." : "";
@@ -1131,6 +1139,7 @@
     setNote("Waiting for confirmation…");
     render();
     try {
+      const requestedAt = performance.now();
       const result = await boundedCommand(action);
       if (view !== state.view) return;
       state.pending = null;
@@ -1143,7 +1152,7 @@
         : result.leaveStatus === "matched" ? "Your duel is ready."
         : result.leaveStatus === "ended" ? "That search has already ended."
         : action.path.endsWith("/queue") && model.queue?.id ? "" : action.description;
-      if (applyModel(model)) render();
+      if (applyModel(model, requestedAt)) render();
       else await loadState();
       if (view !== state.view) return;
       setNote(note);

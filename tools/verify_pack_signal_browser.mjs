@@ -8,8 +8,12 @@ const root=process.cwd();
 const target=JSON.parse(await readFile(process.env.PACK_SIGNAL_QA));
 assert.match(target.url,/^http:\/\/127\.0\.0\.1:\d+$/);
 const served=[];
+const engagement=process.env.PACK_SIGNAL_ENGAGEMENT_QA==="1";
+const combined=process.env.PACK_SIGNAL_COMBINED_QA==="1";
+const ownerTicket=process.env.PACK_SIGNAL_OWNER_QA==="1";
 const gameHTML=await readFile(resolve(root,"index.html"),"utf8");
 const waitingTile=gameHTML.match(/<button[^>]+class="ahn-node ahn-node--arena"[^>]*>[\s\S]*?<\/button>/)?.[0];
+const tacticalTile=gameHTML.match(/<button[^>]+class="ahn-arena-shortcut"[^>]*>[\s\S]*?<\/button>/)?.[0];
 const character=gameHTML.match(/<div id="charBack"[\s\S]*?(?=\n<!--[^\n]*[Ss]hare)/)?.[0];
 assert.ok(waitingTile&&waitingTile.includes("data-pack-signal-status"));
 assert.ok(character&&character.includes('aria-label="Character"'));
@@ -24,11 +28,11 @@ const markup=mode=>`<!doctype html><meta name="viewport" content="width=device-w
 </style>
 <button id="heroFrame" type="button">Open Character</button>
 ${character}
-<section id="hubBack" class="ah-hub-network-v3" data-open="1"><div class="ahn-command-network">${waitingTile}</div></section>
+<section id="hubBack" class="ah-hub-network-v3" data-open="1"><div class="ahn-command-network">${waitingTile}${engagement?tacticalTile:""}</div></section>
 <div id="hubSystemsDrawer" data-open="0"><section data-pack-signal hidden aria-label="Arena notifications"><fieldset aria-label="Preferences"></fieldset><p role="status"></p></section></div>
 <script>
 const mode=${JSON.stringify(mode)};
-window.Telegram={WebApp:{initData:"isolated-test-session",initDataUnsafe:{start_param:new URLSearchParams(location.search).get("startapp")||""},
+window.Telegram={WebApp:{initData:"isolated-test-session",initDataUnsafe:{user:${engagement ? new URLSearchParams(mode==="other"?target.other:target.owner).get("user") : "null"},start_param:new URLSearchParams(location.search).get("startapp")||""},
   showAlert:x=>document.body.setAttribute("data-notice",x)}};
 window.apiPost=async(path,body={})=>{
   const res=await fetch("/__api"+path,{method:"POST",headers:{"Content-Type":"application/json","x-qa-mode":mode},body:JSON.stringify(body)});
@@ -43,7 +47,7 @@ window.apiPost=async(path,body={})=>{
 <script src="/js/pack_signal.js"></script><script src="/js/start_router.js"></script>
 <script>
 AHBootLoaders.init({apiPost:window.apiPost,tg:Telegram.WebApp});
-document.getElementById("hubSystemsDrawer").dataset.open="1";
+if (!location.search.includes("view=engagement")) document.getElementById("hubSystemsDrawer").dataset.open="1";
 routeTelegramStartParam({initialDelayMs:0,delayMs:80,maxAttempts:10});
 </script>`;
 const server=createServer(async(req,res)=>{
@@ -68,10 +72,10 @@ await new Promise(ok=>server.listen(0,"127.0.0.1",ok));
 const base="http://127.0.0.1:"+server.address().port+"/";
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE,args:["--no-sandbox"]});
 try {
-  async function open(width,token=null,mode="owner"){
+  async function open(width,token=null,mode="owner",view="pack"){
     const page=await browser.newPage({viewport:{width,height:844},isMobile:true,hasTouch:true,reducedMotion:"reduce"});
     await page.route("**/*",r=>r.request().url().startsWith(base)?r.continue():r.abort());
-    await page.goto(base+"?"+new URLSearchParams({mode,...(token?{startapp:"ps1_"+token}:{})}));
+    await page.goto(base+"?"+new URLSearchParams({mode,view,...(token?{startapp:"ps1_"+token}:{})}));
     await page.waitForFunction(()=>Boolean(window.PackSignal));
     return page;
   }
@@ -109,13 +113,49 @@ try {
   assert.equal(served.some(path=>/\/(queue|practice|start|command|publish)$/.test(path)),false);
   console.log("PASS Pack preferences at 320/390/430 CSS px; signed Pet replay, defense history and forwarded link; read-only navigation.");
 
+  if (engagement) {
+    const client=await open(390,null,"other","engagement");
+    await client.getByText("A published squad is ready to challenge",{exact:true}).waitFor();
+    const before=served.length;
+    // Replay the already-tested receipt event; all Arena states and routes below
+    // use genuinely signed API calls against the isolated production modules.
+    await client.evaluate(()=>{
+      HomeNav.closeAll();
+      dispatchEvent(new CustomEvent("ah:armory-upgrade-confirmed",{detail:{beforeStars:4,afterStars:5}}));
+      setTimeout(()=>HomeNav.openHub(),0);
+    });
+    await client.getByText(/Your equipped gear improved/).waitFor();
+    await client.locator(".alpha-toast__action").tap();
+    await client.locator(".t-arena-root").waitFor();
+    const calls=served.slice(before);
+    assert(calls.includes("/webapp/tactical-arena/state"));
+    assert(calls.includes("/webapp/pet-arena/state"));
+    assert(!calls.some(path=>/\/(queue|practice|start|command|preferences|publish|save)$/.test(path)));
+    await client.close();
+    console.log("PASS contextual Hub invitation routes to actual signed Tactical Arena state; published opponent is genuine, no writes.");
+  }
+
   // B stays outside Arena. A and B use distinct signed accounts with live
   // queue entries. No notification fixtures, Playwright route responses,
   // direct Telegram calls or manual refresh of B.
-  const b=await open(390), a=await open(390,null,"other");
+  const b=await open(390,null,"owner",combined?"engagement":"pack");
+  const a=await open(390,null,"other",combined?"engagement":"pack");
   b.setDefaultTimeout(15000); a.setDefaultTimeout(15000);
   const badge=b.locator("[data-pack-signal-status]");
   const toast=b.getByRole("button",{name:"Open Arena",exact:true});
+  if (combined) {
+    await b.evaluate(()=>{
+      dispatchEvent(new CustomEvent("ah:armory-upgrade-confirmed",{detail:{beforeStars:4,afterStars:5}}));
+      HomeNav.closeAll();
+      setTimeout(()=>HomeNav.openHub(),0);
+    });
+    await b.getByText(/Your equipped gear improved/).waitFor();
+    assert.equal(await b.getByText(/Your equipped gear improved/).count(),1);
+    await b.evaluate(()=>HomeNav.closeAll());
+    await b.getByText(/Your equipped gear improved/).waitFor({state:"hidden"});
+    await b.evaluate(()=>HomeNav.openHub());
+    assert.equal(await b.getByText(/Your equipped gear improved/).count(),0);
+  }
   await a.getByRole("button",{name:"Open Pet Arena",exact:true}).tap();
   const find=a.getByRole("button",{name:/Find opponent/i});
   const leave=a.getByRole("button",{name:/Leave queue/i});
@@ -123,12 +163,25 @@ try {
   await find.tap();
   await badge.waitFor();
   await toast.waitFor();
+  if (combined) {
+    const proof=a.locator("[data-pa-signal]");
+    if (ownerTicket) await proof.waitFor({state:"visible",timeout:12000});
+    else assert.equal(await proof.isVisible(),false,"Older backend must not infer own visibility");
+    assert.equal(await a.getByRole("button",{name:"Open Arena",exact:true}).isVisible(),false,"No recipient toast for the sender");
+    assert.equal(await toast.count(),1);
+    await b.evaluate(()=>dispatchEvent(new CustomEvent("ah:armory-upgrade-confirmed",{detail:{beforeStars:5,afterStars:6}})));
+    assert.equal(await b.getByText(/Your equipped gear improved/).isVisible(),false);
+  }
   console.log("QA Find opponent → Hub badge and toast:",Date.now()-first,"ms");
   assert.equal(await b.locator("[data-pack-signal-presence=waiting]").count(),1);
   assert.equal(await a.locator("[data-pack-signal-status]").isVisible(),false);
   await leave.tap();
   await badge.waitFor({state:"hidden"});
   await toast.waitFor({state:"hidden"});
+  if (combined) {
+    assert.equal(await a.locator("[data-pa-signal]").isVisible(),false,"Own proof ends with leave");
+    console.log("PASS combined Pack/Engagement: one progress CTA, one recipient toast, none for sender, own indicator",ownerTicket?"confirmed then removed":"hidden on old backend");
+  }
   await b.evaluate(()=>HomeNav.closeAll());
   await b.getByRole("button",{name:"Open Character"}).tap();
   const char=b.getByRole("dialog",{name:"Character"});
