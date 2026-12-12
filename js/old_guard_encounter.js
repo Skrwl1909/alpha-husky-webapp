@@ -358,9 +358,10 @@ function cue(audio, hz, seconds, gain) {
 }
 
 export function play(signal, model) {
+  const field = ["echo","cache","search"].includes(model.scene);
   const dialog = document.createElement("dialog");
   dialog.className = "old-guard";
-  dialog.setAttribute("aria-label", "Old Guard Resistance cinematic reconstruction");
+  dialog.setAttribute("aria-label", (model.title || "Old Guard Resistance") + " cinematic reconstruction");
   dialog.innerHTML = `
     <style>
       dialog.old-guard{padding:0;border:0;width:100vw;height:100vh;width:min(100vw,520px,72dvh);height:min(100dvh,820px);max-width:100vw;max-height:100dvh;background:#04101b;color:#e7f4ff;font:14px/1.4 system-ui;overflow:hidden;color-scheme:dark}
@@ -372,9 +373,10 @@ export function play(signal, model) {
       .old-guard strong{font:750 clamp(16px,4.7vw,21px)/1.3 system-ui;display:block}
       .old-guard button{min-height:44px;min-width:64px;font:600 14px system-ui;padding:0 12px;background:#0c2232;color:#e2f6ff;border:1px solid #42657a;border-radius:9px}
       .old-guard figure{margin:0;position:relative;min-height:0;aspect-ratio:400/550;align-self:center;max-width:100%;overflow:hidden;background:#071624;border-block:1px solid #345265}
+      .old-guard canvas[role=button]:focus-visible{outline:2px solid #a6e9ff;outline-offset:-3px}
       .old-guard canvas{display:block;width:100%;height:100%}
-      .old-guard figure:after{content:"";position:absolute;inset:0;background:linear-gradient(#02101ae6,transparent 22%,transparent 64%,#04101b 99%)}
-      .old-guard figcaption,.old-guard aside{position:absolute;z-index:1;left:14px;right:14px}
+      .old-guard figure:after{pointer-events:none;content:"";position:absolute;inset:0;background:linear-gradient(#02101ae6,transparent 22%,transparent 64%,#04101b 99%)}
+      .old-guard figcaption,.old-guard aside{pointer-events:none;position:absolute;z-index:1;left:14px;right:14px}
       .old-guard figcaption{top:14px;display:flex;justify-content:space-between}
       .old-guard aside{bottom:15px;text-align:center;text-shadow:0 2px 3px black}
       .old-guard aside strong{font-size:24px;color:#ffe2a6;text-transform:uppercase;letter-spacing:2px}
@@ -398,14 +400,21 @@ export function play(signal, model) {
     bar = dialog.querySelector("progress");
   const report = dialog.querySelector("section div"),
     status = dialog.querySelector("aside");
+  if (field) {
+    dialog.querySelector("header strong").textContent = model.title;
+    const labels = dialog.querySelectorAll("figcaption small");
+    labels[0].textContent = model.scene === "echo" ? "Blackwire" : model.scene === "search" ? "Search" : "Recovery";
+    labels[1].textContent = model.scene === "echo" ? "Overpass" : model.scene === "search" ? "Antenna field" : "Subsurface";
+    status.textContent = model.scene === "cache" ? "Approaching the site…" : "Tuning receiver…";
+  }
   const lite =
     document.documentElement.classList.contains("ah-perf-lite") ||
     document.body.classList.contains("ah-perf-lite");
-  canvas.width = lite ? 400 : 720;
-  canvas.height = lite ? 550 : 990;
+  canvas.width = lite ? 400 : field ? 528 : 720;
+  canvas.height = lite ? 550 : field ? 726 : 990;
   report.textContent = "Dramatized scene · Outcome from mission report";
   return new Promise((resolve) => {
-    let raf, audio, draw, start, previous, expiry, contact;
+    let raf, audio, draw, start, previous, expiry, contact, director;
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     function finish() {
       clearTimeout(expiry);
@@ -414,6 +423,7 @@ export function play(signal, model) {
       document.removeEventListener("visibilitychange", finish);
       signal.removeEventListener("abort", finish);
       dialog.onclose = null;
+      canvas.onpointerdown = canvas.onkeydown = null;
       audio?.close().catch(() => {});
       dialog.remove();
       resolve();
@@ -436,9 +446,9 @@ export function play(signal, model) {
           contact = null;
         } else {
           audio = new AudioContext();
-          contact = wind(audio);
+          contact = field ? null : wind(audio);
           audio.resume().catch(() => {});
-          cue(audio, 180, 0.24, 0.2);
+          if (!field) cue(audio, 180, 0.24, 0.2);
         }
         sound.textContent = audio ? "Sound on" : "Sound off";
         sound.setAttribute("aria-pressed", String(!!audio));
@@ -452,7 +462,14 @@ export function play(signal, model) {
         const t = Math.min(now - start, 6200);
         if (t - previous >= 1000 / (lite ? 20 : 30) - 2 || t === 6200) {
           draw(t);
-          for (const at of [735, 1370, 1760, 2910, 4070, 4400, 5300]) {
+          if (director) {
+            director.tick(previous, t, audio);
+            if (t < 5300) {
+              const line = director.caption(t);
+              if (report.textContent !== line) report.textContent = line;
+            }
+          }
+          else for (const at of [735, 1370, 1760, 2910, 4070, 4400, 5300]) {
             if (previous < at && t >= at && t - at < 120) {
               const impact = [1760, 2910, 4400].includes(at);
               cue(audio, impact ? 165 : 96, impact ? 0.46 : 0.22, impact ? 0.42 : 0.16);
@@ -467,6 +484,11 @@ export function play(signal, model) {
           if (previous < 5300 && t >= 5300) {
             const label = document.createElement("strong");
             label.textContent = model.tier;
+            if (director) {
+              canvas.tabIndex = -1;
+              canvas.setAttribute("aria-disabled", "true");
+              dialog.querySelector("section small").textContent = "Mission report";
+            }
             status.replaceChildren(label);
             report.textContent = model.recovered || model.report || model.tier;
           }
@@ -485,7 +507,13 @@ export function play(signal, model) {
     function begin() {
       start = null;
       previous = -100;
-      status.textContent = "";
+      status.textContent = director?.hint || "";
+      if (director) {
+        director.reset();
+        canvas.tabIndex = 0;
+        canvas.removeAttribute("aria-disabled");
+        dialog.querySelector("section small").textContent = "Field radio";
+      }
       bar.value = 0;
       report.textContent = "Dramatized scene · Outcome from mission report";
       replay.hidden = true;
@@ -498,11 +526,31 @@ export function play(signal, model) {
       dialog.showModal();
       skip.focus();
       expiry = setTimeout(finish, 3500);
-      Promise.all(sheets.map(bitmap))
+      const ready = field
+        ? import("./mission_field_scenes.js?v=1").then(module => module.prepare(model, bitmap))
+        : Promise.all(sheets.map(bitmap));
+      ready
         .then((images) => {
           if (!dialog.isConnected) return;
           clearTimeout(expiry);
-          draw = renderer(canvas, images, model.ending, lite);
+          if (field) {
+            director = images(canvas, lite);
+            draw = director.draw;
+            canvas.removeAttribute("aria-hidden");
+            canvas.setAttribute("role","button");
+            canvas.setAttribute("aria-label",director.hint);
+            canvas.onkeydown = e => {
+              if (e.key !== " " && e.key !== "Enter") return;
+              e.preventDefault();
+              if (previous >= 0 && previous < 5300) director.touch(previous,200,275,audio);
+            };
+            canvas.onpointerdown = e => {
+              if (!replay.hidden || previous < 0 || previous >= 5300) return;
+              const rect = canvas.getBoundingClientRect();
+              director.touch(previous, (e.clientX - rect.left) * 400 / rect.width,
+                (e.clientY - rect.top) * 550 / rect.height, audio);
+            };
+          } else draw = renderer(canvas, images, model.ending, lite);
           replay.onclick = begin;
           begin();
         })

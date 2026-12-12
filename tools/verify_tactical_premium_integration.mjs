@@ -8,6 +8,14 @@ const base='040831f33c34c1a1b02b282215097b0f8f4c0e1d';
 const heads=['02908d0c2e9d65c16efc406cff3fae3f6316cade','de5a506d1142b2c61eb8fd8e6b112d0eedfa9a0c'];
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1024});
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
+/* tools/verify_mission_field_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_mission_field_provenance.mjs').trim()) {
+ const expected='e552450c9fd044900c3c06db4c955a86ebabf21a';
+ assert.equal(git('rev-parse','HEAD:tools/verify_mission_field_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_mission_field_provenance.mjs','tools/verify_mission_field_provenance.mjs').trim(),expected);
+ const {verifyMissionField}=await import('./verify_mission_field_provenance.mjs');
+ verifyMissionField(expected);process.exit(0);
+}
 /* tools/verify_howl_pressure_release_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_howl_pressure_release_provenance.mjs').trim()) {
  const expected='8bafc993724400933160196b0c7e58a5c094309e';
