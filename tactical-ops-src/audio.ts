@@ -57,7 +57,7 @@ function beep(freq: number, dur: number, type: OscillatorType, gain = 0.05, dela
 }
 
 export function sfx(
-  name: "select" | "ui" | "move" | "hit" | "guard" | "heal" | "turn" | "win" | "lose" | "status",
+  name: "select" | "ui" | "move" | "hit" | "guard" | "heal" | "turn" | "win" | "lose" | "status" | "howl",
 ): void {
   switch (name) {
     case "select":
@@ -92,6 +92,16 @@ export function sfx(
       beep(160, 0.22, "sawtooth", 0.04);
       beep(90, 0.28, "sine", 0.04, 0.1);
       break;
+    case "howl": {
+      // Three small envelopes in the existing mixer. Attack aligns with the
+      // board pulse (the early tonic is the short visible intake).
+      beep(94, .13, "sine", .035);
+      beep(108, .285, "triangle", .086, .106);
+      beep(162, .23, "sine", .062, .113);
+      beep(218, .30, "triangle", .037, .131);
+      beep(328, .19, "sine", .023, .164);
+      break;
+    }
     case "status":
       beep(400, 0.08, "triangle", 0.03);
       break;
