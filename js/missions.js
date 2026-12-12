@@ -802,6 +802,7 @@ function resolveMissionDuelBossAssetVisual(payload, last, enemyBlock) {
             <div class="m-debrief-next-label">Next Signal</div>
             <div class="m-debrief-next-copy">Recheck the Command Deck against your live player state. It will surface the next actionable objective from current progression.</div>
           </div>
+          ${m.encounter && !prefersReducedMotion() ? '<button class="btn" type="button" data-act="replay_old_guard">Replay cinematic</button>' : ""}
           <div class="m-actions m-debrief-actions">
             <button type="button" class="btn primary m-debrief-next-action" data-act="review_next_move">Review Next Move</button>
             <button type="button" class="btn m-debrief-return" data-act="continue_mission_debrief">Return to Missions</button>
@@ -3482,6 +3483,7 @@ function resolveMissionDuelBossAssetVisual(payload, last, enemyBlock) {
         if (typeof window.HomeNav?.openHub === "function") return void window.HomeNav.openHub();
         return void document.querySelector('#ahBottomNav [data-go="hub"]')?.click();
       }
+      if (act === "replay_old_guard" && _missionDebriefState?.encounter) return void playOldGuard(_missionDebriefState.encounter);
       if (act === "continue_mission_debrief") { _missionDebriefState = null; return void render(); }
       if (act === "elite_briefing_back") { _eliteBriefingState = null; _eliteBriefingBusy = false; return void render(); }
       if (act === "elite_operation_close") return void doEliteOperationDismiss(btn.dataset.operationId || "");
@@ -3574,6 +3576,7 @@ function resolveMissionDuelBossAssetVisual(payload, last, enemyBlock) {
     _guidedFocus = false;
     _tacticalEntryFocused = false;
 
+    oldGuardPlayback?.abort();
     destroyEliteCombatStage("missions_close");
     _modal.classList.remove("is-open");
     _modal.style.display = "none";
@@ -5851,19 +5854,62 @@ function _normalizeRareDropObj(obj) {
     };
   }
 
+  // Ordinary Warband Clash only. Never use the legacy generated HP or exchanges
+  // to select an ending, including when the cinematic cannot be loaded.
+  let oldGuardPlayback = null;
+  function oldGuardModel(resultData) {
+    const payload = normalizePayload(resultData);
+    const last = payload?.lastResolve || payload?.last_resolve;
+    if (last?.title !== "Old Guard Resistance" || last?.eliteMissionReport || last?.eliteOperation) return null;
+    const tier = last.outcomeTier || last.outcome_tier;
+    const ending = tier === "Partial Success" ? "partial" : tier === "Failed" ? "retreat"
+      : tier === "Success" || tier === "Critical Success" ? "cleared" : null;
+    if (!ending || (last.bossAsset || last.boss_asset) !== "neon_goliath") return { unavailable: true };
+    return { ending, tier, recovered: buildMissionDebriefModel(resultData)?.recoveredText,
+      report: textOrEmpty(last.report) };
+  }
+
+  async function playOldGuard(model) {
+    if (model.unavailable || !missionsModalVisible() || prefersReducedMotion() || oldGuardPlayback) return;
+    const session = new AbortController();
+    oldGuardPlayback = session;
+    const timeout = setTimeout(() => session.abort(), 2500);
+    try {
+      const scene = await Promise.race([
+        import("./old_guard_encounter.js?v=1"),
+        new Promise(resolve => session.signal.addEventListener("abort", () => resolve(null), { once:true }))
+      ]);
+      clearTimeout(timeout);
+      if (scene && !session.signal.aborted && missionsModalVisible()) await scene.play(session.signal, model);
+    } catch (error) {
+      log("Old Guard playback unavailable", error);
+    } finally {
+      clearTimeout(timeout);
+      session.abort();
+      if (oldGuardPlayback === session) oldGuardPlayback = null;
+    }
+  }
+
   async function triggerMissionDuelPlayback(resultData, showResultCardCallback) {
     const revealResultCard = (() => {
       let done = false;
-      return () => {
+      return (encounter) => {
         if (done) return;
         done = true;
-        try { showResultCardCallback?.(); } catch (_) {}
+        try { showResultCardCallback?.(encounter); } catch (_) {}
       };
     })();
 
     try {
       if (prefersReducedMotion()) {
         revealResultCard();
+        return;
+      }
+
+      const cinematic = oldGuardModel(resultData);
+      if (cinematic) {
+        await playOldGuard(cinematic);
+        revealResultCard(cinematic);
         return;
       }
 
@@ -6810,7 +6856,10 @@ try { _tg?.HapticFeedback?.impactOccurred?.("light"); } catch (_) {}
       render();
     }
   }
+  let resolveInFlight = false;
   async function doResolve() {
+    if (resolveInFlight) return;
+    resolveInFlight = true;
     try {
       const res = await api("/webapp/missions/action", { action: "resolve", run_id: rid("m:resolve") });
       
@@ -6839,10 +6888,11 @@ try { _tg?.HapticFeedback?.impactOccurred?.("light"); } catch (_) {}
           render();
           return;
         }
-        const showResultCard = () => {
+        const showResultCard = (encounter) => {
           _state = res;
           _stateLoadedAt = Date.now();
           _missionDebriefState = buildMissionDebriefModel(res);
+          if (_missionDebriefState && encounter && !encounter.unavailable) _missionDebriefState.encounter = encounter;
           try {
             window.__AH_MISSIONS_RAW = res;
             window.__AH_MISSIONS_PAYLOAD = normalizePayload(res);
@@ -6858,6 +6908,8 @@ try { _tg?.HapticFeedback?.impactOccurred?.("light"); } catch (_) {}
       await loadState({ force: true, reason: "resolve_fallback" });
     } catch (e) {
       renderError("Resolve failed", String(e?.message || e || ""));
+    } finally {
+      resolveInFlight = false;
     }
   }
 
