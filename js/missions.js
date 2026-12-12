@@ -779,10 +779,16 @@ function resolveMissionDuelBossAssetVisual(payload, last, enemyBlock) {
     const tone = textOrEmpty(m?.outcomeTone) || "success";
     const recovered = textOrEmpty(m?.recoveredText);
 
-    return `
-      <div class="m-stage m-stage-debrief">
-        <div class="m-card m-debrief-card">
-          <div class="m-kicker">Field Debrief</div>
+    const field = m.encounter && m.encounter.scene !== "combat" ? m.encounter : null;
+    const summary = field ? `
+          <div class="m-field-return" data-scene="${esc(field.scene)}" data-tone="${esc(tone)}">
+            <div class="m-field-title">${esc(field.title)}</div>
+            <strong role="status">${esc(field.tier)}</strong>
+          </div>
+          ${field.report ? `<div class="m-field-story">${esc(field.report)}</div>` : ""}
+          ${recovered ? `<div class="m-field-haul"><div class="m-report-label">Recovered</div>
+             <strong>${esc(recovered)}</strong></div>` : ""}
+    ` : `
           <div class="m-outcome" data-tone="${esc(tone)}">
             <div class="m-outcome-mark" aria-hidden="true"></div>
             <div style="min-width:0;">
@@ -802,7 +808,13 @@ function resolveMissionDuelBossAssetVisual(payload, last, enemyBlock) {
             <div class="m-debrief-next-label">Next Signal</div>
             <div class="m-debrief-next-copy">Recheck the Command Deck against your live player state. It will surface the next actionable objective from current progression.</div>
           </div>
-          ${m.encounter && !prefersReducedMotion() ? '<button class="btn" type="button" data-act="replay_old_guard">Replay cinematic</button>' : ""}
+    `;
+    return `
+      <div class="m-stage m-stage-debrief">
+        <div class="m-card m-debrief-card${field ? " m-field-card" : ""}">
+          <div class="m-kicker">Field Debrief</div>
+          ${summary}
+          ${m.encounter && !prefersReducedMotion() ? '<button class="btn" type="button" data-act="replay_cinematic">Replay cinematic</button>' : ""}
           <div class="m-actions m-debrief-actions">
             <button type="button" class="btn primary m-debrief-next-action" data-act="review_next_move">Review Next Move</button>
             <button type="button" class="btn m-debrief-return" data-act="continue_mission_debrief">Return to Missions</button>
@@ -1583,6 +1595,24 @@ function resolveMissionDuelBossAssetVisual(payload, last, enemyBlock) {
         border-color:rgba(255,196,128,.16);
         box-shadow:0 16px 42px rgba(0,0,0,.32), inset 0 0 0 1px rgba(255,196,128,.05);
       }
+      #missionsRoot .m-field-card{font:14px/1.4 system-ui;overflow-wrap:anywhere}
+      #missionsRoot .m-field-return{
+        margin:10px 0;padding:14px;min-height:104px;display:flex;flex-direction:column;justify-content:flex-end;
+        border:1px solid #405a66;border-radius:12px;background:#102230 center/cover;
+        background-image:linear-gradient(0deg,#03101dfc,rgba(3,16,29,.14)),var(--field-back);
+      }
+      #missionsRoot .m-field-return[data-scene=cache]{--field-back:url("/images/tactical_ops/presentation/campaign/op03/op03-c02-unverified-record.webp")}
+      #missionsRoot .m-field-return[data-scene=echo]{--field-back:url("/images/tactical_ops/presentation/campaign/op03/op03-c03-direct-approach.webp")}
+      #missionsRoot .m-field-return[data-scene=search]{--field-back:url("/images/tactical_ops/presentation/campaign/op03/op03-c01-defeat.webp")}
+      #missionsRoot .m-field-title{color:white;font-size:clamp(18px,5vw,23px);font-weight:700;text-shadow:0 2px 4px #000}
+      #missionsRoot .m-field-return strong{color:#83f6ea;font-size:16px}
+      #missionsRoot .m-field-return[data-tone=failed] strong{color:#ffae99}
+      #missionsRoot .m-field-return:is([data-tone=critical],[data-tone=partial]) strong{color:#ffdb90}
+      #missionsRoot .m-field-story{margin:12px 0;color:#d7e5ee}
+      #missionsRoot .m-field-haul{padding:10px 12px;border-left:3px solid #ffca74;background:#c88c2815;color:#ffdc91}
+      #missionsRoot .m-field-haul strong{display:block;font-size:16px;margin-top:4px;white-space:pre-line}
+      #missionsRoot .m-field-card .btn{width:100%;min-height:44px}
+      #missionsRoot .m-field-card > .btn{margin-top:12px}
       #missionsRoot .m-debrief-voices{
         display:flex;
         flex-direction:column;
@@ -3483,7 +3513,7 @@ function resolveMissionDuelBossAssetVisual(payload, last, enemyBlock) {
         if (typeof window.HomeNav?.openHub === "function") return void window.HomeNav.openHub();
         return void document.querySelector('#ahBottomNav [data-go="hub"]')?.click();
       }
-      if (act === "replay_old_guard" && _missionDebriefState?.encounter) return void playOldGuard(_missionDebriefState.encounter);
+      if (act === "replay_cinematic" && _missionDebriefState?.encounter) return void playMissionScene(_missionDebriefState.encounter);
       if (act === "continue_mission_debrief") { _missionDebriefState = null; return void render(); }
       if (act === "elite_briefing_back") { _eliteBriefingState = null; _eliteBriefingBusy = false; return void render(); }
       if (act === "elite_operation_close") return void doEliteOperationDismiss(btn.dataset.operationId || "");
@@ -3576,7 +3606,7 @@ function resolveMissionDuelBossAssetVisual(payload, last, enemyBlock) {
     _guidedFocus = false;
     _tacticalEntryFocused = false;
 
-    oldGuardPlayback?.abort();
+    missionScenePlayback?.abort();
     destroyEliteCombatStage("missions_close");
     _modal.classList.remove("is-open");
     _modal.style.display = "none";
@@ -5854,39 +5884,46 @@ function _normalizeRareDropObj(obj) {
     };
   }
 
-  // Ordinary Warband Clash only. Never use the legacy generated HP or exchanges
+  // Standard missions only. Never use the legacy generated HP or exchanges
   // to select an ending, including when the cinematic cannot be loaded.
-  let oldGuardPlayback = null;
-  function oldGuardModel(resultData) {
+  let missionScenePlayback = null;
+  function missionSceneModel(resultData) {
     const payload = normalizePayload(resultData);
     const last = payload?.lastResolve || payload?.last_resolve;
-    if (last?.title !== "Old Guard Resistance" || last?.eliteMissionReport || last?.eliteOperation) return null;
+    if (!last || last.eliteMissionReport || last.eliteOperation || last.elite_mission_report || last.elite_operation) return null;
+    const scene = last.title === "Signal Echo Trace" ? "echo"
+      : last.title === "Lost Pack Signal" ? "search"
+      : last.title === "Buried Supply Signal" ? "cache"
+      : last.title === "Old Guard Resistance" ? "combat" : null;
+    if (!scene) return null;
     const tier = last.outcomeTier || last.outcome_tier;
     const ending = tier === "Partial Success" ? "partial" : tier === "Failed" ? "retreat"
       : tier === "Success" || tier === "Critical Success" ? "cleared" : null;
-    if (!ending || (last.bossAsset || last.boss_asset) !== "neon_goliath") return { unavailable: true };
-    return { ending, tier, recovered: buildMissionDebriefModel(resultData)?.recoveredText,
+    if (!ending || (scene === "combat" && (last.bossAsset || last.boss_asset) !== "neon_goliath")) return { unavailable: true };
+    return { scene, title: last.title, ending, tier,
+      knight: scene === "echo" && (last.bossAsset || last.boss_asset) === "phase_knight",
+      recovered: buildMissionDebriefModel(resultData)?.recoveredText,
       report: textOrEmpty(last.report) };
   }
 
-  async function playOldGuard(model) {
-    if (model.unavailable || !missionsModalVisible() || prefersReducedMotion() || oldGuardPlayback) return;
+  async function playMissionScene(model) {
+    if (model.unavailable || !missionsModalVisible() || prefersReducedMotion() || missionScenePlayback) return;
     const session = new AbortController();
-    oldGuardPlayback = session;
+    missionScenePlayback = session;
     const timeout = setTimeout(() => session.abort(), 2500);
     try {
       const scene = await Promise.race([
-        import("./old_guard_encounter.js?v=1"),
+        import("./old_guard_encounter.js?v=2"),
         new Promise(resolve => session.signal.addEventListener("abort", () => resolve(null), { once:true }))
       ]);
       clearTimeout(timeout);
       if (scene && !session.signal.aborted && missionsModalVisible()) await scene.play(session.signal, model);
     } catch (error) {
-      log("Old Guard playback unavailable", error);
+      log("Mission playback unavailable", error);
     } finally {
       clearTimeout(timeout);
       session.abort();
-      if (oldGuardPlayback === session) oldGuardPlayback = null;
+      if (missionScenePlayback === session) missionScenePlayback = null;
     }
   }
 
@@ -5902,13 +5939,13 @@ function _normalizeRareDropObj(obj) {
 
     try {
       if (prefersReducedMotion()) {
-        revealResultCard();
+        revealResultCard(missionSceneModel(resultData));
         return;
       }
 
-      const cinematic = oldGuardModel(resultData);
+      const cinematic = missionSceneModel(resultData);
       if (cinematic) {
-        await playOldGuard(cinematic);
+        await playMissionScene(cinematic);
         revealResultCard(cinematic);
         return;
       }
