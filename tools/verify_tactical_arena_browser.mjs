@@ -103,6 +103,7 @@ async function open(width=390, signer="attacker"){
    document.documentElement.style.setProperty("--tg-safe-area-inset-top","24px");
    document.documentElement.style.setProperty("--tg-content-safe-area-inset-top","28px");
  }));
+ if(process.env.ARENA_QA_LITE==="1")await page.addInitScript(()=>document.addEventListener("DOMContentLoaded",()=>document.documentElement.classList.add("ah-perf-lite")));
  const errors=[];page.on("pageerror",e=>errors.push(e.message));launches.push(errors);
  // Existing fonts are optionally loaded by the host; no other live origins in QA.
  await page.route("**/*",route=>route.request().url().startsWith(url)?route.continue():route.abort());
@@ -347,6 +348,13 @@ try{
  assert.notEqual(await cueShape("enemy"),"none","Opponents are marked by a different shape, not just color.");
  const wrap=board.locator(".t-arena-field-wrap"), grid=board.locator(".t-grid");
  assert.equal(await wrap.getAttribute("data-action"),"idle");
+ assert.equal(await board.locator(".t-duel-goal").innerText(),"First to 3");
+ assert.equal(await board.locator(".t-token.selected").count(),1);
+ const rims=await board.locator(".t-token:not(.defeated)").evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n,"::before").borderBottomColor));
+ assert.equal(new Set(rims).size,2,"Foot lighting identifies both teams");
+ if(process.env.ARENA_QA_MOTION!=="1"||process.env.ARENA_QA_LITE==="1"){
+   assert.equal(await board.locator(".t-duel-sheet").count(),0,"No motion atlas on Lite or Reduced Motion");
+ }
  const gridAlpha=await grid.locator("i").first().evaluate(n=>Number(getComputedStyle(n).opacity)*Number(getComputedStyle(n.parentElement).opacity));
  assert.ok(gridAlpha<=.25,"Observer grid is quiet; the objective and characters lead");
  assert.equal(await board.getByRole("button",{name:/Move to column|Legal target/}).count(),0,"No order targets before choosing an action");
