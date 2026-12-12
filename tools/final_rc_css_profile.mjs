@@ -7,6 +7,7 @@ import {relative,resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const PROFILE={
+  "tactical-ops-src/ui/howlPressure.css": {"sha256":"1a06d3a7bce9ad9f31d786e397ebe0e29da0b79c1ee462ddf09f31baacc68630","eol":"LF"},
   "tactical-ops-src/ui/confirmedSkillFx.css": {"sha256":"2eafded959ea5eb7dd3d7438d267a248d9bda59782714abf86dfa274162cffd1","eol":"LF"},
   "tactical-ops-src/ui/combatPresentation/deadAirFeel.css": {"sha256":"067145d920ce8b263ed5dcde5d7ea59d1707faa065539e31d4fa42b3ba1fa8b1","eol":"LF"},
   "tactical-ops-src/ui/combatPresentation/unitPresentation.css": {"sha256":"e5c52c2a88e84767280077f805185900272763772243c229ed061d188c729bc9","eol":"LF"},

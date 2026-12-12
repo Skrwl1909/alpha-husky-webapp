@@ -1,0 +1,10 @@
+/* Howl pressure is an actual budgeted, transparent WebGL pass on the board.
+   All gameplay affordances and established target markers remain above it. */
+#tacticalOpsRoot .t-howl-pressure {
+  position:absolute;display:block;pointer-events:none;z-index:3;
+}
+#tacticalOpsRoot .t-confirmed-fx[data-howl-pressure=standard] .t-confirmed-fx-wave,
+#tacticalOpsRoot .t-field:has(.t-howl-pressure) .t-skill-cast[data-cast-name=alpha_howl] {display:none}
+#tacticalOpsRoot .t-confirmed-fx[data-howl-pressure=standard] .t-confirmed-fx-mark::after{display:none}
+:where(html.ah-perf-lite,body.ah-perf-lite) #tacticalOpsRoot .t-howl-pressure{display:none}
+@media(prefers-reduced-motion:reduce){#tacticalOpsRoot .t-howl-pressure{display:none}}

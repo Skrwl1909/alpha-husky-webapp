@@ -1,12 +1,13 @@
 import type { CSSProperties } from "react";
 import type { Cell } from "../combat/types";
+import { HowlPressureFx } from "./HowlPressureFx";
 import type { SkillCue } from "./confirmedSkillCue";
 
 type Project = (c: number, r: number) => {x: number; y: number};
 const glyph = {cut:"⌁",bleed:"⌁",rally:"»",guard:"◇",control:"⌄",interrupt:"×",heal:"+",ward:"◇","heal-ward":"✚"} as const;
 
 /** The ray/arc is decorative motion, never a cell highlight or declared damage area. */
-export function ConfirmedSkillFx({cue,units,project,ms}:{cue:SkillCue;units:readonly (Cell & {id:string})[];project:Project;ms:number}) {
+export function ConfirmedSkillFx({cue,units,project,ms,premiumHowl=false}:{cue:SkillCue;units:readonly (Cell & {id:string})[];project:Project;ms:number;premiumHowl?:boolean}) {
   const at = project(cue.from.c, cue.from.r);
   const targets = cue.targets.flatMap(t => {
     const u = units.find(unit => unit.id === t.id);
@@ -24,6 +25,9 @@ export function ConfirmedSkillFx({cue,units,project,ms}:{cue:SkillCue;units:read
   const low = cue.area && project(cue.area.min.c, cue.area.min.r);
   const high = cue.area && project(cue.area.max.c, cue.area.max.r);
   return <div className="t-confirmed-fx" data-effect={cue.kind} style={{"--cue-ms": `${ms}ms`} as CSSProperties} aria-hidden="true">
+    {premiumHowl && cue.kind==="howl" && cue.area && low && high && stepX>0 && stepY>0 &&
+      <HowlPressureFx ms={ms} frame={{origin:at,lo:low,hi:high,step:{x:stepX,y:stepY},
+        radius:Math.max(cue.from.c-cue.area.min.c,cue.area.max.c-cue.from.c,cue.from.r-cue.area.min.r,cue.area.max.r-cue.from.r)-.5}}/>}
     {cue.kind==="howl" && <div className="t-confirmed-fx-wave" data-local={!cue.area||undefined} style={{
       left:`${low?.x??at.x-stepX*.6}%`,top:`${low?.y??at.y-stepY*.6}%`,
       width:`${low&&high?high.x-low.x:stepX*1.2}%`,height:`${low&&high?high.y-low.y:stepY*1.2}%`,

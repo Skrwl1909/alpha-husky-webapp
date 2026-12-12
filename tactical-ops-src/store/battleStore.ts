@@ -20,6 +20,7 @@ import { a1Range, planAi, applyAi, previewQueue, reachableCells, startBattle, tr
 import { availableSkills } from "../combat/skills";
 import { skillNeedsTargetPick, validTargetIds } from "../combat/targeting";
 import { getSkill } from "../data/skills";
+import { howlMotionAllowed } from "../ui/howlPressure";
 import { sfx, setMuted as persistMute, isMuted } from "../audio";
 import { applyIdentityToAlpha, hydrateEquippedState, identityCache, resolvePlayerIdentity, type PlayerIdentity } from "../host/identity";
 import type { RecoverCommand, RecoverView } from "../combat/recoverAuthority";
@@ -357,9 +358,11 @@ export const useBattleStore = create<Store>((set, get) => {
     if (alpha) pushFloat(alpha.id, event.text, "info");
   }
 
-  const playEvents = async (events: BattleEvent[], g: number, experimentalContact?: CombatFrameKey) => {
+  const playEvents = async (events: BattleEvent[], g: number, experimentalContact?: CombatFrameKey, confirmedHowl = false) => {
     if (g !== runGen) return;
     set(s => ({ s3CombatProof: recordFieldcraft(s.s3CombatProof,events) }));
+    const pressure = confirmedHowl && howlMotionAllowed();
+    let didHowlSound=false;
     const contactId = get().pendingContactFxId;
     const releaseContactFx = () => {
       if (contactId !== null && get().pendingContactFxId === contactId) set({pendingContactFxId:null});
@@ -399,7 +402,9 @@ export const useBattleStore = create<Store>((set, get) => {
         await wait(240);
       }
       if (ev.type === "status" && ev.unitId && ev.text) {
-        sfx("status");
+        if (pressure && /^(ATK UP|SPD UP|GUARD|PACK LINK · GUARD)$/i.test(ev.text)) {
+          if(!didHowlSound){sfx("howl");didHowlSound=true;}
+        } else sfx("status");
         pushFloat(ev.unitId, ev.text, ev.kind ?? "status");
         await wait(180);
       }
@@ -553,12 +558,14 @@ export const useBattleStore = create<Store>((set, get) => {
       const actor = activeUnit(before);
       stageHp(before, frame.events);
       set({ battle, queue: refreshQueue(battle), threats: frame.threats });
+      let howl = false;
       if (actor && frame.skillId) {
         const effects = spriteEvents(actor, frame.skillId, frame.events, impactSeq++, Boolean(frame.interrupted));
         publishFx(effects, g);
+        howl=effects.some(fx=>fx.confirmedCue?.kind==="howl" && !!fx.confirmedCue.area);
         if (!(await waitForContact(effects, g))) return;
       }
-      await playEvents(frame.events, g);
+      await playEvents(frame.events, g, undefined, howl);
       if (g !== runGen) return;
     }
     acceptLastHowl(accepted);
@@ -661,9 +668,11 @@ export const useBattleStore = create<Store>((set, get) => {
         if(g!==runGen)return;
         set({attackingId:attackActor?.id??null});
       }
+      let howl = false;
       if (skill && attackActor?.team === "ally") {
         const effects = spriteEvents(attackActor, skill, frame.events, impactSeq++, Boolean(frame.interrupted));
         publishFx(effects, g);
+        howl=effects.some(fx=>fx.confirmedCue?.kind==="howl" && !!fx.confirmedCue.area);
         if (experimentalKey) observeConfirmedCombatFrame({...experimentalKey,missionId:current.selectedMissionId,
           before,after:battle,events:frame.events,skillId:skill,interrupted:Boolean(frame.interrupted),
           contactMs:combatFxContactMs(effects),allowDefaultAlpha:!current.identity.skinKey?.trim()&&
@@ -688,7 +697,7 @@ export const useBattleStore = create<Store>((set, get) => {
         publishFx([fx("objective_recover", impactSeq++, undefined, battle.objective.terminal)], g);
       }
       if (!(await showEnemyScene(scene, g))) return;
-      await playEvents(frame.events, g, experimentalKey);
+      await playEvents(frame.events, g, experimentalKey, howl);
       if (g !== runGen) return;
       if (experimentalKey) endCombatPresentation(experimentalKey.runId);
       set({ enemyScene: null, attackingId: null });
@@ -1947,7 +1956,7 @@ export const useBattleStore = create<Store>((set, get) => {
         void (async () => {
           if (!(await waitForContact(effects,g))) return;
           publishMoment(confirmedSkillMoment(actor, skillId, res.events, impactSeq++, false), g);
-          await playEvents(res.events, g);
+          await playEvents(res.events, g, undefined, effects.some(fx=>fx.confirmedCue?.kind==="howl" && !!fx.confirmedCue.area));
           set({ attackingId: null });
           await afterPlayerAction(g);
         })();

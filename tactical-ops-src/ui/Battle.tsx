@@ -22,6 +22,7 @@ import { getSkill } from "../data/skills";
 import { getActionPresentation, RECOVER_PRESENTATION, type ActionArchetype } from "./actionPresentation";
 import { affinityFor, combatIdentityLabel, combatTier, skillRankLabel } from "./combatIdentity";
 import { ConfirmedSkillFx } from "./ConfirmedSkillFx";
+import { warmHowlPressure } from "./howlPressure";
 import { FX_ROOT, combatFxVisualClasses, combatFxTravelKind, combatFxContactMs } from "./combatFxAtlas";
 import { tacticalEmblemFor } from "./tacticalEmblems";
 import { tacticalActionImageForSkill, tacticalActionImageForCommand } from "./tacticalActionIcons";
@@ -813,6 +814,7 @@ export function BattleScreen() {
 
   const selectedMission = useBattleStore((s) => s.selectedMissionId);
   const presentationRun = useBattleStore(s=>s.currentRunKey);
+  useEffect(()=>warmHowlPressure(),[presentationRun]);
   const rc4 = useRC4CombatPresentation(selectedMission===DEAD_AIR_ID?presentationRun:null);
   const presentationMotion=useSyncExternalStore(subscribeCombatPresentation,readCombatPresentation,readCombatPresentation);
   useEffect(() => {
@@ -1093,7 +1095,7 @@ export function BattleScreen() {
             const caster = units.find(unit => unit.id === effect.actorId);
             if (!caster || !effect.from) return null;
             const origin = fieldPercent(effect.from.c, effect.from.r);
-            return <div key={`cast-${effect.id}`} className={`t-skill-cast fx-affinity-${affinityFor(caster)}`}
+            return <div key={`cast-${effect.id}`} className={`t-skill-cast fx-affinity-${affinityFor(caster)}`} data-cast-name={effect.name}
               style={{ left: `${origin.x}%`, top: `${origin.y}%`, "--cast-ms": `${effect.durationMs}ms` } as CSSProperties}
               aria-hidden="true"><i className="t-skill-cast-core"/><i className="t-skill-cast-ring"/></div>;
           })}
@@ -1131,7 +1133,7 @@ export function BattleScreen() {
             // Travel keeps its original budget; the target atlas uses the time left after contact.
             const impactDuration = traveling ? effect.durationMs - combatFxContactMs(combatFx) : effect.durationMs;
             if(effect.confirmedCueSibling)return null;
-            const premium=effect.confirmedCue&&<ConfirmedSkillFx cue={effect.confirmedCue} units={units} project={fieldPercent} ms={impactDuration}/>;
+            const premium=effect.confirmedCue&&<ConfirmedSkillFx cue={effect.confirmedCue} units={units} project={fieldPercent} ms={impactDuration} premiumHowl/>;
             if(effect.confirmedCue?.kind!=="rend"&&premium)return <Fragment key={effect.id}>{premium}</Fragment>;
             const unit=units.find(u=>u.id===effect.targetId);
             const anchor=effect.terminal||unit;
