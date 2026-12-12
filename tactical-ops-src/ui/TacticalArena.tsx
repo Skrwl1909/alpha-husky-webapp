@@ -43,7 +43,7 @@ function errorCopy(error:unknown){
 }
 // Arena uses the common Tactical renderer; its private styling is paid for only by eligible clients.
 let arenaStyle:Promise<void>|undefined;
-function loadArenaStyle(){
+export function loadArenaStyle(){
   return arenaStyle??=new Promise<void>((resolve,reject)=>{
     const link=document.createElement("link");
     link.rel="stylesheet";
@@ -78,7 +78,7 @@ export function TacticalArenaEntry({capable,command,onOpen}:{capable:boolean;com
     <div className="t-arena-discovery-copy">
       <span className="t-kicker">{resumable?"DUEL IN PROGRESS":"3 VS 3 · RELAY CONTROL"}</span>
       <h2>Tactical Arena</h2>
-      <p>{resumable?"Return to your last confirmed turn.":"Lead your squad against an AI-controlled rival."}</p>
+      <p>{resumable?"Return to your last confirmed turn.":"Train your squad or challenge a saved player build. No live opponent needed."}</p>
       {error?<><p role="alert">{error}</p><button className="t-btn" onClick={()=>retry(n=>n+1)}>Retry Tactical Arena</button></>:state?<button className="t-btn t-btn-primary" onClick={()=>onOpen(state)}>{resumable?"Resume Tactical Arena":"Open Tactical Arena"}</button>:null}
     </div>
   </section>;
@@ -368,6 +368,8 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
   const unit=view?.battle.units.find(u=>u.id===view.battle.activeId);
   const startsPaused=!state.enabled;
   const score=view?`${view.score.ally} – ${view.score.enemy}`:"";
+  const hosts=window as Window & {PackSignal?:{preferencesAvailable?:()=>boolean};HomeNav?:{openArenaAlerts?:()=>boolean};TacticalOps?:{close?:()=>void}};
+  const arenaAlerts=()=>{if(hosts.PackSignal?.preferencesAvailable?.()){hosts.TacticalOps?.close?.();hosts.HomeNav?.openArenaAlerts?.();}};
   const lastEvent=view?view.log.reduce((last,row,i)=>row.command==="score"||row.events.some(e=>["damage","heal","defeat","status"].includes(e.type))?i:last,-1):-1;
   return <div className="t-fill t-arena-root" data-tactical-escape-owner>
     <div ref={screenRef} className="t-brief t-war-table-premium t-arena-screen" data-phase={phase}>
@@ -382,6 +384,8 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
             <button key={key} type="button" className={`t-btn${screen===key?" t-btn-primary":""}`} disabled={busy}
               aria-pressed={screen===key} onClick={()=>openTab(key)}>{label}</button>)}
         </nav>:null}
+        {!startsPaused&&screen==="battle"&&state.competition&&hosts.HomeNav?.openArenaAlerts&&hosts.PackSignal?.preferencesAvailable?.()&&
+          <button type="button" className="t-btn" disabled={busy} onClick={arenaAlerts}>Arena alerts</button>}
         <div className="t-arena-staging-heading"><span className="t-kicker">MATCH PREPARATION</span><h2>{screen==="build"?"My Build":screen==="history"?"Battle History":screen==="ranking"?"Ranking":"Prepare your squad"}</h2></div>
         {startsPaused?<p>New duels are paused. Accepted duels can still be resumed.</p>
           :screen==="ranking"&&state.leaderboard?<Ranking board={state.leaderboard} busy={busy} onChallenge={challenge}/>:screen==="history"?
@@ -422,7 +426,7 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
               {opponents.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}
             </select>
           </label>
-          {opponents.length&&!opponents.some(o=>!o.training)?<p className="t-arena-fine">No player squads yet. Training squads are ready.</p>:null}
+          {opponents.length&&!opponents.some(o=>!o.training)?<p className="t-arena-fine">No published rivals yet. Try an unranked training duel{state.competition ? " or publish your squad in My Build" : ""}.</p>:null}
           <div className="t-arena-rivals" aria-label="Opponent lineup">{[0,1,2].map(i=>{
             const rival=preview?.enemy[i];
             return <div key={i}>
@@ -430,7 +434,7 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
               <strong>{rival?arenaName(rival.name):enemy?.composition[i]??"—"}</strong>
             </div>;
           })}</div>
-          {enemy&&!enemy.training?<p className="t-arena-fine">Challenge a saved player squad controlled by AI, not a live player.</p>:null}
+          {enemy&&!enemy.training?<p className="t-arena-fine">Challenge a saved player squad controlled by AI. No waiting for its owner.</p>:null}
           </>:null}
 
           {currentPreview?.error?<>

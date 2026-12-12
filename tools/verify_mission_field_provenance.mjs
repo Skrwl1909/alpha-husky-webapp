@@ -4,12 +4,12 @@ import {execFileSync} from 'node:child_process';
 import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-const BASE="4d7c2be872db8e95a58ba386d6d2891cb542ad35",TREE="b1d210b20abc6be40e2a1e7f8b2d5b7da8bc7506";
-const HELPER="tools/verify_mission_field_provenance.mjs",OWNER="tools/verify_tactical_premium_integration.mjs",ANCHOR="/* tools/verify_howl_pressure_release_provenance.mjs */";
+const BASE="b638927e67d5d565b30673d638f83d35cca03ffc",TREE="bb794a8159d349b6dc69b267448fd2f04e5c5283";
+const HELPER="tools/verify_mission_field_provenance.mjs",OWNER="tools/verify_tactical_premium_integration.mjs",ANCHOR="/* tools/verify_arena_discovery_release_provenance.mjs */";
 const pins={
   "index.html": [
     "M",
-    "449753c9bf4a49aa7ff4a95ddaf504b2971c23cb"
+    "811509c66aafd6afbcb9e4b1dc61d92296c79340"
   ],
   "js/mission_field_scenes.js": [
     "A",

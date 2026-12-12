@@ -10,11 +10,19 @@ const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 /* tools/verify_mission_field_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_mission_field_provenance.mjs').trim()) {
- const expected='e552450c9fd044900c3c06db4c955a86ebabf21a';
+ const expected='decc3ff1d10a0dc5af2f557da0166c1dc8c2495b';
  assert.equal(git('rev-parse','HEAD:tools/verify_mission_field_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--path=tools/verify_mission_field_provenance.mjs','tools/verify_mission_field_provenance.mjs').trim(),expected);
  const {verifyMissionField}=await import('./verify_mission_field_provenance.mjs');
  verifyMissionField(expected);process.exit(0);
+}
+/* tools/verify_arena_discovery_release_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_arena_discovery_release_provenance.mjs').trim()) {
+ const expected='fe0999d49e83ba15f68dcf84477e0e50282394fb';
+ assert.equal(git('rev-parse','HEAD:tools/verify_arena_discovery_release_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--path=tools/verify_arena_discovery_release_provenance.mjs','tools/verify_arena_discovery_release_provenance.mjs').trim(),expected);
+ const {verifyArenaDiscoveryRelease}=await import('./verify_arena_discovery_release_provenance.mjs');
+ verifyArenaDiscoveryRelease(expected);process.exit(0);
 }
 /* tools/verify_howl_pressure_release_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_howl_pressure_release_provenance.mjs').trim()) {

@@ -11,6 +11,7 @@
   const api = () => w.apiPost || w.S?.apiPost || w.AH?.apiPost;
   const tg = () => w.Telegram?.WebApp || w.tg;
   const signed = () => !!tg()?.initData;
+  let preferencesKnown = false;
   function tell(text) {
     try { if (typeof tg()?.showAlert === "function") { tg().showAlert(text); return; } } catch (_) {}
     if (typeof w.toast === "function") w.toast(text);
@@ -135,10 +136,12 @@
       try {
         const result=await request;
         if (generation!==serial || !visible()) return;
+        if (result?.ok === true) preferencesKnown = true;
         receive(result?.ok ? result.waiting : null,started);
       } catch (err) {
         if (generation===serial) stopPaint();
         disabled=err?.status===404 && generation===serial; // older backend / flag OFF
+        if (disabled) preferencesKnown = false;
         next=15000;
       } finally {
         request=null;
@@ -206,6 +209,7 @@
       try {
         const result = await api()(base + "state", {});
         if (serial !== revision || !result?.ok || !result.preferences) return;
+        preferencesKnown = true;
         paint(result.preferences);
         status.textContent = result.deliveryBlocked ? "The bot cannot message you. Unblock it, then enable a preference again." : "";
         root.hidden = false;
@@ -237,7 +241,7 @@
     void load();
   }
 
-  w.PackSignal = {open};
+  w.PackSignal = {open, preferencesAvailable:()=>preferencesKnown && signed()};
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", setup, {once:true});
   else setup();
 })(window);

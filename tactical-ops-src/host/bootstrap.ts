@@ -1,6 +1,7 @@
 import { createRoot, type Root } from "react-dom/client";
 import { createElement } from "react";
 import { openPurposeBrief, TacticalApp } from "../ui/App";
+import { loadArenaStyle } from "../ui/TacticalArena";
 import { TACTICAL_CSS } from "../styles";
 import { setHost, type HostBridge } from "./bridge";
 import { snapshotState, useBattleStore } from "../store/battleStore";
@@ -414,7 +415,7 @@ export function init(deps?: {
   return API;
 }
 
-export async function open(missionId?: string, defense?: {state:ArenaState; id:string; pending:boolean}): Promise<void> {
+export async function open(missionId?: string, defense?: {state:ArenaState; id:string; pending:boolean}, arenaEntry?:ArenaState): Promise<void> {
   await progressionReady;
   useBattleStore.getState().refreshIdentity();
   if (typeof missionId === "string" && missionId) {
@@ -491,7 +492,7 @@ export async function open(missionId?: string, defense?: {state:ArenaState; id:s
   window.addEventListener("ah:profile-updated", onProfileUpdated);
   applyHostGeometry();
   if (!M.reactRoot) M.reactRoot = createRoot(el);
-  M.reactRoot.render(createElement(TacticalApp, defense ? {defense} : {}));
+  M.reactRoot.render(createElement(TacticalApp, defense ? {defense} : arenaEntry ? {arenaEntry} : {}));
   pushHostNav();
   showBrowserExit();
   try {
@@ -547,6 +548,25 @@ async function openNextObjective() {
   if (next) openPurposeBrief(next);
 }
 
+async function openArenaFromHub(stillAtHub:()=>boolean,onAccepted:()=>void):Promise<"opened"|"stale"|"resume_operation"|"unavailable">{
+  await progressionReady;
+  const safe=()=>["hub","war-table"].includes(useBattleStore.getState().screen);
+  if(!stillAtHub())return "stale";
+  if(!safe())return "resume_operation";
+  let state;
+  try {
+    state=await loadArenaState();
+    if(!state.enabled&&!(state.match&&!state.match.result))return "unavailable";
+    await loadArenaStyle();
+  } catch {return "unavailable";}
+  if(!stillAtHub())return "stale";
+  if(!safe())return "resume_operation";
+  useBattleStore.setState({screen:"war-table"});
+  onAccepted();
+  await open(undefined,undefined,state);
+  return "opened";
+}
+
 async function openDefenseHistory(id: string, pending: boolean): Promise<void> {
   await progressionReady;
   if (!/^[a-f0-9]{32}$/.test(id)) throw new Error("invalid_defense");
@@ -554,11 +574,12 @@ async function openDefenseHistory(id: string, pending: boolean): Promise<void> {
   if (M.isOpen && screen !== "hub" && screen !== "war-table") throw new Error("tactical_session_open");
   const state = await loadArenaState();
   if (!state.competition) throw new Error("tactical_arena_unavailable");
+  await loadArenaStyle();
   useBattleStore.setState({screen:"war-table"});
   await open(undefined, {state,id,pending});
 }
 
-export const API = { init, open, close: closeView, refresh: getState, getState, loadServiceRecord, openNextObjective, openDefenseHistory };
+export const API = { init, open, close: closeView, refresh: getState, getState, loadServiceRecord, openNextObjective, openDefenseHistory, openArenaFromHub };
 
 export function attachGlobal(): typeof API {
   (window as unknown as { TacticalOps: typeof API }).TacticalOps = API;
