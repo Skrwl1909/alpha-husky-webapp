@@ -1,0 +1,36 @@
+/* The Courier: baked moonlight and material pass, one source per surface.
+   Nothing here changes projected cells, depth sorting or touch hit areas. */
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-relay-art]:not(:has(.t-field-art[data-canonical-fallback])) .t-field-art {
+  object-position:50% 37%;filter:none;
+}
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-relay-art]:not(:has(.t-field-art[data-canonical-fallback])) .t-field-grade {
+  background:linear-gradient(180deg,#0810174d,transparent 15%,transparent 82%,#050d1640);
+}
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-relay-art]:not(:has(.t-field-art[data-canonical-fallback])) .t-field .t-vignette {
+  background:linear-gradient(180deg,#070d16a0,transparent 17%,transparent 86%,#07101bbb);
+}
+/* One soft directional footprint from the same upper-left key. The existing
+   contact occlusion and ring stay at the actual projected foot point. */
+#tacticalOpsRoot .t-battle[data-relay-art] .t-relay-cast-shadow {
+  display:block;position:absolute;pointer-events:none;left:50%;top:100%;
+  width:115%;height:15px;transform-origin:left center;transform:translate(-12%,-10%) rotate(24deg);
+  background:radial-gradient(ellipse at 31% 49%,#071120bb 1%,#08132980 31%,#0a132a28 57%,transparent 74%);
+}
+#tacticalOpsRoot .t-battle[data-relay-art] .t-token.directional-hound .t-relay-cast-shadow {width:82%;height:12px}
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-relay-art] .t-grounded-actor::before {
+  left:52%;width:100%;bottom:-5px;height:13px;transform:translateX(-14%) rotate(19deg);
+  background:radial-gradient(ellipse at 30% 50%,#050c1ac0,#0b142762 44%,transparent 73%);
+}
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-relay-art] :is(.t-token:not(.defeated,.hit-reacting)>.body,.t-motion-fallback) {
+  filter:drop-shadow(0 1px .75px #0c1625);
+}
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-relay-art] .t-cell.move::before {
+  border-color:#8cdaecaa;background:linear-gradient(152deg,#0c354785,#16788b46);
+}
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-relay-art] .t-cell.move[data-threatened="true"]::before {
+  border-color:#ffc098aa;background:#7a362f9a;
+}
+@media(forced-colors:active) {
+  #tacticalOpsRoot .t-battle.t-visual-evolution[data-relay-art] .t-cell.move::before {border-color:Highlight;background:none}
+}
+:where(html.ah-perf-lite,body.ah-perf-lite) #tacticalOpsRoot .t-battle.t-visual-evolution[data-relay-art] :is(.t-token>.body,.t-motion-fallback) {filter:none}
