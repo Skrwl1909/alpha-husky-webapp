@@ -2199,3 +2199,41 @@ body.ah-perf-lite #hubBack.ah-hub-network-v3 :is(.ahn-command-core-orbit,.ahn-co
 #hubBack.ah-hub-network-v3 .ahn-arena-shortcut .ahn-arena-arrow {justify-self:end;color:#a8edff;font-size:21px;line-height:1}
 #hubBack.ah-hub-network-v3 .ahn-arena-shortcut:focus-visible {outline:2px solid #a8edff;outline-offset:2px}
 #hubBack.ah-hub-network-v3 .ahn-arena-shortcut:disabled {opacity:.64;cursor:wait}
+
+/* Pack drawer: explicit Telegram opt-in, using the Hub's command palette. */
+.ahn-arena-alerts {margin-top:12px; color:var(--command-ink,#e5f0f6);}
+.ahn-arena-alerts details {
+  border:1px solid #3d6275;border-left:3px solid var(--command-cyan,#70e4f8);
+  background:linear-gradient(120deg,#142936,#0b1823 72%);border-radius:7px;
+}
+.ahn-arena-alerts summary {
+  display:flex;align-items:center;gap:11px;min-height:56px;padding:8px 12px;
+  box-sizing:border-box;cursor:pointer;list-style:none;
+}
+.ahn-arena-alerts summary::-webkit-details-marker {display:none;}
+.ahn-arena-alerts summary > .ahn-glyph {
+  display:block;flex:0 0 22px;width:22px;height:22px;color:var(--command-cyan,#70e4f8);
+}
+.ahn-arena-alerts-title {display:grid;gap:2px;min-width:0;flex:1;}
+.ahn-arena-alerts-title strong {font-size:.93rem;line-height:1.15;}
+.ahn-arena-alerts-title small,.ahn-arena-alerts-body p {color:#b4c9d7;font-size:.79rem;line-height:1.45;}
+.ahn-arena-alerts-chevron {
+  width:8px;height:8px;flex:none;border-right:2px solid #9fcbdb;border-bottom:2px solid #9fcbdb;
+  transform:rotate(45deg);margin:0 4px 4px 0;
+}
+.ahn-arena-alerts details[open] .ahn-arena-alerts-chevron {transform:rotate(225deg);margin-bottom:-4px;}
+.ahn-arena-alerts :is(summary,label):focus-visible,
+.ahn-arena-alerts label:has(input:focus-visible) {outline:2px solid #8aebff;outline-offset:-3px;}
+.ahn-arena-alerts-body {padding:0 12px 8px;}
+.ahn-arena-alerts-body p {margin:0 0 8px;}
+.ahn-arena-alerts fieldset {min-inline-size:0;margin:0;padding:0;border:0;}
+.ahn-arena-alerts fieldset > label {
+  box-sizing:border-box;padding:8px 0;border-top:1px solid #739aad36;
+  font-size:.88rem;color:#e4eff4;cursor:pointer;
+}
+.ahn-arena-alerts label input[type=checkbox] {
+  width:19px;height:19px;flex:0 0 19px;margin:0;accent-color:#7be2f2;cursor:inherit;
+}
+.ahn-arena-alerts fieldset:disabled label {cursor:wait;opacity:.7;}
+.ahn-arena-alerts [role=status] {margin:6px 0 0;color:#a9def0;}
+.ahn-arena-alerts [role=status]:empty {display:none;}

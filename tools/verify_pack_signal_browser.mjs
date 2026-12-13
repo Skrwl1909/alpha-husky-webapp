@@ -17,6 +17,8 @@ const tacticalTile=gameHTML.match(/<button[^>]+class="ahn-arena-shortcut"[^>]*>[
 const character=gameHTML.match(/<div id="charBack"[\s\S]*?(?=\n<!--[^\n]*[Ss]hare)/)?.[0];
 assert.ok(waitingTile&&waitingTile.includes("data-pack-signal-status"));
 assert.ok(character&&character.includes('aria-label="Character"'));
+const preferencesMarkup=gameHTML.match(/<div class="ahn-arena-alerts" data-pack-signal hidden>[\s\S]*?<\/details>\s*<\/div>/)?.[0];
+assert.ok(preferencesMarkup,"Use the actual Pack settings markup from index.html");
 
 const mime={".js":"application/javascript",".css":"text/css",".webp":"image/webp",".png":"image/png",".mp4":"video/mp4"};
 const markup=mode=>`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -29,7 +31,7 @@ const markup=mode=>`<!doctype html><meta name="viewport" content="width=device-w
 <button id="heroFrame" type="button">Open Character</button>
 ${character}
 <section id="hubBack" class="ah-hub-network-v3" data-open="1"><div class="ahn-command-network">${waitingTile}${engagement?tacticalTile:""}</div></section>
-<div id="hubSystemsDrawer" data-open="0"><section data-pack-signal hidden aria-label="Arena notifications"><fieldset aria-label="Preferences"></fieldset><p role="status"></p></section></div>
+<div id="hubSystemsDrawer" data-open="0">${preferencesMarkup}</div>
 <script>
 const mode=${JSON.stringify(mode)};
 window.Telegram={WebApp:{initData:"isolated-test-session",initDataUnsafe:{user:${engagement ? new URLSearchParams(mode==="other"?target.other:target.owner).get("user") : "null"},start_param:new URLSearchParams(location.search).get("startapp")||""},
@@ -81,8 +83,20 @@ try {
   }
   for(const width of [320,390,430]){
     const page=await open(width);
+    const preferences=page.locator("[data-pack-signal]");
+    const disclosure=preferences.locator("summary");
+    await disclosure.waitFor();
+    assert.equal(await preferences.locator("details").getAttribute("open"),null);
+    assert.ok((await disclosure.boundingBox()).height>=44);
+    assert.equal(served.filter(p=>p.endsWith("/preferences")).length,2*[320,390,430].indexOf(width),"Opening the drawer never changes consent");
+    await disclosure.tap();
     const box=page.getByRole("checkbox",{name:"A player is waiting in Pet Arena"});
     await box.waitFor();
+    assert.ok(await preferences.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+    assert.ok(await box.evaluate(e=>e.closest("label").getBoundingClientRect().height>=44));
+    if(process.env.PLAYER_CLOSURE_SHOTS && width===390){
+      await preferences.screenshot({path:resolve(process.env.PLAYER_CLOSURE_SHOTS,"390-arena-notifications.png")});
+    }
     assert.equal(await box.isChecked(),false);
     await box.tap();
     await page.getByText("Saved.").waitFor();

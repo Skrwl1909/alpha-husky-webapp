@@ -6925,12 +6925,18 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
             <button class="ah-tile" data-hub-route="factions" type="button"><img src="/assets/images/hub_v2/ahn_factions.webp" alt="" decoding="async" loading="lazy"><b>Faction HQ</b></button>
             <button class="ah-tile" data-action="referrals" type="button"><span class="ahn-glyph ahn-glyph--factions" aria-hidden="true"></span><b>Referrals</b></button>
           </div>
-          <div data-pack-signal hidden>
+          <div class="ahn-arena-alerts" data-pack-signal hidden>
             <details>
-              <summary style="min-height:44px;cursor:pointer">Arena notifications</summary>
-              <p>Optional private Telegram messages. Off by default.</p>
-              <fieldset style="border:0;margin:0;padding:0" aria-label="Arena notification preferences"></fieldset>
-              <p role="status"></p>
+              <summary>
+                <span class="ahn-glyph ahn-glyph--signal" aria-hidden="true"></span>
+                <span class="ahn-arena-alerts-title"><strong>Arena notifications</strong><small>Private Telegram messages</small></span>
+                <span class="ahn-arena-alerts-chevron" aria-hidden="true"></span>
+              </summary>
+              <div class="ahn-arena-alerts-body">
+                <p>Choose which alerts the bot can send you privately. All are off by default.</p>
+                <fieldset aria-label="Arena notification preferences"></fieldset>
+                <p role="status"></p>
+              </div>
             </details>
           </div>
         </section>
@@ -8175,7 +8181,7 @@ body.bc-open #ahCommunityBtn{
     var q = encodeURIComponent(String(ver || "dev"));
     var link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "/css/hub_premium.css?v=" + q + "-hub-network-concentric-v1-reward-guide-p3b1-hub-v3-live-core-pack-signal-presence-v1-frostbound-discovery-p0";
+    link.href = "/css/hub_premium.css?v=" + q + "-hub-network-concentric-v1-reward-guide-p3b1-hub-v3-live-core-pack-signal-presence-v1-frostbound-discovery-p0-arena-alerts-v1";
     document.head.appendChild(link);
   })(window.WEBAPP_VER);
   </script>
@@ -8233,7 +8239,7 @@ body.bc-open #ahCommunityBtn{
   })(window.WEBAPP_VER);
 </script>
 
-  <script>document.write('<script src="/js/boot_loaders.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-alpha-skill-tree-art-v1-pet-arena-v1-hub-v3-armory-v1-pet-evolution-duel-stage-confirmed-receipt-pack-signal-v1-pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-icy-shoulder-pilot-1-husky-organic-1-arena-discovery-p0-own-ticket-v1-engagement-v1') + '"><\/script>');</script>
+  <script>document.write('<script src="/js/boot_loaders.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-alpha-skill-tree-art-v1-pet-arena-v1-hub-v3-armory-v1-pet-evolution-duel-stage-confirmed-receipt-pack-signal-v1-pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-icy-shoulder-pilot-1-husky-organic-1-arena-discovery-p0-own-ticket-v1-engagement-v1-player-experience-closure-v1') + '"><\/script>');</script>
   <script>document.write('<script src="/js/map_activity_router.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
   <script src="/js/level_up_monitor_v2.js?v=levelup-global-v2-20261014"></script>
   <!-- 4) Główny skrypt aplikacji -->
@@ -13126,7 +13132,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 <script src="js/scene_bg.js?v=WEBAPP_VER"></script>
 <script src="js/shop.js?v=equipment-paid-intent-v1"></script>
 <script src="js/forge.js?v=forge-upgrade-impact-v1-20261113-p3c2-20261201-armory-v1-frost-ember-reward-v1-equipment-instances-p0-v3"></script>
-<script>document.write('<script src="js/missions.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-fs-unbound-pr86-fs2-intercept-v1-hub-navfix-encounters2') + '"><\/script>');</script>
+<script>document.write('<script src="js/missions.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-fs-unbound-pr86-fs2-intercept-v1-hub-navfix-encounters2-discovery1') + '"><\/script>');</script>
 <script>document.write('<script src="js/cta.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <!-- src="js/map_section_assignments.js?v=WEBAPP_VER" -->
 <script>document.write('<script src="js/map_section_assignments.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>

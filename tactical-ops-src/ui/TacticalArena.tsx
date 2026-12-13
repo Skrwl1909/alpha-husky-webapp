@@ -48,7 +48,7 @@ export function loadArenaStyle(){
     const link=document.createElement("link");
     link.rel="stylesheet";
     link.href="/css/tactical_arena_v1.css?v="+CACHE_KEY;
-    link.integrity="sha256-Go2Mj83PIBeKkr5iDjM2KL5Q/dWolMY9FMwD7RZmj7M=";
+    link.integrity="sha256-o0btn8sKiKsGnV/KX8IR2i1YW2kpScbp3lUvx75Ns9s=";
     link.onload=()=>resolve();
     link.onerror=()=>{link.remove();arenaStyle=undefined;reject(new Error("Arena stylesheet unavailable"));};
     document.head.append(link);
@@ -322,12 +322,13 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
       if(replay){setReplay(null);return;}
       if(chosen){setChosen(null);return;}
       if(slot!==null){setSlot(null);return;}
+      if(confirmPublish){setConfirmPublish(false);return;}
       if(!showMatch&&screen!=="battle"){setScreen("battle");return;}
       onExit();
     };
     window.addEventListener("keydown",back);
     return ()=>window.removeEventListener("keydown",back);
-  },[onExit,replay,chosen,slot,screen,showMatch]);
+  },[onExit,replay,chosen,slot,screen,showMatch,confirmPublish]);
   const legal=useMemo(()=>match?.legal??[],[match]);
   const menu=useMemo(()=>Array.from(new Map(legal.map(c=>[group(c),c] as const)).values()),[legal]);
   const choices=legal.filter(c=>group(c)===chosen);
@@ -367,9 +368,38 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
   useEffect(()=>{screenRef.current?.scrollTo({top:0});},[phase,screen]);
   const unit=view?.battle.units.find(u=>u.id===view.battle.activeId);
   const startsPaused=!state.enabled;
+  const published=state.competition?.build.published;
+  const snapshotStatus=!state.published?"Private — not published":published?.available===false?"Published — not accepting new challenges":"Published — available to challenge";
   const score=view?`${view.score.ally} – ${view.score.enemy}`:"";
   const hosts=window as Window & {PackSignal?:{preferencesAvailable?:()=>boolean};HomeNav?:{openArenaAlerts?:()=>boolean};TacticalOps?:{close?:()=>void}};
   const arenaAlerts=()=>{if(hosts.PackSignal?.preferencesAvailable?.()){hosts.TacticalOps?.close?.();hosts.HomeNav?.openArenaAlerts?.();}};
+  const snapshot= <section className="t-arena-snapshot" aria-label="Squad publication">
+    <p className="t-arena-lineup-cap"><strong>Defense squad</strong><span>{snapshotStatus}</span></p>
+    <p className="t-arena-fine">Publish a copy of your current lineup, tactical stats and skills. Other players can challenge it while you’re away; AI takes your turns. Your equipment and progression stay unchanged.</p>
+    {published?<p className="t-arena-fine"><strong>{published.name}</strong> · {published.composition.join(" · ")}
+      {published.available===false?" · Update to accept new challenges.":""}</p>:null}
+    {published?.freshness==="outdated"?<p className="t-arena-fine" role="status"><strong>Published build is out of date.</strong> Update to use your current squad for new challenges. Accepted duels and replays keep the original copy.
+      {published.statChanges.length?<small> Projected stats, published → current: {published.statChanges.map(d=>`${d.unit==="alpha"?"Alpha":"Companion"} ${d.stat.toUpperCase()} ${d.published} → ${d.current}`).join(" · ")}.</small>:null}</p>:null}
+    {confirmPublish?<div role="group" aria-label="Review publication">
+      <p className="t-arena-fine"><strong>{state.published?"Replace your defense squad?":"Let other players challenge this squad?"}</strong> {preview?.ally.map(unit=>arenaName(unit.name)).join(" · ")}</p>
+      <div className="t-arena-row"><button type="button" className="t-btn t-btn-primary" disabled={busy||!preview} onClick={()=>void transact(async()=>{
+        const s=await setArenaPublished(true,squad);if(alive.current){setState(s);setConfirmPublish(false);setNotice("Build published for new challenges.");}
+      })}>Confirm publication</button><button type="button" className="t-btn" disabled={busy} onClick={()=>setConfirmPublish(false)}>Cancel</button></div>
+    </div>:<div className="t-arena-row">
+      {!state.published||state.competition?<button type="button" className="t-btn t-btn-primary" disabled={busy||!preview} onClick={()=>setConfirmPublish(true)}>{state.published?"Update snapshot…":"Publish squad…"}</button>:null}
+      {screen==="build"?<button type="button" className="t-btn" disabled={busy||!preview} onClick={()=>void transact(async()=>{
+        const s=await saveArenaBuild(squad);if(alive.current){setState(s);setNotice("Build saved privately.");}
+      })}>Save build</button>:null}
+      {state.published?<button type="button" className="t-btn" disabled={busy} onClick={()=>void transact(async()=>{
+        const s=await setArenaPublished(false,[]);if(alive.current){setState(s);setNotice("Build withdrawn. Accepted duels are unchanged.");}
+      })}>Remove snapshot</button>:null}
+    </div>}
+    {state.competition?<p className="t-arena-fine">Defense results appear in Battle History. Defending does not change your rating.</p>:null}
+    {state.published&&state.competition?<div className="t-arena-row">
+      <button type="button" className="t-btn" disabled={busy} onClick={()=>openTab("history")}>See defense results</button>
+      {hosts.HomeNav?.openArenaAlerts&&hosts.PackSignal?.preferencesAvailable?.()?<button type="button" className="t-btn" disabled={busy} onClick={arenaAlerts}>Arena alerts</button>:null}
+    </div>:null}
+  </section>;
   const lastEvent=view?view.log.reduce((last,row,i)=>row.command==="score"||row.events.some(e=>["damage","heal","defeat","status"].includes(e.type))?i:last,-1):-1;
   return <div className="t-fill t-arena-root" data-tactical-escape-owner>
     <div ref={screenRef} className="t-brief t-war-table-premium t-arena-screen" data-phase={phase}>
@@ -386,7 +416,7 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
         </nav>:null}
         {!startsPaused&&screen==="battle"&&state.competition&&hosts.HomeNav?.openArenaAlerts&&hosts.PackSignal?.preferencesAvailable?.()&&
           <button type="button" className="t-btn" disabled={busy} onClick={arenaAlerts}>Arena alerts</button>}
-        <div className="t-arena-staging-heading"><span className="t-kicker">MATCH PREPARATION</span><h2>{screen==="build"?"My Build":screen==="history"?"Battle History":screen==="ranking"?"Ranking":"Prepare your squad"}</h2></div>
+        <div className="t-arena-staging-heading"><span className="t-kicker">{screen==="build"?"SQUAD CONTROL":"MATCH PREPARATION"}</span><h2>{screen==="build"?"My Build":screen==="history"?"Battle History":screen==="ranking"?"Ranking":"Prepare your squad"}</h2></div>
         {startsPaused?<p>New duels are paused. Accepted duels can still be resumed.</p>
           :screen==="ranking"&&state.leaderboard?<Ranking board={state.leaderboard} busy={busy} onChallenge={challenge}/>:screen==="history"?
           <section aria-label="Recent duels">
@@ -464,22 +494,13 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
             <div className="t-arena-compositions"><Composition side="ally" name="Your build" units={preview?.ally??[]}/><Composition side="enemy" name="Opponent" units={preview?.enemy??[]}/></div>
           </details>
           </>:<>
-            <Composition side="ally" name="Current lineup" units={preview?.ally??[]}/>
-            <p className="t-arena-fine">These are the tactical stats and skills this squad will use. Gear and progression can change them; raw stat gains may not cross a Tactical threshold.</p>
-            <button type="button" className="t-btn t-btn-primary" disabled={busy||!preview} onClick={()=>void transact(async()=>{
-              const s=await saveArenaBuild(squad);if(alive.current){setState(s);setNotice("Build saved privately.");}
-            })}>Save build</button>
+            {snapshot}
+            <details className="t-arena-intel"><summary>View tactical stats & skills</summary>
+              <Composition side="ally" name="Current lineup" units={preview?.ally??[]}/>
+              <p className="t-arena-fine">Gear and progression can change these values; raw stat gains may not cross a Tactical threshold.</p>
+            </details>
           </>}
-          {(screen==="build"||!state.competition)?<details open={screen==="build"?true:undefined} className="t-arena-snapshot"><summary>Your challenge snapshot</summary>
-            <p>{state.published?"Your frozen squad is available as an AI opponent.":"Your squad is private unless you publish a frozen snapshot."} Publishing changes no equipment or progression.</p>
-            {state.competition?.build.published?<p className="t-arena-fine">Published as <strong>{state.competition.build.published.name}</strong> · {state.competition.build.published.composition.join(" · ")}
-              {!state.competition.build.published.available?" · Update to accept new challenges.":""}</p>:null}
-            {state.competition?.build.published?.freshness==="outdated"?<p className="t-arena-fine" role="status"><strong>Published build is out of date.</strong> Update snapshot to use your current squad and tactical stats for new challenges. Existing duels and replays stay unchanged.
-              {state.competition.build.published.statChanges.length?<small> Projected stats, published → current: {state.competition.build.published.statChanges.map(d=>`${d.unit==="alpha"?"Alpha":"Companion"} ${d.stat.toUpperCase()} ${d.published} → ${d.current}`).join(" · ")}.</small>:null}</p>:null}
-            {state.published?<button className="t-btn" disabled={busy} onClick={()=>void transact(async()=>{const s=await setArenaPublished(false,[]);if(alive.current){setState(s);setNotice("Build withdrawn. Accepted duels are unchanged.");}})}>Remove snapshot</button>:null}
-            {confirmPublish?<div className="t-arena-row"><button className="t-btn t-btn-primary" disabled={busy||!preview} onClick={()=>void transact(async()=>{const s=await setArenaPublished(true,squad);if(alive.current){setState(s);setConfirmPublish(false);setNotice("Build published for new challenges.");}})}>Confirm publication</button><button className="t-btn" disabled={busy} onClick={()=>setConfirmPublish(false)}>Cancel</button></div>:
-              !state.published||state.competition?<button className="t-btn" disabled={busy||!preview} onClick={()=>setConfirmPublish(true)}>{state.published?"Update snapshot…":"Publish snapshot…"}</button>:null}
-          </details>:null}
+          {!state.competition&&screen==="battle"?<details className="t-arena-snapshot"><summary>Your challenge snapshot</summary>{snapshot}</details>:null}
         </>}
         {match&&!match.result?<button className="t-btn t-btn-primary" disabled={busy} onClick={()=>setShowMatch(true)}>Resume confirmed duel</button>:null}
       </section>:<>
