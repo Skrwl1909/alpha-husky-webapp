@@ -7,6 +7,7 @@ import {join} from 'node:path';
 const BASE="eba70733dd2ff733eb8d8f95c8fe98f52dff2f8e",TREE="05eb297b12dc58afcba89dcd57457487177d8e24";
 const HELPER="tools/verify_living_sky_provenance.mjs",OWNER="tools/verify_tactical_premium_integration.mjs",ANCHOR="/* tools/verify_integrated_competitive_release_provenance.mjs */";
 const pins={
+  "docs/world-map-v3-unified-regions.sha256": ["M","2a7f0f8ccdb29d86cf4053930322a5581b45fd87"],
   "js/map_sections_v2.js": [
     "M",
     "f0da9d608cded62be455c41e6a9d9a97b61da392"

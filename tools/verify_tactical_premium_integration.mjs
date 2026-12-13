@@ -10,7 +10,7 @@ const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 /* tools/verify_living_sky_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_living_sky_provenance.mjs').trim()) {
- const expected='8d7801da785ccc3593b51b841f5b3445774d70c3';
+ const expected='ad15a53820f869e10bd1976b23aecde3311f32ee';
  assert.equal(git('rev-parse','HEAD:tools/verify_living_sky_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--path=tools/verify_living_sky_provenance.mjs','tools/verify_living_sky_provenance.mjs').trim(),expected);
  const {verifyLivingSky}=await import('./verify_living_sky_provenance.mjs');
