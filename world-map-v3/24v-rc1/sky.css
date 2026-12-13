@@ -1,0 +1,40 @@
+.moon-air,.moon-vault,.moon-stars,.moon-wisp{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.moon-air:before,.moon-air:after{content:'';position:absolute;inset:0}
+.moon-air:before{background:linear-gradient(transparent 16%,rgb(1 8 24 / .23) 72%);opacity:var(--shade)}
+.moon-air:after{background:radial-gradient(ellipse at 73% 16%,rgb(142 208 255 / .195),transparent 59%),linear-gradient(125deg,transparent 30%,rgb(164 221 255 / .073) 52%,transparent 73%);opacity:var(--shine)}
+.moon-vault{bottom:auto;height:min(24%,230px);background:linear-gradient(#274868,#98c7df);mask-image:linear-gradient(black 30%,transparent 100%)}
+.moon-vault:before{content:'';position:absolute;inset:0;background:linear-gradient(#030b1a,#112745 56%,#326879);opacity:var(--dark)}
+.moon-stars{opacity:var(--dark);background:radial-gradient(1px at 9% 37%,white,transparent),radial-gradient(1.4px at 27% 80%,#bee9ff,transparent),radial-gradient(1px at 50% 8%,#fff,transparent),radial-gradient(1px at 71% 54%,#c0f4ff,transparent),radial-gradient(1px at 89% 19%,white,transparent);background-size:131px 83px,177px 115px,101px 124px,137px 93px,211px 137px}
+.moon-orb{position:absolute;left:74%;top:41%;height:31%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;opacity:calc(.06 + .94 * var(--dark));box-shadow:0 0 12px rgb(203 239 255 / calc(.65 * var(--shine))),0 0 50px 16px rgb(116 194 255 / calc(.45 * var(--shine)))}
+.moon-orb canvas{width:100%;height:100%}
+.moon-wisp{inset:0 -22%;background:radial-gradient(ellipse 23% 8% at 73% 50%,#789ab9aa,transparent),radial-gradient(ellipse 35% 9% at 48% 61%,#c4dcee66,transparent),radial-gradient(ellipse 34% 14% at 19% 74%,#d1f2ff55,transparent);animation:moon-wind 22s ease-in-out infinite alternate}
+@keyframes moon-wind{from{transform:translateX(-9%)}to{transform:translateX(12%)}}
+.still .moon-wisp{animation:none}
+@media(prefers-reduced-motion:reduce){.moon-wisp{animation:none}}
+#moon-read,#lunar-intel button{border:1px solid #63879b;background:#08151def;color:#e1eff5;border-radius:6px;min-height:44px;min-width:44px;font:600 12px system-ui}
+#moon-read{position:absolute;z-index:6;bottom:calc(9px + var(--map-safe-bottom,0px));left:52%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:0 7px;white-space:nowrap}
+#moon-read canvas{width:21px;border-radius:50%;box-shadow:0 0 7px #a8dcff66}
+html:not(.native-world) #moon-read{display:none}
+#lunar-intel{margin:auto;width:min(350px,94vw);max-height:90dvh;padding:20px;border:1px solid #587892;border-radius:17px;background:radial-gradient(ellipse at 0 25%,#223e58,transparent 64%),#081521;color:#e7f5ff;font:14px/1.45 system-ui}
+#lunar-intel::backdrop{background:#02081299}
+#lunar-intel form{position:absolute;right:9px;top:9px}
+#lunar-intel form button{font-size:21px}
+#lunar-intel small{letter-spacing:.14em;color:#97cfe6;font-weight:650}
+.moon-info{display:flex;align-items:center;gap:17px;margin:24px 0}
+.moon-info canvas{width:72px;display:block;border-radius:50%;box-shadow:0 0 25px #86cbff45}
+#lunar-intel h2,#moon-count{font-size:20px;margin:0;display:block}
+#lunar-intel fieldset{margin:17px 0 0;border:0;padding:0}
+#lunar-intel fieldset div{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:7px}
+#lunar-intel [aria-pressed=true]{background:#bce7ff;color:#072039}
+#moon-help{font-size:12px;color:#c0d9e9;margin:10px 0 0}
+#stage .moon-orb{top:54%;left:80%;height:27%}
+#stage .moon-vault{mask-image:linear-gradient(black 41%,transparent 100%)}
+.moon-wisp:before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 18% 4% at 65% 48%,#b5d2e978,transparent),radial-gradient(ellipse 13% 4% at 76% 55%,#d0eafe42,transparent),radial-gradient(ellipse 17% 5% at 44% 60%,#d0eafe38,transparent);transform:rotate(-4deg)}
+@media(max-width:340px){#moon-read{font-size:11px;padding:0 5px;gap:4px}}
+@media(max-height:520px){#stage .moon-orb{left:90%} .moon-vault{height:21%}}
+#moon-read span{line-height:15px;text-align:left}
+#moon-read small{display:block;color:#acd4e8;font:500 11px/14px system-ui}
+.moon-wisp:after{content:'';position:absolute;inset:0;transform:rotate(3deg);background:radial-gradient(ellipse 13% 5% at 65% 47%,#7598b384,transparent),radial-gradient(ellipse 10% 6% at 70% 45%,#89abc067,transparent),radial-gradient(ellipse 19% 3% at 78% 50%,#cedde552,transparent)}
+@media(prefers-reduced-motion:no-preference){
+ .moon-air:before,.moon-air:after,.native-world #world-night,.moon-vault:before,.moon-stars,.moon-orb{transition:opacity .68s ease-in-out,box-shadow .68s ease-in-out}
+}

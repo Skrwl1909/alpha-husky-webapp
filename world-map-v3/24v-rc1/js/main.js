@@ -42,7 +42,7 @@ async function loadContextViews([pack,expected]){
 }
 
 let refs={};try{refs=await timedFetch(new URL('../images/landmarks.json',import.meta.url)).then(x=>x.json())}catch{}
-let pinProjectionKey='',r=null,engine=null,meta=null,gen=0,frame=0,canvas=null,observer=null,metrics={},current={},target={},last=0,first=0,phase='auto',cine=false,showPins=true,focus=null,isOriginal=false,ready=false,fit=1,w=0,h=0,prevCine=0,lastInteraction=performance.now(),pinNodes=[],pointers=new Map(),pinch=null,measuredEngine=null;
+let pinProjectionKey='',r=null,engine=null,meta=null,gen=0,frame=0,canvas=null,observer=null,metrics={},current={},target={},last=0,first=0,phase=embedded?'utc':'auto',cine=false,showPins=true,focus=null,isOriginal=false,ready=false,fit=1,w=0,h=0,prevCine=0,lastInteraction=performance.now(),pinNodes=[],pointers=new Map(),pinch=null,measuredEngine=null;
 const reduced=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 const cards=$('cards'),nav=$('region-nav');
 const worldClock=performance.now(),worldPlate=$('world-plate'),worldLabels=$('world-labels'),worldSectors=$('world-sectors');
@@ -113,7 +113,17 @@ function applyIntel(view,profile){
 }
 const intel=makeIntel(applyIntel);
 if(!embedded)window.__frontierIntelQA={select:profile=>intel.choose(profile),get view(){return intel.view},get profile(){return intel.profile}};
-function worldLight(now=performance.now()){return phase==='night'?1:phase==='day'?0:(.5-.5*Math.cos((now-worldClock)/1000*Math.PI/70))*.92}
+import {utcLight} from './lunar.mjs?v=1';
+import {installSky} from './sky.js?v=1';
+let sky,skyTick=-Infinity,sharedLight=0;
+function worldLight(now=performance.now()){
+ const tick=now-skyTick>=500||now<skyTick;
+ const utc=tick?Date.now():0;
+ if(tick){skyTick=now;sharedLight=utcLight(utc)}
+ const light=phase==='utc'?sharedLight:phase==='night'?1:phase==='day'?0:(.5-.5*Math.cos((now-worldClock)/1000*Math.PI/70))*.92;
+ if(tick)sky?.update(phase,light,utc);
+ return light;
+}
 function paintWorldLight(){let light=worldLight();if(!worldOriginal)$('world-night').style.opacity=String(Math.round(light*32)/32);$('world-weather').textContent=worldOriginal?'ORIGINAL V2':light>.68?'NIGHT':light>.28?'TWILIGHT':'DUSK'}
 function worldAmbient(){if(r||document.hidden||worldTimer)return;paintWorldLight();worldTimer=setInterval(paintWorldLight,650)}
 function stopWorldAmbient(){clearInterval(worldTimer);worldTimer=0}
@@ -176,7 +186,14 @@ function enterRegion(id){if(opening||r)return;const item=R.find(x=>x.id===id);if
  if(!reduced())worldPlate.classList.add('entering');
  openingTimer=setTimeout(()=>{opening=false;openingTimer=0;worldPlate.classList.remove('entering');worldFocus=null;go(id)},reduced()?0:285);
 }
-function nextLight(){phase=phase==='auto'?'day':phase==='day'?'night':'auto';$('light').textContent=phase==='auto'?'LIGHT':phase.toUpperCase();$('world-light').textContent=phase.toUpperCase();paintWorldLight()}
+function setMode(value){
+ phase=value;skyTick=-Infinity;
+ $('light').textContent=phase==='auto'?'LIGHT':phase.toUpperCase();
+ $('world-light').textContent=phase.toUpperCase();
+ paintWorldLight();
+}
+function nextLight(){setMode(({auto:'day',day:'night',night:'utc',utc:'auto'})[phase])}
+if(embedded){sky=installSky({setMode,embedded});setMode(phase)}
 $('world-a').onclick=()=>embedded?hostAPI?.fallback():toggleWorldOriginal(!worldOriginal);$('world-light').onclick=nextLight;
 const worldInitialization=initWorld();
 function urlFor(id){const u=new URL(location.href);if(id)u.searchParams.set('region',id);else u.searchParams.delete('region');history.replaceState(null,'',u.pathname+u.search)}
@@ -297,7 +314,7 @@ $('cinema').onclick=()=>{cine=!cine;$('cinema').setAttribute('aria-pressed',Stri
 $('label').onclick=()=>{showPins=!showPins;$('pins').hidden=!showPins;pinProjectionKey='';$('label').setAttribute('aria-pressed',String(showPins))};
 $('close-places').onclick=()=>{$('region').querySelector('.panel').classList.remove('open');$('places').setAttribute('aria-expanded','false');$('places').focus()};
 $('places').onclick=()=>{let open=$('region').querySelector('.panel').classList.toggle('open');$('places').setAttribute('aria-expanded',String(open))};
-document.addEventListener('visibilitychange',()=>{if(document.hidden){suspend();stopWorldAmbient()}else if(r)resume();else worldAmbient()});document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(embedded&&hostAPI){e.preventDefault();hostAPI.back();return}let panel=$('region').querySelector('.panel');if(panel.classList.contains('open')){$('close-places').click();}else if(focus)resetView();else if(r)world()}});const qs=new URLSearchParams(location.search);const viewport=qs.get('viewport');if(['320','390','430'].includes(viewport)){$('shell').classList.add('qa-viewport');$('shell').style.setProperty('--viewwidth',viewport+'px');$('shell').style.setProperty('--viewheight',({320:680,390:844,430:900})[viewport]+'px')}const requested=qs.get('region');if(!embedded&&R.some(x=>x.id===requested))go(requested);
+document.addEventListener('visibilitychange',()=>{skyTick=-Infinity;if(document.hidden){suspend();stopWorldAmbient()}else if(r)resume();else worldAmbient()});document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(embedded&&hostAPI){e.preventDefault();hostAPI.back();return}let panel=$('region').querySelector('.panel');if(panel.classList.contains('open')){$('close-places').click();}else if(focus)resetView();else if(r)world()}});const qs=new URLSearchParams(location.search);const viewport=qs.get('viewport');if(['320','390','430'].includes(viewport)){$('shell').classList.add('qa-viewport');$('shell').style.setProperty('--viewwidth',viewport+'px');$('shell').style.setProperty('--viewheight',({320:680,390:844,430:900})[viewport]+'px')}const requested=qs.get('region');if(!embedded&&R.some(x=>x.id===requested))go(requested);
 
 // Production renderer exposes only presentation callbacks; all dispatch remains native.
 let entryBusy=false;
@@ -338,6 +355,6 @@ if(embedded){
  window.addEventListener('pagehide',()=>{unsubscribe();stopWorldAmbient();release()},{once:true});
  await worldInitialization;
  try{await $('world-day').decode()}catch{worldArtFailed=true;hostAPI.fallback()}
- if(worldData&&!worldArtFailed)hostAPI.ready({back(){if($('frontier-intel').open){setIntelOpen(false);$('open-frontier-intel').focus();return true}if(!r)return false;if($('region').querySelector('.panel').classList.contains('open')){$('close-places').click();return true}if(focus){resetView();return true}world();return true},snapshot(){return r?{region:r.id,yaw:target.yaw}:null},restore(saved){if(saved?.region&&R.some(x=>x.id===saved.region)){void go(saved.region).then(()=>{if(r?.id===saved.region&&Number.isFinite(saved.yaw)&&ready)target.yaw=saved.yaw})}}});
+ if(worldData&&!worldArtFailed)hostAPI.ready({back(){if(sky?.close())return true;if($('frontier-intel').open){setIntelOpen(false);$('open-frontier-intel').focus();return true}if(!r)return false;if($('region').querySelector('.panel').classList.contains('open')){$('close-places').click();return true}if(focus){resetView();return true}world();return true},snapshot(){return r?{region:r.id,yaw:target.yaw}:null},restore(saved){if(saved?.region&&R.some(x=>x.id===saved.region)){void go(saved.region).then(()=>{if(r?.id===saved.region&&Number.isFinite(saved.yaw)&&ready)target.yaw=saved.yaw})}}});
  }else{$('world-loading').textContent='Open World Map from Alpha Husky.'}
 }
