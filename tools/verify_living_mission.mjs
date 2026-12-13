@@ -274,10 +274,109 @@ async function exercise(mode, width = 390, height = 844, kind = "combat") {
     await page.close();
   }
 }
+async function exerciseDiscovery(width) {
+  const page = await browser.newPage({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true,
+    reducedMotion: width === 430 ? "reduce" : "no-preference" });
+  page.setDefaultTimeout(8000);
+  try {
+    await page.route("**/*", (r) => new URL(r.request().url()).hostname === "127.0.0.1" ? r.continue() : r.abort());
+    await page.goto("http://127.0.0.1:" + host.address().port);
+    const makeOffer = (offerId, title, tier = "medium", extra = {}) =>
+      ({ offerId, title, tier, durationSec: 60, reward: { xp: 8, bones: 12 }, ...extra });
+    const fixtures = process.env.MISSION_DISCOVERY_STATES
+      ? JSON.parse(readFileSync(process.env.MISSION_DISCOVERY_STATES, "utf8")) : null;
+    const fresh = fixtures?.fresh || { offers: [], firstSignal: { eligible: true, state: "NOT_STARTED" } };
+    const returned = fixtures?.returned || { offers: [
+      makeOffer("search", "Lost Pack Signal"),
+      makeOffer("echo", "Signal Echo Trace", "easy", { bossAsset: "phase_knight" }),
+      makeOffer("buried", "Buried Supply Signal", "hard"),
+    ] };
+    const rotated = fixtures?.rotated || { offers: [
+      makeOffer("guard", "Old Guard Resistance", "hard", { bossAsset: "neon_goliath" }),
+      makeOffer("unknown", "Raider Trace Cleanup"),
+      makeOffer("unconfirmed", "Old Guard Resistance", "hard"),
+    ] };
+    const selected = rotated.offers.find((o) => o.title === "Old Guard Resistance" && o.bossAsset === "neon_goliath");
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const boot = (initial, next) => page.evaluate(([initial, next]) => {
+      window.harnessCalls = [];
+      let state = initial;
+      const push = (action, data) => harnessCalls.push({ action, data });
+      Missions.init({
+        apiPost: async (path, data) => {
+          if (path.endsWith("missions/state")) return { ok: true, state };
+          if (!path.endsWith("missions/action")) return { ok: true };
+          push(data.action, data);
+          if (data.action === "refresh_offers") {
+            if (!next) return { ok: false, reason: "FIRST_SIGNAL_REQUIRED", state };
+            state = next;
+          }
+          if (data.action === "start") {
+            const offer = state.offers.find((o) => o.offerId === data.offerId);
+            if (!offer) throw Error("Client did not submit the offered mission ID");
+            const now = Math.floor(Date.now() / 1000);
+            state = { ...state, active: { ...offer, status: "RUNNING", startTs: now, durationSec: 60,
+              ends_ts: now + 60, leftSec: 60 } };
+          }
+          return { ok: true, state };
+        },
+      });
+      Missions.open();
+    }, [initial, next]);
+    await boot(fresh, null);
+    await page.getByRole("button", { name: "Start First Signal" }).waitFor();
+    assert.equal(await page.locator(".m-offer-cinematic").count(), 0);
+    assert.deepEqual(await page.evaluate(() => harnessCalls), []);
+    await page.getByRole("button", { name: "Refresh", exact: true }).click();
+    await page.waitForFunction(() => window.harnessCalls?.[0]?.action === "refresh_offers");
+    assert.equal(await page.locator(".m-offer-cinematic").count(), 0);
+    await page.getByRole("button", { name: "Start First Signal" }).waitFor();
+
+    // A separate profile/session. Refresh is not presented as a way past First Signal.
+    await page.reload();
+    await boot(returned, rotated);
+    await page.locator(".m-offer-title").filter({ hasText: returned.offers[0].title }).first().waitFor();
+    const visibleMarks = () => page.locator(".m-offer:has(.m-offer-cinematic) .m-offer-title").allTextContents();
+    const marks = (state) => state.offers.flatMap((o) =>
+      (["Lost Pack Signal", "Signal Echo Trace", "Buried Supply Signal"].includes(o.title)
+        || o.title === "Old Guard Resistance" && o.bossAsset === "neon_goliath") && o.offerId ? [o.title] : []);
+    assert.deepEqual(await visibleMarks(), marks(returned));
+    assert.ok(await page.locator("#missionsRoot").evaluate((root) => root.scrollWidth <= root.clientWidth + 1));
+    if(process.env.PLAYER_CLOSURE_SHOTS && width===390) {
+      await page.screenshot({path:resolve(process.env.PLAYER_CLOSURE_SHOTS,"390-missions-discovery.png")});
+    }
+    await page.getByRole("button", { name: "Refresh", exact: true }).click();
+    const start = page.locator(".m-offer:has(.m-offer-cinematic)").filter({ hasText: "Old Guard Resistance" })
+      .getByRole("button", { name: "Start", exact: true });
+    await start.waitFor();
+    assert.deepEqual(await visibleMarks(), marks(rotated));
+    assert.deepEqual(await page.locator(".m-offer-title").allTextContents(), rotated.offers.map((o) => o.title));
+    assert.deepEqual((await page.evaluate(() => harnessCalls)).map((o) => o.action), ["refresh_offers"]);
+    await start.click();
+    const calls = await page.evaluate(() => harnessCalls);
+    assert.deepEqual(calls.map((o) => o.action), ["refresh_offers", "start"]);
+    assert.equal(calls[1].data.offerId, selected.offerId);
+    assert.equal(calls[1].data.tier, selected.tier);
+    // A returning player with no eligible scene sees an explanation, not a fake offer or a purchase nudge.
+    await page.reload();
+    await boot({offers:[makeOffer("ordinary","Raider Trace Cleanup")]}, null);
+    await page.getByText("No cinematic debriefs in this set. Look for the label on later offers.", {exact:true}).waitFor();
+    assert.equal(await page.locator(".m-offer-cinematic").count(),0);
+    assert.deepEqual(await page.evaluate(() => harnessCalls), []);
+    assert.deepEqual(errors, []);
+    console.log("PASS offer discovery", width);
+  } finally { await page.close(); }
+}
+
 try {
-  if (!process.env.BASELINE && !process.env.ONLY_VIDEO) await exercise("timer", 320, 640, "cache");
-  await exercise("win");
-  if (!process.env.BASELINE && !process.env.ONLY_VIDEO) {
+  if (!process.env.BASELINE && !process.env.ONLY_VIDEO)
+    for (const width of [320, 390, 430]) await exerciseDiscovery(width);
+  if (!process.env.MISSION_DISCOVERY_ONLY) {
+    if (!process.env.BASELINE && !process.env.ONLY_VIDEO) await exercise("timer", 320, 640, "cache");
+    await exercise("win");
+  }
+  if (!process.env.MISSION_DISCOVERY_ONLY && !process.env.BASELINE && !process.env.ONLY_VIDEO) {
     await exercise("lite", 320, 640);
     await exercise("loss", 430, 932);
     await exercise("partial", 390, 730);

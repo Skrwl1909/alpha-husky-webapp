@@ -120,16 +120,70 @@ async function toggle(on){
    assert.equal((await r.json()).playerStoreUnchanged,true,"Arena may not mutate ordinary user stores");
  }
 }
+async function verifyArenaInsets(page){
+ if(process.env.ARENA_QA_INSETS){
+   const telegram=process.env.ARENA_QA_INSETS==="1";
+   const screen=page.locator(".t-arena-screen");
+   async function assertInset(top,right,bottom){
+     const view=await screen.boundingBox();
+     assert.ok(view.y>=top,"Safe top belongs to the scrollport, not scrollable padding");
+     assert.ok(view.x+view.width<=page.viewportSize().width-right+1,"Safe right bounds the scrollport");
+     assert.ok(view.y+view.height<=page.viewportSize().height-bottom+1,"Safe bottom bounds the scrollport");
+   }
+   await page.evaluate((tg)=>{
+     const r=document.documentElement.style;
+     r.setProperty("--ah-safe-right","11px");
+     r.setProperty("--ah-safe-bottom","24px");
+     if(!tg)r.setProperty("--ah-safe-top","32px");
+   },telegram);
+   const top=telegram?52:32;
+   await assertInset(top,11,24);
+   const back=page.getByRole("button",{name:"War Table",exact:true});
+   assert.ok((await back.boundingBox()).y>=top && (await back.boundingBox()).height>=44);
+   if(out)await page.screenshot({path:resolve(out,telegram?"arena-telegram-safe-top.png":"arena-standalone-safe-top.png")});
+   const fullViewport=page.viewportSize();
+   await page.setViewportSize({...fullViewport,height:Math.min(550,fullViewport.height)});
+   assert.ok(await screen.evaluate(e=>{e.scrollTop=130;return e.scrollTop>0;}),"This test must exercise real scroll");
+   await assertInset(top,11,24);
+   await screen.evaluate(e=>e.scrollTop=0);
+   await page.evaluate((tg)=>{
+     document.documentElement.style.setProperty(tg?"--tg-content-safe-area-inset-top":"--ah-safe-top",tg?"44px":"48px");
+   },telegram);
+   await assertInset(telegram?68:48,11,24);
+   await page.setViewportSize(fullViewport);
+   await back.tap();
+   await screen.waitFor({state:"hidden"});
+   const entry=page.getByRole("button",{name:"Open Tactical Arena",exact:true});
+   if(!await entry.isVisible())await challenges(page);
+   await entry.tap();
+   await screen.waitFor();
+   await assertInset(telegram?68:48,11,24);
+   console.log("PASS Arena",telegram?"Telegram":"standalone","safe scrollport on scroll, inset changes and War Table return");
+ }
+}
 async function competitionFlow(){
  const button=(page,name)=>page.getByRole("button",{name,exact:true});
  async function openArena(p){await challenges(p);await button(p,"Open Tactical Arena").tap();}
  async function publish(p){
-  await button(p,"Publish snapshot…").tap();
+  const writes=()=>apiLog.filter(x=>x.route.endsWith("/publish")).length;
+  const before=writes();
+  const section=p.getByRole("region",{name:"Squad publication"});
+  await section.getByText("Private — not published",{exact:true}).waitFor();
+  await section.getByText(/AI takes your turns/).waitFor();
+  await button(p,"Publish squad…").tap();
+  await section.getByRole("group",{name:"Review publication"}).waitFor();
+  assert.equal(writes(),before,"Opening review must not publish");
+  await button(p,"Cancel").tap();
+  assert.equal(writes(),before,"Cancel must not publish");
+  await button(p,"Publish squad…").tap();
   await button(p,"Confirm publication").tap();
   await p.getByText("Build published for new challenges.").waitFor();
+  assert.equal(writes(),before+1,"One explicit confirmation issues one publish write");
+  await section.getByText("Published — available to challenge",{exact:true}).waitFor();
  }
- const setup=async(p)=>{
+ const setup=async(p,checkInsets=false)=>{
   await openArena(p);
+  if(checkInsets)await verifyArenaInsets(p);
   await button(p,"My Build").tap();
   await button(p,"Squad slot 3: Shadow").tap();
   await p.getByRole("group",{name:"Available fighters"}).getByRole("button",{name:"Equipped companion"}).tap();
@@ -142,7 +196,7 @@ async function competitionFlow(){
  const d=await open(duelWidth,"defender");
  let a=await open(duelWidth,"attacker");
  await toggle(true);
- await setup(d);
+ await setup(d,true);
  await setup(a);
  if(ranking){
    await button(a,"Ranking").tap();
@@ -153,14 +207,21 @@ async function competitionFlow(){
  assert.equal(await a.getByRole("combobox",{name:"Opponent"}).locator("option").count(),3);
  await button(a,"My Build").tap();await publish(a);
  await publish(d);
- if(out)await d.screenshot({path:resolve(out,"competition-my-build.png")});
+ await button(d,"See defense results").tap();
+ await d.getByRole("heading",{name:"Battle History",exact:true}).waitFor();
+ await button(d,"My Build").tap();
+ await d.getByRole("region",{name:"Squad publication"}).waitFor();
+ if(out){
+   await d.waitForFunction(()=>[...document.querySelectorAll("button")].some(b=>b.textContent.trim()==="Update snapshot…"&&!b.disabled));
+   await d.screenshot({path:resolve(out,"competition-my-build.png")});
+ }
  for(const page of [a,d])assert.ok(await page.locator(".t-arena-screen").evaluate(el=>el.scrollWidth<=el.clientWidth));
  await button(a,"Battle").tap();
  await button(a,"Refresh opponents").tap();
  const p=a.getByRole("combobox",{name:"Opponent"});
  await p.locator("option").getByText(/^Player build/).waitFor({state:"attached"});
  await p.selectOption({index:0});
- await a.getByText("Challenge a saved player squad controlled by AI, not a live player.").waitFor();
+ await a.getByText("Challenge a saved player squad controlled by AI. No waiting for its owner.").waitFor();
  if(ranking)await a.getByText("Ranked duel",{exact:true}).waitFor();
  const start=a.waitForResponse(r=>r.url().endsWith("/tactical-arena/start"));
  await button(a,"Deploy").tap();
@@ -289,7 +350,7 @@ try{
  await page.getByRole("heading",{name:"Prepare your squad"}).waitFor();
  assert.equal(await page.getByRole("group",{name:"Squad slots"}).getByRole("button").count(),3);
  assert.equal(await page.getByRole("checkbox").count(),0,"No developer checkbox controls");
- if(process.env.ARENA_QA_INSETS==="1")assert.ok((await page.locator(".t-arena-header").boundingBox()).y>=52,"Telegram top controls do not overlap Arena header");
+ await verifyArenaInsets(page);
  if((target&&process.env.ARENA_QA_SQUAD!=="shadow")||(!target&&stored.find(x=>x.path.endsWith("/tactical-arena/start"))?.body?.squadIds?.some(x=>x.startsWith("pet:")))){
    await page.getByRole("button",{name:/^Squad slot 3: Shadow$/i}).tap();
    const available=page.getByRole("group",{name:"Available fighters"});

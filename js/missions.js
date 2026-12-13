@@ -2803,6 +2803,14 @@ function resolveMissionDuelBossAssetVisual(payload, last, enemyBlock) {
         line-height:1.12;
         letter-spacing:.01em;
       }
+      #missionsRoot .m-offer-cinematic{
+        display:inline-block;
+        margin-top:4px;
+        color:#9edcf5;
+        font-size:11px;
+        font-weight:700;
+        line-height:1.3;
+      }
       #missionsRoot .m-offer-body{
         margin-top:2px;
         -webkit-line-clamp:1;
@@ -4940,6 +4948,7 @@ function _normalizeRareDropObj(obj) {
       (recommended ? `Recommended: ${recommended}` : "");
 
     const offerId = String(o?.offerId || o?.id || o?.offer_id || "");
+    const cinematic = offerHasCinematic(o);
 
     const hasActive = !!(active?.status && active.status !== "NONE");
     const disabled = hasActive ? "disabled" : "";
@@ -4957,6 +4966,7 @@ function _normalizeRareDropObj(obj) {
               </div>
             </div>
             ${title ? `<div class="m-offer-title">${esc(title)}</div>` : ""}
+            ${cinematic ? '<div class="m-offer-cinematic">Optional cinematic on Resolve</div>' : ""}
             ${body ? `<div class="m-muted m-offer-body">${esc(body)}</div>` : ""}
             ${(modifierLabel || rewardIntent.length) ? `<div class="m-intent">${modifierLabel ? `<span class="m-tag">${esc(modifierLabel)}</span>` : ""}${rewardIntent.map((item) => `<span class="m-chip">${esc(item)}</span>`).join("")}</div>` : ""}
             ${rareHint ? `<div class="m-offer-helper">${esc(rareHint)}</div>` : ""}
@@ -5887,19 +5897,34 @@ function _normalizeRareDropObj(obj) {
   // Standard missions only. Never use the legacy generated HP or exchanges
   // to select an ending, including when the cinematic cannot be loaded.
   let missionScenePlayback = null;
+  function standardMissionScene(mission) {
+    if (!mission || mission.eliteMissionReport || mission.eliteOperation || mission.elite_mission_report || mission.elite_operation) return null;
+    return mission.title === "Signal Echo Trace" ? "echo"
+      : mission.title === "Lost Pack Signal" ? "search"
+      : mission.title === "Buried Supply Signal" ? "cache"
+      : mission.title === "Old Guard Resistance" ? "combat" : null;
+  }
+
+  function supportsMissionScene(mission, scene) {
+    return scene !== "combat" || (mission.bossAsset || mission.boss_asset) === "neon_goliath";
+  }
+
+  function offerHasCinematic(offer) {
+    const id = String(offer?.offerId || offer?.id || offer?.offer_id || "").trim();
+    if (!id || offer.eliteMission || offer.firstSignal) return false;
+    const scene = standardMissionScene(offer);
+    return !!scene && supportsMissionScene(offer, scene);
+  }
+
   function missionSceneModel(resultData) {
     const payload = normalizePayload(resultData);
     const last = payload?.lastResolve || payload?.last_resolve;
-    if (!last || last.eliteMissionReport || last.eliteOperation || last.elite_mission_report || last.elite_operation) return null;
-    const scene = last.title === "Signal Echo Trace" ? "echo"
-      : last.title === "Lost Pack Signal" ? "search"
-      : last.title === "Buried Supply Signal" ? "cache"
-      : last.title === "Old Guard Resistance" ? "combat" : null;
+    const scene = standardMissionScene(last);
     if (!scene) return null;
     const tier = last.outcomeTier || last.outcome_tier;
     const ending = tier === "Partial Success" ? "partial" : tier === "Failed" ? "retreat"
       : tier === "Success" || tier === "Critical Success" ? "cleared" : null;
-    if (!ending || (scene === "combat" && (last.bossAsset || last.boss_asset) !== "neon_goliath")) return { unavailable: true };
+    if (!ending || !supportsMissionScene(last, scene)) return { unavailable: true };
     return { scene, title: last.title, ending, tier,
       knight: scene === "echo" && (last.bossAsset || last.boss_asset) === "phase_knight",
       recovered: buildMissionDebriefModel(resultData)?.recoveredText,
@@ -6304,7 +6329,10 @@ function _normalizeRareDropObj(obj) {
     const routeCards = offers.length
       ? offers.map((o) => renderOffer(o, realActive)).join("")
       : (firstSignalCard ? "" : '<div class="m-muted">No offers yet. Refresh to scan for routes.</div>');
-    return `<div class="m-card"><div class="m-row"><div style="min-width:0;"><div class="m-title">Offers</div><div class="m-muted" style="margin-top:4px;">Routes rotate with modifier, reward intent, and rare cache signals.</div></div><button type="button" class="btn m-compact-btn m-head-btn" data-act="refresh">Refresh</button></div><div class="m-hr"></div><div>${firstSignalCard}${routeCards}</div></div>`;
+    const guidance = offers.length === 0 ? "Routes rotate with modifier, reward intent, and rare cache signals."
+      : offers.some(offerHasCinematic) ? "Look for the cinematic label. You can always skip the scene."
+      : "No cinematic debriefs in this set. Look for the label on later offers.";
+    return `<div class="m-card"><div class="m-row"><div style="min-width:0;"><div class="m-title">Offers</div><div class="m-muted" style="margin-top:4px;">${guidance}</div></div><button type="button" class="btn m-compact-btn m-head-btn" data-act="refresh">Refresh</button></div><div class="m-hr"></div><div>${firstSignalCard}${routeCards}</div></div>`;
   }
   function renderMissionActivePanel(active, payload) {
     if (!active?.status || active.status === "NONE") return '<div class="m-card m-empty">No active mission. Choose an available route.</div>';
