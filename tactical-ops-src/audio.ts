@@ -56,8 +56,20 @@ function beep(freq: number, dur: number, type: OscillatorType, gain = 0.05, dela
   osc.stop(t0 + dur + 0.02);
 }
 
+// The confirmed hit uses the same two voices and mute/gesture path. These
+// envelopes change the material the contact suggests, never the event clock.
+export type ContactTone = "steel" | "frost" | "precision" | "claw" | "machine";
+const contactTones = {
+  steel: [106,.115,"triangle",.069,71,.12,"sine",.038,.012],
+  frost: [159,.077,"triangle",.057,272,.063,"sine",.026,.012],
+  precision: [254,.060,"triangle",.048,126,.069,"sine",.041,.012],
+  claw: [184,.068,"triangle",.052,113,.083,"triangle",.027,.014],
+  machine: [116,.086,"sawtooth",.043,66,.097,"triangle",.038,.015],
+} as const satisfies Record<ContactTone, readonly [number,number,OscillatorType,number,number,number,OscillatorType,number,number]>;
+
 export function sfx(
   name: "select" | "ui" | "move" | "hit" | "guard" | "heal" | "turn" | "win" | "lose" | "status" | "howl",
+  tone?: ContactTone,
 ): void {
   switch (name) {
     case "select":
@@ -70,6 +82,12 @@ export function sfx(
       beep(220, 0.08, "sine", 0.03);
       break;
     case "hit":
+      if (tone) {
+        const [a,dur,shape,gain,b,tail,body,weight,delay]=contactTones[tone];
+        beep(a,dur,shape,gain);
+        beep(b,tail,body,weight,delay);
+        break;
+      }
       beep(140, 0.1, "sawtooth", 0.06);
       beep(90, 0.12, "square", 0.03, 0.02);
       break;

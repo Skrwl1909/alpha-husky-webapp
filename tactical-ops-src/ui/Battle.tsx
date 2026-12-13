@@ -1114,7 +1114,7 @@ export function BattleScreen() {
             const caster = units.find(unit => unit.id === effect.actorId);
             if (!caster || !effect.from) return null;
             const origin = fieldPercent(effect.from.c, effect.from.r);
-            return <div key={`cast-${effect.id}`} className={`t-skill-cast fx-affinity-${affinityFor(caster)}`} data-cast-name={effect.name}
+            return <div key={`cast-${effect.id}`} className={`t-skill-cast fx-affinity-${affinityFor(caster)}`} data-cast-name={effect.name} data-living-physical={combatFxTravelKind(effect.name)!=="none"||undefined}
               style={{ left: `${origin.x}%`, top: `${origin.y}%`, "--cast-ms": `${effect.durationMs}ms` } as CSSProperties}
               aria-hidden="true"><i className="t-skill-cast-core"/><i className="t-skill-cast-ring"/></div>;
           })}
@@ -1129,8 +1129,9 @@ export function BattleScreen() {
             const skinnedAttack = equippedArt && isPlayerVisualSlot(performer) &&
               (effect.name === "alpha_strike" || effect.name === "alpha_rend");
             const contact=ranged ? {x:to.x+"%",y:to.y+"%"} : meleeContactPosition(performer,effect.from,receiver);
+            const dx=to.x-from.x,dy=(to.y-from.y)*1.35, length=Math.hypot(dx,dy)||1;
             return <div key={"travel-"+effect.id} className={`t-choreo-travel ${ranged?"ranged":"melee"}`} data-living-skill={effect.name}
-              style={{"--from-x":from.x+"%","--from-y":from.y+"%","--to-x":contact.x,"--to-y":contact.y, "--travel-ms":effect.durationMs+"ms"} as CSSProperties} aria-hidden="true">
+              style={{"--from-x":from.x+"%","--from-y":from.y+"%","--to-x":contact.x,"--to-y":contact.y, "--travel-ms":effect.durationMs+"ms", "--approach-x":dx/length, "--approach-y":dy/length} as CSSProperties} aria-hidden="true">
               {ranged?<svg className="t-choreo-line t-living-directional" viewBox="0 0 100 100" preserveAspectRatio="none">
                 <line className="t-living-ray-tail" x1={from.x} y1={from.y} x2={to.x} y2={to.y} pathLength="100"/>
                 <line className="t-living-ray-head" x1={from.x} y1={from.y} x2={to.x} y2={to.y} pathLength="100"/>

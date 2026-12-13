@@ -53,6 +53,35 @@
  37%,58%{left:var(--to-x);top:var(--to-y)}
  94%,100%{left:var(--from-x);top:var(--from-y)}
 }
+/* Standard: read the original poses against a planted stance, a quick push-off,
+   and a short follow-through. Both attacks still touch at 37%; no added pause.
+   Only the temporary animation moves. The rings, legal tile and taps stay put. */
+@media(prefers-reduced-motion:no-preference){
+ :where(html:not(.ah-perf-lite) body:not(.ah-perf-lite)) #tacticalOpsRoot .t-battle .t-choreo-travel[data-living-skill=alpha_strike]>.t-choreo-actor{animation-name:t-living-strike-weight}
+ :where(html:not(.ah-perf-lite) body:not(.ah-perf-lite)) #tacticalOpsRoot .t-battle .t-choreo-travel[data-living-skill=alpha_rend]>.t-choreo-actor{animation-name:t-living-rend-weight}
+ /* Strikes already have physical tells. Drop their competing charge rings, not
+    the deliberate support/Howl cast cue or accepted recipient marks. */
+ :where(html:not(.ah-perf-lite) body:not(.ah-perf-lite)) #tacticalOpsRoot .t-battle .t-skill-cast[data-living-physical]{display:none}
+ /* Lift only proven weapon-contact visuals into the silhouette. The legal
+    recipient, board projection, target rings, ward and companion dust stay put. */
+ :where(html:not(.ah-perf-lite) body:not(.ah-perf-lite)) #tacticalOpsRoot .t-battle .t-living-directional,
+ :where(html:not(.ah-perf-lite) body:not(.ah-perf-lite)) #tacticalOpsRoot .t-battle .t-sprite-fx:is([data-living-atlas=alpha_strike],[data-living-atlas=alpha_rend],[data-living-atlas^=cnc_]):not([data-atlas-fallback]){translate:0 clamp(-13px,-2.75cqw,-7px)}
+}
+@keyframes t-living-strike-weight{
+ 0%{left:var(--from-x);top:var(--from-y);animation-timing-function:ease-out}
+ 15%{left:calc(var(--from-x) - var(--approach-x)*3px);top:calc(var(--from-y) - var(--approach-y)*2px);animation-timing-function:cubic-bezier(.57,.05,.78,.7)}
+ 37%,45%{left:var(--to-x);top:var(--to-y)}
+ 55%{left:calc(var(--to-x) + var(--approach-x)*2px);top:calc(var(--to-y) + var(--approach-y)*1px);animation-timing-function:cubic-bezier(.39,.02,.22,1)}
+ 95%,100%{left:var(--from-x);top:var(--from-y)}
+}
+@keyframes t-living-rend-weight{
+ 0%{left:var(--from-x);top:var(--from-y);animation-timing-function:ease-out}
+ 20%{left:calc(var(--from-x) - var(--approach-x)*5px);top:calc(var(--from-y) - var(--approach-y)*3px);animation-timing-function:cubic-bezier(.61,.06,.81,.69)}
+ 37%{left:var(--to-x);top:var(--to-y)}
+ 53%,58%{left:calc(var(--to-x) + var(--approach-x)*5px);top:calc(var(--to-y) + var(--approach-y)*3px)}
+ 62%{left:calc(var(--to-x) + var(--approach-x)*3px);top:calc(var(--to-y) + var(--approach-y)*2px);animation-timing-function:cubic-bezier(.46,.04,.2,1)}
+ 95%,100%{left:var(--from-x);top:var(--from-y)}
+}
 #tacticalOpsRoot .t-sprite-fx[data-living-atlas]:not([data-atlas-fallback]) .t-sprite-fx-clip{
  transform:rotate(var(--living-atlas-facing,0deg));
 }
