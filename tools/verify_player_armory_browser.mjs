@@ -12,7 +12,7 @@ const ORIGIN = 'https://app.alphahusky.win';
 const LOGO = /(?:^|\/)Ah\.png(?:\?|$)/i;
 const BASE = 'f9a13539d01cc35437d60d42d4ca0d8d2299a411';
 const sourceCache = new Map();
-const mime = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.json':'application/json','.mp4':'video/mp4','.jpg':'image/jpeg','.woff2':'font/woff2'};
+const mime = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.png':'image/png','.webp':'image/webp','.avif':'image/avif','.svg':'image/svg+xml','.json':'application/json','.mp4':'video/mp4','.jpg':'image/jpeg','.woff2':'font/woff2'};
 
 function source(path) {
   if (sourceCache.has(path)) return sourceCache.get(path);
@@ -122,7 +122,7 @@ try {
     await page.waitForFunction(()=>document.getElementById('equipped-character-img')?.naturalWidth>0 || document.querySelector('#equipped-root')?.dataset.preview==='failed');
     return page.locator('#equipped-root');
   }
-  const widths = BASELINE ? [[390,844]] : [[320,690],[360,780],[390,844],[430,932],[844,390],[1366,900]];
+  const widths = process.env.FROSTBORN_ONLY ? [] : BASELINE ? [[390,844]] : [[320,690],[360,780],[390,844],[430,932],[844,390],[1366,900]];
   for (const [width,height] of widths) {
     const scenario = fixture(false,false);
     const ctx=await browser.newContext({viewport:{width,height},hasTouch:width<=844,isMobile:width<=844,
@@ -191,7 +191,7 @@ try {
     console.log(`PASS ${BASELINE?'baseline':'armory'} ${width}x${height}: ${JSON.stringify(art)}`);
     await ctx.close();
   }
-  {
+  if (!process.env.FROSTBORN_ONLY) {
     const scenario=fixture(true,true);
     const ctx=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
     await ctx.route('**/*',scenario.route);
@@ -252,6 +252,84 @@ try {
     }
     console.log(`PASS ${BASELINE?'baseline':'armory'} equipped Frostborn and known companion at 390x844`);
     await ctx.close();
+  }
+
+
+  if (!BASELINE) for (const mode of ['standard','mobile-standard','lite','reduced','missing','slow-switch']) {
+    const mobile = mode === 'lite' || mode === 'mobile-standard';
+    const plays = mode === 'standard' || mode === 'mobile-standard';
+    const scenario = fixture(true,false);
+    const size = mobile ? {width:390,height:844} : {width:1100,height:850};
+    const ctx = await browser.newContext({viewport:size,hasTouch:mobile,isMobile:mobile,deviceScaleFactor:mobile?2:1,
+      reducedMotion:mode==='reduced'?'reduce':'no-preference'});
+    let idleRequests = 0, releaseIdle;
+    const idleGate = new Promise(resolve => { releaseIdle = resolve; });
+    await ctx.route('**/*',async route => {
+      if (new URL(route.request().url()).pathname.endsWith('/frostborn_idle_v1.avif')) {
+        idleRequests++;
+        if (mode==='missing') return route.fulfill({status:404});
+        if (mode==='slow-switch') await idleGate;
+      }
+      try { return await scenario.route(route); }
+      catch (e) { if (mode !== 'slow-switch') throw e; }
+    });
+    const page = await openGuest(ctx);
+    if (mode==='mobile-standard') await page.evaluate(()=>document.documentElement.classList.remove('ah-perf-lite'));
+    await page.evaluate(()=>window.openSkinsModal());
+    const stage = page.locator('#avatarBack .ah-skin-stage');
+    const idle = stage.locator('.ah-frostborn-idle');
+    const canvas = stage.locator('#skinCanvas');
+    const painted = () => page.waitForFunction(() => {
+      const c=document.getElementById('skinCanvas');
+      return c?.getContext('2d').getImageData(200,250,1,1).data[3]>0;
+    });
+    await painted();
+    assert.match(await page.locator('#skinInfoName').textContent(), /Frostborn/);
+    assert(await stage.evaluate(el=>el.getBoundingClientRect().right<=innerWidth+1));
+    if (plays) {
+      await page.locator('#avatarBack .ah-frostborn-idle-ready').waitFor();
+      await idle.waitFor({state:'visible'});
+      assert.equal(await canvas.evaluate(el=>getComputedStyle(el).visibility),'hidden');
+      assert.deepEqual(await idle.evaluate(img=>[img.naturalWidth,img.naturalHeight]),[384,576]);
+      assert.equal(idleRequests,1);
+      if (SHOTS) await page.screenshot({path:`${SHOTS}/frostborn-${mode}.png`});
+      if (mode==='mobile-standard') {
+        const initial = await idle.screenshot();
+        await page.waitForTimeout(700);
+        const next = await idle.screenshot();
+        assert(!initial.equals(next), 'the decoded frame changes inside the actual gallery');
+        if (SHOTS) {
+          await idle.screenshot({path:`${SHOTS}/frostborn-mobile-standard-detail.png`});
+        }
+      }
+      if (mode==='standard') {
+        await page.emulateMedia({reducedMotion:'reduce'});
+        await idle.waitFor({state:'detached'});
+        assert.equal(await canvas.evaluate(el=>getComputedStyle(el).visibility),'visible');
+      }
+    } else if (mode==='missing' || mode==='slow-switch') {
+      await page.waitForFunction(() => performance.getEntriesByType('resource').some(r=>r.name.endsWith('/frostborn_skin.webp')));
+      for (let i=0; i<30 && idleRequests<1; i++) await new Promise(r=>setTimeout(r,50));
+      assert.equal(idleRequests,1);
+      if (mode==='slow-switch') {
+        await page.locator('#skinButtons [data-skin="shardglass"]').click();
+        releaseIdle();
+        assert.match(await page.locator('#skinInfoName').textContent(), /Shardglass/);
+      }
+      await idle.waitFor({state:'detached'});
+      assert.equal(await canvas.evaluate(el=>getComputedStyle(el).visibility),'visible');
+    } else {
+      assert.equal(await idle.count(),0);
+      assert.equal(idleRequests,0);
+      assert.equal(await canvas.evaluate(el=>getComputedStyle(el).visibility),'visible');
+      if (SHOTS && mode==='lite') await page.screenshot({path:`${SHOTS}/frostborn-mobile-lite.png`});
+    }
+    await page.locator('#closeAvatar').click();
+    await stage.waitFor({state:'hidden'});
+    assert.equal(await idle.count(),0);
+    assert.equal(scenario.calls.some(c=>c.p==='/webapp/skins/equip'),false);
+    await ctx.close();
+    console.log(`PASS integrated Frostborn ${mode}: ${idleRequests} optional request(s)`);
   }
 
 } finally {await browser.close();}

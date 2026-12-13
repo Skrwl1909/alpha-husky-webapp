@@ -25,6 +25,54 @@
   const _animCache = new Map();
   let _previewSeq = 0;
 
+  const FROSTBORN_ART = "/assets/skins/frostborn_skin.webp";
+  const FROSTBORN_IDLE = "/assets/skins/frostborn_idle_v1.avif";
+  let stopIdle = () => {};
+
+  function showFrostbornIdle(seq) {
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    const root = document.documentElement;
+    const stage = skinCanvas?.parentElement;
+    const allowed = () => !document.hidden && reduce && !reduce.matches &&
+      !root.classList.contains("ah-perf-lite") &&
+      avatarBack?.classList.contains("is-open") && seq === _previewSeq;
+    if (!stage || !allowed() || !reduce.addEventListener || !window.MutationObserver ||
+        !HTMLImageElement.prototype.decode || navigator.connection?.saveData) return;
+
+    const idle = document.createElement("img");
+    idle.className = "ah-frostborn-idle";
+    idle.alt = "";
+    idle.hidden = true;
+    const watch = new MutationObserver(() => { if (!allowed()) stop(); });
+    const timeout = setTimeout(stop, 3500);
+    function stop() {
+      if (stopIdle !== stop) return;
+      stopIdle = () => {};
+      clearTimeout(timeout);
+      watch.disconnect();
+      document.removeEventListener("visibilitychange", stop);
+      reduce.removeEventListener("change", stop);
+      idle.remove();
+      idle.removeAttribute("src");
+      stage.classList.remove("ah-frostborn-idle-ready");
+    }
+
+    stopIdle = stop;
+    document.addEventListener("visibilitychange", stop);
+    reduce.addEventListener("change", stop);
+    watch.observe(root, {attributes:true, attributeFilter:["class"]});
+    watch.observe(avatarBack, {attributes:true, attributeFilter:["class"]});
+    stage.append(idle);
+    idle.addEventListener("error", stop, {once:true});
+    idle.src = FROSTBORN_IDLE;
+    idle.decode().then(() => {
+      if (stopIdle !== stop || !allowed()) return stop();
+      clearTimeout(timeout);
+      idle.hidden = false;
+      stage.classList.add("ah-frostborn-idle-ready");
+    }, stop);
+  }
+
   function dbg(msg, obj) {
     if (_dbg) console.log("[Skins]", msg, obj ?? "");
   }
@@ -119,6 +167,23 @@
       #avatarBack #skinPreviewImg.ah-skin-preview-media{
         object-fit:contain !important;
         object-position:center 36% !important;
+      }
+      #avatarBack .ah-frostborn-idle{
+        position:absolute;
+        inset:0;
+        width:100%;
+        height:100%;
+        z-index:2;
+        pointer-events:none;
+        filter:drop-shadow(0 10px 18px rgba(0,0,0,.20));
+      }
+      #avatarBack .ah-frostborn-idle[hidden]{ display:none; }
+      #avatarBack .ah-frostborn-idle-ready #skinCanvas{ visibility:hidden !important; transition:none !important; }
+      html.ah-perf-lite #avatarBack .ah-frostborn-idle{ display:none; }
+      html.ah-perf-lite #avatarBack .ah-frostborn-idle-ready #skinCanvas{ visibility:visible !important; }
+      @media (prefers-reduced-motion: reduce){
+        #avatarBack .ah-frostborn-idle{ display:none; }
+        #avatarBack .ah-frostborn-idle-ready #skinCanvas{ visibility:visible !important; }
       }
       #avatarBack .ah-skin-stage-frame{
         position:absolute;
@@ -430,6 +495,7 @@
   }
 
   function _cleanupPreview() {
+    stopIdle();
     _previewSeq++;
 
     if (skinPreviewImg) {
@@ -1049,7 +1115,8 @@
     return false;
   }
 
-  function renderSkinPreview(imgUrl, name, fallbackUrl, forceImg) {
+  function renderSkinPreview(imgUrl, name, fallbackUrl, forceImg, allowIdle = false) {
+    stopIdle();
     if ((!skinCtx || !skinCanvas) && !skinPreviewImg) return;
     syncCurrentAuraOverlay();
     syncCurrentFrameOverlay();
@@ -1130,6 +1197,7 @@
           ((skinCanvas.height - drawH) / 2) - (skinCanvas.height * 0.07)
         );
         skinCtx.drawImage(img, offsetX, offsetY, drawW, drawH);
+        if (allowIdle) showFrostbornIdle(seq);
       } catch (e) {
         dbg("renderSkinPreview failed", e);
 
@@ -1380,7 +1448,8 @@
         _selectedKey = key;
         refreshSkinButtonStates();
 
-        renderSkinPreview(previewUrl, s.name || s.key, s.fallback, !!s.animated);
+        renderSkinPreview(previewUrl, s.name || s.key, s.fallback, !!s.animated,
+          key === "frostborn" && previewUrl === FROSTBORN_ART);
 
         const meta = (key === "default") ? null : s;
         setSkinInfo(meta, key, owned);
