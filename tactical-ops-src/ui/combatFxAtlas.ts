@@ -3,6 +3,48 @@ import { GRID_COLS, GRID_ROWS, type BattleEvent, type CombatUnit } from "../comb
 import { unitSkills } from "../combat/skills";
 import { confirmedSkillCue, withSkillCueFootprint, type SkillCue } from "./confirmedSkillCue";
 export const FX_ROOT = "/images/tactical_ops/combat_fx/v1/";
+export const LIVING_FX_ROOT = "/images/tactical_ops/combat_fx/living-v1/";
+const PREMIUM_LIVING_SHEETS = new Set(["alpha_strike","alpha_rend","cnc_pressure","shadow_mend","shadow_pack_def_only","pet_bite"]);
+export const premiumLivingAtlas = (name:string) => PREMIUM_LIVING_SHEETS.has(name);
+export const directionalLivingAtlas = (name:string) => ["alpha_strike","alpha_rend","cnc_pressure","pet_bite"].includes(name);
+/** Only confirmed roster capabilities are warmed, never the full art pack. */
+export function livingAtlasRoster(units: readonly CombatUnit[]) {
+ const living=units.filter(u=>u.team==="ally"&&!u.defeated&&u.hp>0);
+ return [
+  ...(living.some(u=>u.role==="alpha")?["alpha_strike","alpha_rend"]:[]),
+  ...(living.some(u=>u.defId==="ally-02")?["cnc_pressure"]:[]),
+  ...(living.some(u=>u.defId==="ally-03")?["shadow_mend","shadow_pack_def_only"]:[]),
+  ...(living.some(u=>u.role==="companion")?["pet_bite"]:[]),
+ ].join(",");
+}
+export function mayLoadLivingAtlas() {
+ return !window.matchMedia("(prefers-reduced-motion: reduce)").matches &&
+    !document.querySelector("html.ah-perf-lite,body.ah-perf-lite");
+}
+const warmLivingPaths=new Set<string>();
+export function queueLivingAtlasWarm(roster:string) {
+ if(!roster||!mayLoadLivingAtlas())return;
+ const work=()=>{
+  if(document.visibilityState==="hidden"||!mayLoadLivingAtlas())return;
+  for(const name of roster.split(",")){
+   if(!PREMIUM_LIVING_SHEETS.has(name)||warmLivingPaths.has(name))continue;
+   const image=new Image();
+   image.decoding="async";image.fetchPriority="low";
+   warmLivingPaths.add(name);
+   image.onerror=()=>warmLivingPaths.delete(name);
+   image.src=LIVING_FX_ROOT+name+".webp";
+   // Decode at idle; only the small URL set is retained, never active image nodes.
+   void image.decode?.().catch(()=>warmLivingPaths.delete(name));
+  }
+ };
+ if(typeof window.requestIdleCallback==="function"){
+  const handle=window.requestIdleCallback(work,{timeout:650});
+  return ()=>window.cancelIdleCallback(handle);
+ }
+ const handle=window.setTimeout(work,450);
+ return ()=>window.clearTimeout(handle);
+}
+
 const DURATIONS: Record<string, number> = {
  alpha_strike:540,alpha_rend:680,alpha_howl:820,alpha_guard:640,
  cnc_thrust:500,cnc_lunge:580,cnc_pressure:720,cnc_interrupt:760,
@@ -53,13 +95,13 @@ export function fx(name:string,id:number,targetId?:string,terminal?:{c:number;r:
 }
 export function spriteEvents(actor:CombatUnit,skillId:string,events:readonly BattleEvent[],id:number,interrupted:boolean):CombatFx[] {
  const canonical=canonicalGrowthSkillId(skillId);
- const has=(type:string)=>events.some(e=>e.type===type);
+ const realAmount=(amount:unknown)=>typeof amount==="number"&&Number.isFinite(amount)&&amount>0;
  const status=(label:string)=>events.some(e=>e.type==="status" && (e.text||"").toUpperCase()===label);
- const recipients=(type:string)=>[...new Set(events.filter(e=>e.type===type && e.unitId).map(e=>e.unitId!))];
+ const recipients=(type:string)=>[...new Set(events.filter(e=>e.type===type && e.unitId && ((type!=="damage"&&type!=="heal")||realAmount(e.amount))).map(e=>e.unitId!))];
  const target=recipients("damage")[0]||recipients("status")[0]||recipients("heal")[0];
  const list:CombatFx[]=[];
  const add=(name:string,recipient?:string)=>list.push({ ...fx(name,id+list.length,recipient||actor.id), actorId:actor.id, from:{c:actor.c,r:actor.r} });
- const damage=has("damage"), heal=events.some(e=>e.type==="heal"&&(e.amount||0)>0);
+ const damage=recipients("damage").length>0, heal=recipients("heal").length>0;
  switch(canonical){
  case "alpha-strike":if(damage)add("alpha_strike",target);break;
  case "alpha-rend":if(damage)add("alpha_rend",target);break;
@@ -86,9 +128,23 @@ export function spriteEvents(actor:CombatUnit,skillId:string,events:readonly Bat
    const lead=list.find(e=>e.name==="cnc_interrupt")??list[0];
    const resolved = actor.skillIds && (cue.kind==="howl"||cue.kind==="pack") ? unitSkills(actor).find(skill=>skill.id===skillId) : undefined;
    const display = resolved?.targetType==="ALLY_AOE" ? withSkillCueFootprint(cue,resolved.radius,GRID_COLS,GRID_ROWS) : cue;
-   for(const e of list){if(e===lead)e.confirmedCue=display;else e.confirmedCueSibling=true;}
+   for(const e of list){if(e===lead){e.confirmedCue=display;if(cue.kind==="suppression")e.targetId=cue.targets[0].id;}else e.confirmedCueSibling=true;}
  }
  return list;
+}
+/** The Battle renderer owns one impact per exact recipient. Pack protection
+ * and healing can coexist in a receipt without being the same unit's effect. */
+export function livingImpactAtlases(effect: CombatFx): readonly {name:string;targetId?:string;terminal?:{c:number;r:number}}[] {
+ const cue=effect.confirmedCue;
+ if(effect.confirmedCueSibling||cue?.kind==="howl")return [];
+ if(!cue)return [{name:effect.name,targetId:effect.targetId,terminal:effect.terminal}];
+ if(cue.kind==="pack")return cue.targets.map(({id,mark})=>({
+   name:mark==="heal-ward"||mark==="heal"?"shadow_mend":"shadow_pack_def_only",
+   targetId:id,
+ }));
+ return cue.targets.map(({id,mark})=>({
+   name:cue.kind==="rend"?"alpha_rend":mark==="interrupt"?"cnc_interrupt":"cnc_pressure",targetId:id,
+ }));
 }
 export function pathfinderFx(actor:CombatUnit,moved:CombatUnit,id:number):CombatFx[] {
  if(!actor.defId.startsWith("pet:")||actor.combatMastery?.stage!==3||actor.combatMastery.selected!=="B")return [];

@@ -364,6 +364,11 @@ export const useBattleStore = create<Store>((set, get) => {
     const pressure = confirmedHowl && howlMotionAllowed();
     let didHowlSound=false;
     const contactId = get().pendingContactFxId;
+    // Snapshot the current event sequence: never borrow a still-mounted
+    // previous skill's tone for a later damage tick.
+    const contactEffect = contactId === null ? undefined : get().combatFx.find(fx => fx.id === contactId);
+    const hostileContact = get().enemyScene?.targetId;
+    let contactTonePlayed = false;
     const releaseContactFx = () => {
       if (contactId !== null && get().pendingContactFxId === contactId) set({pendingContactFxId:null});
     };
@@ -386,7 +391,12 @@ export const useBattleStore = create<Store>((set, get) => {
         if (experimentalContact) confirmCombatPresentationContact(experimentalContact, ev.unitId);
         showConsequence(confirmedHitConsequence(ev,get().battle.units,get().displayHp),g);
         revealHp(ev);
-        sfx("hit");
+        const impact = !contactTonePlayed && contactEffect?.targetId === ev.unitId ? contactEffect.name : undefined;
+        const hostile = !contactTonePlayed && hostileContact === ev.unitId;
+        if (impact || hostile) contactTonePlayed = true;
+        sfx("hit", hostile ? "machine" :
+          impact === "alpha_rend" ? "steel" : impact === "alpha_strike" ? "frost" :
+          impact?.startsWith("cnc_") ? "precision" : impact?.startsWith("pet_") ? "claw" : undefined);
         set({ impactId: ev.unitId, impactKey: impactSeq++ });
         const next = events[index + 1];
         const defeatText = next?.type === "defeat" && next.unitId === ev.unitId ? next.text || "DOWN" : undefined;

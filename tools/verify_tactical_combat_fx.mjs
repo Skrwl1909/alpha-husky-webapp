@@ -36,6 +36,28 @@ assert.equal(mod.pathfinderFx(pet,{...pet,c:4},1).length,0);
 assert.equal(mod.pathfinderFx(u("pet:p1"),{...pet,c:5},1).length,0);
 assert.equal(mod.spriteEvents(u("ally-03"),"u03-mend",[],1,false).length,0);
 assert.equal(mod.spriteEvents(u("ally-03"),"u03-pack",[s("DEF UP")],1,false).some(x=>x.name==="shadow_pack_heal_def"),false);
+const living=(skill,events,interrupt=false)=>mod.spriteEvents(u(skill.startsWith("u03-")?"ally-03":"ally-02"),skill,events,1,interrupt).flatMap(mod.livingImpactAtlases);
+assert.deepEqual(living("u03-pack",[{type:"heal",unitId:"a",amount:5},s("DEF UP","b"),s("GUARD","c")]),[
+ {name:"shadow_mend",targetId:"a"},{name:"shadow_pack_def_only",targetId:"b"},{name:"shadow_pack_def_only",targetId:"c"},
+]);
+assert.deepEqual(living("u03-pack",[{type:"heal",unitId:"a",amount:5},s("DEF UP","a")]),[{name:"shadow_mend",targetId:"a"}]);
+assert.deepEqual(living("u03-pack",[{type:"heal",unitId:"a",amount:0},s("DEF UP","b")]),[{name:"shadow_pack_def_only",targetId:"b"}]);
+assert.deepEqual(living("u02-suppress",[s("ATK DOWN")],true),[{name:"cnc_interrupt",targetId:"enemy"}],"interrupt owns the one visual");
+assert.deepEqual(living("u02-suppress",[s("ATK DOWN")]),[{name:"cnc_pressure",targetId:"enemy"}]);
+assert.equal(living("alpha-howl",[s("ATK UP","ally")]).length,0,"Howl owns its unchanged renderer");
+assert.equal(living("alpha-strike",[{type:"damage",unitId:"enemy",amount:0}]).length,0);
+assert.equal(living("pet-bite",[{type:"damage",unitId:"enemy",amount:NaN}]).length,0);
+assert.equal(living("u03-mend",[{type:"heal",unitId:"a",amount:5},{type:"heal",unitId:"b",amount:0}]).length,1);
+const premiumNames=["alpha_strike","alpha_rend","cnc_pressure","shadow_mend","shadow_pack_def_only","pet_bite"];
+let bytes=0;
+for(const name of premiumNames){
+  assert(mod.premiumLivingAtlas(name),name);
+  const file="images/tactical_ops/combat_fx/living-v1/"+name+".webp";
+  const raw=readFileSync(file);
+  assert.equal(raw.toString("ascii",8,12),"WEBP");
+  bytes+=raw.length;
+}
+assert(bytes<250_000&&bytes>0,"Premium atlas transfer budget ≤250 kB");
 const store=readFileSync("tactical-ops-src/store/battleStore.ts","utf8");
 const css=readFileSync("tactical-ops-src/tactical.css","utf8");
 assert(store.includes('publishFx([fx("objective_recover"'),"recover only after tryRecover.ok");

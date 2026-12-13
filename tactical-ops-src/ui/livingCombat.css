@@ -1,0 +1,109 @@
+/* Living combat: body motion is painted at the existing foot anchor.
+   No hit areas, simulation clocks, hazard layers or numeric cues move. */
+#tacticalOpsRoot .t-battle .t-living-status-ground{position:absolute;left:50%;bottom:-4px;width:65%;height:12px;transform:translateX(-50%);border-radius:50%;pointer-events:none;background:radial-gradient(ellipse,#8ef1d09e 0%,#51c8b447 39%,transparent 73%)}
+#tacticalOpsRoot .t-battle .t-token[data-living-aura=rally]>.t-living-status-ground{background:radial-gradient(ellipse,#ffd1848c 0%,#db934946 39%,transparent 73%)}
+#tacticalOpsRoot .t-battle .t-token.travel-ghost>.t-living-status-ground{opacity:.42}
+#tacticalOpsRoot .t-battle .t-token[data-living-look=left]>img.body:not(.t-enemy-ranged-pose){scale:-1 1}
+#tacticalOpsRoot .t-battle .t-token.active[data-living-role]:not(.is-moving,.attacking,.travel-ghost,.hit-reacting,.defeated) :is(img.body,.t-skinned-actor){
+ transform-origin:50% 94%;animation:t-living-idle 3600ms ease-in-out infinite;
+}
+@keyframes t-living-idle{0%,100%{translate:0 0}48%{translate:0 -1px}}
+#tacticalOpsRoot .t-battle .t-token[data-living-role]:not(.travel-ghost,.hit-reacting,.defeated)[data-living-cast^=cnc_]>img.body{
+ transform-origin:50% 93%;animation:t-living-braced-aim 460ms ease-out both;
+}
+#tacticalOpsRoot .t-battle .t-token[data-living-role]:not(.travel-ghost,.hit-reacting,.defeated)[data-living-cast^=shadow_]>img.body{
+ transform-origin:50% 93%;animation:t-living-channel 610ms ease-out both;
+}
+@keyframes t-living-braced-aim{0%,100%{transform:none}26%{transform:translateY(1.4px) scale(1.025,.96)}47%{transform:translateY(-1.6px) scale(.994,1.02)}68%{transform:translateY(.65px)}}
+@keyframes t-living-channel{0%,100%{transform:none}23%{transform:translateY(1.1px) scale(1.02,.977)}52%{transform:translateY(-1.9px) scale(.994,1.016)}72%{transform:translateY(-.55px)}}
+#tacticalOpsRoot .t-living-directional line{filter:none}
+#tacticalOpsRoot .t-living-directional .t-living-ray-tail{stroke:#66adc8;stroke-width:3.1;stroke-opacity:.56;stroke-dasharray:27 73;animation:t-living-ray var(--travel-ms) linear both}
+#tacticalOpsRoot .t-living-directional .t-living-ray-head{stroke:#e5fbff;stroke-width:1.3;stroke-dasharray:13 87;animation:t-living-ray var(--travel-ms) linear both}
+#tacticalOpsRoot [data-living-skill=cnc_lunge] .t-living-ray-tail{stroke:#e1a35f;stroke-width:4;stroke-dasharray:35 65}
+#tacticalOpsRoot [data-living-skill=cnc_lunge] .t-living-ray-head{stroke:#fff0cc;stroke-width:1.8}
+#tacticalOpsRoot [data-living-skill=cnc_pressure] .t-living-ray-head{stroke:#a6ebff;stroke-dasharray:5 4 3 88}
+@keyframes t-living-ray{0%,12%{opacity:0;stroke-dashoffset:100}24%{opacity:.82}46%{opacity:1;stroke-dashoffset:0}64%,100%{opacity:0;stroke-dashoffset:-10}}
+#tacticalOpsRoot .t-sprite-fx[data-living-atlas] .t-sprite-fx-sheet{display:block;max-width:none;object-fit:fill;pointer-events:none}
+#tacticalOpsRoot .t-sprite-fx[data-living-atlas] .t-sprite-fx-sheet[hidden]{display:none}
+#tacticalOpsRoot .t-sprite-fx[data-living-atlas]:not([data-living-atlas=alpha_howl]){filter:none}
+#tacticalOpsRoot .t-sprite-fx[data-living-atlas]:not([data-living-atlas=alpha_howl])::before,
+#tacticalOpsRoot .t-sprite-fx[data-living-atlas]:not([data-living-atlas=alpha_howl])::after{display:none}
+#tacticalOpsRoot .t-sprite-fx:is([data-living-atlas=alpha_strike],[data-living-atlas=cnc_thrust]){width:clamp(78px,21vw,133px);height:clamp(78px,21vw,133px)}
+#tacticalOpsRoot .t-sprite-fx:is([data-living-atlas=alpha_rend],[data-living-atlas=cnc_lunge]){width:clamp(92px,25vw,152px);height:clamp(92px,25vw,152px)}
+#tacticalOpsRoot .t-sprite-fx:is([data-living-atlas=shadow_mend],[data-living-atlas^=shadow_pack_]){width:clamp(78px,22vw,126px);height:clamp(78px,22vw,126px)}
+#tacticalOpsRoot .t-sprite-fx[data-living-atlas=alpha_howl] .t-sprite-fx-sheet{width:400%;height:300%}
+:where(html.ah-perf-lite,body.ah-perf-lite) #tacticalOpsRoot .t-battle :is(.t-living-directional,.t-living-status-ground){display:none}
+:where(html.ah-perf-lite,body.ah-perf-lite) #tacticalOpsRoot .t-battle .t-token:is(.active[data-living-role]:not(.is-moving,.attacking,.travel-ghost,.hit-reacting,.defeated),[data-living-cast]:not(.hit-reacting,.travel-ghost,.defeated)) :is(img.body,.t-skinned-actor){animation:none!important}
+@media(prefers-reduced-motion:reduce){
+ #tacticalOpsRoot .t-battle :is(.t-living-directional,.t-living-status-ground){display:none}
+ #tacticalOpsRoot .t-battle .t-token:is(.active[data-living-role]:not(.is-moving,.attacking,.travel-ghost,.hit-reacting,.defeated),[data-living-cast]:not(.hit-reacting,.travel-ghost,.defeated)) :is(img.body,.t-skinned-actor){animation:none!important}
+}
+
+/* Short, ground-anchored approach. The same contact time (37%) owns HP reveal.
+   Authored sheet frames keep their own silhouette; travel owns position only. */
+#tacticalOpsRoot .t-battle .t-choreo-travel.melee[data-living-skill]>.t-choreo-actor {animation-name:t-living-dash}
+#tacticalOpsRoot .t-battle .t-choreo-travel[data-living-skill=alpha_rend]>.t-choreo-actor {animation-name:t-living-rend}
+@keyframes t-living-dash{
+ 0%,12%{left:var(--from-x);top:var(--from-y)}
+ 37%,52%{left:var(--to-x);top:var(--to-y)}
+ 92%,100%{left:var(--from-x);top:var(--from-y)}
+}
+@keyframes t-living-rend{
+ 0%,17%{left:var(--from-x);top:var(--from-y)}
+ 37%,58%{left:var(--to-x);top:var(--to-y)}
+ 94%,100%{left:var(--from-x);top:var(--from-y)}
+}
+/* Standard: read the original poses against a planted stance, a quick push-off,
+   and a short follow-through. Both attacks still touch at 37%; no added pause.
+   Only the temporary animation moves. The rings, legal tile and taps stay put. */
+@media(prefers-reduced-motion:no-preference){
+ :where(html:not(.ah-perf-lite) body:not(.ah-perf-lite)) #tacticalOpsRoot .t-battle .t-choreo-travel[data-living-skill=alpha_strike]>.t-choreo-actor{animation-name:t-living-strike-weight}
+ :where(html:not(.ah-perf-lite) body:not(.ah-perf-lite)) #tacticalOpsRoot .t-battle .t-choreo-travel[data-living-skill=alpha_rend]>.t-choreo-actor{animation-name:t-living-rend-weight}
+ /* Strikes already have physical tells. Drop their competing charge rings, not
+    the deliberate support/Howl cast cue or accepted recipient marks. */
+ :where(html:not(.ah-perf-lite) body:not(.ah-perf-lite)) #tacticalOpsRoot .t-battle .t-skill-cast[data-living-physical]{display:none}
+ /* Lift only proven weapon-contact visuals into the silhouette. The legal
+    recipient, board projection, target rings, ward and companion dust stay put. */
+ :where(html:not(.ah-perf-lite) body:not(.ah-perf-lite)) #tacticalOpsRoot .t-battle .t-living-directional,
+ :where(html:not(.ah-perf-lite) body:not(.ah-perf-lite)) #tacticalOpsRoot .t-battle .t-sprite-fx:is([data-living-atlas=alpha_strike],[data-living-atlas=alpha_rend],[data-living-atlas^=cnc_]):not([data-atlas-fallback]){translate:0 clamp(-13px,-2.75cqw,-7px)}
+}
+@keyframes t-living-strike-weight{
+ 0%{left:var(--from-x);top:var(--from-y);animation-timing-function:ease-out}
+ 15%{left:calc(var(--from-x) - var(--approach-x)*3px);top:calc(var(--from-y) - var(--approach-y)*2px);animation-timing-function:cubic-bezier(.57,.05,.78,.7)}
+ 37%,45%{left:var(--to-x);top:var(--to-y)}
+ 55%{left:calc(var(--to-x) + var(--approach-x)*2px);top:calc(var(--to-y) + var(--approach-y)*1px);animation-timing-function:cubic-bezier(.39,.02,.22,1)}
+ 95%,100%{left:var(--from-x);top:var(--from-y)}
+}
+@keyframes t-living-rend-weight{
+ 0%{left:var(--from-x);top:var(--from-y);animation-timing-function:ease-out}
+ 20%{left:calc(var(--from-x) - var(--approach-x)*5px);top:calc(var(--from-y) - var(--approach-y)*3px);animation-timing-function:cubic-bezier(.61,.06,.81,.69)}
+ 37%{left:var(--to-x);top:var(--to-y)}
+ 53%,58%{left:calc(var(--to-x) + var(--approach-x)*5px);top:calc(var(--to-y) + var(--approach-y)*3px)}
+ 62%{left:calc(var(--to-x) + var(--approach-x)*3px);top:calc(var(--to-y) + var(--approach-y)*2px);animation-timing-function:cubic-bezier(.46,.04,.2,1)}
+ 95%,100%{left:var(--from-x);top:var(--from-y)}
+}
+#tacticalOpsRoot .t-sprite-fx[data-living-atlas]:not([data-atlas-fallback]) .t-sprite-fx-clip{
+ transform:rotate(var(--living-atlas-facing,0deg));
+}
+@media(prefers-reduced-motion:reduce){
+ #tacticalOpsRoot .t-battle .t-choreo-travel.melee[data-living-skill]>.t-choreo-actor{animation:none}
+}
+
+/* Exact shipped pet attack row, available only for matching unit art and
+   horizontal contact. Missing assets and other species keep the static pose. */
+#tacticalOpsRoot .t-battle .t-grounded-actor .t-living-pet-contact{position:absolute;inset:auto 0 0;width:100%;aspect-ratio:1;overflow:hidden;visibility:hidden;pointer-events:none}
+#tacticalOpsRoot .t-battle .t-grounded-actor .t-living-pet-contact[data-facing=right]{scale:-1 1}
+#tacticalOpsRoot .t-battle .t-grounded-actor[data-living-pet-sheet]>.t-motion-fallback{visibility:hidden}
+#tacticalOpsRoot .t-battle .t-grounded-actor[data-living-pet-sheet]>.t-living-pet-contact{visibility:visible}
+#tacticalOpsRoot .t-battle .t-grounded-actor .t-living-pet-contact>img{display:block;width:1000%;height:600%;max-width:none;transform:translateY(-16.6667%);animation:t-living-pet-bite var(--travel-ms) steps(1,end) both}
+@keyframes t-living-pet-bite {
+ 0%{transform:translate(0,-16.6667%)}10%{transform:translate(-10%,-16.6667%)}20%{transform:translate(-20%,-16.6667%)}
+ 29%{transform:translate(-30%,-16.6667%)}37%{transform:translate(-40%,-16.6667%)}46%{transform:translate(-50%,-16.6667%)}
+ 58%{transform:translate(-60%,-16.6667%)}70%{transform:translate(-70%,-16.6667%)}84%{transform:translate(-80%,-16.6667%)}96%,100%{transform:translate(-90%,-16.6667%)}
+}
+:where(html.ah-perf-lite,body.ah-perf-lite) #tacticalOpsRoot .t-battle .t-grounded-actor[data-living-pet-sheet]>.t-living-pet-contact{display:none}
+:where(html.ah-perf-lite,body.ah-perf-lite) #tacticalOpsRoot .t-battle .t-grounded-actor[data-living-pet-sheet]>.t-motion-fallback{visibility:visible}
+@media(prefers-reduced-motion:reduce){
+ #tacticalOpsRoot .t-battle .t-grounded-actor[data-living-pet-sheet]>.t-living-pet-contact{display:none}
+ #tacticalOpsRoot .t-battle .t-grounded-actor[data-living-pet-sheet]>.t-motion-fallback{visibility:visible}
+}

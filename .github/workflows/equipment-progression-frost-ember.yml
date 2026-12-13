@@ -27,7 +27,23 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - name: Install pinned Playwright Chromium
+        shell: bash
+        run: |
+          log="$(mktemp)"
+          trap 'rm -f "$log"' EXIT
+          if npx playwright install --with-deps chromium 2>&1 | tee "$log"; then
+            exit 0
+          fi
+          # This unrelated runner package source can 403 during apt update.
+          # Keep the same browser and all tests; use the runner's installed
+          # shared libraries. Any missing runtime dependency fails the job.
+          if ! grep -Eq 'Failed to fetch https://packages\.microsoft\.com/ubuntu/24\.04/prod/dists/noble/InRelease[[:space:]]+403[[:space:]]' "$log"; then
+            exit 1
+          fi
+          echo "::warning::Microsoft apt feed returned 403; using runner libraries with pinned Playwright Chromium"
+          npx playwright install chromium
+          node --input-type=module -e "import { chromium } from 'playwright'; const browser = await chromium.launch(); try { const page = await browser.newPage(); await page.setContent('<main>Chromium ready</main>'); if (await page.locator('main').textContent() !== 'Chromium ready') throw Error('Chromium runtime smoke failed'); } finally { await browser.close(); }"
       - run: node tools/verify_frost_ember_rarity.mjs
       - run: node tools/verify_forge_upgrade_impact_v1.mjs && node tools/verify_forge_field_test_v1.mjs
       - run: node tools/verify_frost_ember_browser.mjs
