@@ -7,7 +7,7 @@ type Project = (c: number, r: number) => {x: number; y: number};
 const glyph = {cut:"⌁",bleed:"⌁",rally:"»",guard:"◇",control:"⌄",interrupt:"×",heal:"+",ward:"◇","heal-ward":"✚"} as const;
 
 /** The ray/arc is decorative motion, never a cell highlight or declared damage area. */
-export function ConfirmedSkillFx({cue,units,project,ms,premiumHowl=false}:{cue:SkillCue;units:readonly (Cell & {id:string})[];project:Project;ms:number;premiumHowl?:boolean}) {
+export function ConfirmedSkillFx({cue,units,project,ms,premiumHowl=false, marksOnly=false}:{cue:SkillCue;units:readonly (Cell & {id:string})[];project:Project;ms:number;premiumHowl?:boolean;marksOnly?:boolean}) {
   const at = project(cue.from.c, cue.from.r);
   const targets = cue.targets.flatMap(t => {
     const u = units.find(unit => unit.id === t.id);
@@ -24,7 +24,7 @@ export function ConfirmedSkillFx({cue,units,project,ms,premiumHowl=false}:{cue:S
   const course = Math.atan2((first.y-at.y)/Math.max(stepY, .01), (first.x-at.x)/Math.max(stepX, .01))*180/Math.PI;
   const low = cue.area && project(cue.area.min.c, cue.area.min.r);
   const high = cue.area && project(cue.area.max.c, cue.area.max.r);
-  return <div className="t-confirmed-fx" data-effect={cue.kind} style={{"--cue-ms": `${ms}ms`} as CSSProperties} aria-hidden="true">
+  return <div className="t-confirmed-fx" data-effect={cue.kind} data-atlas-marks={marksOnly||undefined} style={{"--cue-ms": `${ms}ms`} as CSSProperties} aria-hidden="true">
     {premiumHowl && cue.kind==="howl" && cue.area && low && high && stepX>0 && stepY>0 &&
       <HowlPressureFx ms={ms} frame={{origin:at,lo:low,hi:high,step:{x:stepX,y:stepY},
         radius:Math.max(cue.from.c-cue.area.min.c,cue.area.max.c-cue.from.c,cue.from.r-cue.area.min.r,cue.area.max.r-cue.from.r)-.5}}/>}
@@ -39,19 +39,19 @@ export function ConfirmedSkillFx({cue,units,project,ms,premiumHowl=false}:{cue:S
         <path d="M47 14C69 7 84 20 89 33C96 50 85 73 72 83C54 98 28 87 16 74C6 61 13 36 24 27C31 21 39 19 47 14Z"/>
       </svg>
     </div>}
-    {low && high && <svg className="t-confirmed-fx-footprint" viewBox="0 0 100 100" preserveAspectRatio="none">
+    {!marksOnly && low && high && <svg className="t-confirmed-fx-footprint" viewBox="0 0 100 100" preserveAspectRatio="none">
       <rect x={low.x} y={low.y} width={high.x-low.x} height={high.y-low.y} vectorEffect="non-scaling-stroke"/>
     </svg>}
     {support && <svg className="t-confirmed-fx-support t-vfx-premium-thread" viewBox="0 0 100 100" preserveAspectRatio="none">
       <path className="t-vfx-thread-bed" d={support} vectorEffect="non-scaling-stroke"/>
       <path className="t-vfx-thread-core" d={support} pathLength="100" vectorEffect="non-scaling-stroke"/>
     </svg>}
-    {ranged && <svg className="t-confirmed-fx-ray t-vfx-pressure-line" viewBox="0 0 100 100" preserveAspectRatio="none">
+    {!marksOnly && ranged && <svg className="t-confirmed-fx-ray t-vfx-pressure-line" viewBox="0 0 100 100" preserveAspectRatio="none">
       <line className="t-vfx-line-bed" x1={at.x} y1={at.y} x2={first.x} y2={first.y} vectorEffect="non-scaling-stroke"/>
       <line className="t-vfx-line-core" x1={at.x} y1={at.y} x2={first.x} y2={first.y} vectorEffect="non-scaling-stroke"/>
     </svg>}
-    {cue.kind!=="howl"&&cue.kind!=="rend"&&<i className="t-vfx-caster-light" aria-hidden style={{left:`${at.x}%`,top:`${at.y}%`}}/>}
-    {cue.kind!=="howl"&&targets.map(target=><i key={`impact-${target.id}`} className="t-vfx-ground-impact" aria-hidden data-impact={target.mark}
+    {!marksOnly&&cue.kind!=="howl"&&cue.kind!=="rend"&&<i className="t-vfx-caster-light" aria-hidden style={{left:`${at.x}%`,top:`${at.y}%`}}/>}
+    {!marksOnly&&cue.kind!=="howl"&&targets.map(target=><i key={`impact-${target.id}`} className="t-vfx-ground-impact" aria-hidden data-impact={target.mark}
       style={{left:`${target.x}%`,top:`${target.y}%`,"--vfx-course":`${course}deg`} as CSSProperties}/>)}
     {targets.map(target => <span key={target.id} className="t-confirmed-fx-mark" data-mark={target.mark}
       style={{left:`${target.x}%`,top:`${target.y}%`}}>{glyph[target.mark]}</span>)}

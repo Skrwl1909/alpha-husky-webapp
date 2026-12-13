@@ -24,15 +24,24 @@ export function preloadAttackSheets() {
   for (const sheet of Object.values(ATTACK_SHEETS)) void load(sheet.src);
 }
 
-export function MotionActor({unit, className, src, fallback, sheet, mirrored=false, phase=37, poseScale=1, contactPose, contactPoseMirrored=false, contactPoseScale=1, sourceArchetype, contact=false}: {
+export function MotionActor({unit, className, src, fallback, sheet, mirrored=false, phase=37, poseScale=1, contactPose, contactPoseMirrored=false, contactPoseScale=1, sourceArchetype, contact=false, companionContact}: {
   unit:CombatUnit; className:string; src:string; fallback:string;
   sheet?:AttackSheet; mirrored?:boolean; phase?:37|42|49; poseScale?:number;
   contactPose?:string; contactPoseMirrored?:boolean; contactPoseScale?:number;
-  sourceArchetype?:string; contact?:boolean;
+  sourceArchetype?:string; contact?:boolean; companionContact?:"front"|"left"|"back"|"right";
 }) {
   const atlas = sheet ? ATTACK_SHEETS[sheet] : undefined;
   const [ready, setReady] = useState(false);
   const [readyContact, setReadyContact] = useState<string>();
+  const canonicalPetSprite = unit.sprite?.replace(/^https:\/\/app\.alphahusky\.win(?=\/images\/pet_progression\/v1\/)/, "");
+  const petAtlas = companionContact==="left"||companionContact==="right"
+    ? canonicalPetSprite==="/images/pet_progression/v1/husky_alpha.webp"?"/images/pet_arena/motion-v2/husky_alpha-organic-q82-1.webp"
+      : canonicalPetSprite==="/images/pet_progression/v1/icywolf_alpha.webp"?"/images/pet_arena/motion-v2/icywolf_alpha-shoulder-pilot-1.webp":undefined
+    : undefined;
+  const [petReady,setPetReady]=useState(false);
+  const usePetAtlas=!!petAtlas&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches&&
+    !document.querySelector("html.ah-perf-lite,body.ah-perf-lite");
+
   useEffect(() => {
     let active = true;
     if (contactPose) void load(contactPose).then(ok => {if (active && ok) setReadyContact(contactPose);});
@@ -52,13 +61,17 @@ export function MotionActor({unit, className, src, fallback, sheet, mirrored=fal
     "--sheet-mirror":mirrored?-1:1,
   } as CSSProperties;
   return <div className={`${className} t-grounded-actor${ready ? " has-frames" : ""}`} style={style}
-    data-motion-unit={unit.id} data-hound={sourceArchetype}
+    data-motion-unit={unit.id} data-hound={sourceArchetype} data-living-pet-sheet={usePetAtlas&&petReady||undefined}
     data-unit-pose={sourceArchetype ? (contact ? "contact" : "windup") : undefined} data-sheet={ready ? sheet : undefined} aria-hidden="true">
     <img className={`t-motion-fallback${mirrored && !sheet ? " is-mirrored" : ""}`} src={src} alt="" draggable={false} style={showContact ? {visibility:"hidden"} : undefined}
       onError={e=>{e.currentTarget.onerror=null;e.currentTarget.classList.remove("is-mirrored");e.currentTarget.src=fallback;}} />
     {showContact ? <img className="t-hound-contact-pose" alt="" draggable={false} src={contactPose}
       data-hound-key-pose={sourceArchetype} onError={()=>setReadyContact(undefined)}
       style={{width:`${contactPoseScale*100}%`,scale:contactPoseMirrored?"-1 1":undefined}}/> : null}
+    {usePetAtlas?<span className="t-living-pet-contact" data-facing={companionContact} aria-hidden>
+      <img src={petAtlas} alt="" draggable={false} onLoad={e=>setPetReady(e.currentTarget.naturalWidth===1920&&e.currentTarget.naturalHeight===1152)}
+        onError={()=>setPetReady(false)}/>
+    </span>:null}
     {atlas ? <span className={`t-attack-frames t-contact-${phase}`} style={{backgroundImage:`url("${atlas.src}")`}} /> : null}
   </div>;
 }
