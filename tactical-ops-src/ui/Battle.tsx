@@ -30,7 +30,7 @@ import { canRecover } from "../combat/battle";
 import { effectiveAtk, effectiveDef, effectiveSpd, STATUS_SHORT } from "../combat/effects";
 import { FALLBACK_SPRITE, OPERATION } from "../data/units";
 import { houndAttackPose, houndView } from "./houndDirectional";
-import { unitVisualStyle, meleeContactPosition, UNIT_VISUAL } from "./unitVisual";
+import { unitVisualStyle, unitPresence, meleeContactPosition, UNIT_VISUAL } from "./unitVisual";
 import { MotionActor, preloadAttackSheets } from "./MotionActor";
 import { ConfirmedHitAccent, deadAirFeelEnabled } from "./combatPresentation/DeadAirFeel";
 import { HoundKeyPoseLayer, useHoundKeyPose } from "./combatPresentation/HoundKeyPose";
@@ -200,7 +200,7 @@ export function Token({
   confirmedPulse = false,
   impactKey,
   traversal,
-  confirmedCast,
+  confirmedCast, presence=0,
   arena,
 }: {
   unit: CombatUnit;
@@ -229,6 +229,7 @@ export function Token({
   impactKey?: number;
   traversal?: ConfirmedTraversal;
   confirmedCast?: string;
+  presence?: number;
   arena?: {cols:number;rows:number;onTap?:()=>void;busy:boolean;compact:boolean;stacked:boolean;strike:boolean;windup:boolean;motion?:string;contactPose?:"strike"|"rend"};
 }) {
   const tokenRef=useRef<HTMLDivElement>(null);
@@ -373,6 +374,7 @@ export function Token({
     <div
       ref={tokenRef}
       data-living-role={!arena?unit.role:undefined}
+      data-visual-unit={!arena?unit.id:undefined}
       data-living-look={staticFacing?facing:undefined}
       data-living-cast={!arena?confirmedCast:undefined}
       data-living-aura={liveAura}
@@ -382,7 +384,7 @@ export function Token({
       data-mirror={arena && (arena.motion ? (lookAt?.c??unit.c)>unit.c :
         (src==="/images/tactical_ops/cnc_map_unit.webp"||src==="/images/tactical_ops/ally03.png") && (lookAt?.c??unit.c)<unit.c) || undefined}
       className={className}
-      style={{ left: `${pos.x}%`, top: `${pos.y}%`, ...unitVisualStyle(unit, battleSkin ? 1.23 : 1), zIndex: 4 + unit.r * 4 + (selected ? 2 : 0),
+      style={{ left: `${pos.x}%`, top: `${pos.y}%`, ...unitVisualStyle(unit, battleSkin ? 1.23 : 1, presence), zIndex: 4 + unit.r * 4 + (selected ? 2 : 0),
         ...(arena?{"--dir":Math.sign((lookAt?.c??unit.c)-unit.c),"--rise":Math.sign((lookAt?.r??unit.r)-unit.r)}:{}), "--motion-recoil-x": `${recoilX}px`, "--motion-recoil-y": `${recoilY}px` } as CSSProperties}
     >
       {arena?.motion && <span className="t-duel-sheet" aria-hidden><img key={arena.motion} src={arena.motion} alt=""
@@ -847,6 +849,9 @@ export function BattleScreen() {
 
   const equippedArt = useBattleSkinArt(identity);
   const unifiedHound = useUnifiedHoundArt();
+  const bodyPresence = useMemo(() => new Map(units.map(unit=>[
+    unit.id, unitPresence(unit, units, !!equippedArt && isPlayerVisualSlot(unit)),
+  ])), [units,equippedArt]);
   const idleTargets = useMemo(() => new Map(units
     .filter(unit => !unit.defeated && (allowDirectional(unit, identity) || (equippedArt && isPlayerVisualSlot(unit)) || houndView(unit, "front") || unit.sprite==="/images/tactical_ops/cnc_map_unit.webp" || unit.sprite==="/images/tactical_ops/ally03.png"))
     .map(unit => [unit.id, nearestOpponent(unit, units)] as const)), [units, identity, equippedArt]);
@@ -904,7 +909,7 @@ export function BattleScreen() {
       if (import.meta.env.DEV) console.info("[Tactical UX render]", { phase, reactRenderMs: Math.round(duration * 10) / 10 });
     }}>
     <div
-      className={`t-battle t-combat-hud-v3${feelB ? " t-feel-b" : ""}${training ? " is-foundation-training" : ""}${BATTLEFIELD_VNEXT_PREVIEW ? " battlefield-vnext-preview" : ""}${focusPresentation ? ` is-focusing focus-${focusPresentation.targetClass} effect-${focusPresentation.effectClass}` : ""}`}
+      className={`t-battle t-combat-hud-v3 t-visual-evolution${feelB ? " t-feel-b" : ""}${training ? " is-foundation-training" : ""}${BATTLEFIELD_VNEXT_PREVIEW ? " battlefield-vnext-preview" : ""}${focusPresentation ? ` is-focusing focus-${focusPresentation.targetClass} effect-${focusPresentation.effectClass}` : ""}`}
       data-projection="relay-overhead-v1"
       data-impact-kind={impactPresentation?.effectClass || "damage"}
       data-decision={presentation.mode}
@@ -1056,6 +1061,7 @@ export function BattleScreen() {
                 <Token
                   key={u.id}
                   unit={u}
+                  presence={bodyPresence.get(u.id)}
                   selected={u.id === activeId}
                   threatened={presentation.threatenedAllyIds.includes(u.id)}
                   validTarget={presentation.targetIds.includes(u.id)}
@@ -1090,11 +1096,11 @@ export function BattleScreen() {
             const facing=facingToward(enemyScene.from,enemyScene.to,"front");
             const pose=actor ? houndAttackPose(actor,enemyScene.style,facing) : null;
             const newHound = unifiedHound && !!actor && !!houndView(actor,facing);
-            const contact=actor && ["melee","heavy"].includes(enemyScene.style) ? meleeContactPosition(actor,enemyScene.from,enemyScene.to) : {x:to.x+"%",y:to.y+"%"};
+            const contact=actor && ["melee","heavy"].includes(enemyScene.style) ? meleeContactPosition(actor,enemyScene.from,enemyScene.to,bodyPresence.get(actor.id)) : {x:to.x+"%",y:to.y+"%"};
             const style={"--enemy-x":from.x+"%","--enemy-y":from.y+"%","--enemy-target-x":contact.x,"--enemy-target-y":contact.y,"--enemy-duration":enemyScene.durationMs+"ms"} as CSSProperties;
             return <div className={`t-hostile-scene t-hostile-${enemyScene.style}`} key={enemyScene.id} style={style} aria-hidden="true">
               {["melee","heavy"].includes(enemyScene.style)&&actor?<MotionActor
-                key={enemyScene.id} unit={actor}
+                key={enemyScene.id} unit={actor} presence={bodyPresence.get(actor.id)}
                 className={`t-motion-actor t-motion-${roleClass(actor) || "hound"}${pose && !newHound ? ` t-enemy-attack-pose t-enemy-attack-${actor.archetype?.toLowerCase()}` : ""}`}
                 sheet={actor.archetype === "SKIRMISHER" && (facing === "left" || facing === "right") ? "skirmisher" : undefined}
                 phase={enemyScene.style === "heavy" ? 49 : 42}
@@ -1128,7 +1134,7 @@ export function BattleScreen() {
             const ranged=travelKind==="beam";
             const skinnedAttack = equippedArt && isPlayerVisualSlot(performer) &&
               (effect.name === "alpha_strike" || effect.name === "alpha_rend");
-            const contact=ranged ? {x:to.x+"%",y:to.y+"%"} : meleeContactPosition(performer,effect.from,receiver);
+            const contact=ranged ? {x:to.x+"%",y:to.y+"%"} : meleeContactPosition(performer,effect.from,receiver,bodyPresence.get(performer.id));
             const dx=to.x-from.x,dy=(to.y-from.y)*1.35, length=Math.hypot(dx,dy)||1;
             return <div key={"travel-"+effect.id} className={`t-choreo-travel ${ranged?"ranged":"melee"}`} data-living-skill={effect.name}
               style={{"--from-x":from.x+"%","--from-y":from.y+"%","--to-x":contact.x,"--to-y":contact.y, "--travel-ms":effect.durationMs+"ms", "--approach-x":dx/length, "--approach-y":dy/length} as CSSProperties} aria-hidden="true">
@@ -1138,12 +1144,12 @@ export function BattleScreen() {
                 </svg>:
                 skinnedAttack && equippedArt ? <SkinnedActor skin={equippedArt} className="t-choreo-actor" direction={facingToward(effect.from, receiver, "front")}
                   pose={effect.name === "alpha_rend" ? "rend" : "strike"} duration={effect.durationMs}
-                  beat={pendingContactFxId === combatFx[0]?.id ? "windup" : "contact"} style={unitVisualStyle(performer, 1.23)} />
+                  beat={pendingContactFxId === combatFx[0]?.id ? "windup" : "contact"} style={unitVisualStyle(performer, 1.23, bodyPresence.get(performer.id))} />
                 : rc4 && rc4.actorId === performer.id && rc4.targetId === effect.targetId &&
                   effect.name === rc4.attacker.replace("-", "_") && allowDirectional(performer,identity)
                 ? <RC4Atlas active={rc4} clip={rc4.attacker} direction={rc4.attackerFacing} className="t-choreo-actor"
-                    style={{...unitVisualStyle(performer,1.65),transform:rc4GroundTransform,transformOrigin:rc4GroundOrigin}} />
-                : <MotionActor unit={performer} className={`t-choreo-actor t-motion-actor t-motion-${roleClass(performer) || "ally"}`}
+                    style={{...unitVisualStyle(performer,1.65,bodyPresence.get(performer.id)),transform:rc4GroundTransform,transformOrigin:rc4GroundOrigin}} />
+                : <MotionActor unit={performer} presence={bodyPresence.get(performer.id)} className={`t-choreo-actor t-motion-actor t-motion-${roleClass(performer) || "ally"}`}
                   sheet={effect.name === "alpha_strike" && allowDirectional(performer,identity) && ["left","right"].includes(facingToward(effect.from,receiver,"front")) ? "alpha" : undefined}
                   mirrored={(effect.name === "alpha_strike" && allowDirectional(performer,identity)
                     || performer.sprite==="/images/tactical_ops/ally03.png" || performer.role==="companion") &&
@@ -1177,7 +1183,7 @@ export function BattleScreen() {
               const facing=directionalLivingAtlas(impact.name)
                 ? Math.atan2((pos.y-origin.y)*1.35, pos.x-origin.x)*180/Math.PI : 0;
               return [<div key={impact.name+":"+impact.targetId} className={`t-sprite-fx ${impact.name==="alpha_howl"?"fx-area fx-support":""} ${combatFxVisualClasses(impact.name)}`}
-                data-living-atlas={impact.name} data-anchor={impact.targetId} style={{left:pos.x+"%",top:pos.y+"%","--living-atlas-facing":facing+"deg"} as CSSProperties} aria-hidden="true">
+                data-living-atlas={impact.name} data-receiver-role={"role" in anchor?anchor.role:undefined} data-anchor={impact.targetId} style={{left:pos.x+"%",top:pos.y+"%","--living-atlas-facing":facing+"deg"} as CSSProperties} aria-hidden="true">
                 <div className="t-sprite-fx-clip" style={{animationDuration:impactDuration+"ms"}}>
                   <img className="t-sprite-fx-sheet" alt="" draggable={false}
                     src={(premiumLivingAtlas(impact.name)&&mayLoadLivingAtlas()?LIVING_FX_ROOT:FX_ROOT)+impact.name+".webp"}

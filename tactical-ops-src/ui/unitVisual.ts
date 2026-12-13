@@ -23,12 +23,25 @@ export const UNIT_VISUAL = {
   poseWidth: { skirmisher: (279 / 288) / (203 / 512), bulwark: (266 / 288) / (343 / 512) },
 } as const;
 
-export function unitVisualStyle(unit: Pick<CombatUnit, "role" | "r">, poseScale = 1): CSSProperties {
+/** Render-only silhouette budget. Sparse heroes can carry more presence;
+ * broad shoulders/quadrupeds and adjacent ranks cannot borrow another tile. */
+export function unitPresence(unit: CombatUnit, roster: readonly CombatUnit[], customSkin = false): number {
+  const identity = unit.role === "alpha" ? 1 : unit.role === "companion" ? .73 :
+    unit.archetype === "BULWARK" ? .63 : unit.role === "hostile" ? .78 : .85;
+  const depth = .86 + Math.max(0, Math.min(1, unit.r / Math.max(1, GRID_ROWS - 1))) * .14;
+  const crowded = roster.some(other => other !== unit && !other.defeated &&
+    Math.abs(other.c - unit.c) + Math.abs(other.r - unit.r) === 1);
+  return Number((identity * depth * (crowded ? .80 : 1) * (customSkin ? .72 : 1)).toFixed(3));
+}
+
+export function unitVisualStyle(unit: Pick<CombatUnit, "role" | "r">, poseScale = 1, presence = 0): CSSProperties {
   const sizes = BATTLEFIELD_VNEXT_PREVIEW ? UNIT_VISUAL.vnext : UNIT_VISUAL.legacy;
   const role = unit.role === "alpha" ? "alpha" : unit.role === "leader" ? "leader" : unit.role === "hostile" ? "hound" : "default";
   const depth = Math.max(0, Math.min(4, Math.floor(unit.r * 4 / Math.max(1, GRID_ROWS - 1))));
   return {
-    width: poseScale === 1 ? sizes[role] : `calc(${sizes[role]} * ${poseScale})`,
+    width: presence
+      ? `calc(${sizes[role]} * ${poseScale} * (1 + var(--t-presence-bump, 0) * ${presence}))`
+      : poseScale === 1 ? sizes[role] : `calc(${sizes[role]} * ${poseScale})`,
     "--motion-depth": UNIT_VISUAL.depth[depth],
   } as CSSProperties;
 }
@@ -37,10 +50,10 @@ export function unitVisualStyle(unit: Pick<CombatUnit, "role" | "r">, poseScale 
  * This changes only the temporary picture, never the unit's legal destination.
  */
 export function meleeContactPosition(unit: Pick<CombatUnit, "role" | "r">,
-  from: {c:number;r:number}, to: {c:number;r:number}) {
+  from: {c:number;r:number}, to: {c:number;r:number}, presence = 0) {
   const point=fieldPercent(to.c,to.r);
   const dx=to.c-from.c,dy=to.r-from.r,length=Math.hypot(dx,dy)||1;
-  const width=unitVisualStyle(unit).width;
+  const width=unitVisualStyle(unit, 1, presence).width;
   return {
     x:`calc(${point.x}% - ${dx/length} * ${width} * 0.7)`,
     y:`calc(${point.y}% - ${dy/length} * ${width} * 0.7)`,

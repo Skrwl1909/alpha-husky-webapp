@@ -24,8 +24,8 @@ export function preloadAttackSheets() {
   for (const sheet of Object.values(ATTACK_SHEETS)) void load(sheet.src);
 }
 
-export function MotionActor({unit, className, src, fallback, sheet, mirrored=false, phase=37, poseScale=1, contactPose, contactPoseMirrored=false, contactPoseScale=1, sourceArchetype, contact=false, companionContact}: {
-  unit:CombatUnit; className:string; src:string; fallback:string;
+export function MotionActor({unit, className, src, fallback, sheet, mirrored=false, phase=37, poseScale=1, contactPose, contactPoseMirrored=false, contactPoseScale=1, sourceArchetype, contact=false, companionContact, presence=0}: {
+  unit:CombatUnit; className:string; src:string; fallback:string; presence?:number;
   sheet?:AttackSheet; mirrored?:boolean; phase?:37|42|49; poseScale?:number;
   contactPose?:string; contactPoseMirrored?:boolean; contactPoseScale?:number;
   sourceArchetype?:string; contact?:boolean; companionContact?:"front"|"left"|"back"|"right";
@@ -56,7 +56,7 @@ export function MotionActor({unit, className, src, fallback, sheet, mirrored=fal
   }, [atlas]);
   // The entire frame canvas is larger than the resting canvas. Articulated
   // limbs can extend outside the token without enlarging its body or hitbox.
-  const style={...unitVisualStyle(unit, sheet ? 1 : poseScale),
+  const style={...unitVisualStyle(unit, sheet ? 1 : poseScale, presence),
     "--sheet-width":`${(atlas?.widthFactor ?? 1)*100}%`,
     "--sheet-mirror":mirrored?-1:1,
   } as CSSProperties;

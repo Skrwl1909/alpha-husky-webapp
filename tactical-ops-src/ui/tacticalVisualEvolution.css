@@ -1,0 +1,135 @@
+/* Tactical Ops only. Art, visual anchors and tap geometry remain separate.
+   No new buffers, textures, events or animation clocks. */
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] {
+  --t-presence-bump:.35;
+  --t-command-cyan:#9be1ee;
+}
+@media(max-width:360px), (max-height:670px) {
+  #tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] {--t-presence-bump:.30}
+}
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-field-grade {
+  background:
+    linear-gradient(180deg,#08101980,transparent 18%,#0914210a 66%,#050d16b8),
+    radial-gradient(ellipse 75% 54% at 38% 37%,#507f9b31,transparent 80%),
+    linear-gradient(103deg,#7c301d21,transparent 32% 76%,#142b4826);
+}
+/* Lose visual priority, not information: out-of-range enemies must still be
+   readable during aim. Art is not recolored into a new team or status. */
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection].is-focusing .t-token.subdued:not(.defeated) {
+  opacity:.72;filter:saturate(.7) brightness(.91);
+}
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection].is-focusing .t-token.active .t-ring {filter:none}
+/* Quiet the planning grid without removing the actual legal movement layer. */
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-field .t-grid i {
+  width:7px;height:7px;opacity:.18;border-color:#a5c4d9;
+}
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-cell.move::before {
+  content:"";position:absolute;inset-inline:2px;top:50%;
+  height:clamp(14px,3.5cqh,25px);transform:translateY(-50%) skewX(-8deg);
+  pointer-events:none;border-radius:2px;
+  border:1px solid #79d9eb85;background:linear-gradient(150deg,#287b962c,#159eb81c);
+  box-shadow:inset 0 0 0 1px #09222a70;
+}
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-cell.move::after {
+  width:7px;height:7px;border-radius:1px;transform:translate(-50%,-50%) rotate(45deg);
+  border-color:#cefbff;background:#72cddd87;box-shadow:0 0 0 2px #0b2736;
+}
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-cell.move[data-threatened="true"]::before {
+  border-color:#ffbb939e;background:#a6392724;
+}
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-cell.move[data-threatened="true"]::after {
+  background:#452024;border-color:#ffccaa;box-shadow:0 0 0 2px #291017;
+}
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-cell.move:is(:hover,:focus-visible)::before {
+  border-color:#b9f6ff;background:#2baac046;
+}
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-cell.move[data-threatened="true"]:is(:hover,:focus-visible)::before {
+  border-color:#ffd3b3;background:#b44e3c4d;
+}
+
+/* Tight rim at the key light and a flat, occluding floor shadow. Stronger
+   edges without global bloom. Confirmed recoil keeps its own authored filter. */
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-token:not(.defeated,.hit-reacting)>.body,
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-motion-fallback {
+  filter:brightness(1.16) drop-shadow(0 -.7px .7px #c5e8ef89) drop-shadow(0 1px 1px #050b13);
+}
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-token.enemy:not(.defeated,.hit-reacting)>.body,
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-hostile-scene .t-motion-fallback {
+  filter:brightness(1.17) drop-shadow(0 -.65px .7px #e8b59485) drop-shadow(0 1px 1px #160b0a);
+}
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-token.acted:not(.active,.hit-reacting,.defeated,.subdued) {filter:saturate(.89) brightness(.96)}
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-token .t-alpha-ground-shadow,
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-token.directional-hound::before,
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-grounded-actor::before {
+  height:8px;bottom:-3px;background:radial-gradient(ellipse,#01050bd9 10%,#050b168f 39%,transparent 75%);
+}
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-token.pet-actor img.body {max-height:9.4cqh}
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-token .t-ring {
+  width:min(87%,var(--t-presence-ring-cap,43px));filter:none;
+}
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-token:not(.active,.targetable,.is-confirmed-threat-target) .t-ring {opacity:.72}
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-token.enemy:not(.active,.is-confirmed-threat-target) .t-ring {color:#f08e7c}
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-token.ally.alpha.active:not(.is-confirmed-threat-target,.targetable) .t-ring {color:#fbd797}
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-token.active .t-ring {width:min(107%,49px)}
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-p2-active-marker {
+  padding-inline:6px;border-color:#7dcdda;background:#0a1e28;
+  letter-spacing:.08em;text-shadow:none;box-shadow:0 1px 0 #01060a;
+}
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-enemy-archetype {
+  border-color:#583d38;background:#17191e;color:#ffe3d0;box-shadow:none;
+}
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-target-reticle {
+  animation:none;width:min(91%,44px);opacity:1;aspect-ratio:.84;
+}
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-target-reticle i {width:8px;height:8px;filter:none;opacity:1}
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-target-reticle.enemy i {border-color:#ffe0ae}
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-target-reticle.ally i {border-color:#b4f5e9}
+
+/* The two instrument rails share metal, type and pressed/disabled hierarchy.
+   No dimensions of the dock, HUD or interactive controls are changed. */
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-visual-evolution .t-battle-hud-rail {
+  background:linear-gradient(180deg,#0d1f2a,#050d16);
+  box-shadow:inset 0 -1px #52707f88;
+}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-visual-evolution .t-battle-hud-rail:not([data-last-howl]) button.t-hud-card {
+  background:linear-gradient(152deg,#193340,#0a1824 65%);
+  box-shadow:inset 0 1px 0 #7a9eae2c,0 1px 1px #030810;
+  border-top-color:#43606e;border-bottom-color:#253945;
+}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-visual-evolution .t-battle-hud-rail:not([data-last-howl]) .t-hud-card.is-expanded {background:#172b39}
+#tacticalOpsRoot .t-visual-evolution[data-projection] .t-command-cue {
+  background:linear-gradient(105deg,#102938f4,#081521ee);
+  border-color:#476678;border-inline-start-color:var(--hud-decision,var(--t-command-cyan));border-radius:4px;
+}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-visual-evolution .t-dock {
+  background:linear-gradient(180deg,#162c3a,#07121d 88%);
+  box-shadow:inset 0 1px 0 #78949e9c,0 -3px 10px #050b13ad;
+}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-visual-evolution .t-dock :is(.t-act,.t-icon-btn,.t-skip):not(:disabled) {
+  border-color:#587988;background:linear-gradient(148deg,#204354,#10202d 67%);
+  box-shadow:inset 0 1px #7a9dac35;
+}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-visual-evolution .t-dock :is(.t-act[aria-pressed="true"],.t-act-obj,.t-icon-btn[aria-label="Cancel targeting"]):not(:disabled) {
+  border-color:#ebc393;background:linear-gradient(145deg,#4a3a29,#1b2732 75%);
+  box-shadow:inset 0 1px #ffe1ac69;
+}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-visual-evolution .t-dock .t-act .meta[data-action-state="READY"]{color:#c6edf2}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-visual-evolution .t-dock .t-act .meta{font-variant-numeric:tabular-nums}
+
+/* The frost/gold sheets and audio still start on the original contact beat.
+   A taller target presents the same cut slightly higher; pet dust and wards
+   remain on the floor and Howl never enters these selectors. */
+@media(prefers-reduced-motion:no-preference) {
+  :where(html:not(.ah-perf-lite) body:not(.ah-perf-lite)) #tacticalOpsRoot .t-visual-evolution .t-sprite-fx[data-living-atlas=alpha_rend]:not([data-atlas-fallback]) {
+    width:clamp(96px,28vw,158px);height:clamp(96px,28vw,158px);
+  }
+  :where(html:not(.ah-perf-lite) body:not(.ah-perf-lite)) #tacticalOpsRoot .t-visual-evolution .t-sprite-fx:is([data-living-atlas=alpha_strike],[data-living-atlas=alpha_rend]):is([data-receiver-role=alpha],[data-receiver-role=support],[data-receiver-role=leader]):not([data-atlas-fallback]) {
+    translate:0 clamp(-17px,-3.7cqw,-9px);
+  }
+}
+:where(html.ah-perf-lite,body.ah-perf-lite) #tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] :is(.t-token>.body,.t-motion-fallback) {filter:none}
+@media(forced-colors:active) {
+  #tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-cell.move::before {border-color:Highlight;background:none}
+  #tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-cell.move::after {border-color:Highlight;background:Highlight}
+  #tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-target-reticle i {border-color:Highlight}
+}
