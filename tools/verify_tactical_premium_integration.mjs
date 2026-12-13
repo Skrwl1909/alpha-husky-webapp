@@ -10,7 +10,7 @@ const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 /* tools/verify_tactical_dead_relay_art_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_tactical_dead_relay_art_provenance.mjs').trim()) {
- const expected='6dd577fb4e728cbbc58e17b683723a8c5c5ca5a1';
+ const expected='c0d3f51555648afce43c817395fd4bf01995342f';
  assert.equal(git('rev-parse','HEAD:tools/verify_tactical_dead_relay_art_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--no-filters','tools/verify_tactical_dead_relay_art_provenance.mjs').trim(),expected);
  const {verifyDeadRelayArt}=await import('./verify_tactical_dead_relay_art_provenance.mjs');

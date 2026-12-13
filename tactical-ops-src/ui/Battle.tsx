@@ -849,7 +849,7 @@ export function BattleScreen() {
   },[selectedMission,presentationRun,presentationMotion.enabled]);
   const mission = selectedMission===DEAD_AIR_ID?DEAD_AIR_DISPLAY:selectedMission===COLD_ID?COLD_APPROACH_DISPLAY:getMissionDef(selectedMission);
   const relit = !lastHowl && selectedMission === "dead-relay-courier";
-  const fieldArt = missionBattlefield(lastHowl ? getMissionDef("field-relay-recovery") : mission).art;
+  const fieldArt = missionBattlefield(mission).art;
   const sceneArt = deadRelayArt(fieldArt, relit);
   useEffect(() => { preloadAttackSheets(relit); }, [relit]);
   const onboardingEnabled = useBattleStore((s) => s.onboardingEnabled);
@@ -942,12 +942,15 @@ export function BattleScreen() {
             else cancel();
           }}
         >
-          <img key={sceneArt} className="t-field-art" src={sceneArt} alt="" onError={e => {
+          {lastHowl
+            ? <img className="t-field-art" src={missionBattlefield(getMissionDef("field-relay-recovery")).art} alt="" />
+            : !relit ? <img className="t-field-art" src={missionBattlefield(mission).art} alt="" />
+            : <img key={sceneArt} className="t-field-art" src={sceneArt} alt="" onError={e => {
             if (sceneArt !== fieldArt && e.currentTarget.getAttribute("src") === sceneArt) {
               e.currentTarget.dataset.canonicalFallback = "true";
               e.currentTarget.src = fieldArt;
             }
-          }} />
+          }} />}
           <div className="t-field-grade" />
           <div className="t-vignette" />
           <div className={`t-command-cue${combatMoment ? " t-master-moment-cue" : ""}`} role="status" aria-live="polite" aria-atomic="true">
