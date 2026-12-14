@@ -393,12 +393,20 @@ export function Token({
       : undefined : undefined;
   const recoilX = hitFrom ? Math.sign(unit.c - hitFrom.c) * 7 : 0;
   const recoilY = hitFrom ? Math.sign(unit.r - hitFrom.r) * 5 : 0;
-  const allyAtlas=useAllyFactoryAtlas(allyFactory?tacticalAllyAtlas(unit):undefined,!busy&&!arena?.busy&&!attacking&&!hitReacting&&!allyMendBeat);
+  const allyAtlasKey=allyFactory?tacticalAllyAtlas(unit):undefined;
+  const quietAlly=!busy&&!arena?.busy&&!attacking&&!hitReacting&&!allyMendBeat;
+  const allyAtlas=useAllyFactoryAtlas(allyAtlasKey,quietAlly);
+  const shadowLeft=useAllyFactoryAtlas(allyAtlasKey==="shadow"?"shadowLeft":undefined,quietAlly);
+  const cncLeft=useAllyFactoryAtlas(allyAtlasKey==="cnc"?"cncLeftHit":undefined,quietAlly);
   const factoryFacing=lateralAllyFacing(unit,allyAtlas?.key==="cnc"?hitFrom:allyMendTarget);
   const factoryPose=!travelGhost&&!missingBody&&!unit.defeated&&!rc4Reaction?.target&&factoryFacing
     ? allyAtlas?.key==="cnc"&&allyHitStable&&hitReacting&&hp>0?"hit"
       : allyAtlas?.key==="shadow"&&allyMendBeat&&!hitReacting?"rend":undefined
     : undefined;
+
+  const authoredLeft=factoryFacing==="left"
+    ? factoryPose==="rend"?shadowLeft:factoryPose==="hit"?cncLeft:null
+    : null;
 
   return (
     <>
@@ -423,7 +431,10 @@ export function Token({
       {liveAura?<i aria-hidden="true" className="t-living-status-ground"/>:null}
       {relit && !travelGhost && !unit.defeated ? <i className="t-relay-cast-shadow" aria-hidden="true" /> : null}
       <Ring selected={selected} guarding={unit.statuses.some((s) => s.type === "GUARD") && !unit.defeated} />
-      {selected && !unit.defeated ? <span className="t-p2-active-marker" aria-hidden="true">ACTIVE</span> : null}
+      {/* A travel ghost or confirmed reaction does not have a stable place for
+          the floating label. Keep the existing ring and Acting Unit HUD. */}
+      {selected && !unit.defeated && (arena || hp > 0 && !travelGhost && !hitReacting)
+        ? <span className="t-p2-active-marker" aria-hidden="true">ACTIVE</span> : null}
       {threatened && !unit.defeated ? <span className="t-p2-threat-marker" aria-hidden="true">!</span> : null}
       {targeting && validTarget && !unit.defeated ? (
         <span className={`t-target-reticle ${unit.team}`} aria-hidden="true">
@@ -464,10 +475,10 @@ export function Token({
         else if (useRoleFallback) setBoardArtError(src);
       }} />}
       {factoryPose&&allyAtlas?<SkinnedActor key={factoryPose==="hit"?impactKey:"ally-mend"}
-          skin={allyAtlas} direction="front" pose={factoryPose}
+          skin={authoredLeft??allyAtlas} direction={authoredLeft?"left":"front"} pose={factoryPose}
           beat={factoryPose==="rend"?allyMendBeat:undefined}
           style={{position:"absolute",left:"50%",bottom:"-1.6%",height:"103%",width:"auto",
-            transform:`translateX(-50%) scaleX(${factoryFacing==="left"?-1:1})`,animation:"none"}} />:null}
+            transform:`translateX(-50%) scaleX(${factoryFacing==="left"&&!authoredLeft?-1:1})`,animation:"none"}} />:null}
       {rc4Reaction?.target ? <RC4Atlas active={rc4Reaction} clip={rc4Reaction.target} direction={rc4Reaction.targetFacing}
         style={{position:"absolute",left:"50%",top:"100%",transform:rc4GroundTransform,width:"165%"}} /> : null}
       {hp<=0 ? null : (
