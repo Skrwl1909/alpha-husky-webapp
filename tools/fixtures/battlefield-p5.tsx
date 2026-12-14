@@ -53,6 +53,7 @@ function confirmedCast(actorId:string,skillId:string,targetId?:string){
 (window as any).fixture={store,seed,announce,prune,resolve,confirmedCast,engine,scheduler,skills:()=>{const b=store.getState().battle;return availableSkills(b,b.units.find(u=>u.id===b.activeId)!);},grid:()=>({cols:GRID_COLS,rows:GRID_ROWS})};
 const params=new URLSearchParams(location.search);seed(params.get('scene')||'hold',params.get('v1')!=='1');
 if(params.has('threat'))announce(Number(params.get('threat'))||1);
+if(params.has('replay'))store.setState({replayRun:{runId:'history'} as any});
 createRoot(document.getElementById('mount')!).render(<BattleScreen/>);
 
 // Mirrors production bootstrap ensureBattlefieldGeometry, including its 160px floor.
