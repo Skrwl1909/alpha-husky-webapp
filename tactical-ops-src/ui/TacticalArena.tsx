@@ -1,5 +1,5 @@
 import {sfx, unlockAudio} from "../audio";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { ChevronLeft, Crosshair, Flag, PawPrint, Plus } from "lucide-react";
 import { STATUS_SHORT } from "../combat/effects";
 import { cellKey, FIELD_PROJECTION, fieldPercentForGrid } from "../combat/movement";
@@ -9,9 +9,9 @@ import type { CombatUnit } from "../combat/types";
 import { confirmedSkillCue } from "./confirmedSkillCue";
 import { ConfirmedSkillFx } from "./ConfirmedSkillFx";
 import { Token } from "./Battle";
-import { useBattleSkinArt } from "./combatPresentation/SkinnedActor";
+import { SkinnedActor,useBattleSkinArt,type BattleSkin } from "./combatPresentation/SkinnedActor";
 import { tacticalHybridEnabled,useTacticalMotionPolicy } from "./combatPresentation/TacticalHybrid";
-import { arenaDefaultAppearance,arenaOwnSkinKey,confirmedArenaEdges,isArenaLocalAppearanceSlot } from "./combatPresentation/arenaPresentation";
+import { arenaDefaultAppearance,arenaOwnSkinKey,confirmedArenaEdges,confirmedArenaOwnKnockout,isArenaLocalAppearanceSlot } from "./combatPresentation/arenaPresentation";
 import { resolvePlayerIdentity } from "../host/identity";
 import { unitPresence } from "./unitVisual";
 import type {ConfirmedTraversal} from "./combatPresentation/motion";
@@ -96,7 +96,10 @@ function motionSheet(sprite?:string){
 function compactMotion(){
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches || !!document.querySelector("html.ah-perf-lite,body.ah-perf-lite");
 }
-function Board({view,choices,busy,chosen,onCommand,tape,steps}:{view:ArenaView;choices:ArenaLegal[];busy:boolean;chosen:string|null;onCommand:(c:ArenaLegal)=>void;tape:string;steps?:Record<string,ConfirmedTraversal>}){
+type OwnAtlasSnapshot={tape:string;skin:BattleSkin};
+type ConfirmedKnockout=NonNullable<ReturnType<typeof confirmedArenaOwnKnockout>>;
+type ReceiptKnockout=ConfirmedKnockout&{skin:BattleSkin;downStartMs:number};
+function Board({view,choices,busy,chosen,onCommand,tape,steps,onBoardAtlas}:{view:ArenaView;choices:ArenaLegal[];busy:boolean;chosen:string|null;onCommand:(c:ArenaLegal)=>void;tape:string;steps?:Record<string,ConfirmedTraversal>;onBoardAtlas:RefObject<OwnAtlasSnapshot|null>}){
   const hybrid=tape.endsWith(":live")&&tacticalHybridEnabled();
   const standardHybrid=useTacticalMotionPolicy(hybrid);
   // Freeze this presentation choice per live board/match. Never applied to
@@ -160,7 +163,14 @@ function Board({view,choices,busy,chosen,onCommand,tape,steps}:{view:ArenaView;c
   const skillCue=cueRows.find(row=>row.team==="ally")??cueRows.at(-1);
 
   const atlas=useBattleSkinArt(arenaDefaultAppearance);
-  const ownAtlas=useBattleSkinArt({equippedBattleSkinKey:key??undefined});
+  const ownAtlas=useBattleSkinArt({equippedBattleSkinKey:key??undefined},standardHybrid&&
+    battle.units.some(u=>isArenaLocalAppearanceSlot(u)&&u.sprite===baseAlphaArt),!busy&&!chosen&&!cues.length&&!view.result);
+  useLayoutEffect(()=>{
+    if(!ownAtlas||!standardHybrid||view.result||!battle.units.some(isArenaLocalAppearanceSlot))return;
+    const snapshot={tape,skin:ownAtlas};
+    onBoardAtlas.current=snapshot;
+    return ()=>{if(onBoardAtlas.current===snapshot)onBoardAtlas.current=null;};
+  },[ownAtlas,standardHybrid,view.result,battle.units,tape,onBoardAtlas]);
   const intents=new Map(choices.flatMap(c=>c.type==="move"?[[cellKey(c.c,c.r),c] as const]:[]));
   const targets=new Map(choices.flatMap(c=>c.type==="skill"&&c.targetId?[[c.targetId,c] as const]:[]));
   const place=(c:number,r:number)=>{const p=fieldPercentForGrid(c,r,cols,rows);return {left:`${p.x}%`,top:`${p.y}%`};};
@@ -305,7 +315,9 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
   const opLock=useRef(false);
   const alive=useRef(true);
   const match=state.match;
-  const transition=useRef<{match:ArenaMatch;steps:Record<string,ConfirmedTraversal>}|null>(null);
+  const boardAtlas=useRef<OwnAtlasSnapshot|null>(null);
+  const transition=useRef<{match:ArenaMatch;steps:Record<string,ConfirmedTraversal>;
+    knockout?:ConfirmedKnockout;finish?:ReceiptKnockout}|null>(null);
   const opponents=historyRival&&!state.opponents.some(o=>o.id===historyRival.id)?[historyRival,...state.opponents]:state.opponents;
   const enemy=opponents.find(o=>o.id===opponentId);
   const squadReady=squad[0]==="alpha"&&squad.length===3&&new Set(squad).size===3&&
@@ -366,7 +378,21 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
     void transact(async()=>{
       const next=await commandArenaMatch(match,command);
       if(alive.current){
-        transition.current={match:next,steps:tacticalHybridEnabled()?confirmedArenaEdges(match,next):{}};
+        const knockout=confirmedArenaOwnKnockout(match,next)??undefined;
+        const current=boardAtlas.current;
+        let finish:ReceiptKnockout|undefined;
+        if(next.result&&current?.tape===`${match.id}:live`&&!compactMotion()){
+          if(knockout)finish={...knockout,skin:current.skin,downStartMs:0};
+          else if(transition.current?.match===match&&transition.current.knockout){
+            // Only continue an animation visibly in progress at the last
+            // accepted revision. Never replay a previously completed knockout.
+            const frame=screenRef.current?.querySelector<HTMLElement>(
+              '.t-arena-battle:not([hidden]) .t-token.ally.alpha canvas[data-unit-pose="down"]'
+            )?.dataset.unitFrame;
+            if(frame==="17"||frame==="18")finish={...transition.current.knockout,skin:current.skin,downStartMs:frame==="18"?70:0};
+          }
+        }
+        transition.current={match:next,steps:tacticalHybridEnabled()?confirmedArenaEdges(match,next):{},knockout,finish};
         setState(s=>({...s,match:next}));
       }
     },true);
@@ -380,11 +406,13 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
     setHistoryRival(rival);setOpponent(rival.id);openTab("battle");
   };
   const openReplay=(id:string,revision:number)=>void transact(async()=>{
+    if(transition.current)transition.current.finish=undefined;
     const r=await loadArenaReplay({id,revision});
     if(alive.current){setReplayId(id);setReplay(r);setReplayIndex(0);}
   });
   const terminal=showMatch&&match?.result;
   const view=replay?replay.frames[replayIndex]:showMatch?match:null;
+  const finish=terminal&&!replay&&!compactMotion()&&transition.current?.match===match?transition.current?.finish:null;
   const phase=!view?"prepare":replay?"replay":terminal?"result":"combat";
   useEffect(()=>{screenRef.current?.scrollTo({top:0});},[phase,screen]);
   const unit=view?.battle.units.find(u=>u.id===view.battle.activeId);
@@ -528,7 +556,7 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
       <section hidden={Boolean(terminal&&!replay)} className="t-panel t-arena-battle" aria-label={replay?"Recorded duel replay":"Tactical Arena battlefield"}>
         <div className="t-arena-row t-arena-status"><div><strong>{replay?"Recorded replay":terminal?"Duel finished":`Round ${view.battle.round}`}</strong>
           </div><span className="t-duel-goal">First to 3</span><b aria-label="Relay score">Relay <span>{view.score.ally}</span> – <span>{view.score.enemy}</span></b></div>
-        <Board view={view} choices={replay?[]:choices} busy={busy} chosen={chosen} onCommand={submit} steps={!replay&&transition.current?.match===match?transition.current.steps:undefined} tape={replay?`${replayId}:replay`:`${match?.id}:live`}/>
+        <Board view={view} onBoardAtlas={boardAtlas} choices={replay?[]:choices} busy={busy} chosen={chosen} onCommand={submit} steps={!replay&&transition.current?.match===match?transition.current.steps:undefined} tape={replay?`${replayId}:replay`:`${match?.id}:live`}/>
         {replay?<><div className="t-arena-row">
           <button className="t-btn" disabled={replayIndex===0} onClick={()=>setReplayIndex(i=>i-1)}>Previous</button>
           <span role="status">{replayIndex+1} / {replay.frames.length}</span>
@@ -570,7 +598,16 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
       </section>
       {terminal&&!replay?<section className="t-panel t-arena-result" aria-label="Duel result" data-outcome={terminal.outcome}>
         <div className="t-arena-result-heading">
-          <img src={relayCrest} alt="" decoding="async"/>
+          {finish?<span aria-hidden="true" data-arena-finish="confirmed" style={{
+              width:"clamp(42px,18vw,90px)",aspectRatio:"1",flex:"0 0 auto",display:"grid",placeItems:"center",
+              position:"relative",isolation:"isolate",overflow:"hidden",borderRadius:8,
+              border:"1px solid #bfab994c",background:"radial-gradient(ellipse at 50% 80%,#a8784f2e,transparent 70%),#0d1520",
+              pointerEvents:"none"
+            }}><i style={{position:"absolute",left:"14%",right:"14%",bottom:"5%",height:"15%",borderRadius:"50%",
+                background:"radial-gradient(ellipse,#000b 12%,#0000 72%)",zIndex:0}}/>
+              <SkinnedActor skin={finish.skin} direction={finish.facing} pose="down" hybrid downStartMs={finish.downStartMs}
+                style={{position:"absolute",left:"50%",bottom:"3%",width:"66%",height:"auto",zIndex:1,transform:"translateX(-50%)"}}/></span>
+            :<img src={relayCrest} alt="" decoding="async"/>}
           <div><span className="t-arena-receipt-label">MATCH COMPLETE</span>
             <h2>{terminal.outcome==="victory"?"Victory":terminal.outcome==="defeat"?"Defeat":"Draw"}</h2></div>
         </div>

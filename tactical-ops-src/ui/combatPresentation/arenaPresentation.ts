@@ -35,3 +35,22 @@ export function confirmedArenaEdges(before:ArenaMatch,after:ArenaMatch):Record<s
   }
   return out;
 }
+
+
+// A live response only: never infer a defeat from HP, replays or a score change.
+export function confirmedArenaOwnKnockout(before:ArenaMatch,after:ArenaMatch){
+  if(before.id!==after.id||before.result||after.revision!==before.revision+1||
+    before.log.length>=after.log.length) return null;
+  const was=before.battle.units.find(isArenaLocalAppearanceSlot);
+  const victim=after.battle.units.find(isArenaLocalAppearanceSlot);
+  if(!was||was.defeated||was.hp<=0||!victim||!victim.defeated||victim.hp!==0)return null;
+  const final=after.log.slice(before.log.length).find(row=>row.events.some(event=>event.type==="defeat"&&event.unitId===victim.id));
+  if(!final)return null;
+  const source=after.battle.units.find(u=>u.id===final.actorId);
+  const movedAfter=source&&after.log.slice(after.log.lastIndexOf(final)+1)
+    .some(row=>row.actorId===source.id&&row.command==="move");
+  if(!source||movedAfter)return null;
+  const dx=source.c-victim.c,dy=source.r-victim.r;
+  if(!dx&&!dy)return null;
+  return {facing:Math.abs(dx)>=Math.abs(dy)?(dx>0?"right":"left"):(dy>0?"front":"back")} as const;
+}

@@ -4,8 +4,11 @@ import {createServer} from "vite";
 import {counterstrikeBrowserFixture} from "./counterstrike_browser_fixture.mjs";
 const {chromium}=await import("playwright");
 const providedApi=process.env.COUNTERSTRIKE_API;
+const factory=process.env.COUNTERSTRIKE_FACTORY==="1";
+const factorySkin=process.env.COUNTERSTRIKE_FACTORY_SKIN==="frostborn"?"frostborn":"default";
+const factoryAtlas=factorySkin==="frostborn"?"frostborn_v1_living_v1":"default_combat_v1_living_v1";
 let api=providedApi;
-const entry=String.raw`
+const entry=`window.__PROFILE__=${factory?JSON.stringify({tacticalEquippedSkinKey:factorySkin}):"undefined"};\n`+String.raw`
 window.__AH_TACTICAL_STORY_LITE_V1__=true; // Explicit fixture opt-in; host may still force false to roll back.
 window.apiPost=async(path,body={})=>{
  const response=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json","X-Synthetic-Auth":"fixture"},body:JSON.stringify(body)});
@@ -29,7 +32,7 @@ await server.listen();
 if(!api)api="http://127.0.0.1:"+server.httpServer.address().port;
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE,args:["--no-sandbox"]});
 const errors=[],rows=[];
-const out=providedApi?"artifacts/counterstrike/private-browser":"artifacts/counterstrike/browser";mkdirSync(out,{recursive:true});
+const out=process.env.COUNTERSTRIKE_OUT??(providedApi?"artifacts/counterstrike/private-browser":"artifacts/counterstrike/browser");mkdirSync(out,{recursive:true});
 try{
  const cinematic=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,reducedMotion:"no-preference"});
  cinematic.on("pageerror",e=>errors.push(e.message));
@@ -85,21 +88,23 @@ try{
  await desktop.locator(".t-battle").waitFor();
  rows.push({width:294,height:450,desktop:true,firstViewportDeploy:true,scrollable:desktopScroll.content>desktopScroll.client,deployClick:true});
  await desktop.close();
- for(const width of [320,390,430]){
+ for(const width of (factory?[390]:[320,390,430])){
   const consumed=width===390;
   await fetch(api+"/fixture/reset",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({consumed})});
-  const page=await browser.newPage({viewport:{width,height:width===320?568:844},hasTouch:true,reducedMotion:"reduce"});
+  const page=await browser.newPage({viewport:{width,height:width===320?568:844},hasTouch:true,reducedMotion:factory?"no-preference":"reduce"});
   page.on("pageerror",e=>errors.push(e.message));
   await page.goto("http://127.0.0.1:"+server.httpServer.address().port+"/counterstrike-fixture");
   await page.getByRole("button",{name:"Browse Challenges",exact:true}).click();
  await page.getByRole("button",{name:"VIEW FALSE RELAY BRIEF",exact:true}).click();
+  if(factory && await page.getByRole("button",{name:"Skip False Relay introduction"}).count())
+    await page.getByRole("button",{name:"Skip False Relay introduction"}).click();
   const brief=page.getByRole("region",{name:"False Relay mission brief"});
   await page.getByRole("button",{name:"DEPLOY FALSE RELAY",exact:true}).waitFor();
   assert.equal(await page.locator('[data-story-intro="playing"]').count(),0,"reduced-motion keeps brief accessible");
-  assert.equal(await page.locator(".t-false-relay-brief-plate").count(),1);
-  await page.waitForFunction(()=>{const art=document.querySelector(".t-false-relay-brief-plate img");return art instanceof HTMLImageElement&&art.complete&&art.naturalWidth>0;});
+  if(!factory)assert.equal(await page.locator(".t-false-relay-brief-plate").count(),1);
+  if(!factory)await page.waitForFunction(()=>{const art=document.querySelector(".t-false-relay-brief-plate img");return art instanceof HTMLImageElement&&art.complete&&art.naturalWidth>0;});
   // naturalWidth can precede async image decode/paint in narrow Chromium windows.
-  await page.locator(".t-false-relay-brief-plate img").evaluate(async art=>{await art.decode();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));});
+  if(!factory)await page.locator(".t-false-relay-brief-plate img").evaluate(async art=>{await art.decode();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));});
   const briefMetrics=await brief.evaluate(el=>({client:el.clientHeight,content:el.scrollHeight}));
   const mobileDeploy=await page.getByRole("button",{name:"DEPLOY FALSE RELAY",exact:true}).boundingBox();
   assert(briefMetrics.content>briefMetrics.client||(mobileDeploy&&mobileDeploy.y+mobileDeploy.height<= (width===320?568:844)),"mobile brief either fits or scrolls to DEPLOY");
@@ -112,6 +117,7 @@ try{
   const slot={"alpha-strike":"A1","alpha-rend":"A2","alpha-howl":"A3","u02-shot":"A1","u02-burst":"A2","u02-suppress":"A3","u03-tap":"A1","u03-mend":"A2","u03-pack":"A3"};
   async function ready(){await page.locator(".t-actions .t-act:not(:disabled)").first().waitFor();}
   await ready();
+  if(factory)await page.locator(`.t-token.alpha canvas[data-unit-skin="${factorySkin}"][data-unit-atlas="${factoryAtlas}"]`).waitFor();
   const monitorWaves=()=>page.evaluate(()=>{
    window.__storyWaves=JSON.parse(sessionStorage.getItem("counterstrike-fixture-waves")||"[]");
    new MutationObserver(()=>{

@@ -12,6 +12,9 @@ const capture=process.env.ARENA_QA_CAPTURE;
 const mobileClosure=process.env.ARENA_QA_BASELINE!=="392";
 const target=process.env.ARENA_QA_BACKEND?JSON.parse(await fs.readFile(process.env.ARENA_QA_BACKEND,"utf8")):null;
 const hybridQA=process.env.ARENA_QA_HYBRID;
+const factoryFinish=process.env.ARENA_QA_FACTORY_FINISH==="1";
+const ownTestSkin=process.env.ARENA_QA_FACTORY_SKIN==="lunarhowl"?"lunarhowl":"frostborn";
+const ownTestAtlas=ownTestSkin==="lunarhowl"?"default_combat_v1_living_v1":"frostborn_v1_living_v1";
 const ranking=process.env.ARENA_QA_RANKING==="1";
 const competition=process.env.ARENA_QA_COMPETITION==="1";
 if(target&&!/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(target.url))throw Error("Backend QA must be isolated loopback.");
@@ -27,7 +30,7 @@ const pageCode=`<!doctype html><meta charset="utf-8"><meta name="viewport" conte
 if (${Boolean(hybridQA)}) {
  window.__ahAlphaAccountSession="tactical-arena-qa-isolated";
  window.__AH_PROFILE_SESSION_REF__=window.__ahAlphaAccountSession;
- window.__PROFILE__={tacticalEquippedSkinKey:"frostborn"};
+ window.__PROFILE__={tacticalEquippedSkinKey:${JSON.stringify(ownTestSkin)}};
 }
 window.apiPost=async(path,body={})=>{
  const r=await fetch("/__api"+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
@@ -416,9 +419,14 @@ try{
  assert.notEqual(await cueShape("enemy"),"none","Opponents are marked by a different shape, not just color.");
  const wrap=board.locator(".t-arena-field-wrap"), grid=board.locator(".t-grid");
  if(hybridQA==="candidate"){
-  await board.locator('.t-token.ally.alpha canvas[data-unit-skin="frostborn"]').waitFor({state:"attached"});
+  await board.locator(`.t-token.ally.alpha canvas[data-unit-skin="${ownTestSkin}"]`).waitFor({state:"attached"});
   await board.locator('.t-token.enemy.alpha canvas[data-unit-skin="default"]').waitFor({state:"attached"});
-  assert.equal(await board.locator('.t-token.enemy canvas[data-unit-skin="frostborn"]').count(),0);
+  assert.equal(await board.locator(`.t-token.enemy canvas[data-unit-skin="${ownTestSkin}"]`).count(),0);
+  if(process.env.ARENA_QA_FACTORY==="1"){
+    await board.locator(`.t-token.ally.alpha canvas[data-unit-atlas="${ownTestAtlas}"]`).waitFor();
+    await board.locator('.t-token.enemy.alpha canvas[data-unit-atlas="default_combat_v1"]').waitFor();
+    assert.equal(await board.locator('.t-token.enemy [data-unit-atlas*="_living_v1"]').count(),0);
+  }
   assert.equal(await wrap.getAttribute("data-tactical-hybrid"),"true");
   const own=opening.battle.units.find(u=>u.id==="0:0");
   assert.equal(await board.locator(".t-arena-turn b").innerText(),own.hp+"/"+own.maxHp+" HP");
@@ -505,12 +513,21 @@ try{
  page=await open(duelWidth);
  await page.getByRole("button",{name:"Resume Tactical Arena",exact:true}).tap();
  await boardOn(page).waitFor();
+ if(factoryFinish)await boardOn(page).locator(`.t-token.ally.alpha canvas[data-unit-atlas="${ownTestAtlas}"]`).waitFor();
  assert.equal(stylesheetRequests,2,"Resuming a saved duel still loads Arena styles while admission is OFF.");
  const first=apiLog.filter(x=>x.route.endsWith("/tactical-arena/start"));
  assert.equal(first.length,1,"No implicit duplicate start on refresh.");
  const stopFrames=await captureFrames(page,process.env.ARENA_QA_FRAMES,"arena-"+(hybridQA??"current"),duelWidth,duelHeight);
  if(process.env.ARENA_QA_FRAMES)await page.waitForTimeout(1000);
  let targeted=0;
+ let logLength=moved.match.log.length, ownFall=false;
+ if(factoryFinish)await page.evaluate(()=>{
+   const seen=window.__receiptFrames=[];
+   new MutationObserver(()=>{
+     const frame=document.querySelector("[data-arena-finish] canvas")?.dataset.unitFrame;
+     if(frame&&!seen.includes(frame))seen.push(frame);
+   }).observe(document.getElementById("tacticalOpsRoot"),{subtree:true,childList:true,attributes:true,attributeFilter:["data-unit-frame"]});
+ });
  for(let i=0;i<50;i++){
   if(await page.getByRole("region",{name:"Duel result"}).count())break;
   const combat=boardOn(page), end=combat.getByRole("button",{name:"End turn",exact:true});
@@ -536,18 +553,52 @@ try{
    }
   }
   const id=target?await target.getAttribute("data-unit-id"):null;
-  const [accepted]=await Promise.all([page.waitForResponse(r=>r.url().endsWith("/tactical-arena/command")),(target??end).tap()]);
+  const fire=factoryFinish&&ownFall&&!target ? end.evaluate(button=>new Promise((resolve,reject)=>{
+    const active=()=>{
+      const down=document.querySelector('.t-arena-battle .t-token.ally.alpha canvas[data-unit-pose="down"]');
+      return down?.dataset.unitFrame==="17"||down?.dataset.unitFrame==="18";
+    };
+    const send=()=>{
+      if(!active())return;
+      observer.disconnect();clearTimeout(timer);button.click();resolve();
+    };
+    const observer=new MutationObserver(send);
+    const timer=window.setTimeout(()=>{observer.disconnect();reject(new Error("Expected a real unfinished own knockout"));},4500);
+    observer.observe(document.getElementById("tacticalOpsRoot"),{subtree:true,childList:true,attributes:true,attributeFilter:["data-unit-frame"]});
+    send();
+  })):(target??end).tap();
+  const [accepted]=await Promise.all([page.waitForResponse(r=>r.url().endsWith("/tactical-arena/command")),fire]);
   if(id){targeted++; const order=apiLog.filter(x=>x.route.endsWith("/tactical-arena/command")).at(-1).body.command;
    assert.equal(order.targetId,id);assert.equal(order.type,"skill");
   }
   const next=await accepted.json();
   assert.ok(next.match,next.code);
-  if(video||process.env.ARENA_QA_FRAMES)await page.waitForTimeout(490);
+  ownFall=next.match.log.slice(logLength).some(row=>row.events.some(e=>e.type==="defeat"&&e.unitId==="0:0"));
+  logLength=next.match.log.length;
+  if((video||process.env.ARENA_QA_FRAMES)&&!(factoryFinish&&ownFall))await page.waitForTimeout(490);
  }
  if(process.env.ARENA_QA_BOARD_SKILL==="1")assert.equal(targeted,1,"A real legal skill target was selected via board touch");
  const result=page.getByRole("region",{name:"Duel result"});
  await result.waitFor();
  assert.match(await result.innerText(),/No rewards/i);
+ if(factoryFinish){
+  assert(await result.getByRole("button",{name:"Replay duel"}).isEnabled(),"Receipt actions need not wait for the canvas");
+  const tail=result.locator("[data-arena-finish] canvas");
+  await tail.waitFor();
+  assert.equal(await tail.getAttribute("data-unit-atlas"),ownTestAtlas);
+  const bounds=await tail.boundingBox();assert(bounds?.width>20&&bounds?.height>20,"visible finish, not hidden board");
+  await page.waitForFunction(()=>window.__receiptFrames?.includes("19"));
+  assert(await tail.evaluate(canvas=>{
+    const sprite=canvas.getBoundingClientRect(),slot=canvas.parentElement.getBoundingClientRect();
+    const pixels=canvas.getContext("2d").getImageData(0,0,canvas.width,canvas.height).data;
+    const opaque=pixels.filter((x,i)=>i%4===3&&x>40).length;
+    return opaque>64&&sprite.left>=slot.left&&sprite.right<=slot.right&&sprite.top>=slot.top&&sprite.bottom<=slot.bottom;
+  }),"The actual painted defeat body is wholly inside its receipt tile");
+  const frames=await page.evaluate(()=>window.__receiptFrames);
+  assert(frames.includes("17")||frames.includes("18"),"receipt actually continued early defeat motion");
+  console.log("ARENA_RESULT_FINISH_PASS",JSON.stringify(frames));
+  if(out)await page.screenshot({path:resolve(out,"arena-confirmed-finish.png")});
+ }
  if(process.env.ARENA_QA_FRAMES)await page.waitForTimeout(700);
  await stopFrames();
  if(simulateOff&&(!target||process.env.ARENA_QA_TOGGLE==="1"))assert.equal(await result.getByRole("button",{name:"Choose another opponent"}).count(),0);
@@ -557,12 +608,14 @@ try{
  if(hybridQA==="candidate"){
   await replay.locator('canvas[data-unit-skin="default"]').first().waitFor({state:"attached"});
   assert.equal(await replay.locator('canvas[data-unit-skin="frostborn"]').count(),0,"current owner skin never changes frozen replay");
+  if(process.env.ARENA_QA_FACTORY==="1")assert.equal(await replay.locator('[data-unit-atlas*="_living_v1"]').count(),0,"Factory atlas publishes only on a live own slot");
   assert.equal(await replay.locator("[data-tactical-hybrid]").count(),0);
  }
  await replay.getByRole("button",{name:"Next",exact:true}).tap();
  assert.ok(await replay.getByText(/^2 \/ /).count());
  await page.keyboard.press("Escape");
  await result.waitFor();
+ if(factoryFinish)assert.equal(await result.locator("[data-arena-finish]").count(),0,"Do not replay the knockout on closing history");
  if(out)await page.screenshot({path:resolve(out,"war-table-arena-result.png")});
  assert.equal(apiLog.filter(x=>x.route.endsWith("/tactical-arena/start")).length,1);
  assert.equal(apiLog.filter(x=>x.route.endsWith("/tactical-arena/replay")).length,1);

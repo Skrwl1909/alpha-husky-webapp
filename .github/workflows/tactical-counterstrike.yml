@@ -38,6 +38,12 @@ jobs:
         run: node tools/verify_tactical_counterstrike_browser.mjs
         env:
           CHROMIUM_EXECUTABLE: /usr/bin/google-chrome
+      - name: Live Standard Character Factory on False Relay
+        run: node tools/verify_tactical_counterstrike_browser.mjs
+        env:
+          CHROMIUM_EXECUTABLE: /usr/bin/google-chrome
+          COUNTERSTRIKE_FACTORY: '1'
+          COUNTERSTRIKE_OUT: artifacts/counterstrike/factory-browser
       - uses: actions/upload-artifact@v4
         if: always()
         with:
