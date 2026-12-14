@@ -9,6 +9,8 @@ export type CharacterPack = Readonly<{
   cell:Readonly<{width:number;height:number;columns:number;rows:number;footX:number;footY:number}>;
   poses:Readonly<Partial<Record<Pose,Sequence>>>;
   // Documentation/telemetry excludes synthesized or unverified key art.
+  idleMs?:number;
+  preserveLegacyRightContact?:boolean;
   authored?:Readonly<Partial<Record<Direction,Readonly<Record<number,string>>>>>;
 }>;
 const cell=Object.freeze({width:128,height:184,columns:5,rows:4,footX:64,footY:180});
@@ -28,3 +30,16 @@ export function characterPack(key:unknown):CharacterPack|null{
 }
 export const characterAtlasUrl=(pack:CharacterPack,facing:Direction)=>
   `/images/tactical_ops/${pack.directory}/${facing}.webp`;
+
+
+// Standard, live local Alpha only. The original pack is deliberately not overwritten.
+const factoryDefault={...defaultPack,directory:"default_combat_v1_living_v1",idleMs:167,preserveLegacyRightContact:true} satisfies CharacterPack;
+const factoryPacks:Readonly<Record<string,CharacterPack>>=Object.freeze({
+  default:factoryDefault,lunarhowl:factoryDefault,
+  frostborn:{...characterPacks.frostborn,directory:"frostborn_v1_living_v1",idleMs:167},
+});
+export function characterFactoryPack(key:unknown):CharacterPack|null {
+  return typeof key==="string" && Object.prototype.hasOwnProperty.call(factoryPacks,key)?factoryPacks[key]:null;
+}
+export const characterIdleAtlasUrl=(pack:CharacterPack,facing:Direction)=>
+  `/images/tactical_ops/${pack.directory}/idle/${facing}_idle.webp`;

@@ -30,7 +30,8 @@ jobs:
       - run: node tools/combat_presentation_qa/courier_hybrid.mjs
         env:
           COURIER_OUT: ${{ runner.temp }}/courier-hybrid
-          COURIER_CASES: 'A:390:frostborn,B:390:frostborn,B:320:default,B:430:frostborn,L:390:frostborn,R:390:frostborn,F:390:frostborn'
+          COURIER_CASES: 'A:390:frostborn,B:390:frostborn,B:320:default,B:430:frostborn,L:390:frostborn,R:390:frostborn,F:390:frostborn,U:390:frostborn,M:390:default'
+          COURIER_FACTORY: '1'
       - run: node tools/combat_presentation_qa/verify_ab.mjs
         env:
           CHROMIUM_EXECUTABLE: /usr/bin/google-chrome
@@ -44,11 +45,14 @@ jobs:
         env:
           UNIFIED_PRESENTATION_QA: '1'
           CHROMIUM_EXECUTABLE: /usr/bin/google-chrome
+          MOTION_SURVIVAL_QA_FACTORY: '1'
           MOTION_SURVIVAL_QA_OUT: ${{ runner.temp }}/unified-field
       - run: npm run build:tactical-ops && git diff --exit-code -- js/tactical_ops.js js/boot_loaders.js
       - run: node tools/verify_tactical_arena_browser.mjs
         env:
           ARENA_QA_HYBRID: candidate
+          ARENA_QA_FACTORY: '1'
+          ARENA_QA_FACTORY_FINISH: '1'
           ARENA_QA_MOTION: '1'
           ARENA_QA_WIDTH: '390'
       - run: node tools/verify_tactical_ops_campaign_discovery.mjs && node tools/verify_tactical_overhead_arenas.mjs

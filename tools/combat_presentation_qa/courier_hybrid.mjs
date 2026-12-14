@@ -7,6 +7,7 @@ import {chromium} from "playwright";
 
 const tape=JSON.parse(fs.readFileSync("tools/fixtures/combat-presentation/dead-relay-courier.json","utf8"));
 const commands=tape.steps.filter(s=>s.route.endsWith("/command"));
+const factory = process.env.COURIER_FACTORY==="1";
 const out=path.resolve(process.env.COURIER_OUT||"../courier-proof");
 const html='<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body {margin:0;background:#080e17;height:100%}#mount{height:100%}</style><div id="tacticalOpsRoot" data-open="1"><div id="mount"></div></div><script type="module" src="/@courier-slice"></script>';
 const entry=`
@@ -121,7 +122,12 @@ else{
   await cdp.send("Network.enable");
   cdp.on("Network.responseReceived",x=>{if(x.type==="Image"&&x.response.status===200)files.set(x.requestId,x.response.url);});
   cdp.on("Network.loadingFinished",x=>{if(files.has(x.requestId))resources+=x.encodedDataLength;});
-  if(variant==="F")await page.route("**/images/tactical_ops/frostborn_v1/back.webp",r=>r.abort());
+  const oldPack=skin==="frostborn"?"frostborn_v1":"default_combat_v1";
+  const newPack=oldPack+"_living_v1", factoryRequests=[];
+  page.on("request",r=>{if(r.url().includes("_living_v1/"))factoryRequests.push(r.url());});
+  if(variant==="F"||variant==="U")await page.route(`**/images/tactical_ops/${newPack}/back.webp`,r=>r.abort());
+  if(variant==="F")await page.route(`**/images/tactical_ops/${oldPack}/back.webp`,r=>r.abort());
+  if(variant==="M")await page.route(`**/images/tactical_ops/${newPack}/back.webp`,r=>r.fulfill({contentType:"image/png",body:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==","base64")}));
   let webglContexts=0;
   await page.exposeBinding("auditCourierGL",()=>{webglContexts++;});
   await page.addInitScript(()=>{
@@ -177,6 +183,12 @@ else{
   }else if(variant!=="A"||skin==="frostborn"){
     await actor.waitFor({state:"attached"});
     assert.equal(await actor.getAttribute("data-unit-skin"),skin==="frostborn"?"frostborn":"default");
+    if(factory&&variant==="B")await page.locator(`.t-token.alpha canvas[data-unit-atlas="${newPack}"]`).waitFor({timeout:6000});
+    if(factory&&(variant==="U"||variant==="M")){
+      await page.waitForFunction(dir=>performance.getEntriesByType("resource").some(e=>e.name.includes(dir+"/back.webp")),newPack);
+      await page.waitForTimeout(450);
+      assert.equal(await actor.getAttribute("data-unit-atlas"),oldPack,"broken or malformed Factory set retains the approved same-skin atlas");
+    }
     const before=(await actor.getAttribute("data-courier-idle"));
     if(variant==="B")await page.waitForFunction(prev=>{const d=document.querySelector(".t-token.alpha>canvas")?.dataset.hybridIdle;return d!==undefined&&d!==prev;},before);
     else assert.equal(before,null);
@@ -196,7 +208,7 @@ else{
     const strike=f?.querySelector(".t-choreo-travel>canvas.t-skinned-actor");
     data.push({t,epoch:Date.now(),dt:t-last,busy:s.busy,shot:f?.dataset.tacticalShot??null,impact:s.impactId??null,
      fx:s.combatFx[0]?.name??null,cursor:QA.cursor(),step:alpha?.dataset.unitPose==="stride"?alpha.dataset.unitFrame:null,
-     idle:alpha?.dataset.hybridIdle??null,beat:strike?.dataset.unitBeat??null,attackFrame:strike?.dataset.unitFrame??null,
+     idle:alpha?.dataset.hybridIdle??null,authoredIdle:alpha?.dataset.authoredIdle??null,atlas:alpha?.dataset.unitAtlas??null,attackAtlas:strike?.dataset.unitAtlas??null,attackFrameAtlas:strike?.dataset.unitFrameAtlas??null,attackDirection:strike?.dataset.facing??null,beat:strike?.dataset.unitBeat??null,attackFrame:strike?.dataset.unitFrame??null,
      skin:strike?.dataset.unitSkin??null,traversal:!!document.querySelector("[data-motion-path]")});
     last=t;requestAnimationFrame(frame);
    }
@@ -213,6 +225,7 @@ else{
    await cdp.send("Page.startScreencast",{format:"jpeg",quality:83,everyNthFrame:1,maxWidth:width,maxHeight:height});
    await page.waitForTimeout(3200);
   }
+  let verifiedIdle=false;
   for(const [i,{request:{command:c}}] of commands.entries()){
    await page.waitForFunction(()=>!QA.state().busy);
    assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector(".t-field")).transform),"none");
@@ -234,6 +247,13 @@ else{
     await page.screenshot({path:path.join(folder,frame+".png")});
    }
    await page.waitForFunction(k=>QA.cursor()===k&&!QA.state().busy,i+1);
+   if(factory&&variant==="B"&&!verifiedIdle&&await actor.getAttribute("data-unit-pose")==="idle"){
+     await actor.and(page.locator("[data-authored-idle]")).waitFor({timeout:2500});
+     const firstIdle=await actor.getAttribute("data-authored-idle");
+     await page.waitForFunction(first=>document.querySelector(".t-token.alpha canvas")?.dataset.authoredIdle!==first,firstIdle);
+     verifiedIdle=true;
+     if(process.env.COURIER_SHOTS==="1")await page.screenshot({path:path.join(folder,"authored-idle.png")});
+   }
    const snapshot=await page.evaluate(()=>QA.state());
    assert.equal(snapshot.error,null);
    pages.push(snapshot.battle);
@@ -269,6 +289,18 @@ else{
    assert(!attacks.some(x=>x.beat==="windup"&&["11","14"].includes(x.attackFrame)));
   }
   if(variant==="R"||variant==="L")assert(evidence.frames.every(x=>x.idle===null));
+  if(factory&&variant==="B"){
+    assert(verifiedIdle,"authored idle played on the live battle actor");
+    assert(evidence.frames.some(x=>x.attackAtlas===newPack && x.beat==="contact"&&x.impact&&["11","14"].includes(x.attackFrame)));
+    const right=evidence.frames.filter(x=>x.attackDirection==="right"&&x.attackAtlas===newPack&&
+      x.beat==="contact"&&x.impact&&["11","14"].includes(x.attackFrame));
+    if(skin!=="frostborn")assert(right.every(f=>f.attackFrameAtlas===oldPack),"accepted Default right contact is not replaced with the softer pack frames");
+    assert(evidence.frames.some(x=>x.atlas===newPack&&x.step!==null));
+    assert(evidence.frames.every(x=>x.step===null||x.authoredIdle===null));
+    assert(factoryRequests.filter(u=>!u.includes("/idle/")).length===4,"one complete new directional set");
+  }
+  if(factory&&["A","L","R"].includes(variant))assert.equal(factoryRequests.length,0,"no Factory WebP transfer outside live Standard");
+  if(factory&&["M","U"].includes(variant))assert(evidence.frames.every(x=>x.atlas!==newPack&&x.attackAtlas!==newPack),"never partly replace the old set");
   assert(webglContexts<=1,"only the pre-existing Howl may use WebGL");
   const samples=evidence.frames.map(x=>x.dt).filter(x=>x>0).sort((a,b)=>a-b);
   await cdp.send("HeapProfiler.collectGarbage");
@@ -281,7 +313,7 @@ else{
   }).filter(x=>x!==null).sort((a,b)=>a-b);
   const perf={width,variant,skin,webglContexts,idleSamples:new Set(evidence.frames.map(x=>x.idle).filter(Boolean)).size,stepCells:[...new Set(evidence.frames.map(x=>x.step).filter(Boolean))],controlMedianMs:gaps[Math.floor(gaps.length/2)],controlP95Ms:gaps[Math.floor(gaps.length*.95)],jsHeapOpenBytes:heapOpen.usedSize,jsHeapResultBytes:heapEnd.usedSize,initMs:initial.t,assetTransferBytes:resources,decodedImgPresentRgbaBytes:evidence.images.reduce((sum,[w,h])=>sum+w*h*4,0),
     med:samples[Math.floor(samples.length/2)],p95:samples[Math.floor(samples.length*.95)],stall50:samples.filter(x=>x>50).length,
-    recordedFrames:trace.length};
+    recordedFrames:trace.length,factoryRequests:factoryRequests.length,authoredIdleFrames:new Set(evidence.frames.map(x=>x.authoredIdle).filter(x=>x!==null)).size};
   fs.writeFileSync(path.join(folder,"evidence.json"),JSON.stringify({perf,initial:initial.battle,pages,geometry,settlement:evidence.settlement,assetPaths:[...assetPaths].sort()}));
   await page.close();
   console.log("PASS",variant,width,pages.length,"confirmed moves/actions and settle",JSON.stringify(perf));

@@ -1,11 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { CombatUnit } from "../../combat/types";
 import type { PlayerIdentity } from "../../host/identity";
 import {anchoredBodySlices,hitBodyImpulse,hybridIdleSlices,hybridStrideCell} from "./tacticalPose";
-import {characterAtlasUrl,characterPack,directions,type Direction,type Pose} from "./tacticalCharacterManifest";
+import {characterAtlasUrl,characterFactoryPack,characterIdleAtlasUrl,characterPack,directions,type CharacterPack,type Direction,type Pose} from "./tacticalCharacterManifest";
 
 type Beat = "windup" | "contact";
-export type BattleSkin=string;
+export type BattleSkin=Readonly<{key:string;pack:CharacterPack;images:AtlasSet;legacyRight?:HTMLImageElement;legacyDirectory?:string}>;
 let qaOriginal = false;
 let qaOriginalHounds = false;
 /** Used only by the local, recorded combat A/B harness. */
@@ -21,56 +21,114 @@ export function isPlayerVisualSlot(unit: CombatUnit) {
 type AtlasSet = Map<Direction, HTMLImageElement>;
 const jobs = new Map<AtlasId, Promise<AtlasSet | null>>();
 const atlases = new Map<AtlasId, AtlasSet>();
-export function useBattleSkinArt(identity: Pick<PlayerIdentity,"equippedBattleSkinKey">): BattleSkin | null {
+async function decodeAtlas(pack:CharacterPack,url:string){
+  const image = new Image();
+  image.decoding = "async";
+  const complete = new Promise<void>((resolve,reject) => {
+    image.onload = () => resolve();
+    image.onerror = reject;
+  });
+  image.src = url;
+  await complete;
+  if (image.naturalWidth !== pack.cell.width*pack.cell.columns || image.naturalHeight !== pack.cell.height*pack.cell.rows) throw Error("Unexpected tactical skin atlas");
+  await image.decode?.();
+  return image;
+}
+async function loadSkin(pack:CharacterPack):Promise<AtlasSet>{
+  return new Map(await Promise.all(directions.map(async direction=>[
+    direction,await decodeAtlas(pack,characterAtlasUrl(pack,direction)),
+  ] as const)));
+}
+
+export function useBattleSkinArt(identity: Pick<PlayerIdentity,"equippedBattleSkinKey">,
+  allowFactory=false, canPromote=true): BattleSkin | null {
   // Unknown or unresolved identity retains its previous directional art.
   // The existing authenticated identity resolver emits "default" explicitly.
   const key=identity.equippedBattleSkinKey;
   const pack=!qaOriginal?characterPack(key):null;
-  const skin=pack&&key?key:null;
   const atlas=pack?.directory;
+  const upgrade=pack&&allowFactory?characterFactoryPack(key):null;
   const [, render] = useState(0);
+  const [loaded,setLoaded]=useState<BattleSkin|null>(null);
+  const [active,setActive]=useState<BattleSkin|null>(null);
   useEffect(() => {
     if (!pack || !atlas || atlases.has(atlas) || !document.createElement("canvas").getContext("2d")) return;
     let alive = true;
-    if (!jobs.has(atlas)) jobs.set(atlas, Promise.all(directions.map(async direction => {
-      const image = new Image();
-      const complete = new Promise<void>((resolve, reject) => {
-        image.onload = () => resolve();
-        image.onerror = reject;
-      });
-      image.src = characterAtlasUrl(pack,direction);
-      await complete;
-      if (image.naturalWidth !== pack.cell.width*pack.cell.columns || image.naturalHeight !== pack.cell.height*pack.cell.rows) throw Error("Unexpected tactical skin atlas");
-      await image.decode?.();
-      return [direction, image] as const;
-    })).then(entries => {
-      const set = new Map(entries);
+    if (!jobs.has(atlas)) jobs.set(atlas, loadSkin(pack).then(set => {
       atlases.set(atlas, set);
       return set;
     }, () => null));
     void jobs.get(atlas)?.then(set => { if (alive && set) render(n => n + 1); });
     return () => { alive = false; };
   }, [atlas,pack]);
-  return atlas && atlases.has(atlas) ? skin : null;
+  useEffect(()=>{
+    setLoaded(null); setActive(null);
+    if(!upgrade||!key||!atlas||!document.createElement("canvas").getContext("2d"))return;
+    let alive=true;
+    // Keep using the previous same-skin set while the four new sheets decode.
+    // Never install an incomplete set or reuse a pending set from another identity.
+    void (jobs.get(atlas)??Promise.resolve(atlases.get(atlas)??null)).then(async(legacy)=>{
+      const legacyRight=upgrade.preserveLegacyRightContact?legacy?.get("right"):undefined;
+      if(!alive||upgrade.preserveLegacyRightContact&&!legacyRight)return;
+      try {
+        const images=await loadSkin(upgrade);
+        if(alive)setLoaded({key,pack:upgrade,images,legacyRight,legacyDirectory:legacyRight?atlas:undefined});
+      }catch { /* verified legacy atlas still owns this actor */ }
+    });
+    return ()=>{alive=false;};
+  },[upgrade,key,atlas]);
+  useEffect(()=>{
+    if(!canPromote || !loaded || loaded===active || loaded.key!==key || loaded.pack!==upgrade) return;
+    // Longer than the accepted directional movement window. Any new action
+    // cancels promotion; late image loads never reset a confirmed contact.
+    const timer=window.setTimeout(()=>setActive(loaded),290);
+    return ()=>window.clearTimeout(timer);
+  },[active,canPromote,key,loaded,upgrade]);
+  const old=atlas?atlases.get(atlas):undefined;
+  const baseline=useMemo(()=>old&&key&&pack?{key,pack,images:old}:null,[old,key,pack]);
+  return active?.key===key&&active?.pack===upgrade?active:baseline;
 }
 
-export function SkinnedActor({ skin, direction, pose, beat, duration, className, style, hybrid=false, breathe=false, strideMs=0, strides=1, grounded=false, reactionX=0, reactionY=0, attackX=0 }: {
+function useAuthoredIdle(pack:CharacterPack, direction:Direction, enabled:boolean){
+  const url=enabled&&pack.idleMs?characterIdleAtlasUrl(pack,direction):null;
+  const cache=useRef<{url:string;image:HTMLImageElement|null}|null>(null);
+  const [ready,setReady]=useState<{url:string;image:HTMLImageElement|null}|null>(null);
+  useEffect(()=>{
+    if(!url)return;
+    if(cache.current?.url===url){setReady(cache.current);return;}
+    let alive=true;
+    const id=window.setTimeout(()=>{
+      void decodeAtlas(pack,url).catch(()=>null).then(image=>{
+        if(!alive)return;const entry={url,image};cache.current=entry;setReady(entry);
+      });
+    },250);
+    return ()=>{alive=false;window.clearTimeout(id);};
+  },[pack,url]);
+  return url&&ready?.url===url?ready.image:null;
+}
+
+export function SkinnedActor({ skin, direction, pose, beat, duration, className, style, hybrid=false, breathe=false, strideMs=0, strides=1, grounded=false, reactionX=0, reactionY=0, attackX=0, downStartMs=0 }: {
   skin: BattleSkin; direction: Direction; pose: Pose; beat?: Beat; duration?: number;
   className?: string; style?: CSSProperties;
   hybrid?:boolean; breathe?:boolean; strideMs?:number; strides?:number;
-  grounded?:boolean;reactionX?:number;reactionY?:number;attackX?:number;
+  grounded?:boolean;reactionX?:number;reactionY?:number;attackX?:number;downStartMs?:number;
 }) {
   const node = useRef<HTMLCanvasElement>(null);
   const lastFrame = useRef(-1);
   const currentDirection = useRef(direction);
   const directionTiming = hybrid && pose!=="stride" ? direction : undefined;
-  const pack=characterPack(skin);
+  const {pack,images}=skin;
+  const idleImage=useAuthoredIdle(pack,direction,hybrid&&breathe&&pose==="idle");
   const authoredSwing=pose==="strike"||pose==="rend"
     ?!!pack?.authored?.[direction]?.[pack.poses[pose]?.[1]??-1]:false;
   const plantedContact=hybrid&&grounded&&
     (pose==="hit"&&(!!reactionX||!!reactionY)||authoredSwing&&!!attackX);
-  const paint = (frame:number,breathPhase?:number,impulse?:{x:number;y:number}) => {
-    const el=node.current,image=pack&&atlases.get(pack.directory)?.get(currentDirection.current);
+  const paint = (frame:number,breathPhase?:number,impulse?:{x:number;y:number},authoredIdle?:HTMLImageElement) => {
+    // Keep the accepted human-authored right attack/recoil on Default. The
+    // first Factory sheet improved gait & defeat, but softened these poses.
+    const oldRight=skin.legacyRight&&currentDirection.current==="right"&&
+      (pose==="strike"||pose==="rend"||pose==="hit")&&frame!==(pack.poses.ready?.[0]??1);
+    const el=node.current,image=authoredIdle??(oldRight?skin.legacyRight:images.get(currentDirection.current));
     const ctx=el?.getContext("2d");
     if(!el||!image||!ctx||!pack)return;
     const {width,height,columns}=pack.cell;
@@ -82,7 +140,8 @@ export function SkinnedActor({ skin, direction, pose, beat, duration, className,
       for(const row of slices)ctx.drawImage(image,x,y+row.from,width,row.to-row.from,row.shift,row.y0,width,row.y1-row.y0);
     }else ctx.drawImage(image,x,y,width,height,0,0,width,height);
     el.dataset.unitFrame=String(frame);
-    const keypose=pack.authored?.[currentDirection.current]?.[frame];
+    el.dataset.unitFrameAtlas=oldRight?skin.legacyDirectory??pack.directory:pack.directory;
+    const keypose=authoredIdle?undefined:pack.authored?.[currentDirection.current]?.[frame];
     if(keypose)el.dataset.unitKeypose=keypose;else delete el.dataset.unitKeypose;
   };
   useLayoutEffect(() => {
@@ -94,22 +153,26 @@ export function SkinnedActor({ skin, direction, pose, beat, duration, className,
     if (!el||!pack) return;
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
     let wasImpulsed=false;
+    lastFrame.current=-1;
     const publish = (frame:number,impulse?:{x:number;y:number}) => {
       if(lastFrame.current===frame&&!impulse&&!wasImpulsed)return;
       paint(frame,undefined,impulse);
       wasImpulsed=!!impulse;
       lastFrame.current=frame;
     };
-    const began = performance.now();
+    const began = performance.now()-(pose==="down"?Math.max(0,Math.min(70,downStartMs)):0);
     let handle=0,timer=0,idleFrame=0,disposed=false;
     const ready=pack.poses.ready?.[0]??pack.poses.idle?.[0]??0;
     const rest=()=>pose==="idle"?pack.poses.idle?.[0]??ready:ready;
     const idle=()=>{
       if(disposed||document.hidden||media.matches)return;
-      const next=(++idleFrame%32)/32;
-      paint(rest(),next);
-      el.dataset.hybridIdle=String(idleFrame%32);
-      timer=window.setTimeout(idle,105);
+      ++idleFrame;
+      const next=idleImage?idleFrame%(pack.cell.columns*pack.cell.rows):idleFrame%32;
+      if(idleImage)paint(next,undefined,undefined,idleImage);
+      else paint(rest(),next/32);
+      el.dataset.hybridIdle=String(next);
+      if(idleImage)el.dataset.authoredIdle=String(next);
+      timer=window.setTimeout(idle,idleImage?pack.idleMs??167:105);
     };
     const tick = (now: number) => {
       if(disposed)return;
@@ -145,13 +208,13 @@ export function SkinnedActor({ skin, direction, pose, beat, duration, className,
       if(loop)handle=requestAnimationFrame(tick);
     };
     const refresh = () => {
-      cancelAnimationFrame(handle);window.clearTimeout(timer);delete el.dataset.hybridIdle;
+      cancelAnimationFrame(handle);window.clearTimeout(timer);delete el.dataset.hybridIdle;delete el.dataset.authoredIdle;
       // Repaint neutral when preferences change even if the atlas cell itself
       // stayed the same (the previous idle frame may have been deformed).
       if(hybrid&&(pose==="idle"||pose==="ready")){
         lastFrame.current=rest();
         paint(lastFrame.current);
-        if(breathe&&!document.hidden&&!media.matches)timer=window.setTimeout(idle,105);
+        if(breathe&&!document.hidden&&!media.matches)timer=window.setTimeout(idle,idleImage?pack.idleMs??167:105);
       }else tick(performance.now());
     };
     refresh();
@@ -159,11 +222,11 @@ export function SkinnedActor({ skin, direction, pose, beat, duration, className,
     return () => {
       disposed=true;
       cancelAnimationFrame(handle);window.clearTimeout(timer);
-      delete el.dataset.hybridIdle;
+      delete el.dataset.hybridIdle;delete el.dataset.authoredIdle;
       media.removeEventListener?.("change",refresh);
     };
-  }, [pose, beat, duration, hybrid, breathe, strideMs, strides, directionTiming, pack, plantedContact, reactionX, reactionY, attackX]);
-  return <canvas ref={node} width={pack?.cell.width??128} height={pack?.cell.height??184} aria-hidden="true" data-unit-pose={pose} data-unit-skin={skin} data-facing={direction}
+  }, [pose, beat, duration, hybrid, breathe, strideMs, strides, directionTiming, skin, pack, idleImage, plantedContact, reactionX, reactionY, attackX,downStartMs]);
+  return <canvas ref={node} width={pack?.cell.width??128} height={pack?.cell.height??184} aria-hidden="true" data-unit-pose={pose} data-unit-skin={skin.key} data-unit-atlas={pack.directory} data-facing={direction}
     data-unit-beat={beat} data-grounded-contact={plantedContact||undefined} data-hybrid-skin={hybrid||undefined} className={`t-skinned-actor ${className ?? ""}`}
     style={style} />;
 }

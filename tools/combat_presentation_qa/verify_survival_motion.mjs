@@ -6,6 +6,9 @@ import {chromium} from "playwright";
 import {captureFrames} from "./capture_frames.mjs";
 
 const tape=JSON.parse(readFileSync("tools/fixtures/combat-presentation/field-survival.json","utf8"));
+const factoryField=process.env.MOTION_SURVIVAL_QA_FACTORY==="1";
+const fieldSkin=process.env.MOTION_SURVIVAL_QA_SKIN==="default"?"default":"frostborn";
+const fieldAtlas=fieldSkin==="default"?"default_combat_v1_living_v1":"frostborn_v1_living_v1";
 const scene=`
 import React from "react";
 import {createRoot} from "react-dom/client";
@@ -23,7 +26,7 @@ const hybrid=${process.env.UNIFIED_PRESENTATION_QA==="1"};
 setCombatPresentationAB(hybrid||variant==="B");
 if(hybrid){
  setTacticalHybridComparison(variant==="B");
- window.__PROFILE__={tacticalEquippedSkinKey:"frostborn"};
+ window.__PROFILE__={tacticalEquippedSkinKey:${JSON.stringify(fieldSkin)}};
 }
 const style=document.createElement("style");style.textContent=TACTICAL_CSS;document.head.append(style);
 let cursor=0;
@@ -85,10 +88,11 @@ try{
   await page.evaluate(()=>qa.open());
   await page.getByRole("button",{name:/^(RESUME SQUAD SURVIVAL|DEPLOY SQUAD)$/}).click();
   await page.locator(".t-field").waitFor();
+  if(factoryField&&variant==="B")await page.locator(`.t-token.alpha canvas[data-unit-skin="${fieldSkin}"][data-unit-atlas="${fieldAtlas}"]`).waitFor();
   assert.deepEqual(state(await page.evaluate(()=>qa.store.getState().battle)),state(tape.initial.recover.battle));
   const unified=process.env.UNIFIED_PRESENTATION_QA==="1";
   if(unified){
-   await page.locator('.t-token.ally.alpha canvas[data-unit-skin="frostborn"]').waitFor({state:"attached"});
+   await page.locator(`.t-token.ally.alpha canvas[data-unit-skin="${fieldSkin}"]`).waitFor({state:"attached"});
    assert.equal(await page.locator("[data-tactical-hybrid]").count(),variant==="B"?1:0);
   }
   const stop=await captureFrames(page,process.env.UNIFIED_CAPTURE,"field-"+variant);
