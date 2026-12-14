@@ -8,6 +8,7 @@ import {COLD_ID,COLD_APPROACH_DISPLAY} from "../host/campaignC1";
 import {CounterstrikeSignal} from "./Counterstrike";
 import { CommanderPortrait } from "./PlayerIdentity";
 import { deriveBattlePresentation, cellTouchStyle } from "./battlePresentation";
+import { deadAirInteractInRange, objectiveMoveLabel, pveObjectiveMoveHints, type ObjectiveMove } from "./objectiveMoves";
 import { jammerRoute, missionHud, recoverSignalOpen } from "../combat/missionRules";
 import { getMissionDef, missionBattlefield } from "../data/operations";
 import { LastHowlHud } from "./LastHowl";
@@ -707,10 +708,12 @@ function SkillHud({ actionStates, usedSkillId }: { actionStates: ReturnType<type
   const deadAir=useBattleStore(s=>s.selectedMissionId===DEAD_AIR_ID?s.c11Objective:null);
   const interact=useBattleStore(s=>s.interactC11);
   const op=deadAir?.phase;
-  const marker=op==="inspect"?deadAir?.terminal:op==="pickup"?deadAir?.key:op==="extract"?deadAir?.extraction:null;
-  const range=marker&&actor?Math.abs(actor.c-marker.c)+Math.abs(actor.r-marker.r):Infinity;
-  const deadReady=allyTurn&&actor&&!actor.id.startsWith("pet:")&&
-    (op==="inspect"?range<=1:range===0&&(op!=="extract"||actor.id===deadAir?.carrierId));
+  const deadReady=!!(allyTurn && deadAir && actor && deadAirInteractInRange(deadAir,actor.id,actor));
+  const deadOrder = op === "inspect" ? "Inspect terminal" : op === "pickup" ? "Pick up key" : "Extract bearer";
+  const needsBearer = op === "extract" && actor?.id !== deadAir?.carrierId;
+  const deadCaption = deadReady ? "READY" : !allyTurn ? "WAIT" : needsBearer ? "BEARER" : actor?.id.startsWith("pet:") ? "ALLY" : "MOVE IN";
+  const deadReason = deadReady ? "" : !allyTurn ? "Wait for your turn." : needsBearer
+    ? "Move the key bearer to extraction." : actor?.id.startsWith("pet:") ? "A squad member must interact." : "Move to the objective marker.";
   const recoveryMission = !deadAir && battle.objective?.type === "RECOVER" && !battle.objective.completed;
   const recoverReady = canRecover(battle);
   if (actor?.team === "enemy") {
@@ -765,11 +768,12 @@ function SkillHud({ actionStates, usedSkillId }: { actionStates: ReturnType<type
         );
       })}
       {op&&op!=="extracted"?<button type="button" className={`t-act t-act-obj ${deadReady?"on":"cooling"}`}
-        aria-label={op==="inspect"?"Inspect terminal":op==="pickup"?"Pick up key":"Extract bearer"}
+        aria-label={deadOrder} aria-describedby={deadReason ? "t-dead-air-objective-guidance" : undefined}
         disabled={!deadReady} onClick={()=>{unlockAudio();interact(op);}}>
         <span className="t-act-keyline" aria-hidden="true"><span className="slot">OBJ</span></span><ActionArt src={tacticalActionImageForCommand("recover")} archetype={RECOVER_PRESENTATION.archetype}/>
         <span className="name">{op==="inspect"?"INSPECT":op==="pickup"?"TAKE KEY":"EXTRACT"}</span>
-        <span className="meta">{deadReady?"READY":op==="extract"?"BEARER ONLY":"REACH TARGET"}</span>
+        <span className="meta">{deadCaption}</span>
+        {deadReason ? <span id="t-dead-air-objective-guidance" hidden>{deadReason}</span> : null}
       </button>:null}
       {recoveryMission ? (
         <button
@@ -887,10 +891,12 @@ export function BattleScreen() {
     .filter(unit => !unit.defeated && (allowDirectional(unit, identity) || (equippedArt && isPlayerVisualSlot(unit)) || houndView(unit, "front") || unit.sprite==="/images/tactical_ops/cnc_map_unit.webp" || unit.sprite==="/images/tactical_ops/ally03.png"))
     .map(unit => [unit.id, nearestOpponent(unit, units)] as const)), [units, identity, equippedArt]);
 
-  const moves = useMemo(
-    () => new Set(moveCellsNow().map((c) => cellKey(c.c, c.r))),
+  const legalMoves = useMemo(
+    () => moveCellsNow(),
     [units, activeId, mode, busy, actionSkillId],
   );
+  const moves = useMemo(() => new Set(legalMoves.map(c=>cellKey(c.c,c.r))), [legalMoves]);
+  const objectiveMoves = useMemo(() => historicalReplay || busy ? new Map<string, ObjectiveMove>() : pveObjectiveMoveHints(battle,legalMoves,deadAir), [historicalReplay,busy,battle,legalMoves,deadAir]);
   const training = onboardingEnabled && !mission && !lastHowl;
   const presentation = deriveBattlePresentation({ battle, deadAirPhase:deadAir?.phase, activeRulesetVersion, busy, threats: pendingThreats, combatMoment, combatFx, consequences, floats, banner, mission, onboardingStageId: training ? onboardingStageId : null });
   // One visual wind-up per confirmed caster, even when a support skill
@@ -980,6 +986,7 @@ export function BattleScreen() {
             {presentation.mode === "REACT" && targetingFeedback ? <small>{targetingFeedback}</small> : null}
             {presentation.mode === "REACT" && presentation.threatenedAllyNames.length
               ? <small className="t-p2-threat-readout">AT RISK · {presentation.threatenedAllyNames.join(" / ")}</small> : null}
+            {!presentation.targeting && presentation.interactive && objectiveMoves.size ? <small className="t-objective-move-key">◎ {objectiveMoves.values().next().value === "relay" ? "Relay hold tiles" : "Objective in reach"}</small> : null}
             {presentation.targeting && aimedEffect ? <small>{[aimedEffect.geometry, ...aimedEffect.effects].join(" · ")}</small> : null}
             {presentation.mode === "REACT" && presentation.result ? <small className="t-command-confirmation">{presentation.result}</small> : null}
           </div>
@@ -1063,15 +1070,17 @@ export function BattleScreen() {
             const r = Math.floor(i / GRID_COLS);
             const key = cellKey(c, r);
             if (!presentation.interactive || !moves.has(key)) return null;
+            const objectiveMove=objectiveMoves.get(key);
             const pos = fieldPercent(c, r);
             return (
               <button
                 key={key}
                 type="button"
                 className="t-cell move"
+                data-objective-move={objectiveMove}
                 data-threatened={presentation.danger.has(key) || undefined}
                 style={{ left: `${pos.x}%`, top: `${pos.y}%`, ...cellTouchStyle(r, GRID_COLS, GRID_ROWS) } as CSSProperties}
-                aria-label={`Move to ${c},${r}${presentation.danger.has(key) ? ". Threatened cell" : ""}`}
+                aria-label={`Move to ${c},${r}${presentation.danger.has(key) ? ". Threatened cell" : ""}${objectiveMove ? ". "+objectiveMoveLabel(objectiveMove) : ""}`}
                 onClick={(e) => {
                   e.stopPropagation();
                   unlockAudio();

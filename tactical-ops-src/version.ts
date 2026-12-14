@@ -1,3 +1,3 @@
 /** Tactical Ops V1 player experience. */
-export const VERSION = "tactical_ops.js v3.9.43-tactical-physicality-v1";
-export const CACHE_KEY = "tops-3.9.43-tactical-physicality-v1";
+export const VERSION = "tactical_ops.js v3.9.44-tactical-director-v1";
+export const CACHE_KEY = "tops-3.9.44-tactical-director-v1";

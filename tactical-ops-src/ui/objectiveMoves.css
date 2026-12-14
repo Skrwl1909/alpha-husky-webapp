@@ -1,0 +1,19 @@
+
+/* Objective reach on existing legal move hitboxes. Threat rims remain intact. */
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-cell.move[data-objective-move]::after {
+  width:12px;height:12px;border:2px solid #ffe0a1;border-radius:50%;
+  background:radial-gradient(circle,#ffe0a1 0 23%,#17202d 26% 100%);
+  box-shadow:0 0 0 1px #17202d;transform:translate(-50%,-50%);
+}
+#tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-cell.move[data-objective-move][data-threatened]::after {
+  border-color:#ff9b88;box-shadow:0 0 0 1px #38201e;
+}
+#tacticalOpsRoot .t-arena-field-wrap .t-arena-move-target[data-objective-move] span {color:#ffe0a1;font-size:1rem}
+#tacticalOpsRoot .t-objective-move-key {color:#ffe0a1}
+@media (forced-colors:active) {
+  #tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-cell.move[data-objective-move]::after {
+    border-color:Highlight;background:Canvas;box-shadow:none;
+  }
+  #tacticalOpsRoot .t-arena-field-wrap .t-arena-move-target[data-objective-move] span,
+  #tacticalOpsRoot .t-objective-move-key {color:CanvasText}
+}

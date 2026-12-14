@@ -72,7 +72,7 @@ export function deriveBattlePresentation(input: BattlePresentationInput) {
   const targetIds = targeting && skill?.ready ? skill.targets : [];
   const interruptTargetIds = interactive ? interruptTargets(battle, actor, threats) : [];
   const moves = interactive && !actor.hasMoved && !targeting ? reachableCells(actor, battle.units) : [];
-  const canReposition = moves.some(c => !danger.has(cellKey(c.c, c.r)));
+  const canReposition = !!actor && threatenedAllyIds.includes(actor.id) && moves.some(c => !danger.has(cellKey(c.c, c.r)));
   const foundationGuidance = foundationBattleGuidance(battle, input.onboardingStageId);
   // RECOVER in Dead Air is an internal AI marker, not a player command.
   const deadAir = input.deadAirPhase ? DEAD_AIR_GUIDANCE[input.deadAirPhase] : null;
@@ -94,7 +94,7 @@ export function deriveBattlePresentation(input: BattlePresentationInput) {
   let title: string, detail: string;
   if (mode === "REACT") {
     title = `INCOMING ${threats.length}`;
-    detail = targetPrompt || (threats.some(t=>t.targetUnitId&&t.targetTile===null) ? "TRACKING LOCK · break range, interrupt or guard" : interruptTargetIds.length ? "Interrupt available" : canReposition ? "Move off marked cells" : "Marked cells are under threat");
+    detail = targetPrompt || (threats.some(t=>t.targetUnitId&&t.targetTile===null) ? "TRACKING LOCK · break range, interrupt or guard" : interruptTargetIds.length ? "Interrupt available" : canReposition ? "Move off marked cells" : actor && threatenedAllyIds.length && !threatenedAllyIds.includes(actor.id) ? "A teammate is under threat" : "Marked cells are under threat");
   } else if (mode === "TARGET") {
     title = targetIds.length ? "CHOOSE TARGET" : "NO TARGET";
     detail = targetPrompt || "";

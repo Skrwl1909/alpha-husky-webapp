@@ -1,3 +1,4 @@
+import { objectiveMoveHints, objectiveMoveLabel } from "./objectiveMoves";
 import {sfx, unlockAudio} from "../audio";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ChevronLeft, Crosshair, Flag, PawPrint, Plus } from "lucide-react";
@@ -172,6 +173,7 @@ function Board({view,choices,busy,chosen,onCommand,tape,steps}:{view:ArenaView;c
   const relaySide=presence.size===2?"contested":presence.has("ally")?"ally":presence.has("enemy")?"enemy":"neutral";
   const relay=relaySide==="contested"?"Contested":relaySide==="ally"?"Your squad inside":relaySide==="enemy"?"Opponent inside":"Unoccupied";
   const relayCells=new Set(zone.map(({c,r})=>cellKey(c,r)));
+  const objectiveMoves=objectiveMoveHints(busy?[]:intents.values(), c=>relayCells.has(cellKey(c.c,c.r))?"relay":undefined);
   return <div className="t-arena-field-wrap" data-tactical-hybrid={hybrid||undefined} data-scored={!!scored||undefined} data-relay={relaySide} data-action={intents.size?"move":targets.size?"skill":"idle"}><div className="t-field t-arena-camera" aria-label="Duel battlefield">
     <img className="t-field-art" src={missionBattlefield(getMissionDef("field-relay-recovery")).art} alt=""/><div className="t-field-grade"/>
     <div className="t-grid" aria-hidden>{Array.from({length:cols*rows},(_,i)=><i key={i} style={place(i%cols,Math.floor(i/cols))}/>)}</div>
@@ -181,7 +183,13 @@ function Board({view,choices,busy,chosen,onCommand,tape,steps}:{view:ArenaView;c
       return <div key={cellKey(c,r)} className="t-hold-cell is-hold-area t-arena-relay-tile" data-edge={edge}
         aria-label="Relay control tile" style={{...place(c,r),width:`${(FIELD_PROJECTION.right-FIELD_PROJECTION.left)/Math.max(1,cols-1)}%`,height:`${(FIELD_PROJECTION.bottom-FIELD_PROJECTION.top)/Math.max(1,rows-1)}%`}}/>;
     })}
-    {[...intents.values()].map(c=><button type="button" disabled={busy} key={cellKey(c.c,c.r)} className="t-hit t-cell-hit t-arena-move-target" style={{...place(c.c,c.r),...cellTouchStyle(c.r,cols,rows)} as CSSProperties} aria-label={`Move to column ${c.c+1}, row ${c.r+1}`} onClick={()=>onCommand(c)}><span aria-hidden>◆</span></button>)}
+    {[...intents.values()].map(c=>{
+      const key=cellKey(c.c,c.r), cue=objectiveMoves.get(key);
+      return <button type="button" disabled={busy} key={key} className="t-hit t-cell-hit t-arena-move-target"
+        data-objective-move={cue} style={{...place(c.c,c.r),...cellTouchStyle(c.r,cols,rows)} as CSSProperties}
+        aria-label={`Move to column ${c.c+1}, row ${c.r+1}${cue ? ". "+objectiveMoveLabel(cue) : ""}`}
+        onClick={()=>onCommand(c)}><span aria-hidden>{cue ? "◎" : "◆"}</span></button>;
+    })}
     {battle.units.map(u=>{
       const impact=resolved.find(({event})=>event.unitId===u.id&&(event.type==="damage"||event.type==="defeat"));
       const attacker=impact&&battle.units.find(other=>other.id===impact.row.actorId);
@@ -223,7 +231,7 @@ function Board({view,choices,busy,chosen,onCommand,tape,steps}:{view:ArenaView;c
         data-role={u.role} data-crowded={side} data-status={u.statuses.length>0||undefined} data-guarding={u.statuses.some(st=>st.type==="GUARD")||undefined}
         style={{...place(u.c,u.r),zIndex:acting||target?99:crowded?80+u.r:7+u.r*4,"--arena-hp":Math.max(0,Math.min(100,100*u.hp/Math.max(1,u.maxHp)))+"%"} as CSSProperties} aria-hidden="true"><i/></i>;
     })}
-  </div>{scored&&<strong className="t-duel-point">{scored}</strong>}<span className="t-arena-zone-label">Relay zone · {relay} <b>{allies} – {inside.length-allies}</b></span></div>;
+  </div>{scored&&<strong className="t-duel-point">{scored}</strong>}<span className="t-arena-zone-label">Relay zone · {relay} <b>{allies} – {inside.length-allies}</b>{objectiveMoves.size>0 ? <small className="t-objective-move-key"> · ◎ Relay hold tiles</small> : null}</span></div>;
 }
 function Portrait({src}:{src?:string}){
   const [failed,setFailed]=useState(false);
