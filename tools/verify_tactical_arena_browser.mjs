@@ -588,6 +588,12 @@ try{
   assert.equal(await tail.getAttribute("data-unit-atlas"),ownTestAtlas);
   const bounds=await tail.boundingBox();assert(bounds?.width>20&&bounds?.height>20,"visible finish, not hidden board");
   await page.waitForFunction(()=>window.__receiptFrames?.includes("19"));
+  assert(await tail.evaluate(canvas=>{
+    const sprite=canvas.getBoundingClientRect(),slot=canvas.parentElement.getBoundingClientRect();
+    const pixels=canvas.getContext("2d").getImageData(0,0,canvas.width,canvas.height).data;
+    const opaque=pixels.filter((x,i)=>i%4===3&&x>40).length;
+    return opaque>64&&sprite.left>=slot.left&&sprite.right<=slot.right&&sprite.top>=slot.top&&sprite.bottom<=slot.bottom;
+  }),"The actual painted defeat body is wholly inside its receipt tile");
   const frames=await page.evaluate(()=>window.__receiptFrames);
   assert(frames.includes("17")||frames.includes("18"),"receipt actually continued early defeat motion");
   console.log("ARENA_RESULT_FINISH_PASS",JSON.stringify(frames));

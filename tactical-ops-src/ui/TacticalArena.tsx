@@ -599,9 +599,14 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
       {terminal&&!replay?<section className="t-panel t-arena-result" aria-label="Duel result" data-outcome={terminal.outcome}>
         <div className="t-arena-result-heading">
           {finish?<span aria-hidden="true" data-arena-finish="confirmed" style={{
-              width:"clamp(42px,18vw,90px)",aspectRatio:"1",flex:"0 0 auto",display:"grid",placeItems:"center",pointerEvents:"none"
-            }}><SkinnedActor skin={finish.skin} direction={finish.facing} pose="down" hybrid downStartMs={finish.downStartMs}
-              style={{width:"auto",height:"100%",maxWidth:"100%",maxHeight:"100%",transform:"none"}}/></span>
+              width:"clamp(42px,18vw,90px)",aspectRatio:"1",flex:"0 0 auto",display:"grid",placeItems:"center",
+              position:"relative",isolation:"isolate",overflow:"hidden",borderRadius:8,
+              border:"1px solid #bfab994c",background:"radial-gradient(ellipse at 50% 80%,#a8784f2e,transparent 70%),#0d1520",
+              pointerEvents:"none"
+            }}><i style={{position:"absolute",left:"14%",right:"14%",bottom:"5%",height:"15%",borderRadius:"50%",
+                background:"radial-gradient(ellipse,#000b 12%,#0000 72%)",zIndex:0}}/>
+              <SkinnedActor skin={finish.skin} direction={finish.facing} pose="down" hybrid downStartMs={finish.downStartMs}
+                style={{position:"absolute",left:"50%",bottom:"3%",width:"66%",height:"auto",zIndex:1,transform:"translateX(-50%)"}}/></span>
             :<img src={relayCrest} alt="" decoding="async"/>}
           <div><span className="t-arena-receipt-label">MATCH COMPLETE</span>
             <h2>{terminal.outcome==="victory"?"Victory":terminal.outcome==="defeat"?"Defeat":"Draw"}</h2></div>
