@@ -32,6 +32,21 @@ try{
      return {legal,marked};
     });
     assert.deepEqual(marked,legal,`${name2}: every move marker matches an accepted engine move`);
+    const cues=await page.evaluate(()=>{
+      const b=fixture.store.getState().battle, o=b.objective;
+      const choices=[...document.querySelectorAll('.t-cell.move')].map(e=>{
+        const [c,r]=e.getAttribute('aria-label').match(/\d+,\d+/)[0].split(',').map(Number);
+        return {c,r,kind:e.dataset.objectiveMove};
+      });
+      const expected=choices.flatMap(({c,r})=>{
+        if(o?.type==='HOLD'&&o.terminal&&Math.abs(c-o.terminal.c)+Math.abs(r-o.terminal.r)<=(o.holderRadius??o.radius??0))return [[c,r,'relay']];
+        if(o?.type==='RECOVER'&&fixture.engine.canRecover(fixture.engine.tryMove(b,c,r).state))return [[c,r,'interact']];
+        return [];
+      });
+      return {actual:choices.filter(c=>c.kind).map(({c,r,kind})=>[c,r,kind]),expected};
+    });
+    assert.deepEqual(cues.actual,cues.expected,`${name2}: objective move marks distinguish only eligible legal cells`);
+    m.objectiveMoves=cues.actual;
    }
   }
  }

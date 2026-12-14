@@ -3,7 +3,7 @@ import {createServer} from 'vite';
 const server=await createServer({configFile:false,server:{middlewareMode:true,hmr:false},appType:'custom'});
 try {
  const load=p=>server.ssrLoadModule('/tactical-ops-src/'+p+'.ts');
- const [ui,eng,types,intent,scheduler,skills,fx,identity,consequence]=await Promise.all(['ui/battlePresentation','combat/battle','combat/types','combat/intentContract','combat/intentScheduler','combat/skills','ui/combatFxAtlas','ui/combatIdentity','ui/combatConsequences'].map(load));
+ const [ui,eng,types,intent,scheduler,skills,fx,identity,consequence,objectiveMoves]=await Promise.all(['ui/battlePresentation','combat/battle','combat/types','combat/intentContract','combat/intentScheduler','combat/skills','ui/combatFxAtlas','ui/combatIdentity','ui/combatConsequences','ui/objectiveMoves'].map(load));
  types.selectAcceptedBattleRules({rulesetVersion:intent.TACTICAL_VNEXT_RULESET});
  let b=eng.createBattle(null,[{id:'alpha',defId:'alpha',c:1,r:1},{id:'ally-02',defId:'ally-02',c:1,r:2},{id:'ally-03',defId:'ally-03',c:1,r:3},{id:'h3',defId:'hostile',c:3,r:2}]);
  b={...b,activeId:'alpha',mode:'selected',unitTurn:3};
@@ -32,6 +32,31 @@ try {
  }
  assert.deepEqual(canonical.battle.objective,{type:'RECOVER',terminal:{c:3,r:1},completed:false},
    'Dead Air never rewrites the worker snapshot');
+ // Director: the hint changes what the player can distinguish, not what they can do.
+ assert.equal(derive({threats:[plan]}).detail,'Move off marked cells','Threated active fighter can leave a fixed area');
+ assert.equal(derive({threats:[plan],battle:{...b,activeId:'ally-03'}}).detail,'A teammate is under threat','moving Shadow does not move Alpha');
+ assert.equal(derive({threats:[plan],busy:true}).detail,'Marked cells are under threat','no advice to move while busy');
+ const legal=[{c:2,r:1},{c:2,r:0},{c:3,r:1}];
+ const has=(map,kind)=>[...map.entries()].filter(([,v])=>v===kind).map(([k])=>k);
+ const get=(state,deadAir=null,choices=legal)=>objectiveMoves.pveObjectiveMoveHints(freeze(state),choices,deadAir);
+ const marker={c:3,r:1}, hold={type:'HOLD',terminal:marker,radius:1,holderRadius:0,duration:3,progress:0,checkedRound:1};
+ assert.deepEqual(has(get({...b,objective:hold}),'relay'),['3,1'],'adjacency can contest without holding; only the exact relay is a positive move');
+ assert.deepEqual(has(get({...b,objective:{...hold,holderRadius:undefined}}),'relay'),['2,1','3,1']);
+ assert.deepEqual(has(get({...b,objective:{type:'SURVIVE',duration:4,progress:1,checkedRound:1}}),'relay'),[]);
+ assert.deepEqual(has(get({...b,objective:{type:'INTERCEPT',targetId:'h3',exit:marker}}),'relay'),[],'a hostile exit is not a player destination');
+ for(const cell of legal){
+   const positioned={...marked,units:marked.units.map(u=>u.id===alpha.id?{...u,...cell}:u)};
+   assert.equal(get(marked).has(`${cell.c},${cell.r}`),eng.canRecover(positioned));
+ }
+ assert.equal(get({...marked,directive:{type:'SIGNAL_INTERFERENCE',name:'Test',copy:'Test',recoverEveryRounds:2},round:1}).size,0);
+ const phase={phase:'inspect',terminal:marker,key:null,extraction:null,carrierId:null};
+ assert.deepEqual(has(get(marked,phase),'interact'),['2,1','3,1']);
+ assert.deepEqual(has(get(marked,{...phase,phase:'pickup',key:marker}),'interact'),['3,1']);
+ assert.equal(get(marked,{...phase,phase:'extract',extraction:marker,carrierId:'ally-03'}).size,0);
+ assert.deepEqual(has(get(marked,{...phase,phase:'extract',extraction:marker,carrierId:'alpha'}),'interact'),['3,1']);
+ assert.equal(objectiveMoves.deadAirInteractInRange(phase,'pet:alpha',marker),false);
+ assert.equal(get(marked,phase,[]).size,0);
+ assert.deepEqual([...objectiveMoves.objectiveMoveHints(legal,c=>c.c===3?'relay':undefined)],[['3,1','relay']],'Arena marks only intersection with provided legal choices');
  const targeting={...b,mode:'targeting',actionSkillId:'alpha-strike'};
  assert.equal(derive({battle:targeting}).mode,'TARGET');
  const combined=derive({battle:targeting,threats:[plan]});assert.equal(combined.mode,'REACT');assert(combined.targeting);assert.deepEqual(combined.targetIds,skills.availableSkills(targeting,alpha)[0].targets);

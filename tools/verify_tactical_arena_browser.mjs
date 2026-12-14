@@ -477,6 +477,18 @@ try{
  assert.ok(await marked.count());
  assert.equal(await wrap.getAttribute("data-action"),"move");
  assert.equal(await marked.count(),opening.legal.filter(o=>o.type==="move").length,"All and only signed movement destinations are shown");
+ if(process.env.ARENA_QA_DIRECTOR==="1"){
+   const scoredMoves=opening.legal.filter(o=>o.type==="move"&&opening.zone.some(c=>c.c===o.c&&c.r===o.r));
+   const expected=scoredMoves.map(c=>[c.c+1,c.r+1].join(",")).sort();
+   const labeled=await board.locator('button[data-objective-move="relay"]').evaluateAll(nodes=>nodes.map(n=>{
+     const m=n.getAttribute("aria-label").match(/column (\d+), row (\d+)/);
+     return [m[1],m[2]].join(",");
+   }).sort());
+   assert.deepEqual(labeled,expected,"Objective hints are exactly legal moves into the current server relay zone");
+   assert.equal(await page.locator(".t-arena-zone-label .t-objective-move-key").count(),Number(expected.length>0));
+   if(out)await page.screenshot({path:resolve(out,"war-table-arena-objective-moves.png")});
+   console.log("DIRECTOR_ARENA_RELAY_OPTIONS",duelWidth,expected.join(" ")||"none");
+ }
  if(mobileClosure)assert.ok(await marked.evaluateAll(nodes=>nodes.every(el=>{
    const rect=el.getBoundingClientRect();
    const x=rect.x+rect.width/2,y=rect.y+rect.height/2;
