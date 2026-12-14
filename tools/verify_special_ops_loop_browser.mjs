@@ -170,7 +170,9 @@ try{
         await panel.getByRole("button",{name:"REVIEW BUILD"}).click();
         await page.getByLabel("Character progression and mastery",{exact:true}).waitFor();
         await page.getByRole("button",{name:"Close Signal Atlas"}).click();
-        if(!await panel.isVisible())await page.getByRole("button",{name:"Browse Challenges"}).click();
+        await page.getByRole("navigation",{name:"Tactical command sections"}).getByRole("button",{name:/COMMAND/}).waitFor();
+        await page.getByRole("navigation",{name:"Tactical command sections"}).getByRole("button",{name:/OPERATIONS/}).click();
+        await page.getByRole("button",{name:"Browse Challenges"}).click();
       }
       if(width===390&&mode==="complete")await page.screenshot({path:"artifacts/special-ops-loop/390-complete.png"});
       await panel.getByRole("button",{name:open?"OPEN FIELD GOAL":"FIELD OPS BOARD"}).click();

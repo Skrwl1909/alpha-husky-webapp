@@ -954,7 +954,7 @@ function WarTable({openArena, returnTarget}:{openArena:(state:ArenaState)=>void;
           <WarTablePlate plate="signal-atlas" />
           {atlasTarget
           ? <SkillbookPanel onClose={() => { setAtlasTarget(null); setDeckTab("command"); }} onOpenMastery={() => { setAtlasTarget(null); setSquadView("mastery"); }} target={atlasTarget} />
-          : <SkillbookPanel onClose={() => operationCategory === "challenges" ? browseCategory("challenges") : setDeckTab("command")} onOpenMastery={() => setSquadView("mastery")} />}
+          : <SkillbookPanel onClose={() => setDeckTab("command")} onOpenMastery={() => setSquadView("mastery")} />}
         </>}
 
 

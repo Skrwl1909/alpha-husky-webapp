@@ -39,7 +39,7 @@ const PINS=Object.freeze({
   "js/tactical_ops.js": [
     "M",
     "100644",
-    "301c2132cff763ea35b96206e54885e1d2f7a646"
+    "37bfc3b3f27885befedc99adbc9fd475b5801628"
   ],
   "tactical-ops-src/host/bootstrap.ts": [
     "M",
@@ -59,7 +59,7 @@ const PINS=Object.freeze({
   "tactical-ops-src/ui/App.tsx": [
     "M",
     "100644",
-    "fe3b8086d59f63b48ccce987469bf482fc69e8df"
+    "952ffd460dfc178c28fa6e7eac50c7b2e45d6df4"
   ],
   "tactical-ops-src/ui/Counterstrike.tsx": [
     "M",
@@ -94,7 +94,7 @@ const PINS=Object.freeze({
   "tools/verify_special_ops_loop_browser.mjs": [
     "A",
     "100644",
-    "37ab665047ed972c348c00e650feeb22f05a038c"
+    "5589515a893af4599489ac0b4d3811a8a1c55dc3"
   ]
 });
 const gitRaw=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:24*1024*1024});
