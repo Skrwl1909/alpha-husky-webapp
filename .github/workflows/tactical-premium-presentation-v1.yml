@@ -33,6 +33,7 @@ jobs:
           COURIER_CASES: 'A:390:frostborn,B:390:frostborn,B:320:default,B:430:frostborn,L:390:frostborn,R:390:frostborn,F:390:frostborn'
       - run: node tools/combat_presentation_qa/verify_ab.mjs
         env:
+          CHROMIUM_EXECUTABLE: /usr/bin/google-chrome
           UNIFIED_PRESENTATION_QA: '1'
           COMBAT_QA_ART: 'off'
           COMBAT_CAPTURE: '0'

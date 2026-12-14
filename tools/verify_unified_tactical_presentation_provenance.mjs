@@ -13,7 +13,7 @@ const ANCHOR='/* tools/verify_tactical_dead_relay_art_provenance.mjs */';
 const PINS=Object.freeze({
   // Explicitly reviewed path/status/mode/blob, including generated artifacts.
   // SEAL START
-  ".github/workflows/tactical-premium-presentation-v1.yml": ["A", "100644", "5165b11d345fe46ca98085274a480322b8dab820"],
+  ".github/workflows/tactical-premium-presentation-v1.yml": ["A", "100644", "2debab4cff4594740b0d8558aa7d8720661cec95"],
   "docs/TACTICAL_PREMIUM_PRESENTATION_V1.md": ["A", "100644", "0c2ce086fe0cb19e01d6aa475081c4bbef705dff"],
   "docs/third-party/cinderbanner.MIT.txt": ["A", "100644", "4d809b2b325567d36b7c3f6dfc1b5d2778b2bdff"],
   "index.html": ["M", "100644", "dc5ebf2c69dc4af142c0cec2510f3f76805bfc23"],
