@@ -789,7 +789,7 @@ function SkillHud({ actionStates, usedSkillId, counters, historicalReplay }: { h
           ? resolveSkillTargets(battle.units, actor, sk) : null;
         const teammates = coverage?.filter(u => u.id !== actor?.id).map(u => u.name) ?? [];
         const coverageText = coverage ? (teammates.length ? `In range: you and ${teammates.join(", ")}` : "Only you in range") : null;
-        const caption = coverage ? (coverage.length === 1 ? "SELF" : `${coverage.length} IN RANGE`) : reason === "CANCEL" ? "AIMING" : reason;
+        const caption = coverage ? (coverage.length === 1 ? "SELF" : `${coverage.length} UNITS`) : reason === "CANCEL" ? "AIMING" : reason;
         const tier = sk && actor ? combatTier(actor, sk.id) : "base";
         const rankLabel = sk && actor ? skillRankLabel(actor, sk.id) : null;
         const effect = sk && actor ? skillEffectView(sk, actor.growth,
