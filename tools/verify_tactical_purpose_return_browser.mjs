@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {createServer} from 'vite';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
+const carrierOnly=process.env.CARRIER_REMATCH_ONLY==='1';
 const focused=process.env.NEXT_DECISION_ONLY==='1';
 const phase=process.env.PURPOSE_PHASE||'after',out=focused?'artifacts/next-decision':`artifacts/purpose-return/${phase}`;
 mkdirSync(out,{recursive:true});
@@ -46,6 +47,16 @@ if(params.has('decision')){
   progression.vnextStartAvailable=true;
   for(const row of Object.values(records))Object.assign(row,{lastClearCycle:7,lastChallengeCycle:7,lastAdvancedCycle:7});
  }
+ if(scenario.startsWith('carrier-')){
+  field.carrierJamAvailable=true;
+  progression.vnextStartAvailable=scenario!=='carrier-paused';
+  result.replayChallenge='carrier-jam-v1';
+  result.victory=scenario!=='carrier-loss';
+  if(result.victory)result.recoveryRoute=scenario==='carrier-down'?'carrier-down':'paired';
+  if(scenario==='carrier-occupied')field.activeMissionRun={runId:'accepted-run',missionId:ids[2]};
+  if(scenario==='carrier-unconfirmed')store.setState({currentRunKey:'not-yet-confirmed'});
+  store.setState({currentFieldContext:{replayChallenge:'carrier-jam-v1'}});
+ }
  if(scenario==='stale')store.setState({currentRunKey:'different-result'});
  if(scenario==='unavailable')delete progression.fieldOps;
  if(scenario==='resume')field.board.nextRotationAt=Math.floor(Date.now()/1000)-1;
@@ -57,7 +68,30 @@ const server=await createServer({configFile:false,cacheDir:`node_modules/.vite-p
 await server.listen();const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE||undefined,args:['--no-sandbox']});
 const cases=[];
 try{
- if(focused) for(const [width,height] of [[320,568],[390,844],[430,932],[1280,900]]) {
+ if(carrierOnly||focused) for(const width of [320,390,430]){
+  const page=await browser.newPage({viewport:{width,height:844},hasTouch:true});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  for(const [scenario,label,reopens] of [
+   ['carrier-paired','Practice hunting the carrier',true],['carrier-down','Practice a paired extraction',true],
+   ['carrier-loss','Retry Carrier Jam practice',true],['carrier-paused','Return to War Table',false],
+   ['carrier-occupied','Return to War Table',false],['carrier-unconfirmed','Retry recording',null]]){
+   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/purpose-fixture?mode=results&decision=${scenario}`);
+   const receipt=page.getByRole('region',{name:'Carrier Jam result'});
+   const cta=receipt.getByRole('button',{name:label,exact:true});
+   await cta.waitFor({timeout:5000});
+   if(reopens!==null){
+    await cta.click();
+    const state=await page.evaluate(()=>{const s=fixture.store.getState();return [s.screen,s.selectedMissionId,s.selectedCarrierJam,s.currentRunKey,qaCalls];});
+    assert.deepEqual(state.slice(0,4),reopens?['brief','field-relay-recovery',true,null]:['war-table',null,false,null]);
+    if(reopens) assert.deepEqual(state[4],[]); else assert.ok(state[4].every(path=>path.endsWith('/state')),JSON.stringify(state[4]));
+   } else assert.equal(await receipt.getByRole('button').count(),1);
+   console.log('CARRIER_REMATCH_PASS',width,scenario);
+   cases.push({width,scenario,carrierRematch:true});
+  }
+  assert.deepEqual(errors,[]);
+  await page.close();
+ }
+ if(!carrierOnly&&focused) for(const [width,height] of [[320,568],[390,844],[430,932],[1280,900]]) {
   const page=await browser.newPage({viewport:{width,height},hasTouch:width<500,reducedMotion:'reduce'});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   for(const scenario of ['victory','defeat','pet-changed','resume','expired','complete','unavailable','stale']){
@@ -67,7 +101,17 @@ try{
    const primary=panel.locator('[data-next-decision=primary]'),review=panel.getByRole('button',{name:'Review Squad'});
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal overflow');
    assert(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'results overflow');
-   if(scenario==='stale'){
+   if(scenario.startsWith('carrier-')){
+  field.carrierJamAvailable=true;
+  progression.vnextStartAvailable=scenario!=='carrier-paused';
+  result.replayChallenge='carrier-jam-v1';
+  result.victory=scenario!=='carrier-loss';
+  if(result.victory)result.recoveryRoute=scenario==='carrier-down'?'carrier-down':'paired';
+  if(scenario==='carrier-occupied')field.activeMissionRun={runId:'accepted-run',missionId:ids[2]};
+  if(scenario==='carrier-unconfirmed')store.setState({currentRunKey:'not-yet-confirmed'});
+  store.setState({currentFieldContext:{replayChallenge:'carrier-jam-v1'}});
+ }
+ if(scenario==='stale'){
     assert.equal(await primary.count(),0);
     assert.equal(await review.count(),0);
    }else{
@@ -134,7 +178,7 @@ try{
   }
   await page.close();
  }
- if(!focused)for(const [width,height] of [[320,568],[360,780],[390,844],[430,932]]) for(const profile of ['fresh','veteran','exhausted','resume','unavailable','chapter']) for(const mode of (profile==='chapter'?['command']:['command','brief','results'])){
+ if(!carrierOnly&&!focused)for(const [width,height] of [[320,568],[360,780],[390,844],[430,932]]) for(const profile of ['fresh','veteran','exhausted','resume','unavailable','chapter']) for(const mode of (profile==='chapter'?['command']:['command','brief','results'])){
   const page=await browser.newPage({viewport:{width,height},hasTouch:true,reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')console.log(m.text())});page.on('response',r=>{if(r.status()>=400)console.log(r.status(),r.url())});
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/purpose-fixture?profile=${profile}&mode=${mode}`);await page.locator('.t-shell').waitFor({state:'attached',timeout:10000}).catch(async e=>{console.log({errors,text:await page.locator('body').innerText()});throw e});await page.evaluate(()=>document.fonts.ready);
   assert.deepEqual(errors,[]);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${width} ${profile} ${mode} overflow`);
@@ -177,7 +221,7 @@ try{
   }
   cases.push({width,height,profile,mode});await page.close();
  }
- if(!focused&&phase==='after') for(const mission of ['broken-signal-breach','field-relay-recovery','broken-signal-commander','field-relay-hold','field-squad-survival','field-relay-intercept']) {
+ if(!carrierOnly&&!focused&&phase==='after') for(const mission of ['broken-signal-breach','field-relay-recovery','broken-signal-commander','field-relay-hold','field-squad-survival','field-relay-intercept']) {
   const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/purpose-fixture?mode=brief&profile=veteran&mission=${mission}`);
   await page.getByLabel('Mission overview',{exact:true}).waitFor();assert.deepEqual(errors,[]);

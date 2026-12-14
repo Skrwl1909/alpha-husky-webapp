@@ -42,6 +42,11 @@ export function unresolvedOperation(state: any, requestedMission?: string) {
   const requested=runs.find(run=>run?.missionId===requestedMission);
   return requested || runs.find(run=>run?.runId) || null;
 }
+/** Shared by the Carrier Jam entry, result rematch, and brief admission. */
+export function canOpenCarrierJam(state: Parameters<typeof unresolvedOperation>[0]) {
+  return state?.vnextStartAvailable === true && state.fieldOps?.carrierJamAvailable === true &&
+    !state.fieldOps.activeMissionRun && !unresolvedOperation(state, "field-relay-recovery");
+}
 export function authoritySupported(state: any, missionId: string) {
   return state?.operationAuthority?.version===1 && state.operationAuthority.missionIds.includes(missionId) ||
     !!state?.vnextStartAvailable && ["field-relay-recovery","field-relay-intercept","broken-signal-commander"].includes(missionId);

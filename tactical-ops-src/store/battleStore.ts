@@ -4,7 +4,7 @@ import {DEAD_AIR_ID,DEAD_AIR_DISPLAY,isDeadAirRun,loadC11State,loadC11Combat,sta
 import type {Plan} from "../host/campaignC1";
 import {COLD_ID,COLD_APPROACH_DISPLAY,isColdRun,loadC1Preview,loadC1Combat,startC1Combat,sendC1Command,finishC1,c1Error,type C1Preview,type C1Receipt} from "../host/campaignC1";
 import { ATLAS_CATALOG } from "../data/atlas/rules";
-import {confirmedFieldReceipt,unresolvedOperation,authoritySupported,settlementGuidance,ONLINE_OBJECTIVE,campaignObjective} from '../host/operationAuthority';
+import {confirmedFieldReceipt,canOpenCarrierJam,unresolvedOperation,authoritySupported,settlementGuidance,ONLINE_OBJECTIVE,campaignObjective} from '../host/operationAuthority';
 import {COUNTERSTRIKE_ID,COUNTERSTRIKE_PREFIX,COUNTERSTRIKE_MISSION,type CounterstrikeResult} from "../data/counterstrike";
 import {startCounterstrike} from "../host/foundationProgression";
 import { companionRunLocked, masteryRecord } from "../data/packMastery";
@@ -1622,8 +1622,7 @@ export const useBattleStore = create<Store>((set, get) => {
       if (current.progression?.signalTrials?.activeRun) {set({progressionError:"Finish the accepted Signal Trial first."});return;}
       const mission = getMissionDef(missionId);
       if (masteryChallenge && (missionId !== "field-relay-hold" || current.progression?.fieldOps?.masteryPath?.unlockedChallenge !== masteryChallenge)) return;
-      if (carrierJam && (missionId !== "field-relay-recovery" || !current.progression?.fieldOps?.carrierJamAvailable ||
-          current.progression.fieldOps.activeMissionRun || !current.progression.vnextStartAvailable)) return;
+      if (carrierJam && (missionId !== "field-relay-recovery" || !canOpenCarrierJam(current.progression))) return;
       const firstUpgradeSupply = current.progression?.fieldOps?.firstUpgradeSupplyMissionId === missionId ||
         current.progression?.fieldOps?.firstRecoverySupplyMissionId === missionId;
       if (mission?.activity === "FIELD_OP" && !masteryChallenge && !carrierJam && !firstUpgradeSupply && !current.progression?.fieldOps?.board?.activeMissionIds.includes(missionId) && !(current.selectedVeteranChallenge && missionId==="field-relay-recovery" && (current.progression?.fieldOps?.commander?.rank||0)>=4) && current.progression?.fieldOps?.activeMissionRun?.missionId !== missionId) {

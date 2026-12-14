@@ -75,7 +75,7 @@ import { applyIdentityToAlpha } from "../host/identity";
 import { CommanderPortrait, PlayerIdentityCard, portraitFallback } from "./PlayerIdentity";
 import { operationArtwork, type ArtMission } from "./operationArtwork";
 import { confirmedRunCombatPower } from "./runCombatPower";
-import { authoritySupported, campaignObjective, unresolvedOperation } from "../host/operationAuthority";
+import { authoritySupported, canOpenCarrierJam, campaignObjective, unresolvedOperation } from "../host/operationAuthority";
 import { WarTableArt, WarTableCategories, WarTableCategoryHeading, WarTablePlate, type WarTableCategory } from "./WarTableVisual";
 
 const PRESENTATION = {
@@ -498,7 +498,7 @@ function WarTable({openArena}:{openArena:(state:ArenaState)=>void}) {
       ? "RECOVER SIGNAL CLEARED · SIGNAL COMMANDER AVAILABLE"
       : "BREACH CLEARED · RECOVER SIGNAL UNLOCKED";
 
-  const carrierJamEntry = field?.carrierJamAvailable && progression?.vnextStartAvailable && !field.activeMissionRun ?
+  const carrierJamEntry = canOpenCarrierJam(progression) ?
     <button type="button" className="t-btn" onClick={() => useBattleStore.getState().openOperationBrief("field-relay-recovery", undefined, undefined, true)}>RELAY RECOVERY · CARRIER JAM</button> : null;
 
   const deadRelayCampaign = deadRelay ? <section className={`t-panel ${deadRelay.status === "cleared" ? "t-wt-story-archive" : "t-wt-campaign-feature"}`} aria-label="Operation 02 campaign">
@@ -1204,7 +1204,7 @@ function Brief() {
             <div className="t-kicker">{trainingSteps.length ? "YOUR TRAINING GOAL" : fieldContext.masteryChallenge ? fieldContext.lockdownPlan === "crosslink" ? "LOCKDOWN · RELAY CHECKPOINTS" : "LOCKDOWN · EXACT TILE CONTROL" : recoverBrief ? "WIN CONDITION · RECOVER THE SIGNAL" : "OBJECTIVE"}</div>
             <strong>{selectedTrialLevel!==null ? mission?.briefCopy : fieldContext.lockdownPlan ? mission?.briefCopy : fieldContext.masteryChallenge ? "Hold the exact relay tile · 3 consecutive round changes · finish by round 6." : quickRecover ? "GET TO THE RELAY. USE RECOVER." : purpose?.objectiveText || (primaryObjective ? primaryObjective.replace("PRIMARY OBJECTIVE: ", "") : objective)}</strong>
             {fieldOp && !chapterMode && !selectedVeteranChallenge && !selectedCarrierJam && mission?.missionId === "field-relay-recovery" &&
-              field?.carrierJamAvailable && progression?.vnextStartAvailable && !savedRun ?
+              canOpenCarrierJam(progression) && !savedRun ?
               <button type="button" className="t-btn" disabled={busy} onClick={() => useBattleStore.getState().openOperationBrief(mission.missionId, undefined, undefined, true)}>Try Carrier Jam</button> : null}
             {selectedCarrierJam ? <p className="t-brief-purpose-meta">{mission?.squadHint} Recorded practice · no rewards.</p> : null}
             {quickRecover ? <p className="t-brief-purpose-meta">Get within range (normally 1 tile). {mission?.directive?.recoverEveryRounds ? `Signal opens every ${mission.directive.recoverEveryRounds} rounds. ` : ""}Recover before acting.</p> : null}
@@ -1713,16 +1713,24 @@ function Results() {
   if (resultFieldContext?.replayChallenge || recordedFieldResult?.replayChallenge) {
     const verified = recordedFieldResult?.replayChallenge === "carrier-jam-v1" ? recordedFieldResult : null;
     const paired = verified?.recoveryRoute === "paired";
-    const replay = progression?.fieldOps?.carrierJamAvailable && !progression.fieldOps.activeMissionRun;
+    const rematch = foundationCompleted && canOpenCarrierJam(progression);
+    const route = verified?.victory ? verified.recoveryRoute : null;
+    const retryLabel = route === "paired" ? "Practice hunting the carrier" :
+      route === "carrier-down" ? "Practice a paired extraction" : "Retry Carrier Jam practice";
+    const retryHint = route === "paired" ? "Take down the jammer carrier before recovering the relay." :
+      route === "carrier-down" ? "Keep a standing ally directly beside you when recovering, without taking down the carrier." :
+      "Either take down the jammer carrier or recover with a standing ally directly beside you.";
     return <div className="t-fill"><Background dim={0.6}/><div className="t-overlay t-results-overlay">
       <section className="t-modal t-panel t-results" aria-label="Carrier Jam result">
         <span className="t-kicker">RELAY RECOVERY · CARRIER JAM</span>
         <h2 className="t-title">{verified ? verified.victory ? "Recovery recorded" : "Defeat recorded" : "Awaiting field record"}</h2>
         {verified ? <>
           <p>{verified.victory ? paired ? "You recovered in formation while the jammer was still transmitting." : "Your squad took down the carrier and recovered the relay." : "Your squad fell before recovering the relay."} Practice awards no progression.</p>
-          <button type="button" className="t-btn t-btn-primary" onClick={() => replay ?
-            useBattleStore.getState().openOperationBrief("field-relay-recovery", undefined, undefined, true) : backToHub()}>
-            {replay ? paired ? "Try hunting the carrier" : "Try a paired extraction" : "Return to War Table"}</button>
+          <button type="button" className="t-btn t-btn-primary" onClick={() => rematch ?
+            useBattleStore.getState().openOperationBrief("field-relay-recovery", undefined, undefined, true) : backToHub()}
+            disabled={progressionCommitPending}>
+            {rematch ? retryLabel : "Return to War Table"}</button>
+          {rematch ? <p>{retryHint}</p> : null}
         </> : <button type="button" className="t-btn" disabled={progressionCommitPending} onClick={() => void saveFieldResult()}>{progressionCommitPending ? "Recording…" : "Retry recording"}</button>}
         {progressionError ? <p role="alert">{progressionError}</p> : null}
       </section></div></div>;

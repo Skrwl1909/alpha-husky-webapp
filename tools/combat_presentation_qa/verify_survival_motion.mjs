@@ -62,6 +62,18 @@ new MutationObserver(records=>{
  for(const {target} of records)if(target.dataset?.motionPath&&target.getAnimations().some(a=>a.effect?.getKeyframes?.().some(f=>f.translate)))motion.add(target.dataset.motionPath);
 }).observe(mount,{attributes:true,attributeFilter:["data-motion-path"],subtree:true});
 window.qa={store,calls,errors,motion,cursor:()=>cursor,name:id=>getSkill(id).name,open:()=>store.getState().openOperationBrief(tape.missionId)};
+if (${process.env.HOUND_FACTORY_QA==="1"}){
+ const seen=new Set(); window.qa.houndFactory=[];
+ const observe=()=>mount.querySelectorAll('[data-sheet="skirmisher-maul"]').forEach(n=>{
+  const impact=store.getState().impactId;
+  const enemy=store.getState().enemyScene;
+  const row={actor:n.dataset.motionUnit,pose:n.dataset.unitPose,target:enemy?.targetId,impact,
+   dx:enemy?enemy.to.c-enemy.from.c:0,dy:enemy?enemy.to.r-enemy.from.r:0,
+   animation:n.querySelector('.t-attack-frames')?.style?.backgroundImage};
+  const k=JSON.stringify(row);if(!seen.has(k)){seen.add(k);window.qa.houndFactory.push(row);}
+ });
+ new MutationObserver(observe).observe(mount,{childList:true,subtree:true,attributes:true,attributeFilter:['data-sheet','data-unit-pose']});
+}
 createRoot(mount).render(React.createElement(TacticalApp));
 `;
 const server=await createServer({configFile:false,cacheDir:"node_modules/.vite-survival-motion",
@@ -118,7 +130,7 @@ try{
    snapshots.push(after);
   }
   await page.waitForFunction(()=>qa.store.getState().fieldResult?.settlementReceipt?.status==="CONFIRMED");
-  const final=await page.evaluate(()=>({calls:qa.calls,errors:qa.errors,motion:[...qa.motion],result:qa.store.getState().fieldResult}));
+  const final=await page.evaluate(()=>({calls:qa.calls,errors:qa.errors,motion:[...qa.motion],houndFactory:qa.houndFactory,result:qa.store.getState().fieldResult}));
   assert.deepEqual(errors,[]);
   assert.deepEqual(final.errors,[]);
   assert.equal(final.calls.filter(x=>x.path.endsWith("/mission/continue")).length,1);
@@ -128,9 +140,14 @@ try{
   if(variant==="A"&&!unified)assert.deepEqual(final.motion,[]);
   else assert(final.motion.length>=3);
   if(variant==="B")assert.deepEqual(snapshots,cases[0].snapshots);
+  if(process.env.HOUND_FACTORY_QA==="1"){
+    if(variant==="A")assert.equal(final.houndFactory.length,0);
+    else assert(final.houndFactory.some(r=>r.actor==="h4"&&r.target==="alpha"&&r.impact==="alpha"&&r.pose==="contact"&&r.dy===0&&r.animation?.includes("skirmisher-maul.webp")),"confirmed lateral h4 → Alpha Maul must paint candidate contact");
+    console.log("HOUND_FIELD",variant,JSON.stringify(final.houndFactory));
+  }
   if(process.env.UNIFIED_CAPTURE)await page.waitForTimeout(700);
   await stop();
-  cases.push({variant,snapshots,motion:final.motion,result:final.result});
+  cases.push({variant,snapshots,motion:final.motion,houndFactory:final.houndFactory,result:final.result});
   await page.screenshot({path:output+"/"+variant+".png"});
   console.log("PASS",variant,tape.steps.length,"real Survival worker commands;",final.motion.length,"visual paths; identical receipt +8 XP/+16 Bones");
   await page.close();

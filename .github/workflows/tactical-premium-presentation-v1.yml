@@ -10,6 +10,12 @@ on:
       - 'tactical-ops-src/ui/tacticalHybrid.css'
       - 'tools/combat_presentation_qa/**'
       - 'tools/verify_tactical_arena_browser.mjs'
+      - 'tools/verify_hound_factory_browser.mjs'
+      - 'tools/verify_tactical_purpose_return_browser.mjs'
+      - 'tactical-ops-src/host/operationAuthority.ts'
+      - 'tactical-ops-src/ui/MotionActor.tsx'
+      - 'tactical-ops-src/ui/enemyAttackPresentation.ts'
+      - 'images/tactical_ops/unit_motion/v1/**'
       - '.github/workflows/tactical-premium-presentation-v1.yml'
 permissions:
   contents: read
@@ -46,6 +52,7 @@ jobs:
           UNIFIED_PRESENTATION_QA: '1'
           CHROMIUM_EXECUTABLE: /usr/bin/google-chrome
           MOTION_SURVIVAL_QA_FACTORY: '1'
+          HOUND_FACTORY_QA: '1'
           MOTION_SURVIVAL_QA_OUT: ${{ runner.temp }}/unified-field
       - run: npm run build:tactical-ops && git diff --exit-code -- js/tactical_ops.js js/boot_loaders.js
       - run: node tools/verify_tactical_arena_browser.mjs
@@ -64,3 +71,6 @@ jobs:
       - run: node tools/verify_tactical_purpose_return_browser.mjs
         env:
           NEXT_DECISION_ONLY: '1'
+      - run: node tools/verify_hound_factory_browser.mjs
+        env:
+          HOUND_QA_OUT: ${{ runner.temp }}/hound-factory

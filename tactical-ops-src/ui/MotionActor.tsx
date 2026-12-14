@@ -3,26 +3,52 @@ import type { CombatUnit } from "../combat/types";
 import { deadRelayArt } from "./deadRelayArt";
 import { unitVisualStyle } from "./unitVisual";
 
-/** Pilot scope: horizontal STRIKE for base Alpha and melee Skirmisher.
- * Vertical headings, cosmetics and other actions retain their authored art.
+/** Horizontal contact sheets. Legacy Alpha and Skirmisher selection is
+ * unchanged; the new Hound sheets require decoded art and confirmed contact.
  */
 export const ATTACK_SHEETS = {
   alpha: {src:"/images/tactical_ops/unit_motion/v1/alpha-strike.webp", widthFactor:(947/470)*(512/400)},
   skirmisher: {src:"/images/tactical_ops/unit_motion/v1/skirmisher-strike.webp", widthFactor:(279/288)*(512/400)},
+  bulwark: {src:"/images/tactical_ops/unit_motion/v1/bulwark-strike.webp", widthFactor:(262/288)*(512/400)},
+  courier: {src:"/images/tactical_ops/unit_motion/v1/courier-strike.webp", widthFactor:(271/288)*(512/400)},
+  "skirmisher-maul": {src:"/images/tactical_ops/unit_motion/v1/skirmisher-maul.webp", widthFactor:(251/288)*(512/400)},
 } as const;
+type HoundStrikeSheet = "bulwark" | "courier" | "skirmisher-maul";
 export type AttackSheet = keyof typeof ATTACK_SHEETS;
 const decoded = new Map<string, Promise<boolean>>();
-function load(src: string): Promise<boolean> {
+const readyHoundSheets = new Set<string>();
+function load(src: string, expectedSize?: readonly [number,number]): Promise<boolean> {
   if (!decoded.has(src)) decoded.set(src, new Promise(resolve => {
     const image = new Image();
-    image.onload = () => image.decode().then(() => resolve(true), () => resolve(false));
+    image.onload = () => image.decode().then(() => {
+      const matched=!expectedSize || (image.naturalWidth===expectedSize[0] && image.naturalHeight===expectedSize[1]);
+      if (matched && expectedSize) readyHoundSheets.add(src);
+      resolve(matched);
+    }, () => resolve(false));
     image.onerror = () => resolve(false);
     image.src = src;
   }));
   return decoded.get(src)!;
 }
 export function preloadAttackSheets(relit = false) {
-  for (const sheet of Object.values(ATTACK_SHEETS)) void load(deadRelayArt(sheet.src, relit));
+  for (const sheet of [ATTACK_SHEETS.alpha,ATTACK_SHEETS.skirmisher]) void load(deadRelayArt(sheet.src, relit));
+}
+
+function houndStrikeSheet(unit: CombatUnit): HoundStrikeSheet | undefined {
+  return unit.team==="enemy" && unit.role==="hostile" && !unit.defeated
+    ? unit.archetype==="BULWARK" ? "bulwark" : unit.archetype==="COURIER" ? "courier" : unit.archetype==="SKIRMISHER" ? "skirmisher-maul" : undefined
+    : undefined;
+}
+export function preloadHoundStrikeSheets(units: readonly CombatUnit[]) {
+  for (const unit of units) {
+    const key=houndStrikeSheet(unit);
+    if(key) void load(ATTACK_SHEETS[key].src,[1280,640]);
+  }
+}
+export function confirmedHoundStrikeSheet(unit:CombatUnit, action:"strike"|"maul"|undefined, facing:string):HoundStrikeSheet|undefined {
+  const key=facing==="left" || facing==="right" ? houndStrikeSheet(unit) : undefined;
+  if (!key || action!==(key==="skirmisher-maul"?"maul":"strike")) return undefined;
+  return key && readyHoundSheets.has(ATTACK_SHEETS[key].src) ? key : undefined;
 }
 
 export function MotionActor({unit, className, src, fallback, sheet, mirrored=false, phase=37, poseScale=1, contactPose, contactPoseMirrored=false, contactPoseScale=1, sourceArchetype, contact=false, companionContact, presence=0, relit=false}: {
@@ -32,8 +58,10 @@ export function MotionActor({unit, className, src, fallback, sheet, mirrored=fal
   sourceArchetype?:string; contact?:boolean; companionContact?:"front"|"left"|"back"|"right";
 }) {
   const atlas = sheet ? ATTACK_SHEETS[sheet] : undefined;
-  const [loadedSheet, setLoadedSheet] = useState<string>();
-  const sheetSource = atlas ? deadRelayArt(atlas.src, relit) : undefined;
+  const fixedHoundSheet=!!sheet&&sheet!=="alpha"&&sheet!=="skirmisher";
+  const [loadedSheet, setLoadedSheet] = useState<string|undefined>(()=>
+    fixedHoundSheet ? atlas?.src : undefined);
+  const sheetSource = atlas ? fixedHoundSheet ? atlas.src : deadRelayArt(atlas.src, relit) : undefined;
   const ready = !!sheetSource && (loadedSheet === sheetSource || loadedSheet === atlas?.src);
   const sprite = deadRelayArt(src, relit);
   const contactSprite = contactPose ? deadRelayArt(contactPose, relit) : undefined;
@@ -59,13 +87,13 @@ export function MotionActor({unit, className, src, fallback, sheet, mirrored=fal
   const showContact = !!readyContact && (readyContact === contactSprite || readyContact === contactPose) && contact && !ready;
   useEffect(() => {
     let active=true;
-    if (atlas && sheetSource) void (async () => {
+    if (atlas && sheetSource && !fixedHoundSheet) void (async () => {
       const path = await load(sheetSource) ? sheetSource
         : sheetSource !== atlas.src && await load(atlas.src) ? atlas.src : undefined;
       if (active) setLoadedSheet(path);
     })();
     return () => {active=false;};
-  }, [atlas,sheetSource]);
+  }, [atlas,sheetSource,fixedHoundSheet]);
   // The entire frame canvas is larger than the resting canvas. Articulated
   // limbs can extend outside the token without enlarging its body or hitbox.
   const style={...unitVisualStyle(unit, sheet ? 1 : poseScale, presence),
