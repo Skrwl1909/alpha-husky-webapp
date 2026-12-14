@@ -39,7 +39,7 @@ const PINS=Object.freeze({
   "js/tactical_ops.js": [
     "M",
     "100644",
-    "37bfc3b3f27885befedc99adbc9fd475b5801628"
+    "cebadfeee31fc9c22054ad397b628422bba707a9"
   ],
   "tactical-ops-src/host/bootstrap.ts": [
     "M",
@@ -64,7 +64,7 @@ const PINS=Object.freeze({
   "tactical-ops-src/ui/Counterstrike.tsx": [
     "M",
     "100644",
-    "e30bcb07bb3555494f63bd0af00de40e151163d1"
+    "7837f59ac6f1aed0ba308c0033a872ca86d26a4a"
   ],
   "tactical-ops-src/ui/LastHowl.tsx": [
     "M",

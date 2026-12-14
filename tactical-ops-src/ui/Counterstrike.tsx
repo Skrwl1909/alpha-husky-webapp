@@ -95,7 +95,8 @@ export function CounterstrikeResults({reviewSpecialOps}:{reviewSpecialOps:()=>vo
   <div className="t-counterstrike-actions">
    {nextMission&&result?.victory?<button className="t-btn t-btn-primary" onClick={()=>next(nextMission.missionId)}>NEXT AVAILABLE · {nextMission.name}</button>:null}
    <button className="t-btn" onClick={open}>{result?.victory?"REPLAY FALSE RELAY":"RETRY FALSE RELAY"}</button>
-   <button className="t-btn" onClick={result ? reviewSpecialOps : back}>{result ? "SPECIAL OPERATIONS" : "WAR TABLE / ARCHIVE"}</button>
+   {result ? <button className="t-btn" onClick={reviewSpecialOps}>SPECIAL OPERATIONS</button> : null}
+   <button className="t-btn" onClick={back}>WAR TABLE / ARCHIVE</button>
   </div>
  </section></div>;
 }
