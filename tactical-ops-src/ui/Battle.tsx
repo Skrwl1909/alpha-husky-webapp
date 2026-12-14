@@ -1,3 +1,4 @@
+import { CourierPlates, useCourierRoom } from "./combatPresentation/CourierRoom";
 import {OriginHoldTransmission} from "./CampaignOrigin";
 import {DEAD_AIR_DISPLAY,DEAD_AIR_ID} from "../host/campaignC11";
 import {C11_LINES} from "../data/op03C11Narrative";
@@ -851,6 +852,8 @@ export function BattleScreen() {
   const relit = !lastHowl && selectedMission === "dead-relay-courier";
   const fieldArt = missionBattlefield(mission).art;
   const sceneArt = deadRelayArt(fieldArt, relit);
+  const exchange = presentationMotion.courier;
+  const courierRoom=useCourierRoom(relit && sceneArt!==fieldArt,presentationRun,busy,exchange);
   useEffect(() => { preloadAttackSheets(relit); }, [relit]);
   const onboardingEnabled = useBattleStore((s) => s.onboardingEnabled);
   const onboardingStageId = useBattleStore((s) => s.onboardingStageId);
@@ -922,6 +925,7 @@ export function BattleScreen() {
     <div
       className={`t-battle t-combat-hud-v3 t-visual-evolution${feelB ? " t-feel-b" : ""}${training ? " is-foundation-training" : ""}${BATTLEFIELD_VNEXT_PREVIEW ? " battlefield-vnext-preview" : ""}${focusPresentation ? ` is-focusing focus-${focusPresentation.targetClass} effect-${focusPresentation.effectClass}` : ""}`}
       data-relay-art={relit || undefined}
+      data-courier-room={courierRoom.ready || undefined}
       data-projection="relay-overhead-v1"
       data-impact-kind={impactPresentation?.effectClass || "damage"}
       data-decision={presentation.mode}
@@ -935,6 +939,7 @@ export function BattleScreen() {
       </header>
       <div className="t-field-wrap">
         <div
+          ref={courierRoom.fieldRef}
           className="t-field"
           onClick={(e) => {
             if (busy || e.target !== e.currentTarget) return;
@@ -945,12 +950,17 @@ export function BattleScreen() {
           {lastHowl
             ? <img className="t-field-art" src={missionBattlefield(getMissionDef("field-relay-recovery")).art} alt="" />
             : !relit ? <img className="t-field-art" src={missionBattlefield(mission).art} alt="" />
-            : <img key={sceneArt} className="t-field-art" src={sceneArt} alt="" onError={e => {
+            : <img key={sceneArt} className="t-field-art" src={sceneArt} alt=""
+            onLoad={e=>courierRoom.setLoaded(e.currentTarget.getAttribute("src")===sceneArt)}
+            onError={e => {
+            courierRoom.setLoaded(false);
             if (sceneArt !== fieldArt && e.currentTarget.getAttribute("src") === sceneArt) {
               e.currentTarget.dataset.canonicalFallback = "true";
               e.currentTarget.src = fieldArt;
             }
           }} />}
+          {courierRoom.ready&&<CourierPlates art={sceneArt} far={courierRoom.farRef} near={courierRoom.nearRef}
+            exchange={exchange?.runId===presentationRun&&busy&&impactId===exchange.targetId?exchange:null}/>}
           <div className="t-field-grade" />
           <div className="t-vignette" />
           <div className={`t-command-cue${combatMoment ? " t-master-moment-cue" : ""}`} role="status" aria-live="polite" aria-atomic="true">

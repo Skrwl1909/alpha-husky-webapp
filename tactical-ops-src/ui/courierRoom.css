@@ -1,0 +1,47 @@
+/* One glassless stage: composed at scene size, not another game loop.
+   The owned tactical grid, DOM controls and atlas actors move together. */
+#tacticalOpsRoot [data-courier-room] .t-field {transform-origin:50% 50%}
+#tacticalOpsRoot [data-courier-room] .t-courier-depth {
+  position:absolute;inset:0;background-size:cover;background-position:50% 37%;
+  pointer-events:none;transform-origin:50% 50%;
+}
+#tacticalOpsRoot [data-courier-room] .t-courier-far {
+  mask-image:linear-gradient(#000 8%,#000e 13%,#0005 19%,transparent 24%);
+  z-index:1;
+}
+#tacticalOpsRoot [data-courier-room] .t-courier-near {
+  mask-image:linear-gradient(transparent 81%,#0008 89%,#000 96%);
+  z-index:2;
+}
+#tacticalOpsRoot [data-courier-room] .t-courier-air {
+  position:absolute;inset:0;z-index:2;pointer-events:none;
+  background:
+    linear-gradient(180deg,transparent 19%,#9cb8cd1b 28%,transparent 41%),
+    radial-gradient(ellipse at 47% 47%,#b9dfff2f 1%,transparent 58%),
+    radial-gradient(ellipse at 82% 24%,#df705727 0%,transparent 33%),
+    linear-gradient(0deg,#040a12a6,transparent 19%);
+}
+#tacticalOpsRoot [data-courier-room] .t-courier-light {
+  position:absolute;inset:0;z-index:2;pointer-events:none;
+  --light:#b5eeff45;
+  background:radial-gradient(ellipse 37% 23% at var(--contact-x) var(--contact-y),var(--light),transparent 94%);
+  animation:ahCourierGroundLight 225ms ease-out both;
+}
+#tacticalOpsRoot [data-courier-room] .t-courier-light[data-material="rend"] {
+  --light:#ffc16d54;animation-duration:275ms;
+}
+@keyframes ahCourierGroundLight {from{opacity:.92}to{opacity:0}}
+/* Fallback protection for the frame before the preference observer runs. */
+@media(prefers-reduced-motion:reduce),(forced-colors:active) {
+  #tacticalOpsRoot [data-courier-room] .t-field{transform:none !important}
+  #tacticalOpsRoot [data-courier-room] :is(.t-courier-light,.t-courier-air,.t-courier-depth){display:none}
+}
+:is(html.ah-perf-lite,body.ah-perf-lite) #tacticalOpsRoot [data-courier-room] .t-field{transform:none !important}
+:is(html.ah-perf-lite,body.ah-perf-lite) #tacticalOpsRoot [data-courier-room] :is(.t-courier-light,.t-courier-air,.t-courier-depth){display:none}
+/* During the already locked exchange, attention moves with the physical
+   actor instead of staying on its empty starting tile. The focus cue and
+   all legal tile geometry are restored with the untransformed field. */
+#tacticalOpsRoot [data-courier-room] .t-field[data-courier-shot] .t-token.travel-ghost[data-visual-unit="alpha"]>:is(.t-p2-active-marker,.t-ring,.t-alpha-ground-shadow) {
+  visibility:hidden;
+}
+#tacticalOpsRoot [data-courier-room] .t-field[data-courier-shot] .t-grid {opacity:.52}
