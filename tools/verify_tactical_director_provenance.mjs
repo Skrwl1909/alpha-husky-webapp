@@ -11,6 +11,7 @@ const OWNER='tools/verify_tactical_premium_integration.mjs';
 const HELPER='tools/verify_tactical_director_provenance.mjs';
 const ANCHOR='/* tools/verify_character_factory_provenance.mjs */';
 const PINS=Object.freeze({
+  "tools/combat_presentation_qa/courier_hybrid.mjs": ["M","100644","6d8ce9e3a79aba1108efd52aae899998c8db4e5c"],
   ".github/workflows/tactical-premium-presentation-v1.yml": ["M", "100644", "2786be7dd8b971194fe7402539b8d403307f19eb"],
   "docs/TACTICAL_ALLY_FACTORY_QA.md": ["A", "100644", "3d4b8819592749fe5a3a1be44937b3db970a04f2"],
   "docs/TACTICAL_BATTLEFIELD_PRESENCE_QA.md": ["A", "100644", "dad1340351fee96d0d80648b7a6e8e2cb3cd279a"],

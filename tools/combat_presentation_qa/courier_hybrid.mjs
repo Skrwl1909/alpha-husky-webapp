@@ -123,8 +123,12 @@ else{
   cdp.on("Network.responseReceived",x=>{if(x.type==="Image"&&x.response.status===200)files.set(x.requestId,x.response.url);});
   cdp.on("Network.loadingFinished",x=>{if(files.has(x.requestId))resources+=x.encodedDataLength;});
   const oldPack=skin==="frostborn"?"frostborn_v1":"default_combat_v1";
-  const newPack=oldPack+"_living_v1", factoryRequests=[];
-  page.on("request",r=>{if(r.url().includes("_living_v1/"))factoryRequests.push(r.url());});
+  const newPack=oldPack+"_living_v1", factoryRequests=[], allyFactoryRequests=[];
+  page.on("request",r=>{
+    const p=new URL(r.url()).pathname;
+    if(/^\/images\/tactical_ops\/(?:frostborn_v1|default_combat_v1)_living_v1\//.test(p))factoryRequests.push(p);
+    else if(/^\/images\/tactical_ops\/(?:cnc|shadow)_living_v1\//.test(p))allyFactoryRequests.push(p);
+  });
   if(variant==="F"||variant==="U")await page.route(`**/images/tactical_ops/${newPack}/back.webp`,r=>r.abort());
   if(variant==="F")await page.route(`**/images/tactical_ops/${oldPack}/back.webp`,r=>r.abort());
   if(variant==="M")await page.route(`**/images/tactical_ops/${newPack}/back.webp`,r=>r.fulfill({contentType:"image/png",body:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==","base64")}));
@@ -297,9 +301,12 @@ else{
     if(skin!=="frostborn")assert(right.every(f=>f.attackFrameAtlas===oldPack),"accepted Default right contact is not replaced with the softer pack frames");
     assert(evidence.frames.some(x=>x.atlas===newPack&&x.step!==null));
     assert(evidence.frames.every(x=>x.step===null||x.authoredIdle===null));
-    assert(factoryRequests.filter(u=>!u.includes("/idle/")).length===4,"one complete new directional set");
+    assert.deepEqual(factoryRequests.filter(u=>!u.includes("/idle/")).sort(),
+      ["back","front","left","right"].map(f=>`/images/tactical_ops/${newPack}/${f}.webp`),"one complete new Alpha directional set");
   }
-  if(factory&&["A","L","R"].includes(variant))assert.equal(factoryRequests.length,0,"no Factory WebP transfer outside live Standard");
+  if(factory&&["A","L","R"].includes(variant))assert.equal(factoryRequests.length+allyFactoryRequests.length,0,"no Factory WebP transfer outside live Standard");
+  assert(allyFactoryRequests.every(p=>p.endsWith("/front.webp")),"only authored ally front is shipped");
+  assert.equal(allyFactoryRequests.length,new Set(allyFactoryRequests).size,"at most one transfer per ally atlas");
   if(factory&&["M","U"].includes(variant))assert(evidence.frames.every(x=>x.atlas!==newPack&&x.attackAtlas!==newPack),"never partly replace the old set");
   assert(webglContexts<=1,"only the pre-existing Howl may use WebGL");
   const samples=evidence.frames.map(x=>x.dt).filter(x=>x>0).sort((a,b)=>a-b);
@@ -313,7 +320,7 @@ else{
   }).filter(x=>x!==null).sort((a,b)=>a-b);
   const perf={width,variant,skin,webglContexts,idleSamples:new Set(evidence.frames.map(x=>x.idle).filter(Boolean)).size,stepCells:[...new Set(evidence.frames.map(x=>x.step).filter(Boolean))],controlMedianMs:gaps[Math.floor(gaps.length/2)],controlP95Ms:gaps[Math.floor(gaps.length*.95)],jsHeapOpenBytes:heapOpen.usedSize,jsHeapResultBytes:heapEnd.usedSize,initMs:initial.t,assetTransferBytes:resources,decodedImgPresentRgbaBytes:evidence.images.reduce((sum,[w,h])=>sum+w*h*4,0),
     med:samples[Math.floor(samples.length/2)],p95:samples[Math.floor(samples.length*.95)],stall50:samples.filter(x=>x>50).length,
-    recordedFrames:trace.length,factoryRequests:factoryRequests.length,authoredIdleFrames:new Set(evidence.frames.map(x=>x.authoredIdle).filter(x=>x!==null)).size};
+    recordedFrames:trace.length,factoryRequests:factoryRequests.length,allyFactoryRequests:allyFactoryRequests.length,authoredIdleFrames:new Set(evidence.frames.map(x=>x.authoredIdle).filter(x=>x!==null)).size};
   fs.writeFileSync(path.join(folder,"evidence.json"),JSON.stringify({perf,initial:initial.battle,pages,geometry,settlement:evidence.settlement,assetPaths:[...assetPaths].sort()}));
   await page.close();
   console.log("PASS",variant,width,pages.length,"confirmed moves/actions and settle",JSON.stringify(perf));
