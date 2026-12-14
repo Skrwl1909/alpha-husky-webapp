@@ -33,3 +33,8 @@
 #tacticalOpsRoot .t-arena-field-wrap[data-tactical-hybrid] .t-arena-camera .t-token[data-compact].has-battle-skin > canvas[data-hybrid-skin] {
   width:min(100%,38px,17cqh);
 }
+/* The confirmed Arena actor and recipient use a planted sprite-space pose.
+   Keep legacy art, companions and other approved fallback overlays unchanged. */
+#tacticalOpsRoot .t-arena-field-wrap[data-tactical-hybrid] .t-arena-camera .t-token > canvas[data-grounded-contact] {
+  animation:none!important;
+}

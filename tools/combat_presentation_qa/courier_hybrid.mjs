@@ -89,7 +89,7 @@ if(process.env.COURIER_EXPORT){
  fs.writeFileSync(path.join(dir,"guide.html"),guide);
  process.exit(0);
 }
-const server=process.env.COURIER_STATIC_ORIGIN?null:await createServer({configFile:false,optimizeDeps:{noDiscovery:true,include:["react","react-dom","react-dom/client","react/jsx-dev-runtime","zustand","lucide-react"]},server:{host:"127.0.0.1",port:Number(process.env.COURIER_QA_PORT||0),hmr:false},
+const server=process.env.COURIER_STATIC_ORIGIN?null:await createServer({configFile:false,cacheDir:"node_modules/.vite-physicality-courier",optimizeDeps:{noDiscovery:true,include:["react","react-dom","react-dom/client","react/jsx-dev-runtime","zustand","lucide-react"]},server:{host:"127.0.0.1",port:Number(process.env.COURIER_QA_PORT||0),hmr:false},
  plugins:[{name:"courier-tape",configureServer(v){v.middlewares.use((req,res,next)=>{
   if(req.url==="/guide")return res.end(guide);
   if(!req.url?.startsWith("/?variant="))return next();
@@ -259,6 +259,7 @@ else{
    for(const phase of ["rend","contact"])assert(shots.some(s=>s.shot===phase),phase+" accepted camera evidence");
    assert(shots.every(s=>s.busy&&s.fx==="alpha_rend"),"camera only for accepted Rend");
    assert(evidence.frames.some(x=>x.traversal));
+   assert(evidence.frames.every(x=>x.step===null||x.idle===null),"idle repaint cannot overwrite a confirmed traversal");
    assert(new Set(evidence.frames.map(x=>x.step).filter(Boolean)).size>=3,"authored stride cells play across traversal");
   }else if(variant==="A"||variant==="R"||variant==="L") assert.equal(shots.length,0);
   if(variant==="B"||variant==="L"){

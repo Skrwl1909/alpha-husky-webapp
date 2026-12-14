@@ -1,5 +1,5 @@
 import {tacticalHybridEnabled,useTacticalMotionPolicy,useTacticalHybridLens} from "./combatPresentation/TacticalHybrid";
-import {hybridSkinScale} from "./combatPresentation/tacticalPose";
+import {groundedTraversalFrames,hybridSkinScale} from "./combatPresentation/tacticalPose";
 import {OriginHoldTransmission} from "./CampaignOrigin";
 import {DEAD_AIR_DISPLAY,DEAD_AIR_ID} from "../host/campaignC11";
 import {C11_LINES} from "../data/op03C11Narrative";
@@ -329,7 +329,7 @@ export function Token({
     const transition=token.style.transition;
     token.style.transition="opacity .28s, filter .2s";
     let animation:Animation;
-    try{animation=token.animate(frames,{duration:traversal.durationMs,easing:"linear",fill:"none"});}
+    try{animation=token.animate(hybrid?groundedTraversalFrames(frames):frames,{duration:traversal.durationMs,easing:"linear",fill:"none"});}
     catch{token.style.transition=transition;return;}
     playedTraversal.current=traversal;
     token.dataset.motionPath=traversal.path.map(p=>p.c+","+p.r).join(";");
@@ -341,8 +341,12 @@ export function Token({
       token.style.transition=transition;
       timers.forEach(window.clearTimeout);
     };
-    const snap=()=>{animation.cancel();restore();setPathFacing(undefined);};
-    animation.onfinish=()=>{restore();setPathFacing(undefined);};
+    const finishStride=()=>{
+      restore();setPathFacing(undefined);
+      if(hybrid){setMoving(false);setMoveFacing(undefined);}
+    };
+    const snap=()=>{animation.cancel();finishStride();};
+    animation.onfinish=finishStride;
     media.addEventListener?.("change",snap);
     window.addEventListener("resize",snap);
     window.addEventListener("pagehide",snap);
@@ -352,7 +356,7 @@ export function Token({
       window.removeEventListener("resize",snap);
       window.removeEventListener("pagehide",snap);
     };
-  }, [traversal,unit.c,unit.r,unit.defeated,attacking]);
+  }, [traversal,unit.c,unit.r,unit.defeated,attacking,hybrid]);
   const lookAt = facingTarget ?? ((battleSkin || (unifiedHound && directionalHound)) && hitReacting ? hitFrom : undefined) ?? idleTarget;
   const facing = pathFacing ?? moveFacing ?? (lookAt ? facingToward(unit, lookAt, lastFacing) : lastFacing);
   useLayoutEffect(() => {
@@ -412,6 +416,9 @@ export function Token({
         <HoundKeyPoseLayer src={keyPoseUrl} kind={keyPoseKind} facing={facing} onError={()=>setKeyPoseFailed(true)} /> : null}
       {battleSkin ? <SkinnedActor skin={battleSkin} direction={facing}
           hybrid={hybrid} breathe={breathe&&!travelGhost&&!attacking&&!targeting&&!unit.defeated}
+          grounded={!!arena}
+          reactionX={hybrid&&hitReacting?Math.sign(recoilX):0} reactionY={hybrid&&hitReacting?Math.sign(recoilY):0}
+          attackX={hybrid&&arena?.contactPose&&facingTarget?Math.sign(facingTarget.c-unit.c):0}
           strideMs={pathFacing?traversal?.durationMs:undefined} strides={pathFacing?(traversal?.path.length??1)-1:1}
           style={hybrid?{"--hybrid-skin-scale":hybridSkinScale(presence,!!arena)} as CSSProperties:undefined}
           key={hitReacting ? impactKey : "base"} beat={arena?.contactPose?(arena.windup?"windup":"contact"):undefined}

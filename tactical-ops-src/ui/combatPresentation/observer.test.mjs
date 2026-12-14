@@ -173,3 +173,38 @@ test("Courier posture cannot move the foot baseline or skip the planted stride f
     assert.equal(hybridSkinScale(2),hybridSkinScale(1));
   } finally {await vite.close();}
 });
+
+test("stance and contact share the accepted endpoint; manifest does not guess skins",async()=>{
+  const vite=await createServer({configFile:false,server:{middlewareMode:true},cacheDir:"node_modules/.vite-tactical-physicality"});
+  try{
+    const p=await vite.ssrLoadModule("/tactical-ops-src/ui/combatPresentation/tacticalPose.ts");
+    const m=await vite.ssrLoadModule("/tactical-ops-src/ui/combatPresentation/tacticalCharacterManifest.ts");
+    const points=[{offset:0,translate:"-10px 0"},{offset:.5,translate:"0 -10px"},{offset:1,translate:"0 0"}];
+    const snapshot=structuredClone(points);
+    const travel=p.groundedTraversalFrames(points);
+    assert.deepEqual(points,snapshot);
+    assert.deepEqual(travel.map(f=>f.translate),["-10px 0","0 -10px","0 0","0 0"]);
+    assert.deepEqual(travel.map(f=>f.offset),[0,.44,.88,1]);
+    assert.equal(p.hybridStrideCell(140*p.plantProgress,140,2),1,"plant exactly where position stops, not after it");
+    assert.deepEqual(p.hitBodyImpulse(140,1,-1),{x:0,y:0});
+    assert.deepEqual(p.hitBodyImpulse(0,Number.NaN,1),{x:0,y:0});
+    for(const [x,y] of [[1,1],[-1,0],[0,-1],[-1,-1]])for(let t=0;t<140;t+=5){
+      const o=p.hitBodyImpulse(t,x,y), slices=p.anchoredBodySlices(o.x,o.y);
+      assert.equal(Math.sign(o.x),Math.sign(x));
+      assert.deepEqual(slices.at(-1),{from:160,to:184,y0:160,y1:184,shift:0});
+      for(let i=1;i<slices.length;i++){
+        assert.equal(slices[i-1].y1,slices[i].y0);
+        assert(slices[i].y0<slices[i].y1);
+      }
+    }
+    for(const key of ["default","lunarhowl","frostborn","bloodmoon_whisper"]){
+      const pack=m.characterPack(key);
+      assert.equal(pack.cell.footY,180);
+      for(const group of Object.values(pack.poses))assert(group.every(n=>n>=0&&n<pack.cell.columns*pack.cell.rows));
+      for(const direction of m.directions)assert.match(m.characterAtlasUrl(pack,direction),/^\/images\/tactical_ops\/[a-z0-9_]+\/(front|left|right|back)\.webp$/);
+    }
+    for(const key of [null,"__proto__","toString","https://evil.example/a","future_skin"])assert.equal(m.characterPack(key),null);
+    assert.equal(m.characterPack("default"),m.characterPack("lunarhowl"));
+    assert.equal(m.characterPack("default").authored.left,undefined);
+  }finally{await vite.close();}
+});

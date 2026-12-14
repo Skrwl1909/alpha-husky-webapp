@@ -17,9 +17,35 @@ export function hybridIdleSlices(phase:number,lateral:boolean,active:boolean){
  * then plant for the final beat; never extend the legal movement window. */
 export function hybridStrideCell(ms:number,duration:number,distance:number){
   const progress=Math.max(0,Math.min(1,ms/Math.max(1,duration)));
-  if(progress>=.92)return 1;
-  const cycle=(progress/.92)*Math.min(2,Math.max(1,distance/2));
+  if(ms>=Math.max(1,duration)*plantProgress)return 1;
+  const cycle=(progress/plantProgress)*(distance>=3?2:1);
   return 2+Math.min(7,Math.floor((cycle%1)*8));
 }
 export const hybridSkinScale=(presence:number,compactBoard=false)=>
   (compactBoard?1.08:1.30)+Math.min(1,Math.max(0,presence))*(compactBoard?.16:.35);
+
+/** Positional travel ends when the stance returns. Keep the accepted final
+ * coordinates and original duration; never add a fifth beat to a command. */
+export const plantProgress=.88;
+export function groundedTraversalFrames<T extends {translate:string;offset:number}>(frames:readonly T[]){
+  const end=frames.at(-1);
+  if(!end||frames.length<2)return frames.map(f=>({...f}));
+  return [...frames.map(f=>({...f,offset:f.offset*plantProgress})),{...end,offset:1}];
+}
+/** A directional impulse in sprite space. The supporting foot and legal cell
+ * do not move. Zero on unknown or non-physical directions. */
+export function hitBodyImpulse(t:number,x:number,y:number){
+  if(![t,x,y].every(Number.isFinite))return {x:0,y:0};
+  const p=Math.max(0,Math.min(1,t/140));
+  if(p>=1)return {x:0,y:0};
+  const force=p<.18?(.35+.65*p/.18):(1-p)/.82;
+  return {x:Math.max(-1,Math.min(1,x))*4*force,y:Math.max(-1,Math.min(1,y))*3*force};
+}
+export function anchoredBodySlices(x:number,y:number){
+  const lift=(v:number)=>v>=160?0:y*((160-v)/160)**1.5;
+  return bands.slice(0,-1).map((from,i)=>{
+    const to=bands[i+1],mid=(from+to)*.5;
+    return {from,to,y0:Math.max(0,Math.round(from+lift(from))),y1:Math.round(to+lift(to)),
+      shift:mid>=160?0:Math.round(x*((160-mid)/160)**1.25)};
+  });
+}
