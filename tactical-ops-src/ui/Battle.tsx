@@ -871,7 +871,7 @@ export function BattleScreen() {
   const signalCarrierId = useBattleStore((s) => s.battle.signalCarrierId);
   const identity = useBattleStore((s) => s.identity);
 
-  const equippedArt = useBattleSkinArt(identity,hybrid);
+  const equippedArt = useBattleSkinArt(identity);
   const unifiedHound = useUnifiedHoundArt();
   const bodyPresence = useMemo(() => new Map(units.map(unit=>[
     unit.id, unitPresence(unit, units, !!equippedArt && isPlayerVisualSlot(unit)),

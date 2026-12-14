@@ -24,7 +24,7 @@ disableOptionalCombatArt();
 setCombatPresentationAB(true,false);
 setTacticalHybridComparison(p.get("variant")!=="A");
 if(p.has("lite"))document.documentElement.classList.add("ah-perf-lite");
-if(p.get("skin")==="frostborn")window.__PROFILE__={tacticalEquippedSkinKey:"frostborn"};
+if(p.get("skin")==="frostborn"||p.get("skin")==="default")window.__PROFILE__={tacticalEquippedSkinKey:p.get("skin")};
 const tape=${JSON.stringify(tape)};
 const steps=tape.steps;
 const commandSteps=steps.filter(s=>s.route.endsWith("/command"));

@@ -160,7 +160,7 @@ function Board({view,choices,busy,chosen,onCommand,tape,steps}:{view:ArenaView;c
   const skillCue=cueRows.find(row=>row.team==="ally")??cueRows.at(-1);
 
   const atlas=useBattleSkinArt(arenaDefaultAppearance);
-  const ownAtlas=useBattleSkinArt({equippedBattleSkinKey:key??undefined,source:"fallback"});
+  const ownAtlas=useBattleSkinArt({equippedBattleSkinKey:key??undefined});
   const intents=new Map(choices.flatMap(c=>c.type==="move"?[[cellKey(c.c,c.r),c] as const]:[]));
   const targets=new Map(choices.flatMap(c=>c.type==="skill"&&c.targetId?[[c.targetId,c] as const]:[]));
   const place=(c:number,r:number)=>{const p=fieldPercentForGrid(c,r,cols,rows);return {left:`${p.x}%`,top:`${p.y}%`};};

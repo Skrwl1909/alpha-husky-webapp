@@ -32,12 +32,10 @@ export function isPlayerVisualSlot(unit: CombatUnit) {
 type AtlasSet = Map<Direction, HTMLImageElement>;
 const jobs = new Map<AtlasId, Promise<AtlasSet | null>>();
 const atlases = new Map<AtlasId, AtlasSet>();
-export function useBattleSkinArt(identity: Pick<PlayerIdentity,"equippedBattleSkinKey"|"skinKey"|"skinUrl"|"source">, useKnownBase=false): BattleSkin | null {
-  // A canonical equipped key always wins. Only the known base presentation
-  // is opted into default art; unknown/custom/live cosmetics never get guessed.
-  const base=useKnownBase&&!identity.equippedBattleSkinKey&&!identity.skinKey&&!identity.skinUrl&&
-    (identity.source==="fallback"||identity.source==="equipped");
-  const key = base ? "default" : identity.equippedBattleSkinKey;
+export function useBattleSkinArt(identity: Pick<PlayerIdentity,"equippedBattleSkinKey">): BattleSkin | null {
+  // Unknown or unresolved identity retains its previous directional art.
+  // The existing authenticated identity resolver emits "default" explicitly.
+  const key=identity.equippedBattleSkinKey;
   const skin: BattleSkin | null = !qaOriginal &&
     (key === "default" || key === "lunarhowl" || key === "frostborn" || key === "bloodmoon_whisper") ? key : null;
   const atlas = skin ? skins[skin] : null;
