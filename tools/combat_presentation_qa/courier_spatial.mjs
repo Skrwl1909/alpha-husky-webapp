@@ -17,12 +17,14 @@ import {useBattleStore as store} from "/tactical-ops-src/store/battleStore.ts";
 import {getSkill} from "/tactical-ops-src/data/skills.ts";
 import {TACTICAL_CSS} from "/tactical-ops-src/styles.ts";
 import {setCombatPresentationAB} from "/tactical-ops-src/ui/combatPresentation/observer.ts";
+import {setCourierSpatialComparison} from "/tactical-ops-src/ui/combatPresentation/CourierSpatial.tsx";
 import {setCourierRoomComparison} from "/tactical-ops-src/ui/combatPresentation/CourierRoom.tsx";
 import {disableOptionalCombatArt} from "/tactical-ops-src/ui/combatPresentation/atlas.ts";
 const p=new URLSearchParams(location.search);
 disableOptionalCombatArt();
 setCombatPresentationAB(true,false);
 setCourierRoomComparison(p.get("variant")!=="A");
+setCourierSpatialComparison(p.get("variant")!=="A"&&p.get("variant")!=="D");
 if(p.has("lite"))document.documentElement.classList.add("ah-perf-lite");
 const tape=${JSON.stringify(tape)};
 const steps=tape.steps;
@@ -88,8 +90,8 @@ const home="http://127.0.0.1:"+server.httpServer.address().port;
 console.log(home+"/guide");
 if(process.env.COURIER_SERVE==="1")await new Promise(done=>process.once("SIGTERM",done));
 else{
- const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||undefined,args:["--no-sandbox","--autoplay-policy=no-user-gesture-required"]});
- const configs=process.env.COURIER_CASES||"A:320,A:390,A:430,B:320,B:390,B:430,L:390,R:390,F:390";
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||undefined,args:["--no-sandbox","--autoplay-policy=no-user-gesture-required","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
+ const configs=process.env.COURIER_CASES||"A:320,A:390,A:430,B:320,B:390,B:430,D:390,L:390,R:390,F:390,X:390";
  fs.mkdirSync(out,{recursive:true});
  async function trial(caseSpec){
   const [variant,w]=caseSpec.split(":"), width=Number(w);
@@ -104,7 +106,8 @@ else{
   await cdp.send("Network.enable");
   cdp.on("Network.responseReceived",x=>{if(x.type==="Image"&&x.response.status===200)files.set(x.requestId,x.response.url);});
   cdp.on("Network.loadingFinished",x=>{if(files.has(x.requestId))resources+=x.encodedDataLength;});
-  if(variant==="F")await page.route("**/dead_relay_art/v2/relay.webp",r=>r.abort());
+  if(variant==="F")await page.route("**/js/courier_spatial_v1.js?*",r=>r.abort());
+  if(variant==="X")await page.route("**/courier_spatial_v1/*.webp",r=>r.abort());
   if(recording)await page.addInitScript(()=>{
    const native=AudioNode.prototype.connect;
    AudioNode.prototype.connect=function(node,...a){
@@ -144,11 +147,23 @@ else{
   try{await page.getByRole("button",{name:/deploy|begin/i}).last().click({timeout:5000});}catch(e){console.error("DEPLOY",await page.evaluate(()=>({state:QA.state(),errors:QA.errors,calls:QA.calls,text:document.body.innerText.slice(-2800)})));throw e;}
   try { await page.locator(".t-cell.move").first().waitFor({timeout:10000}); }
   catch(e){console.error("ENTER",JSON.stringify(await page.evaluate(()=>({state:QA.state(),errors:QA.errors,calls:QA.calls}))));throw e;}
-  if(variant==="B")await page.locator("[data-courier-room]").waitFor();
-  else assert.equal(await page.locator("[data-courier-room]").count(),0);
+  if(["B","D","F","X"].includes(variant))await page.locator("[data-courier-room]").waitFor();
+  if(["B","L"].includes(variant)) {
+    try{await page.locator("[data-courier-spatial]").waitFor({timeout:12000});}
+    catch(e){console.error("3D",await page.evaluate(()=>({runtime:!!window.AHCourierSpatialV1, canvas:document.querySelector(".t-courier-spatial")?.outerHTML})));throw e;}
+    assert(await page.locator(".t-token[data-courier-gpu]").count()>=1,"actual 3D cards");
+    console.log("3D ready",variant,width,await page.locator("canvas.t-courier-spatial").evaluate(c=>({...c.dataset})));
+  } else assert.equal(await page.locator("[data-courier-spatial]").count(),0);
+  if(!["B","D","F","X"].includes(variant))assert.equal(await page.locator("[data-courier-room]").count(),0);
   await cdp.send("HeapProfiler.collectGarbage");
   const heapOpen=await cdp.send("Runtime.getHeapUsage");
-  const initial=await page.evaluate(()=>({t:performance.now(),battle:QA.state().battle}));
+  const initial=await page.evaluate(()=>({t:performance.now(),battle:QA.state().battle,
+    renderer:document.querySelector("[data-courier-spatial] canvas.t-courier-spatial")?.dataset??null}));
+  if(initial.renderer){
+    const points=await page.locator(".t-grid>i").evaluateAll(nodes=>nodes.map(n=>[parseFloat(n.style.left),parseFloat(n.style.top)]));
+    assert(points.every(([x,y])=>x>=11.95&&x<=88.05&&y>=23.95&&y<=82.05));
+    assert.notEqual(points[0][1],points[9][1],"oblique diagonal, not the old grid");
+  }
   assert.equal(await page.locator(".t-grid>i").count(),70);
   if(width===390 || variant==="B")await page.screenshot({path:path.join(folder,"idle.png")});
   await page.evaluate(()=>{
@@ -157,7 +172,7 @@ else{
    function frame(t){
     const s=QA.store.getState(), f=document.querySelector(".t-field");
     data.push({t,epoch:Date.now(),dt:t-last,busy:s.busy,shot:f?.dataset.courierShot??null,impact:s.impactId??null,
-     contact:!!document.querySelector(".t-courier-light"),fx:s.combatFx[0]?.name??null,cursor:QA.cursor(),
+     contact:!!document.querySelector(".t-courier-light,canvas.t-courier-spatial[data-contact=true]"),gpuPath:Number(f?.querySelector("canvas.t-courier-spatial")?.dataset.paths||0),fx:s.combatFx[0]?.name??null,cursor:QA.cursor(),
      traversal:!!document.querySelector("[data-motion-path]"),matrix:f?getComputedStyle(f).transform:"none"});
     last=t;requestAnimationFrame(frame);
    }
@@ -216,10 +231,11 @@ else{
   assert.deepEqual(evidence.b,[]);
   assert.equal(pages.at(-1).outcome,"victory");
   const shots=evidence.frames.filter(x=>x.shot);
-  if(variant==="B"){
+  if(["B","D","F","X"].includes(variant)){
    for(const phase of ["strike","rend","contact"])assert(shots.some(s=>s.shot===phase),phase+" accepted camera evidence");
-   const contact=shots.filter(x=>x.contact);
-   assert(contact.length>0 && contact.every(x=>x.busy&&x.impact));
+   const contact=evidence.frames.filter((x,i,all)=>x.contact&&!all[i-1]?.contact);
+   assert(contact.length>0 && contact.every(x=>x.busy&&x.impact),JSON.stringify(contact));
+   if(variant==="B")assert(evidence.frames.some(f=>f.gpuPath>0&&f.traversal),"at least one accepted path animated a Three.js card");
    assert(evidence.frames.some(x=>x.traversal));
   }else assert.equal(shots.length,0);
   assert.equal(evidence.frames.filter(x=>!x.busy&&x.matrix!=="none").length,0);
@@ -234,7 +250,7 @@ else{
   }).filter(x=>x!==null).sort((a,b)=>a-b);
   const perf={width,variant,controlMedianMs:gaps[Math.floor(gaps.length/2)],controlP95Ms:gaps[Math.floor(gaps.length*.95)],jsHeapOpenBytes:heapOpen.usedSize,jsHeapResultBytes:heapEnd.usedSize,initMs:initial.t,assetTransferBytes:resources,decodedImgPresentRgbaBytes:evidence.images.reduce((sum,[w,h])=>sum+w*h*4,0),
     med:samples[Math.floor(samples.length/2)],p95:samples[Math.floor(samples.length*.95)],stall50:samples.filter(x=>x>50).length,
-    recordedFrames:trace.length};
+    recordedFrames:trace.length,renderer:initial.renderer?{...initial.renderer}:null};
   fs.writeFileSync(path.join(folder,"evidence.json"),JSON.stringify({perf,initial:initial.battle,pages,geometry,settlement:evidence.settlement}));
   await page.close();
   console.log("PASS",variant,width,pages.length,"confirmed moves/actions and settle",JSON.stringify(perf));
@@ -247,7 +263,11 @@ else{
   for(const result of results) {
    assert.deepEqual(result.initial,first.initial);assert.deepEqual(result.pages,first.pages);assert.deepEqual(result.settlement,first.settlement);
    const control=results.find(x=>x.variant==="A"&&x.width===result.width);
-   if(control)assert.deepEqual(result.geometry,control.geometry);
+   if(control) {
+     assert.deepEqual(result.geometry.map(step=>step.map(x=>x[0])),control.geometry.map(step=>step.map(x=>x[0])));
+     if(!["B","L"].includes(result.variant) && result.variant!=="R")assert.deepEqual(result.geometry,control.geometry);
+     if(result.variant==="B")assert.notDeepEqual(result.geometry,control.geometry,"genuinely oblique projection");
+   }
   }
   console.log("PASS parity across",results.length,"runs, canonical settlement unchanged");
  }finally{await browser.close();}

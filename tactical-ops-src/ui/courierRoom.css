@@ -45,3 +45,23 @@
   visibility:hidden;
 }
 #tacticalOpsRoot [data-courier-room] .t-field[data-courier-shot] .t-grid {opacity:.52}
+#tacticalOpsRoot .t-courier-spatial{
+  display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
+  opacity:0;
+}
+#tacticalOpsRoot [data-courier-spatial] .t-courier-spatial{opacity:1}
+#tacticalOpsRoot [data-courier-spatial] .t-field-art{visibility:hidden}
+#tacticalOpsRoot [data-courier-spatial] .t-token[data-courier-gpu]>:is(.body,.t-skinned-actor,.t-relay-cast-shadow,.t-alpha-ground-shadow,.t-hound-keypose){
+  opacity:0 !important;
+}
+#tacticalOpsRoot [data-courier-spatial] .t-field-grade{
+  background:linear-gradient(180deg,#07122269,transparent 22%,transparent 87%,#060d18a0);
+}
+#tacticalOpsRoot [data-courier-spatial] .t-grid>i{
+  opacity:.32;
+}
+@media(prefers-reduced-motion:reduce),(forced-colors:active){
+  #tacticalOpsRoot [data-courier-spatial] .t-courier-spatial{opacity:0}
+  #tacticalOpsRoot [data-courier-spatial] .t-field-art{visibility:visible}
+  #tacticalOpsRoot [data-courier-spatial] .t-token[data-courier-gpu]>:is(.body,.t-skinned-actor){opacity:1!important}
+}

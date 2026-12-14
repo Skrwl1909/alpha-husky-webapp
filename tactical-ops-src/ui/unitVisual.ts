@@ -50,9 +50,11 @@ export function unitVisualStyle(unit: Pick<CombatUnit, "role" | "r">, poseScale 
  * This changes only the temporary picture, never the unit's legal destination.
  */
 export function meleeContactPosition(unit: Pick<CombatUnit, "role" | "r">,
-  from: {c:number;r:number}, to: {c:number;r:number}, presence = 0) {
-  const point=fieldPercent(to.c,to.r);
-  const dx=to.c-from.c,dy=to.r-from.r,length=Math.hypot(dx,dy)||1;
+  from: {c:number;r:number}, to: {c:number;r:number}, presence = 0, project=fieldPercent) {
+  const point=project(to.c,to.r);
+  const origin=project(from.c,from.r);
+  const dx=project===fieldPercent?to.c-from.c:point.x-origin.x,
+    dy=project===fieldPercent?to.r-from.r:point.y-origin.y,length=Math.hypot(dx,dy)||1;
   const width=unitVisualStyle(unit, 1, presence).width;
   return {
     x:`calc(${point.x}% - ${dx/length} * ${width} * 0.7)`,
