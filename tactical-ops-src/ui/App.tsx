@@ -1606,6 +1606,12 @@ function Results() {
       action.tier === presented.tier && action.resume === presented.resume && action.chapter === presented.chapter &&
       action.masteryChallenge === presented.masteryChallenge && action.veteranChallenge === presented.veteranChallenge &&
       action.lockdownPlan === presented.lockdownPlan;
+    // Remember the actual defeated lineup, not a prior successful record.
+    // It is only a draft seed; the destination still revalidates it below.
+    const attemptedIds = store.battle.units.filter(u=>u.team==="ally").map(u=>u.id);
+    const retryDraft = next.retry && !receipt.victory && store.battle.outcome==="defeat" &&
+      attemptedIds.length===store.selectedSquadIds.length && store.selectedSquadIds.every(id=>attemptedIds.includes(id))
+      ? [...store.selectedSquadIds] : undefined;
     store.continueOnboarding();
     if (useBattleStore.getState().screen !== "war-table") return;
     if (!sameAction || (choice === "equip" && next.equipMission !== decision?.equipMission)) {
@@ -1626,6 +1632,16 @@ function Results() {
         store.selectApproach(store.currentFieldContext?.approach ?? store.selectedApproach);
       }
       if (action.lockdownPlan) store.selectLockdownPlan(action.lockdownPlan);
+      const draft=useBattleStore.getState();
+      const destination=getMissionDef(draft.selectedMissionId);
+      // Fresh, same-mission three-slot retry only. Honor a newly invalid
+      // pet, a resumed run, and fixed special rosters without any override.
+      if (retryDraft && !action.masteryChallenge && !action.veteranChallenge &&
+        draft.screen==="brief" && !draft.currentRunKey && !draft.busy &&
+        destination?.squadCap===3 && destination.missionId===receipt.missionId &&
+        missionSpawnsForSquad(destination,retryDraft,draft.progression?.equippedPet,draft.selectedApproach)) {
+        useBattleStore.setState({selectedSquadIds:retryDraft});
+      }
     }
   };
   const decisionActions = decision ? <>

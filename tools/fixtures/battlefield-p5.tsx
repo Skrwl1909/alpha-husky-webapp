@@ -47,7 +47,7 @@ function confirmedCast(actorId:string,skillId:string,targetId?:string){
  const before={...store.getState().battle,activeId:actorId,mode:'selected' as const};
  const actor=before.units.find(u=>u.id===actorId)!;
  const result=engine.trySkill(before,skillId,targetId);if(!result.ok)throw Error('Illegal fixture cast '+skillId);
- store.setState({battle:result.state,busy:true,combatFx:spriteEvents(actor,skillId,result.events,seq++,false),combatMoment:confirmedSkillMoment(actor,skillId,result.events,seq++,false),floats:result.events.filter(e=>['heal','damage','status'].includes(e.type)&&e.unitId).map(e=>({id:seq++,unitId:e.unitId!,text:e.text||'',kind:e.kind||e.type}))});
+ store.setState({battle:result.state,busy:true,lastActionSkillId:skillId,combatFx:spriteEvents(actor,skillId,result.events,seq++,false),combatMoment:confirmedSkillMoment(actor,skillId,result.events,seq++,false),floats:result.events.filter(e=>['heal','damage','status'].includes(e.type)&&e.unitId).map(e=>({id:seq++,unitId:e.unitId!,text:e.text||'',kind:e.kind||e.type}))});
  return result;
 }
 (window as any).fixture={store,seed,announce,prune,resolve,confirmedCast,engine,scheduler,skills:()=>{const b=store.getState().battle;return availableSkills(b,b.units.find(u=>u.id===b.activeId)!);},grid:()=>({cols:GRID_COLS,rows:GRID_ROWS})};

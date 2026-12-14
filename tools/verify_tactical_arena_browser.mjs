@@ -413,7 +413,14 @@ try{
  assert.equal(await board.locator('.t-arena-marker[data-side="ally"]').count(),3);
  assert.equal(await board.locator('.t-arena-marker[data-side="enemy"]').count(),3);
  assert.equal(await board.locator('.t-arena-marker[data-active="true"]').count(),1);
- assert.match(await board.locator(".t-arena-zone-label").innerText(),/^Relay zone · /);
+ const assertRelayPosition=async view=>{
+  const inside=view.battle.units.filter(u=>!u.defeated&&u.hp>0&&view.zone.some(c=>c.c===u.c&&c.r===u.r));
+  const own=inside.filter(u=>u.team==="ally").length, foe=inside.length-own;
+  const stance=own>foe?"Your edge now":foe>own?"Opponent edge now":own?"Tied · no edge":"Unoccupied";
+  await board.getByLabel(`Relay zone: ${own} allies, ${foe} opponents. ${stance}. Scored at round end.`,{exact:true}).waitFor();
+  assert.equal(await board.locator(".t-arena-zone-label").getAttribute("aria-label"),`Relay zone: ${own} allies, ${foe} opponents. ${stance}. Scored at round end.`);
+ };
+ await assertRelayPosition(opening);
  const cueShape=side=>board.locator('.t-arena-marker[data-side="'+side+'"]').first().evaluate(n=>getComputedStyle(n,"::before").transform);
  assert.equal(await cueShape("ally"),"none");
  assert.notEqual(await cueShape("enemy"),"none","Opponents are marked by a different shape, not just color.");
@@ -500,6 +507,7 @@ try{
  assert.deepEqual([sent.type,sent.c,sent.r],["move",Number(coords[1])-1,Number(coords[2])-1]);
  const moved=await moveReply.json();
  assert.equal(moved.match.revision,1);
+ await assertRelayPosition(moved.match);
  await toggle(false);
  if(video||process.env.ARENA_QA_FRAMES)await page.waitForTimeout(700);
  await stopOpeningFrames();

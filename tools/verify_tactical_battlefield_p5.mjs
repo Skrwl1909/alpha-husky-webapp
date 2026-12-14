@@ -49,6 +49,40 @@ try {
   const p=derive({battle:state,threats:[plan]});assert.equal(p.interruptTargetIds.includes(enemy.id),discipline==='disruptor'&&cd===0);
   if(cd===0){const result=eng.trySkill(state,'u02-suppress',enemy.id);assert(result.ok);const canceled=scheduler.interruptLockedThreatAfterControl({...scheduler.emptyThreatCycle(),pending:[{plan,action:{type:'skill',skillId:'hostile-strike',targetId:'alpha'}}]},state,result.state,'ally-02',enemy.id,'u02-suppress',result.events);assert.equal(canceled.interrupted,p.interruptTargetIds.includes(enemy.id));}
  }
+ // Counterplay A/B: identical state and skill, only the legal recipient varies.
+ let fork=eng.createBattle(null,[{id:'alpha',defId:'alpha',c:1,r:1},{id:'cnc',defId:'ally-02',c:2,r:1},{id:'lock',defId:'hostile',c:1,r:2},{id:'other',defId:'hostile',c:3,r:2}]);
+ fork=freeze({...fork,activeId:'cnc',mode:'targeting',actionSkillId:'u02-suppress',unitTurn:9,units:fork.units.map((u,i)=>({...u,c:[1,2,1,3][i],r:[1,1,2,2][i],...(u.id==='cnc'?{growth:{heroId:'ally-02',discipline:'disruptor',ranks:{}}}:{})}))});
+ const locked=intent.announceIntent({id:'fork-lock',enemyId:'lock',kind:'ATTACK',targetUnitId:'alpha',targetTile:{c:1,r:1},impactTiles:[{c:1,r:1}],predictedEffect:'Strike',warnsOnUnitTurn:8,resolvesOnUnitTurn:10,responses:['DISRUPT','REPOSITION'],fallbackPolicy:'CANCEL'},{...fork,unitTurn:8}).plan;
+ const cycle=freeze(scheduler.markAlliedReaction({...scheduler.emptyThreatCycle(),pending:[{plan:locked,action:{type:'skill',skillId:'hostile-strike',targetId:'alpha'}}]},fork));
+ const clue=derive({battle:fork,threats:[locked]});
+ assert(clue.targetIds.includes('lock')&&clue.targetIds.includes('other'));
+ assert.deepEqual(clue.aimedInterruptTargets,['lock']);
+ assert.deepEqual([...clue.interruptActions.keys()],['u02-suppress']);
+ assert.deepEqual(derive({battle:{...fork,actionSkillId:'u02-shot'},threats:[locked]}).aimedInterruptTargets,[]);
+ assert.equal(derive({battle:fork,threats:[locked],busy:true}).interruptActions.size,0);
+ const distant={...fork,mode:'selected',actionSkillId:null,units:fork.units.map(u=>u.id==='cnc'?{...u,c:5,r:2}:u)};
+ const beforeStep=derive({battle:distant,threats:[locked]});
+ assert.equal(beforeStep.interruptActions.size,0,'source beyond current Pressure range');
+ const advance=eng.tryMove(distant,4,2);
+ assert(advance.ok,'one legal step into Pressure range');
+ assert.deepEqual(derive({battle:advance.state,threats:[locked]}).interruptActions.get('u02-suppress'),['lock']);
+ assert.equal(derive({battle:{...fork,units:fork.units.map(u=>u.id==='alpha'?{...u,c:0,r:0}:u)},threats:[locked]}).interruptActions.size,0,'canceled fixed lock is never advertised');
+
+ assert.equal(derive({battle:fork,threats:[locked],activeRulesetVersion:null}).interruptActions.size,0);
+ assert.equal(derive({battle:fork,threats:[{...locked,responses:['REPOSITION']}]}).interruptActions.size,0);
+ const startHp=fork.units.find(u=>u.id==='alpha').hp;
+ const outcomes=[];
+ for(const target of ['lock','other']){
+   const chosen=eng.trySkill(fork,'u02-suppress',target);
+   assert(chosen.ok&&chosen.events.some(e=>e.type==='status'&&e.unitId===target),target+' receives confirmed status');
+   const canceled=scheduler.interruptLockedThreatAfterControl(cycle,fork,chosen.state,'cnc',target,'u02-suppress',chosen.events);
+   const reacted=scheduler.resolveEnemyThreat(canceled.cycle,{...chosen.state,activeId:'lock',unitTurn:10});
+   outcomes.push({target,interrupted:canceled.interrupted,allyHp:reacted.state.units.find(u=>u.id==='alpha').hp,ledger:reacted.cycle.ledger.map(e=>[e.type,e.reason??null])});
+ }
+ assert.equal(outcomes[0].interrupted,true);assert.equal(outcomes[0].allyHp,startHp);
+ assert.equal(outcomes[1].interrupted,false);assert(outcomes[1].allyHp<startHp);
+ assert(outcomes[1].ledger.some(([type])=>type==='threat_resolved'));
+ console.log('COUNTERPLAY_FORK_PASS',JSON.stringify({startHp,outcomes}));
  // Engine-owned cancellation: remove exactly one plan, retain every other tile.
  const second={...plan,id:'second',enemyId:'h3'};
  const both=derive({threats:[plan,second]});assert.equal(both.threats.length,2);assert.equal(derive({threats:[second]}).threats[0].id,'second');assert.equal(derive().danger.size,0);

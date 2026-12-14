@@ -56,3 +56,11 @@ jobs:
           ARENA_QA_MOTION: '1'
           ARENA_QA_WIDTH: '390'
       - run: node tools/verify_tactical_ops_campaign_discovery.mjs && node tools/verify_tactical_overhead_arenas.mjs
+      - run: node tools/verify_tactical_battlefield_p5.mjs && node tools/verify_tactical_purpose_return.mjs
+      - run: node tools/verify_tactical_battlefield_p5_browser.mjs
+        env:
+          P5_OUT: ${{ runner.temp }}/director-battlefield
+      - run: node tools/verify_tactical_intercept_browser.mjs
+      - run: node tools/verify_tactical_purpose_return_browser.mjs
+        env:
+          NEXT_DECISION_ONLY: '1'

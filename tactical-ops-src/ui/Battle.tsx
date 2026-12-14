@@ -16,10 +16,11 @@ import { signalTrialRevision } from "../data/signalTrials";
 import { resolveCurrentEncounter } from "../data/onboarding";
 import { foundationBattleGuidance } from "./playerGuidance";
 import { Fragment, Profiler, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { Axe, ChevronDown, ChevronsRight, Crosshair, HeartPulse, LogOut, PawPrint, Shield, Slash, Swords, Target, Volume2, VolumeX } from "lucide-react";
+import { Axe, ChevronDown, ChevronsRight, Crosshair, HeartPulse, Radio, LogOut, PawPrint, Shield, Slash, Swords, Target, Volume2, VolumeX } from "lucide-react";
 import { useBattleStore, moveCellsNow, skillFailureGuidance } from "../store/battleStore";
 import { fieldPercent, fieldPercentForGrid, cellKey, chebyshev } from "../combat/movement";
 import { availableSkills } from "../combat/skills";
+import { resolveSkillTargets } from "../combat/targeting";
 import { getSkill } from "../data/skills";
 import { getActionPresentation, RECOVER_PRESENTATION, type ActionArchetype } from "./actionPresentation";
 import { affinityFor, combatIdentityLabel, combatTier, skillRankLabel } from "./combatIdentity";
@@ -32,12 +33,12 @@ import { canRecover } from "../combat/battle";
 import { effectiveAtk, effectiveDef, effectiveSpd, STATUS_SHORT } from "../combat/effects";
 import { FALLBACK_SPRITE, OPERATION } from "../data/units";
 import { houndAttackPose, houndView } from "./houndDirectional";
-import { unitVisualStyle, unitPresence, meleeContactPosition, UNIT_VISUAL } from "./unitVisual";
+import { unitVisualStyle, unitPresence, enemyCaptionNudge, raisedEnemyCaptions, meleeContactPosition, UNIT_VISUAL } from "./unitVisual";
 import { deadRelayArt } from "./deadRelayArt";
 import { MotionActor, preloadAttackSheets } from "./MotionActor";
 import { ConfirmedHitAccent, deadAirFeelEnabled } from "./combatPresentation/DeadAirFeel";
 import { HoundKeyPoseLayer, useHoundKeyPose } from "./combatPresentation/HoundKeyPose";
-import { SkinnedActor, isPlayerVisualSlot, useBattleSkinArt, useUnifiedHoundArt, type BattleSkin } from "./combatPresentation/SkinnedActor";
+import { SkinnedActor, isPlayerVisualSlot, useBattleSkinArt, useUnifiedHoundArt, tacticalAllyAtlas, lateralAllyFacing, useAllyFactoryAtlas, type BattleSkin } from "./combatPresentation/SkinnedActor";
 import { RC4Atlas, useRC4CombatPresentation } from "./combatPresentation/RC4Atlas";
 import { resetCombatPresentation,readCombatPresentation,subscribeCombatPresentation,preloadCombatPresentationAssets } from "./combatPresentation/observer";
 import { traversalFacing, type ConfirmedTraversal } from "./combatPresentation/motion";
@@ -203,7 +204,8 @@ export function Token({
   confirmedPulse = false,
   impactKey,
   traversal,
-  confirmedCast, presence=0, relit=false, hybrid=false, breathe=false,
+  confirmedCast, presence=0, relit=false, hybrid=false, breathe=false, raisedCaption=false, captionNudge,
+  allyFactory=false, allyMendBeat, allyMendTarget, allyHitStable=true,
   arena,
 }: {
   unit: CombatUnit;
@@ -236,6 +238,12 @@ export function Token({
   relit?: boolean;
   hybrid?:boolean;
   breathe?:boolean;
+  allyFactory?:boolean;
+  allyHitStable?:boolean;
+  allyMendBeat?:"windup"|"contact";
+  allyMendTarget?:FacingCell;
+  raisedCaption?:boolean;
+  captionNudge?:"left"|"right";
   arena?: {cols:number;rows:number;onTap?:()=>void;busy:boolean;compact:boolean;stacked:boolean;strike:boolean;windup:boolean;motion?:string;contactPose?:"strike"|"rend"};
 }) {
   const tokenRef=useRef<HTMLDivElement>(null);
@@ -248,7 +256,7 @@ export function Token({
   const directionalAlpha = !arena && allowDirectional(unit, identity);
   const directionalHound = !!houndView(unit, "front");
   const [artFailed, setArtFailed] = useState(false);
-  const [arenaArtError,setArenaArtError]=useState<string>();
+  const [boardArtError,setBoardArtError]=useState<string>();
   const [keyPoseFailed, setKeyPoseFailed] = useState(false);
   const keyPoseKind = unifiedHound && directionalHound && !keyPoseFailed
     ? unit.archetype === "DISRUPTOR" ? "disruptor-pulse" : unit.archetype === "COURIER" ? "courier-sprint" : null
@@ -367,6 +375,11 @@ export function Token({
     : attacking && unit.attackSprite ? unit.attackSprite : unit.sprite;
   const src = attackPose || baseSrc;
   const artSrc = deadRelayArt(src, relit);
+  const useRoleFallback=!!arena||unit.role==="companion"||unit.team==="enemy";
+  const missingBody=useRoleFallback&&(!src||boardArtError===src);
+  const FallbackGlyph=unit.role==="companion"?PawPrint:arena?Shield:
+    unit.archetype==="MARKSMAN"?Crosshair:unit.archetype==="COURIER"?ChevronsRight:
+      unit.archetype==="DISRUPTOR"?Slash:Shield;
   const visualPose = hitReacting ? (unit.defeated && hp <= 0 ? "down" : "hit")
     : pathFacing || moving ? "stride" : selected || attacking ? "ready" : "idle";
   const houndPose = unifiedHound && directionalHound && !artFailed
@@ -380,6 +393,13 @@ export function Token({
       : undefined : undefined;
   const recoilX = hitFrom ? Math.sign(unit.c - hitFrom.c) * 7 : 0;
   const recoilY = hitFrom ? Math.sign(unit.r - hitFrom.r) * 5 : 0;
+  const allyAtlas=useAllyFactoryAtlas(allyFactory?tacticalAllyAtlas(unit):undefined,!busy&&!arena?.busy&&!attacking&&!hitReacting&&!allyMendBeat);
+  const factoryFacing=lateralAllyFacing(unit,allyAtlas?.key==="cnc"?hitFrom:allyMendTarget);
+  const factoryPose=!travelGhost&&!missingBody&&!unit.defeated&&!rc4Reaction?.target&&factoryFacing
+    ? allyAtlas?.key==="cnc"&&allyHitStable&&hitReacting&&hp>0?"hit"
+      : allyAtlas?.key==="shadow"&&allyMendBeat&&!hitReacting?"rend":undefined
+    : undefined;
+
   return (
     <>
     <div
@@ -395,7 +415,7 @@ export function Token({
       data-mirror={arena && (arena.motion ? (lookAt?.c??unit.c)>unit.c :
         (src==="/images/tactical_ops/cnc_map_unit.webp"||src==="/images/tactical_ops/ally03.png") && (lookAt?.c??unit.c)<unit.c) || undefined}
       className={className}
-      style={{ left: `${pos.x}%`, top: `${pos.y}%`, ...unitVisualStyle(unit, battleSkin ? 1.23 : 1, presence), zIndex: 4 + unit.r * 4 + (selected ? 2 : 0),
+      style={{ left: `${pos.x}%`, top: `${pos.y}%`, ...unitVisualStyle(unit, battleSkin ? 1.23 : 1, presence), zIndex: 4 + unit.r * 4 + (selected ? 2 : captionNudge ? 1 : 0),
         ...(arena?{"--dir":Math.sign((lookAt?.c??unit.c)-unit.c),"--rise":Math.sign((lookAt?.r??unit.r)-unit.r)}:{}), "--motion-recoil-x": `${recoilX}px`, "--motion-recoil-y": `${recoilY}px` } as CSSProperties}
     >
       {arena?.motion && <span className="t-duel-sheet" aria-hidden><img key={arena.motion} src={arena.motion} alt=""
@@ -410,7 +430,7 @@ export function Token({
           <i /><i /><i /><i />
         </span>
       ) : null}
-      {fieldLabel && !unit.defeated ? <span className={`t-enemy-archetype t-archetype-${fieldLabel.toLowerCase().replaceAll(" ", "-")}`}>{fieldLabel}</span> : null}
+      {fieldLabel && !unit.defeated ? <span className={`t-enemy-archetype t-archetype-${fieldLabel.toLowerCase().replaceAll(" ", "-")}`} data-raised={raisedCaption||undefined} data-caption-nudge={captionNudge}>{fieldLabel}</span> : null}
       {directionalAlpha && !artFailed ? <span className="t-alpha-ground-shadow" aria-hidden="true" /> : null}
       {showKeyPose && keyPoseKind && (facing==="left"||facing==="right") ?
         <HoundKeyPoseLayer src={keyPoseUrl} kind={keyPoseKind} facing={facing} onError={()=>setKeyPoseFailed(true)} /> : null}
@@ -423,10 +443,10 @@ export function Token({
           style={hybrid?{"--hybrid-skin-scale":hybridSkinScale(presence,!!arena)} as CSSProperties:undefined}
           key={hitReacting ? impactKey : "base"} beat={arena?.contactPose?(arena.windup?"windup":"contact"):undefined}
           pose={hitReacting?visualPose:arena?.contactPose??visualPose} />
-        : arena&&(!src||arenaArtError===src)?<span className="t-arena-role-glyph" aria-hidden>{unit.role==="companion"?<PawPrint/>:<Shield/>}</span>
+        : missingBody?<span className={arena?"t-arena-role-glyph":"t-board-role-fallback"} aria-hidden><FallbackGlyph/></span>
         : <img key={houndPose && hitReacting ? impactKey : "legacy"} data-unit-pose={houndPose}
           data-hound={houndPose ? unit.archetype : undefined} data-facing={houndPose ? facing : undefined}
-          className={`body${showKeyPose ? " t-hound-key-base" : ""}${attackPose ? " t-enemy-ranged-pose" : ""}${attackPoseMirrored ? " is-mirrored" : ""}`} src={artSrc} alt="" draggable={false} style={rc4Reaction?.target ? {visibility:"hidden"} : undefined} onError={e => {
+          className={`body${showKeyPose ? " t-hound-key-base" : ""}${attackPose ? " t-enemy-ranged-pose" : ""}${attackPoseMirrored ? " is-mirrored" : ""}`} src={artSrc} alt="" draggable={false} style={rc4Reaction?.target || factoryPose ? {visibility:"hidden"} : undefined} onError={e => {
         if (artSrc !== src && e.currentTarget.getAttribute("src") === artSrc) {
           e.currentTarget.src = src;
           return;
@@ -441,8 +461,13 @@ export function Token({
             e.currentTarget.src = baseSrc;
           }
         } else if (!artFailed && (directionalAlpha || directionalHound)) setArtFailed(true);
-        else if (arena) setArenaArtError(src);
+        else if (useRoleFallback) setBoardArtError(src);
       }} />}
+      {factoryPose&&allyAtlas?<SkinnedActor key={factoryPose==="hit"?impactKey:"ally-mend"}
+          skin={allyAtlas} direction="front" pose={factoryPose}
+          beat={factoryPose==="rend"?allyMendBeat:undefined}
+          style={{position:"absolute",left:"50%",bottom:"-1.6%",height:"103%",width:"auto",
+            transform:`translateX(-50%) scaleX(${factoryFacing==="left"?-1:1})`,animation:"none"}} />:null}
       {rc4Reaction?.target ? <RC4Atlas active={rc4Reaction} clip={rc4Reaction.target} direction={rc4Reaction.targetFacing}
         style={{position:"absolute",left:"50%",top:"100%",transform:rc4GroundTransform,width:"165%"}} /> : null}
       {hp<=0 ? null : (
@@ -591,6 +616,8 @@ function StatusStrip() {
 function ObjectiveChip() {
   const battle = useBattleStore((s) => s.battle);
   const [expanded, setExpanded] = useState(false);
+  const displayedHp = useBattleStore(s=>s.displayHp);
+  const busy = useBattleStore(s=>s.busy);
   const missionId = useBattleStore((s) => s.selectedMissionId);
   const trialLevel = useBattleStore((s) => s.selectedTrialLevel);
   const trials = useBattleStore((s) => s.progression?.signalTrials);
@@ -660,7 +687,28 @@ function ObjectiveChip() {
       : mission?.challenge?.type === "TURN_LIMIT"
         ? mission.challenge.limit
         : null;
-  const detail = training ? trainingCue?.copy || trainingEncounter?.teaching || "" : `${directive.action}${body && objective?.type !== "RECOVER" ? ` ${body}` : ""}${extras ? ` · ${extras}` : ""}`;
+  // The expanded objective card names the current holder, so another unit
+  // can leave to screen without guessing which body is keeping the checkpoint.
+  const holders = objective?.type === "HOLD" && objective.terminal && battle.outcome === "ongoing"
+    ? battle.units.filter(u=>u.team==="ally" && !u.defeated &&
+        Math.abs(u.c-objective.terminal.c)+Math.abs(u.r-objective.terminal.r)<=(objective.holderRadius??objective.radius??0)).map(u=>u.name)
+    : null;
+  const holderInfo=holders ? (holders.length ? `On the relay: ${holders.join(", ")}. ` : "No ally on the relay. ") : "";
+  const courier=objective?.type==="INTERCEPT"&&battle.outcome==="ongoing"
+    ? battle.units.find(u=>u.id===objective.targetId&&!u.defeated) : undefined;
+  const courierSlowed=!!courier&&!busy&&courier.statuses.some(s=>s.type==="SPD_DOWN");
+  const courierHp=courier?`${displayedHp[courier.id]??courier.hp}/${courier.maxHp} HP`:null;
+  const courierInfo=courier&&courierHp?`Courier: ${courierHp}${courierSlowed?", slowed":""}. `:"";
+  const count=objective?.type==="SURVIVE"&&battle.outcome==="ongoing"
+    ? Math.max(0,objective.duration-objective.progress) : null;
+  const wounded=count!==null?battle.units.reduce<{name:string;hp:number;maxHp:number}|null>((lowest,u)=>{
+    const hp=displayedHp[u.id]??u.hp;
+    return u.team==="ally"&&hp>0&&hp<u.maxHp&&(!lowest||hp*lowest.maxHp<lowest.hp*u.maxHp)
+      ?{name:u.name,hp,maxHp:u.maxHp}:lowest;
+  },null):null;
+  const survivalInfo=wounded?`Lowest relative health: ${wounded.name}, ${wounded.hp}/${wounded.maxHp} HP. `:"";
+  const detailsRound=count&&count>0?`${count} ${count===1?"round":"rounds"} left. `:"";
+  const detail = training ? trainingCue?.copy || trainingEncounter?.teaching || "" : `${holderInfo}${courierInfo}${detailsRound}${survivalInfo}${directive.action}${body && objective?.type !== "RECOVER" ? ` ${body}` : ""}${extras ? ` · ${extras}` : ""}`;
   // Keep the task distinct from its live state in the fixed mobile HUD card.
   // The longer objective and rules remain available in the existing details.
   const heading = !training && objective?.type === "RECOVER"
@@ -668,10 +716,11 @@ function ObjectiveChip() {
     : !training && objective?.type === "INTERCEPT" ? "INTERCEPT COURIER" : liveGoal || title;
   const summary = training ? trainingCue?.title || "DEFEAT HOSTILES"
     : objective?.type === "RECOVER" && objective.completed ? "OBJECTIVE COMPLETE"
-    : objective?.type === "INTERCEPT" ? liveGoal === "COURIER STOPPED" ? liveGoal : "BEFORE THE EXIT"
-    : directive.status;
+    : objective?.type === "INTERCEPT"
+      ? courierHp ? `${courierHp}${courierSlowed?" · SLOWED":""}` : liveGoal === "COURIER STOPPED" || liveGoal === "COURIER ESCAPED" ? liveGoal : "BEFORE THE EXIT"
+      : count!==null ? `${count} ${count===1?"ROUND":"ROUNDS"} LEFT` : directive.status;
   return (
-    <button type="button" title={expanded ? detail : undefined} className={`t-obj-chip t-hud-card ${training ? "is-training" : ""} ${expanded ? "is-expanded" : ""}`} onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} aria-label={`Mission objective: ${liveGoal || title}. ${expanded ? detail + " Tap to close details." : (trainingCue?.title || directive.status) + ". Tap for details."}`}>
+    <button type="button" title={expanded ? detail : undefined} className={`t-obj-chip t-hud-card ${training ? "is-training" : ""} ${expanded ? "is-expanded" : ""}`} onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} aria-label={`Mission objective: ${liveGoal || title}. ${expanded ? detail + " Tap to close details." : summary + ". Tap for details."}`}>
       <span className="t-hud-v3-kicker">{training ? "Training objective" : "Mission objective"}</span>
       <strong>{heading}</strong>
       <span className="t-objective-summary" key={heading + summary} data-objective-state={objective?.type === "HOLD" ? summary : undefined}>{summary}</span>
@@ -684,7 +733,7 @@ function ObjectiveChip() {
       {mission?.challenge ? <small>OPTIONAL / {mission.challenge.label}</small> : null}
       {roundCap ? (
         <div className="t-obj-rounds">
-          <em>{objective?.type === "HOLD" || objective?.type === "SURVIVE" ? `${directive.progress}/${directive.total} CONTROL` : `Round ${battle.round}/${roundCap}`}</em>
+          <em>{objective?.type === "HOLD" || objective?.type === "SURVIVE" ? `${directive.progress}/${directive.total} ${objective.type==="SURVIVE"?"ROUNDS":"CONTROL"}` : `Round ${battle.round}/${roundCap}`}</em>
           <span className="t-obj-dots" aria-hidden="true">
             {Array.from({ length: Math.min(roundCap, 8) }, (_, i) => (
               <i key={i} className={i < (objective?.type === "HOLD" || objective?.type === "SURVIVE" ? objective.progress : battle.round) ? "on" : ""} />
@@ -696,7 +745,7 @@ function ObjectiveChip() {
   );
 }
 
-function SkillHud({ actionStates, usedSkillId }: { actionStates: ReturnType<typeof deriveBattlePresentation>["actions"]; usedSkillId: string | null }) {
+function SkillHud({ actionStates, usedSkillId, counters, historicalReplay }: { historicalReplay: boolean; actionStates: ReturnType<typeof deriveBattlePresentation>["actions"]; usedSkillId: string | null; counters: ReadonlyMap<string, readonly string[]> }) {
   const battle = useBattleStore((s) => s.battle);
   const busy = useBattleStore((s) => s.busy);
   const selectSkill = useBattleStore((s) => s.selectSkill);
@@ -730,9 +779,17 @@ function SkillHud({ actionStates, usedSkillId }: { actionStates: ReturnType<type
         const sk = skills[i];
         const on = battle.actionSkillId && sk && battle.actionSkillId === sk.id;
         const cooling = sk && !sk.ready;
+        const counter = !!sk && counters.has(sk.id);
         const presentation = sk ? getActionPresentation(sk) : null;
         const reason = sk && sk.id === usedSkillId ? "USED" : actionStates.find(state => state.id === sk?.id)?.reason || "WAIT";
-        const caption = reason === "CANCEL" ? "AIMING" : reason;
+        // Ally auras cast immediately. Reuse the engine geometry on the accepted
+        // board so players can see the opportunity before committing the action.
+        const coverage = !historicalReplay && allyTurn && reason === "READY" && actor && sk?.targetType === "ALLY_AOE" &&
+          sk.effects.some(e => e.kind === "status" && e.on === "aoe_allies")
+          ? resolveSkillTargets(battle.units, actor, sk) : null;
+        const teammates = coverage?.filter(u => u.id !== actor?.id).map(u => u.name) ?? [];
+        const coverageText = coverage ? (teammates.length ? `In range: you and ${teammates.join(", ")}` : "Only you in range") : null;
+        const caption = coverage ? (coverage.length === 1 ? "SELF" : `${coverage.length} IN RANGE`) : reason === "CANCEL" ? "AIMING" : reason;
         const tier = sk && actor ? combatTier(actor, sk.id) : "base";
         const rankLabel = sk && actor ? skillRankLabel(actor, sk.id) : null;
         const effect = sk && actor ? skillEffectView(sk, actor.growth,
@@ -745,9 +802,10 @@ function SkillHud({ actionStates, usedSkillId }: { actionStates: ReturnType<type
             type="button"
             className={`t-act t-growth-${tier} ${on ? "on" : ""} ${cooling ? "cooling" : ""} ${presentation ? `kind-${presentation.archetype} fx-${presentation.effectClass}` : ""}`}
             disabled={!allyTurn || !sk || !!cooling}
+            data-counter-ready={counter || undefined}
             aria-pressed={!!on}
-            aria-label={sk ? `${sk.slot} ${sk.name}. ${rankLabel ? rankLabel + ". " : ""}${reason === "CANCEL" ? "Targeting. Tap again to cancel" : reason}. ${effectText}` : `Empty slot A${i + 1}`}
-            title={effectText || undefined}
+            aria-label={sk ? `${sk.slot} ${sk.name}. ${rankLabel ? rankLabel + ". " : ""}${reason === "CANCEL" ? "Targeting. Tap again to cancel" : reason}. ${effectText}${counter ? ". Can interrupt an incoming attack if control lands" : ""}${coverageText ? `. ${coverageText}` : ""}` : `Empty slot A${i + 1}`}
+            title={[effectText, coverageText].filter(Boolean).join(" · ") || undefined}
             onClick={() => {
               if (!sk) return;
               unlockAudio();
@@ -760,7 +818,7 @@ function SkillHud({ actionStates, usedSkillId }: { actionStates: ReturnType<type
             </span>
             <ActionArt src={sk ? tacticalActionImageForSkill(sk.id) : null} archetype={presentation?.archetype} />
             <span className="name">{sk?.name ?? "—"}</span>
-            <span className="meta" data-action-state={reason}>{caption}</span>
+            <span className="meta" data-action-state={reason} data-squad-coverage={coverage?.length}>{counter ? <Radio aria-hidden="true" /> : null}{caption}</span>
           </button>
         );
       })}
@@ -880,6 +938,10 @@ export function BattleScreen() {
 
   const equippedArt = useBattleSkinArt(identity,standardHybrid&&!historicalReplay,
     !busy&&!combatFx.length&&!enemyScene&&!actionSkillId);
+  const raisedCaptions=useMemo(()=>historicalReplay?new Set<string>():raisedEnemyCaptions(units,
+    objective?.type==="INTERCEPT"?objective.targetId:undefined,signalCarrierId??undefined),
+  [historicalReplay,units,objective,signalCarrierId]);
+  const captionActive=historicalReplay?undefined:units.find(u=>u.id===activeId);
   const unifiedHound = useUnifiedHoundArt();
   const bodyPresence = useMemo(() => new Map(units.map(unit=>[
     unit.id, unitPresence(unit, units, !!equippedArt && isPlayerVisualSlot(unit)),
@@ -1028,7 +1090,8 @@ export function BattleScreen() {
           {presentation.sources.map(source => {
             const unit = units.find(u => u.id === source.id); if (!unit) return null;
             const pos = fieldPercent(unit.c, unit.r);
-            return <span key={source.id} className="t-threat-source" style={{left: `${pos.x}%`, top: `${pos.y}%`}} aria-label={`Threat ${source.label}: ${source.name}, ${source.effect}`}>{source.label}</span>;
+            const counter= !historicalReplay && presentation.aimedInterruptTargets.includes(source.id);
+            return <span key={source.id} className="t-threat-source" data-counter-target={counter || undefined} style={{left: `${pos.x}%`, top: `${pos.y}%`}} aria-label={`Threat ${source.label}: ${source.name}, ${source.effect}${counter ? ". Can interrupt if control lands" : ""}`}>{source.label}</span>;
           })}
           {objective?.type === "HOLD" && objective.terminal ? Array.from({ length: GRID_COLS * GRID_ROWS }, (_, i) => ({ c: i % GRID_COLS, r: Math.floor(i / GRID_COLS) })).filter((cell) => Math.abs(cell.c - objective.terminal!.c) + Math.abs(cell.r - objective.terminal!.r) <= (objective.radius ?? 0)).map((cell) => {
             const pos = fieldPercent(cell.c, cell.r);
@@ -1097,13 +1160,16 @@ export function BattleScreen() {
               const rangedPose = enemyAction?.style === "ranged" && (!unifiedHound || confirmedEnemyContact)
                 ? houndAttackPose(u, enemyScene.style, enemyFacing) : null;
               const hitFx = impactId === u.id ? combatFx.find(fx => fx.targetId === u.id && fx.from) : undefined;
+              const mendFx = lastActionSkillId==="u03-mend" && confirmedCast?.name==="shadow_mend" && confirmedCast.targetId && confirmedCast.targetId!==u.id
+                && combatFx.filter(f=>f.actorId===u.id&&f.name==="shadow_mend").length===1 ? confirmedCast : null;
+              const mendTarget=mendFx?units.find(target=>target.id===mendFx.targetId):undefined;
               const hitFrom = impactId === u.id ? hitFx?.from ?? (enemyScene?.to.c === u.c && enemyScene?.to.r === u.r ? enemyScene.from : undefined) : undefined;
               return (
                 <Token
                   key={u.id}
                   unit={u}
                   presence={bodyPresence.get(u.id)}
-                  relit={relit} hybrid={hybrid} breathe={standardHybrid&&!busy}
+                  raisedCaption={raisedCaptions.has(u.id)} captionNudge={enemyCaptionNudge(u,captionActive)} relit={relit} hybrid={hybrid} breathe={standardHybrid&&!busy}
                   selected={u.id === activeId}
                   threatened={presentation.threatenedAllyIds.includes(u.id)}
                   validTarget={presentation.targetIds.includes(u.id)}
@@ -1120,6 +1186,9 @@ export function BattleScreen() {
                   houndAttack={enemyAction?.style}
                   confirmedPulse={!!enemyAction?.houndPulse && !!enemyAction.contactReleased}
                   confirmedCast={confirmedCast?.name}
+                  allyFactory={standardHybrid&&!historicalReplay}
+                  allyMendTarget={mendTarget}
+                  allyMendBeat={mendTarget?(pendingContactFxId?"windup":"contact"):undefined}
                   impactKey={impactKey}
                   traversal={presentationMotion.traversals[u.id]?.runId===presentationRun?presentationMotion.traversals[u.id]:undefined}
                   rc4Reaction={rc4?.phase === "contact" && rc4.targetId === u.id && impactId === u.id ? rc4 : null}
@@ -1273,8 +1342,8 @@ export function BattleScreen() {
             );
           })}
           {presentation.targeting && presentation.targetIds.length ? <div className="t-target-assist" role="group" aria-label="Large legal target buttons">
-            {presentation.targetIds.map(id => { const unit = units.find(u => u.id === id)!; return <button key={id} type="button" onClick={e => { e.stopPropagation(); unlockAudio(); useBattleStore.getState().selectTarget(id); }}>
-              <Crosshair aria-hidden="true"/><span>{unit.name}<small>{unit.hp}/{unit.maxHp} HP</small></span>
+            {presentation.targetIds.map(id => { const unit = units.find(u => u.id === id)!; const counter=!historicalReplay && presentation.aimedInterruptTargets.includes(id); return <button key={id} type="button" data-counter-target={counter || undefined} aria-label={counter ? `${unit.name}, ${unit.hp}/${unit.maxHp} HP. Can interrupt if control lands` : undefined} onClick={e => { e.stopPropagation(); unlockAudio(); useBattleStore.getState().selectTarget(id); }}>
+              {counter ? <Radio aria-hidden="true"/> : <Crosshair aria-hidden="true"/>}<span>{unit.name}<small>{unit.hp}/{unit.maxHp} HP</small></span>
             </button>; })}
           </div> : null}
           {feelDamage&&impactPos ? <ConfirmedHitAccent key={feelDamage.id} x={impactPos.x} y={impactPos.y-4}
@@ -1316,7 +1385,7 @@ export function BattleScreen() {
         >
           {presentation.targeting ? <span className="t-cancel-label">×<small>CANCEL</small></span> : muted ? <VolumeX className="t-ico" /> : <Volume2 className="t-ico" />}
         </button>
-        <SkillHud actionStates={presentation.actions} usedSkillId={busy && actor?.hasActed && attackingId === actor.id ? lastActionSkillId : null} />
+        <SkillHud historicalReplay={historicalReplay} actionStates={presentation.actions} counters={historicalReplay ? new Map() : presentation.interruptActions} usedSkillId={busy && actor?.hasActed && attackingId === actor.id ? lastActionSkillId : null} />
         <button
           type="button"
           className="t-btn t-skip"

@@ -1,0 +1,7 @@
+/* Match the existing dock action to the accepted source when aiming. */
+#tacticalOpsRoot .t-act[data-counter-ready] .meta {color:#ffe0a1}
+#tacticalOpsRoot .t-act[data-counter-ready] .meta svg {height:12px;width:12px;vertical-align:-2px;margin-inline-end:3px}
+#tacticalOpsRoot .t-threat-source[data-counter-target] {color:#ffe0a1;border-color:#ffe0a1;outline:1px solid #291e17}
+#tacticalOpsRoot .t-threat-source[data-counter-target] svg {width:12px;height:12px;flex:none}
+#tacticalOpsRoot .t-target-assist button[data-counter-target] {border-color:#ffe0a1}
+#tacticalOpsRoot .t-target-assist button[data-counter-target] svg {color:#ffe0a1}

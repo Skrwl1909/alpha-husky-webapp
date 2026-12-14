@@ -19,6 +19,7 @@ export function isPlayerVisualSlot(unit: CombatUnit) {
 }
 
 type AtlasSet = Map<Direction, HTMLImageElement>;
+type AtlasId = string;
 const jobs = new Map<AtlasId, Promise<AtlasSet | null>>();
 const atlases = new Map<AtlasId, AtlasSet>();
 async function decodeAtlas(pack:CharacterPack,url:string){
@@ -105,6 +106,46 @@ function useAuthoredIdle(pack:CharacterPack, direction:Direction, enabled:boolea
     return ()=>{alive=false;window.clearTimeout(id);};
   },[pack,url]);
   return url&&ready?.url===url?ready.image:null;
+}
+
+// Approved teammate packs have one authored view. Reuse the canvas renderer
+// and frame timing without ever registering them as player skin keys.
+const allyPacks = {
+  cnc: { directory:"cnc_living_v1",cell:{width:128,height:184,columns:5,rows:4,footX:64,footY:179},poses:{idle:[0],ready:[0],hit:[16,0]} },
+  shadow: { directory:"shadow_living_v1",cell:{width:128,height:184,columns:5,rows:4,footX:64,footY:180},poses:{idle:[0],ready:[0],rend:[13,14,15]} },
+} as const satisfies Record<string,CharacterPack>;
+type AllyAtlas = keyof typeof allyPacks;
+export function tacticalAllyAtlas(unit: CombatUnit):AllyAtlas|undefined {
+  if(unit.team!=="ally")return;
+  if(unit.defId==="ally-02"&&unit.sprite==="/images/tactical_ops/cnc_map_unit.webp")return "cnc";
+  if(unit.defId==="ally-03"&&unit.sprite==="/images/tactical_ops/ally03.png")return "shadow";
+}
+export function lateralAllyFacing(from:{c:number;r:number},to?:{c:number;r:number}):"left"|"right"|undefined {
+  if(!to||to.r!==from.r||to.c===from.c)return;
+  return to.c<from.c?"left":"right";
+}
+export function useAllyFactoryAtlas(key:AllyAtlas|undefined, quiet:boolean){
+  const [,refresh]=useState(0);
+  const [armed,setArmed]=useState<AllyAtlas>();
+  const pack=key?allyPacks[key]:null;
+  useEffect(()=>{
+    if(!pack||atlases.has(pack.directory))return;
+    let live=true;
+    if(!jobs.has(pack.directory)){
+      jobs.set(pack.directory,(async()=>{
+        if(!document.createElement("canvas").getContext("2d"))return null;
+        const img=await decodeAtlas(pack,characterAtlasUrl(pack,"front"));
+        const set:AtlasSet=new Map([["front",img]]);
+        atlases.set(pack.directory,set);return set;
+      })().catch(()=>null));
+    }
+    void jobs.get(pack.directory)?.then(result=>{if(result&&live)refresh(n=>n+1);});
+    return()=>{live=false;};
+  },[pack]);
+  const ready=!!pack&&atlases.has(pack.directory);
+  useLayoutEffect(()=>{if(!key||quiet)setArmed(quiet&&ready?key:undefined);},[key,ready,quiet]);
+  const images=pack?atlases.get(pack.directory):undefined;
+  return useMemo<BattleSkin|null>(()=>key&&key===armed&&pack&&images?{key,pack,images}:null,[key,armed,pack,images]);
 }
 
 export function SkinnedActor({ skin, direction, pose, beat, duration, className, style, hybrid=false, breathe=false, strideMs=0, strides=1, grounded=false, reactionX=0, reactionY=0, attackX=0, downStartMs=0 }: {

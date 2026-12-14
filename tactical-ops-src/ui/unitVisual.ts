@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { GRID_ROWS, BATTLEFIELD_VNEXT_PREVIEW, type CombatUnit } from "../combat/types";
+import { GRID_COLS, GRID_ROWS, BATTLEFIELD_VNEXT_PREVIEW, type CombatUnit } from "../combat/types";
 import { fieldPercent } from "../combat/movement";
 
 /** One render contract for the resting token and its temporary attack actor.
@@ -58,4 +58,36 @@ export function meleeContactPosition(unit: Pick<CombatUnit, "role" | "r">,
     x:`calc(${point.x}% - ${dx/length} * ${width} * 0.7)`,
     y:`calc(${point.y}% - ${dy/length} * ${width} * 0.7)`,
   };
+}
+
+
+// Alternate a raised caption within adjacent enemy runs in the same row.
+// Operates on actual occupied cells and only returns caption IDs; no actor,
+// ring, legal-target or touch geometry participates.
+export function raisedEnemyCaptions(roster:readonly CombatUnit[],intercept?:string,carrier?:string){
+  const rows=new Map<number,CombatUnit[]>();
+  for(const u of roster){
+    if(u.team!=="enemy"||u.defeated||u.hp<=0||
+      !(u.archetype||u.role==="leader"||u.id===intercept||u.id===carrier))continue;
+    const row=rows.get(u.r)??[];row.push(u);rows.set(u.r,row);
+  }
+  const high=new Set<string>();
+  for(const row of rows.values()){
+    const ordered=row.sort((a,b)=>a.c-b.c);
+    const runs:CombatUnit[][]=[];
+    for(const u of ordered){
+      const run=runs.at(-1);
+      if(run && u.c===run.at(-1)!.c+1)run.push(u);else runs.push([u]);
+    }
+    for(const run of runs)for(const [n,u] of run.entries())if(n%2===1)high.add(u.id);
+  }
+  return high;
+}
+
+
+export function enemyCaptionNudge(unit:CombatUnit,active:CombatUnit|undefined):"left"|"right"|undefined {
+  if(unit.team!=="enemy"||!active||active.team!=="ally"||active.defeated||active.hp<=0||
+     Math.abs(unit.r-active.r)>1||Math.abs(unit.c-active.c)!==1)return;
+  if(unit.c>active.c&&unit.c<GRID_COLS-1)return "right";
+  if(unit.c<active.c&&unit.c>0)return "left";
 }

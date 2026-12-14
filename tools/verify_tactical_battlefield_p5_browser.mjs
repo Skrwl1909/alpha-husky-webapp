@@ -46,7 +46,8 @@ try{
  await page.keyboard.press('Escape');assert.equal(await page.evaluate(()=>fixture.store.getState().battle.mode),'selected');
  await page.locator('.t-status').click();await page.locator('.t-obj-chip').click();results.push(await measure('expanded-hud'));await shot('390-expanded-hud');
  }
- if(phase==='after') await acceptance();
+ if(phase==='after') await verifiedAllyFactory();
+ if(phase==='after'&&!process.env.P5_ALLY_FACTORY_ONLY) await acceptance();
  assert.deepEqual(errors,[]);writeFileSync(out+'/results.json',JSON.stringify({phase,browser:browser.version(),results,errors,limits:'Chromium headless touch emulation; deterministic engine fixtures, no physical-device or live-server evidence.'},null,2));console.log(`PASS P5 ${phase}: ${results.length} measured scenarios; ${out}`);
 }finally{await browser.close();await server.close()}
 async function acceptance(){
@@ -133,15 +134,127 @@ assert.equal(await page.locator('.t-threat-source').count(),2);await page.locato
  // Legal movement matches cell ID; a background miss preserves aim, then explicit cancel and skip.
  await load(320,568);const movement=page.locator('.t-cell.move').first();const label=await movement.getAttribute('aria-label');await movement.click();assert.equal(await page.evaluate(()=>fixture.store.getState().battle.units.find(u=>u.id==='alpha').hasMoved),true);const coords=label.match(/(\d+),(\d+)/).slice(1).map(Number);assert.deepEqual(await page.evaluate(()=>{const u=fixture.store.getState().battle.units.find(u=>u.id==='alpha');return[u.c,u.r]}),coords);await page.locator('.t-act').first().click();await page.locator('.t-field').evaluate(e=>e.dispatchEvent(new MouseEvent('click',{bubbles:true})));assert.equal(await page.evaluate(()=>fixture.store.getState().battle.mode),'targeting');const hasLegalTarget=await page.getByRole('group',{name:'Large legal target buttons'}).count()>0;await page.locator('.t-command-cue').getByText(hasLegalTarget?/Choose a highlighted target/:/No legal target here. Cancel aiming to reposition/).waitFor();await page.getByRole('button',{name:'Cancel targeting'}).click();assert.equal(await page.evaluate(()=>fixture.store.getState().battle.actionSkillId),null);const turnBefore=await page.evaluate(()=>fixture.store.getState().battle.unitTurn);await page.getByRole('button',{name:'Skip',exact:true}).click();assert(await page.evaluate(t=>fixture.store.getState().battle.unitTurn>t||fixture.store.getState().battle.units.find(u=>u.id==='alpha').hasActed,turnBefore));proof.push('Real movement coordinates, background miss preserves aim, explicit cancel, skip');
  // Legal interrupt only under the frozen Disruptor doctrine and ready in-range status skill.
- for(const doctrine of ['disruptor','pursuer']){await load(390,844,'threat=1');await page.evaluate(d=>{const s=fixture.store,b=s.getState().battle;s.setState({battle:{...b,activeId:'ally-02',units:b.units.map(u=>u.id==='ally-02'?{...u,c:2,r:3,growth:{heroId:u.id,discipline:d,ranks:{}}}:u.id==='alpha'?{...u,c:0,r:0}:u)}})},doctrine);assert.equal((await page.locator('.t-command-cue').innerText()).includes('Interrupt available'),doctrine==='disruptor');}
+ for(const doctrine of ['disruptor','pursuer']){
+   await load(390,844,'threat=1');
+   await page.evaluate(d=>{
+     const s=fixture.store,b=s.getState().battle;
+     s.setState({battle:{...b,activeId:'ally-02',units:b.units.map(u=>u.id==='ally-02'?{...u,c:3,r:4,growth:{heroId:u.id,discipline:d,ranks:{}}}:u)}});
+   },doctrine);
+   assert.equal((await page.locator('.t-command-cue').innerText()).includes('Interrupt available'),doctrine==='disruptor');
+   assert.equal(await page.locator('.t-act[data-counter-ready="true"]').count(),Number(doctrine==='disruptor'));
+   if(doctrine==='disruptor'){
+      await page.locator('.t-act[data-counter-ready="true"]').click();
+      assert.equal(await page.locator('.t-threat-source[data-counter-target="true"]').count(),1);
+      const large=page.getByRole('group',{name:'Large legal target buttons'});
+      assert.equal(await large.locator('button[data-counter-target="true"]').count(),1);
+      assert(await large.getByRole('button').count()>1,'noncounter enemy remains a legal choice');
+      const bb=await large.locator('button[data-counter-target="true"]').boundingBox();
+      assert(bb.width>=44&&bb.height>=44);
+      await shot('390-counterplay-target-choice');
+      await page.getByRole('button',{name:'Cancel targeting'}).click();
+      assert.equal(await page.locator('.t-threat-source[data-counter-target="true"]').count(),0);
+   }
+ }
  proof.push('Legal interrupt capability vs nonqualifying doctrine');
  // SHADOW actual heal and no-op heal both come from engine results.
+ await load(320,568);
+ await page.evaluate(()=>{const s=fixture.store,b=s.getState().battle;s.setState({battle:{...b,objective:{...b.objective,terminal:{c:4,r:2},radius:1,holderRadius:0},units:b.units.map(u=>u.id==='alpha'?{...u,c:4,r:2}:u.id==='enemy'?{...u,c:4,r:3}:u.id==='ally-02'?{...u,c:3,r:2}:u.id==='h3'?{...u,c:3,r:3}:u)}})});
+ const holder=page.getByRole('button',{name:/Mission objective:/});
+ await holder.tap();
+ assert.match(await holder.getAttribute('aria-label'),/On the relay: (ALPHA|HOWLER)\./i);
+ assert.match(await holder.getAttribute('aria-label'),/Remove enemies/);
+ await shot('320-hold-current-carrier');
+ proof.push('HOLD detail names the exact holder, excluding the adjacent reserve while contested');
+ // Identical HOLD board, two legal player lines. No synthetic result or move.
+ if(process.env.P5_SQUAD_ONLY || phase==='after'){
+ const fork=[];
+ for(const group of [false,true]){
+  await load(390,844);
+  await page.evaluate(()=>{const s=fixture.store,b=s.getState().battle;s.setState({battle:{...b,units:b.units.map(u=>u.id==='alpha'?{...u,c:5,r:4}:u)}})});
+  const howl=page.getByRole('button',{name:/A3 HOWL/});
+  await howl.locator('[data-squad-coverage="1"]').waitFor();
+  if(group){await page.getByRole('button',{name:'Move to 3,4',exact:true}).tap();await howl.locator('[data-squad-coverage="3"]').waitFor();}
+  await shot(group?'390-howl-grouped':'390-howl-solo');
+  await howl.tap();
+  await page.waitForFunction(()=>fixture.store.getState().battle.units.find(u=>u.id==='alpha').statuses.some(x=>x.type==='ATK_UP'));
+  const statuses=await page.evaluate(()=>fixture.store.getState().battle.units.filter(u=>u.team==='ally').map(u=>[u.id,u.statuses.filter(x=>x.type==='ATK_UP'||x.type==='SPD_UP').map(x=>x.type)]));
+  assert.deepEqual(statuses.map(([id,applied])=>[id,applied.length]),[['alpha',2],['ally-02',group?2:0],['ally-03',group?2:0]]);
+  fork.push({group,statuses});
+ }
+ await load(320,568);await page.evaluate(()=>{const s=fixture.store,b=s.getState().battle;s.setState({battle:{...b,activeId:'ally-03'}})});
+ const pack=page.getByRole('button',{name:/A3 PACK SUPPORT/});
+ await pack.locator('[data-squad-coverage="3"]').waitFor();
+ await shot('320-shadow-pack-coverage');
+ await pack.tap();
+ await page.waitForFunction(()=>fixture.store.getState().battle.units.filter(u=>u.team==='ally').every(u=>u.statuses.some(x=>x.type==='DEF_UP')));
+ writeFileSync(`${out}/squad-fork.json`,JSON.stringify(fork,null,2));
+ proof.push('HOLD: real move brings CNC and Shadow into Howl; Shadow Pack support covers all three on 320px');
+ }
  await load();await page.evaluate(()=>fixture.confirmedCast('ally-03','u03-mend','alpha'));assert((await page.locator('.t-command-cue').innerText()).includes('HEAL'));await shot('390-shadow-heal');
  await load();await page.evaluate(()=>{const s=fixture.store,b=s.getState().battle;s.setState({battle:{...b,units:b.units.map(u=>({...u,hp:u.maxHp}))}});fixture.confirmedCast('ally-03','u03-mend','alpha')});assert(!(await page.locator('.t-command-cue').innerText()).includes('HEAL +'));proof.push('SHADOW positive restoration vs no-op heal, no false success');
  await load();await page.evaluate(async()=>{const {withTeammateSidegrades}=await import('/tactical-ops-src/data/shadowSidegrade.ts');const spawns=withTeammateSidegrades([{id:'alpha',defId:'alpha',c:1,r:1},{id:'ally-03',defId:'ally-03',c:1,r:2},{id:'enemy',defId:'hostile',c:2,r:1}],{shadowSidegrade:'B'});const b=fixture.engine.createBattle(null,spawns);fixture.store.setState({battle:{...b,activeId:'ally-03',mode:'selected'},busy:false});fixture.confirmedCast('ally-03',b.units.find(u=>u.id==='ally-03').skillIds[2]);});assert(await page.evaluate(()=>fixture.store.getState().battle.units.some(u=>u.statuses.some(s=>s.type==='GUARD'))));assert(!(await page.locator('.t-command-cue').innerText()).includes('prevented'));await shot('390-shadow-guard');proof.push('Real WARDEN GUARD status, neutral caption without unsupported prevention amount');
  // Defeated Alpha cannot steal current-actor status. Real PET definition + broken image fallback.
  await load();await page.evaluate(()=>{const s=fixture.store,b=s.getState().battle;s.setState({battle:{...b,activeId:'ally-03',units:b.units.map(u=>u.id==='alpha'?{...u,hp:0,defeated:true}:u)}})});assert((await page.locator('.t-status').getAttribute('aria-label')).includes('SHADOW'));assert(await page.getByText('THE PACK FIGHTS ON',{exact:true}).isVisible());
- await page.route('**/missing-pet.png',r=>r.fulfill({status:404,body:''}));await page.evaluate(async()=>{const {tacticalPetDef}=await import('/tactical-ops-src/data/companion.ts');const pet=tacticalPetDef({id:'p5',name:'RELAY PET',img:'/missing-pet.png'});const b=fixture.engine.createBattle(null,[{id:'pet:p5',defId:pet.defId,c:1,r:1,unitDef:pet},{id:'enemy',defId:'hostile',c:2,r:1}]);fixture.store.setState({battle:{...b,activeId:'pet:p5',mode:'selected'},busy:false})});await page.waitForTimeout(100);assert((await page.locator('.t-status').getAttribute('aria-label')).includes('RELAY PET'));assert(await page.locator('.t-status-portrait-fallback').isVisible());await shot('390-pet-fallback');proof.push('Alpha down/allies alive and real PET portrait failure fallback');
+ const petArt="/images/pet_progression/v1/husky_alpha.webp";
+ await page.route('**/missing-pet.png',r=>r.fulfill({status:404,body:''}));
+ await page.evaluate(async art=>{
+  const {tacticalPetDef}=await import('/tactical-ops-src/data/companion.ts');
+  const pet=tacticalPetDef({id:'p5',name:'RELAY PET',img:art});
+  const b=fixture.engine.createBattle(null,[{id:'pet:p5',defId:pet.defId,c:1,r:1,unitDef:pet},{id:'enemy',defId:'hostile',c:2,r:1}]);
+  fixture.store.setState({battle:{...b,activeId:'pet:p5',mode:'selected'},busy:false})
+ },petArt);
+ const token=page.locator('.t-token[data-visual-unit="pet:p5"]');
+ const tap=page.locator('.t-unit-hit[data-unit-id="pet:p5"]');
+ await token.locator('img.body').evaluate(async el=>el.decode());
+ assert.equal(await token.locator('.t-board-role-fallback').count(),0,"Real companion silhouette wins");
+ const had=await tap.boundingBox(); assert.ok(had?.width&&had?.height);
+ const swap=art=>page.evaluate(s=>{
+  const st=fixture.store,b=st.getState().battle;
+  st.setState({battle:{...b,units:b.units.map(u=>u.id==='pet:p5'?{...u,sprite:s,portrait:s}:u)}});
+ },art);
+ await swap('/missing-pet.png');
+ await token.locator('.t-board-role-fallback').waitFor();
+ assert((await page.locator('.t-status').getAttribute('aria-label')).includes('RELAY PET'));
+ assert(await page.locator('.t-status-portrait-fallback').isVisible());
+ assert.deepEqual(await tap.boundingBox(),had,"Fallback never changes the authoritative move / tap center");
+ await shot('390-pet-fallback');
+ await swap(petArt);await token.locator('img.body').evaluate(async el=>el.decode());
+ assert.equal(await token.locator('.t-board-role-fallback').count(),0,"Different healthy source restores combat art");
+ proof.push('Missing PVE companion stays on the board; healthy art and exact touch footprint preserved');
+ // The three enemy roles remain distinguishable in a compact same-row group.
+ await load(390,844);
+ await page.evaluate(()=>{
+  const st=fixture.store,b=st.getState().battle,labels={enemy:"SKIRMISHER",courier:"BULWARK",h3:"MARKSMAN"};
+  const xs={enemy:3,courier:4,h3:5};
+  st.setState({battle:{...b,units:b.units.map(u=>labels[u.id]?{...u,archetype:labels[u.id],c:xs[u.id],r:2}:u)}});
+ });
+ const labels=page.locator('.t-token.enemy .t-enemy-archetype');
+ assert.equal(await labels.count(),3);
+ const layout=await labels.evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();
+  return {x:r.x,y:r.y,rx:r.right,by:r.bottom,lane:n.dataset.raised,p:getComputedStyle(n).pointerEvents};
+ }));
+ assert(layout.filter(x=>x.lane==="true").length>=1);
+ assert(layout.every(x=>x.p==="none"));
+ for(let i=0;i<layout.length;i++)for(let j=i+1;j<layout.length;j++){
+  const [a,b]=[layout[i],layout[j]];
+  assert(!(Math.min(a.rx,b.rx)>Math.max(a.x,b.x)&&Math.min(a.by,b.by)>Math.max(a.y,b.y)),"Adjacent archetype captions must not overlap");
+ }
+ const activeTag=await page.locator(".t-token.ally.active>.t-p2-active-marker").boundingBox();
+ assert(activeTag);
+ assert(layout.every(r=>Math.min(r.rx,activeTag.x+activeTag.width)<=Math.max(r.x,activeTag.x)||
+   Math.min(r.by,activeTag.y+activeTag.height)<=Math.max(r.y,activeTag.y)),"Role captions stay readable next to ACTIVE: "+JSON.stringify({layout,activeTag}));
+ await exact();await shot("390-enemy-captions");
+ proof.push("Adjacent HOUND captions stay readable, without pointer coverage");
+ // A genuine last-resort missing hostile image does not remove the body cue.
+ await page.route("**/missing-hound-board.webp",r=>r.fulfill({status:404,body:""}));
+ const enemyTap=page.locator('.t-unit-hit[data-unit-id="enemy"]'), enemyBounds=await enemyTap.boundingBox();
+ await page.evaluate(()=>{
+   const st=fixture.store,b=st.getState().battle;
+   st.setState({battle:{...b,units:b.units.map(u=>u.id==="enemy"?{...u,archetype:undefined,sprite:"/missing-hound-board.webp"}:u)}});
+ });
+ await page.locator('.t-token[data-visual-unit="enemy"] .t-board-role-fallback').waitFor();
+ assert.deepEqual(await enemyTap.boundingBox(),enemyBounds,"Missing hostile art does not move its target");
+
  // Enemy/busy do not imply ally readiness. Reinforcement warning is not a spawn.
  await load();const allyDock=await page.locator('.t-dock').boundingBox();await page.evaluate(()=>{const s=fixture.store,b=s.getState().battle;s.setState({battle:{...b,activeId:'enemy'}})});assert.deepEqual(await page.locator('.t-dock').boundingBox(),allyDock,'Enemy/ally dock stays fixed');assert.equal(await mode(),'WAIT');assert.equal(await page.locator('.t-cell.move').count(),0);assert(await page.getByRole('button',{name:'Skip',exact:true}).isDisabled());
  await load();await page.evaluate(()=>{const s=fixture.store,b=s.getState().battle;s.setState({battle:{...b,reinforcement:{telegraphed:true,spawned:false,spawn:{c:7,r:0},triggerRound:3}}})});assert((await page.locator('.t-command-cue').innerText()).includes('REINFORCEMENT INBOUND'));await page.evaluate(()=>{const s=fixture.store,b=s.getState().battle;s.setState({battle:{...b,reinforcement:{...b.reinforcement,spawned:true}}})});assert(!(await page.locator('.t-command-cue').innerText()).includes('REINFORCEMENT INBOUND'));proof.push('Enemy turn lockout and engine-owned reinforcement marker lifetime');
@@ -150,4 +263,52 @@ assert.equal(await page.locator('.t-threat-source').count(),2);await page.locato
  await load(320,568,'threat=1',true,true);await page.emulateMedia({forcedColors:'active'});await page.addStyleTag({content:'html{font-size:20px}'});await exact();const tileStyle=await page.locator('.t-threat-tile').first().evaluate(e=>({animation:getComputedStyle(e).animationName,pointer:getComputedStyle(e).pointerEvents}));assert.equal(tileStyle.animation,'none');assert.equal(tileStyle.pointer,'none');await shot('320-reduced-forced-colors-large-text');
  await load();await page.getByRole('button',{name:'Mute',exact:true}).click();await page.getByRole('button',{name:'Unmute',exact:true}).click();proof.push('Victory/loss lockout; reduced motion/forced colors/large host text and mute roundtrip');
  results.push({label:'acceptance',checks:proof});console.log(proof.join('\n'));
+}
+
+// Actual engine casts with controlled orientations; inspect the live Token pixels.
+async function verifiedAllyFactory(){
+ const stage=async({lite=false,reduced=false,wrong=false}={})=>{
+  await load(390,844,"",false,reduced);
+  if(lite)await page.evaluate(()=>document.documentElement.classList.add('ah-perf-lite'));
+  await page.evaluate(wrong=>{
+    const s=fixture.store,b=s.getState().battle;
+    s.setState({battle:{...b,activeId:'ally-03',units:b.units.map(u=>u.id==='alpha'?{...u,c:wrong?2:3,r:wrong?3:4}
+       :u.id==='ally-03'?{...u,c:2,r:4}:u.id==='ally-02'?{...u,c:1,r:1}:u.id==='enemy'?{...u,c:2,r:1}:u)}});
+  },wrong);
+  await page.waitForTimeout(150);
+ };
+ const shadow=()=>page.locator('.t-token[data-visual-unit="ally-03"]');
+ await stage();
+ const old=await shadow().locator('img.body').boundingBox();
+ const heal=await page.evaluate(()=>fixture.confirmedCast('ally-03','u03-mend','alpha').events.find(e=>e.type==='heal'&&e.unitId==='alpha')?.amount);
+ assert(heal>0,'accepted positive heal required for the fixture');
+ const mend=shadow().locator('canvas[data-unit-skin="shadow"]');
+ await mend.locator('xpath=self::*[@data-unit-frame="14" or @data-unit-frame="15"]').waitFor({state:'attached',timeout:2500});
+ const now=await mend.boundingBox();
+ assert(Math.abs(old.y+old.height-now.y-now.height)<4,'painted foot stays in the original grounded slot');
+ assert.equal(await shadow().locator('img.body').isVisible(),false,'only one body visible');
+ await shot('390-shadow-mend-confirmed');
+ await page.evaluate(()=>fixture.store.setState({busy:false,combatFx:[],combatMoment:null}));
+ await shadow().locator('img.body').waitFor({state:'visible'});
+ assert.equal(await mend.count(),0,'legacy art restored on recovery');
+ for(const options of [{wrong:true},{lite:true},{reduced:true}]){
+  await stage(options);
+  await page.evaluate(()=>fixture.confirmedCast('ally-03','u03-mend','alpha'));
+  assert.equal(await shadow().locator('canvas').count(),0,'unsupported orientation/Lite/Reduced preserves legacy');
+ }
+ await stage();
+ const hit=await page.evaluate(()=>{
+   const s=fixture.store,b=s.getState().battle;
+   const from=b.units.find(u=>u.id==='enemy'),to=b.units.find(u=>u.id==='ally-02');
+   const r=fixture.confirmedCast('enemy','hostile-strike','ally-02');
+   const damage=r.events.find(e=>e.type==='damage'&&e.unitId===to.id);
+   if(damage)s.setState({impactId:to.id,impactKey:1,enemyScene:{actorId:from.id,from,to,style:'melee'}});
+   return damage?.amount;
+ });
+ assert(hit>0);
+ const cnc=page.locator('.t-token[data-visual-unit="ally-02"] canvas[data-unit-skin="cnc"]');
+ await cnc.waitFor({state:'visible'});
+ assert.equal(await cnc.getAttribute('data-unit-pose'),'hit');
+ await shot('390-cnc-authoritative-hit');
+ console.log('ALLY_FACTORY_PASS',JSON.stringify({heal,hit,legacyHeight:old.height,canvasHeight:now.height}));
 }

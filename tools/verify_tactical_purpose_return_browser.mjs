@@ -7,7 +7,7 @@ const focused=process.env.NEXT_DECISION_ONLY==='1';
 const phase=process.env.PURPOSE_PHASE||'after',out=focused?'artifacts/next-decision':`artifacts/purpose-return/${phase}`;
 mkdirSync(out,{recursive:true});
 const entry=`import React from 'react';import{createRoot}from'react-dom/client';
-import{TacticalApp}from'/tactical-ops-src/ui/App.tsx';import{useBattleStore as store}from'/tactical-ops-src/store/battleStore.ts';import{TACTICAL_CSS}from'/tactical-ops-src/styles.ts';
+import{TacticalApp}from'/tactical-ops-src/ui/App.tsx';import{useBattleStore as store}from'/tactical-ops-src/store/battleStore.ts';import{TACTICAL_CSS}from'/tactical-ops-src/styles.ts';import{createBattle}from'/tactical-ops-src/combat/battle.ts';import{getMissionDef,missionSpawnsForSquad}from'/tactical-ops-src/data/operations.ts';
 const style=document.createElement('style');style.textContent=TACTICAL_CSS;document.head.append(style);
 const params=new URLSearchParams(location.search),mode=params.get('mode')||'command',profile=params.get('profile')||'veteran';
 const ids=['field-relay-recovery','field-relay-hold','field-squad-survival'];
@@ -29,6 +29,18 @@ if(params.has('decision')){
   if(scenario==='expired')field.board.nextRotationAt=Math.floor(Date.now()/1000)-1;
   store.setState({battle:{...s.battle,results:{...s.battle.results,victory:false},failureReason:'DEADLINE'}});
  }
+ if(scenario==='defeat'||scenario==='pet-changed'){
+  const oldPet={id:'repeat-pet',name:'Repeat QA Husky',img:'https://assets.example.test/husky.webp'};
+  const selectedSquadIds=['alpha','ally-03','pet:repeat-pet'];
+  const spawns=missionSpawnsForSquad(getMissionDef(ids[0]),selectedSquadIds,oldPet,'south');
+  const finished=createBattle(null,spawns);
+  const nextPet=scenario==='pet-changed'?{...oldPet,id:'new-pet'}:oldPet;
+  progression.equippedPet=nextPet;
+  records[ids[0]].squadIds=['alpha','ally-02','ally-03'];
+  result.victory=false;result.failureReason='DEADLINE';result.directiveTier='advanced';
+  store.setState({selectedSquadIds,selectedApproach:'south',currentFieldContext:{approach:'south'},
+    battle:{...finished,outcome:'defeat',failureReason:'DEADLINE',results:{...s.battle.results,victory:false}}});
+ }
  if(scenario==='complete'){
   field.fieldContracts={enabled:true,completed:['rapid-recovery','hold-together','cut-the-line'],eligibleMissionIds:[ids[0],ids[1]],sidegrade:'reach-rend',selection:'rend',honor:'field-tested'};
   progression.vnextStartAvailable=true;
@@ -38,7 +50,7 @@ if(params.has('decision')){
  if(scenario==='unavailable')delete progression.fieldOps;
  if(scenario==='resume')field.board.nextRotationAt=Math.floor(Date.now()/1000)-1;
  store.setState({onboardingEnabled:true,progression:{...progression},fieldResult:result});
- window.apiPost=async()=>({ok:true,data:progression});
+ window.qaCalls=[];window.apiPost=async(path)=>{window.qaCalls.push(path);return {ok:true,data:progression};};
 }
 window.fixture={store};createRoot(document.getElementById('mount')).render(React.createElement(TacticalApp));`;
 const server=await createServer({configFile:false,cacheDir:`node_modules/.vite-purpose-${phase}`,optimizeDeps:{include:["react","react-dom/client","react/jsx-dev-runtime","lucide-react","zustand"]},plugins:[{name:'purpose-fixture',configureServer(s){s.middlewares.use((req,res,next)=>{if(!req.url?.startsWith('/purpose-fixture'))return next();res.setHeader('Content-Type','text/html');res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#020b14;font-family:Arial}</style><div id="tacticalOpsRoot" data-open="1"><div id="mount" style="height:100%"></div></div><script type="module" src="/@purpose"></script>');})},resolveId(id){if(id==='/@purpose')return '\0purpose'},load(id){if(id==='\0purpose')return phase==='before'?entry.replaceAll('/tactical-ops-src/','/artifacts/baseline/tactical-ops-src/'):entry}}],server:{host:'127.0.0.1',port:0}});
@@ -48,7 +60,7 @@ try{
  if(focused) for(const [width,height] of [[320,568],[390,844],[430,932],[1280,900]]) {
   const page=await browser.newPage({viewport:{width,height},hasTouch:width<500,reducedMotion:'reduce'});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  for(const scenario of ['victory','defeat','resume','expired','complete','unavailable','stale']){
+  for(const scenario of ['victory','defeat','pet-changed','resume','expired','complete','unavailable','stale']){
    const profile=scenario==='resume'?'resume':'veteran';
    await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/purpose-fixture?mode=results&profile=${profile}&decision=${scenario}`);
    const panel=page.locator('.t-field-results');await panel.waitFor();
@@ -79,23 +91,39 @@ try{
      assert(await page.getByLabel('Mission overview',{exact:true}).isVisible(),'Recommended action opens the Mission tab');
      assert.equal(await page.evaluate(()=>fixture.store.getState().selectedMissionId),'field-relay-hold');
      assert.equal(await page.evaluate(()=>fixture.store.getState().busy),false,'Results navigation must not accept or deploy the run');
-    }else if(['defeat','resume'].includes(scenario)){
+    }else if(['defeat','pet-changed','resume'].includes(scenario)){
      if(scenario==='defeat'){
       assert.equal(await review.count(),1,'defeat offers direct Review Squad before retry');
       await review.click();
       assert(await page.getByLabel('Squad composition and mastery').isVisible(),'defeat Review Squad opens the actual Squad tab');
       assert.equal(await page.evaluate(()=>fixture.store.getState().selectedMissionId),'field-relay-recovery','review preserves the failed mission');
       assert.equal(await page.evaluate(()=>fixture.store.getState().selectedDirectiveTier),'advanced','review preserves failed Advanced tier');
+      const s=page.getByLabel('Squad composition and mastery');
+      const shadow=s.getByRole('button',{name:/^SHADOW/});
+      const cnc=s.getByRole('button',{name:/^CNC/});
+      const pet=s.getByRole('button',{name:/Repeat QA Husky/});
+      assert.equal(await shadow.getAttribute('aria-pressed'),'true');
+      assert.equal(await pet.getAttribute('aria-pressed'),'true');
+      assert.equal(await cnc.isDisabled(),true,'three-slot roster stays full until a player chooses a swap');
+      if(width===390)await page.screenshot({path:`${out}/390-rematch-retained-squad.png`});
+      await shadow.click();await cnc.click();
+      assert.deepEqual(await page.evaluate(()=>fixture.store.getState().selectedSquadIds),['alpha','pet:repeat-pet','ally-02']);
+      assert.deepEqual(await page.evaluate(()=>qaCalls),[],'squad review and edits are local drafts, not deploys');
       await page.reload();
       await primary.waitFor();
      }
      await primary.click();
-     const brief=await page.evaluate(()=>{const s=fixture.store.getState();return {screen:s.screen,id:s.selectedMissionId,tier:s.selectedDirectiveTier,squad:s.selectedSquadIds}});
+     const brief=await page.evaluate(()=>{const s=fixture.store.getState();return {screen:s.screen,id:s.selectedMissionId,tier:s.selectedDirectiveTier,squad:s.selectedSquadIds,approach:s.selectedApproach,runId:s.currentRunKey,calls:qaCalls}});
      if(brief.screen!=='brief')console.error('NEXT_DECISION_STATE',await page.evaluate(()=>{const s=fixture.store.getState();return {screen:s.screen,progressionError:s.progressionError,pending:s.progressionCommitPending,runId:s.currentRunKey,missionId:s.selectedMissionId,receipt:s.progression?.fieldOps?.lastResult,completed:s.progression?.fieldOps?.lastCompletedMissionRunId,fieldResult:s.fieldResult,active:s.progression?.fieldOps?.activeMissionRun}}));
      assert.equal(brief.screen,'brief');
      assert.equal(brief.id,scenario==='resume'?'field-squad-survival':'field-relay-recovery');
-     if(scenario==='defeat')assert.equal(brief.tier,'advanced');
-     else assert.deepEqual(brief.squad,['alpha','ally-02','ally-03']);
+     if(['defeat','pet-changed'].includes(scenario)){
+      assert.equal(brief.tier,'advanced');
+      assert.equal(brief.approach,'south');
+      assert.equal(brief.runId,null,'retry stays an unaccepted draft');
+      assert.deepEqual(brief.calls,[],'preparing a rematch never starts or saves a run');
+      assert.deepEqual(brief.squad,scenario==='defeat'?['alpha','ally-03','pet:repeat-pet']:['alpha','ally-02','ally-03']);
+     }else assert.deepEqual(brief.squad,['alpha','ally-02','ally-03']);
     }else if(scenario==='expired'){
      await primary.click();
      assert.equal(await page.evaluate(()=>fixture.store.getState().screen),'war-table');
