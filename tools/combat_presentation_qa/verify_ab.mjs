@@ -8,8 +8,10 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import {build,createServer} from "vite";
 import {chromium} from "playwright";
+import {captureFrames} from "./capture_frames.mjs";
 const tapePath=process.env.COMBAT_TAPE||"tools/fixtures/combat-presentation/dead-air-direct.json";
 const tape=JSON.parse(fs.readFileSync(tapePath,"utf8"));
+const sharedHybrid=process.env.UNIFIED_PRESENTATION_QA==="1";
 const feelAB=process.env.COMBAT_QA_FEEL==="1";
 const newHoundPoses=feelAB||process.env.COMBAT_QA_HOUND_POSES==="1";
 const rc2=newHoundPoses||process.env.COMBAT_QA_RC2==="1";
@@ -58,16 +60,21 @@ import {TacticalApp} from "/tactical-ops-src/ui/App.tsx";
 import {useBattleStore as store} from "/tactical-ops-src/store/battleStore.ts";
 import {getSkill} from "/tactical-ops-src/data/skills.ts";
 import {TACTICAL_CSS} from "/tactical-ops-src/styles.ts";
+import {setTacticalHybridComparison} from "/tactical-ops-src/ui/combatPresentation/TacticalHybrid.ts";
 import {setCombatPresentationAB,preloadCombatPresentationAssets} from "/tactical-ops-src/ui/combatPresentation/observer.ts";
 import {setUnitPresentationComparison} from "/tactical-ops-src/ui/combatPresentation/SkinnedActor.tsx";
 import {setHoundKeyPoseComparison} from "/tactical-ops-src/ui/combatPresentation/HoundKeyPose.tsx";
 import {resolvePlayerIdentity} from "/tactical-ops-src/host/identity.ts";
 import {disableOptionalCombatArt} from "/tactical-ops-src/ui/combatPresentation/atlas.ts";
 import {enableDeadAirFeel} from "/tactical-ops-src/ui/combatPresentation/DeadAirFeel.tsx";
-if (${productionFallback} || ${frostborn}) disableOptionalCombatArt();
+if (${productionFallback} || ${frostborn} || ${sharedHybrid}) disableOptionalCombatArt();
 const params=new URLSearchParams(location.search);
 const variant=params.get("variant")==="B";
-setCombatPresentationAB(${frostborn} || variant);
+setCombatPresentationAB(${sharedHybrid} || ${frostborn} || variant);
+if (${sharedHybrid}) {
+  setTacticalHybridComparison(variant);
+  window.__PROFILE__={tacticalEquippedSkinKey:"frostborn"};
+}
 setHoundKeyPoseComparison(!${feelAB} && (!${newHoundPoses} || !variant));
 if (${feelAB} && variant) enableDeadAirFeel();
 if (${frostborn}) {
@@ -386,6 +393,12 @@ try{
   assert.deepEqual(initial.battle.units.filter(u=>u.team==="ally").map(u=>u.id).sort(),[...tape.source.squadIds].sort());
   assert.deepEqual(stableBattle(initial.battle),stableBattle(first.response.combat.battle));
   const checks=[], timing=[];
+  if(sharedHybrid){
+   await page.locator('.t-token.ally.alpha canvas[data-unit-skin="frostborn"]').waitFor({state:"attached"});
+   assert.equal(await page.locator("[data-tactical-hybrid]").count(),v==="B"?1:0);
+  }
+  const stopFrames=await captureFrames(page,process.env.UNIFIED_CAPTURE,"campaign-"+v,w,844);
+  if(process.env.UNIFIED_CAPTURE)await page.waitForTimeout(1000);
   const extraCaptures=new Set((process.env.COMBAT_QA_EXTRA_CAPTURE||"").split(",").map(Number));
   for(const [i,step] of commands.entries()){
    const command=step.request.command;
@@ -426,7 +439,7 @@ try{
     const frames=stop?await stop():0;
     const event=domTiming(await page.evaluate(()=>{const samples=QA.samples;QA.samples=[];return samples;}),cue);
     assert(event.before!==null&&event.contact!==null,`${key} missing HP/float contact at ${i+1}`);
-    if(v==="A"||motion==="reduce"||blocked||productionFallback||frostborn)assert.equal(event.clips.length,0);
+    if(v==="A"||motion==="reduce"||blocked||productionFallback||frostborn||sharedHybrid)assert.equal(event.clips.length,0);
     else{
      if(cue.target.endsWith("-h1"))assert(event.clips.includes(cue.lethal?"hound-bulwark-down":"hound-bulwark-hit"),`${key} missing exact Bulwark response: ${JSON.stringify(event)}`);
      else assert(!event.clips.some(c=>c.startsWith("hound-bulwark")),`${key} wrong target identity`);
@@ -463,7 +476,7 @@ try{
   else assert(assetRequests.length>=4,"four optional atlas requests expected");
   if(v==="B"&&motion!=="reduce"&&!blocked&&!productionFallback&&!frostborn)assert(assetStats.reduce((a,b)=>a+b.encodedBytes,0)>0,"real atlases transferred");
   const traversals=await page.evaluate(()=>[...QA.traversals]);
-  if((!frostborn&&v==="A")||motion==="reduce")assert.deepEqual(traversals,[],"disabled/reduced must not animate traversal");
+  if((!sharedHybrid&&!frostborn&&v==="A")||motion==="reduce")assert.deepEqual(traversals,[],"disabled/reduced must not animate traversal");
   else{
     assert(traversals.length>=5,"authority motion not observed on accepted tape");
     assert(traversals.some(p=>p.split(";").length>2),"no grounded multi-cell path observed");
@@ -530,6 +543,8 @@ try{
   result.push({key,frostSummary,traversals,checks,timing,outcome:final.state.battle.outcome,receipt,rejoin,firstUsableMs,assetRequests:assetRequests.length,assetStats,signed});
   console.log("PASS",key,commands.length,"real gateway commands; cues",timing.map(x=>({clip:x.cue.clip,delta:x.event.timingDeltaMs,frames:x.frames,lethal:x.cue.lethal})));
   fs.writeFileSync(path.join(out,"results.json"),JSON.stringify({tape:tape.source,sourceFingerprint,landmarks,result},null,2));
+  if(process.env.UNIFIED_CAPTURE)await page.waitForTimeout(650);
+  await stopFrames();
   await page.close();
  }
  if(!manualSmoke)assert.equal(fingerprint(),sourceFingerprint,"source/atlas changed during A/B");

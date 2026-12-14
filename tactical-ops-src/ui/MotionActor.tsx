@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import type { CombatUnit } from "../combat/types";
+import { deadRelayArt } from "./deadRelayArt";
 import { unitVisualStyle } from "./unitVisual";
 
 /** Pilot scope: horizontal STRIKE for base Alpha and melee Skirmisher.
@@ -20,18 +21,22 @@ function load(src: string): Promise<boolean> {
   }));
   return decoded.get(src)!;
 }
-export function preloadAttackSheets() {
-  for (const sheet of Object.values(ATTACK_SHEETS)) void load(sheet.src);
+export function preloadAttackSheets(relit = false) {
+  for (const sheet of Object.values(ATTACK_SHEETS)) void load(deadRelayArt(sheet.src, relit));
 }
 
-export function MotionActor({unit, className, src, fallback, sheet, mirrored=false, phase=37, poseScale=1, contactPose, contactPoseMirrored=false, contactPoseScale=1, sourceArchetype, contact=false, companionContact, presence=0}: {
-  unit:CombatUnit; className:string; src:string; fallback:string; presence?:number;
+export function MotionActor({unit, className, src, fallback, sheet, mirrored=false, phase=37, poseScale=1, contactPose, contactPoseMirrored=false, contactPoseScale=1, sourceArchetype, contact=false, companionContact, presence=0, relit=false}: {
+  unit:CombatUnit; className:string; src:string; fallback:string; presence?:number; relit?:boolean;
   sheet?:AttackSheet; mirrored?:boolean; phase?:37|42|49; poseScale?:number;
   contactPose?:string; contactPoseMirrored?:boolean; contactPoseScale?:number;
   sourceArchetype?:string; contact?:boolean; companionContact?:"front"|"left"|"back"|"right";
 }) {
   const atlas = sheet ? ATTACK_SHEETS[sheet] : undefined;
-  const [ready, setReady] = useState(false);
+  const [loadedSheet, setLoadedSheet] = useState<string>();
+  const sheetSource = atlas ? deadRelayArt(atlas.src, relit) : undefined;
+  const ready = !!sheetSource && (loadedSheet === sheetSource || loadedSheet === atlas?.src);
+  const sprite = deadRelayArt(src, relit);
+  const contactSprite = contactPose ? deadRelayArt(contactPose, relit) : undefined;
   const [readyContact, setReadyContact] = useState<string>();
   const canonicalPetSprite = unit.sprite?.replace(/^https:\/\/app\.alphahusky\.win(?=\/images\/pet_progression\/v1\/)/, "");
   const petAtlas = companionContact==="left"||companionContact==="right"
@@ -44,16 +49,23 @@ export function MotionActor({unit, className, src, fallback, sheet, mirrored=fal
 
   useEffect(() => {
     let active = true;
-    if (contactPose) void load(contactPose).then(ok => {if (active && ok) setReadyContact(contactPose);});
+    if (contactPose && contactSprite) void (async () => {
+      const path = await load(contactSprite) ? contactSprite
+        : contactSprite !== contactPose && await load(contactPose) ? contactPose : undefined;
+      if (active) setReadyContact(path);
+    })();
     return () => { active = false; };
-  },[contactPose]);
-  const showContact = !!contactPose && readyContact === contactPose && contact && !ready;
+  },[contactPose,contactSprite]);
+  const showContact = !!readyContact && (readyContact === contactSprite || readyContact === contactPose) && contact && !ready;
   useEffect(() => {
     let active=true;
-    setReady(false);
-    if(atlas) void load(atlas.src).then(ok => {if(active)setReady(ok);});
+    if (atlas && sheetSource) void (async () => {
+      const path = await load(sheetSource) ? sheetSource
+        : sheetSource !== atlas.src && await load(atlas.src) ? atlas.src : undefined;
+      if (active) setLoadedSheet(path);
+    })();
     return () => {active=false;};
-  }, [atlas]);
+  }, [atlas,sheetSource]);
   // The entire frame canvas is larger than the resting canvas. Articulated
   // limbs can extend outside the token without enlarging its body or hitbox.
   const style={...unitVisualStyle(unit, sheet ? 1 : poseScale, presence),
@@ -63,15 +75,19 @@ export function MotionActor({unit, className, src, fallback, sheet, mirrored=fal
   return <div className={`${className} t-grounded-actor${ready ? " has-frames" : ""}`} style={style}
     data-motion-unit={unit.id} data-hound={sourceArchetype} data-living-pet-sheet={usePetAtlas&&petReady||undefined}
     data-unit-pose={sourceArchetype ? (contact ? "contact" : "windup") : undefined} data-sheet={ready ? sheet : undefined} aria-hidden="true">
-    <img className={`t-motion-fallback${mirrored && !sheet ? " is-mirrored" : ""}`} src={src} alt="" draggable={false} style={showContact ? {visibility:"hidden"} : undefined}
-      onError={e=>{e.currentTarget.onerror=null;e.currentTarget.classList.remove("is-mirrored");e.currentTarget.src=fallback;}} />
-    {showContact ? <img className="t-hound-contact-pose" alt="" draggable={false} src={contactPose}
+    <img className={`t-motion-fallback${mirrored && !sheet ? " is-mirrored" : ""}`} src={sprite} alt="" draggable={false} style={showContact ? {visibility:"hidden"} : undefined}
+      onError={e=>{
+        const img=e.currentTarget, current=img.getAttribute("src");
+        if (sprite!==src && current===sprite) { img.src=src; return; }
+        if (current!==fallback) {img.classList.remove("is-mirrored");img.src=fallback;}
+      }} />
+    {showContact ? <img className="t-hound-contact-pose" alt="" draggable={false} src={readyContact}
       data-hound-key-pose={sourceArchetype} onError={()=>setReadyContact(undefined)}
       style={{width:`${contactPoseScale*100}%`,scale:contactPoseMirrored?"-1 1":undefined}}/> : null}
     {usePetAtlas?<span className="t-living-pet-contact" data-facing={companionContact} aria-hidden>
       <img src={petAtlas} alt="" draggable={false} onLoad={e=>setPetReady(e.currentTarget.naturalWidth===1920&&e.currentTarget.naturalHeight===1152)}
         onError={()=>setPetReady(false)}/>
     </span>:null}
-    {atlas ? <span className={`t-attack-frames t-contact-${phase}`} style={{backgroundImage:`url("${atlas.src}")`}} /> : null}
+    {ready ? <span className={`t-attack-frames t-contact-${phase}`} style={{backgroundImage:`url("${loadedSheet}")`}} /> : null}
   </div>;
 }

@@ -1,3 +1,5 @@
+import {tacticalHybridEnabled,useTacticalMotionPolicy,useTacticalHybridLens} from "./combatPresentation/TacticalHybrid";
+import {groundedTraversalFrames,hybridSkinScale} from "./combatPresentation/tacticalPose";
 import {OriginHoldTransmission} from "./CampaignOrigin";
 import {DEAD_AIR_DISPLAY,DEAD_AIR_ID} from "../host/campaignC11";
 import {C11_LINES} from "../data/op03C11Narrative";
@@ -31,6 +33,7 @@ import { effectiveAtk, effectiveDef, effectiveSpd, STATUS_SHORT } from "../comba
 import { FALLBACK_SPRITE, OPERATION } from "../data/units";
 import { houndAttackPose, houndView } from "./houndDirectional";
 import { unitVisualStyle, unitPresence, meleeContactPosition, UNIT_VISUAL } from "./unitVisual";
+import { deadRelayArt } from "./deadRelayArt";
 import { MotionActor, preloadAttackSheets } from "./MotionActor";
 import { ConfirmedHitAccent, deadAirFeelEnabled } from "./combatPresentation/DeadAirFeel";
 import { HoundKeyPoseLayer, useHoundKeyPose } from "./combatPresentation/HoundKeyPose";
@@ -200,7 +203,7 @@ export function Token({
   confirmedPulse = false,
   impactKey,
   traversal,
-  confirmedCast, presence=0,
+  confirmedCast, presence=0, relit=false, hybrid=false, breathe=false,
   arena,
 }: {
   unit: CombatUnit;
@@ -230,6 +233,9 @@ export function Token({
   traversal?: ConfirmedTraversal;
   confirmedCast?: string;
   presence?: number;
+  relit?: boolean;
+  hybrid?:boolean;
+  breathe?:boolean;
   arena?: {cols:number;rows:number;onTap?:()=>void;busy:boolean;compact:boolean;stacked:boolean;strike:boolean;windup:boolean;motion?:string;contactPose?:"strike"|"rend"};
 }) {
   const tokenRef=useRef<HTMLDivElement>(null);
@@ -247,7 +253,7 @@ export function Token({
   const keyPoseKind = unifiedHound && directionalHound && !keyPoseFailed
     ? unit.archetype === "DISRUPTOR" ? "disruptor-pulse" : unit.archetype === "COURIER" ? "courier-sprint" : null
     : null;
-  const keyPoseUrl = useHoundKeyPose(keyPoseKind);
+  const keyPoseUrl = useHoundKeyPose(keyPoseKind, relit);
   const [moving, setMoving] = useState(false);
   const fieldLabel = interceptTarget ? "COURIER" : signalCarrier ? "TRACE TARGET" : unit.role === "leader" ? "COMMANDER" : unit.archetype;
   const className = [
@@ -323,7 +329,7 @@ export function Token({
     const transition=token.style.transition;
     token.style.transition="opacity .28s, filter .2s";
     let animation:Animation;
-    try{animation=token.animate(frames,{duration:traversal.durationMs,easing:"linear",fill:"none"});}
+    try{animation=token.animate(hybrid?groundedTraversalFrames(frames):frames,{duration:traversal.durationMs,easing:"linear",fill:"none"});}
     catch{token.style.transition=transition;return;}
     playedTraversal.current=traversal;
     token.dataset.motionPath=traversal.path.map(p=>p.c+","+p.r).join(";");
@@ -335,8 +341,12 @@ export function Token({
       token.style.transition=transition;
       timers.forEach(window.clearTimeout);
     };
-    const snap=()=>{animation.cancel();restore();setPathFacing(undefined);};
-    animation.onfinish=()=>{restore();setPathFacing(undefined);};
+    const finishStride=()=>{
+      restore();setPathFacing(undefined);
+      if(hybrid){setMoving(false);setMoveFacing(undefined);}
+    };
+    const snap=()=>{animation.cancel();finishStride();};
+    animation.onfinish=finishStride;
     media.addEventListener?.("change",snap);
     window.addEventListener("resize",snap);
     window.addEventListener("pagehide",snap);
@@ -346,7 +356,7 @@ export function Token({
       window.removeEventListener("resize",snap);
       window.removeEventListener("pagehide",snap);
     };
-  }, [traversal,unit.c,unit.r,unit.defeated,attacking]);
+  }, [traversal,unit.c,unit.r,unit.defeated,attacking,hybrid]);
   const lookAt = facingTarget ?? ((battleSkin || (unifiedHound && directionalHound)) && hitReacting ? hitFrom : undefined) ?? idleTarget;
   const facing = pathFacing ?? moveFacing ?? (lookAt ? facingToward(unit, lookAt, lastFacing) : lastFacing);
   useLayoutEffect(() => {
@@ -356,6 +366,7 @@ export function Token({
     : !artFailed && directionalHound ? houndView(unit, facing, unifiedHound)!
     : attacking && unit.attackSprite ? unit.attackSprite : unit.sprite;
   const src = attackPose || baseSrc;
+  const artSrc = deadRelayArt(src, relit);
   const visualPose = hitReacting ? (unit.defeated && hp <= 0 ? "down" : "hit")
     : pathFacing || moving ? "stride" : selected || attacking ? "ready" : "idle";
   const houndPose = unifiedHound && directionalHound && !artFailed
@@ -390,6 +401,7 @@ export function Token({
       {arena?.motion && <span className="t-duel-sheet" aria-hidden><img key={arena.motion} src={arena.motion} alt=""
         onLoad={e=>e.currentTarget.dataset.ready="true"} /></span>}
       {liveAura?<i aria-hidden="true" className="t-living-status-ground"/>:null}
+      {relit && !travelGhost && !unit.defeated ? <i className="t-relay-cast-shadow" aria-hidden="true" /> : null}
       <Ring selected={selected} guarding={unit.statuses.some((s) => s.type === "GUARD") && !unit.defeated} />
       {selected && !unit.defeated ? <span className="t-p2-active-marker" aria-hidden="true">ACTIVE</span> : null}
       {threatened && !unit.defeated ? <span className="t-p2-threat-marker" aria-hidden="true">!</span> : null}
@@ -403,12 +415,22 @@ export function Token({
       {showKeyPose && keyPoseKind && (facing==="left"||facing==="right") ?
         <HoundKeyPoseLayer src={keyPoseUrl} kind={keyPoseKind} facing={facing} onError={()=>setKeyPoseFailed(true)} /> : null}
       {battleSkin ? <SkinnedActor skin={battleSkin} direction={facing}
-          key={hitReacting ? impactKey : "base"} beat={arena?.windup?"windup":undefined}
+          hybrid={hybrid} breathe={breathe&&!travelGhost&&!attacking&&!targeting&&!unit.defeated}
+          grounded={!!arena}
+          reactionX={hybrid&&hitReacting?Math.sign(recoilX):0} reactionY={hybrid&&hitReacting?Math.sign(recoilY):0}
+          attackX={hybrid&&arena?.contactPose&&facingTarget?Math.sign(facingTarget.c-unit.c):0}
+          strideMs={pathFacing?traversal?.durationMs:undefined} strides={pathFacing?(traversal?.path.length??1)-1:1}
+          style={hybrid?{"--hybrid-skin-scale":hybridSkinScale(presence,!!arena)} as CSSProperties:undefined}
+          key={hitReacting ? impactKey : "base"} beat={arena?.contactPose?(arena.windup?"windup":"contact"):undefined}
           pose={hitReacting?visualPose:arena?.contactPose??visualPose} />
         : arena&&(!src||arenaArtError===src)?<span className="t-arena-role-glyph" aria-hidden>{unit.role==="companion"?<PawPrint/>:<Shield/>}</span>
         : <img key={houndPose && hitReacting ? impactKey : "legacy"} data-unit-pose={houndPose}
           data-hound={houndPose ? unit.archetype : undefined} data-facing={houndPose ? facing : undefined}
-          className={`body${showKeyPose ? " t-hound-key-base" : ""}${attackPose ? " t-enemy-ranged-pose" : ""}${attackPoseMirrored ? " is-mirrored" : ""}`} src={src} alt="" draggable={false} style={rc4Reaction?.target ? {visibility:"hidden"} : undefined} onError={e => {
+          className={`body${showKeyPose ? " t-hound-key-base" : ""}${attackPose ? " t-enemy-ranged-pose" : ""}${attackPoseMirrored ? " is-mirrored" : ""}`} src={artSrc} alt="" draggable={false} style={rc4Reaction?.target ? {visibility:"hidden"} : undefined} onError={e => {
+        if (artSrc !== src && e.currentTarget.getAttribute("src") === artSrc) {
+          e.currentTarget.src = src;
+          return;
+        }
         if (attackPose) {
           if (e.currentTarget.getAttribute("src") === baseSrc) {
             setArtFailed(true);
@@ -807,7 +829,6 @@ export function BattleScreen() {
   const pendingContactFxId = useBattleStore((s) => s.pendingContactFxId);
   const enemyScene = useBattleStore((s) => s.enemyScene);
   const displayHp = useBattleStore((s) => s.displayHp);
-  useEffect(() => { preloadAttackSheets(); }, []);
   const travelActors = new Set(combatFx.filter(fx=>combatFxTravelKind(fx.name)==="dash" && fx.actorId).map(fx=>fx.actorId));
   // The hostile attack scene renders the moving actor. Hide its stationary
   // sprite for that scene only; ranged attackers keep their board presence.
@@ -841,6 +862,16 @@ export function BattleScreen() {
     return () => {if(presentationRun)resetCombatPresentation(presentationRun);};
   },[selectedMission,presentationRun,presentationMotion.enabled]);
   const mission = selectedMission===DEAD_AIR_ID?DEAD_AIR_DISPLAY:selectedMission===COLD_ID?COLD_APPROACH_DISPLAY:getMissionDef(selectedMission);
+  const relit = !lastHowl && selectedMission === "dead-relay-courier";
+  const fieldArt = missionBattlefield(mission).art;
+  const sceneArt = deadRelayArt(fieldArt, relit);
+  const historicalReplay=useBattleStore(s=>!!s.replayRun);
+  const hybrid=!historicalReplay&&tacticalHybridEnabled();
+  const standardHybrid=useTacticalMotionPolicy(hybrid);
+  const tacticalField=useRef<HTMLDivElement>(null);
+  const [tacticalArtReady,setTacticalArtReady]=useState<string|null>(null);
+  useTacticalHybridLens(tacticalField,standardHybrid&&!lastHowl&&tacticalArtReady===sceneArt,presentationRun,busy,presentationMotion.exchange);
+  useEffect(() => { preloadAttackSheets(relit); }, [relit]);
   const onboardingEnabled = useBattleStore((s) => s.onboardingEnabled);
   const onboardingStageId = useBattleStore((s) => s.onboardingStageId);
   const reinforcement = useBattleStore((s) => s.battle.reinforcement);
@@ -910,6 +941,8 @@ export function BattleScreen() {
     }}>
     <div
       className={`t-battle t-combat-hud-v3 t-visual-evolution${feelB ? " t-feel-b" : ""}${training ? " is-foundation-training" : ""}${BATTLEFIELD_VNEXT_PREVIEW ? " battlefield-vnext-preview" : ""}${focusPresentation ? ` is-focusing focus-${focusPresentation.targetClass} effect-${focusPresentation.effectClass}` : ""}`}
+      data-relay-art={relit || undefined}
+      data-tactical-hybrid={hybrid||undefined}
       data-projection="relay-overhead-v1"
       data-impact-kind={impactPresentation?.effectClass || "damage"}
       data-decision={presentation.mode}
@@ -923,7 +956,7 @@ export function BattleScreen() {
       </header>
       <div className="t-field-wrap">
         <div
-          className="t-field"
+          className="t-field" ref={tacticalField}
           onClick={(e) => {
             if (busy || e.target !== e.currentTarget) return;
             if (presentation.targeting) useBattleStore.getState().reportTargetingMiss();
@@ -932,7 +965,14 @@ export function BattleScreen() {
         >
           {lastHowl
             ? <img className="t-field-art" src={missionBattlefield(getMissionDef("field-relay-recovery")).art} alt="" />
-            : <img className="t-field-art" src={missionBattlefield(mission).art} alt="" />}
+            : !relit ? <img key={fieldArt} className="t-field-art" src={missionBattlefield(mission).art} alt="" onLoad={e=>setTacticalArtReady(e.currentTarget.getAttribute("src")===fieldArt?fieldArt:null)} onError={()=>setTacticalArtReady(null)} />
+            : <img key={sceneArt} className="t-field-art" src={sceneArt} alt="" onLoad={e=>setTacticalArtReady(e.currentTarget.getAttribute("src")===sceneArt&&!e.currentTarget.dataset.canonicalFallback?sceneArt:null)} onError={e => {
+            if (sceneArt !== fieldArt && e.currentTarget.getAttribute("src") === sceneArt) {
+              setTacticalArtReady(null);
+              e.currentTarget.dataset.canonicalFallback = "true";
+              e.currentTarget.src = fieldArt;
+            }
+          }} />}
           <div className="t-field-grade" />
           <div className="t-vignette" />
           <div className={`t-command-cue${combatMoment ? " t-master-moment-cue" : ""}`} role="status" aria-live="polite" aria-atomic="true">
@@ -1062,6 +1102,7 @@ export function BattleScreen() {
                   key={u.id}
                   unit={u}
                   presence={bodyPresence.get(u.id)}
+                  relit={relit} hybrid={hybrid} breathe={standardHybrid&&!busy}
                   selected={u.id === activeId}
                   threatened={presentation.threatenedAllyIds.includes(u.id)}
                   validTarget={presentation.targetIds.includes(u.id)}
@@ -1100,7 +1141,7 @@ export function BattleScreen() {
             const style={"--enemy-x":from.x+"%","--enemy-y":from.y+"%","--enemy-target-x":contact.x,"--enemy-target-y":contact.y,"--enemy-duration":enemyScene.durationMs+"ms"} as CSSProperties;
             return <div className={`t-hostile-scene t-hostile-${enemyScene.style}`} key={enemyScene.id} style={style} aria-hidden="true">
               {["melee","heavy"].includes(enemyScene.style)&&actor?<MotionActor
-                key={enemyScene.id} unit={actor} presence={bodyPresence.get(actor.id)}
+                key={enemyScene.id} unit={actor} presence={bodyPresence.get(actor.id)} relit={relit}
                 className={`t-motion-actor t-motion-${roleClass(actor) || "hound"}${pose && !newHound ? ` t-enemy-attack-pose t-enemy-attack-${actor.archetype?.toLowerCase()}` : ""}`}
                 sheet={actor.archetype === "SKIRMISHER" && (facing === "left" || facing === "right") ? "skirmisher" : undefined}
                 phase={enemyScene.style === "heavy" ? 49 : 42}
@@ -1143,13 +1184,13 @@ export function BattleScreen() {
                 <line className="t-living-ray-head" x1={from.x} y1={from.y} x2={to.x} y2={to.y} pathLength="100"/>
                 </svg>:
                 skinnedAttack && equippedArt ? <SkinnedActor skin={equippedArt} className="t-choreo-actor" direction={facingToward(effect.from, receiver, "front")}
-                  pose={effect.name === "alpha_rend" ? "rend" : "strike"} duration={effect.durationMs}
-                  beat={pendingContactFxId === combatFx[0]?.id ? "windup" : "contact"} style={unitVisualStyle(performer, 1.23, bodyPresence.get(performer.id))} />
+                  hybrid={hybrid} pose={effect.name === "alpha_rend" ? "rend" : "strike"} duration={effect.durationMs}
+                  beat={pendingContactFxId === combatFx[0]?.id ? "windup" : "contact"} style={{...unitVisualStyle(performer, 1.23, bodyPresence.get(performer.id)), ...(hybrid?{"--hybrid-skin-scale":hybridSkinScale(bodyPresence.get(performer.id)??0)}:{})} as CSSProperties} />
                 : rc4 && rc4.actorId === performer.id && rc4.targetId === effect.targetId &&
                   effect.name === rc4.attacker.replace("-", "_") && allowDirectional(performer,identity)
                 ? <RC4Atlas active={rc4} clip={rc4.attacker} direction={rc4.attackerFacing} className="t-choreo-actor"
                     style={{...unitVisualStyle(performer,1.65,bodyPresence.get(performer.id)),transform:rc4GroundTransform,transformOrigin:rc4GroundOrigin}} />
-                : <MotionActor unit={performer} presence={bodyPresence.get(performer.id)} className={`t-choreo-actor t-motion-actor t-motion-${roleClass(performer) || "ally"}`}
+                : <MotionActor unit={performer} presence={bodyPresence.get(performer.id)} relit={relit} className={`t-choreo-actor t-motion-actor t-motion-${roleClass(performer) || "ally"}`}
                   sheet={effect.name === "alpha_strike" && allowDirectional(performer,identity) && ["left","right"].includes(facingToward(effect.from,receiver,"front")) ? "alpha" : undefined}
                   mirrored={(effect.name === "alpha_strike" && allowDirectional(performer,identity)
                     || performer.sprite==="/images/tactical_ops/ally03.png" || performer.role==="companion") &&

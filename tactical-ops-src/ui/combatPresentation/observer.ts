@@ -1,3 +1,4 @@
+import {tacticalExchange, type TacticalExchange} from "./tacticalLens";
 import { planConfirmedTraversals, type ConfirmedTraversal } from "./motion";
 import type { BattleEvent, BattleState, CombatUnit } from "../../combat/types";
 import { FALLBACK_SPRITE } from "../../data/units";
@@ -26,7 +27,7 @@ export interface RC4Selection extends CombatFrameKey {
   contactMs:number;
 }
 interface ActivePresentation extends RC4Selection {phase:"approach"|"contact";start:number;contactAt:number|null}
-interface PresentationSnapshot {enabled:boolean;active:ActivePresentation|null;traversals:Readonly<Record<string,ConfirmedTraversal>>}
+interface PresentationSnapshot {enabled:boolean;active:ActivePresentation|null;traversals:Readonly<Record<string,ConfirmedTraversal>>;exchange?:TacticalExchange|null}
 const OFF:PresentationSnapshot={enabled:false,active:null,traversals:{}};
 let snapshot=OFF;
 const listeners=new Set<()=>void>();
@@ -117,22 +118,31 @@ export function observeConfirmedCombatFrame(input:ConfirmedCombatFrame):RC4Selec
   attackMarks.delete(input.runId);
   attackMarks.set(input.runId,{runId:input.runId,revision:input.revision,frameIndex:input.frameIndex});
   if(attackMarks.size>8)attackMarks.delete(attackMarks.keys().next().value!);
-  const eligible=selectConfirmedCombatFrame({...input,reducedMotion:input.reducedMotion||prefersReducedMotion()});
+  const presentationInput={...input,reducedMotion:input.reducedMotion||prefersReducedMotion()};
+  const exchange=tacticalExchange(presentationInput);
+  const eligible=selectConfirmedCombatFrame(presentationInput);
   const selected=eligible&&isCombatClipReady(eligible.attacker)
     ?{...eligible,target:eligible.target&&isCombatClipReady(eligible.target)?eligible.target:null}:null;
-  if(selected||snapshot.active)publish({...snapshot,active:selected?{...selected,phase:"approach",start:clock(),contactAt:null}:null});
+  if(selected||snapshot.active||exchange||snapshot.exchange)publish({...snapshot,exchange,active:selected?{...selected,phase:"approach",start:clock(),contactAt:null}:null});
   return selected;
 }
 export function confirmCombatPresentationContact(key:CombatFrameKey, damageTargetId?:string) {
+  const exchange=snapshot.exchange;
+  if(exchange&&!exchange.contact&&same(exchange,key)&&damageTargetId===exchange.targetId){
+    publish({...snapshot,exchange:{...exchange,contact:true}});
+  }
   const active=snapshot.active;
   if(!active||active.phase!=="approach"||!same(active,key)||(damageTargetId!==undefined&&damageTargetId!==active.targetId))return;
   publish({...snapshot,active:{...active,phase:"contact",contactAt:clock()}});
 }
 export function endCombatPresentation(runId:string) {
-  if(snapshot.active?.runId===runId)publish({...snapshot,active:null});
+  const active=snapshot.active?.runId===runId?null:snapshot.active;
+  const exchange=snapshot.exchange?.runId===runId?null:snapshot.exchange;
+  if(active!==snapshot.active||exchange!==snapshot.exchange)publish({...snapshot,active,exchange});
 }
 export function resetCombatPresentation(runId:string) {
   const traversals=Object.fromEntries(Object.entries(snapshot.traversals).filter(([,v])=>v.runId!==runId));
-  if(snapshot.active?.runId===runId||Object.keys(traversals).length!==Object.keys(snapshot.traversals).length)
-    publish({...snapshot,traversals,active:snapshot.active?.runId===runId?null:snapshot.active});
+  const exchange=snapshot.exchange?.runId===runId?null:snapshot.exchange;
+  if(snapshot.active?.runId===runId||exchange!==snapshot.exchange||Object.keys(traversals).length!==Object.keys(snapshot.traversals).length)
+    publish({...snapshot,traversals,exchange,active:snapshot.active?.runId===runId?null:snapshot.active});
 }

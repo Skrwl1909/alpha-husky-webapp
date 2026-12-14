@@ -1,0 +1,40 @@
+/* Shared Tactical 2.5D. Paint at y=180 without moving the legal tile. */
+#tacticalOpsRoot [data-tactical-hybrid] .t-token > canvas[data-hybrid-skin] {
+  transform-origin:50% 97.826087%;
+  transform:scale(var(--hybrid-skin-scale,1.55));
+  translate:0 2.173913%;
+  animation:none;
+  filter:drop-shadow(0 -.65px .6px #d5e9f270) drop-shadow(0 1px 1px #131b24cc);
+}
+#tacticalOpsRoot [data-tactical-hybrid] .t-choreo-travel > canvas[data-hybrid-skin] {
+  transform-origin:50% 97.826087%;
+  transform:translate(-50%,-97.826087%) scale(var(--hybrid-skin-scale,1.55));
+  filter:drop-shadow(0 -.65px .6px #d5e9f270) drop-shadow(0 2px 2px #131b24cc);
+}
+#tacticalOpsRoot .t-battle[data-tactical-hybrid] .t-token.has-battle-skin > .t-p2-active-marker {
+  top:auto;bottom:156%;
+}
+#tacticalOpsRoot .t-battle[data-tactical-hybrid] .t-token.has-battle-skin::before {
+  inset:auto 19% -2px;height:5px;
+  background:radial-gradient(ellipse,#061221ec,transparent 73%);
+}
+:where(html.ah-perf-lite,body.ah-perf-lite) #tacticalOpsRoot [data-tactical-hybrid] canvas[data-hybrid-skin] {
+  filter:none;
+}
+
+/* Arena's shorter grid and team rim are intentional. Retain its existing
+   ground and target markers, and avoid painting over the next rank. */
+#tacticalOpsRoot .t-arena-field-wrap[data-tactical-hybrid] .t-arena-camera .t-token.has-battle-skin > canvas[data-hybrid-skin] {
+  width:min(100%,42px,20cqh);margin-inline:auto;
+  transform:scale(var(--hybrid-skin-scale,1.18));
+  transform-origin:50% 97.826087%;
+  translate:0 2.173913%;
+}
+#tacticalOpsRoot .t-arena-field-wrap[data-tactical-hybrid] .t-arena-camera .t-token[data-compact].has-battle-skin > canvas[data-hybrid-skin] {
+  width:min(100%,38px,17cqh);
+}
+/* The confirmed Arena actor and recipient use a planted sprite-space pose.
+   Keep legacy art, companions and other approved fallback overlays unchanged. */
+#tacticalOpsRoot .t-arena-field-wrap[data-tactical-hybrid] .t-arena-camera .t-token > canvas[data-grounded-contact] {
+  animation:none!important;
+}
