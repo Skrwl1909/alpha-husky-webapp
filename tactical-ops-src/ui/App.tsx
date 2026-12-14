@@ -291,10 +291,10 @@ function holdBrief(progression: FoundationProgressionState | null) {
   return { mission: resolved, copy: `${trace} · HOUND round ${round}. ${entry} entry.` };
 }
 
-function WarTable({openArena}:{openArena:(state:ArenaState)=>void}) {
-  const [deckTab, setDeckTab] = useState<"command" | "missions" | "squad" | "archive">("command");
+function WarTable({openArena, replayReturn}:{openArena:(state:ArenaState)=>void; replayReturn:boolean}) {
+  const [deckTab, setDeckTab] = useState<"command" | "missions" | "squad" | "archive">(replayReturn?"missions":"command");
   // Category selection is presentation state only; it never starts or accepts a run.
-  const [operationCategory, setOperationCategory] = useState<WarTableCategory | null>(null);
+  const [operationCategory, setOperationCategory] = useState<WarTableCategory | null>(replayReturn?"campaign":null);
   const deckRef = useRef<HTMLDivElement>(null);
   const categoryFocus = useRef(false);
   const browseCategory = (category: WarTableCategory | null) => {
@@ -311,6 +311,8 @@ function WarTable({openArena}:{openArena:(state:ArenaState)=>void}) {
   }, [deckTab, operationCategory]);
   const progression = useBattleStore((s) => s.progression);
   const showCampaign = operationCategory === "campaign";
+  const [focusReplay,setFocusReplay]=useState(replayReturn);
+  useEffect(()=>{if(deckTab!=="missions"||!showCampaign)setFocusReplay(false);},[deckTab,showCampaign]);
   const firstReward = firstRewardOpportunity(progression);
   const ladder = useCampaignLadder((deckTab === "missions" && showCampaign) ||
     (deckTab === "command" && Boolean(firstReward)));
@@ -326,7 +328,7 @@ function WarTable({openArena}:{openArena:(state:ArenaState)=>void}) {
     if(run.operationId==="op03")void store.enterOp03Replay(run.missionId,undefined,run);
     else store.openOperationBrief(run.missionId,undefined,undefined,false,{mode:run.mode,targetSlot:run.targetSlot});
   };
-  const replayPanel=<CampaignReplay model={replayModel} busy={replayBusy} openReplay={launchReplay} resumeReplay={resumeReplay}
+  const replayPanel=<CampaignReplay model={replayModel} busy={replayBusy} focusOperation={focusReplay?"op03":undefined} openReplay={launchReplay} resumeReplay={resumeReplay}
     abandonReplay={run=>void useBattleStore.getState().abandonOp03Replay(run).then(()=>replayModel.reload())}/>;
   const syncLadderProgression = () => {
     const before = useBattleStore.getState().progression;
@@ -1951,7 +1953,7 @@ function Defeat() {
   );
 }
 
-function Op03ReplayResult(){
+function Op03ReplayResult({returnToReplay}:{returnToReplay:()=>void}){
  const s=useBattleStore();
  const run=s.replayRun;
  if(!run||run.operationId!=="op03"||run.runId!==s.currentRunKey)return null;
@@ -1963,6 +1965,7 @@ function Op03ReplayResult(){
    {s.replayOutcome==="defeat"?<p>No campaign replay rewards. Your weekly allowance is unchanged.</p>:null}
    {s.c1Error?<p role="alert">{s.c1Error}</p>:null}
    {!s.replayOutcome?<button type="button" className="t-btn" disabled={s.busy} onClick={()=>void s.settleOp03Replay()}>{s.busy?"Recording…":"Retry confirmation"}</button>:null}
+   {s.replayOutcome?<button type="button" className="t-btn t-btn-primary" disabled={s.busy||s.progressionCommitPending} onClick={returnToReplay}>Choose another Silent Route replay</button>:null}
    <button type="button" className="t-btn" disabled={s.busy} onClick={s.backToHub}>Return to War Table</button>
  </section>;
 }
@@ -1973,6 +1976,12 @@ export function TacticalApp({defense,arenaEntry}:{defense?:{state:ArenaState; id
   const receipt = firstSession()?.view().result;
 
   const screen = useBattleStore((s) => s.screen);
+  const [replayReturn,setReplayReturn]=useState(false);
+  useEffect(()=>{if(screen!=="war-table")setReplayReturn(false);},[screen]);
+  const returnToReplay=()=>{
+    useBattleStore.getState().backToHub();
+    if(useBattleStore.getState().screen==="war-table")setReplayReturn(true);
+  };
   const [arena,setArena]=useState<ArenaState|null>(defense?.state??arenaEntry??null);
   useEffect(()=>{if(defense||arenaEntry)setArena(defense?.state??arenaEntry??null);},[defense,arenaEntry]);
   useEffect(()=>{if(screen!=="war-table")setArena(null);},[screen]);
@@ -2018,11 +2027,11 @@ export function TacticalApp({defense,arenaEntry}:{defense?:{state:ArenaState; id
       {receipt?.confirmed ? <RecordedFirstResult receipt={receipt} /> : <>
       {screen === "hub" ? <Hub /> : null}
       {screen === "war-table" ? arena ? <TacticalArena key={arena===defense?.state?defense.id:"arena"} initial={arena}
-        defense={arena===defense?.state?defense:undefined} onExit={()=>setArena(null)}/> : <WarTable openArena={setArena}/> : null}
+        defense={arena===defense?.state?defense:undefined} onExit={()=>setArena(null)}/> : <WarTable openArena={setArena} replayReturn={replayReturn}/> : null}
       {screen === "brief" ? useBattleStore.getState().selectedMissionId===COUNTERSTRIKE_ID ? <CounterstrikeBrief/> : <Brief /> : null}
       {screen === "battle" ? <><BattleScreen />{!replayOp03?<><DeadAirArrival key={"dead:"+useBattleStore.getState().currentRunKey}/><C1ArrivalCinematic key={useBattleStore.getState().currentRunKey}/></>:null}</> : null}
       {screen === "sector" ? <Sector /> : null}
-      {screen === "results" ? replayOp03 ? <Op03ReplayResult/> : isDeadAirRun(useBattleStore.getState().currentRunKey) ? <DeadAirResults/> : isColdRun(useBattleStore.getState().currentRunKey) ? <C1CampaignResults/> : useBattleStore.getState().selectedMissionId===COUNTERSTRIKE_ID ? <CounterstrikeResults/> : lastHowl ? <LastHowlResults view={lastHowl} /> : <Results /> : null}
+      {screen === "results" ? replayOp03 ? <Op03ReplayResult returnToReplay={returnToReplay}/> : isDeadAirRun(useBattleStore.getState().currentRunKey) ? <DeadAirResults/> : isColdRun(useBattleStore.getState().currentRunKey) ? <C1CampaignResults/> : useBattleStore.getState().selectedMissionId===COUNTERSTRIKE_ID ? <CounterstrikeResults/> : lastHowl ? <LastHowlResults view={lastHowl} /> : <Results /> : null}
       {screen === "defeat" ? <Defeat /> : null}
       </>}
     </div>

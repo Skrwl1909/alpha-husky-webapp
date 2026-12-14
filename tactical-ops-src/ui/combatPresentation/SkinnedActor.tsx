@@ -72,7 +72,8 @@ export function useBattleSkinArt(identity: Pick<PlayerIdentity,"equippedBattleSk
       const legacyRight=upgrade.preserveLegacyRightContact?legacy?.get("right"):undefined;
       if(!alive||upgrade.preserveLegacyRightContact&&!legacyRight)return;
       try {
-        const images=await loadSkin(upgrade);
+        const images=upgrade.directory===atlas?legacy:await loadSkin(upgrade);
+        if(!images)return;
         if(alive)setLoaded({key,pack:upgrade,images,legacyRight,legacyDirectory:legacyRight?atlas:undefined});
       }catch { /* verified legacy atlas still owns this actor */ }
     });
@@ -114,6 +115,7 @@ const allyPacks = {
   cnc: { directory:"cnc_living_v1",cell:{width:128,height:184,columns:5,rows:4,footX:64,footY:179},poses:{idle:[0],ready:[0],hit:[16,0]} },
   cncLeftHit: { directory:"cnc_v3_left_hit",cell:{width:128,height:184,columns:2,rows:1,footX:64,footY:179},poses:{idle:[1],ready:[1],hit:[0,1]} },
   shadow: { directory:"shadow_living_v1",cell:{width:128,height:184,columns:5,rows:4,footX:64,footY:180},poses:{idle:[0],ready:[0],rend:[13,14,15]} },
+  shadowBack: { directory:"shadow_living_v3_1_contact",cell:{width:128,height:184,columns:4,rows:1,footX:64,footY:180},poses:{ready:[3],rend:[0,1,2]} },
   shadowLeft: { directory:"shadow_living_v3",cell:{width:128,height:184,columns:5,rows:4,footX:64,footY:180},poses:{idle:[0],ready:[0],rend:[13,14,15]} },
 } as const satisfies Record<string,CharacterPack>;
 type AllyAtlas = keyof typeof allyPacks;
@@ -130,7 +132,7 @@ export function useAllyFactoryAtlas(key:AllyAtlas|undefined, quiet:boolean){
   const [,refresh]=useState(0);
   const [armed,setArmed]=useState<AllyAtlas>();
   const pack=key?allyPacks[key]:null;
-  const direction=key==="shadowLeft"||key==="cncLeftHit"?"left":"front";
+  const direction=key==="shadowLeft"||key==="cncLeftHit"?"left":key==="shadowBack"?"back":"front";
   useEffect(()=>{
     if(!pack||atlases.has(pack.directory))return;
     let live=true;
@@ -148,7 +150,7 @@ export function useAllyFactoryAtlas(key:AllyAtlas|undefined, quiet:boolean){
   const ready=!!pack&&atlases.has(pack.directory);
   useLayoutEffect(()=>{if(!key||quiet)setArmed(quiet&&ready?key:undefined);},[key,ready,quiet]);
   const images=pack?atlases.get(pack.directory):undefined;
-  return useMemo<BattleSkin|null>(()=>key&&key===armed&&pack&&images?{key:key==="cncLeftHit"?"cnc":key==="shadowLeft"?"shadow":key,pack,images}:null,[key,armed,pack,images]);
+  return useMemo<BattleSkin|null>(()=>key&&key===armed&&pack&&images?{key:key==="cncLeftHit"?"cnc":key==="shadowLeft"||key==="shadowBack"?"shadow":key,pack,images}:null,[key,armed,pack,images]);
 }
 
 export function SkinnedActor({ skin, direction, pose, beat, duration, className, style, hybrid=false, breathe=false, strideMs=0, strides=1, grounded=false, reactionX=0, reactionY=0, attackX=0, downStartMs=0 }: {

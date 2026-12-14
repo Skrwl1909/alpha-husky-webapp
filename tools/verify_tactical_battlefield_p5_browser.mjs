@@ -267,14 +267,14 @@ assert.equal(await page.locator('.t-threat-source').count(),2);await page.locato
 
 // Actual engine casts with controlled orientations; inspect the live Token pixels.
 async function verifiedAllyFactory(){
- const stage=async({lite=false,reduced=false,wrong=false}={})=>{
+ const stage=async({lite=false,reduced=false,front=false}={})=>{
   await load(390,844,"",false,reduced);
   if(lite)await page.evaluate(()=>document.documentElement.classList.add('ah-perf-lite'));
-  await page.evaluate(wrong=>{
+  await page.evaluate(front=>{
     const s=fixture.store,b=s.getState().battle;
-    s.setState({battle:{...b,activeId:'ally-03',units:b.units.map(u=>u.id==='alpha'?{...u,c:wrong?2:3,r:wrong?3:4}
+    s.setState({battle:{...b,activeId:'ally-03',units:b.units.map(u=>u.id==='alpha'?{...u,c:front?2:3,r:front?5:4}
        :u.id==='ally-03'?{...u,c:2,r:4}:u.id==='ally-02'?{...u,c:1,r:1}:u.id==='enemy'?{...u,c:2,r:1}:u)}});
-  },wrong);
+  },front);
   await page.waitForTimeout(150);
  };
  const shadow=()=>page.locator('.t-token[data-visual-unit="ally-03"]');
@@ -291,10 +291,13 @@ async function verifiedAllyFactory(){
  await page.evaluate(()=>fixture.store.setState({busy:false,combatFx:[],combatMoment:null}));
  await shadow().locator('img.body').waitFor({state:'visible'});
  assert.equal(await mend.count(),0,'legacy art restored on recovery');
- for(const options of [{wrong:true},{lite:true},{reduced:true}]){
+ // Rear same-column Mend is expressly supported by the new confirmed-contact
+ // lane (positive and missing/late controls live in verify_shadow_v3_mend_browser).
+ for(const options of [{front:true},{lite:true},{reduced:true}]){
   await stage(options);
-  await page.evaluate(()=>fixture.confirmedCast('ally-03','u03-mend','alpha'));
-  assert.equal(await shadow().locator('canvas').count(),0,'unsupported orientation/Lite/Reduced preserves legacy');
+  const restored=await page.evaluate(()=>fixture.confirmedCast('ally-03','u03-mend','alpha').events.find(e=>e.type==='heal'&&e.unitId==='alpha')?.amount);
+  assert(restored>0,'fallback should be exercised by a real confirmed heal');
+  assert.equal(await shadow().locator('canvas').count(),0,'unsupported front orientation/Lite/Reduced preserves legacy');
  }
  await stage();
  const hit=await page.evaluate(()=>{

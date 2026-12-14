@@ -10,6 +10,7 @@ export type CharacterPack = Readonly<{
   poses:Readonly<Partial<Record<Pose,Sequence>>>;
   // Documentation/telemetry excludes synthesized or unverified key art.
   idleMs?:number;
+  idleDirectory?:string;
   preserveLegacyRightContact?:boolean;
   authored?:Readonly<Partial<Record<Direction,Readonly<Record<number,string>>>>>;
 }>;
@@ -37,9 +38,10 @@ const factoryDefault={...defaultPack,directory:"default_combat_v1_living_v1",idl
 const factoryPacks:Readonly<Record<string,CharacterPack>>=Object.freeze({
   default:factoryDefault,lunarhowl:factoryDefault,
   frostborn:{...characterPacks.frostborn,directory:"frostborn_v1_living_v1",idleMs:167},
+  bloodmoon_whisper:{...characterPacks.bloodmoon_whisper,idleDirectory:"bloodmoon_whisper_v1_living_v1",idleMs:167},
 });
 export function characterFactoryPack(key:unknown):CharacterPack|null {
   return typeof key==="string" && Object.prototype.hasOwnProperty.call(factoryPacks,key)?factoryPacks[key]:null;
 }
 export const characterIdleAtlasUrl=(pack:CharacterPack,facing:Direction)=>
-  `/images/tactical_ops/${pack.directory}/idle/${facing}_idle.webp`;
+  `/images/tactical_ops/${pack.idleDirectory??pack.directory}/idle/${facing}_idle.webp`;
