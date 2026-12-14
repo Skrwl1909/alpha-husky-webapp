@@ -1,3 +1,4 @@
+import {reframeCourierPoint} from "../../spatial/courierProjection";
 import {useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject} from "react";
 import {courierDamping,courierLens,type CourierExchange} from "./courierCamera";
 
@@ -73,7 +74,9 @@ export function useCourierRoom(enabled:boolean, runId:string|null|undefined, bus
     const id=[exchange.runId,exchange.revision,exchange.frameIndex].join(":");
     if(suppressed.current===id)return;
     if(exchange.contact&&active.current!==id)return; // don't start late if the view or art had not mounted
-    const lens=courierLens(exchange);
+    const framed=field.closest("[data-courier-spatial]") ?
+      {...exchange, from:reframeCourierPoint(exchange.from), target:reframeCourierPoint(exchange.target)} : exchange;
+    const lens=courierLens(framed);
     const old=exchange.contact?[field,nearRef.current,farRef.current].map(el=>el?getComputedStyle(el).transform:"none"):null;
     stop();
     active.current=id;

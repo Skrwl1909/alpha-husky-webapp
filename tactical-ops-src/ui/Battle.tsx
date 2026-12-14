@@ -1,3 +1,5 @@
+import { projectCourierField } from "../spatial/courierProjection";
+import { useCourierSpatial } from "./combatPresentation/CourierSpatial";
 import { CourierPlates, useCourierRoom } from "./combatPresentation/CourierRoom";
 import {OriginHoldTransmission} from "./CampaignOrigin";
 import {DEAD_AIR_DISPLAY,DEAD_AIR_ID} from "../host/campaignC11";
@@ -202,7 +204,7 @@ export function Token({
   confirmedPulse = false,
   impactKey,
   traversal,
-  confirmedCast, presence=0, relit=false,
+  confirmedCast, presence=0, relit=false, project,
   arena,
 }: {
   unit: CombatUnit;
@@ -233,10 +235,11 @@ export function Token({
   confirmedCast?: string;
   presence?: number;
   relit?: boolean;
+  project?: typeof fieldPercent;
   arena?: {cols:number;rows:number;onTap?:()=>void;busy:boolean;compact:boolean;stacked:boolean;strike:boolean;windup:boolean;motion?:string;contactPose?:"strike"|"rend"};
 }) {
   const tokenRef=useRef<HTMLDivElement>(null);
-  const pos = arena ? fieldPercentForGrid(unit.c,unit.r,arena.cols,arena.rows) : fieldPercent(unit.c, unit.r);
+  const pos = arena ? fieldPercentForGrid(unit.c,unit.r,arena.cols,arena.rows) : (project??fieldPercent)(unit.c, unit.r);
   const hp = shownHp ?? unit.hp;
   const inspectUnit = useBattleStore((s) => s.inspectUnit);
   const selectTarget = useBattleStore((s) => s.selectTarget);
@@ -317,9 +320,10 @@ export function Token({
     if(media.matches)return;
     const field=token.offsetParent;
     if(!(field instanceof HTMLElement)||!field.clientWidth||!field.clientHeight)return;
-    const origin=fieldPercentForGrid(unit.c,unit.r,traversal.columns,traversal.rows);
+    const forPath=project??((c:number,r:number)=>fieldPercentForGrid(c,r,traversal.columns,traversal.rows));
+    const origin=forPath(unit.c,unit.r);
     const frames=traversal.path.map((cell,i)=>{
-      const step=fieldPercentForGrid(cell.c,cell.r,traversal.columns,traversal.rows);
+      const step=forPath(cell.c,cell.r);
       const x=(step.x-origin.x)*field.clientWidth/100, y=(step.y-origin.y)*field.clientHeight/100;
       return {translate:x+"px "+y+"px",offset:i/(traversal.path.length-1)};
     });
@@ -349,7 +353,7 @@ export function Token({
       window.removeEventListener("resize",snap);
       window.removeEventListener("pagehide",snap);
     };
-  }, [traversal,unit.c,unit.r,unit.defeated,attacking]);
+  }, [traversal,unit.c,unit.r,unit.defeated,attacking,project]);
   const lookAt = facingTarget ?? ((battleSkin || (unifiedHound && directionalHound)) && hitReacting ? hitFrom : undefined) ?? idleTarget;
   const facing = pathFacing ?? moveFacing ?? (lookAt ? facingToward(unit, lookAt, lastFacing) : lastFacing);
   useLayoutEffect(() => {
@@ -854,6 +858,9 @@ export function BattleScreen() {
   const sceneArt = deadRelayArt(fieldArt, relit);
   const exchange = presentationMotion.courier;
   const courierRoom=useCourierRoom(relit && sceneArt!==fieldArt,presentationRun,busy,exchange);
+  const contact=exchange?.contact&&impactId===exchange.targetId&&busy?exchange:null;
+  const spatial=useCourierSpatial(relit,courierRoom.fieldRef,units,busy,contact);
+  const project=spatial.ready?projectCourierField:fieldPercent;
   useEffect(() => { preloadAttackSheets(relit); }, [relit]);
   const onboardingEnabled = useBattleStore((s) => s.onboardingEnabled);
   const onboardingStageId = useBattleStore((s) => s.onboardingStageId);
@@ -883,8 +890,8 @@ export function BattleScreen() {
   const threats = presentation.threats;
   const actor = presentation.actor;
   const { trace, clearTrace } = useMoveTrace(actor, battle.unitTurn);
-  const moveFrom = trace && fieldPercent(trace.from.c, trace.from.r);
-  const moveTo = trace && fieldPercent(trace.to.c, trace.to.r);
+  const moveFrom = trace && project(trace.from.c, trace.from.r);
+  const moveTo = trace && project(trace.to.c, trace.to.r);
   const activeSkill = actionSkillId ? getSkill(actionSkillId) : null;
   const aimedSkill = actor && actionSkillId ? availableSkills(battle, actor).find(skill => skill.id === actionSkillId) : null;
   const targetingFeedback = !presentation.targeting ? null
@@ -900,11 +907,11 @@ export function BattleScreen() {
   const impactPresentation = impactSkill ? getActionPresentation(impactSkill) : null;
   const allyTurn = presentation.interactive;
   const impact = units.find((u) => u.id === impactId);
-  const impactPos = impact ? fieldPercent(impact.c, impact.r) : null;
+  const impactPos = impact ? project(impact.c, impact.r) : null;
   const feelB=!!deadAir&&deadAttempt?.mode==="CANONICAL"&&deadAttempt.planId==="staged-approach"&&deadAirFeelEnabled();
   const feelDamage=feelB&&impactKey>0 ? floats.find(f=>f.unitId===impactId&&f.kind==="dmg") : null;
   const feelFrom=feelDamage&&impact ? combatFx.find(f=>f.targetId===impactId)?.from ?? enemyScene?.from : null;
-  const feelOrigin=feelFrom ? fieldPercent(feelFrom.c,feelFrom.r) : null;
+  const feelOrigin=feelFrom ? project(feelFrom.c,feelFrom.r) : null;
   const feelAngle=feelOrigin&&impactPos ? Math.atan2((impactPos.y-feelOrigin.y)*1.42,impactPos.x-feelOrigin.x)*180/Math.PI : -20;
 
   useEffect(() => {
@@ -926,6 +933,7 @@ export function BattleScreen() {
       className={`t-battle t-combat-hud-v3 t-visual-evolution${feelB ? " t-feel-b" : ""}${training ? " is-foundation-training" : ""}${BATTLEFIELD_VNEXT_PREVIEW ? " battlefield-vnext-preview" : ""}${focusPresentation ? ` is-focusing focus-${focusPresentation.targetClass} effect-${focusPresentation.effectClass}` : ""}`}
       data-relay-art={relit || undefined}
       data-courier-room={courierRoom.ready || undefined}
+      data-courier-spatial={spatial.ready || undefined}
       data-projection="relay-overhead-v1"
       data-impact-kind={impactPresentation?.effectClass || "damage"}
       data-decision={presentation.mode}
@@ -947,6 +955,7 @@ export function BattleScreen() {
             else cancel();
           }}
         >
+          {relit&&<canvas ref={spatial.canvasRef} className="t-courier-spatial" aria-hidden="true"/>}
           {lastHowl
             ? <img className="t-field-art" src={missionBattlefield(getMissionDef("field-relay-recovery")).art} alt="" />
             : !relit ? <img className="t-field-art" src={missionBattlefield(mission).art} alt="" />
@@ -959,7 +968,7 @@ export function BattleScreen() {
               e.currentTarget.src = fieldArt;
             }
           }} />}
-          {courierRoom.ready&&<CourierPlates art={sceneArt} far={courierRoom.farRef} near={courierRoom.nearRef}
+          {courierRoom.ready&&!spatial.ready&&<CourierPlates art={sceneArt} far={courierRoom.farRef} near={courierRoom.nearRef}
             exchange={exchange?.runId===presentationRun&&busy&&impactId===exchange.targetId?exchange:null}/>}
           <div className="t-field-grade" />
           <div className="t-vignette" />
@@ -975,16 +984,16 @@ export function BattleScreen() {
             {Array.from({ length: GRID_COLS * GRID_ROWS }, (_, i) => {
               const c = i % GRID_COLS;
               const r = Math.floor(i / GRID_COLS);
-              const pos = fieldPercent(c, r);
+              const pos = project(c, r);
               return <i key={`g-${c}-${r}`} style={{ left: `${pos.x}%`, top: `${pos.y}%` }} />;
             })}
           </div>
           {lastHowl?.eliteEntries.map(({ c, r }) => {
-            const pos = fieldPercent(c, r);
+            const pos = project(c, r);
             return <span key={cellKey(c, r)} className="t-last-howl-entry" aria-hidden="true" style={{ left: `${pos.x}%`, top: `${pos.y}%` }} />;
           })}
           {lastHowl?.reserveEntry ? (() => {
-            const pos = fieldPercent(lastHowl.reserveEntry.c, lastHowl.reserveEntry.r);
+            const pos = project(lastHowl.reserveEntry.c, lastHowl.reserveEntry.r);
             return <span className="t-last-howl-entry is-reserve" aria-label="Hound reinforcement entry" style={{ left: `${pos.x}%`, top: `${pos.y}%` }} />;
           })() : null}
           {moveFrom && moveTo && !presentation.targeting && !busy ? <svg className="t-move-trace" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" onAnimationEnd={clearTrace}>
@@ -996,10 +1005,10 @@ export function BattleScreen() {
               const enemy = units.find(u => u.id === threat.enemyId && !u.defeated);
               const tiles = threat.impactTiles;
               if (!enemy || !tiles.length) return null;
-              const from = fieldPercent(enemy.c, enemy.r);
+              const from = project(enemy.c, enemy.r);
               const destination = threat.targetTile ?? (threat.targetUnitId ? units.find(u => u.id === threat.targetUnitId) : null) ??
                 { c: tiles.reduce((sum, tile) => sum + tile.c, 0) / tiles.length, r: tiles.reduce((sum, tile) => sum + tile.r, 0) / tiles.length };
-              const to = fieldPercent(destination.c, destination.r);
+              const to = project(destination.c, destination.r);
               if (from.x === to.x && from.y === to.y) return null;
               return <g key={threat.id} className="t-threat-tether" data-threat-index={index + 1}>
                 <line className="t-threat-tether-halo" x1={from.x} y1={from.y} x2={to.x} y2={to.y} />
@@ -1009,41 +1018,41 @@ export function BattleScreen() {
             })}
           </svg> : null}
           {threats.flatMap((threat, index) => threat.impactTiles.map((cell, i) => {
-            const pos = fieldPercent(cell.c, cell.r);
+            const pos = project(cell.c, cell.r);
             return <div key={threat.id + ":" + i} className="t-threat-tile t-threat-tile-v2" data-threat-index={index + 1} style={{ left: pos.x + "%", top: pos.y + "%", ...cellTouchStyle(cell.r, GRID_COLS, GRID_ROWS) } as CSSProperties} aria-hidden="true"><i className="t-threat-corner tl" /><i className="t-threat-corner tr" /><i className="t-threat-corner bl" /><i className="t-threat-corner br" /><span>{index + 1}</span></div>;
           }))}
           {presentation.sources.map(source => {
             const unit = units.find(u => u.id === source.id); if (!unit) return null;
-            const pos = fieldPercent(unit.c, unit.r);
+            const pos = project(unit.c, unit.r);
             return <span key={source.id} className="t-threat-source" style={{left: `${pos.x}%`, top: `${pos.y}%`}} aria-label={`Threat ${source.label}: ${source.name}, ${source.effect}`}>{source.label}</span>;
           })}
           {objective?.type === "HOLD" && objective.terminal ? Array.from({ length: GRID_COLS * GRID_ROWS }, (_, i) => ({ c: i % GRID_COLS, r: Math.floor(i / GRID_COLS) })).filter((cell) => Math.abs(cell.c - objective.terminal!.c) + Math.abs(cell.r - objective.terminal!.r) <= (objective.radius ?? 0)).map((cell) => {
-            const pos = fieldPercent(cell.c, cell.r);
+            const pos = project(cell.c, cell.r);
             const anchor = objective.holderRadius === 0;
             const center = cell.c === objective.terminal!.c && cell.r === objective.terminal!.r;
             return <div key={`hold-${cell.c}-${cell.r}`} className={`t-hold-cell ${anchor ? center ? "is-lockdown-anchor" : "is-contest-zone" : "is-hold-area"}${center ? " is-hold-center" : ""}`} style={{ left: `${pos.x}%`, top: `${pos.y}%` }} aria-label={anchor ? center ? "Required relay holder tile" : "Enemy contest area" : "Hold area"}>{!center ? "" : objective.relayRoute ? `R${Math.min(objective.progress + 1, objective.duration)}` : "HOLD"}</div>;
           }) : null}
           {objective?.type === "HOLD" && objective.relayPressure?.flank ? (() => {
             const { tile, activeRound } = objective.relayPressure.flank;
-            const pos = fieldPercent(tile.c, tile.r);
+            const pos = project(tile.c, tile.r);
             return <div className="t-hold-cell is-lockdown-anchor is-hold-center" style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
               aria-label={`Flank relay, required from round ${activeRound}`}>FLANK</div>;
           })() : null}
           {deadMarker?(()=>{
-            const pos=fieldPercent(deadMarker.c,deadMarker.r);
+            const pos=project(deadMarker.c,deadMarker.r);
             const label=deadAir?.phase==="inspect"?"TERMINAL":deadAir?.phase==="pickup"?"KEY":"EXTRACTION";
             return <div className="t-terminal" style={{left:`${pos.x}%`,top:`${pos.y}%`}} aria-label={label}><img className="t-objective-marker-art" src={PRESENTATION.signalRecovery} alt=""/><span>{label}</span></div>;
           })():null}
           {!deadAir&&objective?.type === "RECOVER" ? (() => {
-            const pos = fieldPercent(objective.terminal.c, objective.terminal.r);
+            const pos = project(objective.terminal.c, objective.terminal.r);
             return <div className={`t-terminal ${objective.completed ? "complete" : ""}`} style={{ left: `${pos.x}%`, top: `${pos.y}%` }} aria-label="Relay terminal"><img className="t-objective-marker-art" src={PRESENTATION.signalRecovery} alt="" /><span>RELAY</span><small>{objective.completed ? "RECOVERED" : "RECOVER"}</small></div>;
           })() : null}
           {objective?.type === "INTERCEPT" ? (() => {
-            const pos = fieldPercent(objective.exit.c, objective.exit.r);
+            const pos = project(objective.exit.c, objective.exit.r);
             return <div className="t-terminal is-courier-exit" style={{ left: `${pos.x}%`, top: `${pos.y}%` }} aria-label="Courier escape exit"><LogOut aria-hidden="true" /><span>EXIT</span></div>;
           })() : null}
           {reinforcement?.telegraphed && !reinforcement.spawned ? (() => {
-            const pos = fieldPercent(reinforcement.spawn.c, reinforcement.spawn.r);
+            const pos = project(reinforcement.spawn.c, reinforcement.spawn.r);
             return <div className="t-reinforcement-marker" style={{ left: `${pos.x}%`, top: `${pos.y}%` }}><img className="t-objective-marker-art" src={PRESENTATION.reinforcementWarning} alt="" /><span>HOUND INCOMING!</span><small>ROUND {reinforcement.triggerRound}</small></div>;
           })() : null}
           {Array.from({ length: GRID_COLS * GRID_ROWS }, (_, i) => {
@@ -1051,7 +1060,7 @@ export function BattleScreen() {
             const r = Math.floor(i / GRID_COLS);
             const key = cellKey(c, r);
             if (!presentation.interactive || !moves.has(key)) return null;
-            const pos = fieldPercent(c, r);
+            const pos = project(c, r);
             return (
               <button
                 key={key}
@@ -1089,6 +1098,7 @@ export function BattleScreen() {
                 <Token
                   key={u.id}
                   unit={u}
+                  project={spatial.ready?projectCourierField:undefined}
                   presence={bodyPresence.get(u.id)}
                   relit={relit}
                   selected={u.id === activeId}
@@ -1120,12 +1130,12 @@ export function BattleScreen() {
               );
             })}
           {enemyScene && (() => {
-            const from=fieldPercent(enemyScene.from.c,enemyScene.from.r),to=fieldPercent(enemyScene.to.c,enemyScene.to.r);
+            const from=project(enemyScene.from.c,enemyScene.from.r),to=project(enemyScene.to.c,enemyScene.to.r);
             const actor=units.find(u=>u.id===enemyScene.actorId);
             const facing=facingToward(enemyScene.from,enemyScene.to,"front");
             const pose=actor ? houndAttackPose(actor,enemyScene.style,facing) : null;
             const newHound = unifiedHound && !!actor && !!houndView(actor,facing);
-            const contact=actor && ["melee","heavy"].includes(enemyScene.style) ? meleeContactPosition(actor,enemyScene.from,enemyScene.to,bodyPresence.get(actor.id)) : {x:to.x+"%",y:to.y+"%"};
+            const contact=actor && ["melee","heavy"].includes(enemyScene.style) ? meleeContactPosition(actor,enemyScene.from,enemyScene.to,bodyPresence.get(actor.id),project) : {x:to.x+"%",y:to.y+"%"};
             const style={"--enemy-x":from.x+"%","--enemy-y":from.y+"%","--enemy-target-x":contact.x,"--enemy-target-y":contact.y,"--enemy-duration":enemyScene.durationMs+"ms"} as CSSProperties;
             return <div className={`t-hostile-scene t-hostile-${enemyScene.style}`} key={enemyScene.id} style={style} aria-hidden="true">
               {["melee","heavy"].includes(enemyScene.style)&&actor?<MotionActor
@@ -1148,7 +1158,7 @@ export function BattleScreen() {
           {castFx.map(effect => {
             const caster = units.find(unit => unit.id === effect.actorId);
             if (!caster || !effect.from) return null;
-            const origin = fieldPercent(effect.from.c, effect.from.r);
+            const origin = project(effect.from.c, effect.from.r);
             return <div key={`cast-${effect.id}`} className={`t-skill-cast fx-affinity-${affinityFor(caster)}`} data-cast-name={effect.name} data-living-physical={combatFxTravelKind(effect.name)!=="none"||undefined}
               style={{ left: `${origin.x}%`, top: `${origin.y}%`, "--cast-ms": `${effect.durationMs}ms` } as CSSProperties}
               aria-hidden="true"><i className="t-skill-cast-core"/><i className="t-skill-cast-ring"/></div>;
@@ -1157,13 +1167,13 @@ export function BattleScreen() {
             const performer=effect.actorId ? units.find(u=>u.id===effect.actorId) : null;
             const receiver=effect.terminal || units.find(u=>u.id===effect.targetId);
             if(!performer || !effect.from || !receiver || (effect.from.c===receiver.c && effect.from.r===receiver.r))return null;
-            const from=fieldPercent(effect.from.c,effect.from.r),to=fieldPercent(receiver.c,receiver.r);
+            const from=project(effect.from.c,effect.from.r),to=project(receiver.c,receiver.r);
             const travelKind=combatFxTravelKind(effect.name);
             if(travelKind==="none")return null;
             const ranged=travelKind==="beam";
             const skinnedAttack = equippedArt && isPlayerVisualSlot(performer) &&
               (effect.name === "alpha_strike" || effect.name === "alpha_rend");
-            const contact=ranged ? {x:to.x+"%",y:to.y+"%"} : meleeContactPosition(performer,effect.from,receiver,bodyPresence.get(performer.id));
+            const contact=ranged ? {x:to.x+"%",y:to.y+"%"} : meleeContactPosition(performer,effect.from,receiver,bodyPresence.get(performer.id),project);
             const dx=to.x-from.x,dy=(to.y-from.y)*1.35, length=Math.hypot(dx,dy)||1;
             return <div key={"travel-"+effect.id} className={`t-choreo-travel ${ranged?"ranged":"melee"}`} data-living-skill={effect.name}
               style={{"--from-x":from.x+"%","--from-y":from.y+"%","--to-x":contact.x,"--to-y":contact.y, "--travel-ms":effect.durationMs+"ms", "--approach-x":dx/length, "--approach-y":dy/length} as CSSProperties} aria-hidden="true">
@@ -1196,19 +1206,19 @@ export function BattleScreen() {
             if(effect.confirmedCueSibling)return null;
             const cue=effect.confirmedCue;
             // Howl keeps its shipped renderer and fallback unmodified.
-            if(cue?.kind==="howl")return <ConfirmedSkillFx key={effect.id} cue={cue} units={units} project={fieldPercent} ms={impactDuration} premiumHowl/>;
+            if(cue?.kind==="howl")return <ConfirmedSkillFx key={effect.id} cue={cue} units={units} project={project} ms={impactDuration} premiumHowl/>;
             // Low-motion/low-bandwidth modes keep the shipped lightweight cue,
             // rather than substituting a heavier legacy contact sheet.
             if(!mayLoadLivingAtlas()&&(cue?.kind==="pack"||cue?.kind==="suppression"))
-              return <ConfirmedSkillFx key={effect.id} cue={cue} units={units} project={fieldPercent} ms={impactDuration}/>;
-            const marks=cue&&<ConfirmedSkillFx cue={cue} units={units} project={fieldPercent} ms={impactDuration} marksOnly/>;
+              return <ConfirmedSkillFx key={effect.id} cue={cue} units={units} project={project} ms={impactDuration}/>;
+            const marks=cue&&<ConfirmedSkillFx cue={cue} units={units} project={project} ms={impactDuration} marksOnly/>;
             // One authored contact atlas per confirmed target. Marks/threads
             // remain independent, but no competing decorative impact layer.
             return <Fragment key={effect.id}>{marks}{livingImpactAtlases(effect).flatMap(impact=>{
               const anchor=impact.terminal||units.find(u=>u.id===impact.targetId);
               if(!anchor)return [];
-              const pos=fieldPercent(anchor.c,anchor.r);
-              const origin=effect.from ? fieldPercent(effect.from.c,effect.from.r) : pos;
+              const pos=project(anchor.c,anchor.r);
+              const origin=effect.from ? project(effect.from.c,effect.from.r) : pos;
               const facing=directionalLivingAtlas(impact.name)
                 ? Math.atan2((pos.y-origin.y)*1.35, pos.x-origin.x)*180/Math.PI : 0;
               return [<div key={impact.name+":"+impact.targetId} className={`t-sprite-fx ${impact.name==="alpha_howl"?"fx-area fx-support":""} ${combatFxVisualClasses(impact.name)}`}
@@ -1228,7 +1238,7 @@ export function BattleScreen() {
           {combatMoment && presentation.showFallbackMasterFx && (() => {
             const target = units.find(u => u.id === combatMoment.targetId);
             if (!target) return null;
-            const pos = fieldPercent(target.c, target.r);
+            const pos = project(target.c, target.r);
             return <div key={combatMoment.id} className={`t-master-fx fx-affinity-${combatMoment.affinity} fx-tier-${combatMoment.tier} fx-mode-${combatMoment.mode}`} style={{ left: `${pos.x}%`, top: `${pos.y}%` }} aria-hidden="true">
               <i className="t-master-fx-ring" /><i className="t-master-fx-core" />
             </div>;
@@ -1237,21 +1247,21 @@ export function BattleScreen() {
             // A confirmed mastery/rank consequence appears *after* contact.
             const target = units.find(unit => unit.id === combatMoment.targetId);
             if (!target) return null;
-            const pos = fieldPercent(target.c, target.r);
+            const pos = project(target.c, target.r);
             return <div key={`mastery-${combatMoment.id}`} className={`t-skill-mastery-impact fx-affinity-${combatMoment.affinity} fx-tier-${combatMoment.tier} fx-mode-${combatMoment.mode}`}
               style={{left:`${pos.x}%`,top:`${pos.y}%`}} aria-hidden="true"><i/><i/></div>;
           })()}
           {consequences.map(item=>{
             const u=units.find(u=>u.id===item.unitId);
             if(!u)return null;
-            const pos=fieldPercent(u.c,u.r);
+            const pos=project(u.c,u.r);
             return <div key={item.id} className={`t-consequence t-consequence-${item.kind}`}
               style={{left:`clamp(82px, ${pos.x}%, calc(100% - 82px))`,top:`clamp(24px, ${pos.y-14}%, calc(100% - 32px))`}} aria-hidden="true">{item.label}</div>;
           })}
           {floats.map((f) => {
             const u = units.find((x) => x.id === f.unitId);
             if (!u) return null;
-            const pos = fieldPercent(u.c, u.r);
+            const pos = project(u.c, u.r);
             return (
               <div key={f.id} className={`t-float ${f.kind}`} style={{ left: `${pos.x}%`, top: `${pos.y - 6}%` }}>
                 {f.text}
