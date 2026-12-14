@@ -1,0 +1,16 @@
+/* Board-only missing-art silhouette. Native unit hitboxes remain separate. */
+#tacticalOpsRoot .t-board-role-fallback{
+  color:#c5edf1;background:#142a37;display:grid;place-items:center;
+  width:min(80%,28px);aspect-ratio:1;border:1px solid currentColor;border-radius:34%;
+  box-shadow:0 2px 4px #06090d;margin:0 auto;pointer-events:none
+}
+#tacticalOpsRoot .t-board-role-fallback svg{width:70%;height:70%}
+#tacticalOpsRoot .t-token.enemy .t-board-role-fallback{color:#f6c9ab;background:#302022}
+#tacticalOpsRoot .t-battle .t-enemy-archetype[data-raised]{
+  bottom:calc(100% + 6px + min(15px,6cqh))
+}
+@media(forced-colors:active){
+  #tacticalOpsRoot .t-token .t-board-role-fallback{color:CanvasText;background:Canvas;box-shadow:none}
+}
+#tacticalOpsRoot .t-battle .t-enemy-archetype[data-caption-nudge="right"]{margin-left:min(18px,4.6cqw)}
+#tacticalOpsRoot .t-battle .t-enemy-archetype[data-caption-nudge="left"]{margin-left:calc(-1 * min(18px,4.6cqw))}

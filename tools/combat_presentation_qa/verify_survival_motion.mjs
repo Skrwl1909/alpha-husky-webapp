@@ -110,6 +110,11 @@ try{
    await page.waitForFunction(i=>qa.cursor()===i+1&&!qa.store.getState().busy,i,{timeout:22000});
    const after=state(await page.evaluate(()=>qa.store.getState().battle));
    assert.deepEqual(after,state(step.response.recover.battle),variant+" command "+i);
+   const goal=step.response.recover.battle.objective;
+   if(goal?.type==="SURVIVE"&&step.response.recover.battle.outcome==="ongoing"){
+    const count=goal.duration-goal.progress;
+    assert.equal(await page.locator(".t-obj-chip .t-objective-summary").innerText(),`${count} ${count===1?"ROUND":"ROUNDS"} LEFT`);
+   }
    snapshots.push(after);
   }
   await page.waitForFunction(()=>qa.store.getState().fieldResult?.settlementReceipt?.status==="CONFIRMED");

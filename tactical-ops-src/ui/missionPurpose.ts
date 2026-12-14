@@ -58,7 +58,8 @@ export function missionLiveProgress(b: BattleState): string {
   if (o?.type === "SURVIVE") return `SURVIVE ${o.progress}/${o.duration}`;
   if (o?.type === "INTERCEPT") {
     const courier = b.units.find(u => u.id === o.targetId);
-    return courier && !courier.defeated ? "STOP COURIER BEFORE EXIT" : "COURIER STOPPED";
+    if (b.failureReason === "TARGET_ESCAPED") return "COURIER ESCAPED";
+    return courier?.defeated ? "COURIER STOPPED" : "STOP COURIER BEFORE EXIT";
   }
   if (o?.type === "RECOVER") return o.completed ? "SIGNAL RECOVERED" : recoverSignalOpen(b) ? "SIGNAL OPEN" : "SIGNAL JAMMED";
   if (o?.type === "BOSS") return b.units.some(u => u.id === o.targetId && !u.defeated) ? "DEFEAT COMMANDER" : "COMMANDER DEFEATED";

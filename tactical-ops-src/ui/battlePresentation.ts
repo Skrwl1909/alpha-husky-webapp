@@ -1,6 +1,6 @@
 import type { BattleState, CombatUnit } from "../combat/types";
 import type { IntentPlan } from "../combat/intentContract";
-import { TACTICAL_VNEXT_RULESET } from "../combat/intentContract";
+import { adjudicateIntent, TACTICAL_VNEXT_RULESET } from "../combat/intentContract";
 import { availableSkills } from "../combat/skills";
 import { reachableCells, cellKey, fieldTouchFootprint } from "../combat/movement";
 import { skillNeedsTargetPick } from "../combat/targeting";
@@ -38,13 +38,18 @@ export interface BattlePresentationInput {
 /** Read-only capability, matching intentScheduler's existing control predicate.
  * It predicts only legal availability, never a successful interrupt. Engine events
  * remain the sole authority for cancellation. No simulated casts/status IDs here. */
-function interruptTargets(battle: BattleState, actor: CombatUnit | undefined, threats: readonly IntentPlan[]): string[] {
-  if (!actor || actor.defId !== "ally-02" || actor.growth?.discipline !== "disruptor") return [];
-  const ids = new Set(threats.map(t => t.enemyId));
-  return [...new Set(availableSkills(battle, actor).filter(s => s.ready &&
-    (s.id === "u02-suppress" || s.id === "u02-pressure-disruptor" || s.id.startsWith("u02-pressure-disruptor:mastery:") || s.id.startsWith("u02-suppress:mastery:")) &&
-    s.effects.some(e => e.kind === "status")
-  ).flatMap(s => s.targets.filter(id => ids.has(id))))];
+function interruptOptions(battle:BattleState, actor: CombatUnit | undefined, threats: readonly IntentPlan[], skills: ReturnType<typeof availableSkills>): ReadonlyMap<string, readonly string[]> {
+  const options = new Map<string, readonly string[]>();
+  if (!actor || actor.defId !== "ally-02" || actor.growth?.discipline !== "disruptor" || !threats.length) return options;
+  const ids = new Set(threats.filter(t=>t.responses.includes("DISRUPT") && t.warnsOnUnitTurn<=battle.unitTurn && adjudicateIntent(t,battle).status!=="CANCELED").map(t => t.enemyId));
+  for (const s of skills) {
+    if (!s.ready || !(s.id === "u02-suppress" || s.id === "u02-pressure-disruptor" ||
+        s.id.startsWith("u02-pressure-disruptor:mastery:") || s.id.startsWith("u02-suppress:mastery:")) ||
+        !s.effects.some(e => e.kind === "status")) continue;
+    const targets=s.targets.filter(id=>ids.has(id));
+    if(targets.length) options.set(s.id,targets);
+  }
+  return options;
 }
 
 /** Pure derived UI director. Does not own combat, advance clocks, prune threats,
@@ -70,7 +75,9 @@ export function deriveBattlePresentation(input: BattlePresentationInput) {
   const skills = actor ? availableSkills(battle, actor) : [];
   const skill = skills.find(s => s.id === battle.actionSkillId);
   const targetIds = targeting && skill?.ready ? skill.targets : [];
-  const interruptTargetIds = interactive ? interruptTargets(battle, actor, threats) : [];
+  const interruptActions = interruptOptions(battle, actor, interactive ? threats : [], skills);
+  const interruptTargetIds = [...new Set([...interruptActions.values()].flat())];
+  const aimedInterruptTargets = targeting && skill ? interruptActions.get(skill.id) ?? [] : [];
   const moves = interactive && !actor.hasMoved && !targeting ? reachableCells(actor, battle.units) : [];
   const canReposition = moves.some(c => !danger.has(cellKey(c.c, c.r)));
   const foundationGuidance = foundationBattleGuidance(battle, input.onboardingStageId);
@@ -111,7 +118,7 @@ export function deriveBattlePresentation(input: BattlePresentationInput) {
   if (!threats.length && !targeting && battle.reinforcement?.telegraphed && !battle.reinforcement.spawned && mode === "READ") {
     title = "REINFORCEMENT INBOUND"; detail = "Marked entry · not spawned yet";
   }
-  return { mode, actor, interactive, targeting, targetIds, interruptTargetIds, threats, danger, threatenedAllyIds, threatenedAllyNames, sources, objective, title, detail, result,
+  return { mode, actor, interactive, targeting, targetIds, interruptTargetIds, interruptActions, aimedInterruptTargets, threats, danger, threatenedAllyIds, threatenedAllyNames, sources, objective, title, detail, result,
     actions: skills.map(s => ({ id: s.id, reason: !s.ready ? `CD ${s.cd}` : !interactive ? "WAIT" : skillNeedsTargetPick(s) && !s.targets.length ? "NO TARGET" : battle.actionSkillId === s.id && targeting ? "CANCEL" : "READY" })),
     // An existing atlas owns the primary impact. Other layers retain numbers and
     // genuine consequences, without replaying a second burst for the same action.

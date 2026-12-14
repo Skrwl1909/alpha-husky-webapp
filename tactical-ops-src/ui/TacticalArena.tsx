@@ -180,7 +180,10 @@ function Board({view,choices,busy,chosen,onCommand,tape,steps,onBoardAtlas}:{vie
   const allies=inside.filter(u=>u.team==="ally").length;
   const presence=new Set(inside.map(u=>u.team));
   const relaySide=presence.size===2?"contested":presence.has("ally")?"ally":presence.has("enemy")?"enemy":"neutral";
-  const relay=relaySide==="contested"?"Contested":relaySide==="ally"?"Your squad inside":relaySide==="enemy"?"Opponent inside":"Unoccupied";
+  const opponents=inside.length-allies;
+  // Separate physical contest (both sides are present) from who would score
+  // if those positions held. This never predicts a future opponent action.
+  const relay=allies>opponents?"Your edge now":opponents>allies?"Opponent edge now":allies?"Tied · no edge":"Unoccupied";
   const relayCells=new Set(zone.map(({c,r})=>cellKey(c,r)));
   return <div className="t-arena-field-wrap" data-tactical-hybrid={hybrid||undefined} data-scored={!!scored||undefined} data-relay={relaySide} data-action={intents.size?"move":targets.size?"skill":"idle"}><div className="t-field t-arena-camera" aria-label="Duel battlefield">
     <img className="t-field-art" src={missionBattlefield(getMissionDef("field-relay-recovery")).art} alt=""/><div className="t-field-grade"/>
@@ -204,9 +207,19 @@ function Board({view,choices,busy,chosen,onCommand,tape,steps,onBoardAtlas}:{vie
       const local=hybrid&&isArenaLocalAppearanceSlot(u);
       const skin=local&&ownAtlas?ownAtlas:u.role==="alpha"&&u.sprite===baseAlphaArt?atlas:null;
       const path=hybrid?steps?.[u.id]:undefined;
+      const mend=cues.find(row=>row.actorId===u.id&&row.skillId==="u03-mend"&&row.events.filter(e=>e.type==="heal"&&(e.amount??0)>0).length===1);
+      const mendRecipient=mend?.events.find(e=>e.type==="heal"&&(e.amount??0)>0)?.unitId;
+      const sinceMend=mend?laterMoves(mend):undefined;
+      const mendTarget=mendRecipient&&!sinceMend?.has(mendRecipient)&&!sinceMend?.has(u.id)
+        ?battle.units.find(other=>other.id===mendRecipient):undefined;
+      const impactMoves=impact?laterMoves(impact.row):undefined;
+      const stableHit=attacker&&!impactMoves?.has(attacker.id)&&!impactMoves?.has(u.id);
+
       return <Token key={u.id} unit={u} hybrid={hybrid} breathe={local&&standardHybrid&&!busy&&!chosen&&!cues.length}
+        allyFactory={standardHybrid&&tape.endsWith(":live")&&!view.result&&u.team==="ally"}
+        allyMendTarget={mendTarget} allyMendBeat={mendTarget?(windup?"windup":"contact"):undefined}
         traversal={path} presence={hybrid?unitPresence(u,battle.units,!!skin):0} impactKey={view.log.length} selected={active?.id===u.id&&!view.result} validTarget={targets.has(u.id)}
-      targeting={Boolean(chosen&&chosen!=="move"&&targets.size)} attacking={actorIds.has(u.id)} hitReacting={!windup&&Boolean(impact)} hitFrom={attacker} facingTarget={direction} battleSkin={skin} inspecting={false} signalCarrier={false}
+      targeting={Boolean(chosen&&chosen!=="move"&&targets.size)} attacking={actorIds.has(u.id)} hitReacting={!windup&&Boolean(impact)} hitFrom={attacker} allyHitStable={!!stableHit} facingTarget={direction} battleSkin={skin} inspecting={false} signalCarrier={false}
       idleTarget={battle.units.filter(e=>e.team!==u.team&&!e.defeated).sort((a,b)=>Math.hypot(a.c-u.c,a.r-u.r)-Math.hypot(b.c-u.c,b.r-u.r))[0]}
       arena={{cols,rows,busy,windup,
         compact:u.r===0||living.some(v=>v!==u&&Math.abs(v.c-u.c)+Math.abs(v.r-u.r)===1),
@@ -233,7 +246,7 @@ function Board({view,choices,busy,chosen,onCommand,tape,steps,onBoardAtlas}:{vie
         data-role={u.role} data-crowded={side} data-status={u.statuses.length>0||undefined} data-guarding={u.statuses.some(st=>st.type==="GUARD")||undefined}
         style={{...place(u.c,u.r),zIndex:acting||target?99:crowded?80+u.r:7+u.r*4,"--arena-hp":Math.max(0,Math.min(100,100*u.hp/Math.max(1,u.maxHp)))+"%"} as CSSProperties} aria-hidden="true"><i/></i>;
     })}
-  </div>{scored&&<strong className="t-duel-point">{scored}</strong>}<span className="t-arena-zone-label">Relay zone · {relay} <b>{allies} – {inside.length-allies}</b></span></div>;
+  </div>{scored&&<strong className="t-duel-point">{scored}</strong>}<span className="t-arena-zone-label" aria-label={`Relay zone: ${allies} allies, ${opponents} opponents. ${relay}. Scored at round end.`}>Relay zone · {relay} <b>{allies} – {opponents}</b></span></div>;
 }
 function Portrait({src}:{src?:string}){
   const [failed,setFailed]=useState(false);

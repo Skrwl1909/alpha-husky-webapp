@@ -42,11 +42,15 @@ try {
   if(mode==='old')assert.match(await page.getByLabel('Mission overview',{exact:true}).innerText(),/RECOVER|Recover|relay/);
   if(mode==='tracking'){
    assert.match(await page.locator('.t-command-cue').innerText(),/TRACKING LOCK/);assert.doesNotMatch(await page.locator('.t-command-cue').innerText(),/Move off marked cells/);
+   const acceptedCourier=await page.evaluate(()=>{const b=fixture.store.getState().battle;return b.units.find(u=>u.id===b.objective.targetId)});
+   const cue=page.locator('.t-obj-chip .t-objective-summary');
+   assert.match(await cue.innerText(),new RegExp(`${acceptedCourier.hp}/${acceptedCourier.maxHp} HP`));
    const marker=page.locator('.t-threat-tile-v2').first(),before=await marker.getAttribute('style');
    await page.getByRole('button',{name:'Move to 3,1',exact:true}).click();
    assert.equal(await page.evaluate(()=>fixture.store.getState().battle.units.find(u=>u.id==='alpha').c),3);
    assert.notEqual(await marker.getAttribute('style'),before,'tracking marker must follow the same moved ally');
    assert.equal(await page.evaluate(()=>fixture.store.getState().threats[0].targetUnitId),'alpha');assert.equal(await page.locator('.t-threat-tile-v2').count(),1);
+   assert.match(await cue.innerText(),new RegExp(`${acceptedCourier.hp}/${acceptedCourier.maxHp} HP`),'moving Alpha does not change courier HP or imply contact');
    const dock=await page.locator('.t-act').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {w:r.width,h:r.height}}));assert(dock.every(r=>r.w>=44&&r.h>=44));
   }
   assert.deepEqual(errors,[]);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal overflow');
