@@ -13,6 +13,7 @@ on:
       - 'tools/verify_hound_factory_browser.mjs'
       - 'tools/verify_tactical_cnc_left_hit_browser.mjs'
       - 'tools/verify_shadow_v3_mend_browser.mjs'
+      - 'tools/verify_bloodmoon_idle_browser.mjs'
       - 'tools/verify_tactical_purpose_return_browser.mjs'
       - 'tactical-ops-src/host/operationAuthority.ts'
       - 'tactical-ops-src/ui/MotionActor.tsx'
@@ -81,5 +82,6 @@ jobs:
         run: |
           node tools/verify_tactical_cnc_left_hit_browser.mjs
           node tools/verify_shadow_v3_mend_browser.mjs
+          node tools/verify_bloodmoon_idle_browser.mjs
         env:
           CNC_V3_QA_OUT: ${{ runner.temp }}/cnc-v3

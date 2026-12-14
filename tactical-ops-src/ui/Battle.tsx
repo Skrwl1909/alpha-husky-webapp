@@ -398,15 +398,20 @@ export function Token({
   const allyAtlas=useAllyFactoryAtlas(allyAtlasKey,quietAlly);
   const shadowLeft=useAllyFactoryAtlas(allyAtlasKey==="shadow"?"shadowLeft":undefined,quietAlly);
   const cncLeft=useAllyFactoryAtlas(allyAtlasKey==="cnc"?"cncLeftHit":undefined,quietAlly);
-  const factoryFacing=lateralAllyFacing(unit,allyAtlas?.key==="cnc"?hitFrom:allyMendTarget);
+  const shadowBack=useAllyFactoryAtlas(allyAtlasKey==="shadow"?"shadowBack":undefined,quietAlly);
+  const cueCell=allyAtlas?.key==="cnc"?hitFrom:allyMendTarget;
+  const lateralFacing=lateralAllyFacing(unit,cueCell);
+  const rear=allyAtlas?.key==="shadow"&&cueCell?.c===unit.c&&cueCell.r<unit.r;
+  const factoryFacing=lateralFacing??(rear&&shadowBack?"back":undefined);
   const factoryPose=!travelGhost&&!missingBody&&!unit.defeated&&!rc4Reaction?.target&&factoryFacing
     ? allyAtlas?.key==="cnc"&&allyHitStable&&hitReacting&&hp>0?"hit"
       : allyAtlas?.key==="shadow"&&allyMendBeat&&!hitReacting?"rend":undefined
     : undefined;
-
-  const authoredLeft=factoryFacing==="left"
-    ? factoryPose==="rend"?shadowLeft:factoryPose==="hit"?cncLeft:null
-    : null;
+  const authoredAlly=factoryPose==="rend"
+    ? factoryFacing==="left"?shadowLeft:factoryFacing==="back"?shadowBack:null
+    : factoryPose==="hit"
+      ? factoryFacing==="left"?cncLeft:null
+      : null;
 
   return (
     <>
@@ -475,10 +480,10 @@ export function Token({
         else if (useRoleFallback) setBoardArtError(src);
       }} />}
       {factoryPose&&allyAtlas?<SkinnedActor key={factoryPose==="hit"?impactKey:"ally-mend"}
-          skin={authoredLeft??allyAtlas} direction={authoredLeft?"left":"front"} pose={factoryPose}
+          skin={authoredAlly??allyAtlas} direction={authoredAlly&&factoryFacing?factoryFacing:"front"} pose={factoryPose}
           beat={factoryPose==="rend"?allyMendBeat:undefined}
           style={{position:"absolute",left:"50%",bottom:"-1.6%",height:"103%",width:"auto",
-            transform:`translateX(-50%) scaleX(${factoryFacing==="left"&&!authoredLeft?-1:1})`,animation:"none"}} />:null}
+            transform:`translateX(-50%) scaleX(${factoryFacing==="left"&&!authoredAlly?-1:1})`,animation:"none"}} />:null}
       {rc4Reaction?.target ? <RC4Atlas active={rc4Reaction} clip={rc4Reaction.target} direction={rc4Reaction.targetFacing}
         style={{position:"absolute",left:"50%",top:"100%",transform:rc4GroundTransform,width:"165%"}} /> : null}
       {hp<=0 ? null : (

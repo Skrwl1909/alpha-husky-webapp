@@ -28,6 +28,9 @@ const jsx=`
 import React from "react";
 import {createRoot} from "react-dom/client";
 import {CampaignReplay,ReplayResult,useReplay} from "./tactical-ops-src/ui/CampaignReplay";
+import {TacticalApp} from "./tactical-ops-src/ui/App";
+import {useBattleStore as store} from "./tactical-ops-src/store/battleStore";
+import {TACTICAL_CSS} from "./tactical-ops-src/styles";
 import {mountRewardGuide} from "./js/reward_guide_v1";
 import css from "./tactical-ops-src/ui/campaignReplay.css?raw";
 document.head.append(Object.assign(document.createElement("style"),{textContent:css}));
@@ -39,6 +42,7 @@ const binding=${JSON.stringify(binding)},receipt=${JSON.stringify(receipt)};
 window.apiPost=async(path,body)=>{
  requests.push({path,body});
  if(path==="/webapp/reward-catalog/state")return {ok:true,availability:{lastHowlMode:true,lastHowlRewards:true},catalog:${JSON.stringify(catalogue)}};
+ if(path.endsWith("/foundation/state"))return {ok:true,progression:store.getState().progression};
  if(path.endsWith("/ladder/state"))return {ok:true,ladder:{enabled:false,rewards:[]}};
  if(mode==="old")throw {status:404};
  if(mode==="off")return {ok:true,replay:{enabled:false}};
@@ -48,7 +52,7 @@ window.apiPost=async(path,body)=>{
   return {ok:true,replay:{...base,pendingGear:[]},receipt:{id:"confirm",pendingId:"pending-qa",itemId:"test_uncommon",disposition:"inventory",awardedAt:1796500000}};
  }
  if(path!==${JSON.stringify(REPLAY_STATE)}&&path!==${JSON.stringify(REPLAY_GUIDE)})throw new Error("unexpected path "+path);
- if(mode==="zero")return {ok:true,replay:{...base,used:17,remaining:0}};
+ if(mode==="zero"||mode==="journey-defeat")return {ok:true,replay:{...base,used:17,remaining:0}};
  if(mode==="active")return {ok:true,replay:{...base,activeRun:binding}};
  if(mode==="result")return {ok:true,replay:{...base,receipts:[receipt]}};
  return {ok:true,replay:{...base,pendingGear:collected?[]:base.pendingGear}};
@@ -58,6 +62,15 @@ function App(){const model=useReplay();return <CampaignReplay model={model} busy
 const root=document.getElementById("view");
 if(mode==="guide")mountRewardGuide(root,{apiPost:window.apiPost,onNavigate:()=>{}});
 else if(mode==="result")createRoot(root).render(<><ReplayResult run={binding} confirmed/><ReplayResult run={{...binding,runId:"wrong"}} confirmed/><ReplayResult run={{...binding,mode:"TRAINING"}} confirmed/></>);
+else if(mode?.startsWith("journey-")){
+ document.head.append(Object.assign(document.createElement("style"),{textContent:TACTICAL_CSS}));
+ const wrap=document.createElement("div");wrap.id="tacticalOpsRoot";wrap.dataset.open="1";root.replaceWith(wrap);wrap.append(root);
+ store.setState({foundationCompleted:true, progressionStatus:"ready",screen:"results",currentRunKey:binding.runId,
+   replayRun:binding,replayReceipt:mode==="journey-victory"?receipt:null,
+   replayOutcome:mode==="journey-victory"?"victory":mode==="journey-defeat"?"defeat":null,
+   progression:{version:1,revision:1,completed:true,operations:{"broken-signal":{status:"cleared",missions:{}}}}});
+ createRoot(root).render(<TacticalApp/>);
+}
 else createRoot(root).render(<App/>);
 `;
 const vite=await createServer({configFile:false,root:process.cwd(),logLevel:"error",server:{host:"127.0.0.1",port:0},plugins:[{
@@ -130,6 +143,31 @@ try{
  await guide.locator("summary").click();
  await guide.getByText("Verified rewarded victory:",{exact:false}).waitFor();
  assert.equal(await page.evaluate(()=>requests.some(r=>r.path.endsWith("/collect")||r.path.endsWith("/start")||r.path.endsWith("/replay/state"))),false);
+ for(const [width,mode] of [[320,"journey-defeat"],[390,"journey-victory"],[430,"journey-pending"]]){
+  await page.setViewportSize({width,height:844});
+  await page.goto(url+"?mode="+mode);
+  const resultScreen=page.getByRole("region",{name:"Operation 03 replay result"});
+  const next=resultScreen.getByRole("button",{name:"Choose another Silent Route replay"});
+  if(mode==="journey-pending"){
+   await resultScreen.getByRole("button",{name:"Retry confirmation"}).waitFor();
+   assert.equal(await next.count(),0);
+   continue;
+  }
+  await next.click();
+  const target=panel.getByLabel("Target slot for The Silent Route");
+  await target.waitFor();
+  assert.equal(await target.inputValue(),"ring","uses current server default, not old target lock");
+  assert.equal(await panel.getByText("The Silent Route",{exact:true}).evaluate(el=>el.closest("summary")===document.activeElement),true);
+  await panel.getByRole("button",{name:(mode==="journey-defeat"?"Training":"Rewarded Replay")+" · Dead Air"}).waitFor();
+  await target.selectOption("offhand");
+  assert.equal(await target.inputValue(),"offhand");
+  assert.ok(await page.evaluate(()=>requests.every(r=>r.path.endsWith("/state"))),"return and edit perform no writes");
+  await page.goto(url+"?mode="+mode);
+  await resultScreen.getByRole("button",{name:"Return to War Table"}).click();
+  await page.locator('[data-screen="war-table"]').waitFor({state:'attached'});
+  assert.equal(await target.isVisible(),false,"original generic exit retains the command view");
+  console.log("REPLAY_RETURN_PASS",width,mode);
+ }
  assert.deepEqual(faults,[]);
  console.log("PASS Phase 2 browser: mobile modes and targeting, rollover/pity/Supply, pending retry, accepted resume, receipt identity and read-only Reward Guide");
 }finally{await browser?.close();await vite.close();}

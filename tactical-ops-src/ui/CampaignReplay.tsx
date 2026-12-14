@@ -43,9 +43,20 @@ export function ReplayResult({run,confirmed,receipt}:{run:ReplayBinding;confirme
  return reward?<ReplayReceiptCard receipt={reward}/>:<p className="t-replay-receipt">Rewarded Replay · check confirmed receipts at the War Table.</p>;
 }
 
-export function CampaignReplay({model,busy,openReplay,resumeReplay,abandonReplay}:{model:ReturnType<typeof useReplay>;busy:boolean;
+export function CampaignReplay({model,busy,openReplay,resumeReplay,abandonReplay,focusOperation}:{model:ReturnType<typeof useReplay>;busy:boolean;focusOperation?:ReplayOperation;
  openReplay:(operationId:ReplayOperation,missionId:string,pick:ReplayPick)=>void;resumeReplay:(run:ReplayBinding)=>void;abandonReplay?:(run:ReplayBinding)=>void;}){
  const {state,publish}=model;
+ const replayDetails=useRef<HTMLDetailsElement>(null);
+ const hasFocusedOperation=useRef(false);
+ useEffect(()=>{
+  const details=replayDetails.current;
+  const summary=details?.querySelector("summary");
+  if(!details||!summary||hasFocusedOperation.current)return;
+  hasFocusedOperation.current=true;
+  details.open=true;
+  summary.focus({preventScroll:true});
+  summary.scrollIntoView({block:"start",behavior:"auto"});
+ },[state,focusOperation]);
  const [choices,setChoices]=useState<Record<string,string>>({});
  const [pending,setPending]=useState("");
  const [message,setMessage]=useState("");
@@ -98,7 +109,7 @@ export function CampaignReplay({model,busy,openReplay,resumeReplay,abandonReplay
     </div>
   </details>:null}
   <div className="t-replay-operations">
-   {state.enabled&&state.operations.map(op=>op.unlocked?<details key={op.id} className="t-replay-track">
+   {state.enabled&&state.operations.map(op=>op.unlocked?<details key={op.id} ref={op.id===focusOperation?replayDetails:undefined} className="t-replay-track">
     <summary><strong>{OP_LABELS[op.id]}</strong><small>OP {op.id.slice(2)}</small></summary>
     <div className="t-replay-trackbody">
      {reward?<p>Supply progress: {op.supplyWins % reward.runeDustEvery}/{reward.runeDustEvery} · 1 Rune Dust at the next milestone.</p>:null}
