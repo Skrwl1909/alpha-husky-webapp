@@ -8,6 +8,14 @@ const base='040831f33c34c1a1b02b282215097b0f8f4c0e1d';
 const heads=['02908d0c2e9d65c16efc406cff3fae3f6316cade','de5a506d1142b2c61eb8fd8e6b112d0eedfa9a0c'];
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1024});
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
+/* tools/verify_unified_tactical_presentation_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_unified_tactical_presentation_provenance.mjs').trim()) {
+ const expected='1224320bbbe64cd4c68624f01e980299dc378736';
+ assert.equal(git('rev-parse','HEAD:tools/verify_unified_tactical_presentation_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--no-filters','tools/verify_unified_tactical_presentation_provenance.mjs').trim(),expected);
+ const {verifyUnifiedTactical}=await import('./verify_unified_tactical_presentation_provenance.mjs');
+ verifyUnifiedTactical(expected);process.exit(0);
+}
 /* tools/verify_tactical_dead_relay_art_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_tactical_dead_relay_art_provenance.mjs').trim()) {
  const expected='c0d3f51555648afce43c817395fd4bf01995342f';

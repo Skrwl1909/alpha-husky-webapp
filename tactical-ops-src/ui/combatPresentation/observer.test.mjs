@@ -103,3 +103,73 @@ test("renderer paths are admitted once, preserve accepted endpoints, and never r
     o.setCombatPresentationAB(false);
   } finally {await vite.close();}
 });
+
+test("Courier lens uses exactly one fresh acknowledged hit and disarms on end",async()=>{
+  const vite=await createServer({configFile:false,server:{middlewareMode:true},cacheDir:"node_modules/.vite-courier-observer"});
+  try {
+    const o=await vite.ssrLoadModule("/tactical-ops-src/ui/combatPresentation/observer.ts");
+    const m=await vite.ssrLoadModule("/tactical-ops-src/ui/combatPresentation/tacticalLens.ts");
+    const actor={id:"alpha",team:"ally",role:"alpha",c:3,r:3,hp:50};
+    const target={id:"h2",team:"enemy",c:3,r:4,hp:33};
+    const hit={type:"damage",unitId:"h2",amount:7,text:"-7"};
+    const input={runId:"courier",revision:2,frameIndex:0,missionId:"dead-relay-courier",
+      before:{units:[actor,target],activeId:"alpha"},after:{units:[actor,{...target,hp:26}]},events:[hit],
+      skillId:"alpha-rend",interrupted:false,contactMs:290};
+    const before=structuredClone(input);
+    assert.equal(m.tacticalExchange(input).kind,"rend");
+    assert.equal(m.tacticalExchange({...input,missionId:"field-relay-intercept"}).kind,"rend");
+    assert.equal(m.tacticalExchange({...input,skillId:"alpha-strike"}).kind,"strike");
+    assert.equal(m.tacticalExchange({...input,skillId:"alpha-howl"}),null);
+    assert.equal(m.tacticalExchange({...input,interrupted:true}),null);
+    assert.equal(m.tacticalExchange({...input,reducedMotion:true}),null);
+    assert.equal(m.tacticalExchange({...input,events:[{...hit,amount:9}]}),null);
+    assert.equal(m.tacticalExchange({...input,events:[hit,hit]}),null);
+    assert.equal(m.tacticalExchange({...input,missionId:null}),null);
+    assert.deepEqual(input,before);
+    const lens=m.tacticalLens(m.tacticalExchange(input));
+    assert(lens.zoom>1 && lens.zoom<=1.86);
+    assert(Math.abs(lens.x)<=50*(lens.zoom-1) && Math.abs(lens.y)<=50*(lens.zoom-1));
+    const p=m.tacticalDamping();
+    assert.equal(p[0],0);assert.equal(p.at(-1),1);assert(p.every((x,i)=>!i||x>=p[i-1]));
+    o.setCombatPresentationAB(true,false);
+    o.observeConfirmedCombatFrame(input);
+    assert.equal(o.readCombatPresentation().exchange.contact,false);
+    o.confirmCombatPresentationContact({...input,revision:1},hit.unitId);
+    o.confirmCombatPresentationContact(input,"unrelated");
+    assert.equal(o.readCombatPresentation().exchange.contact,false);
+    o.confirmCombatPresentationContact(input,hit.unitId);
+    assert.equal(o.readCombatPresentation().exchange.contact,true);
+    o.endCombatPresentation(input.runId);
+    assert.equal(o.readCombatPresentation().exchange,null);
+    o.observeConfirmedCombatFrame(input);
+    assert.equal(o.readCombatPresentation().exchange,null);
+    o.observeConfirmedCombatFrame({...input,revision:3});
+    o.resetCombatPresentation(input.runId);
+    assert.equal(o.readCombatPresentation().exchange,null);
+    o.setCombatPresentationAB(false);
+  } finally {await vite.close();}
+});
+
+test("Courier posture cannot move the foot baseline or skip the planted stride finish",async()=>{
+  const vite=await createServer({configFile:false,server:{middlewareMode:true},cacheDir:"node_modules/.vite-courier-pose"});
+  try {
+    const {hybridIdleSlices,hybridStrideCell,hybridSkinScale}=await vite.ssrLoadModule("/tactical-ops-src/ui/combatPresentation/tacticalPose.ts");
+    for(let i=0;i<32;i++)for(const side of [false,true])for(const ready of [false,true]){
+      const slices=hybridIdleSlices(i/32,side,ready);
+      assert.equal(slices[0].y0,0);
+      assert.deepEqual(slices.at(-1),{from:160,to:184,y0:160,y1:184,shift:0});
+      for(const [j,row] of slices.entries()){
+        assert(row.y1>row.y0);
+        assert(Math.abs(row.shift)<=2);
+        if(j)assert.equal(slices[j-1].y1,row.y0,"no holes between slices");
+      }
+    }
+    for(const duration of [92,140,188,256]){
+      const frames=new Set(Array.from({length:duration+1},(_,i)=>hybridStrideCell(i,duration,2)));
+      assert.deepEqual([...frames],[2,3,4,5,6,7,8,9,1]);
+      assert.equal(hybridStrideCell(duration,duration,2),1);
+    }
+    assert(hybridSkinScale(.5)<hybridSkinScale(1));
+    assert.equal(hybridSkinScale(2),hybridSkinScale(1));
+  } finally {await vite.close();}
+});

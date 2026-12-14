@@ -10,6 +10,11 @@ import { confirmedSkillCue } from "./confirmedSkillCue";
 import { ConfirmedSkillFx } from "./ConfirmedSkillFx";
 import { Token } from "./Battle";
 import { useBattleSkinArt } from "./combatPresentation/SkinnedActor";
+import { tacticalHybridEnabled,useTacticalMotionPolicy } from "./combatPresentation/TacticalHybrid";
+import { arenaDefaultAppearance,arenaOwnSkinKey,confirmedArenaEdges,isArenaLocalAppearanceSlot } from "./combatPresentation/arenaPresentation";
+import { resolvePlayerIdentity } from "../host/identity";
+import { unitPresence } from "./unitVisual";
+import type {ConfirmedTraversal} from "./combatPresentation/motion";
 import { cellTouchStyle } from "./battlePresentation";
 import { tacticalActionImageForCommand, tacticalActionImageForSkill } from "./tacticalActionIcons";
 import { arenaRosterArt, commandArenaMatch, loadArenaReplay, loadArenaState, previewArenaMatch, saveArenaBuild, setArenaPublished, startArenaMatch,
@@ -20,7 +25,6 @@ import { FoundationProgressionError } from "../host/foundationProgression";
 const relayDiscoveryArt="/images/tactical_ops/presentation/command_deck/operations/alpha_wartable_dead_relay_v1.webp";
 const relayCrest="/images/tactical_ops/presentation/command_deck/mission_emblems/alpha_emblem_hold_v1_256.webp";
 const baseAlphaArt="/images/tactical_ops/alpha.png";
-const defaultArenaAppearance={equippedBattleSkinKey:"default"} as const;
 const rosterPortrait=(id:string)=>arenaRosterArt[id==="alpha"?"alpha":id==="ally-02"?"skirmisher":id==="ally-03"?"support":""];
 const arenaName=(name:string)=>name==="ALPHA"?"Howler":name;
 const group=(c:ArenaLegal)=>c.type==="skill"?c.skillId:c.type;
@@ -92,7 +96,12 @@ function motionSheet(sprite?:string){
 function compactMotion(){
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches || !!document.querySelector("html.ah-perf-lite,body.ah-perf-lite");
 }
-function Board({view,choices,busy,chosen,onCommand,tape}:{view:ArenaView;choices:ArenaLegal[];busy:boolean;chosen:string|null;onCommand:(c:ArenaLegal)=>void;tape:string}){
+function Board({view,choices,busy,chosen,onCommand,tape,steps}:{view:ArenaView;choices:ArenaLegal[];busy:boolean;chosen:string|null;onCommand:(c:ArenaLegal)=>void;tape:string;steps?:Record<string,ConfirmedTraversal>}){
+  const hybrid=tape.endsWith(":live")&&tacticalHybridEnabled();
+  const standardHybrid=useTacticalMotionPolicy(hybrid);
+  // Freeze this presentation choice per live board/match. Never applied to
+  // either side in historical playback or to custom art in an Arena DTO.
+  const key=useMemo(()=>(hybrid?arenaOwnSkinKey(resolvePlayerIdentity(),true):null),[tape,hybrid]);
   const last=useRef({tape,length:view.log.length});
   const [cue,setCue]=useState<{windup:boolean;view:ArenaView;rows:ArenaView["log"]}>();
   useEffect(()=>{
@@ -103,7 +112,7 @@ function Board({view,choices,busy,chosen,onCommand,tape}:{view:ArenaView;choices
     // Split a returned counterattack from the first skill. Never queue input,
     // and cancel both beats on a newer confirmation or a replay seek.
     const batch=view.log.slice(prior.length);
-    const animated=!compactMotion()&&!view.result;
+    const animated=(hybrid?standardHybrid:!compactMotion())&&!view.result;
     const first=batch.findIndex(row=>row.skillId);
     const reply=animated&&first>=0?batch.findIndex((row,i)=>i>first&&row.skillId):-1;
     const groups=reply<0?[batch]:[batch.slice(0,reply),batch.slice(reply)];
@@ -126,7 +135,7 @@ function Board({view,choices,busy,chosen,onCommand,tape}:{view:ArenaView;choices
     });
     timers.push(window.setTimeout(()=>setCue(undefined),reply<0?575:950));
     return ()=>timers.forEach(id=>window.clearTimeout(id));
-  },[view,tape]);
+  },[view,tape,hybrid,standardHybrid]);
   const cues=cue?.view===view?cue.rows:[];
   const windup=!!cue?.windup&&cue.view===view;
   const resolved=cues.flatMap(row=>row.events.map(event=>({event,row})));
@@ -150,7 +159,8 @@ function Board({view,choices,busy,chosen,onCommand,tape}:{view:ArenaView;choices
   });
   const skillCue=cueRows.find(row=>row.team==="ally")??cueRows.at(-1);
 
-  const atlas=useBattleSkinArt(defaultArenaAppearance);
+  const atlas=useBattleSkinArt(arenaDefaultAppearance);
+  const ownAtlas=useBattleSkinArt({equippedBattleSkinKey:key??undefined,source:"fallback"});
   const intents=new Map(choices.flatMap(c=>c.type==="move"?[[cellKey(c.c,c.r),c] as const]:[]));
   const targets=new Map(choices.flatMap(c=>c.type==="skill"&&c.targetId?[[c.targetId,c] as const]:[]));
   const place=(c:number,r:number)=>{const p=fieldPercentForGrid(c,r,cols,rows);return {left:`${p.x}%`,top:`${p.y}%`};};
@@ -162,7 +172,7 @@ function Board({view,choices,busy,chosen,onCommand,tape}:{view:ArenaView;choices
   const relaySide=presence.size===2?"contested":presence.has("ally")?"ally":presence.has("enemy")?"enemy":"neutral";
   const relay=relaySide==="contested"?"Contested":relaySide==="ally"?"Your squad inside":relaySide==="enemy"?"Opponent inside":"Unoccupied";
   const relayCells=new Set(zone.map(({c,r})=>cellKey(c,r)));
-  return <div className="t-arena-field-wrap" data-scored={!!scored||undefined} data-relay={relaySide} data-action={intents.size?"move":targets.size?"skill":"idle"}><div className="t-field t-arena-camera" aria-label="Duel battlefield">
+  return <div className="t-arena-field-wrap" data-tactical-hybrid={hybrid||undefined} data-scored={!!scored||undefined} data-relay={relaySide} data-action={intents.size?"move":targets.size?"skill":"idle"}><div className="t-field t-arena-camera" aria-label="Duel battlefield">
     <img className="t-field-art" src={missionBattlefield(getMissionDef("field-relay-recovery")).art} alt=""/><div className="t-field-grade"/>
     <div className="t-grid" aria-hidden>{Array.from({length:cols*rows},(_,i)=><i key={i} style={place(i%cols,Math.floor(i/cols))}/>)}</div>
     {zone.map(({c,r})=>{
@@ -181,8 +191,12 @@ function Board({view,choices,busy,chosen,onCommand,tape}:{view:ArenaView;choices
       const direction=recipient&&!moved?.has(u.id)&&!moved?.has(recipient)
         ?battle.units.find(other=>other.id===recipient):undefined;
       const contact=direction&&cues.find(row=>row.actorId===u.id&&["alpha-strike","alpha-rend","alpha-reach-rend"].includes(row.skillId??""))?.skillId;
-      return <Token key={u.id} unit={u} selected={active?.id===u.id&&!view.result} validTarget={targets.has(u.id)}
-      targeting={Boolean(chosen&&chosen!=="move"&&targets.size)} attacking={actorIds.has(u.id)} hitReacting={!windup&&Boolean(impact)} hitFrom={attacker} facingTarget={direction} battleSkin={u.role==="alpha"&&u.sprite===baseAlphaArt?atlas:null} inspecting={false} signalCarrier={false}
+      const local=hybrid&&isArenaLocalAppearanceSlot(u);
+      const skin=local&&ownAtlas?ownAtlas:u.role==="alpha"&&u.sprite===baseAlphaArt?atlas:null;
+      const path=hybrid?steps?.[u.id]:undefined;
+      return <Token key={u.id} unit={u} hybrid={hybrid} breathe={local&&standardHybrid&&!busy&&!chosen&&!cues.length}
+        traversal={path} presence={hybrid?unitPresence(u,battle.units,!!skin):0} impactKey={view.log.length} selected={active?.id===u.id&&!view.result} validTarget={targets.has(u.id)}
+      targeting={Boolean(chosen&&chosen!=="move"&&targets.size)} attacking={actorIds.has(u.id)} hitReacting={!windup&&Boolean(impact)} hitFrom={attacker} facingTarget={direction} battleSkin={skin} inspecting={false} signalCarrier={false}
       idleTarget={battle.units.filter(e=>e.team!==u.team&&!e.defeated).sort((a,b)=>Math.hypot(a.c-u.c,a.r-u.r)-Math.hypot(b.c-u.c,b.r-u.r))[0]}
       arena={{cols,rows,busy,windup,
         compact:u.r===0||living.some(v=>v!==u&&Math.abs(v.c-u.c)+Math.abs(v.r-u.r)===1),
@@ -291,6 +305,7 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
   const opLock=useRef(false);
   const alive=useRef(true);
   const match=state.match;
+  const transition=useRef<{match:ArenaMatch;steps:Record<string,ConfirmedTraversal>}|null>(null);
   const opponents=historyRival&&!state.opponents.some(o=>o.id===historyRival.id)?[historyRival,...state.opponents]:state.opponents;
   const enemy=opponents.find(o=>o.id===opponentId);
   const squadReady=squad[0]==="alpha"&&squad.length===3&&new Set(squad).size===3&&
@@ -348,7 +363,13 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
     if(!legal.includes(command))return;
     try{unlockAudio();}catch{/* Audio may be unavailable inside a WebView. */}
     setChosen(null);
-    void transact(async()=>{const next=await commandArenaMatch(match,command);if(alive.current)setState(s=>({...s,match:next}));},true);
+    void transact(async()=>{
+      const next=await commandArenaMatch(match,command);
+      if(alive.current){
+        transition.current={match:next,steps:tacticalHybridEnabled()?confirmedArenaEdges(match,next):{}};
+        setState(s=>({...s,match:next}));
+      }
+    },true);
   };
   const screenRef=useRef<HTMLDivElement>(null);
   const openTab=(next:typeof screen)=>{
@@ -507,7 +528,7 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
       <section hidden={Boolean(terminal&&!replay)} className="t-panel t-arena-battle" aria-label={replay?"Recorded duel replay":"Tactical Arena battlefield"}>
         <div className="t-arena-row t-arena-status"><div><strong>{replay?"Recorded replay":terminal?"Duel finished":`Round ${view.battle.round}`}</strong>
           </div><span className="t-duel-goal">First to 3</span><b aria-label="Relay score">Relay <span>{view.score.ally}</span> – <span>{view.score.enemy}</span></b></div>
-        <Board view={view} choices={replay?[]:choices} busy={busy} chosen={chosen} onCommand={submit} tape={replay?`${replayId}:replay`:`${match?.id}:live`}/>
+        <Board view={view} choices={replay?[]:choices} busy={busy} chosen={chosen} onCommand={submit} steps={!replay&&transition.current?.match===match?transition.current.steps:undefined} tape={replay?`${replayId}:replay`:`${match?.id}:live`}/>
         {replay?<><div className="t-arena-row">
           <button className="t-btn" disabled={replayIndex===0} onClick={()=>setReplayIndex(i=>i-1)}>Previous</button>
           <span role="status">{replayIndex+1} / {replay.frames.length}</span>

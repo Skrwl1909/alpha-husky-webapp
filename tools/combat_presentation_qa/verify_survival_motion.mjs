@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync,mkdirSync,writeFileSync} from "node:fs";
 import {createServer} from "vite";
 import {chromium} from "playwright";
+import {captureFrames} from "./capture_frames.mjs";
 
 const tape=JSON.parse(readFileSync("tools/fixtures/combat-presentation/field-survival.json","utf8"));
 const scene=`
@@ -14,10 +15,16 @@ import {getSkill} from "/tactical-ops-src/data/skills.ts";
 import {parseState} from "/tactical-ops-src/host/foundationProgression.ts";
 import {TACTICAL_CSS} from "/tactical-ops-src/styles.ts";
 import {setCombatPresentationAB} from "/tactical-ops-src/ui/combatPresentation/observer.ts";
+import {setTacticalHybridComparison} from "/tactical-ops-src/ui/combatPresentation/TacticalHybrid.ts";
 
 const tape=${JSON.stringify(tape)};
 const variant=new URLSearchParams(location.search).get("mode");
-setCombatPresentationAB(variant==="B");
+const hybrid=${process.env.UNIFIED_PRESENTATION_QA==="1"};
+setCombatPresentationAB(hybrid||variant==="B");
+if(hybrid){
+ setTacticalHybridComparison(variant==="B");
+ window.__PROFILE__={tacticalEquippedSkinKey:"frostborn"};
+}
 const style=document.createElement("style");style.textContent=TACTICAL_CSS;document.head.append(style);
 let cursor=0;
 const calls=[], errors=[], motion=new Set();
@@ -79,6 +86,13 @@ try{
   await page.getByRole("button",{name:/^(RESUME SQUAD SURVIVAL|DEPLOY SQUAD)$/}).click();
   await page.locator(".t-field").waitFor();
   assert.deepEqual(state(await page.evaluate(()=>qa.store.getState().battle)),state(tape.initial.recover.battle));
+  const unified=process.env.UNIFIED_PRESENTATION_QA==="1";
+  if(unified){
+   await page.locator('.t-token.ally.alpha canvas[data-unit-skin="frostborn"]').waitFor({state:"attached"});
+   assert.equal(await page.locator("[data-tactical-hybrid]").count(),variant==="B"?1:0);
+  }
+  const stop=await captureFrames(page,process.env.UNIFIED_CAPTURE,"field-"+variant);
+  if(process.env.UNIFIED_CAPTURE)await page.waitForTimeout(1000);
   const snapshots=[];
   for(const [i,step] of tape.steps.entries()){
    const command=step.request.command;
@@ -102,8 +116,11 @@ try{
   assert.equal(final.result.xpGranted,8);
   assert.equal(final.result.bonesGranted,16);
   assert.equal(final.result.settlementReceipt.runId,tape.result.settlementReceipt.runId);
-  if(variant==="A")assert.deepEqual(final.motion,[]);
-  else {assert(final.motion.length>=3);assert.deepEqual(snapshots,cases[0].snapshots);}
+  if(variant==="A"&&!unified)assert.deepEqual(final.motion,[]);
+  else assert(final.motion.length>=3);
+  if(variant==="B")assert.deepEqual(snapshots,cases[0].snapshots);
+  if(process.env.UNIFIED_CAPTURE)await page.waitForTimeout(700);
+  await stop();
   cases.push({variant,snapshots,motion:final.motion,result:final.result});
   await page.screenshot({path:output+"/"+variant+".png"});
   console.log("PASS",variant,tape.steps.length,"real Survival worker commands;",final.motion.length,"visual paths; identical receipt +8 XP/+16 Bones");
