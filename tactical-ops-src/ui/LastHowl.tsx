@@ -4,7 +4,67 @@ import type { LastHowlScore, LastHowlView } from "../combat/lastHowlAuthority";
 import { getHost } from "../host/bridge";
 import { useBattleStore } from "../store/battleStore";
 import { buildIdentity } from "./skillEffectView";
-import { LastHowlRewards } from "./lastHowlRewards";
+import { LastHowlRewards, lastHowlWeekEnds } from "./lastHowlRewards";
+import { useRewardCatalog, type RewardGuideModel } from "../host/useRewardCatalog";
+
+const materials = [["bones","Bones"],["scrap","Scrap"],["rune_dust","Rune Dust"]] as const;
+type SupplyState = {status:"loading"|"unknown"|"off"} | {
+  status:"on"; week:string; reset:number; amounts:string[]|null; rows:{label:string;claimed:boolean|null}[];
+};
+
+function supplyFromCatalog(model: RewardGuideModel): SupplyState {
+  if (!model.availability.lastHowlMode || !model.availability.lastHowlRewards) return {status:"off"};
+  const id = "tactical:last-howl";
+  if (model.source(id)?.status !== "conditional") return {status:"unknown"};
+  const offers = model.offersForSource(id).filter(row => row.status === "conditional");
+  const supply = offers.find(row => row.id === id+":top-runs");
+  const d = supply?.details;
+  const reset = lastHowlWeekEnds(d?.currentWeek);
+  if (reset === null || reset <= Date.now()) return {status:"unknown"};
+  const accumulated = materials.map(([key,name]) => {
+    const used = d?.weeklyEarned?.[key], limit = d?.weeklyLimit?.[key];
+    return Number.isSafeInteger(used) && Number.isSafeInteger(limit) && used >= 0 && used <= limit
+      ? `${used}/${limit} ${name}` : null;
+  });
+  const rows = [3,5,7,10].flatMap(wave => {
+    const offer = offers.find(row => row.id === id+":milestone:"+wave && row.details.currentWeek === d.currentWeek);
+    if (!offer) return [];
+    const bonus = offer.grants.map(grant => {
+      const reward = model.reward(grant.rewardId);
+      return reward && materials.some(([key]) => key === reward.key) && grant.quantityKind === "fixed" && grant.amount > 0
+        ? `${grant.amount} ${reward.name}` : null;
+    }).filter(Boolean);
+    return bonus.length === offer.grants.length ? [{label:`Wave ${wave}: ${bonus.join(" · ")}`,claimed:offer.progress?.claimed ?? null}] : [];
+  });
+  return {status:"on",week:d.currentWeek,reset,amounts:accumulated.every(x=>x!==null)?accumulated:null,rows};
+}
+
+function LastHowlWeeklySupply() {
+  const {state,check}=useRewardCatalog();
+  const [,recheck]=useState(0);
+  const supply=state.status==="ready" ? supplyFromCatalog(state.model) : null;
+  const reset=supply?.status==="on" ? supply.reset : null;
+  useEffect(()=>{
+    if (reset===null || reset<=Date.now()) return;
+    const timer=window.setTimeout(()=>recheck(n=>n+1),reset-Date.now());
+    return ()=>window.clearTimeout(timer);
+  },[reset]);
+  const fresh=supply?.status==="on" && supply.reset>Date.now() ? supply : null;
+  return <>
+    <button className="t-btn" type="button" disabled={state.status==="loading"} onClick={()=>void check()}>CHECK WEEKLY SUPPLY</button>
+    <div role="status" aria-label="Last Howl weekly supply">
+      {state.status==="loading" ? <p>Checking the Reward Guide…</p> : null}
+      {supply?.status==="off" ? <p>The server reports that new Last Howl rewards are disabled. Existing records are unaffected.</p> : null}
+      {state.status==="error" || supply?.status==="unknown" || supply?.status==="on" && !fresh ? <p>Current supply could not be confirmed. Check again before deploying.</p> : null}
+      {fresh ? <>
+        <p>Weekly supply rules are enabled. The server confirms eligibility when a new run is accepted.</p>
+        <p>{fresh.week} · Resets {new Date(fresh.reset).toISOString().slice(0,10)} at 00:00 UTC.</p>
+        <p>{fresh.amounts ? `Earned this week: ${fresh.amounts.join(" · ")}.` : "No confirmed weekly totals were supplied. This does not mean zero earned."}</p>
+        {fresh.rows.length ? <ul>{fresh.rows.map((row)=><li key={row.label}>{row.label} · {row.claimed===true?"claimed":row.claimed===false?"not claimed":"claim status unavailable"}</li>)}</ul> : null}
+      </> : null}
+    </div>
+  </>;
+}
 
 function PersonalBest({ best }: { best: LastHowlScore | null }) {
   return <p>PERSONAL BEST {best ? `· ${best.completedWaves} WAVES · ${best.kills} KILLS` : "· —"}</p>;
@@ -30,10 +90,19 @@ export function LastHowlCard() {
       <div className="t-cdv2-operation-record" aria-label="Personal best">
         <span><small>BEST WAVES</small><strong>{summary.best?.completedWaves ?? "—"}</strong></span>
         <span><small>BEST KILLS</small><strong>{summary.best?.kills ?? "—"}</strong></span>
-        <span className="t-cdv2-record-badge">{active ? "IN PROGRESS" : (summary as { rewardsVersion?: number }).rewardsVersion === 1 ? "WEEKLY SUPPLY" : "ENDLESS RUN"}</span>
+        <span className="t-cdv2-record-badge">{active ? "IN PROGRESS" : "ENDLESS RUN"}</span>
       </div>
       <p className="t-cdv2-build-note">{paused ? "This run is paused, but it is still active. Review it to keep it or explicitly abandon it."
         : active ? "Resume with the build saved at deployment." : "New deployment · uses your current saved skills."}</p>
+      <details className="t-detail">
+        <summary>Run goals &amp; reward rules</summary>
+        <p>{summary.best ? <>Personal challenge: clear wave {summary.best.completedWaves + 1} to improve your waves record.</>
+          : "Personal challenge: finish a run to set your first survival record."}</p>
+        <LastHowlWeeklySupply />
+        <p>Last Result shows what was confirmed for that run, not your live balance.</p>
+        <p>When a run is eligible for weekly supply, finish with at least 3 waves cleared. Only the best three runs earn supply; a better run pays the difference. Milestones at waves 3, 5, 7 and 10 pay once per week.</p>
+        <p>Weekly cap: 96 Bones, 25 Scrap, 2 Rune Dust. The week starts Monday at 00:00 UTC; an eligible run counts toward the week it started. Abandoning pays nothing. Scrap and Rune Dust can go toward equipment upgrades in Forge.</p>
+      </details>
       {active && acceptedPower ? <dl className="t-run-power-inline" aria-label="Server-confirmed combat power" data-power-source="accepted-meaningful-power">
         <div><dt>POWER V1 (TEST)</dt><dd>LOCKED</dd></div>
         {(["hp","atk","def","spd"] as const).map(stat => <div key={stat}><dt>{stat.toUpperCase()}</dt><dd>{acceptedPower.alpha[stat]}</dd></div>)}
@@ -89,7 +158,7 @@ export function LastHowlHud({ view }: { view: LastHowlView }) {
   </div>;
 }
 
-export function LastHowlResults({ view }: { view: LastHowlView }) {
+export function LastHowlResults({ view, reviewSpecialOps }: { view: LastHowlView; reviewSpecialOps?: () => void }) {
   const open = useBattleStore(s => s.openLastHowl);
   const busy = useBattleStore(s => s.busy);
   const error = useBattleStore(s => s.progressionError);
@@ -111,7 +180,7 @@ export function LastHowlResults({ view }: { view: LastHowlView }) {
     <div className="t-last-howl-actions">
       {!paused ? <button type="button" className="t-btn t-btn-primary" disabled={busy} onClick={() => void open("start", view.runId)}>TRY AGAIN</button> : null}
       <button type="button" className="t-btn" disabled={!forge} onClick={forge}>UPGRADE IN FORGE</button>
-      <button type="button" className="t-btn" onClick={leave}>WAR TABLE</button>
+      <button type="button" className="t-btn" disabled={busy} onClick={reviewSpecialOps ?? leave}>{reviewSpecialOps ? "SPECIAL OPERATIONS" : "WAR TABLE"}</button>
     </div>
   </section></div>;
 }

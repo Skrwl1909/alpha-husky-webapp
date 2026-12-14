@@ -15,6 +15,7 @@ export function CounterstrikeCard({archive=false}:{archive?:boolean}){
   {archive?<><p>{summary.lastResult ? "Last recorded attempt ended in "+(summary.lastResult.victory?"victory":"defeat")+".":""}</p><p>{recorded?"Relay secured in "+recorded.rounds+" rounds. First clear recorded.":"No first clear recorded."}</p>
    <p>{summary.intelConsumedByRunId?summary.lastResult?.intelStatus==="APPLIED"?"RECON Intel was applied in this operation.":"RECON Intel was used in an earlier accepted run.":"RECON Intel has no recorded consumption."}</p></>:
    <p>{summary.activeRunId?"Resume with the squad and Intel conditions frozen at deployment.":COUNTERSTRIKE_MISSION.briefCopy}</p>}
+  {!archive ? <p><strong>{recorded ? "First clear recorded" : "First clear not recorded"}</strong> · Securing the relay records mission completion. Replays are for practice; no currency or Commander rewards.</p> : null}
   {summary.blocked?<p>Complete the accepted operation already in progress before starting COUNTERSTRIKE.</p>:null}
   {!summary.available&&!summary.activeRunId?<p>Requires the completed GHOST SIGNAL RECON chapter and server availability.</p>:null}
   <button className="t-btn t-btn-primary" disabled={summary.blocked||(!summary.available&&!summary.activeRunId)} onClick={open}>
@@ -80,7 +81,7 @@ export function CounterstrikeSignal(){
  </div></>;
 }
 
-export function CounterstrikeResults(){
+export function CounterstrikeResults({reviewSpecialOps}:{reviewSpecialOps:()=>void}){
  const result=useBattleStore(s=>s.counterstrikeResult),summary=useBattleStore(s=>s.progression?.counterstrike);
  const open=useBattleStore(s=>s.openCounterstrikeBrief),next=useBattleStore(s=>s.openOperationBrief),back=useBattleStore(s=>s.backToHub);
  const nextMission=summary?.nextMissionId?getMissionDef(summary.nextMissionId):null;
@@ -94,7 +95,7 @@ export function CounterstrikeResults(){
   <div className="t-counterstrike-actions">
    {nextMission&&result?.victory?<button className="t-btn t-btn-primary" onClick={()=>next(nextMission.missionId)}>NEXT AVAILABLE · {nextMission.name}</button>:null}
    <button className="t-btn" onClick={open}>{result?.victory?"REPLAY FALSE RELAY":"RETRY FALSE RELAY"}</button>
-   <button className="t-btn" onClick={back}>WAR TABLE / ARCHIVE</button>
+   <button className="t-btn" onClick={result ? reviewSpecialOps : back}>{result ? "SPECIAL OPERATIONS" : "WAR TABLE / ARCHIVE"}</button>
   </div>
  </section></div>;
 }

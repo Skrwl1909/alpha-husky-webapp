@@ -17,6 +17,7 @@ import {CounterstrikeCard,CounterstrikeBrief,CounterstrikeResults} from "./Count
 import {COUNTERSTRIKE_ID} from "../data/counterstrike";
 import { getHost } from "../host/bridge";
 import { LastHowlCard, LastHowlResults } from "./LastHowl";
+import { TacticalCollection } from "./TacticalCollection";
 import { FieldOpResults, SpecialFieldOpResults } from "./FieldOpResults";
 import { StoryResultView } from "./StoryResultView";
 import { MissionPreparation, OperationPlate } from "./OperationPresentation";
@@ -291,12 +292,27 @@ function holdBrief(progression: FoundationProgressionState | null) {
   return { mission: resolved, copy: `${trace} · HOUND round ${round}. ${entry} entry.` };
 }
 
-function WarTable({openArena, replayReturn}:{openArena:(state:ArenaState)=>void; replayReturn:boolean}) {
-  const [deckTab, setDeckTab] = useState<"command" | "missions" | "squad" | "archive">(replayReturn?"missions":"command");
+type WarTableReturn = "replay" | "challenges" | null;
+function WarTable({openArena, returnTarget}:{openArena:(state:ArenaState)=>void; returnTarget:WarTableReturn}) {
+  const replayReturn = returnTarget === "replay";
+  const [deckTab, setDeckTab] = useState<"command" | "missions" | "squad" | "archive">(returnTarget?"missions":"command");
   // Category selection is presentation state only; it never starts or accepts a run.
-  const [operationCategory, setOperationCategory] = useState<WarTableCategory | null>(replayReturn?"campaign":null);
+  const [operationCategory, setOperationCategory] = useState<WarTableCategory | null>(returnTarget==="replay"?"campaign":returnTarget);
   const deckRef = useRef<HTMLDivElement>(null);
   const categoryFocus = useRef(false);
+  const campaignRewardFocus = useRef(false);
+  const campaignRewards = useRef<HTMLDivElement>(null);
+  const reviewCampaignRewards = () => {
+    campaignRewardFocus.current = true;
+    setOperationCategory("campaign");
+    setDeckTab("missions");
+  };
+  useEffect(() => {
+    if (deckTab !== "missions" || operationCategory !== "campaign" || !campaignRewardFocus.current) return;
+    campaignRewardFocus.current = false;
+    campaignRewards.current?.focus({preventScroll:true});
+    campaignRewards.current?.scrollIntoView({block:"start",behavior:"auto"});
+  }, [deckTab,operationCategory]);
   const browseCategory = (category: WarTableCategory | null) => {
     categoryFocus.current = true;
     setOperationCategory(category);
@@ -500,6 +516,37 @@ function WarTable({openArena, replayReturn}:{openArena:(state:ArenaState)=>void;
       ? "RECOVER SIGNAL CLEARED · SIGNAL COMMANDER AVAILABLE"
       : "BREACH CLEARED · RECOVER SIGNAL UNLOCKED";
 
+  const currentBoard = Boolean(field?.board && field.board.nextRotationAt * 1000 > Date.now() && !progressionError && !loading);
+  const fieldGoals = currentBoard ? activeMissionDefs.filter(m => authoritySupported(progression,m.missionId))
+    .map(m => ({mission:m, eligibility:deriveMissionPresentation(m,field).rewardEligibility})) : [];
+  const nextFieldGoal = accepted.length ? undefined : (fieldGoals.find(({eligibility}) => eligibility.clear === "AVAILABLE")
+    ?? fieldGoals.find(({eligibility}) => eligibility.challenge === "AVAILABLE"));
+  const reviewFieldBoard = () => {
+    setSelectedFieldOp(nextFieldGoal?.mission.missionId ?? null);
+    browseCategory("field-ops");
+  };
+  const reviewSquadBuild = () => {
+    setAtlasTarget(null);
+    setSquadView("skillbook");
+    setDeckTab("squad");
+    deckRef.current?.scrollTo({top:0});
+  };
+  const masteryAction = (route:ReturnType<typeof commandPurpose>) => {
+    return [route.primary,...route.alternatives].find(action=>action && !action.resume &&
+      (action.masteryChallenge || action.title === "RELAY MASTERY · 0/1"));
+  };
+  const reviewCollectionGoal = (target:"mastery"|"field"|"campaign"|"forge") => {
+    if (target==="mastery") {
+      const state=useBattleStore.getState();
+      const action=masteryAction(commandPurpose(state.progression));
+      if (state.screen==="war-table" && state.progressionStatus==="ready" && !state.busy && !state.progressionCommitPending && action)
+        openPurposeBrief(action);
+    } else if (target==="field") reviewFieldBoard();
+    else if (target==="campaign") browseCategory("campaign");
+    else getHost().openForge?.();
+  };
+  const collection=<TacticalCollection canReviewMastery={!loading && !accepted.length && Boolean(masteryAction(purposeRoute))}
+    openGoal={reviewCollectionGoal}/>;
   const carrierJamEntry = canOpenCarrierJam(progression) ?
     <button type="button" className="t-btn" onClick={() => useBattleStore.getState().openOperationBrief("field-relay-recovery", undefined, undefined, true)}>RELAY RECOVERY · CARRIER JAM</button> : null;
 
@@ -775,25 +822,41 @@ function WarTable({openArena, replayReturn}:{openArena:(state:ArenaState)=>void;
 
         {deadRelay?.status !== "cleared" || operationCategory === "campaign" ? deadRelayCampaign : null}
         <C1CampaignCard ladderEnabled={ladder.state?.enabled} replayResumeAvailable={Boolean(replayModel.state?.activeRun)} refreshReplay={()=>void replayModel.reload()}/>
-        <CampaignLadder model={ladder} onClaimed={syncLadderProgression}/>
-        {replayPanel}
+        <div ref={campaignRewards} tabIndex={-1} role="region" aria-label="Campaign rewards and replay">
+          <CampaignLadder model={ladder} onClaimed={syncLadderProgression}/>
+          {replayPanel}
+          {!ladder.state?.enabled && !replayModel.state?.enabled ? <p>Check Campaign reward availability here. No campaign payout is promised until the server confirms it.</p> : null}
+        </div>
         </> : null}
         {showChallenges ? <>
-        {operationCategory === "challenges" ? <section className="t-panel t-wtv2-challenge-access" aria-label="Field challenges">
+        {operationCategory === "challenges" ? <section className="t-panel t-wtv2-challenge-access" style={{padding:14,marginBottom:10}} aria-label="Field challenges">
           <span className="t-kicker">FIELD CHALLENGES</span>
           <h2 className="t-title">SPECIAL OPERATIONS</h2>
-          {carrierJamEntry}
-          <p>Check the active Field Ops for objective challenges and eligible deployments. Review your contracts and advanced opportunities in Command.</p>
+          <p>First clears and survival records are shown below. For a new objective, check this rotation’s Field Ops. Between runs, use Forge materials to improve your equipment or review your saved squad abilities.</p>
           <div className="t-wtv2-link-row">
-            <button type="button" className="t-btn" onClick={() => browseCategory("field-ops")}>VIEW FIELD OPS</button>
-            <button type="button" className="t-btn" onClick={() => { setOperationCategory(null); setDeckTab("command"); deckRef.current?.scrollTo({ top: 0 }); }}>COMMAND RECORDS</button>
+            <button type="button" className="t-btn t-btn-primary" onClick={reviewFieldBoard}>{nextFieldGoal ? "OPEN FIELD GOAL" : "FIELD OPS BOARD"}</button>
+            <button type="button" className="t-btn" onClick={reviewSquadBuild}>REVIEW BUILD</button>
+            {getHost().openForge ? <button type="button" className="t-btn" onClick={getHost().openForge}>OPEN FORGE</button> : null}
           </div>
+          <details className="t-detail">
+            <summary>Other ways to progress</summary>
+            <p>Check Campaign first-clear rewards and replay allowance, or see which quests the server has marked ready. These are separate from your Special Ops records.</p>
+            <div className="t-wtv2-link-row">
+              <button type="button" className="t-btn" onClick={reviewCampaignRewards}>CAMPAIGN REWARDS</button>
+              {getHost().openQuests ? <button type="button" className="t-btn" onClick={getHost().openQuests}>QUEST BOARD</button> : null}
+            </div>
+          </details>
+          {collection}
+          {nextFieldGoal ? <p><strong>{nextFieldGoal.mission.name}</strong> · {nextFieldGoal.eligibility.clear === "AVAILABLE" ? "First clear open this rotation." : "Optional challenge still open on a cleared mission."}</p> : null}
+          {carrierJamEntry ? <p>Carrier Jam is recorded practice only. Try a paired extraction, then try stopping the jammer instead.</p> : null}
+          {carrierJamEntry}
         </section> : null}
         <TacticalArenaEntry capable={progression?.tacticalArenaV1===true} command={false} onOpen={openArena}/>
         <CounterstrikeCard />
         {progression?.lastHowl ? <LastHowlCard /> : null}
         {trials?.enabled || trials?.activeRun ? <section className="t-panel t-wt-section" aria-label="Relay Pressure levels">
-          <div className="t-wt-section-head"><div><span className="t-kicker">SIX TACTICAL TESTS</span><h2 className="t-title">SIGNAL TRIALS</h2></div><strong>{trials.highestCleared}/6</strong></div>
+          <div className="t-wt-section-head"><div><span className="t-kicker">SIX TACTICAL TESTS</span><h2 className="t-title">SIGNAL TRIALS</h2></div><strong>{trials.highestCleared}/6 CLEARED</strong></div>
+          <p>A first clear unlocks the next pressure level, up to Trial 6. Replays are for practice; no currency or Commander points. Clears do not reset with Field Ops.</p>
           <div className="t-brief-grid t-wt-canon-grid">{Array.from({length:6},(_,i)=>i+1).map(level=>{
             const mission=relayPressureMission(level,signalTrialRevision(level,trials));
             const unlocked=level<=trials.highestCleared+1 || trials.activeRun?.level===level;
@@ -810,6 +873,10 @@ function WarTable({openArena, replayReturn}:{openArena:(state:ArenaState)=>void;
             </div>
             <span className="t-cd-live-count">{activeMissionIds.length} ACTIVE</span>
           </div>
+          {currentBoard && rotationProgress?.cycleId === field?.board?.cycleId && rotationProgress ? <p>
+            <strong>{rotationProgress.securedCount}/{rotationProgress.total} secured</strong> · Rotates {rotationLabel}.
+            {" "}First-clear eligibility renews with the rotation, not on a replay. Replays can still count toward an unfinished optional challenge.
+          </p> : <p>Refresh the War Table to confirm the active rotation and reward eligibility.</p>}
           {carrierJamEntry}
           {operationCategory === "field-ops" && !activeMissionDefs.length ? <p className="t-wtv2-empty" role="status">No Field Ops on the board. Refresh to check the rotation.</p> : null}
           <nav className="t-op-selector" aria-label="Select a Field Op">
@@ -887,7 +954,7 @@ function WarTable({openArena, replayReturn}:{openArena:(state:ArenaState)=>void;
           <WarTablePlate plate="signal-atlas" />
           {atlasTarget
           ? <SkillbookPanel onClose={() => { setAtlasTarget(null); setDeckTab("command"); }} onOpenMastery={() => { setAtlasTarget(null); setSquadView("mastery"); }} target={atlasTarget} />
-          : <SkillbookPanel onClose={() => setDeckTab("command")} onOpenMastery={() => setSquadView("mastery")} />}
+          : <SkillbookPanel onClose={() => operationCategory === "challenges" ? browseCategory("challenges") : setDeckTab("command")} onOpenMastery={() => setSquadView("mastery")} />}
         </>}
 
 
@@ -895,6 +962,7 @@ function WarTable({openArena, replayReturn}:{openArena:(state:ArenaState)=>void;
         {deckTab === "archive" ? <div className="t-command-pane" aria-label="Legacy records">
         <WarTablePlate plate="legacy" />
         <CinematicArchive />
+        {collection}
         <TacticalHonorsCollection />
         <CounterstrikeCard archive />
         {deadRelay?.status === "cleared" ? deadRelayCampaign : null}
@@ -1543,7 +1611,7 @@ function Sector() {
   );
 }
 
-function Results() {
+function Results({reviewSpecialOps}:{reviewSpecialOps:()=>void}) {
   const resultFieldContext = useBattleStore((s) => s.currentFieldContext);
   const selectedTrialLevel = useBattleStore((s) => s.selectedTrialLevel);
   const trialResult = useBattleStore((s) => s.trialResult);
@@ -1673,7 +1741,7 @@ function Results() {
       <span className="t-kicker">SIGNAL TRIAL {selectedTrialLevel}/6 · RELAY PRESSURE</span><h2 className="t-title">{verified ? verified.victory ? "TRIAL CLEARED" : "TRIAL FAILED" : "RECORDING TRIAL"}</h2>
       <p>{verified ? verified.victory ? `Level ${selectedTrialLevel} recorded. ${selectedTrialLevel<6?"Next pressure level unlocked.":"All six Trials cleared."}` : verified.failureReason==="DEADLINE" ? "The relay was not secured before the deadline. Reposition earlier and protect the holder." : "Your squad fell before securing the relay." : "Save this result to unlock the next trial."}</p>
       <p>Turns: {results.turns} · Squad standing: {results.squadStanding}/{results.squadDeployed} · No currency or Commander rewards.</p>
-      {verified ? <div className="t-brief-actions"><button className="t-btn t-btn-primary" type="button" onClick={()=>continueOnboarding(verified.victory)}>{verified.victory ? selectedTrialLevel===6 ? "REPLAY FINAL TRIAL" : `NEXT TRIAL ${next}` : "RETRY TRIAL"}</button><button className="t-btn" type="button" onClick={backToHub}>WAR TABLE</button></div> : <button className="t-btn t-btn-primary" type="button" disabled={progressionCommitPending} onClick={()=>void saveTrialResult()}>{progressionCommitPending?"RECORDING…":"RETRY RECORDING"}</button>}
+      {verified ? <div className="t-brief-actions"><button className="t-btn t-btn-primary" type="button" onClick={()=>continueOnboarding(verified.victory)}>{verified.victory ? selectedTrialLevel===6 ? "REPLAY FINAL TRIAL" : `NEXT TRIAL ${next}` : "RETRY TRIAL"}</button><button className="t-btn" type="button" onClick={selectedTrialLevel===6 && verified.victory ? reviewSpecialOps : backToHub}>{selectedTrialLevel===6 && verified.victory ? "SPECIAL OPERATIONS" : "WAR TABLE"}</button></div> : <button className="t-btn t-btn-primary" type="button" disabled={progressionCommitPending} onClick={()=>void saveTrialResult()}>{progressionCommitPending?"RECORDING…":"RETRY RECORDING"}</button>}
       {progressionError ? <p role="alert">{progressionError}</p>:null}
     </div></div></div>;
   }
@@ -1732,7 +1800,7 @@ function Results() {
             useBattleStore.getState().openOperationBrief("field-relay-recovery", undefined, undefined, true) : backToHub()}
             disabled={progressionCommitPending}>
             {rematch ? retryLabel : "Return to War Table"}</button>
-          {rematch ? <p>{retryHint}</p> : null}
+          {rematch ? <><p>{retryHint}</p><button type="button" className="t-btn" disabled={progressionCommitPending} onClick={reviewSpecialOps}>SPECIAL OPERATIONS</button></> : null}
         </> : <button type="button" className="t-btn" disabled={progressionCommitPending} onClick={() => void saveFieldResult()}>{progressionCommitPending ? "Recording…" : "Retry recording"}</button>}
         {progressionError ? <p role="alert">{progressionError}</p> : null}
       </section></div></div>;
@@ -1976,12 +2044,16 @@ export function TacticalApp({defense,arenaEntry}:{defense?:{state:ArenaState; id
   const receipt = firstSession()?.view().result;
 
   const screen = useBattleStore((s) => s.screen);
-  const [replayReturn,setReplayReturn]=useState(false);
-  useEffect(()=>{if(screen!=="war-table")setReplayReturn(false);},[screen]);
-  const returnToReplay=()=>{
-    useBattleStore.getState().backToHub();
-    if(useBattleStore.getState().screen==="war-table")setReplayReturn(true);
+  const [returnTarget,setReturnTarget]=useState<WarTableReturn>(null);
+  useEffect(()=>{if(screen!=="war-table")setReturnTarget(null);},[screen]);
+  const returnToWarTable=(target:WarTableReturn)=>{
+    const state=useBattleStore.getState();
+    if(state.busy||state.progressionCommitPending) return;
+    state.backToHub();
+    if(useBattleStore.getState().screen==="war-table")setReturnTarget(target);
   };
+  const reviewSpecialOps=()=>returnToWarTable("challenges");
+  const returnToReplay=()=>returnToWarTable("replay");
   const [arena,setArena]=useState<ArenaState|null>(defense?.state??arenaEntry??null);
   useEffect(()=>{if(defense||arenaEntry)setArena(defense?.state??arenaEntry??null);},[defense,arenaEntry]);
   useEffect(()=>{if(screen!=="war-table")setArena(null);},[screen]);
@@ -2027,11 +2099,11 @@ export function TacticalApp({defense,arenaEntry}:{defense?:{state:ArenaState; id
       {receipt?.confirmed ? <RecordedFirstResult receipt={receipt} /> : <>
       {screen === "hub" ? <Hub /> : null}
       {screen === "war-table" ? arena ? <TacticalArena key={arena===defense?.state?defense.id:"arena"} initial={arena}
-        defense={arena===defense?.state?defense:undefined} onExit={()=>setArena(null)}/> : <WarTable openArena={setArena} replayReturn={replayReturn}/> : null}
+        defense={arena===defense?.state?defense:undefined} onExit={()=>setArena(null)}/> : <WarTable openArena={setArena} returnTarget={returnTarget}/> : null}
       {screen === "brief" ? useBattleStore.getState().selectedMissionId===COUNTERSTRIKE_ID ? <CounterstrikeBrief/> : <Brief /> : null}
       {screen === "battle" ? <><BattleScreen />{!replayOp03?<><DeadAirArrival key={"dead:"+useBattleStore.getState().currentRunKey}/><C1ArrivalCinematic key={useBattleStore.getState().currentRunKey}/></>:null}</> : null}
       {screen === "sector" ? <Sector /> : null}
-      {screen === "results" ? replayOp03 ? <Op03ReplayResult returnToReplay={returnToReplay}/> : isDeadAirRun(useBattleStore.getState().currentRunKey) ? <DeadAirResults/> : isColdRun(useBattleStore.getState().currentRunKey) ? <C1CampaignResults/> : useBattleStore.getState().selectedMissionId===COUNTERSTRIKE_ID ? <CounterstrikeResults/> : lastHowl ? <LastHowlResults view={lastHowl} /> : <Results /> : null}
+      {screen === "results" ? replayOp03 ? <Op03ReplayResult returnToReplay={returnToReplay}/> : isDeadAirRun(useBattleStore.getState().currentRunKey) ? <DeadAirResults/> : isColdRun(useBattleStore.getState().currentRunKey) ? <C1CampaignResults/> : useBattleStore.getState().selectedMissionId===COUNTERSTRIKE_ID ? <CounterstrikeResults reviewSpecialOps={reviewSpecialOps}/> : lastHowl ? <LastHowlResults view={lastHowl} reviewSpecialOps={reviewSpecialOps} /> : <Results reviewSpecialOps={reviewSpecialOps}/> : null}
       {screen === "defeat" ? <Defeat /> : null}
       </>}
     </div>

@@ -423,17 +423,27 @@ export async function open(missionId?: string, defense?: {state:ArenaState; id:s
   }
   const el = ensureRoot();
   const hostWindow = window as Window & { Arena?: { open?: (options: { petId?: string; tab: "passives"; onReturn: () => void }) => unknown } };
-  const { FieldRecord: fieldRecord, Forge: forge, HomeNav: homeNav, Inventory: inventory, Badges: badges, openFramesModal, ensureArenaLoaded } = window as Window & {
+  const { FieldRecord: fieldRecord, Forge: forge, HomeNav: homeNav, RewardGuide: rewardGuide, Inventory: inventory, Badges: badges, openFramesModal, ensureArenaLoaded } = window as Window & {
     FieldRecord?: { openSelf?: (options: { focusService: boolean }) => Promise<boolean> };
     ensureArenaLoaded?: () => Promise<unknown>;
     Inventory?: { open?: (itemId?: string) => Promise<unknown> };
-    HomeNav?: { openInventory?: () => unknown; openForge?: () => unknown };
+    HomeNav?: { openInventory?: () => unknown; openForge?: () => unknown; openQuests?: () => unknown; openHub?: () => unknown };
+    RewardGuide?: { openFromHub?: () => boolean };
     Forge?: HostBridge["forge"];
     openFramesModal?: () => unknown;
     Badges?: { open?: (badgeKey?: string) => Promise<unknown> };
   };
   setHost({
     requestClose: closeView,
+    openRewardGuide: typeof homeNav?.openHub === "function" && typeof rewardGuide?.openFromHub === "function" ? () => {
+      closeView();
+      homeNav.openHub?.();
+      rewardGuide.openFromHub?.();
+    } : undefined,
+    openQuests: typeof homeNav?.openQuests === "function" ? () => {
+      closeView();
+      void homeNav.openQuests?.();
+    } : undefined,
     openForge: typeof homeNav?.openForge === "function" ? () => {
       closeView();
       void homeNav.openForge?.();
