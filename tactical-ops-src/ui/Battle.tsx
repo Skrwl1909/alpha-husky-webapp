@@ -35,7 +35,7 @@ import { FALLBACK_SPRITE, OPERATION } from "../data/units";
 import { houndAttackPose, houndView } from "./houndDirectional";
 import { unitVisualStyle, unitPresence, enemyCaptionNudge, raisedEnemyCaptions, meleeContactPosition, UNIT_VISUAL } from "./unitVisual";
 import { deadRelayArt } from "./deadRelayArt";
-import { MotionActor, preloadAttackSheets } from "./MotionActor";
+import { MotionActor, preloadAttackSheets, preloadHoundStrikeSheets, confirmedHoundStrikeSheet } from "./MotionActor";
 import { ConfirmedHitAccent, deadAirFeelEnabled } from "./combatPresentation/DeadAirFeel";
 import { HoundKeyPoseLayer, useHoundKeyPose } from "./combatPresentation/HoundKeyPose";
 import { SkinnedActor, isPlayerVisualSlot, useBattleSkinArt, useUnifiedHoundArt, tacticalAllyAtlas, lateralAllyFacing, useAllyFactoryAtlas, type BattleSkin } from "./combatPresentation/SkinnedActor";
@@ -929,7 +929,9 @@ export function BattleScreen() {
   const tacticalField=useRef<HTMLDivElement>(null);
   const [tacticalArtReady,setTacticalArtReady]=useState<string|null>(null);
   useTacticalHybridLens(tacticalField,standardHybrid&&!lastHowl&&tacticalArtReady===sceneArt,presentationRun,busy,presentationMotion.exchange);
+  const unifiedHound = useUnifiedHoundArt();
   useEffect(() => { preloadAttackSheets(relit); }, [relit]);
+  useEffect(() => { if(standardHybrid && unifiedHound) preloadHoundStrikeSheets(units); }, [standardHybrid,unifiedHound,units]);
   const onboardingEnabled = useBattleStore((s) => s.onboardingEnabled);
   const onboardingStageId = useBattleStore((s) => s.onboardingStageId);
   const reinforcement = useBattleStore((s) => s.battle.reinforcement);
@@ -942,7 +944,14 @@ export function BattleScreen() {
     objective?.type==="INTERCEPT"?objective.targetId:undefined,signalCarrierId??undefined),
   [historicalReplay,units,objective,signalCarrierId]);
   const captionActive=historicalReplay?undefined:units.find(u=>u.id===activeId);
-  const unifiedHound = useUnifiedHoundArt();
+  const houndFactoryScene = useMemo(()=>{
+    if(!standardHybrid || !unifiedHound || !enemyScene || enemyScene.from.r!==enemyScene.to.r) return undefined;
+    const actor=units.find(u=>u.id===enemyScene.actorId);
+    const facing=facingToward(enemyScene.from,enemyScene.to,"front");
+    return actor&&houndView(actor,facing)?confirmedHoundStrikeSheet(actor,enemyScene.houndFactoryAction,facing):undefined;
+    // Capture only on scene entry without late sheet promotion; policy changes still cut optional art.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[standardHybrid,unifiedHound,enemyScene?.id]);
   const bodyPresence = useMemo(() => new Map(units.map(unit=>[
     unit.id, unitPresence(unit, units, !!equippedArt && isPlayerVisualSlot(unit)),
   ])), [units,equippedArt]);
@@ -1207,13 +1216,14 @@ export function BattleScreen() {
             const facing=facingToward(enemyScene.from,enemyScene.to,"front");
             const pose=actor ? houndAttackPose(actor,enemyScene.style,facing) : null;
             const newHound = unifiedHound && !!actor && !!houndView(actor,facing);
+            const authoredStrike = houndFactoryScene;
             const contact=actor && ["melee","heavy"].includes(enemyScene.style) ? meleeContactPosition(actor,enemyScene.from,enemyScene.to,bodyPresence.get(actor.id)) : {x:to.x+"%",y:to.y+"%"};
             const style={"--enemy-x":from.x+"%","--enemy-y":from.y+"%","--enemy-target-x":contact.x,"--enemy-target-y":contact.y,"--enemy-duration":enemyScene.durationMs+"ms"} as CSSProperties;
             return <div className={`t-hostile-scene t-hostile-${enemyScene.style}`} key={enemyScene.id} style={style} aria-hidden="true">
               {["melee","heavy"].includes(enemyScene.style)&&actor?<MotionActor
                 key={enemyScene.id} unit={actor} presence={bodyPresence.get(actor.id)} relit={relit}
                 className={`t-motion-actor t-motion-${roleClass(actor) || "hound"}${pose && !newHound ? ` t-enemy-attack-pose t-enemy-attack-${actor.archetype?.toLowerCase()}` : ""}`}
-                sheet={actor.archetype === "SKIRMISHER" && (facing === "left" || facing === "right") ? "skirmisher" : undefined}
+                sheet={authoredStrike ?? (actor.archetype === "SKIRMISHER" && (facing === "left" || facing === "right") ? "skirmisher" : undefined)}
                 phase={enemyScene.style === "heavy" ? 49 : 42}
                 contactPose={newHound ? pose ?? undefined : undefined}
                 contactPoseMirrored={facing === "left"}
@@ -1222,7 +1232,7 @@ export function BattleScreen() {
                 contact={impactId === enemyScene.targetId}
                 src={actor.archetype === "SKIRMISHER" || newHound ? houndView(actor,facing,newHound) || actor.sprite : pose || houndView(actor,facing,newHound) || actor.attackSprite || actor.sprite}
                 fallback={houndView(actor,facing,newHound) || actor.attackSprite || actor.sprite}
-                mirrored={!!((!newHound && pose) || actor.archetype === "SKIRMISHER") && facing === "left"}
+                mirrored={!!(authoredStrike || (!newHound && pose) || actor.archetype === "SKIRMISHER") && facing === "left"}
                 poseScale={!newHound && pose ? actor.archetype === "BULWARK" ? UNIT_VISUAL.poseWidth.bulwark : UNIT_VISUAL.poseWidth.skirmisher : 1}
               />:<svg viewBox="0 0 100 100" preserveAspectRatio="none"><line x1={from.x} y1={from.y} x2={to.x} y2={to.y}/></svg>}
             </div>;
