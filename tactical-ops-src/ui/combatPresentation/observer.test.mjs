@@ -103,3 +103,48 @@ test("renderer paths are admitted once, preserve accepted endpoints, and never r
     o.setCombatPresentationAB(false);
   } finally {await vite.close();}
 });
+
+test("Courier lens uses exactly one fresh acknowledged hit and disarms on end",async()=>{
+  const vite=await createServer({configFile:false,server:{middlewareMode:true},cacheDir:"node_modules/.vite-courier-observer"});
+  try {
+    const o=await vite.ssrLoadModule("/tactical-ops-src/ui/combatPresentation/observer.ts");
+    const m=await vite.ssrLoadModule("/tactical-ops-src/ui/combatPresentation/courierCamera.ts");
+    const actor={id:"alpha",team:"ally",role:"alpha",c:3,r:3,hp:50};
+    const target={id:"h2",team:"enemy",c:3,r:4,hp:33};
+    const hit={type:"damage",unitId:"h2",amount:7,text:"-7"};
+    const input={runId:"courier",revision:2,frameIndex:0,missionId:"dead-relay-courier",
+      before:{units:[actor,target],activeId:"alpha"},after:{units:[actor,{...target,hp:26}]},events:[hit],
+      skillId:"alpha-rend",interrupted:false,contactMs:290};
+    const before=structuredClone(input);
+    assert.equal(m.courierExchange(input).kind,"rend");
+    assert.equal(m.courierExchange({...input,skillId:"alpha-strike"}).kind,"strike");
+    assert.equal(m.courierExchange({...input,skillId:"alpha-howl"}),null);
+    assert.equal(m.courierExchange({...input,interrupted:true}),null);
+    assert.equal(m.courierExchange({...input,reducedMotion:true}),null);
+    assert.equal(m.courierExchange({...input,events:[{...hit,amount:9}]}),null);
+    assert.equal(m.courierExchange({...input,events:[hit,hit]}),null);
+    assert.equal(m.courierExchange({...input,missionId:"dead-relay-hold"}),null);
+    assert.deepEqual(input,before);
+    const lens=m.courierLens(m.courierExchange(input));
+    assert(lens.zoom>1 && lens.zoom<=1.86);
+    assert(Math.abs(lens.x)<=50*(lens.zoom-1) && Math.abs(lens.y)<=50*(lens.zoom-1));
+    const p=m.courierDamping();
+    assert.equal(p[0],0);assert.equal(p.at(-1),1);assert(p.every((x,i)=>!i||x>=p[i-1]));
+    o.setCombatPresentationAB(true,false);
+    o.observeConfirmedCombatFrame(input);
+    assert.equal(o.readCombatPresentation().courier.contact,false);
+    o.confirmCombatPresentationContact({...input,revision:1},hit.unitId);
+    o.confirmCombatPresentationContact(input,"unrelated");
+    assert.equal(o.readCombatPresentation().courier.contact,false);
+    o.confirmCombatPresentationContact(input,hit.unitId);
+    assert.equal(o.readCombatPresentation().courier.contact,true);
+    o.endCombatPresentation(input.runId);
+    assert.equal(o.readCombatPresentation().courier,null);
+    o.observeConfirmedCombatFrame(input);
+    assert.equal(o.readCombatPresentation().courier,null);
+    o.observeConfirmedCombatFrame({...input,revision:3});
+    o.resetCombatPresentation(input.runId);
+    assert.equal(o.readCombatPresentation().courier,null);
+    o.setCombatPresentationAB(false);
+  } finally {await vite.close();}
+});
