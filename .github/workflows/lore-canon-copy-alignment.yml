@@ -31,3 +31,5 @@ jobs:
           node-version: '22'
       - name: Verify canon copy consistency
         run: node tools/verify_lore_canon_copy_alignment.mjs
+      - name: Verify confirmed Archive honors
+        run: node tools/verify_archive_honors.mjs
