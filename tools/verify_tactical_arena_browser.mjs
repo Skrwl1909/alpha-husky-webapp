@@ -628,6 +628,30 @@ try{
  assert.equal(apiLog.filter(x=>x.route.endsWith("/tactical-arena/start")).length,1);
  assert.equal(apiLog.filter(x=>x.route.endsWith("/tactical-arena/replay")).length,1);
  assert.ok(apiLog.every(x=>!x.route.endsWith("/continue")&&!x.route.endsWith("/settle")));
+ if(!target){
+  assert.equal(await result.getByRole("button",{name:"Review training duel"}).count(),0,"no training prompt while starts are OFF");
+  await toggle(true);
+  await page.close();page=await open(duelWidth);
+  await challenges(page);
+  await page.getByRole("button",{name:"Open Tactical Arena",exact:true}).tap();
+  const reopened=page.getByRole("region",{name:"Duel result"});
+  await reopened.getByRole("heading",{name:"Defeat"}).waitFor();
+  const review=reopened.getByRole("button",{name:"Review training duel"});
+  const before=apiLog.length;
+  const previewReply=page.waitForResponse(r=>r.url().endsWith("/tactical-arena/preview"));
+  await review.tap();
+  const selection=page.getByRole("combobox",{name:/^Opponent(?:\s|$)/});
+  const selected=await selection.inputValue();
+  const opponents=stored.find(x=>x.path.endsWith("/tactical-arena/state")).result.opponents;
+  const training=opponents.find(o=>o.training&&o.id!==opponents[0].id);
+  assert.equal(selected,training.id,"preselect the first listed training opponent");
+  await previewReply;
+  assert.equal(apiLog.at(-1).body.opponentId,training.id,"existing authoritative preview checks the selected training opponent");
+  await page.getByRole("button",{name:"Deploy",exact:true}).and(page.locator("button:enabled")).waitFor();
+  assert.ok(apiLog.slice(before).every(x=>x.route.endsWith("/tactical-arena/preview")),"review emits no mutation");
+  assert.equal(apiLog.filter(x=>x.route.endsWith("/tactical-arena/start")).length,1);
+  console.log("PASS confirmed loss -> eligible training setup with no automatic deployment.");
+ }
  if(target&&process.env.ARENA_QA_REMATCH==="1"){
   const oldMatch=apiLog.find(x=>x.route.endsWith("/tactical-arena/replay")).body.matchId;
   await toggle(true);
