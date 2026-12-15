@@ -8,6 +8,14 @@ const base='040831f33c34c1a1b02b282215097b0f8f4c0e1d';
 const heads=['02908d0c2e9d65c16efc406cff3fae3f6316cade','de5a506d1142b2c61eb8fd8e6b112d0eedfa9a0c'];
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1024});
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
+/* tools/verify_targeted_replay_release_provenance.mjs */
+if (git('ls-tree','HEAD','tools/verify_targeted_replay_release_provenance.mjs').trim()) {
+ const expected='98c8ea35c7f51bd37c5718e6d30a914fade3570f';
+ assert.equal(git('rev-parse','HEAD:tools/verify_targeted_replay_release_provenance.mjs').trim(),expected);
+ assert.equal(git('hash-object','--no-filters','tools/verify_targeted_replay_release_provenance.mjs').trim(),expected);
+ const {verifyTargetedReplayRelease}=await import('./verify_targeted_replay_release_provenance.mjs');
+ verifyTargetedReplayRelease(expected);process.exit(0);
+}
 /* tools/verify_loot_acquisition_release_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_loot_acquisition_release_provenance.mjs').trim()) {
  const expected='1e1492112dd187853ea8f85b9038e6d774694bb2';

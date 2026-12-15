@@ -49,6 +49,7 @@ window.Forge={open:ctx=>route("forge",ctx)};
 window.Skins={open:()=>route("skins")};
 window.openBadgeWallModal=()=>route("badges");
 const payload=${JSON.stringify(payload)};
+window.replayFixture=null;
 window.apiPost=async(path,body)=>{
   calls.push({path,body});
   if(path==="/webapp/player/profile")return {ok:true,player:{uid:body.target_uid,name:"Test Howler",level:9,badges:[],loadout:[],social:{}}};
@@ -57,6 +58,7 @@ window.apiPost=async(path,body)=>{
     if(window.hold)await new Promise(r=>{window.release=r});
     return structuredClone(payload);
   }
+  if(path==="/webapp/tactical-foundation/campaign/replay/guide"&&window.replayFixture)return structuredClone(window.replayFixture);
   throw new Error("unexpected path "+path);
 };
 </script><script src="/js/player_profile.js"></script>
@@ -194,6 +196,37 @@ try{
   // direct close-button click.
   await openGuide();await page.evaluate(()=>HomeNav.closeAll());await guide.waitFor({state:"hidden"});
   assert.equal(await guide.locator(".rg-panel").count(),0);
+  await page.evaluate(()=>RewardGuide.close());
+  const replay={weekId:4,available:10,used:3,remaining:7,resetAt:1797897600,gearPity:12,winsTotal:5,weeklyGearDropped:false,
+    operations:[{id:"op01",unlocked:true,slots:["weapon","fangs"],missions:["broken-signal-breach","broken-signal-commander"],supplyWins:3},
+      {id:"op03",unlocked:false,slots:["cloak"],missions:[],supplyWins:0}],
+    reward:{xp:10,bones:25,scrap:1,pityAt:30,equipmentChance:0.03,shardEvery:2,runeDustEvery:5},pendingGear:[],receipts:[],enabled:true};
+  async function replayView(data){
+    await page.evaluate(replay=>{window.replayFixture={ok:true,replay};},data);
+    await openHub();await openGuide();
+    const section=guide.getByLabel("Campaign Replay rewards");
+    await section.locator("summary").click();
+    return section;
+  }
+  let section=await replayView(replay);
+  assert.match(await section.innerText(),/12 \/ 30 eligible rolls/);
+  assert.match(await section.innerText(),/3% is the chance to get any equipment/);
+  assert.match(await section.innerText(),/Next shard for your chosen slot in 1 rewarded win/);
+  assert.match(await section.innerText(),/Can roll slot gear with an eligible rewarded win: Breach/);
+  assert.doesNotMatch(await section.innerText(),/Can roll slot gear[^\n]*Signal Commander|Target slots: Cloak/);
+  await backHub();
+  section=await replayView({...replay,weeklyGearDropped:true,gearPity:0});
+  assert.match(await section.innerText(),/Weekly equipment already awarded/);
+  assert.doesNotMatch(await section.innerText(),/Can roll slot gear/);
+  await backHub();
+  section=await replayView({...replay,available:3,used:3,remaining:0});
+  assert.match(await section.innerText(),/No rewarded wins left this week/);
+  assert.doesNotMatch(await section.innerText(),/Can roll slot gear/);
+  await backHub();
+  section=await replayView({enabled:false});
+  assert.match(await section.innerText(),/New rewarded replays are paused/);
+  assert.doesNotMatch(await section.innerText(),/3%|Target slots/);
+  await backHub();
   assert.deepEqual(errors,[]);
   console.log("PASS P3-B.1 Hub markup + mobile 320/360/390/430/768, private read-only, self/public profile removal, six routes, retry, stale account/request/route, native/Telegram/browser Back");
 }finally{await browser.close();await new Promise(r=>server.close(r))}

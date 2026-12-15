@@ -1,4 +1,4 @@
-import {REPLAY_GUIDE,parseReplay,replayRewardLine,utc} from "./campaign_replay_model.js";
+import {REPLAY_GUIDE,MISSIONS,parseReplay,replayRewardLine,utc} from "./campaign_replay_model.js";
 /** P3-B player discovery surface. The server is the only reward authority. */
 import { indexRewardCatalog } from "./reward_catalog_v1.js";
 import { LADDER_STATE, OPERATIONS, parseLadderResponse, rewardLine, slotLabel, visibleRewardLabel } from "./campaign_ladder_model.js";
@@ -129,7 +129,7 @@ function renderOffer(model, o, rewardId, navigate) {
   if (o.sourceId==="progress:forge" && o.status==="conditional" && o.method==="pool_member" &&
       /^[a-z]+$/.test(d.slot || "") && Number.isSafeInteger(d.shardCost?.base) && d.shardCost.base>0 &&
       Number.isSafeInteger(d.shardCost?.perRefine) && d.shardCost.perRefine>=0) {
-    line(wrap,`Shard Craft: ${d.shardCost.base} ${label(d.slot)} shards per pull, plus ${d.shardCost.perRefine} per Refine level. Check the current balance and slot pity in Forge.`);
+    line(wrap,`Shard Craft: ${d.shardCost.base} ${label(d.slot)} shards per pull, plus ${d.shardCost.perRefine} per Refine level. Choose a slot, not the exact item. Check the live balance and pity in Forge.`);
   }
   const costs=namedAssets(model,d.cost);
   if (costs.length) line(wrap,"Listed cost: "+costs.join(" · ")+" (check live source)");
@@ -274,17 +274,37 @@ export function mountRewardGuide(host,{apiPost,onNavigate}={}) {
     void Promise.resolve().then(()=>apiPost(REPLAY_GUIDE,{})).then(raw=>{
       if(!active||serial!==guideId||!root.contains(tabs))return;
       const replay=parseReplay(raw);
-      if(!replay?.enabled)return;
-      const reward=replay.reward;
+      if(!replay)return;
       const group=el("details","rg-row");
       group.setAttribute("aria-label","Campaign Replay rewards");
       const summary=el("summary","rg-summary","Campaign Replay");
-      summary.append(badge("Weekly"));
+      summary.append(badge(replay.enabled?"Weekly":"Paused"));
       const detail=el("div","rg-detail");
-      line(detail,"Rewarded Replay · "+replay.remaining+" wins left. Weekly reset "+utc(replay.resetAt)+". Unused allowances roll over up to 20.","rg-condition");
-      line(detail,"Verified rewarded victory: "+replayRewardLine(reward)+". A targeted shard on every "+reward.shardEvery+" rewarded wins.","rg-grant");
-      line(detail,"Supply: Rune Dust at every "+reward.runeDustEvery+" rewarded wins in each operation. Training, Archive and Tactical Simulation never add campaign replay rewards.");
-      line(detail,"Equipment: "+reward.equipmentChance*100+"% per eligible roll and guaranteed at "+reward.pityAt+" eligible rolls, at most one piece per week. Commander keeps its existing Loot & Honors separately.");
+      if(replay.enabled){
+        const reward=replay.reward;
+        line(detail,`Rewarded Replay · ${replay.remaining} wins left. Weekly reset ${utc(replay.resetAt)}. Unused allowances roll over up to 20.`,"rg-condition");
+        line(detail,`Verified rewarded victory: ${replayRewardLine(reward)}. Next shard for your chosen slot in ${reward.shardEvery - replay.winsTotal % reward.shardEvery} rewarded win(s).`,"rg-grant");
+        line(detail,`Supply: Rune Dust at every ${reward.runeDustEvery} rewarded wins in each operation. Training, Archive and Tactical Simulation never add campaign replay rewards.`);
+        if(replay.weeklyGearDropped)line(detail,"Weekly equipment already awarded. The gear roll and guarantee progress resume after reset.","rg-progress-label");
+        else if(!replay.remaining)line(detail,"No rewarded wins left this week. Training does not advance the equipment guarantee.","rg-progress-label");
+        else line(detail,`Gear guarantee: ${replay.gearPity} / ${reward.pityAt} eligible rolls.`,"rg-progress-label");
+        line(detail,`Up to one piece per week. ${(reward.equipmentChance*100).toLocaleString("en",{maximumFractionDigits:6})}% is the chance to get any equipment from an eligible slot pool before the guarantee, not the chance for an individual item. An eligible slot must have a valid pool. Exact items depend on the pool and account ownership.`);
+        line(detail,"Signal Commander keeps its separate Loot & Honors. It can count towards the shard on a rewarded win, but never adds a Phase 2 gear roll or guarantee progress.");
+        for(const op of replay.operations){
+          const card=el("div","rg-offer");
+          line(card,`Operation ${op.id.slice(2)} · ${op.unlocked?"Story clear confirmed":"Not unlocked"}`,"rg-condition");
+          if(op.unlocked&&op.slots.length&&op.missions.length){
+            line(card,"Target slots: "+op.slots.map(slotLabel).join(" / "));
+            line(card,"Replay encounters: "+op.missions.map(id=>MISSIONS[id]).join(" · "));
+            const gearMissions=op.missions.filter(id=>id!=="broken-signal-commander");
+            if(gearMissions.length && replay.remaining && !replay.weeklyGearDropped)
+              line(card,"Can roll slot gear with an eligible rewarded win: "+gearMissions.map(id=>MISSIONS[id]).join(" · "));
+          }
+          detail.append(card);
+        }
+      }else{
+        line(detail,"New rewarded replays are paused. Previously earned rewards and receipts are not removed.","rg-condition");
+      }
       if(onNavigate)detail.append(button("Open War Table",async()=>{
         if(active&&serial===guideId){
           try{await onNavigate("war-table");}catch(_){if(active)showStatus("Source screen is unavailable. Try again.",true);}

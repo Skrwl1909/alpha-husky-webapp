@@ -136,7 +136,7 @@
     if (!isCurrent(s)) return;
     renderStatus("Loading Reward Guide…");
     try {
-      const { mountRewardGuide } = await import("/js/reward_guide_v1.js?v=campaign-replay-p2-loot-progress-v1");
+      const { mountRewardGuide } = await import("/js/reward_guide_v1.js?v=campaign-replay-p2-targeted-replay-v1");
       if (!isCurrent(s)) return;
       s.dispose = mountRewardGuide(host, {
         apiPost: (path, body) => read(s, path, body),
