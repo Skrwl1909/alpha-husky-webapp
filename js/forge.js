@@ -1624,13 +1624,23 @@
     const poolsLine = pools
       ? `Pools: C ${pools.common || 0} / U ${pools.uncommon || 0} / R ${pools.rare || 0} / E ${pools.epic || 0} / L ${pools.legendary || 0}`
       : "Slot pool data not exposed.";
-    const basePlus = Math.min(1, (cfg.uncommonBase || 0));
+    const rawCfg = _state?.craftCfg;
+    const wireNumber = (...values) => values.find(v => typeof v === "number" && Number.isFinite(v) && v >= 0);
+    const hasCost = Number.isSafeInteger(wireNumber(rawCfg?.baseCost,rawCfg?.baseShardCost)) &&
+      wireNumber(rawCfg?.baseCost,rawCfg?.baseShardCost)>0 &&
+      Number.isSafeInteger(wireNumber(rawCfg?.refineCost,rawCfg?.refineAdd)) &&
+      wireNumber(rawCfg?.refineCost,rawCfg?.refineAdd)>0;
+    const hasPity = Number.isSafeInteger(wireNumber(rawCfg?.pityTrigger,rawCfg?.pity,rawCfg?.pityN)) &&
+      wireNumber(rawCfg?.pityTrigger,rawCfg?.pity,rawCfg?.pityN)>0;
+    const hasOdds = wireNumber(rawCfg?.uncommonBase,rawCfg?.baseUncommon) != null &&
+      wireNumber(rawCfg?.uncommonRefineAdd,rawCfg?.refineUncommonAdd) != null &&
+      wireNumber(rawCfg?.uncommonCap) != null;
 
     body.appendChild(el("div", "ah-note",
       `<div class="ah-kicker">Shard Forge</div>
-       <div class="ah-section-title">Token-infused crafting</div>
+       <div class="ah-section-title">Shard Craft</div>
        <div class="ah-section-copy">Spend slot shards to roll gear from that slot’s pool. Refine increases shard cost per pull.</div>
-       <div class="ah-small" style="margin-top:6px">Base ${cfg.baseCost} · Refine +${cfg.refineCost}/lvl · Pity ${cfg.pity} · ${esc(poolsLine)} · Upgraded base ${Math.round(basePlus * 100)}%</div>`
+       <div class="ah-small" style="margin-top:6px">${hasCost ? `Base ${cfg.baseCost} shards · Refine +${cfg.refineCost}/lvl` : "Current shard cost not confirmed"} · ${hasPity ? `Pity threshold ${cfg.pity}` : "Pity threshold not confirmed"} · ${esc(poolsLine)}</div>`
     ));
 
     const controls = el("div", "ah-panel");
@@ -1656,11 +1666,16 @@
     sel.className = "ah-control ah-slot-ghost-select";
     const chipbar = el("div", "ah-chipbar");
 
+    function confirmedShardBalance(slot) {
+      const value = _state?.shards?.[`${slot}_shards`];
+      return Number.isSafeInteger(value) && value >= 0 ? value : null;
+    }
+
     function renderSlotChips() {
       chipbar.innerHTML = "";
       const current = sel.value || shardSlots[0] || "weapon";
       shardSlots.forEach((s) => {
-        const b = el("button", `ah-chip ${current === s ? "active" : ""}`, `${esc(cap(s))}<span class="count">${shardsHave(s)}</span>`);
+        const b = el("button", `ah-chip ${current === s ? "active" : ""}`, `${esc(cap(s))}<span class="count">${confirmedShardBalance(s) ?? "?"}</span>`);
         b.type = "button";
         b.disabled = _busy;
         b.addEventListener("click", () => {
@@ -1676,7 +1691,7 @@
     function refreshSlotLabels() {
       Array.from(sel.options).forEach((opt) => {
         const s = opt.value;
-        opt.textContent = `${cap(s)} (${shardsHave(s)})`;
+        opt.textContent = `${cap(s)} (${confirmedShardBalance(s) ?? "?"})`;
       });
       renderSlotChips();
     }
@@ -1684,7 +1699,7 @@
     shardSlots.forEach((s) => {
       const opt = document.createElement("option");
       opt.value = s;
-      opt.textContent = `${cap(s)} (${shardsHave(s)})`;
+      opt.textContent = `${cap(s)} (${confirmedShardBalance(s) ?? "?"})`;
       sel.appendChild(opt);
     });
     slotField.right.appendChild(sel);
@@ -1775,9 +1790,9 @@
       const total = per * n;
       const have = shardsHave(slot);
       const left = have - total;
+      const owned = confirmedShardBalance(slot);
+      const confirmedBalance = owned !== null;
       const pU = Math.min((cfg.uncommonBase || 0) + (cfg.uncommonRefineAdd || 0) * r, (cfg.uncommonCap || 1));
-      const pRare = pU * (cfg.rareShare || 0.25);
-      const pUncommon = Math.max(0, pU - pRare);
       const pity = currentPity(slot);
       const pityMax = Number(cfg.pity || 0);
       const pityRatio = (pity != null && pityMax > 0) ? Math.max(0, Math.min(1, Number(pity) / pityMax)) : 0;
@@ -1786,7 +1801,8 @@
       if (pityRatio >= 1) { pityClass = "charged"; pityLabel = "Charged"; }
       else if (pityRatio >= 0.66) { pityClass = "hot"; pityLabel = "Heating Up"; }
       let spendState = "Ready";
-      if (left < 0) spendState = "Insufficient Shards";
+      if (!confirmedBalance || !hasCost) spendState = "Not confirmed";
+      else if (left < 0) spendState = "Insufficient Shards";
       else if (left === 0) spendState = "Exact Spend";
 
       previewPanel.className = "ah-panel ah-preview-shell";
@@ -1801,16 +1817,16 @@
         <div class="ah-forecast-grid">
           <div class="ah-forecast-card">
             <div class="k">Shard Spend</div>
-            <div class="v">${total} total</div>
-            <div class="ah-small">Have ${have} · Per pull ${per} · After ${left}</div>
+            <div class="v">${hasCost ? `${total} total` : "Cost unconfirmed"}</div>
+            <div class="ah-small" data-shard-craft-progress>${confirmedBalance ? `Have ${owned}` : "Balance unconfirmed"}${hasCost ? ` · Per pull ${per}` : ""}${hasCost && confirmedBalance ? (left < 0 ? ` · Need ${-left} more ${esc(cap(slot))} shards` : ` · After ${left}`) : ""}</div>
           </div>
           <div class="ah-forecast-card">
-            <div class="k">Odds Snapshot</div>
-            <div class="v">${Math.round(pU * 100)}% upgraded</div>
-            <div class="ah-small">Rare ${(pRare * 100).toFixed(2)}% / Uncommon ${(pUncommon * 100).toFixed(2)}%</div>
+            <div class="k">Configured upgraded roll</div>
+            <div class="v">${hasOdds ? `${Math.round(pU * 100)}% upgraded` : "Odds unconfirmed"}</div>
+            <div class="ah-small">${hasOdds ? "Before slot-pool availability, higher-tier rolls and pity. This is not a chance for a specific item." : "No item or rarity chance inferred."}</div>
           </div>
         </div>
-        ${pity != null ? `
+        ${hasPity && Number.isSafeInteger(pity) && pity >= 0 ? `
           <div class="ah-pity-row">
             <span>${esc(pityLabel)}</span>
             <b>${Number(pity)} / ${pityMax}</b>

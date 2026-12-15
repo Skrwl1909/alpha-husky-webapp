@@ -113,6 +113,9 @@ function renderOffer(model, o, rewardId, navigate) {
   line(wrap,o.condition,"rg-condition");
   const grants=rewardId ? o.grants.filter(g=>g.rewardId===rewardId) : o.grants;
   for (const g of grants) line(wrap,grantLabel(g,model.reward(g.rewardId)),"rg-grant");
+  if (o.status==="conditional" && o.repeat==="per_eligible_run") line(wrap,"Frequency: per eligible run. The source rules determine which runs qualify.");
+  if (o.status==="conditional" && o.method==="pool_member" && o.chance===null)
+    line(wrap,"Possible pool drop · the chance for this exact item is not published.");
   if (o.chance !== null) line(wrap,`Chance: ${(o.chance*100).toLocaleString("en",{maximumFractionDigits:6})}% · subject to the source rule`);
   if (o.progress) {
     const p=o.progress;
@@ -123,6 +126,11 @@ function renderOffer(model, o, rewardId, navigate) {
     prog.append(bar);wrap.append(prog);
   }
   const d=o.details;
+  if (o.sourceId==="progress:forge" && o.status==="conditional" && o.method==="pool_member" &&
+      /^[a-z]+$/.test(d.slot || "") && Number.isSafeInteger(d.shardCost?.base) && d.shardCost.base>0 &&
+      Number.isSafeInteger(d.shardCost?.perRefine) && d.shardCost.perRefine>=0) {
+    line(wrap,`Shard Craft: ${d.shardCost.base} ${label(d.slot)} shards per pull, plus ${d.shardCost.perRefine} per Refine level. Check the current balance and slot pity in Forge.`);
+  }
   const costs=namedAssets(model,d.cost);
   if (costs.length) line(wrap,"Listed cost: "+costs.join(" · ")+" (check live source)");
   if (Number.isSafeInteger(d.stars) && d.stars>0) line(wrap,`Listed cost: ${d.stars} Stars (check live source)`);
