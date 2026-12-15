@@ -52,7 +52,7 @@ if (git('ls-tree','HEAD','${HELPER}').trim()) {
  const expected='${hash}';
  assert.equal(git('rev-parse','HEAD:${HELPER}').trim(),expected);
  assert.equal(git('hash-object','--no-filters','${HELPER}').trim(),expected);
- const {verifyTargetedReplayRelease}=await import('./verify_loot_acquisition_release_provenance.mjs');
+ const {verifyTargetedReplayRelease}=await import('./verify_targeted_replay_release_provenance.mjs');
  verifyTargetedReplayRelease(expected);process.exit(0);
 }
 `;
@@ -74,7 +74,7 @@ export function verifyTargetedReplayRelease(expectedHelper) {
     workingBlob(path,hash);
   }
   const prior=gitRaw('show',BASE+':'+OWNER);
-  assert.equal(prior.split(ANCHOR).length,2,'immutable #443 verifier anchor mismatch');
+  assert.equal(prior.split(ANCHOR).length,2,'immutable #447 verifier anchor mismatch');
   const expectedOwner=prior.replace(ANCHOR,targetedReplayReleaseBlock(expectedHelper)+ANCHOR);
   assert.equal(gitRaw('show','HEAD:'+OWNER),expectedOwner,'historical verifier changed beyond exact successor insertion');
   assert.equal(readFileSync(OWNER,'utf8'),expectedOwner,'working verifier differs from exact successor insertion');

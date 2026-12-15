@@ -10,7 +10,7 @@ const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 /* tools/verify_targeted_replay_release_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_targeted_replay_release_provenance.mjs').trim()) {
- const expected='98c8ea35c7f51bd37c5718e6d30a914fade3570f';
+ const expected='ffdbdff8744716e3f5887855b4a0abffd9def2a5';
  assert.equal(git('rev-parse','HEAD:tools/verify_targeted_replay_release_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--no-filters','tools/verify_targeted_replay_release_provenance.mjs').trim(),expected);
  const {verifyTargetedReplayRelease}=await import('./verify_targeted_replay_release_provenance.mjs');
