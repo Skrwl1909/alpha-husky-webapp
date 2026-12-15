@@ -90,3 +90,48 @@
 #tacticalOpsRoot .t-vfx-thread-core{stroke-width:2;stroke-dasharray:45 55}
 #tacticalOpsRoot .t-confirmed-fx[data-effect=pack] .t-vfx-ground-impact{background:radial-gradient(ellipse,#e0fff4e2 0%,#52edbb9b 30%,#42bfb05c 51%,transparent 72%)}
 :where(html.ah-perf-lite,body.ah-perf-lite) #tacticalOpsRoot .t-confirmed-fx-wave::before{height:180%}
+
+/* Confirmed status only. Keep the atlas, receiver anchor and lifetime. */
+#tacticalOpsRoot .t-battle .t-confirmed-fx[data-effect=rend] .t-confirmed-fx-mark[data-mark=bleed] {
+  color:#ffabb1;border:1px solid #ff7173;background:#380d1df2;
+  border-radius:45% 45% 52% 52%;font-size:0;
+  box-shadow:0 0 0 1px #190916,0 0 7px #ff303585;
+}
+#tacticalOpsRoot .t-battle .t-confirmed-fx[data-effect=rend] [data-mark=bleed]::after {
+  content:"";width:16px;height:12px;
+  background:linear-gradient(#fff4da,#ff6a66);
+  clip-path:polygon(0 88%,26% 5%,39% 5%,8% 88%,27% 88%,54% 0,68% 0,35% 100%,26% 100%,27% 88%,56% 88%,85% 10%,100% 10%,65% 88%);
+}
+#tacticalOpsRoot .t-battle .t-confirmed-fx[data-effect=pack] .t-confirmed-fx-mark[data-mark=heal-ward] {
+  border-radius:4px 4px 55% 55%;height:18px;color:#edfff6;
+  border:1px solid #84ffdb;background:linear-gradient(#147762,#042a30);
+  box-shadow:0 0 0 1px #032022,0 0 7px #42ffbf85;
+}
+#tacticalOpsRoot .t-battle .t-confirmed-fx[data-effect=pack] [data-mark=heal-ward]::after {
+  content:"";position:absolute;inset:-4px;border:1px solid #9affdf;
+  border-radius:inherit;border-bottom-width:2px;
+}
+/* Keep depth occlusion intact. The crest settles onto the same shield.
+   No new clock, extra pass on Lite, or motion in reduced mode. */
+@media (prefers-reduced-motion:no-preference) {
+  html:not(.ah-perf-lite) body:not(.ah-perf-lite) #tacticalOpsRoot .t-battle .t-confirmed-fx[data-effect=pack] [data-mark=heal-ward]::after {
+    background:linear-gradient(transparent 48%,#86ffd74d);
+    animation:t-ward-close var(--cue-ms) ease-out both;
+  }
+  html:not(.ah-perf-lite) body:not(.ah-perf-lite) #tacticalOpsRoot .t-battle .t-confirmed-fx[data-effect=rend] [data-mark=bleed]::before {
+    display:block;left:-9px;top:-17px;width:35px;height:24px;
+    background:linear-gradient(145deg,#ff483500,#fff0ce 42%,#ff523b 58%,#b4123000);
+    clip-path:polygon(0 100%,42% 0,18% 78%,28% 78%,73% 0,36% 96%,28% 96%,28% 78%,54% 78%,100% 6%,57% 94%);
+    animation:t-bleed-rake var(--cue-ms) ease-out both;
+  }
+}
+@keyframes t-ward-close {
+  from {opacity:0;transform:translateY(-14px) scale(1.75,.6)}
+  22% {opacity:1;transform:translateY(-8px) scale(1.45,.85)}
+  52%,to {opacity:.85;transform:none}
+}
+@keyframes t-bleed-rake {
+  from {opacity:0;transform:translate(6px,-5px) scale(.7)}
+  15% {opacity:1;transform:none}
+  52%,to {opacity:0;transform:translate(-4px,4px)}
+}
