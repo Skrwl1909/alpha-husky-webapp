@@ -83,7 +83,10 @@ window.apiPost = async (path, body) => {
       active = { ...active, ...score, revision: 1, token: null, best: score, newRecord: true,
         battle: { ...active.battle, outcome: "defeat", activeId: null } };
     }
-  } else if (!path.endsWith("/last-howl/state")) return { ok: true, data: canonical };
+  } else if (!path.endsWith("/last-howl/state")) return { ok: true, data: {
+    ...canonical, lastHowl: canonical.lastHowl && {...canonical.lastHowl,
+      status: active?.status ?? null, runId: active?.runId ?? null, newStartsEnabled: !window.closeLastHowl }
+  } };
   save();
   return { ok: true, lastHowl: active };
 };
@@ -185,7 +188,14 @@ try {
     assert(await results.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
     await results.getByRole("button", { name: "UPGRADE IN FORGE" }).click();
     assert(await page.evaluate(() => window.forgeOpened));
-    await results.getByRole("button", { name: "TRY AGAIN" }).click();
+    await results.getByRole("button", { name: "PREVIEW NEXT RUN" }).click();
+    const next = results.getByRole("region", { name: "Next Last Howl run" });
+    await next.getByText("Next goal: clear wave 5").waitFor();
+    assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.lastHowl).active.runId), "fixture-1", "Preview does not start a run");
+    await next.getByRole("button", { name: "CANCEL PREVIEW" }).click();
+    assert.equal(await next.count(), 0);
+    await results.getByRole("button", { name: "PREVIEW NEXT RUN" }).click();
+    await next.getByRole("button", { name: "DEPLOY NEXT RUN" }).click();
     await hud.waitFor();
     assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.lastHowl).active.runId), "fixture-2");
     await hud.getByRole("button", { name: "ABANDON RUN", exact: true }).tap();
@@ -193,6 +203,12 @@ try {
     await confirm.getByRole("button", { name: "CONFIRM ABANDON" }).tap();
     await results.getByText("RUN ABANDONED").waitFor();
     assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.lastHowl).active.status), "ABANDONED");
+    await results.getByRole("button", { name: "PREVIEW NEXT RUN" }).click();
+    await page.evaluate(() => { window.closeLastHowl = true; });
+    await next.getByRole("button", { name: "DEPLOY NEXT RUN" }).click();
+    await results.getByText("A new Last Howl run could not be confirmed.", {exact:false}).waitFor();
+    assert.equal(await next.count(), 0);
+    assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.lastHowl).creates), 2, "Fresh closure must suppress a new start");
     await page.evaluate(() => sessionStorage.clear());
     await page.goto(url + "?wide");
     await openLastHowl();
