@@ -36,6 +36,8 @@ const PINS=Object.freeze({
     "100644",
     "f35dc1cb7215b8ae24bb2b11b40d6e028dd76de4"
   ],
+  "tools/verify_campaign_replay_browser.mjs": ["M", "100644", "15daa9f8ce9d96b759cc4fad08544dac3d379731"],
+  "tools/verify_tactical_last_howl_rewards.mjs": ["M", "100644", "383d75219be8a038fe886f896c021046264dd495"],
   "tools/verify_tactical_last_howl_browser.mjs": [
     "M",
     "100644",

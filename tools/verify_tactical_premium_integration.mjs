@@ -10,7 +10,7 @@ const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:8*1024*1
 const changed=head=>git('diff','--name-only',base,head).trim().split('\n');
 /* tools/verify_last_howl_next_provenance.mjs */
 if (git('ls-tree','HEAD','tools/verify_last_howl_next_provenance.mjs').trim()) {
- const expected='f0edf05ef0ff04481a62852ae154d9893215a070';
+ const expected='64abd06a8f754e378a7dff65f9065f0557e8bc4b';
  assert.equal(git('rev-parse','HEAD:tools/verify_last_howl_next_provenance.mjs').trim(),expected);
  assert.equal(git('hash-object','--no-filters','tools/verify_last_howl_next_provenance.mjs').trim(),expected);
  const {verifyLastHowlNext}=await import('./verify_last_howl_next_provenance.mjs');

@@ -88,6 +88,8 @@ try{
  await vite.listen();
  browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE,args:["--no-sandbox"]});
  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,hasTouch:true,isMobile:true});
+ // Keep this fixed weekly snapshot inside its declared window regardless of CI date.
+ await page.clock.setFixedTime(new Date((receipt.awardedAt+1)*1000));
  page.setDefaultTimeout(12000);
  const faults=[];page.on("pageerror",e=>faults.push(e.message));
  const url="http://127.0.0.1:"+vite.httpServer.address().port+"/campaign-replay-qa";
