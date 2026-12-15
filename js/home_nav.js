@@ -328,6 +328,7 @@
         if (opener?.getClientRects().length) opener.focus();
       }});
       if (opened === false) openHub();
+      return opened !== false;
     } catch (error) {
       console.warn("[HomeNav] Could not open Pet Arena", error);
       if (document.getElementById("hubBack")?.dataset.open !== "1") openHub();
