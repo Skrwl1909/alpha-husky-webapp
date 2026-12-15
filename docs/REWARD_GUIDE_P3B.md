@@ -46,3 +46,10 @@ and nested browser/Telegram/Escape navigation. Test-only source fixtures
 exercise routes without making any claims about production availability.
 The exact P3-B.1 provenance extension executes the unchanged P2-C gate
 and historical gates in their accepted worktrees.
+
+## Campaign Replay P0 — production closure (2026-12-15)
+
+- Frontend [#449](https://github.com/Skrwl1909/alpha-husky-webapp/pull/449) is deployed: production commit `f551081ab18ba9a3def2b25adce706d17e6db73a` and [Vercel deployment](https://vercel.com/mateusz-s-projects-d4534cfc/alpha-husky-webapp/8UE9G7dWB5gHsh8BZgSMWQHtPzbX). The approved head `46ff962a` passed 26 workflows with two planned skips. All six release files match the shipped commit; the three public runtime files and both versioned Guide asset URLs match their Git blobs.
+- Backend [#44](https://github.com/Skrwl1909/alpha-husky-backend/pull/44) production source `d20b1782359d741037ff0d68cf1fcb3f7ae649fa`; approved RC4 exact CI 11/11. Operator confirmed `BE44_LIVE_PASS` and authenticated `REPLAY_GUIDE_GEARPOOLS_PASS` for 9/9 eligible slot pools.
+- Guide projects the server candidate pool for unlocked Replay slots. Pool probability is not a per-item probability. Pity, weekly limits, actual ownership and settlement remain server-authoritative. Retired Rune and Badge equipment slots are ignored for occupied-slot selection only; Rune Dust and achievement badges are unchanged.
+- Rollback boundary: frontend to the immediately preceding #450 production release (`a838a7c2`); backend rollback restores only the pre-#44 Replay service code and does not roll back player data, #43 Forge, or other flags.
