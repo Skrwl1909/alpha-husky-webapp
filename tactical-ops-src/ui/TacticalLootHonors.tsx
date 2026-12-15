@@ -1,4 +1,4 @@
-import { useEffect, useState, type SyntheticEvent } from "react";
+import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 
 import { takeRewardBeat } from "./rewardPresentation";
 import { ArrowRight, Bone, Hammer, ShieldCheck, Zap, Gem, Award, Frame, Sparkles, LockKeyhole, Shield } from "lucide-react";
@@ -131,6 +131,59 @@ export function TacticalLootReveal({result}:{result:LootParseResult}) {
     {equipment.length ? <div className="t-loot-items">{equipment.map(drop=><EquipmentCard key={drop.grantId} drop={drop}/>)}</div> : null}
     {unlocks.length ? <div className="t-loot-unlocks">{unlocks.map(grant=><PrestigeCard key={grant.grantId} grant={grant}/>)}</div> : null}
     <details className="t-loot-receipt"><summary>RECEIPT DETAILS</summary><code>SAVED RECEIPT · {receiptId}</code></details>
+  </section>;
+}
+
+const permanentHonors = {
+  "relay_sentinel": {name:"Relay Sentinel", image:"https://res.cloudinary.com/dnjwvxinh/image/upload/v1793442397/badges/relay_sentinel_badge_256.webp"},
+  "field-tested": {name:"Field Tested", image:"/assets/badges/field-tested.svg"},
+} as const;
+type PermanentHonorKey = keyof typeof permanentHonors;
+
+export function permanentHonorOwnership(raw: unknown, key: PermanentHonorKey): boolean | null {
+  const payload = raw as {ok?:unknown;badges?:unknown[]} | null;
+  if (payload?.ok !== true || !Array.isArray(payload.badges)) return null;
+  const match = payload.badges.filter((row): row is {key:string;owned:unknown} =>
+    !!row && typeof row === "object" && typeof (row as {key?:unknown}).key === "string" && (row as {key:string}).key.toLowerCase() === key);
+  return match.length === 1 && typeof match[0].owned === "boolean" ? match[0].owned : null;
+}
+
+/** An explicit check uses the existing Badge Wall synchronization; never fabricates a loot grant. */
+export function PermanentHonorReveal({honorKey}:{honorKey:PermanentHonorKey}) {
+  const honor = permanentHonors[honorKey];
+  const read = getHost().readHonorBadges;
+  const open = getHost().openBadges;
+  const generation = useRef(0);
+  const eligible = useRef(true);
+  const busy = useRef(false);
+  const [status,setStatus] = useState<"ready"|"checking"|"owned"|"unconfirmed"|"session">("ready");
+  useEffect(()=>{
+    const invalidate=()=>{ eligible.current=false; generation.current++; setStatus("session"); };
+    window.addEventListener("ah:session-state-changed",invalidate);
+    window.addEventListener("storage",invalidate);
+    return ()=>{ generation.current++; window.removeEventListener("ah:session-state-changed",invalidate); window.removeEventListener("storage",invalidate); };
+  },[]);
+  async function verify() {
+    if (!read || busy.current || !eligible.current) return;
+    busy.current=true;
+    const seq=++generation.current;
+    setStatus("checking");
+    try {
+      const raw=await read();
+      if (generation.current===seq) setStatus(permanentHonorOwnership(raw,honorKey)===true?"owned":"unconfirmed");
+    } catch {
+      if (generation.current===seq) setStatus("unconfirmed");
+    } finally { busy.current=false; }
+  }
+  return <section className="t-loot-reveal" aria-label="Permanent tactical honor">
+    <article className="t-loot-prestige">
+      <div className="t-loot-prestige-art"><Artwork src={honor.image}/></div>
+      <div className="t-loot-prestige-copy"><span className="t-loot-rarity">PERMANENT BADGE</span><h3>{honor.name}</h3>
+        <small role="status">{status==="owned"?"Owned · confirmed by the server. Weekly resets do not affect this badge.":status==="checking"?"Checking the Badge Wall…":status==="unconfirmed"?"Badge ownership not confirmed. You can try again.":status==="session"?"Session changed. Reopen your result to check this badge.":"Milestone recorded. Sync your Badge Wall to confirm ownership."}</small>
+        {status==="owned" && open ? <button type="button" className="t-btn" onClick={()=>open(honorKey)}>VIEW BADGE</button> :
+          status!=="owned" && status!=="session" && read ? <button type="button" className="t-btn" disabled={status==="checking"} onClick={()=>void verify()}>SYNC BADGE WALL</button> : null}
+      </div>
+    </article>
   </section>;
 }
 

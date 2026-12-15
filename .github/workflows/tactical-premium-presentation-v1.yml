@@ -74,6 +74,7 @@ jobs:
       - name: Verify Special Ops progression and existing Reward Guide contracts
         run: |
           node tools/verify_special_ops_loop_browser.mjs
+          node tools/verify_permanent_honor_browser.mjs
           node tools/verify_last_howl_receipt_week.mjs
           node --test tools/verify_reward_catalog_v1.mjs tools/verify_reward_guide_v1.mjs
       - run: node tools/verify_tactical_purpose_return_browser.mjs

@@ -1,3 +1,3 @@
 /** Tactical Ops V1 player experience. */
-export const VERSION = "tactical_ops.js v3.9.48-tactical-director-v1-hound-practice-v1-allies-v3-silent-route-return-v1-factory-v1-special-ops-loop-v1";
-export const CACHE_KEY = "tops-3.9.48-tactical-director-v1-hound-practice-v1-allies-v3-silent-route-return-v1-factory-v1-special-ops-loop-v1";
+export const VERSION = "tactical_ops.js v3.9.49-tactical-director-v1-hound-practice-v1-allies-v3-silent-route-return-v1-factory-v1-special-ops-loop-v1-permanent-honor-v1";
+export const CACHE_KEY = "tops-3.9.49-tactical-director-v1-hound-practice-v1-allies-v3-silent-route-return-v1-factory-v1-special-ops-loop-v1-permanent-honor-v1";
