@@ -34,13 +34,30 @@ export function parseLastHowlRewards(value: unknown, runId: string, waves: numbe
   return r;
 }
 
+/** ISO week at run acceptance; never treat a past receipt as current eligibility. */
+export function lastHowlWeekEnds(week: string | null): number | null {
+  if (!week || !/^\d{4}-W\d{2}$/.test(week)) return null;
+  const year = Number(week.slice(0,4)), number = Number(week.slice(6));
+  if (year < 1970 || year > 9998 || number < 1 || number > 53) return null;
+  const firstMonday = (y: number) => {
+    const jan4 = new Date(Date.UTC(y,0,4));
+    return Date.UTC(y,0,4 - ((jan4.getUTCDay()+6)%7));
+  };
+  const end = firstMonday(year) + number * 604800000;
+  return end <= firstMonday(year+1) ? end : null;
+}
+
 export function LastHowlRewards({ value, runId, waves, abandoned = false }: { value: unknown; runId: string; waves: number; abandoned?: boolean }) {
   if (abandoned) return <p className="t-last-howl-rewards" role="status">ABANDONED · NO REWARDS</p>;
   const receipt = parseLastHowlRewards(value, runId, waves);
-  if (!receipt || receipt.status === "UNAVAILABLE") return <p className="t-last-howl-rewards" role="status">NO REWARDS RECORDED · Start a new run for weekly supply.</p>;
+  if (!receipt || receipt.status === "UNAVAILABLE") return <p className="t-last-howl-rewards" role="status">NO REWARDS RECORDED · No weekly supply eligibility was confirmed for this run.</p>;
   if (receipt.status === "PENDING") return <p className="t-last-howl-rewards" role="status">REWARD PENDING · Reconnect to confirm.</p>;
   const limit = Object.entries(caps).every(([a, cap]) => receipt.weeklyEarned[a as keyof Amounts] === cap);
   const next = receipt.nextMilestone ?? receipt.nextBestWave;
+  const end = lastHowlWeekEnds(receipt.week);
+  const expired = end !== null && end <= Date.now();
+  const windowLabel = end === null ? "Weekly reset: Monday at 00:00 UTC"
+    : `${expired ? "Reward week ended" : "Reward week ends"} ${new Date(end).toISOString().slice(0,10)} at 00:00 UTC`;
   return <div className="t-last-howl-rewards" aria-label="Server-confirmed Last Howl rewards" data-reward-status={receipt.status}>
     <strong>{receipt.status === "CLAIMED" ? "SUPPLY CLAIMED" : limit ? "WEEKLY LIMIT" : receipt.status === "NO_IMPROVEMENT" ? "TOP 3 UNCHANGED" : "REACH WAVE 3 FOR SUPPLIES"}</strong>
     {receipt.status === "CLAIMED" ? <p className="t-last-howl-reward-amounts">
@@ -49,8 +66,13 @@ export function LastHowlRewards({ value, runId, waves, abandoned = false }: { va
       {receipt.amounts.rune_dust > 0 ? <span>+{receipt.amounts.rune_dust} Rune Dust</span> : null}
     </p> : null}
     {receipt.milestones.length ? <p>MILESTONES {receipt.milestones.join(" · ")} · CLAIMED</p> : null}
-    <small>WEEK {receipt.week} · Best 3 runs pay; better runs replace weaker ones.</small>
-    <small>WEEKLY {receipt.weeklyEarned.bones}/{caps.bones} Bones · {receipt.weeklyEarned.scrap}/{caps.scrap} Scrap · {receipt.weeklyEarned.rune_dust}/{caps.rune_dust} Dust</small>
-    <small>{limit ? "WEEKLY LIMIT REACHED" : next ? `NEXT ${receipt.nextMilestone ? "MILESTONE" : "BEST RUN"} · WAVE ${next}` : "ALL MILESTONES CLAIMED"}</small>
+    <small>RECEIPT WEEK {receipt.week} · {windowLabel}</small>
+    <small>Best 3 eligible runs pay; better runs replace weaker ones.</small>
+    <small>RECORDED AT SETTLEMENT · {receipt.weeklyEarned.bones}/{caps.bones} Bones · {receipt.weeklyEarned.scrap}/{caps.scrap} Scrap · {receipt.weeklyEarned.rune_dust}/{caps.rune_dust} Dust</small>
+    {receipt.claimedMilestones.length > 0 ? <small>CLAIMED IN THIS WEEK'S RECORD · WAVES {receipt.claimedMilestones.join(" · ")}</small> : null}
+    <small>{limit ? "WEEKLY LIMIT REACHED AT SETTLEMENT"
+      : next ? `NEXT ${receipt.nextMilestone ? "MILESTONE" : "BEST RUN"} AT SETTLEMENT · WAVE ${next}`
+      : "ALL MILESTONES CLAIMED AT SETTLEMENT"}</small>
+    {expired ? <small>Historical receipt · not this week’s balance.</small> : null}
   </div>;
 }

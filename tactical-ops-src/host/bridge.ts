@@ -18,6 +18,8 @@ export interface HostBridge {
   readHonorFrames?: () => Promise<unknown>;
   readHonorBadges?: () => Promise<unknown>;
   openForge?: () => void;
+  openQuests?: () => void;
+  openRewardGuide?: () => void;
   openPetArena?: (petId?: string) => Promise<void>;
   forge?: {
     nextUpgrade: () => Promise<ForgeUpgrade | null>;
