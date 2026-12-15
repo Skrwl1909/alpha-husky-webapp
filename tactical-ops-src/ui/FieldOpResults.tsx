@@ -10,7 +10,7 @@ import { recordedImpact } from "./afterActionImpact";
 import { CommanderPortrait } from "./PlayerIdentity";
 import { tacticalActionImageForSkill } from "./tacticalActionIcons";
 import { getHost, type ForgeUpgrade } from "../host/bridge";
-import { TacticalLootReveal, TacticalHonorsCollection, RewardMaterials } from "./TacticalLootHonors";
+import { TacticalLootReveal, TacticalHonorsCollection, PermanentHonorReveal, RewardMaterials } from "./TacticalLootHonors";
 import { legacyCurrencyRewards, parseLootHonors } from "../data/lootHonors";
 import { takeRewardBeat } from "./rewardPresentation";
 import { OperationPlate, OperationRecord } from "./OperationPresentation";
@@ -170,13 +170,14 @@ export function FieldOpResults({ victory, missionName, plate, receipt, milestone
           ? "No EXP or Bones awarded for this result." : "Character payout amounts are unavailable."}</p>}
     </section> : null}
     <TacticalLootReveal result={enhanced}/>
+    {receipt?.victory && award?.reward === "field-tested" ? <PermanentHonorReveal key={receipt.runId} honorKey="field-tested"/> : null}
     {receipt?.firstUpgradeScrapGranted === 8 && receipt.victory ? <p className="t-reward-supply-note">First Upgrade Supply included · Rustfang Fangs upgrade in Forge.</p> : null}
     {receipt?.victory && milestone?.kind === "FIRST_RECOVERY_SUPPLY" && milestone.status === "AWARDED"
       ? <p className="t-reward-supply-note">First Recovery Supply included.</p>
       : receipt?.victory ? <LegacyRewardReveal milestone={milestone} /> : null}
     {award && !reachReward ? <section className="t-fr-consequence t-field-contract" aria-label="Confirmed field contract">
       <div className="t-kicker">{contractName(award.id)} completed · {award.count}/3</div>
-      <strong className={majorUnlock ? "t-fr-major-unlock" : undefined}>{award.reward === "field-tested" ? `Field Honor earned · ${FIELD_HONOR}` : "One more contract unlocks Reach Rend"}</strong>
+      <strong className={majorUnlock ? "t-fr-major-unlock" : undefined}>{award.reward === "field-tested" ? `Field Honor milestone · ${FIELD_HONOR}` : "One more contract unlocks Reach Rend"}</strong>
     </section> : null}
     {majorUnlock && !award && !impact ? <div className="t-fr-major-unlock">{majorUnlock}</div> : null}
     {receipt && impact ? <section className="t-fr-consequence t-fr-impact" data-impact-kind={impact.kind} data-impact-beat={impact.beat} aria-label="Confirmed gameplay consequence">
@@ -269,6 +270,7 @@ export function SpecialFieldOpResults({ victory, missionName, plate, receipt, mi
       </section>
       {receipt.victory ? <LegacyRewardReveal milestone={milestone} /> : null}
       <TacticalLootReveal result={enhanced}/>
+      {receipt.victory && savedLockdownCompletion ? <PermanentHonorReveal key={receipt.runId} honorKey="relay_sentinel"/> : null}
       <div className="t-fr-next"><span className="t-kicker">WHAT’S NEXT</span>{nextObjective ? <p>{nextObjective}</p> : null}</div>
     </> : null}
     <div className="t-brief-actions t-result-actions">{actions}</div>
