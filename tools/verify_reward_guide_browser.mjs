@@ -23,6 +23,7 @@ for (const [id,name] of [
   fixture.sources.push(source);
   fixture.offers.push({...structuredClone(fixture.offers[0]),id:id+":fixture",sourceId:id});
 }
+fixture.rewards.push({id:"equipment:qa_replay_fangs",key:"qa_replay_fangs",kind:"equipment",name:"QA Replay Fangs",status:"registered",rarity:"uncommon",slot:"fangs",owned:false,quantity:0});
 const payload={ok:true,catalog:fixture,availability:{lastHowlMode:true,lastHowlRewards:true}};
 const html=`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="/css/hub_premium.css"><style>
@@ -226,6 +227,25 @@ try{
   section=await replayView({enabled:false});
   assert.match(await section.innerText(),/New rewarded replays are paused/);
   assert.doesNotMatch(await section.innerText(),/3%|Target slots/);
+  await backHub();
+  section=await replayView({...replay,gearPools:{weapon:[],fangs:["qa_replay_fangs"]}});
+  assert.match(await section.innerText(),/No confirmed eligible equipment pool/);
+  await section.getByRole("button",{name:"QA Replay Fangs",exact:true}).click();
+  const item=guide.locator('[data-reward-id="equipment:qa_replay_fangs"]');
+  await item.getByText("Campaign Replay · Operation 01 · target Fangs").waitFor();
+  const itemText=await item.innerText();
+  assert.match(itemText,/Eligible encounters: Breach/);
+  assert.doesNotMatch(itemText,/Eligible encounters: .*Signal Commander|No verified acquisition rule/);
+  assert.match(itemText,/exact item odds are not shown/);
+  await backHub();
+  section=await replayView({...replay,gearPools:{cloak:["qa_replay_fangs"]}});
+  assert.equal(await section.getByRole("button",{name:"QA Replay Fangs",exact:true}).count(),0);
+  await backHub();
+  section=await replayView({...replay,gearPools:{weapon:[],fangs:[]}});
+  assert.doesNotMatch(await section.innerText(),/Can roll slot gear/);
+  await backHub();
+  section=await replayView({enabled:false,gearPools:{fangs:["qa_replay_fangs"]}});
+  assert.equal(await section.getByRole("button",{name:"QA Replay Fangs",exact:true}).count(),0);
   await backHub();
   assert.deepEqual(errors,[]);
   console.log("PASS P3-B.1 Hub markup + mobile 320/360/390/430/768, private read-only, self/public profile removal, six routes, retry, stale account/request/route, native/Telegram/browser Back");

@@ -152,6 +152,41 @@ function renderOffer(model, o, rewardId, navigate) {
   }
   return wrap;
 }
+function replayGearIndex(raw,replay) {
+  const pools=raw?.replay?.gearPools;
+  if(!replay?.enabled || !pools || typeof pools!=="object" || Array.isArray(pools))return null;
+  const slots=new Set(replay.operations.filter(op=>op.unlocked).flatMap(op=>op.slots));
+  const entries=Object.entries(pools);
+  const seen=new Set();
+  for(const [slot,items] of entries){
+    if(!slots.has(slot)||!Array.isArray(items)||items.length>50)return null;
+    for(const id of items){
+      if(typeof id!=="string"||! /^[a-z0-9][a-z0-9_-]{0,95}$/.test(id)||seen.has(id))return null;
+      seen.add(id);
+    }
+  }
+  return new Map(entries);
+}
+function replayEquipmentOffer(replay,pools,row,navigate) {
+  if(row?.kind!=="equipment"||!pools?.get(row.slot)?.includes(row.key))return null;
+  const op=replay.operations.find(o=>o.unlocked&&o.slots.includes(row.slot));
+  const missions=op?.missions.filter(id=>id!=="broken-signal-commander");
+  if(!missions?.length)return null;
+  const out=el("article","rg-offer rg-replay-equipment");
+  const identity=el("div","rg-offer-head");
+  const icon=el("img","rg-replay-item-art");
+  icon.loading="lazy";icon.decoding="async";icon.alt="";icon.width=48;icon.height=48;
+  icon.addEventListener("error",()=>icon.remove(),{once:true});
+  icon.src=`/assets/equip/${row.key}.png`;
+  identity.append(icon,el("strong","",`Campaign Replay · Operation ${op.id.slice(2)} · target ${slotLabel(row.slot)}`));
+  out.append(identity);
+  line(out,`Eligible encounters: ${missions.map(id=>MISSIONS[id]).join(" · ")}`);
+  line(out,replay.weeklyGearDropped?"Weekly equipment already awarded.":replay.remaining===0?"No rewarded wins left this week.":`${replay.remaining} rewarded wins left · gear guarantee ${replay.gearPity}/${replay.reward.pityAt} eligible rolls.`,"rg-progress-label");
+  line(out,`Reset: ${utc(replay.resetAt)}. Item confirmed in this slot pool. Unowned gear is preferred, so exact item odds are not shown. The roll and guarantee are for any eligible gear.`);
+  if(navigate)out.append(button("Open War Table",()=>navigate("war-table"),"rg-link"));
+  return out;
+}
+
 function renderRow(model, row, view, navigate) {
   const details=el("details","rg-row");
   const summary=el("summary","rg-summary");
@@ -173,6 +208,7 @@ function renderRow(model, row, view, navigate) {
   details.append(summary);
   const body=el("div","rg-detail");
   details.append(body);
+  if(view==="rewards" && row.kind==="equipment")details.dataset.rewardId=row.id;
   let shown=0;
   const addMore=()=>{
     body.querySelector(".rg-more")?.remove();
@@ -183,8 +219,9 @@ function renderRow(model, row, view, navigate) {
   details.addEventListener("toggle",()=>{
     if (!details.open || body.childElementCount) return;
     if (view==="sources" && row.note) line(body,row.note);
-    if (!offers.length) line(body,"No verified acquisition rule is available in this catalogue. This does not establish availability.");
-    else addMore();
+    if (!offers.length) {
+      if(!details.querySelector(".rg-replay-equipment"))line(body,"No verified acquisition rule is available in this catalogue. This does not establish availability.","rg-note rg-no-rule");
+    } else addMore();
   });
   return details;
 }
@@ -206,6 +243,8 @@ function installStyle() {
   .rg-summary:before{content:'›';color:#62cbe9;font-size:21px;font-weight:700}.rg-row[open]>.rg-summary:before{transform:rotate(90deg)}
   .rg-summary-text{display:grid;gap:4px;flex:1;min-width:0}.rg-name{font-size:14px;line-height:1.3;overflow-wrap:anywhere}
   .rg-chip{font-size:10px;line-height:1.3;color:#9fd8ed;border:1px solid #386074;padding:4px 6px;border-radius:5px;text-align:center;max-width:95px;flex-shrink:0}
+  .rg-replay-item-art{object-fit:contain;flex:none}.rg-replay-equipment .rg-offer-head{justify-content:flex-start}
+  .rg-replay-pool{display:flex;flex-wrap:wrap;gap:6px}.rg-replay-pool>.rg-progress-label{width:100%}.rg-replay-equipment{margin:0 10px 10px}
   .rg-detail{padding:0 10px 10px;display:grid;gap:8px}.rg-offer{padding:10px;min-width:0;border-left:2px solid #4e8ca4;background:#091722;border-radius:4px;display:grid;gap:6px}
   .rg-offer-head{display:flex;justify-content:space-between;align-items:center;gap:7px;font-size:13px;overflow-wrap:anywhere}.rg-grant{color:#a1e1bf;font-size:12px;font-weight:650;overflow-wrap:anywhere}
   .rg-progress{padding:8px;background:#102b39;border-radius:6px;display:grid;gap:5px}.rg-progress-label{font-size:12px;color:#b8e3f0}
@@ -236,6 +275,19 @@ export function mountRewardGuide(host,{apiPost,onNavigate}={}) {
     line(root,"Plan your next objective. Rules are informational; availability and claims remain with the original activity. Unknown is not zero.");
     line(root,`${model.catalog.rewards.length} reward identities · ${model.catalog.sources.length} sources · coverage may be partial`);
     const guideId=serial;
+    let replayState=null,replayPools=null;
+    const navigate=onNavigate ? async dest=>{
+      if(!active||guideId!==serial)return;
+      try{await onNavigate(dest);}catch(_){if(active&&guideId===serial)showStatus("Source screen is unavailable. Try again.",true);}
+    }:null;
+    function attachEquipmentOffer(node){
+      const row=model.reward(node.dataset.rewardId);
+      const offer=replayEquipmentOffer(replayState,replayPools,row,navigate);
+      if(!offer)return;
+      node.querySelector(".rg-no-rule")?.remove();
+      node.append(offer);
+      node.querySelector(".rg-summary > .rg-chip").textContent="Replay pool";
+    }
 
     // This supplemental catalogue uses the same read-only server projection as the War Table.
     // An old backend or disabled feature must not interfere with the original guide.
@@ -275,6 +327,9 @@ export function mountRewardGuide(host,{apiPost,onNavigate}={}) {
       if(!active||serial!==guideId||!root.contains(tabs))return;
       const replay=parseReplay(raw);
       if(!replay)return;
+      replayState=replay;
+      replayPools=replayGearIndex(raw,replay);
+      for(const node of list.querySelectorAll("[data-reward-id]"))attachEquipmentOffer(node);
       const group=el("details","rg-row");
       group.setAttribute("aria-label","Campaign Replay rewards");
       const summary=el("summary","rg-summary","Campaign Replay");
@@ -296,8 +351,30 @@ export function mountRewardGuide(host,{apiPost,onNavigate}={}) {
           if(op.unlocked&&op.slots.length&&op.missions.length){
             line(card,"Target slots: "+op.slots.map(slotLabel).join(" / "));
             line(card,"Replay encounters: "+op.missions.map(id=>MISSIONS[id]).join(" · "));
+            if(replayPools){
+              for(const slot of op.slots){
+                if(!replayPools.has(slot))continue;
+                const items=replayPools.get(slot);
+                if(items.length===0){line(card,`${slotLabel(slot)} · No confirmed eligible equipment pool.`);continue;}
+                const slotBox=el("div","rg-replay-pool");
+                line(slotBox,`${slotLabel(slot)} · Confirmed equipment pool`,"rg-progress-label");
+                for(const key of items){
+                  const row=model.reward("equipment:"+key);
+                  if(row?.slot===slot){
+                    slotBox.append(button(row.name,()=>{
+                      state.view="rewards";state.category="items";state.owned="all";state.query=row.id;state.page=0;
+                      search.value=state.query;filters.querySelectorAll("select")[0].value=state.category;
+                      filters.querySelectorAll("select")[1].value=state.owned;draw();
+                      const found=[...list.children].find(node=>node.dataset.rewardId===row.id);
+                      if(found){found.open=true;found.querySelector("summary").focus({preventScroll:true});found.scrollIntoView({block:"nearest"});}
+                    },"rg-link"));
+                  }else line(slotBox,label(key));
+                }
+                card.append(slotBox);
+              }
+            }
             const gearMissions=op.missions.filter(id=>id!=="broken-signal-commander");
-            if(gearMissions.length && replay.remaining && !replay.weeklyGearDropped)
+            if(gearMissions.length && replay.remaining && !replay.weeklyGearDropped && (!replayPools || op.slots.some(slot=>replayPools.get(slot)?.length)))
               line(card,"Can roll slot gear with an eligible rewarded win: "+gearMissions.map(id=>MISSIONS[id]).join(" · "));
           }
           detail.append(card);
@@ -342,10 +419,9 @@ export function mountRewardGuide(host,{apiPost,onNavigate}={}) {
       list.replaceChildren();
       if(!rows.length)line(list,"No matches. Try a different search or filter.","rg-status");
       for(const row of rows.slice(state.page*PAGE,(state.page+1)*PAGE)) {
-        list.append(renderRow(model,row,state.view,onNavigate ? async (dest)=>{
-          if(!active)return;
-          try { await onNavigate(dest); } catch (_) { if(active) showStatus("Source screen is unavailable. Try again.",true); }
-        } : null));
+        const node=renderRow(model,row,state.view,navigate);
+        if(node.dataset.rewardId)attachEquipmentOffer(node);
+        list.append(node);
       }
       pager.replaceChildren();
       if(pages>1){
