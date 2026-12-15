@@ -203,7 +203,16 @@
     return false;
   }
 
+  async function openPetArenaRoute() {
+    var nav = global.HomeNav;
+    if (typeof nav?.openPetArenaFromHub !== "function" || typeof nav.openHub !== "function" ||
+        typeof global.ensureArenaLoaded !== "function" || !document.getElementById("hubBack")) return false;
+    nav.openHub();
+    return (await nav.openPetArenaFromHub()) === true;
+  }
+
   var ROUTE_HANDLERS = {};
+  ROUTE_HANDLERS.pet_arena = openPetArenaRoute;
   ROUTE_HANDLERS[String(STARTAPP_ROUTES.map || "map")] = openMapRoute;
   ROUTE_HANDLERS[String(STARTAPP_ROUTES.bloodmoon || "bloodmoon")] = openBloodMoonRoute;
   ROUTE_HANDLERS[String(STARTAPP_ROUTES.support || "support")] = openSupportRoute;

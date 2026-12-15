@@ -10,6 +10,7 @@
   });
   var STARTAPP_ROUTES = Object.freeze({
     map: "map",
+    pet_arena: "pet_arena",
     bloodmoon: "bloodmoon",
     support: "support",
     mailbox: "mailbox",
