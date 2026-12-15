@@ -29,12 +29,12 @@ const PINS=Object.freeze({
   "js/tactical_ops.js": [
     "M",
     "100644",
-    "bf166158c4efbfde92a66ddc9b6d3e1109aa6576"
+    "99f1c472806a0e259dc8e7aac9e8c5df479c3217"
   ],
   "tactical-ops-src/ui/FieldOpResults.tsx": [
     "M",
     "100644",
-    "4cfb5f4faa23c9ad828c4dd196045450cc1f5e25"
+    "7339a02a867dbf0cec854842c721285ae5090bb3"
   ],
   "tactical-ops-src/ui/TacticalLootHonors.tsx": [
     "M",
