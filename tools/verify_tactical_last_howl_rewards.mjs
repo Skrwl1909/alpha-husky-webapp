@@ -45,7 +45,10 @@ try{
     import {setHost} from '/tactical-ops-src/host/bridge.ts';
     const style=document.createElement('style');style.textContent=TACTICAL_CSS;document.head.append(style);
     setHost({openForge:()=>window.__forge=true});
-    store.setState({busy:false,progressionError:null,openLastHowl:async()=>{window.__retry=true;},backToHub:()=>{window.__left=true;}});
+    store.setState({busy:false,progressionError:null,screen:'results',lastHowl:{runId:'last_howl_v1_fixture'},
+      progression:{lastHowl:{status:'DEFEATED',newStartsEnabled:true}},
+      loadFoundationProgression:async()=>{window.__availabilityChecked=true;store.setState({progressionStatus:'ready'});},
+      openLastHowl:async(action,runId)=>{window.__retry={action,runId};},backToHub:()=>{window.__left=true;}});
     const root=createRoot(document.getElementById('root'));
     window.show=(rewards)=>root.render(React.createElement('div',{id:'tacticalOpsRoot',className:'t-shell','data-screen':'results'},
       React.createElement(LastHowlResults,{view:{runId:'last_howl_v1_fixture',status:'DEFEATED',completedWaves:10,kills:65,eliteKills:2,newRecord:true,
@@ -57,7 +60,7 @@ try{
   });
   await server.listen();
   const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
-  browser=await chromium.launch({headless:true,channel:process.env.PLAYWRIGHT_CHANNEL||undefined});
+  browser=await chromium.launch({headless:true,channel:process.env.PLAYWRIGHT_CHANNEL||undefined,executablePath:process.env.CHROMIUM_EXECUTABLE||undefined});
   const port=server.httpServer.address().port;
   mkdirSync('artifacts/last-howl-rewards',{recursive:true});
   for(const width of [320,390,430]){
@@ -80,8 +83,12 @@ try{
     }
     await page.getByRole('button',{name:'UPGRADE IN FORGE'}).click();
     assert(await page.evaluate(()=>window.__forge));
-    await page.getByRole('button',{name:'TRY AGAIN'}).click();
-    assert(await page.evaluate(()=>window.__retry));
+    await page.getByRole('button',{name:'PREVIEW NEXT RUN'}).click();
+    await page.getByText('Next goal: clear wave 11').waitFor();
+    assert.equal(await page.evaluate(()=>window.__retry),undefined);
+    await page.getByRole('button',{name:'DEPLOY NEXT RUN'}).click();
+    assert(await page.evaluate(()=>window.__availabilityChecked));
+    assert.deepEqual(await page.evaluate(()=>window.__retry),{action:'start',runId:'last_howl_v1_fixture'});
     assert.deepEqual(errors,[]);
     await page.close();
     console.log(`PASS ${width}px: six reward states, no overflow, existing Forge and retry actions`);

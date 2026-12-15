@@ -160,11 +160,35 @@ export function LastHowlHud({ view }: { view: LastHowlView }) {
 
 export function LastHowlResults({ view, reviewSpecialOps }: { view: LastHowlView; reviewSpecialOps?: () => void }) {
   const open = useBattleStore(s => s.openLastHowl);
+  const [previewRun, setPreviewRun] = useState<string | null>(null);
+  const preview = previewRun === view.runId;
+  const [checking, setChecking] = useState(false);
+  const [availabilityError, setAvailabilityError] = useState(false);
   const busy = useBattleStore(s => s.busy);
   const error = useBattleStore(s => s.progressionError);
   const leave = useBattleStore(s => s.backToHub);
   const forge = getHost().openForge;
-  const paused = useBattleStore(s => s.progression?.lastHowl?.newStartsEnabled === false);
+  const canStart = useBattleStore(s => Boolean(s.progression?.lastHowl && s.progression.lastHowl.newStartsEnabled !== false && (s.progression.lastHowl.status !== "ACTIVE" || s.progression.lastHowl.runId === view.runId)));
+  const waveGoal = view.best && Number.isSafeInteger(view.best.completedWaves) && view.best.completedWaves >= 0
+    ? view.best.completedWaves + 1 : null;
+  async function deployNext() {
+    if (checking || busy) return;
+    setChecking(true);
+    setAvailabilityError(false);
+    try {
+      await useBattleStore.getState().loadFoundationProgression();
+      const state = useBattleStore.getState();
+      if (state.screen !== "results" || state.lastHowl?.runId !== view.runId) return;
+      const summary = state.progression?.lastHowl;
+      if (state.progressionStatus !== "ready" || !summary || summary.newStartsEnabled === false || summary.status === "ACTIVE") {
+        setAvailabilityError(true);
+        return;
+      }
+      await open("start", view.runId);
+    } finally {
+      setChecking(false);
+    }
+  }
   return <div className="t-fill t-last-howl-results"><section className="t-panel">
     <h1>LAST HOWL</h1>
     <p>{view.status === "ABANDONED" ? "RUN ABANDONED" : "SQUAD DOWN"}</p>
@@ -177,8 +201,15 @@ export function LastHowlResults({ view, reviewSpecialOps }: { view: LastHowlView
     <PersonalBest best={view.best} />
     <LastHowlRewards value={(view as unknown as { rewards?: unknown }).rewards} runId={view.runId} waves={view.completedWaves} abandoned={view.status === "ABANDONED"} />
     {error ? <p role="alert">{error}</p> : null}
+    {availabilityError ? <p role="status">A new Last Howl run could not be confirmed. Return to Special Operations or check again.</p> : null}
     <div className="t-last-howl-actions">
-      {!paused ? <button type="button" className="t-btn t-btn-primary" disabled={busy} onClick={() => void open("start", view.runId)}>TRY AGAIN</button> : null}
+      {canStart && !preview ? <button type="button" className="t-btn t-btn-primary" disabled={busy} onClick={() => setPreviewRun(view.runId)}>PREVIEW NEXT RUN</button> : null}
+      {canStart && preview ? <section className="t-panel" aria-label="Next Last Howl run">
+        <strong>{waveGoal !== null ? `Next goal: clear wave ${waveGoal}` : "Next goal: set a personal best"}</strong>
+        <p>{waveGoal !== null ? "Clear that wave to beat your recorded wave count." : "Survive as many waves as you can."} The next run starts at wave 1.</p>
+        <button type="button" className="t-btn t-btn-primary" disabled={busy || checking} onClick={() => void deployNext()}>{checking ? "CHECKING AVAILABILITY…" : "DEPLOY NEXT RUN"}</button>
+        <button type="button" className="t-btn" disabled={busy || checking} onClick={() => setPreviewRun(null)}>CANCEL PREVIEW</button>
+      </section> : null}
       <button type="button" className="t-btn" disabled={!forge} onClick={forge}>UPGRADE IN FORGE</button>
       <button type="button" className="t-btn" disabled={busy} onClick={reviewSpecialOps ?? leave}>{reviewSpecialOps ? "SPECIAL OPERATIONS" : "WAR TABLE"}</button>
     </div>
