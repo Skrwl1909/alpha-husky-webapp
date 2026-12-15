@@ -424,6 +424,13 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
     if(alive.current){setReplayId(id);setReplay(r);setReplayIndex(0);}
   });
   const terminal=showMatch&&match?.result;
+  const trainingAfterLoss=terminal&&terminal.outcome==="defeat"&&state.enabled&&squadReady
+    ? (state.opponents.find(o=>o.training&&o.id!==opponentId)??state.opponents.find(o=>o.training)) : undefined;
+  const reviewTraining=()=>{
+    if(!trainingAfterLoss||busy)return;
+    setHistoryRival(null);setOpponent(trainingAfterLoss.id);setChosen(null);
+    openTab("battle");setShowMatch(false);
+  };
   const view=replay?replay.frames[replayIndex]:showMatch?match:null;
   const finish=terminal&&!replay&&!compactMotion()&&transition.current?.match===match?transition.current?.finish:null;
   const phase=!view?"prepare":replay?"replay":terminal?"result":"combat";
@@ -638,7 +645,8 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
           <strong>{match.ranking.change.delta>=0?"+":""}{match.ranking.change.delta} rating</strong>
           <span>{match.ranking.change.points} pts · #{match.ranking.change.position} when settled</span></p>:null}
         <div className="t-arena-row"><button className="t-btn" disabled={busy||!match} onClick={()=>{if(match)openReplay(match.id,match.revision);}}>Replay duel</button>
-          {state.enabled?<button className="t-btn t-btn-primary" disabled={busy} onClick={()=>{setShowMatch(false);setError("");}}>Choose another opponent</button>:null}</div>
+          {trainingAfterLoss?<button type="button" className="t-btn t-btn-primary" disabled={busy} onClick={reviewTraining}>Review training duel</button>:null}
+          {state.enabled?<button className={trainingAfterLoss?"t-btn":"t-btn t-btn-primary"} disabled={busy} onClick={()=>{setShowMatch(false);setError("");}}>Choose another opponent</button>:null}</div>
         <details className="t-arena-intel"><summary>Round highlights</summary><ol>{view.log.map((_,i)=>i).slice(-8).reverse().map(i=><li key={i}>{battleEvent(view,i)}</li>)}</ol></details>
       </section>:null}
       </>}
