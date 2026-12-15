@@ -9,6 +9,7 @@
   let _renderVersion = 0;
   let _opening = null;
   let _roster = null;
+  let _beastTagOwned = null;
   let _selectedId = null;
   let _review = false;
   let _receipt = null;
@@ -314,6 +315,11 @@
     return `${prefix}:${Date.now()}:${Math.random().toString(16).slice(2)}`;
   }
 
+  function beastTagMilestoneText() {
+    if (_beastTagOwned === true) return "BEAST tag earned. Equip it in Badge Wall > Tags.";
+    return "Trusted Companion milestone: raise a companion to Lv 10. Check BEAST in Badge Wall > Tags.";
+  }
+
   async function loadState() {
     const list = document.getElementById("mypetsList");
     if (!list) return null;
@@ -572,6 +578,7 @@
         ${pet.type === "husky" && evo?.target?.type === "husky_alpha" && evo.blockedReason === "LEVEL_REQUIRED" ? '<p class="den-note">Earn companion XP in the Arena. Use Feed or Pet to apply XP earned in Shadow Spar toward care levels.</p>' : ""}
         ${primary}
       </div>`}
+      <p class="den-note" data-den-beast-milestone>${escapeHtml(beastTagMilestoneText())}</p>
       <p class="den-note den-inline-status" role="status" ${_status ? "" : "hidden"}>${escapeHtml(_status)}</p>
       ${_review ? renderEvolution(pet) : ""}
       <section class="den-training" aria-labelledby="den-training-title">
@@ -860,6 +867,17 @@
     const post = getApiPost();
     if (typeof post === "function") window.PhantomEcho?.init?.({ apiPost: post });
     // Cosmetic Echo data must never hold the confirmed companion roster open.
+    _beastTagOwned = null;
+    if (typeof post === "function") void Promise.resolve().then(
+      () => post("/webapp/player/title/state", {})
+    ).then(state => {
+      if (_view !== view || state?.ok !== true) return;
+      _beastTagOwned = Array.isArray(state.ownedTags)
+        ? (state.ownedTags.find(tag => tag?.key === "beast")?.owned ?? null)
+        : null;
+      const line = q("[data-den-beast-milestone]");
+      if (line) line.textContent = beastTagMilestoneText();
+    }).catch(() => {});
     const echo = Promise.resolve().then(() => window.PhantomEcho?.load?.()).catch(() => null);
     const task = loadState().then(state => {
       if (!state || view !== _view) return false;

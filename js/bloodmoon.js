@@ -253,6 +253,7 @@
       helperCopy: String(source.helperCopy || "Shop availability is syncing."),
       shopInstanceId: typeof source.shopInstanceId === "string" ? source.shopInstanceId : "",
       purchaseEnabled: source.purchaseEnabled === true,
+      opensAt: typeof source.opensAt === "string" ? source.opensAt : null,
       countdownTargetAt: typeof source.countdownTargetAt === "string" ? source.countdownTargetAt : null,
       balances: {
         towerMarks: Math.max(0, Number(balances.towerMarks || 0) || 0),
@@ -261,6 +262,23 @@
       rewardPath: Array.isArray(source.rewardPath) ? source.rewardPath : ["frame", "aura", "title"],
       catalog: Array.isArray(source.catalog) ? source.catalog : []
     };
+  }
+
+  function haloAvailabilityText(shop) {
+    const halo = shop.catalog.find((item) => item?.id === "bloodmoon_frame_v1");
+    if (!halo || halo.owned || shop.available) return "";
+    const opensAt = shop.opensAt || "";
+    // Availability and the opening timestamp come from the shop snapshot.
+    // Do not derive a date from local time, lunar phases, or a closing timer.
+    const timestamp = /(?:Z|[+-]\d{2}:\d{2})$/i.test(opensAt) ? validLunarTimestamp(opensAt) : NaN;
+    return Number.isFinite(timestamp)
+      ? `Blood Moon Halo next shop opening: ${new Date(timestamp).toISOString().slice(0, 16).replace("T", " ")} UTC`
+      : "Blood Moon Halo: next shop opening not confirmed";
+  }
+
+  function renderHaloAvailability(shop) {
+    const text = haloAvailabilityText(shop);
+    return text ? `<p>${esc(text)}</p>` : "";
   }
 
   function shopCountdownText(shop) {
@@ -2826,7 +2844,7 @@ html.ah-perf-lite .bm-v3-dock,body.ah-perf-lite .bm-v3-dock,html.ah-perf-lite .b
     return `<section class="bm-shop-shell ${locked ? "is-locked" : "is-open"}">
       <button class="bm-shop-back" data-bm-shop-back type="button">← Tower Hub</button>
       <div class="bm-shop-header"><div class="bm-label">Fullmoon Shop</div><h2>${locked ? "Shop Locked" : (isGrace ? "Last Chance Shop" : "Fullmoon Shop")}</h2>
-      <p>${esc(intro)}</p><div class="bm-shop-countdown" data-bm-shop-countdown>${esc(shopCountdownText(shop))}</div></div>
+      <p>${esc(intro)}</p><div class="bm-shop-countdown" data-bm-shop-countdown>${esc(shopCountdownText(shop))}</div>${renderHaloAvailability(shop)}</div>
       ${renderShopBalances(shop)}
       ${truthfulProgression}
       ${renderInlineFeedback()}
@@ -2843,7 +2861,7 @@ html.ah-perf-lite .bm-v3-dock,body.ah-perf-lite .bm-v3-dock,html.ah-perf-lite .b
   }
 
   function renderShopCta(shop) {
-    return `<section class="bm-shop-cta"><div><div class="bm-label">Fullmoon Shop</div><strong>${esc(shop.ctaLabel)}</strong><p>${esc(shop.helperCopy)}</p><div data-bm-shop-countdown>${esc(shopCountdownText(shop))}</div></div>
+    return `<section class="bm-shop-cta"><div><div class="bm-label">Fullmoon Shop</div><strong>${esc(shop.ctaLabel)}</strong><p>${esc(shop.helperCopy)}</p><div data-bm-shop-countdown>${esc(shopCountdownText(shop))}</div>${renderHaloAvailability(shop)}</div>
       <button class="bm-shop-open-btn" data-bm-shop-open type="button">${esc(shop.ctaLabel)}</button>
       ${renderShopBalances(shop)}</section>`;
   }
