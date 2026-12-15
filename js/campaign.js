@@ -635,6 +635,25 @@
     return "<div class=\"campaign-archive-feedback is-info\">You need an Archive Key. Earn one through Patrol or Donate on Phantom Node while the Archive front is live.</div>";
   }
 
+  function archiveConfirmedHonors(out) {
+    if (!out || out.ok !== true || out.breached !== true) return [];
+    var lines = [];
+    if (out.badgeText === "Archive Cracker badge unlocked."
+      && out.titleText === "Signal Breaker title unlocked.") {
+      lines.push("Archive Cracker badge, Signal Breaker title and NODE tag unlocked. Equip the title or tag in Badge Wall.");
+    }
+    if (out.frameUnlocked === "archive_cracker_frame") {
+      lines.push("Archive Cracker Frame unlocked. Equip it in Profile Frames.");
+    }
+    return lines;
+  }
+
+  function archiveHonorsGoal(archive) {
+    if (!archiveIsLive(archive) || archiveBreached(archive) || archiveFaction(archive) === "UNBOUND") return "";
+    if (Number.isSafeInteger(archive.endsAt) && archive.endsAt * 1000 <= Date.now()) return "";
+    return '<div class="campaign-archive-feedback is-info"><strong>Permanent honors</strong> · On your first server-confirmed personal breach: Signal Breaker title and NODE tag. Archive Cracker Frame: 30 confirmed personal breaches.</div>';
+  }
+
   function archiveFeedbackHtml() {
     var feedback = STATE.archiveFeedback && typeof STATE.archiveFeedback === "object" ? STATE.archiveFeedback : null;
     if (!feedback || !feedback.text) return "";
@@ -646,6 +665,9 @@
         + "  <div class=\"campaign-archive-result-seq\">" + esc(archiveSequenceReadable(feedback.sequence || [])) + "</div>"
         + "  <div class=\"campaign-archive-result-score\">Result: " + esc(archiveScoreSummary(feedback.hits, feedback.missed)) + "</div>"
         + "  <div class=\"campaign-archive-result-note\">The Archive does not reveal which slot was correct.</div>"
+        + (feedback.honors || []).map(function (line) {
+            return '<div class="campaign-archive-result-note">' + esc(line) + '</div>';
+          }).join("")
         + "  <button type=\"button\" class=\"campaign-archive-inline-cta\" data-archive-cta=\"view_log\">View Recent Attempts</button>"
         + "</div>";
     }
@@ -743,7 +765,7 @@
       + "  <div class=\"campaign-archive-breached-title\">ARCHIVE BREACHED</div>"
       + "  <div class=\"campaign-archive-breached-copy\">RELAY-7 confirmed this faction breach.</div>"
       + "  <div class=\"campaign-archive-breached-copy\">The Archive report is sealed in the Campaign record.</div>"
-      + "  <div class=\"campaign-archive-breached-reward\">No direct economy boost.</div>"
+      + "  <div class=\"campaign-archive-breached-reward\">Personal unlocks are confirmed in your attempt result.</div>"
       + "  <div class=\"campaign-archive-breached-copy\">This breach grants recognition, Oracle report, Campaign record and future SITREP spotlight.</div>"
       + "  <div class=\"campaign-archive-breached-copy\">The cracker is recorded in the Archive report.</div>"
       + "</div>";
@@ -774,7 +796,7 @@
       + "      <div class=\"campaign-archive-report-row\"><span>Final Result</span><strong>4 Perfect Slots</strong></div>"
       + "      <div class=\"campaign-archive-report-row\"><span>Attempts</span><strong>" + esc(attemptsLabel) + "</strong></div>"
       + "      <div class=\"campaign-archive-report-row\"><span>Oracle</span><strong>RELAY-7 confirmed the Archive breach.</strong></div>"
-      + "      <div class=\"campaign-archive-report-row\"><span>Reward</span><strong>Recognition only. No direct economy boost.</strong></div>"
+      + "      <div class=\"campaign-archive-report-row\"><span>Reward</span><strong>Faction record. Personal unlocks are confirmed in your attempt result.</strong></div>"
       + "    </div>"
       + "  </div>"
       + "</div>";
@@ -966,6 +988,7 @@
       + "  <div class=\"campaign-archive-slots\">" + renderArchiveSlots(archive) + "</div>"
       +      renderArchivePrimaryCta(archive)
       +      archiveKeyHintHtml(archive)
+      +      archiveHonorsGoal(archive)
       +      archiveFeedbackHtml()
       + "  <div class=\"campaign-archive-breach" + (breached ? " is-live" : "") + "\" data-archive-report-anchor>"
       + "    <span>Archive Report</span><strong>" + (breached ? "BREACH CONFIRMED" : "BREACH SEALED") + "</strong>"
@@ -1941,6 +1964,7 @@
       STATE.archiveFeedback = {
         kind: "success",
         mode: "attempt_result",
+        honors: archiveConfirmedHonors(out),
         hits: parseInt(out && out.hits, 10) || 0,
         missed: parseInt(out && out.missed, 10) || 0,
         sequence: normalizedArchiveSequence(payload.sequence),
