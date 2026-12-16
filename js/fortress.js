@@ -1263,7 +1263,8 @@ body.ah-moonlab-active nav.ah-tabbar{display:none!important;pointer-events:none!
       const cdRaw = (st.cooldownLeftSec ?? st.cooldownSec ?? st.cooldownSeconds ?? st.cooldown ?? 0) | 0;
       const cd = Math.max(0, cdRaw);
       UI.cooldownLeft = cd;
-      UI.ready =
+      // A current authoritative denial beats the legacy inferred readiness.
+      UI.ready = typeof st.canFight === "boolean" ? st.canFight :
         !!(st.canFight ?? st.canStart ?? st.ready ?? (st.status && String(st.status).toLowerCase() === "ready")) ||
         cd === 0;
 
@@ -1498,7 +1499,7 @@ body.ah-moonlab-active nav.ah-tabbar{display:none!important;pointer-events:none!
             <div id="fb-result-body"></div>
             <div class="ml-result-actions">
               <button class="ml-btn ghost" id="fb-back" type="button">Back</button>
-              <button class="ml-btn primary" id="fb-next" type="button">Ascend</button>
+              <button class="ml-btn primary" id="fb-next" type="button">Return to Ladder</button>
             </div>
           </div>
         </div>
@@ -1699,7 +1700,8 @@ body.ah-moonlab-active nav.ah-tabbar{display:none!important;pointer-events:none!
       const { rewards, firstClear } = rewardLines();
       const notes = [];
       if (data.report?.hint) notes.push(data.report.hint);
-      const nextFloor = data.next?.nextFloorUnlocked || data.next?.floor || data.next?.level || "";
+      const unlocked = data.next?.nextFloorUnlocked;
+      const nextFloor = won && Number.isSafeInteger(unlocked) && unlocked === Number(floorLabel) + 1 ? unlocked : null;
       setLatest(won ? "Victory" : "Defeat");
       const badge = $("#fb-live-badge", wrap);
       if (badge) {
@@ -1725,12 +1727,38 @@ body.ah-moonlab-active nav.ah-tabbar{display:none!important;pointer-events:none!
           renderResultRow(won ? "Floor cleared" : "Floor held", floorLabel) +
           renderResultRow("Rewards", rewards.join(" · ")) +
           renderResultRow("First Clear", firstClear.join(" · ")) +
-          renderResultRow("Next Floor", nextFloor) +
+          (nextFloor ? renderResultRow("Unlocked", `Floor ${nextFloor}`) + '<p id="fb-next-objective" role="status">Checking whether the next chamber is ready…</p>' : "") +
           renderResultRow("Notes", notes.join(" · "));
         if (won && data.prestigeReward) global.PrestigeExpansionV1?.append(body, data.prestigeReward,
           typeof global.openSkinsModal === "function" ? () => { closeModal(); global.openSkinsModal(); } : undefined);
       }
-      if (nextBtn) nextBtn.textContent = won ? "Ascend" : "Retry";
+      if (nextBtn) nextBtn.textContent = "Return to Ladder";
+      if (nextFloor && nextBtn) {
+        const objective = $("#fb-next-objective", wrap);
+        const unavailable = "The next chamber is not confirmed ready. Check the Ladder for current availability.";
+        void Promise.resolve().then(() => S.apiPost("/webapp/building/state", { buildingId: BID })).then(response => {
+          if (!wrap.isConnected || !objective?.isConnected) return;
+          const state = response?.data || response;
+          const cooldown = state?.cooldownLeftSec;
+          const ready = state?.canFight === true && cooldown === 0;
+          const cooling = state?.canFight === false && Number.isSafeInteger(cooldown) && cooldown > 0;
+          if (response?.ok !== false && state?.ok !== false && Number(state?.currentFloor) === nextFloor &&
+              (ready || cooling)) {
+            const bossName = String(state.boss?.name || "").trim();
+            objective.textContent = bossName
+              ? `Next objective: defeat ${bossName} on Floor ${nextFloor}.`
+              : `Next objective: clear Floor ${nextFloor}.`;
+            objective.textContent += cooling
+              ? ` Chamber cooling down. Wait remaining at last check: ${fmtLeft(cooldown)}.`
+              : " Review the chamber before entering.";
+            nextBtn.textContent = `Review Floor ${nextFloor}`;
+          } else {
+            objective.textContent = unavailable;
+          }
+        }).catch(() => {
+          if (wrap.isConnected && objective?.isConnected) objective.textContent = unavailable;
+        });
+      }
     }
 
     function applyStep(s0, { animate }) {
