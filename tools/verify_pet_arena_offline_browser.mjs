@@ -1,0 +1,158 @@
+/** Real Arena entry + existing playback, signed P2 loopback only. Base state is a fixture. */
+import assert from "node:assert/strict";
+import {createServer} from "node:http";
+import {readFile} from "node:fs/promises";
+import {resolve} from "node:path";
+import {chromium} from "playwright";
+
+const file = process.env.PET_ARENA_OFFLINE_SIGNED_FILE;
+if (!file) throw new Error("Set PET_ARENA_OFFLINE_SIGNED_FILE to the isolated backend harness auth file.");
+const signed = JSON.parse(await readFile(file,"utf8"));
+assert.equal(signed.testOnly,true);
+assert.match(signed.url,/^http:\/\/127\.0\.0\.1:\d+$/);
+const prefix = "/webapp/pet-arena/";
+const client = `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
+  <button id="open">Open Pet Arena</button><script src="/js/arena.js"></script>
+  <script>Arena.init({apiPost:async(path, body)=>{
+    const r=await fetch(path,{method:"POST", headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    const j=await r.json();if(!r.ok)throw Object.assign(new Error(j.error),{status:r.status,data:j});return j;
+  }});document.getElementById("open").onclick=()=>void Arena.open();</script>`;
+const app=createServer(async(req,res)=>{
+  const path = new URL(req.url,"http://localhost").pathname;
+  if(path==="/"){res.writeHead(200,{"Content-Type":"text/html; charset=utf-8"}).end(client);return;}
+  if(!/^\/(js\/arena\.js|(?:css|images|assets)\/[\w./-]+)$/.test(path) || path.split("/").includes("..")){
+    res.writeHead(404).end();return;
+  }
+  try {
+    const content=await readFile(resolve("."+path));
+    res.writeHead(200,{"Content-Type":path.endsWith(".js")?"text/javascript; charset=utf-8":path.endsWith(".css")?"text/css":
+      path.endsWith(".webp")?"image/webp":path.endsWith(".png")?"image/png":"application/octet-stream"}).end(content);
+  } catch {res.writeHead(404).end();}
+});
+await new Promise(r=>app.listen(0,"127.0.0.1",r));
+const origin="http://127.0.0.1:"+app.address().port;
+const browser=await chromium.launch({headless:true,executablePath:process.env.PET_ARENA_CHROMIUM,args:["--no-sandbox"]});
+const profiles=signed.profiles, calls=[], errors=[];
+let loseFirstStart=true;
+const species={"1":"husky","2":"icywolf","3":"husky"};
+async function player(id,{off=false,flip=false,width=390}={}){
+  let probeSeen=false;
+  const p=await browser.newPage({viewport:{width,height:823},hasTouch:true,reducedMotion:"reduce"});
+  p.on("pageerror",err=>errors.push(err.message));
+  await p.route("**/*",async route=>{
+    const url=new URL(route.request().url()), path=url.pathname;
+    if(url.origin!==origin) return route.abort();
+    if(!path.startsWith(prefix)) return route.continue();
+    const body=route.request().postDataJSON()||{}, profile=profiles[id];
+    if(path===prefix+"state"){
+      const pet={id:profile.petId,name:"QA companion",species:species[id],archetype:id==="2"?"mystic":"feral",level:10};
+      return route.fulfill({json:{ok:true,pets:[pet],passives:[],selectedPetId:pet.id,equippedPetId:pet.id,freeLeft:2,available:true,canQueue:true}});
+    }
+    if (!path.startsWith(prefix+"async/")) throw new Error("unexpected legacy write "+path);
+    const action=path.slice((prefix+"async/").length);
+    const record={id,action,body};
+    calls.push(record);
+    if(off || (flip && probeSeen)) return route.fulfill({status:404,json:{ok:false,error:"NOT_FOUND"}});
+    if (action==="defense") probeSeen=true;
+    const r=await fetch(signed.url+path,{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({...body,init_data:profile.init_data})});
+    const result=await r.json();
+    record.result=result;
+    if (action==="start"&&id==="1"&&loseFirstStart&&r.ok) {
+      loseFirstStart=false;return route.fulfill({status:503,json:{ok:false,error:"PLAYER_STORE_UNAVAILABLE"}});
+    }
+    return route.fulfill({status:r.status,json:result});
+  });
+  const offProof=off?p.waitForResponse(r=>r.url().endsWith("/async/defense")&&r.status()===404):null;
+  await p.goto(origin);
+  await p.getByRole("button",{name:"Open Pet Arena"}).click();
+  const d=p.getByRole("dialog",{name:"Pet Arena"});
+  await d.getByRole("button",{name:"Find opponent"}).waitFor();
+  if(offProof) await offProof;
+  if(!off) await d.getByRole("button",{name:"Offline Practice",exact:true}).click();
+  return {p,d};
+}
+const group=(d,heading)=>d.getByRole("heading",{name:heading,exact:true}).locator("..");
+const actionCount=action=>calls.filter(c=>c.action===action).length;
+const finish=d=>d.getByRole("button",{name:"Skip to result"}).click();
+const historyButton=(d,role)=>group(d,role+" history").getByRole("button",{name:"Watch offline replay"});
+try {
+  const a=await player("1",{width:320});
+  await a.d.getByText("No eligible opted-in opponents right now.",{exact:true}).waitFor();
+  assert.equal(actionCount("start"),0);
+  const d=await player("2",{width:430});
+  await d.d.getByRole("button",{name:"Opt in to offline defense"}).click();
+  await d.d.getByText("Offline defense opted in.",{exact:true}).waitFor();
+  assert.deepEqual(calls.find(c=>c.id==="2"&&c.action==="register").body,{petId:profiles["2"].petId,consent:true});
+  await d.p.close();
+
+  await a.d.getByRole("button",{name:"Refresh practice"}).click();
+  await a.d.getByRole("button",{name:"Preview opponent"}).click();
+  await a.d.getByRole("heading",{name:"Confirmed opponent preview"}).waitFor();
+  assert.equal(actionCount("start"),0,"preview must not deploy");
+  await a.d.getByRole("button",{name:"Deploy",exact:true}).click();
+  await a.d.getByRole("button",{name:"Confirm previous deploy"}).click();
+  await finish(a.d);
+  const launches=calls.filter(c=>c.action==="start");
+  assert.equal(launches.length,2);
+  assert.deepEqual(launches[0].body,launches[1].body,"retry uses the exact same idempotency request");
+  assert.equal(launches[0].result.battle,launches[1].result.battle);
+  const accepted=launches[1].result;
+  assert.equal(accepted.unranked,true);
+  assert.equal(await a.d.locator("[data-pa-result]").getAttribute("data-outcome"),accepted.result.winner==="attacker"?"victory":"defeat");
+  const last=accepted.result.steps.at(-1);
+  assert.equal(await a.d.getByRole("progressbar",{name:"Your pet HP"}).getAttribute("aria-valuetext"),`${last.playerHp} of ${last.playerHpMax} HP`);
+  assert.equal(await a.d.locator("[data-pa-result] .pa-verdict-award").count(),0);
+  assert.equal(await a.d.locator("[data-pa-rank-delta]").count(),0);
+  await a.d.getByRole("button",{name:"Back to Offline Practice"}).click();
+  await historyButton(a.d,"Attack").click();
+  await finish(a.d);
+  await a.d.getByRole("button",{name:"Back to Offline Practice"}).click();
+  await historyButton(a.d,"Attack").waitFor();
+  if(process.env.PET_ARENA_OFFLINE_EXPECT_ACCOUNT_CAP==="1"){
+    await a.d.getByRole("button",{name:"Preview opponent"}).click();
+    await a.d.getByRole("button",{name:"Deploy",exact:true}).click();
+    await a.d.getByText("This account’s offline challenge limit has been reached.",{exact:false}).waitFor({timeout:6000}).catch(async err=>{
+      console.error("cap test", calls.filter(c=>c.action==="start").map(c=>({accepted:c.result?.ok,error:c.result?.error})), await a.d.innerText());
+      throw err;
+    });
+    const limited=calls.filter(c=>c.action==="start").at(-1);
+    assert.equal(limited.result.error,"ASYNC_START_ACCOUNT_LIMIT");
+    assert.notEqual(limited.body.run_id,launches[1].body.run_id,"a fresh explicit deploy has a new token");
+    assert.equal(await a.d.getByRole("button",{name:"Confirm previous deploy"}).count(),0,"definitive denial isn't an ambiguous token");
+    assert.equal(await historyButton(a.d,"Attack").count(),1,"denial added no battle or credit");
+    assert.equal(await a.d.locator("[data-pa-result], [data-pa-rank-delta]").count(),0);
+    console.log("PASS actual signed account cap · definitive denial, history retained, no extra battle");
+  }
+
+  const defender=await player("2",{width:430});
+  await historyButton(defender.d,"Defense").click();
+  await finish(defender.d);
+  assert.equal(await defender.d.locator("[data-pa-result]").getAttribute("data-outcome"),accepted.result.winner==="defender"?"victory":"defeat");
+  assert.equal(await defender.d.getByRole("progressbar",{name:"Your pet HP"}).getAttribute("aria-valuetext"),`${last.enemyHp} of ${last.enemyHpMax} HP`);
+  await defender.d.getByRole("button",{name:"Back to Offline Practice"}).click();
+  await defender.d.getByRole("button",{name:"Withdraw offline defense"}).click();
+  await defender.d.getByText("Offline defense withdrawn.",{exact:true}).waitFor();
+  await historyButton(defender.d,"Defense").click();
+  await finish(defender.d);
+  assert.equal(await defender.d.getByRole("progressbar",{name:"Your pet HP"}).getAttribute("aria-valuetext"), `${last.enemyHp} of ${last.enemyHpMax} HP`);
+  await a.d.getByRole("button",{name:"Refresh practice"}).click();
+  await a.d.getByText("No eligible opted-in opponents right now.",{exact:true}).waitFor();
+  assert.equal(await a.d.getByRole("button",{name:"Preview opponent"}).count(),0);
+  const unknown=await player("3");
+  await unknown.d.getByText("No eligible opted-in opponents right now.",{exact:true}).waitFor();
+  assert.equal(await unknown.d.getByRole("button",{name:"Watch offline replay"}).count(),0);
+  await unknown.p.close();
+
+  const disabled=await player("3",{off:true});
+  assert.equal(await disabled.d.getByRole("button",{name:"Offline Practice",exact:true}).count(),0,"no promotion before positive availability");
+  await disabled.p.close();
+  const old=await player("3",{flip:true});
+  await old.d.getByText("Offline Practice is not available on this server.",{exact:false}).waitFor();
+  await old.d.getByRole("button",{name:"Back to Live Arena"}).click();
+  await old.d.getByRole("button",{name:"Find opponent"}).waitFor();
+  assert.equal(await old.d.getByRole("button",{name:"Offline Practice",exact:true}).count(),0);
+  assert.deepEqual(errors,[]);
+  assert.deepEqual([...new Set(calls.map(c=>c.action))].sort(),["defense","discover","history","preview","register","replay","start","withdraw"]);
+  console.log("PASS signed P2 browser · empty, opt-in, offline opponent, preview, explicit deploy, lost reply idempotency, result, bilateral immutable history/replay, withdrawal, unrelated privacy and mock OFF/live fallback · no queue, rank or reward calls");
+} finally {await browser.close();await new Promise(r=>app.close(r));}
