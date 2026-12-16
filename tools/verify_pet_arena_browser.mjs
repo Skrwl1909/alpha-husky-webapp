@@ -140,7 +140,7 @@ async function competitivePair(request, context = {}) {
       await open.tap();
       await waiting.getByText("No opponents waiting right now.",{exact:true}).waitFor();
       if (context.ranking) {
-        await dm.getByRole("button",{name:"Ranking",exact:true}).tap();
+        await dm.getByRole("button",{name:"Leaderboard",exact:true}).tap();
         await dm.getByText("No ranked contenders yet.",{exact:true}).waitFor();
         await dm.getByRole("button",{name:"Go to matchmaking",exact:true}).tap();
         await waiting.getByText("No opponents waiting right now.",{exact:true}).waitFor();
@@ -223,7 +223,7 @@ async function competitivePair(request, context = {}) {
     if (context.ranking) {
       for (const [i, side] of sides.entries()) {
         await side.dm.getByRole("button",{name:"Back to Arena"}).tap();
-        await side.dm.getByRole("button",{name:"Ranking",exact:true}).tap();
+        await side.dm.getByRole("button",{name:"Leaderboard",exact:true}).tap();
         const own = side.dm.locator("[data-pa-your-rank]");
         await own.waitFor();
         const position = states[i].rank.points > 0 ? 1 : 2;
@@ -403,8 +403,8 @@ try {
   assert.equal(await page.locator('#preserved').textContent(),'World Map');
   await page.evaluate(() => window.MyPets.open());
   await page.getByRole('button',{name:'Arena passives'}).first().click();
-  await dialog.getByRole('button',{name:'Passives',exact:true}).waitFor();
-  assert.equal(await dialog.getByRole('button',{name:'Passives',exact:true}).getAttribute('aria-pressed'),'true');
+  await dialog.getByRole('button',{name:'My Companion',exact:true}).waitFor();
+  assert.equal(await dialog.getByRole('button',{name:'My Companion',exact:true}).getAttribute('aria-pressed'),'true');
   await dialog.getByRole('button',{name:'Close Pet Arena'}).click();
   // Both Escape and the explicit CTA return to the real host.
   await page.evaluate(() => { window.hostReturns = 0; return window.Arena.open({tab:'passives',onReturn:() => window.hostReturns++}); });
@@ -536,7 +536,7 @@ try {
     await passive.getByRole('button',{name:'Upgrade',exact:true}).click();
     await passive.getByRole('button',{name:'Confirm Lv 1'}).click();
     await dm.getByText('Upgrade confirmed by the server.').waitFor();
-    await dm.getByRole('button',{name:'Arena',exact:true}).click();
+    await dm.getByRole('button',{name:'Battle',exact:true}).click();
     const after = await fight();
     const canonical = await (await realPost('/webapp/pet-arena/state')).json();
     const upgraded = canonical.passives.find(passive=>passive.key==='iron_fur');

@@ -34,12 +34,18 @@ const origin="http://127.0.0.1:"+app.address().port;
 const browser=await chromium.launch({headless:true,executablePath:process.env.PET_ARENA_CHROMIUM,args:["--no-sandbox"]});
 const profiles=signed.profiles, calls=[], errors=[];
 let loseFirstStart=true;
-const species={"1":"husky","2":"icywolf","3":"husky"};
+const fracture=process.env.PET_ARENA_TEST_FRACTURE==="1";
+const species=fracture?{"1":"fracture_sentinel","2":"fracture_sentinel_pup","3":"unknown_fixture_species"}:{"1":"husky","2":"icywolf","3":"husky"};
 async function player(id,{off=false,flip=false,width=390}={}){
   let probeSeen=false;
   const p=await browser.newPage({viewport:{width,height:823},hasTouch:true,reducedMotion:"reduce"});
   p.on("pageerror",err=>errors.push(err.message));
   await p.route("**/*",async route=>{
+    const artURL=new URL(route.request().url());
+    if(artURL.hostname==="res.cloudinary.com" && /\/(?:fracture_sentinel_(?:pet|pup)|husky|icywolf)\.png$/.test(artURL.pathname)){
+      if(process.env.FRACTURE_ART_FAIL==="1") return route.abort();
+      return route.fulfill({contentType:"image/png",body:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=","base64")});
+    }
     const url=new URL(route.request().url()), path=url.pathname;
     if(url.origin!==origin) return route.abort();
     if(!path.startsWith(prefix)) return route.continue();
@@ -69,30 +75,53 @@ async function player(id,{off=false,flip=false,width=390}={}){
   const d=p.getByRole("dialog",{name:"Pet Arena"});
   await d.getByRole("button",{name:"Find opponent"}).waitFor();
   if(offProof) await offProof;
-  if(!off) await d.getByRole("button",{name:"Offline Practice",exact:true}).click();
+  if(!off) await d.getByRole("button",{name:"Companion Challenges",exact:true}).click();
   return {p,d};
 }
 const group=(d,heading)=>d.getByRole("heading",{name:heading,exact:true}).locator("..");
 const actionCount=action=>calls.filter(c=>c.action===action).length;
+const verifyPortraits=async(d, reverse=false)=>{
+  const attack=fracture?["fracture_sentinel_pet","fracture_sentinel_pup"]:["husky","icywolf"];
+  const expected=reverse?attack.toReversed():attack;
+  for(const [i,side] of ["player","opponent"].entries()){
+    const holder=d.locator(`[data-actor="${side}"] .pa-art`);
+    if(process.env.FRACTURE_ART_FAIL==="1"){
+      await holder.locator(".pa-art-fallback").waitFor();
+    }else{
+      const art=holder.locator("img:not(.pa-art-fallback)");
+      await art.waitFor();
+      assert.match(await art.getAttribute("src"),new RegExp((fracture?"/v1779700496":"")+"/pets/"+expected[i]+"\\.png$"));
+      await art.evaluate(i=>i.decode());
+      assert.equal(await holder.locator("canvas").count(),0);
+    }
+  }
+};
 const finish=d=>d.getByRole("button",{name:"Skip to result"}).click();
-const historyButton=(d,role)=>group(d,role+" history").getByRole("button",{name:"Watch offline replay"});
+const historyTab=d=>d.getByRole("button",{name:"Battle History",exact:true}).click();
+const historyButton=(d,role)=>d.getByRole("heading",{name:role==="Attack"?"Your challenges":"Your defenses"}).locator("xpath=following-sibling::*[1]").getByRole("button",{name:"Watch replay"});
+const challengeTab=async d=>{await d.getByRole("button",{name:"Battle",exact:true}).click();await d.getByRole("button",{name:"Companion Challenges",exact:true}).click();};
 try {
   const a=await player("1",{width:320});
-  await a.d.getByText("No eligible opted-in opponents right now.",{exact:true}).waitFor();
+  await a.d.getByText("No eligible opponents have shared a companion right now.",{exact:true}).waitFor();
   assert.equal(actionCount("start"),0);
   const d=await player("2",{width:430});
-  await d.d.getByRole("button",{name:"Opt in to offline defense"}).click();
-  await d.d.getByText("Offline defense opted in.",{exact:true}).waitFor();
+  await d.d.getByRole("button",{name:"Share equipped companion"}).click();
+  await d.d.getByText("Your companion is now available for challenges.",{exact:true}).waitFor();
   assert.deepEqual(calls.find(c=>c.id==="2"&&c.action==="register").body,{petId:profiles["2"].petId,consent:true});
   await d.p.close();
 
-  await a.d.getByRole("button",{name:"Refresh practice"}).click();
+  await a.d.getByRole("button",{name:"Refresh opponents"}).click();
   await a.d.getByRole("button",{name:"Preview opponent"}).click();
-  await a.d.getByRole("heading",{name:"Confirmed opponent preview"}).waitFor();
+  await a.d.getByRole("heading",{name:"Ready to challenge"}).waitFor();
   assert.equal(actionCount("start"),0,"preview must not deploy");
-  await a.d.getByRole("button",{name:"Deploy",exact:true}).click();
-  await a.d.getByRole("button",{name:"Confirm previous deploy"}).click();
+  const preview=a.d.getByRole("heading",{name:"Ready to challenge"}).locator("..");
+  assert.equal(await preview.locator("[data-pa-challenge-art] img").count(),1);
+  assert.equal(await a.d.getByRole("button",{name:"Preview opponent"}).count(),0,"no redundant list in confirmed preview");
+  assert.equal(await a.d.evaluate(e=>e.scrollWidth<=e.clientWidth),true,"320 CSS-pixel panel does not overflow");
+  await a.d.getByRole("button",{name:"Start battle",exact:true}).click();
+  await a.d.getByRole("button",{name:"Confirm previous battle"}).click();
   await finish(a.d);
+  await verifyPortraits(a.d);
   const launches=calls.filter(c=>c.action==="start");
   assert.equal(launches.length,2);
   assert.deepEqual(launches[0].body,launches[1].body,"retry uses the exact same idempotency request");
@@ -104,54 +133,73 @@ try {
   assert.equal(await a.d.getByRole("progressbar",{name:"Your pet HP"}).getAttribute("aria-valuetext"),`${last.playerHp} of ${last.playerHpMax} HP`);
   assert.equal(await a.d.locator("[data-pa-result] .pa-verdict-award").count(),0);
   assert.equal(await a.d.locator("[data-pa-rank-delta]").count(),0);
-  await a.d.getByRole("button",{name:"Back to Offline Practice"}).click();
+  await a.d.getByRole("button",{name:"Find another opponent"}).click();
+  await a.d.getByRole("button",{name:"Preview opponent"}).waitFor();
+  const discoverBeforeHistory=actionCount("discover");
+  await historyTab(a.d);
   await historyButton(a.d,"Attack").click();
+  assert.equal(actionCount("discover"),discoverBeforeHistory,"history does not trigger discovery");
   await finish(a.d);
-  await a.d.getByRole("button",{name:"Back to Offline Practice"}).click();
+  await a.d.getByRole("button",{name:"Back to Battle History"}).click();
   await historyButton(a.d,"Attack").waitFor();
   if(process.env.PET_ARENA_OFFLINE_EXPECT_ACCOUNT_CAP==="1"){
+    await challengeTab(a.d);
     await a.d.getByRole("button",{name:"Preview opponent"}).click();
-    await a.d.getByRole("button",{name:"Deploy",exact:true}).click();
-    await a.d.getByText("This account’s offline challenge limit has been reached.",{exact:false}).waitFor({timeout:6000}).catch(async err=>{
+    await a.d.getByRole("button",{name:"Start battle",exact:true}).click();
+    await a.d.getByText("You’ve reached your companion challenge limit.",{exact:false}).waitFor({timeout:6000}).catch(async err=>{
       console.error("cap test", calls.filter(c=>c.action==="start").map(c=>({accepted:c.result?.ok,error:c.result?.error})), await a.d.innerText());
       throw err;
     });
     const limited=calls.filter(c=>c.action==="start").at(-1);
     assert.equal(limited.result.error,"ASYNC_START_ACCOUNT_LIMIT");
     assert.notEqual(limited.body.run_id,launches[1].body.run_id,"a fresh explicit deploy has a new token");
-    assert.equal(await a.d.getByRole("button",{name:"Confirm previous deploy"}).count(),0,"definitive denial isn't an ambiguous token");
+    assert.equal(await a.d.getByRole("button",{name:"Confirm previous battle"}).count(),0,"definitive denial isn't an ambiguous token");
+    await historyTab(a.d);
+    await historyButton(a.d,"Attack").waitFor();
     assert.equal(await historyButton(a.d,"Attack").count(),1,"denial added no battle or credit");
     assert.equal(await a.d.locator("[data-pa-result], [data-pa-rank-delta]").count(),0);
     console.log("PASS actual signed account cap · definitive denial, history retained, no extra battle");
   }
 
   const defender=await player("2",{width:430});
+  await historyTab(defender.d);
   await historyButton(defender.d,"Defense").click();
   await finish(defender.d);
+  await verifyPortraits(defender.d,true);
   assert.equal(await defender.d.locator("[data-pa-result]").getAttribute("data-outcome"),accepted.result.winner==="defender"?"victory":"defeat");
   assert.equal(await defender.d.getByRole("progressbar",{name:"Your pet HP"}).getAttribute("aria-valuetext"),`${last.enemyHp} of ${last.enemyHpMax} HP`);
-  await defender.d.getByRole("button",{name:"Back to Offline Practice"}).click();
-  await defender.d.getByRole("button",{name:"Withdraw offline defense"}).click();
-  await defender.d.getByText("Offline defense withdrawn.",{exact:true}).waitFor();
+  await defender.d.getByRole("button",{name:"Back to Battle History"}).click();
+  await challengeTab(defender.d);
+  await defender.d.getByRole("button",{name:"Stop sharing companion"}).click();
+  await defender.d.getByText("Your companion is no longer shared.",{exact:true}).waitFor();
+  await historyTab(defender.d);
   await historyButton(defender.d,"Defense").click();
   await finish(defender.d);
   assert.equal(await defender.d.getByRole("progressbar",{name:"Your pet HP"}).getAttribute("aria-valuetext"), `${last.enemyHp} of ${last.enemyHpMax} HP`);
-  await a.d.getByRole("button",{name:"Refresh practice"}).click();
-  await a.d.getByText("No eligible opted-in opponents right now.",{exact:true}).waitFor();
+  await challengeTab(a.d);
+  await a.d.getByText("No eligible opponents have shared a companion right now.",{exact:true}).waitFor();
   assert.equal(await a.d.getByRole("button",{name:"Preview opponent"}).count(),0);
-  const unknown=await player("3");
-  await unknown.d.getByText("No eligible opted-in opponents right now.",{exact:true}).waitFor();
-  assert.equal(await unknown.d.getByRole("button",{name:"Watch offline replay"}).count(),0);
-  await unknown.p.close();
+  if (fracture) {
+    const unknown=await player("3");
+    const unsupported="Your equipped companion isn’t eligible for these challenges.";
+    await unknown.d.getByText(unsupported,{exact:true}).waitFor();
+    await unknown.d.getByRole("button",{name:"Share equipped companion"}).click();
+    await unknown.d.getByRole("status").filter({hasText:unsupported}).waitFor();
+    assert.equal(await unknown.d.getByRole("button",{name:"Watch replay"}).count(),0);
+    await unknown.p.close();
+  }
 
   const disabled=await player("3",{off:true});
-  assert.equal(await disabled.d.getByRole("button",{name:"Offline Practice",exact:true}).count(),0,"no promotion before positive availability");
+  assert.equal(await disabled.d.getByRole("button",{name:"Companion Challenges",exact:true}).count(),0,"no promotion before positive availability");
+  await historyTab(disabled.d);
+  await disabled.d.getByRole("button",{name:"Watch last live duel",exact:true}).waitFor();
+  assert.equal(await disabled.d.getByRole("heading",{name:"Companion Challenges"}).count(),0);
   await disabled.p.close();
   const old=await player("3",{flip:true});
-  await old.d.getByText("Offline Practice is not available on this server.",{exact:false}).waitFor();
-  await old.d.getByRole("button",{name:"Back to Live Arena"}).click();
+  await old.d.getByText("Companion challenges are unavailable.",{exact:false}).waitFor();
+  await old.d.getByRole("button",{name:"Battle",exact:true}).click();
   await old.d.getByRole("button",{name:"Find opponent"}).waitFor();
-  assert.equal(await old.d.getByRole("button",{name:"Offline Practice",exact:true}).count(),0);
+  assert.equal(await old.d.getByRole("button",{name:"Companion Challenges",exact:true}).count(),0);
   assert.deepEqual(errors,[]);
   assert.deepEqual([...new Set(calls.map(c=>c.action))].sort(),["defense","discover","history","preview","register","replay","start","withdraw"]);
   console.log("PASS signed P2 browser · empty, opt-in, offline opponent, preview, explicit deploy, lost reply idempotency, result, bilateral immutable history/replay, withdrawal, unrelated privacy and mock OFF/live fallback · no queue, rank or reward calls");
