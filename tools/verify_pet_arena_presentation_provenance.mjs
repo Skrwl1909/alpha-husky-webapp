@@ -19,17 +19,17 @@ const PINS=Object.freeze({
   "index.html": [
     "M",
     "100644",
-    "aa80c5bdc7c0db87d648a49e7c14a8ab6e634f5c"
+    "f717cb0d37d077522d079f83e2d6e9f9eabfe2b1"
   ],
   "js/arena.js": [
     "M",
     "100644",
-    "f98bbed94301310fe7141c4cbfd345bcd48c0d7f"
+    "346a931e15a309141b58aba98ac6fa425fbc8229"
   ],
   "js/boot_loaders.js": [
     "M",
     "100644",
-    "4ea15e359e23817e9e2a54569aa5975ee2e4aacc"
+    "a5b4afd5e4fdea409bcfb736b56029dafbc0333a"
   ],
   "tools/verify_arena_ranking_hall_browser.mjs": [
     "M",

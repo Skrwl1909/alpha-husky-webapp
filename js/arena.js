@@ -535,6 +535,9 @@
     let image;
     if (Object.hasOwn(CHALLENGE_OVERRIDES, species)) {
       image = "https://res.cloudinary.com/dnjwvxinh/image/upload/" + CHALLENGE_OVERRIDES[species];
+    } else if (species === "rustypup_alpha") {
+      // Legacy alias of Rustfang, the one authored Rusty Pup evolution.
+      image = "/images/pet_progression/v1/rustfang.webp";
     } else if (LEFT_FACING_DUEL_ART.has(species) || ["defaultpup","default_alpha","rustfang"].includes(species)) {
       image = `/images/pet_progression/v1/${species}.webp`;
     } else if (CHALLENGE_SPECIES.has(species)) {
