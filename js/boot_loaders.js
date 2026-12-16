@@ -556,7 +556,7 @@
     }
     const loadScript = getLoadScript();
     return await once("slots", async () => {
-      await loadScript("js/slots.js");
+      await loadScript("js/slots.js?rc=3");
       try { global.Slots?.init?.(deps); } catch (_) {}
       return true;
     });
