@@ -354,7 +354,7 @@
     return await once("fortress", async () => {
       await ensurePixiCoreLoaded();
       await ensureCombatLoaded();
-      await loadScript("js/fortress.js?v=p3c2-prestige-20261201");
+      await loadScript("js/fortress.js?v=p3c2-prestige-20261201-moonlab-next-v1");
       try { global.Fortress?.init?.(deps); } catch (_) {}
       return true;
     });
