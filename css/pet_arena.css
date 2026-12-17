@@ -378,3 +378,56 @@
 #petArenaModal .pa-challenge-entry{display:grid;gap:6px}
 #petArenaModal .pa-rank-row [data-pa-rank-preview]{grid-column:1/-1;justify-self:end}
 #petArenaModal .pa-podium-slot [data-pa-rank-preview]{width:100%;min-width:0;padding-inline:3px}
+
+/* Frostbound: quiet iron surfaces around the existing ring and Hall art. */
+#petArenaModal[data-pa-scene] .pa-panel {
+  background:linear-gradient(166deg,#14252e,#0b151f 29%,#090f16 76%);
+  border-color:#587784;
+}
+#petArenaModal[data-pa-scene] .pa-head {
+  padding-inline:13px 9px;
+  background:linear-gradient(100deg,#223948 0%,#111e27 58%,#101922);
+}
+#petArenaModal .pa-head h2 { font:700 23px/1.08 Georgia,serif; color:#fbefd5; }
+#petArenaModal .pa-tabs {
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:3px; padding:4px 8px 0;
+}
+#petArenaModal .pa-tabs button {
+  min-width:0; padding:3px 2px; line-height:1.16; font-size:clamp(10px,2.9vw,13px);
+  border:0; border-bottom:2px solid transparent; border-radius:0; background:transparent;
+  color:#c6d8e2; font-weight:700;
+}
+#petArenaModal .pa-tabs button[aria-pressed=true] {
+  border-color:#a5dbe5; background:linear-gradient(0deg,#27425199,transparent 80%);
+  color:#f0fbff;
+}
+#petArenaModal .pa-card { border-radius:8px; border-color:#49677388; background:linear-gradient(145deg,#1c2c36,#111c24 70%); }
+#petArenaModal .pa-stage { border-radius:8px; border-color:#70929caa; }
+#petArenaModal .pa-primary:not(:disabled) {
+  border-color:#d5aa6a; border-radius:7px;
+  background:linear-gradient(180deg,#edcf91,#b88443); color:#181209;
+}
+#petArenaModal .pa-rank-heading {
+  min-height:82px; display:grid; align-content:end; padding:10px 12px;
+  background:linear-gradient(112deg,#10202a 7%,#253c49 63%,#3e504f);
+  border-block-end:2px solid #a6c5c5a8;
+}
+#petArenaModal .pa-rank-heading h3 { font:700 clamp(20px,6.6vw,30px)/1.06 Georgia,serif; }
+#petArenaModal .pa-podium-slot { border-radius:8px 8px 4px 4px; }
+#petArenaModal .pa-podium-slot[data-place="1"] { box-shadow:inset 0 1px #f1ce8e80; }
+#petArenaModal .pa-current .pa-art {
+  border:1px solid #8bb7c359; border-radius:8px;
+  background:radial-gradient(ellipse at 50% 75%,#527f8c61,#0b1620 68%);
+}
+#petArenaModal .pa-history-entry {
+  border-top:0; border-bottom:1px solid #60818a4d; padding-block:7px; align-items:center;
+}
+#petArenaModal .pa-history-entry:last-child { border-bottom:0; }
+#petArenaModal .pa-result[data-outcome] {
+  --pa-seal:#b5d8e3; border-color:var(--pa-seal);
+  background:linear-gradient(111deg,#25414b,#15232d 61%,#101a23);
+}
+#petArenaModal .pa-result[data-outcome=victory] { --pa-seal:#eac887; background:linear-gradient(111deg,#493522,#1c252b 64%,#131c23); }
+#petArenaModal .pa-result[data-outcome=defeat] { --pa-seal:#dc9f99; background:linear-gradient(111deg,#442e33,#241f29 64%,#161b26); }
+#petArenaModal .pa-result[data-outcome] .pa-verdict-copy .pa-kicker { color:var(--pa-seal); }
