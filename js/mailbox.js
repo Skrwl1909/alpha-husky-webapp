@@ -25,6 +25,9 @@
     visHandler: null,
     backEl: null,
     dismissing: new Set(),
+    field: null,
+    fieldOff: false,
+    fieldBusy: false,
   };
 
   const SEEN_KEY = "ah_mailbox_seen_ts_v1";
@@ -266,7 +269,7 @@
 
   function attentionCount() {
     const pending = Math.max(0, asInt(S.pendingCount, S.pendingSignals.length));
-    return pending + unreadMessageCount();
+    return pending + unreadMessageCount() + (S.field?.unread || 0);
   }
 
   function applyHubUnreadBadge() {
@@ -596,7 +599,12 @@
 
     S.loadPromise = (async () => {
       try {
-        const raw = await api("/webapp/mailbox/state", {});
+        const fieldRequest = fetchField();
+        const raw = await api("/webapp/mailbox/state", {}).catch(err => {
+          if (Number(err?.status || 0) === 401) return null;
+          throw err;
+        });
+        const field = await fieldRequest;
         if (reqSeq !== S.loadSeq) {
           return {
             items: S.items,
@@ -605,6 +613,8 @@
             serverTs: S.serverTs || Math.floor(Date.now() / 1000),
           };
         }
+        if (!raw && !field) throw Error("mailbox_state_unavailable");
+        S.field = field;
         const normalized = normalizePayload(raw || {});
         S.items = normalized.items;
         S.pendingSignals = normalized.pendingSignals;
@@ -911,6 +921,130 @@
     root.appendChild(sec);
   }
 
+  const FIELD = "/webapp/field-mailbox/";
+  async function fetchField(before) {
+    if (S.fieldOff) return null;
+    try {
+      const out = await api(FIELD + "state", before ? {before} : {});
+      if (!out?.ok || !Array.isArray(out.reports) || !Number.isSafeInteger(out.unread) || out.unread < 0) return null;
+      return {
+        reports: out.reports.filter(r => typeof r?.id === "string" && /^[a-f0-9]{32}$/.test(r.id)
+          && Number.isSafeInteger(r.created) && typeof r.won === "boolean" && typeof r.unread === "boolean"
+          && Number.isSafeInteger(r.rankDelta) && (r.won ? r.rankDelta > 0 : r.rankDelta < 0)),
+        unread: out.unread,
+        before: Array.isArray(out.before) && out.before.length === 2 ? out.before : null,
+        telegramEnabled: out.telegramEnabled === true,
+        canEnableTelegram: out.canEnableTelegram === true,
+      };
+    } catch (err) {
+      if (Number(err?.status || 0) === 404) S.fieldOff = true;
+      return null;
+    }
+  }
+
+  async function fieldAction(run) {
+    if (S.fieldBusy) return;
+    S.fieldBusy = true;
+    try { await run(); } catch (_) { showNotice("Could not confirm the request. Please try again."); }
+    finally { S.fieldBusy = false; }
+  }
+
+  async function fieldRead(report) {
+    if (!report.unread) return;
+    const answer = await api(FIELD + "read", {battle:report.id});
+    if (answer?.ok !== true || answer.read !== true) throw Error("field_read_unconfirmed");
+    const current = S.field?.reports.find(r => r.id === report.id);
+    if (current?.unread) {
+      current.unread = false;
+      S.field.unread = Math.max(0, S.field.unread - 1);
+    }
+    applyHubUnreadBadge();
+    if (isOpen()) render();
+  }
+
+  function renderField(root, data) {
+    if (!data) return;
+    const section = document.createElement("section");
+    section.className = "mailbox-section";
+    section.innerHTML = '<div class="mailbox-section-title">Companion defense reports</div>';
+    if (!data.reports.length) {
+      const empty = document.createElement("p");
+      empty.textContent = "No settled ranked defense reports yet.";
+      section.appendChild(empty);
+    }
+    function button(label, run) {
+      const node = document.createElement("button");
+      node.type = "button";
+      node.className = "mailbox-act";
+      node.textContent = label;
+      node.addEventListener("click", () => void fieldAction(run));
+      return node;
+    }
+    for (const report of data.reports) {
+      const row = document.createElement("article");
+      row.className = "mailbox-item";
+      const copy = document.createElement("div");
+      copy.className = "mailbox-left";
+      copy.textContent = (report.unread ? "New · " : "") +
+        (report.won ? "Your companion held the line" : "Your companion lost a ranked defense") +
+        " · " + (report.rankDelta > 0 ? "+" : "") + report.rankDelta + " rank pts";
+      const when = document.createElement("div");
+      when.className = "mailbox-item-line";
+      when.textContent = relTime(report.created, S.serverTs || Math.floor(Date.now() / 1000));
+      if (report.reward && Number.isSafeInteger(report.reward.petXp) && report.reward.petXp > 0
+          && Number.isSafeInteger(report.reward.shards) && report.reward.shards > 0) {
+        when.textContent += " · Received " + report.reward.petXp + " Pet XP + " +
+          report.reward.shards + (report.reward.shards === 1 ? " shard" : " shards");
+      }
+      copy.appendChild(when);
+      row.appendChild(copy);
+      const actions = document.createElement("div");
+      actions.className = "mailbox-actions";
+      actions.appendChild(button("Watch defense replay", async () => {
+        await window.ensureArenaLoaded?.(S.apiPost, S.tg, S.dbg);
+        if (typeof window.Arena?.openFieldReport !== "function") {
+          showNotice("Reopen the Mini App to load defense replays. This report stays unread.");
+          return;
+        }
+        close();
+        if (!await window.Arena.openFieldReport(report.id, {onReturn:open})) {
+          showNotice("Defense replay unavailable. The report stays in your Field Mailbox.");
+          return;
+        }
+        await fieldRead(report);
+      }));
+      if (report.unread) actions.appendChild(button("Mark read", () => fieldRead(report)));
+      row.appendChild(actions);
+      section.appendChild(row);
+    }
+
+    if (data.before) {
+      section.appendChild(button("Earlier defenses", async () => {
+        const paging = await fetchField(data.before);
+        if (!paging || S.field !== data) return;
+        const ids = new Set(data.reports.map(r => r.id));
+        S.field = {...paging,reports:[...data.reports,...paging.reports.filter(r => !ids.has(r.id))]};
+        render();
+      }));
+    }
+    if (data.canEnableTelegram || data.telegramEnabled) {
+      const setting = document.createElement("div");
+      setting.className = "mailbox-item-line";
+      setting.textContent = data.telegramEnabled
+        ? "Private Telegram defense reminders: on. At most one per 24 hours, for new unread reports."
+        : "Private Telegram defense reminders: off. Your reports still arrive here.";
+      section.appendChild(setting);
+      section.appendChild(button(data.telegramEnabled ? "Turn reminders off" : "Enable private Telegram reminders", async () => {
+        const enabled = !data.telegramEnabled;
+        const updated = await api(FIELD + "preferences", {enabled});
+        if (updated?.ok !== true || updated.telegramEnabled !== enabled) throw Error("preference_unconfirmed");
+        if (S.field) S.field.telegramEnabled = enabled;
+        render();
+      }));
+    }
+    root.appendChild(section);
+  }
+
   function render() {
     const back = ensureModal();
     const body = back.querySelector("#mailboxBody");
@@ -919,7 +1053,7 @@
 
     const hasPending = S.pendingSignals.length > 0;
     const hasMessages = S.messages.length > 0;
-    if (!hasPending && !hasMessages) {
+    if (!hasPending && !hasMessages && !S.field) {
       body.innerHTML = `<div class="mailbox-empty">No important personal items right now. Pack Signals will appear when rewards are waiting.</div>`;
       return;
     }
@@ -930,6 +1064,7 @@
       renderItemsSection(body, "Pack Signals", S.pendingSignals, nowTs, { pending: true });
     }
 
+    renderField(body, S.field);
     const fresh = [];
     const older = [];
     for (const item of S.messages) {
@@ -1015,6 +1150,9 @@
   function destroy() {
     clearPolling();
     S.inited = false;
+    S.loadSeq += 1;
+    S.field = null;
+    S.fieldOff = false;
     S.loadPromise = null;
     if (S.visHandler) {
       document.removeEventListener("visibilitychange", S.visHandler);

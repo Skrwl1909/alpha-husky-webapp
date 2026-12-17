@@ -410,7 +410,7 @@
     pause(); clearTimers(); destroySprites();
     root().dataset.paScene = "entrance";
     state.onReturn = typeof options.onReturn === "function" ? options.onReturn : null;
-    state.returnLabel = ["Hub", "My Pets", "War Table"].includes(options.returnLabel) ? options.returnLabel : "War Table";
+    state.returnLabel = ["Hub", "My Pets", "War Table", "Field Mailbox"].includes(options.returnLabel) ? options.returnLabel : "War Table";
     state.tab = options.tab === "passives" ? "passives" : "duel";
     state.findOpen = false;
     state.selectedPetId = text(options.petId);
@@ -428,6 +428,28 @@
     el("[data-pa-close]")?.focus();
     if (options.battleId) {
       await loadLegacyReplay(options.battleId);
+      return true;
+    }
+    if (options.fieldReport) {
+      const id = typeof options.fieldReport === "string" ? options.fieldReport : "";
+      if (!/^[0-9a-f]{32}$/.test(id)) { await loadState(); return false; }
+      const current = state.view;
+      state.tab = "history";
+      if (!await loadState() || current !== state.view || queueInfo() || state.pending) return false;
+      state.busy = true;
+      render();
+      let confirmed = null;
+      try {
+        const payload = await boundedCommand({path:ASYNC+"replay",body:{battle:id}});
+        if (current === state.view && payload.battle === id && payload.role === "defense" && payload.unranked === false) {
+          confirmed = adaptOfflineReplay(payload);
+        }
+      } catch (_) {} finally {
+        if (current === state.view) { state.busy = false; render(); }
+      }
+      if (current !== state.view) return false;
+      if (!confirmed) { setNote("This defense replay is not available right now."); render(); return false; }
+      showBattle(confirmed);
       return true;
     }
     await loadState();
@@ -1886,6 +1908,7 @@
 
   w.Arena = Object.freeze({
     init(deps = {}) { apiPost = deps.apiPost || apiPost; tg = deps.tg || tg || w.Telegram?.WebApp || null; },
-    open, close
+    open, close,
+    openFieldReport(id, {onReturn} = {}) { return open({fieldReport:id, onReturn, returnLabel:"Field Mailbox"}); }
   });
 })(window);
