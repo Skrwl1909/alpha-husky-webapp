@@ -141,7 +141,7 @@
     if (global.PetSprite?.create) return true;
     const loadScript = getLoadScript();
     return await once("pet_sprite", async () => {
-      await loadScript("js/pet_sprite.js?release=living-frostbound-motion-v6");
+      await loadScript("js/pet_sprite.js?release=living-frostbound-motion-v6-visible-v2");
       return true;
     });
   }
@@ -531,7 +531,7 @@
     }
     const loadScript = getLoadScript();
     return await once("arena", async () => {
-      const path = "js/arena.js?release=pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-icy-shoulder-pilot-1-husky-organic-1-arena-discovery-p0-own-ticket-v1-offline-practice-v1-companion-challenges-v2-rustfang-art-arena-v2-composed-review-settled-mastery";
+      const path = "js/arena.js?release=pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-icy-shoulder-pilot-1-husky-organic-1-arena-discovery-p0-own-ticket-v1-offline-practice-v1-companion-challenges-v2-rustfang-art-arena-v2-composed-review-settled-mastery-experience-v1";
       try {
         await loadScript(path);
         if (typeof global.Arena?.open !== "function") throw new Error("Pet Arena module unavailable");

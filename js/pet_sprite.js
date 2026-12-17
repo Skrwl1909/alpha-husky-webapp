@@ -268,8 +268,9 @@
       if (eligible() && visible) { showCanvas(); last = 0; if (parked) draw(); else start(); }
       else { stop(); showFallback(); }
     }
-    const visibility = clips && global.IntersectionObserver && new global.IntersectionObserver(([entry]) => {
-      visible = Boolean(entry?.isIntersecting);
+    const visibility = clips && global.IntersectionObserver && new global.IntersectionObserver(entries => {
+      // A hidden mount and its visible layout can arrive in the same batch.
+      visible = Boolean(entries[entries.length - 1]?.isIntersecting);
       refresh();
     });
     const lite = clips && global.MutationObserver && new global.MutationObserver(refresh);

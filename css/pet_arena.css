@@ -67,10 +67,6 @@
 #petArenaModal .pa-effect-icons{display:flex;flex-wrap:wrap;gap:3px}
 #petArenaModal .pa-effect-icons:empty{display:none}
 #petArenaModal .pa-trigger-icon{width:22px;height:22px;flex:none}
-#petArenaModal .pa-actor[data-phase=attack][data-actor=player] .pa-art{animation:pa-attack .34s ease-out}
-#petArenaModal .pa-actor[data-phase=attack][data-actor=opponent] .pa-art{animation:pa-attack .34s ease-out}
-#petArenaModal .pa-actor[data-phase=hurt] .pa-art{animation:pa-hurt .28s ease-out}
-#petArenaModal .pa-actor[data-phase=dodge] .pa-art{animation:pa-dodge .3s ease-out}
 #petArenaModal .pa-actor[data-phase=defeat] .pa-art{opacity:.63;filter:grayscale(.4)}
 #petArenaModal .pa-result{border-left:2px solid #8bc397;display:grid;gap:4px}
 #petArenaModal .pa-result[data-outcome=defeat]{border-left-color:#ffa68d}
@@ -241,7 +237,11 @@
 }
 #petArenaModal .pa-actor{bottom:31%;left:26%;width:46%;height:68%}
 #petArenaModal .pa-actor[data-actor=opponent]{left:74%}
-#petArenaModal .pa-actor .pa-art{animation:none!important}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.ah-perf-lite) #petArenaModal .pa-actor[data-phase=attack] .pa-art:not(:has(canvas[style*="display: block"])){animation:pa-attack .315s ease-out}
+  html:not(.ah-perf-lite) #petArenaModal .pa-actor[data-phase=hurt] .pa-art:not(:has(canvas[style*="display: block"])){animation:pa-hurt .28s ease-out}
+  html:not(.ah-perf-lite) #petArenaModal .pa-actor[data-phase=dodge] .pa-art:not(:has(canvas[style*="display: block"])){animation:pa-dodge .3s ease-out}
+}
 #petArenaModal .pa-actor[data-recorded-role=preparing] .pa-actor-footprint{
   border-color:#baf9ffbd;background:#a7edff36;box-shadow:0 0 12px #83d6eb72;
 }

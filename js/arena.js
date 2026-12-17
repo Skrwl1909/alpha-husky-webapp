@@ -3,7 +3,7 @@
   "use strict";
 
   const API = "/webapp/pet-arena";
-  const ART_SHEET = "/css/pet_arena.css?v=pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-arena-v2-composed-review";
+  const ART_SHEET = "/css/pet_arena.css?v=pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-arena-v2-composed-review-experience-v1";
   const ART_ROOT = "/images/pet_arena/v1";
   // The canonical local adult portraits face left in their source files.
   // Unknown/alternate art and sprite sheet orientation keep the existing contract.
@@ -249,17 +249,29 @@
     }
   }
 
+  // Art aliases only. Do not use this resolver for battle rules or IDs.
+  const ARENA_ART_ALIASES = Object.freeze({
+    icywolf_pet: "icywolf", icy_wolf_alpha: "icywolf_alpha", icywolf_alpha_pet: "icywolf_alpha",
+    husky_alpha_pet: "husky_alpha"
+  });
+  const artSpecies = key => typeof key === "string" &&
+    Object.hasOwn(ARENA_ART_ALIASES, key) ? ARENA_ART_ALIASES[key] : key;
+  function arenaArtIdentity(pet) {
+    const fields = [pet.species, pet.pet_key].filter(key => typeof key === "string" && key);
+    if (!fields.length && typeof pet.type === "string") fields.push(pet.type);
+    const first = artSpecies(fields[0]);
+    return fields.every(key => artSpecies(key) === first) ? first : null;
+  }
+
   function renderArt(container, pet, animate = false, mirror = false) {
     if (!container || !pet) return null;
     let art = safeArtUrl(pet.icon || pet.img || pet.pet_img || pet.pet_icon || pet.image);
     const cloud = "https://res.cloudinary.com/dnjwvxinh/image/upload/";
-    const species = pet.species ?? pet.pet_key;
-    const canonicalAdult = LEFT_FACING_DUEL_ART.has(species);
-    const adultPath = canonicalAdult ? `/images/pet_progression/v1/${species}.webp` : "";
+    const species = arenaArtIdentity(pet);
+    const adultPath = LEFT_FACING_DUEL_ART.has(species) ? `/images/pet_progression/v1/${species}.webp` : "";
     const localAdult = adultPath ? safeArtUrl(adultPath) : "";
-    if (localAdult && (!art || art === "https://alphahusky.win" + adultPath
-        || art === "https://app.alphahusky.win" + adultPath
-        || (art.startsWith(cloud) && art.slice(cloud.length).replace(/^v\d+\//, "") === `pets/${species}.png`))) art = localAdult;
+    if (localAdult) art = localAdult;
+    else if (species === "icywolf") art = safeArtUrl(cloud + "pets/icywolf.png");
     if (art.startsWith(cloud) && /^(v\d+\/)?pets\/[\w-]+\.(png|webp|jpe?g)$/i.test(art.slice(cloud.length))) {
       art = cloud + "f_auto,q_auto,w_256,c_limit/" + art.slice(cloud.length);
     }
@@ -278,8 +290,7 @@
       } else mark.textContent = "◆";
       return mark;
     };
-    const signedIdentity = pet.species == null || pet.pet_key == null || pet.species === pet.pet_key;
-    const localMotion = animate && !staticMotion() && localAdult && art === localAdult && signedIdentity
+    const localMotion = animate && !staticMotion() && localAdult && art === localAdult
       && w.PetSprite?.supportsTimedClips === true;
     const spriteSheetUrl = localMotion ? (species === "icywolf_alpha" ? "/images/pet_arena/motion-v2/icywolf_alpha-shoulder-pilot-1.webp" : species === "husky_alpha" ? "/images/pet_arena/motion-v2/husky_alpha-organic-q82-1.webp" : `/images/pet_arena/motion-v2/${species}-7.webp`)
       : safeArtUrl(pet.spriteSheetUrl || pet.sprite_sheet_url);
@@ -546,7 +557,7 @@
     return {status:"confirmed",petXp:value.petXp,shards:value.shards,shardSlot:value.shardSlot};
   }
   const offlineError = error => text(error?.data?.error || error?.message).toUpperCase();
-  const freshOffline = () => ({loaded:false, defense:null, defenseMode:"", rivals:[], history:[], preview:null, pending:null, pendingRanked:false, previewOrigin:"", practiceFromHistory:"", status:"", message:"", discoverFailed:false, discoverEligibility:"", historyFailed:false, nextCursor:null, available:false, probing:false});
+  const freshOffline = () => ({loaded:false, defense:null, defenseMode:"", discoveryRanked:false, rivals:[], history:[], preview:null, pending:null, pendingRanked:false, previewOrigin:"", practiceFromHistory:"", status:"", message:"", discoverFailed:false, discoverEligibility:"", historyFailed:false, nextCursor:null, available:false, probing:false});
 
   function offlineOutcome(role, winner) {
     return winner === "draw" ? "draw" : (role === "attack" ? winner === "attacker" : winner === "defender") ? "victory" : "defeat";
@@ -576,7 +587,7 @@
     alpha_spirit_pup: "v1782668778/pets/alpha_spirit_pup.png"
   });
   function challengePet(row) {
-    const species = row.species;
+    const species = artSpecies(row.species);
     let image;
     if (Object.hasOwn(CHALLENGE_OVERRIDES, species)) {
       image = "https://res.cloudinary.com/dnjwvxinh/image/upload/" + CHALLENGE_OVERRIDES[species];
@@ -676,8 +687,8 @@
 
   function renderOffline(target) {
     const x = state.offline, button = offlineButton;
-    const title = `<section class="pa-card pa-compact"><h3 data-pa-offline-heading tabindex="-1">Companion Challenges</h3>
-      <p class="pa-muted">${x.previewOrigin ? "Battle another player’s companion while they’re away. No live queue." : "Battle another player’s companion while they’re away. Unranked, no rewards, no live queue."}</p>
+    const title = `<section class="pa-card pa-compact"><h3 data-pa-offline-heading tabindex="-1">${x.discoveryRanked && !x.previewOrigin ? "Ranked companions" : "Companion Challenges"}</h3>
+      <p class="pa-muted">${x.discoveryRanked && !x.previewOrigin ? "Challenge equipped companions without waiting for their players. Ranking is checked in each preview." : x.previewOrigin ? "Battle another player’s companion while they’re away. No live queue." : "Battle another player’s companion while they’re away. Unranked, no rewards, no live queue."}</p>
       ${x.message ? '<p role="status">'+e(x.message)+'</p>' : ""}
       ${x.loaded && !x.status && !x.previewOrigin ? '<div class="pa-actions">'+button("refresh","Refresh opponents")+'</div>' : ""}</section>`;
     if (!x.loaded || x.status) {
@@ -698,7 +709,7 @@
     };
     const optIn = x.defenseMode === "legacy" && hasPet && !active && !x.pending ? button("register","Share equipped companion") : "";
     const rivals = x.rivals.map(card => `<div class="pa-card pa-compact">${identity(card)}
-      <div class="pa-actions">${x.pending ? "" : button("preview","Preview opponent",card.rival)}</div></div>`).join("");
+      <div class="pa-actions">${x.pending ? "" : button("preview",x.discoveryRanked ? "Check ranked challenge" : "Preview opponent",card.rival)}</div></div>`).join("");
     const rated = x.pending ? x.pendingRanked : Boolean(x.preview?.ranked);
     const preview = x.preview ? `<section class="pa-card pa-compact"><h3 data-pa-challenge-preview tabindex="-1">Ready to challenge</h3>${identity(x.preview)}
       <p class="pa-muted">${rated ? "Ranked companion challenge · affects Arena standings." : "Unranked · no rewards"}</p><div class="pa-actions">${button("start",x.pending ? (rated ? "Confirm ranked result" : "Confirm previous battle") : (rated ? "Start ranked battle" : "Start battle"), "", true)}
@@ -706,7 +717,7 @@
     target.innerHTML = title + preview +
       (x.preview ? "" : `<section class="pa-card pa-compact"><h3>Choose an opponent</h3>${!hasPet ? '<p>Equip a companion in My Companion or Battle to challenge someone.</p>'
         : x.discoverFailed ? '<p>'+e(x.discoverEligibility || 'Could not check available opponents. Refresh to try again.')+'</p>'
-        : rivals || (x.nextCursor ? '<p>More companions to check.</p>' : '<p>No eligible opponents have shared a companion right now.</p>')}
+        : rivals || (x.nextCursor ? '<p>More companions to check.</p>' : (x.defenseMode === "legacy" ? '<p>No eligible opponents have shared a companion right now.</p>' : '<p>No companions are available right now.</p>'))}
         ${x.nextCursor ? `<div class="pa-actions">${button("more","Load more opponents")}</div>` : ""}</section>`) +
       (x.previewOrigin ? "" : `<section class="pa-card pa-compact"><h3>Your defense</h3><p>${defense}</p>${x.defense ? identity(x.defense) : ""}
       <p class="pa-muted">${automatic ? "Only your companion’s battle stats are used, not your account identity." : "Only your companion’s battle stats are shared, not your account identity. Stop sharing any time."}</p>
@@ -717,18 +728,20 @@
   async function probeOfflineAvailability() {
     const x = state.offline, view = state.view;
     if (!x || x.probing || queueInfo() || state.tab !== "duel") return;
-    const previouslyAvailable = x.available;
+    const previouslyAvailable = x.available, previousMode = x.defenseMode;
     x.probing = true;
     try {
       const result = await boundedCommand({path:ASYNC+"defense",body:{}});
       if (view !== state.view) return;
-      x.available = Boolean(readDefenseMode(result));
+      x.defenseMode = readDefenseMode(result);
+      x.available = Boolean(x.defenseMode);
+      x.defense = x.available ? result.defense : null;
     } catch (_) {
-      if (view === state.view) x.available = false;
+      if (view === state.view) { x.available = false; x.defenseMode = ""; x.defense = null; }
     } finally {
       if (view === state.view) {
         x.probing = false;
-        if (x.available !== previouslyAvailable && state.tab === "duel" && !state.battle && !state.busy && !state.loading && !queueInfo()) render();
+        if ((x.available !== previouslyAvailable || x.defenseMode !== previousMode) && state.tab === "duel" && !state.battle && !state.busy && !state.loading && !queueInfo()) render();
       }
     }
   }
@@ -754,6 +767,7 @@
       x.available = true;
       if (!historyOnly) {
         x.defenseMode = mode;
+        if (mode !== "automatic") x.discoveryRanked = false;
         x.defense = defense.defense;
         x.discoverFailed = discover.status !== "fulfilled" || !Array.isArray(discover.value.rivals) ||
           (discover.value.partial === true && !opaque(discover.value.nextCursor));
@@ -767,6 +781,9 @@
     } catch(err) {
       if (view !== state.view) return;
       const code = offlineError(err);
+      if (!historyOnly && x.pending && x.preview && code !== "NOT_FOUND" && Number(err?.status) !== 404) {
+        x.status = ""; x.message = "The battle result wasn’t confirmed. Confirm the same battle or check Battle History."; return;
+      }
       x.status = code === "NOT_FOUND" || Number(err?.status) === 404 ? "off" : "error";
       if (x.status === "off") x.available = false;
       x.message = x.status === "off" ? "Companion challenges are unavailable. You can still use live matchmaking."
@@ -801,7 +818,7 @@
       if (x.defenseMode !== "legacy" || !x.defense) return;
     } else if (action === "preview") {
       if (x.pending || !petId || !x.rivals.some(r => r.rival === id)) return;
-      x.preview = null; body = {rival:id};
+      x.preview = null; body = x.discoveryRanked ? {rival:id,mode:"ranked"} : {rival:id};
     } else if (action === "start") {
       const p = x.preview;
       if (!p || !petId) return;
@@ -833,7 +850,12 @@
         x.nextCursor = result.partial === true && opaque(result.nextCursor) && result.nextCursor !== body.cursor ? result.nextCursor : null;
       } else if (action === "preview") {
         if (!offlineCard(result) || result.rival !== id || !digest(result.attackerRevision)) throw new Error("INVALID_RESPONSE");
-        x.preview = {...result,ranked:null};
+        const ranked = x.discoveryRanked ? explicitRankedPreview(result.ranked) : null;
+        if (x.discoveryRanked && !ranked) {
+          const rankedReason = result.ranked?.available === false ? result.ranked.reason : "";
+          x.message = (rankedReason === "ASYNC_RANK_REPEAT_LIMIT" ? "Ranked rematches against this opponent are limited."
+            : "Ranked isn’t available for this companion.") + " Try another opponent or return to Battle to choose unranked practice.";
+        } else x.preview = {...result,ranked};
       } else if (action === "start" || action === "replay") {
         const row = action === "replay" ? x.history.find(entry => entry.battle === id) : null;
         if ((action === "start" && (result.role !== "attack" || result.unranked !== !rankedStart)) ||
@@ -1007,6 +1029,9 @@
 
   function returnFromPreview(historyNotice, leaderboardNotice) {
     const x = state.offline;
+    if (x.discoveryRanked && !x.previewOrigin) {
+      x.preview = null; x.message = historyNotice; return;
+    }
     const back = x.previewOrigin === "history" ? "history" : "ranking";
     x.previewOrigin = ""; x.preview = null;
     state.tab = back;
@@ -1126,21 +1151,23 @@
         ${queue.canLeave === true ? `<button type="button" data-pa-leave ${disabled ? "disabled" : ""}>Leave queue</button>` : ""}
       </div>
     </section>` : "";
-    target.innerHTML = `<section class="pa-compact">${queue ? search : '<div class="pa-frostbound-gate"><div><span>COMPANION DUELS</span><strong>Frostbound Ring</strong></div></div>'}${card}
+    target.innerHTML = `<section class="pa-compact">${queue ? search : '<div class="pa-frostbound-gate"><div><span>COMPANION DUELS</span><strong>Frostbound Ring</strong></div></div>'}
       ${rank?.name ? `<div class="pa-card pa-card-title"><strong>${e(rank.name)}</strong><span class="pa-muted">${points} pts · ${shown(rank.wins)} W / ${shown(rank.losses)} L</span></div>` : ""}
-      ${queue ? "" : `<div class="pa-card pa-compact"><div class="pa-card-title"><h3>${state.offline?.available === true ? "Find an opponent" : "Live matchmaking"}</h3><span class="pa-chip">${shown(model.freeLeft)} free left</span></div>
+      ${queue ? "" : `<div class="pa-card pa-compact"><h3>Find an opponent</h3>
         <p class="pa-muted" role="status" data-pa-waiting></p>
-        ${state.offline?.available === true && !state.findOpen
+        ${!state.findOpen
           ? `<button type="button" class="pa-primary" data-pa-find ${disabled ? "disabled" : ""}>Find opponent</button>`
-          : `${state.offline?.available === true ? '<h4 tabindex="-1" data-pa-find-heading>Choose how to battle</h4>' : ""}
-        ${state.offline?.available === true && model.rankingAvailable === true ? '<p class="pa-muted">Live duels can count toward Arena rank. Practice does not.</p>' : ""}
+          : `<h4 tabindex="-1" data-pa-find-heading>Choose how to battle</h4>
+        ${state.offline.defenseMode === "automatic" ? '<p class="pa-muted">'+(state.offline.defense ? 'Your equipped companion can defend automatically while you’re away.' : 'No eligible equipped companion is available for automatic defense.')+' See the results in Battle History and earned badges in Badge Wall.</p><div class="pa-actions"><button type="button" class="pa-primary" data-pa-offline="open-ranked" '+(disabled ? 'disabled' : '')+'>Browse ranked companions</button>'+(model.rankingAvailable === true ? '<button type="button" data-pa-tab="ranking">Challenge rivals</button>' : '')+'</div>' : ""}
+        ${state.offline.pending ? '<div class="pa-actions"><button type="button" class="pa-primary" data-pa-offline="open">Resume previous battle</button></div>' : ""}
+        <p class="pa-muted">Live matchmaking · ${shown(model.freeLeft)} free left</p>
         ${!equipped ? '<p class="pa-muted">Equip this pet to join the live queue. This also changes your Tactical Ops companion.</p>' : ""}
         ${ready && !equipped
           ? `<button type="button" data-pa-equip ${disabled ? "disabled" : ""}>Equip companion</button>`
-          : `<button type="button" class="pa-primary" data-pa-queue ${disabled || !ready ? "disabled" : ""}>${ready ? state.offline?.available === true ? "Join live queue" : "Find opponent" : model.available === false ? "Live Arena unavailable" : "No free entries available"}</button>`}
-        ${ready && equipped ? '<p class="pa-muted">If no live match is found, you can switch to unranked practice.</p>' : ""}
-        ${state.offline?.available === true ? '<div class="pa-challenge-entry"><p class="pa-muted">Challenge another player’s companion with your equipped pet. Unranked · no rewards.</p><button type="button" data-pa-offline="open" '+(disabled ? 'disabled' : '')+'>Companion Challenges</button><button type="button" data-pa-find-cancel>Back</button></div>' : ""}`}
+          : `<button type="button" data-pa-queue ${disabled || !ready ? "disabled" : ""}>${ready ? "Join live queue" : model.available === false ? "Live Arena unavailable" : "No free entries available"}</button>`}
+        <div class="pa-actions">${state.offline?.available === true ? '<button type="button" data-pa-offline="open" '+(disabled ? 'disabled' : '')+'>'+(state.offline.defenseMode === "automatic" ? 'Unranked practice' : 'Companion Challenges')+'</button>' : ""}<button type="button" data-pa-find-cancel>Back</button></div>` }
       </div>`}
+      ${card}
       <div class="pa-actions">
         ${receipt?.mode === "ranked" && receipt.id !== state.battleSeenId ? '<button type="button" data-pa-legacy>Watch duel result</button>' : ""}
         <button type="button" data-pa-tab="passives" ${state.busy ? "disabled" : ""}>Improve this pet</button>
@@ -1344,6 +1371,12 @@
     field.textContent = `${v}${max === null ? "" : " / " + max} HP`;
   }
 
+  function portraitOnly(actor, sprite) {
+    if (!actor || (sprite?.ready && sprite.canvas?.getClientRects().length)) return false;
+    const image = actor.querySelector(".pa-art img:not(.pa-art-fallback)");
+    return !!image?.complete && image.naturalWidth > 0;
+  }
+
   function applyEvent(step, animate, announce = true) {
     const b = state.battle;
     const player = el('[data-actor="player"]'), opponent = el('[data-actor="opponent"]');
@@ -1362,7 +1395,7 @@
     line.textContent = log;
     el("[data-pa-log]").append(line);
     [player, opponent].forEach(unit => {
-      delete unit.dataset.phase;
+      if (!(animate && unit === attacked && unit.dataset.phase === "attack")) delete unit.dataset.phase;
       delete unit.dataset.recordedRole;
       delete unit.dataset.confirmedPassive;
     });
@@ -1412,10 +1445,14 @@
     }
     updateHp("player", step.playerHp, integer(b.player.hpMax ?? b.player.maxHp ?? b.player.max_hp));
     updateHp("opponent", step.opponentHp, integer(b.opponent.hpMax ?? b.opponent.maxHp ?? b.opponent.max_hp));
-    if (animate && attacked && target && !staticMotion() && step.dodge !== true && damage > 0) {
+    if (animate && attacked && target && !staticMotion()) {
       const targetSprite = step.actor === "player" ? state.opponentSprite : state.playerSprite;
-      // A canonical sprite may react; a static portrait is lit in place, never moved.
-      targetSprite?.play?.("hurt");
+      if (step.dodge === true) {
+        if (portraitOnly(target,targetSprite)) target.dataset.phase = "dodge";
+      } else if (damage > 0) {
+        if (portraitOnly(target,targetSprite)) target.dataset.phase = "hurt";
+        targetSprite?.play?.("hurt");
+      }
     }
   }
 
@@ -1436,7 +1473,7 @@
     const done = state.step >= state.battle.events.length;
     const active = document.activeElement?.getAttribute("data-pa-battle-action");
     const output = done
-      ? `<button type="button" class="pa-primary" data-pa-battle-action="lobby">${state.tab === "history" || (isAsyncBattle(state.battle) && state.offline.previewOrigin === "history") ? "Back to Battle History" : state.battle.mode === "ranked async" || (isAsyncBattle(state.battle) && state.offline.previewOrigin === "ranking") ? "Back to Leaderboard" : state.battle.mode === "offline practice" ? "Find another opponent" : state.model ? "Back to Battle" : "Arena lobby"}</button>
+      ? `<button type="button" class="pa-primary" data-pa-battle-action="lobby">${state.tab === "history" || (isAsyncBattle(state.battle) && state.offline.previewOrigin === "history") ? "Back to Battle History" : state.battle.mode === "ranked async" && state.offline.discoveryRanked && !state.offline.previewOrigin ? "Back to ranked companions" : state.battle.mode === "ranked async" || (isAsyncBattle(state.battle) && state.offline.previewOrigin === "ranking") ? "Back to Leaderboard" : state.battle.mode === "offline practice" ? "Find another opponent" : state.model ? "Back to Battle" : "Arena lobby"}</button>
         ${canOpenBattleRanking() && (state.battle.mode !== "ranked async" || state.tab === "history") ? '<button type="button" data-pa-battle-action="ranking">Leaderboard</button>' : ""}
         ${!state.onReturn && typeof w.HomeNav?.openHub === "function" ? '<button type="button" data-pa-battle-action="hub">Return to Hub</button>' : ""}
         ${state.battle.mode === "offline practice" ? "" : '<button type="button" data-pa-battle-action="passives">Improve pet</button>'}
@@ -1569,7 +1606,9 @@
     el("[data-pa-strike-cue]").hidden = true;
     const sourceSprite = active === "player" ? state.playerSprite : state.opponentSprite;
     const targetSprite = active === "player" ? state.opponentSprite : state.playerSprite;
-    el(`[data-actor="${active}"]`).dataset.recordedRole = "preparing";
+    const source = el(`[data-actor="${active}"]`);
+    source.dataset.recordedRole = "preparing";
+    if (portraitOnly(source,sourceSprite)) source.dataset.phase = "attack";
     choreography(sourceSprite,targetSprite,event.dodge===true);
     sourceSprite?.play?.("attack");
     if (event.dodge === true && targetSprite?.ready && targetSprite.el.dataset.petTimedClips) targetSprite.play("dodge");
@@ -1584,7 +1623,10 @@
     w.clearTimeout(state.timer); state.timer = 0;
     w.clearTimeout(state.contact); state.contact = 0;
     state.playerSprite?.park?.(); state.opponentSprite?.park?.();
-    for (const actor of root()?.querySelectorAll('[data-recorded-role="preparing"]') || []) delete actor.dataset.recordedRole;
+    for (const actor of root()?.querySelectorAll(".pa-actor") || []) {
+      if (actor.dataset.recordedRole === "preparing") delete actor.dataset.recordedRole;
+      if (["attack","hurt","dodge"].includes(actor.dataset.phase)) delete actor.dataset.phase;
+    }
     if (state.battle && state.step >= state.battle.events.length) finish();
     else renderControls();
   }
@@ -1682,7 +1724,12 @@
       return;
     }
     const action = btn.getAttribute("data-pa-offline");
-    if (action === "open") { if (!state.offline?.available || queueInfo() || state.pending) return; state.findOpen = false; state.tab = "offline"; void loadOffline({keepPending:true,focus:true}); return; }
+    if (action === "open" || action === "open-ranked") {
+      if (queueInfo() || state.pending || (!state.offline.pending &&
+          (!state.offline.available || (action === "open-ranked" && state.offline.defenseMode !== "automatic")))) return;
+      if (!state.offline.pending) state.offline.discoveryRanked = action === "open-ranked";
+      state.findOpen = false; state.tab = "offline"; void loadOffline({keepPending:true,focus:true}); return;
+    }
     if (action === "check-rematch" || action === "practice-rematch") {
       void previewFromArena("history",btn.dataset.paOfflineId,action === "check-rematch"); return;
     }
@@ -1691,7 +1738,7 @@
     if (tab) {
       if (state.tab !== tab) {
         state.tab = tab; state.reviewKey = null; state.findOpen = false;
-        if (tab === "ranking") void loadRanking();
+        if (tab === "ranking") { state.offline.discoveryRanked = false; void loadRanking(); }
         else if (tab === "history" && state.offline?.available && !queueInfo() && !state.pending) void loadOffline({keepPending:true,focus:true});
         else if (state.model && !(tab === "duel" && queueInfo())) render();
         else void loadState();
@@ -1704,7 +1751,7 @@
     if (btn.hasAttribute("data-pa-rank-refresh")) { void loadRanking(); return; }
     if (btn.hasAttribute("data-pa-rank-queue")) {
       state.tab = "duel";
-      state.findOpen = state.offline?.available === true;
+      state.findOpen = true;
       void loadState({focus: "[data-pa-queue], [data-pa-leave], [data-pa-equip]"});
       return;
     }
@@ -1772,7 +1819,7 @@
           pause(); destroySprites(); state.battle = null; state.tab = "history";
           root().dataset.paScene = "entrance"; void loadOffline({keepPending:true,focus:true}); break;
         }
-        if (state.tab !== "history" && isAsyncBattle(state.battle) && (state.battle.mode === "ranked async" || state.offline.previewOrigin === "ranking")) {
+        if (state.tab !== "history" && isAsyncBattle(state.battle) && ((state.battle.mode === "ranked async" && !state.offline.discoveryRanked) || state.offline.previewOrigin === "ranking")) {
           state.offline.previewOrigin = ""; void backToLobby("ranking"); break;
         }
         if (state.tab === "history" && !isAsyncBattle(state.battle)) { void backToLobby("history"); break; }
