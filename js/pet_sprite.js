@@ -39,6 +39,14 @@
     ).trim();
   }
 
+  // Static art identity only; no display name, ID, or image URL inference.
+  const BASE_ICY_WOLF_PORTRAIT = "/images/pet_motion/v2/icywolf-master-1.webp";
+  function baseIcyWolfPortrait(pet) {
+    const identity = [pet?.species, pet?.pet_key, pet?.type, pet?.petType].filter(key => typeof key === "string" && key);
+    return identity.length && identity.every(key => key === "icywolf" || key === "icywolf_pet")
+      ? BASE_ICY_WOLF_PORTRAIT : "";
+  }
+
   function staticUrl(pet, opts) {
     return String(
       opts?.fallbackUrl ||
@@ -362,6 +370,7 @@
   global.PetSprite = {
     STATES: STATES.slice(),
     supportsTimedClips: true,
+    baseIcyWolfPortrait,
     hasSprite,
     create,
     mount,

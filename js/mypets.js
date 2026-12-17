@@ -387,13 +387,17 @@
     // These are the verified catalog keys, never names or the free "husky".
     // Prefer a new explicitly assigned portrait over the bundled fallback.
     const locals = new Set(["defaultpup", "default_alpha", "icywolf_alpha", "rustfang", "husky_alpha"]);
+    const basePortrait = window.PetSprite?.baseIcyWolfPortrait?.(pet) || "";
+    const baseFallback = basePortrait ? url : "";
     const key = pet?.type;
     const local = locals.has(key) ? `/images/pet_progression/v1/${key}.webp` : "";
     const knownMissing = `https://res.cloudinary.com/dnjwvxinh/image/upload/pets/${key}.png`;
     if (local && (!url || url === knownMissing || url === `https://alphahusky.win${local}` || url === `https://app.alphahusky.win${local}`)) url = local;
+    if (basePortrait) url = basePortrait;
+    const backup = baseFallback || (local && url !== local ? local : "");
     return `<div class="den-art ${className}">
       <span class="den-art-fallback"${url ? ' hidden' : ''}><svg viewBox="0 0 40 40" aria-hidden="true" fill="currentColor"><path d="M20 17c4 0 6 5 9 7 2 2 2 6-1 7-3 2-5-1-8-1s-5 3-8 1c-3-1-3-5-1-7 3-2 5-7 9-7z"/><ellipse cx="10" cy="15" rx="3" ry="4" transform="rotate(-25 10 15)"/><ellipse cx="17" cy="10" rx="3" ry="4"/><ellipse cx="24" cy="10" rx="3" ry="4"/><ellipse cx="31" cy="15" rx="3" ry="4" transform="rotate(25 31 15)"/></svg><span>Portrait unavailable</span></span>
-      ${url ? `<img class="petImg" src="${escapeHtml(url)}" ${local && url !== local ? `data-local-portrait="${local}"` : ""} ${lazy ? 'loading="lazy"' : ''} decoding="async" alt="${escapeHtml(pet.name || "Companion")}" />` : ""}
+      ${url ? `<img class="petImg" src="${escapeHtml(url)}" ${backup && backup !== url ? `data-local-portrait="${escapeHtml(backup)}"` : ""} ${lazy ? 'loading="lazy"' : ''} decoding="async" alt="${escapeHtml(pet.name || "Companion")}" />` : ""}
     </div>`;
   }
 
@@ -413,7 +417,7 @@
       img.addEventListener("error", failed);
       if (img.complete && !img.naturalWidth) failed();
     });
-    if (!pet?.is_active || document.querySelector(".ah-perf-lite") ||
+    if (!pet?.is_active || window.PetSprite?.baseIcyWolfPortrait?.(pet) || document.querySelector(".ah-perf-lite") ||
         window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches || !window.PetSprite?.hasSprite?.(pet)) return;
     const target = q(".den-hero .den-art", list);
     if (!target) return;

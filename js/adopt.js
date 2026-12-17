@@ -82,8 +82,10 @@
   }
   function art(p, cls, animated) {
     const wrap = el("div", `adopt-art ${cls}`);
-    const url = p?.img || p?.icon || p?.pet_img || p?.pet_icon || p?.image || "";
-    if (animated && window.PetSprite?.hasSprite?.(p)) {
+    const previous = p?.img || p?.icon || p?.pet_img || p?.pet_icon || p?.image || "";
+    const base = window.PetSprite?.baseIcyWolfPortrait?.(p) || "";
+    const url = base || previous;
+    if (!base && animated && window.PetSprite?.hasSprite?.(p)) {
       try {
         const sprite = window.PetSprite.mount(wrap, p, {
           state: "idle", className: "adopt-pet-sprite", fallbackUrl: url, alt: petName(p)
@@ -120,7 +122,12 @@
       img.alt = petName(p);
       img.loading = animated ? "eager" : "lazy";
       img.decoding = "async";
-      img.onerror = () => { img.remove(); wrap.appendChild(el("span", "adopt-art-fallback", "🐾")); };
+      let fallback = base && previous !== base ? previous : "";
+      img.onerror = () => {
+        if (fallback) {
+          const next = fallback; fallback = ""; img.src = next;
+        } else { img.remove(); wrap.appendChild(el("span", "adopt-art-fallback", "🐾")); }
+      };
       img.src = url;
       wrap.appendChild(img);
     } else {
