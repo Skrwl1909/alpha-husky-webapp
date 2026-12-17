@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {chromium} from 'playwright';
+const source=await readFile('js/arena.js');
+const css=await readFile('css/pet_arena.css');
+const app=createServer((q,r)=>{
+ if(q.url.startsWith('/i.js'))return r.setHeader('Content-Type','text/javascript').end(source);
+ if(q.url.startsWith('/css/'))return r.setHeader('Content-Type','text/css').end(css);
+ if(q.url==='/')return r.setHeader('Content-Type','text/html; charset=utf-8').end('<meta name="viewport" content="width=device-width, initial-scale=1"><button id="open">Open Arena</button><script src="/i.js"></script><script>Arena.init({apiPost:async(p,b)=>{const r=await fetch(p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b??{})});const o=await r.json();if(!r.ok)throw new Error(o.error);return o;}});open.onclick=()=>Arena.open();</script>'.replace('open.onclick','document.getElementById("open").onclick'));
+ r.statusCode=404;r.end();
+});
+await new Promise(r=>app.listen(0,'127.0.0.1',r));
+const url='http://127.0.0.1:'+app.address().port;
+const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? {executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE} : {})});
+const id='a'.repeat(32),rev='b'.repeat(32),ticket='c'.repeat(80), battle='d'.repeat(32), ar='e'.repeat(64);
+const rival={rival:id,revision:rev,species:'rustfang',archetype:'feral',level:5,stats:{}};
+const p='/webapp/pet-arena/';
+const payload={battle,role:'attack',unranked:false,rankChange:{before:30,after:40,delta:10},reward:{status:'none'},masteryGrant:{badgeKey:'ARENA_ROOKIE'},result:{winner:'attacker',reason:'ko',combatants:{attacker:{species:'husky_alpha',archetype:'feral',level:5,maxHp:15},defender:{species:'rustfang',archetype:'feral',level:5,maxHp:12}},steps:[{who:'player',dmg:12,playerHp:15,enemyHp:0,playerHpMax:15,enemyHpMax:12}]}};
+const mutations=new Set(['queue','async/start','async/ranked-start','async/register','async/withdraw']);
+const writes=log=>log.filter(x=>mutations.has(x.action));
+async function open(kind,width){
+ const log=[];let accepted=false;let queue=null;
+ const page=await browser.newPage({viewport:{width,height:800},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/*',async route=>{
+  let u=new URL(route.request().url());if(u.origin!==url)return route.abort();
+  if(!u.pathname.startsWith(p))return route.continue();
+  const action=u.pathname.slice(p.length),body=route.request().postDataJSON()??{};log.push({action,body});
+  const pet={id:'pet',name:'QA companion',species:'husky_alpha',archetype:'feral',level:5};
+  const model=()=>({pets:[pet],passives:[],selectedPetId:'pet',equippedPetId:'pet',freeLeft:2,available:true,canQueue:true,rankingAvailable:true,queue});
+  let dto;
+  if(action==='state')dto=model();
+  else if(action==='queue'){queue={id:'live',petId:'pet',canLeave:true};dto=model();}
+  else if(action==='async/defense'){
+   if(kind==='missing')return route.fulfill({status:404,json:{ok:false,error:'NOT_FOUND'}});
+   dto=kind==='legacy'?{defense:null}:{mode:'automatic',defense:{species:'husky_alpha',archetype:'feral',level:5,stats:{}}};
+  }else if(action==='async/discover')dto={rivals:[rival],partial:false,nextCursor:null};
+  else if(action==='async/history')dto={history:accepted?[{battle,role:'attack',unranked:false,winner:'attacker'}]:[]};
+  else if(action==='async/replay')dto=payload;
+  else if(action==='async/preview'){
+   dto={...rival,attackerRevision:ar};
+   if(body.mode==='ranked')dto.ranked=kind==='off'?{available:false,reason:'RANKED_OFF'}:{available:true,expiresAt:Math.floor(Date.now()/1000)+30,ticket};
+  }else if(action==='async/ranked-start'){
+   assert.equal(body.rankedTicket,ticket);assert.ok(body.run_id);
+   if(kind==='retry'&&!accepted){accepted=true;return route.fulfill({status:503,json:{error:'SETTLEMENT_PENDING'}});}
+   accepted=true;dto=payload;
+  }
+  else if(action==='ranking')dto={rows:[{name:'Verified opponent',position:1,points:20,wins:2,losses:0,you:false,challengeSelector:'d'.repeat(96)}],self:null};
+  else throw Error(action);
+  return route.fulfill({json:{ok:true,...dto}});
+ });
+ const probe=page.waitForResponse(r=>r.url().endsWith('/async/defense'));
+ await page.goto(url); await page.getByRole('button',{name:'Open Arena'}).click();await probe;
+ const d=page.getByRole('dialog',{name:'Pet Arena'});const b=n=>d.getByRole('button',{name:n,exact:true});
+ await b('Find opponent').click();assert.equal(writes(log).length,0);
+ return {page,d,b,log,errors};
+}
+try{
+ const good=await open('on',320);
+ assert.equal(await good.d.evaluate(e=>e.scrollWidth<=e.clientWidth),true);
+ await good.d.getByText('Your equipped companion can defend automatically while you’re away',{exact:false}).waitFor({timeout:2500}).catch(async err=>{console.error(await good.d.innerText(),good.log);throw err});
+ await good.b('Browse ranked companions').click();
+ await good.b('Check ranked challenge').click();
+ await good.b('Start ranked battle').waitFor();
+ assert.deepEqual(good.log.find(x=>x.action==='async/preview').body,{rival:id,mode:'ranked'});
+ assert.equal(await good.b('Start battle').count(),0);assert.equal(writes(good.log).length,0);
+ await good.b('Start ranked battle').click();await good.b('Skip to result').click();
+ await good.d.locator('[data-pa-mastery-granted]').waitFor();
+ await good.b('Back to ranked companions').click();await good.b('Check ranked challenge').waitFor();
+ assert.equal(writes(good.log).length,1);
+ assert.deepEqual(good.errors,[]);
+ const retry=await open('retry',390);
+ await retry.b('Browse ranked companions').click();await retry.b('Check ranked challenge').click();
+ await retry.b('Start ranked battle').click();await retry.b('Confirm ranked result').waitFor();
+ await retry.b('Battle').click();await retry.b('Find opponent').click();await retry.b('Resume previous battle').click();
+ await retry.b('Confirm ranked result').click();await retry.b('Skip to result').click();
+ assert.deepEqual(writes(retry.log).map(x=>x.action),['async/ranked-start','async/ranked-start']);
+ assert.deepEqual(writes(retry.log)[0].body,writes(retry.log)[1].body);
+ const off=await open('off',390);
+ await off.b('Browse ranked companions').click();await off.b('Check ranked challenge').click();
+ await off.d.getByText('Ranked isn’t available',{exact:false}).waitFor();
+ assert.equal(await off.b('Start ranked battle').count(),0);assert.equal(await off.b('Start battle').count(),0);
+ assert.equal(writes(off.log).length,0);
+ await off.b('Battle').click();await off.b('Find opponent').click();await off.b('Unranked practice').click();
+ await off.b('Preview opponent').click();await off.b('Start battle').waitFor();
+ assert.deepEqual(off.log.filter(x=>x.action==='async/preview').at(-1).body,{rival:id});
+ assert.equal(writes(off.log).length,0);
+ for(const kind of ['legacy','missing']){
+  const old=await open(kind,430);
+  assert.equal(await old.b('Browse ranked companions').count(),0);
+  assert.equal(await old.b('Companion Challenges').count(),kind==='legacy'?1:0);
+  await old.b('Join live queue').click();await old.d.getByText('Searching for an opponent…').waitFor();
+  assert.deepEqual(writes(old.log).map(x=>x.action),['queue']);
+ }
+ const rivals=await open('on',390);await rivals.b('Challenge rivals').click();await rivals.d.getByText('Verified opponent',{exact:true}).waitFor();
+ await rivals.d.getByRole('button',{name:'Preview challenge against Verified opponent'}).click();
+ await rivals.b('Start ranked battle').waitFor();
+ assert.deepEqual(rivals.log.find(x=>x.action==='async/preview').body,{rankSelector:'d'.repeat(96),mode:'ranked'});
+ assert.equal(writes(rivals.log).length,0);
+ console.log('PASS Chromium 320/390/430: chooser no writes; ranked direct and leaderboard exact selectors; positive preview before explicit ranked start; refusal no fallback start; practice explicitly chosen; legacy and missing backend retain explicit live; settled mastery and return preserved.');
+}finally{await browser.close();await new Promise(r=>app.close(r));}
