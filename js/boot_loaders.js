@@ -141,7 +141,7 @@
     if (global.PetSprite?.create) return true;
     const loadScript = getLoadScript();
     return await once("pet_sprite", async () => {
-      await loadScript("js/pet_sprite.js?release=living-frostbound-motion-v6-visible-v2");
+      await loadScript("js/pet_sprite.js?release=living-frostbound-motion-v6-visible-v2-base-icy-v1");
       return true;
     });
   }
@@ -282,7 +282,7 @@
     }
     const loadScript = getLoadScript();
     return await once("adopt", async () => {
-      await loadScript("js/adopt.js?release=pet-progression-evolution-v1");
+      await loadScript("js/adopt.js?release=pet-progression-evolution-v1-base-icy-v1");
       try { global.Adopt?.init?.(deps); } catch (_) {}
       return true;
     });
@@ -338,7 +338,7 @@
     }
     const loadScript = getLoadScript();
     return await once("mypets", async () => {
-      await loadScript("js/mypets.js?release=pet-evolution-receipt-v1-arena-invite-beast-tag-v1");
+      await loadScript("js/mypets.js?release=pet-evolution-receipt-v1-arena-invite-beast-tag-v1-base-icy-v1");
       try { global.MyPets?.init?.(deps); } catch (_) {}
       return true;
     });
@@ -531,7 +531,7 @@
     }
     const loadScript = getLoadScript();
     return await once("arena", async () => {
-      const path = "js/arena.js?release=pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-icy-shoulder-pilot-1-husky-organic-1-arena-discovery-p0-own-ticket-v1-offline-practice-v1-companion-challenges-v2-rustfang-art-arena-v2-composed-review-settled-mastery-experience-v1-mobile-motion-named-v2-unified-hall-v1-frostbound-sanctuary-v1";
+      const path = "js/arena.js?release=pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-icy-shoulder-pilot-1-husky-organic-1-arena-discovery-p0-own-ticket-v1-offline-practice-v1-companion-challenges-v2-rustfang-art-arena-v2-composed-review-settled-mastery-experience-v1-mobile-motion-named-v2-unified-hall-v1-frostbound-sanctuary-v1-base-icy-v1";
       try {
         await loadScript(path);
         if (typeof global.Arena?.open !== "function") throw new Error("Pet Arena module unavailable");

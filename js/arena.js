@@ -275,11 +275,14 @@
     const species = arenaArtIdentity(pet);
     const adultPath = LEFT_FACING_DUEL_ART.has(species) ? `/images/pet_progression/v1/${species}.webp` : "";
     const localAdult = adultPath ? safeArtUrl(adultPath) : "";
+    const basePortrait = species === "icywolf" ? safeArtUrl(w.PetSprite?.baseIcyWolfPortrait?.(pet)) : "";
     if (localAdult) art = localAdult;
     else if (species === "icywolf") art = safeArtUrl(cloud + "pets/icywolf.png");
     if (art.startsWith(cloud) && /^(v\d+\/)?pets\/[\w-]+\.(png|webp|jpe?g)$/i.test(art.slice(cloud.length))) {
       art = cloud + "f_auto,q_auto,w_256,c_limit/" + art.slice(cloud.length);
     }
+    const baseFallback = basePortrait ? art : "";
+    if (basePortrait) art = basePortrait;
     const role = text(pet.archetype || pet.pet_type).toLowerCase();
     const fallbackMark = () => {
       const mark = document.createElement(Object.hasOwn(ROLE,role) ? "img" : "span");
@@ -300,7 +303,7 @@
     const spriteSheetUrl = localMotion ? (species === "icywolf_alpha" ? "/images/pet_arena/motion-v2/icywolf_alpha-shoulder-pilot-1.webp" : species === "husky_alpha" ? "/images/pet_arena/motion-v2/husky_alpha-organic-q82-1.webp" : `/images/pet_arena/motion-v2/${species}-7.webp`)
       : safeArtUrl(pet.spriteSheetUrl || pet.sprite_sheet_url);
     const spritePet = localMotion ? {...pet,spriteSheetUrl,sprite:ALPHA_MOTION} : {...pet,spriteSheetUrl};
-    if (animate && spriteMotion() && art && spriteSheetUrl && w.PetSprite?.hasSprite?.(spritePet)) {
+    if (!basePortrait && animate && spriteMotion() && art && spriteSheetUrl && w.PetSprite?.hasSprite?.(spritePet)) {
       try {
         const api = w.PetSprite.mount(container, spritePet, {state:"idle",fallbackUrl:art,
           mirror:localMotion ? !mirror : mirror, timedClips:Boolean(localMotion), alt:text(pet.name),
@@ -333,6 +336,9 @@
       if (localAdult && image.src !== localAdult) {
         image.addEventListener("error", fallback, {once:true});
         usePortrait(localAdult);
+      } else if (baseFallback && image.src !== baseFallback) {
+        image.addEventListener("error", fallback, {once:true});
+        usePortrait(baseFallback);
       } else fallback();
     }, {once: true});
     usePortrait(art);
