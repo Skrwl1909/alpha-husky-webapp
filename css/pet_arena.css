@@ -371,3 +371,10 @@
   #petArenaModal .pa-strike-cue[data-side=player]{left:20%}
   #petArenaModal .pa-strike-cue[data-side=opponent]{left:80%}
 }
+
+#petArenaModal .pa-tabs,
+#petArenaModal .pa-tabs-ranked{grid-template-columns:repeat(2,minmax(0,1fr))}
+#petArenaModal .pa-challenge-entry,#petArenaModal .pa-history-entry{border-top:1px solid #6f8dac65;padding-top:8px}
+#petArenaModal .pa-challenge-entry{display:grid;gap:6px}
+#petArenaModal .pa-rank-row [data-pa-rank-preview]{grid-column:1/-1;justify-self:end}
+#petArenaModal .pa-podium-slot [data-pa-rank-preview]{width:100%;min-width:0;padding-inline:3px}

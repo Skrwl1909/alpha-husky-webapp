@@ -64,7 +64,7 @@ try{
       await page.getByRole("button",{name:"Open Tactical Arena",exact:true}).tap();
     }else await page.getByRole("button",{name:"Open Arena",exact:true}).tap();
     assert.equal(art.length,0,"Do not request podium art while outside rankings");
-    await page.getByRole("button",{name:"Ranking",exact:true}).tap();
+    await page.getByRole("button",{name:mode==="pet" && build==="after"?"Leaderboard":"Ranking",exact:true}).tap();
     const list=page.getByRole("list",{name: mode==="tactical"?"Top 3":"Top three",exact:true});
     await list.waitFor();
     assert.equal(await list.locator("li").count(),3);
