@@ -3,7 +3,7 @@
   "use strict";
 
   const API = "/webapp/pet-arena";
-  const ART_SHEET = "/css/pet_arena.css?v=pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-arena-v2-composed-review-experience-v1-mobile-motion-named-v2-unified-hall-v1";
+  const ART_SHEET = "/css/pet_arena.css?v=pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-arena-v2-composed-review-experience-v1-mobile-motion-named-v2-unified-hall-v1-frostbound-sanctuary-v1";
   const ART_ROOT = "/images/pet_arena/v1";
   // The canonical local adult portraits face left in their source files.
   // Unknown/alternate art and sprite sheet orientation keep the existing contract.
@@ -694,7 +694,7 @@
     const x = state.offline, button = offlineButton;
     const title = `<section class="pa-card pa-compact"><h3 data-pa-offline-heading tabindex="-1">${x.discoveryRanked && !x.previewOrigin ? "Ranked companions" : "Companion Challenges"}</h3>
       <p class="pa-muted">${x.discoveryRanked && !x.previewOrigin ? "Challenge equipped companions without waiting for their players. Ranking is checked in each preview." : x.previewOrigin ? "Battle another player’s companion while they’re away. No live queue." : "Battle another player’s companion while they’re away. Unranked, no rewards, no live queue."}</p>
-      ${x.message ? '<p role="status">'+e(x.message)+'</p>' : x.discoveryRanked && x.rankedAccountNotice ? '<p role="status">'+e(x.rankedAccountNotice)+' Preview a rival to recheck.</p>' : ""}
+      ${x.message ? '<p role="status">'+e(x.message)+'</p>' : x.discoveryRanked && x.rankedAccountNotice ? '<p role="status">Last ranked check: '+e(x.rankedAccountNotice)+' Preview a rival to recheck.</p>' : ""}
       ${x.loaded && !x.status && !x.previewOrigin ? '<div class="pa-actions">'+button("refresh","Refresh opponents")+'</div>' : ""}</section>`;
     if (!x.loaded || x.status) {
       target.innerHTML = title + (x.status !== "off" && x.status !== "queue" ? `<div class="pa-actions">${button("refresh",state.busy ? "Loading…" : "Try again")}</div>` : "");
@@ -1115,30 +1115,35 @@
         (state.offline.defenseMode === "automatic" && !queueInfo() && !state.pending && !state.offline.pending ? '<button type="button" data-pa-offline="open-ranked">Browse anonymous companions</button>' : "") + '</section>';
       return;
     }
-    const preview = row => leaderboardPreviewable(row) ?
-      `<button type="button" data-pa-rank-preview="${e(row.challengeSelector)}"${state.busy ? " disabled" : ""}
-        aria-label="Preview challenge against ${e(row.name)}">Preview challenge</button>` : "";
+    const entry = (row, content) => leaderboardPreviewable(row) ?
+      `<button type="button" class="pa-rank-entry" data-pa-rank-preview="${e(row.challengeSelector)}"${state.busy ? " disabled" : ""}
+        aria-label="Preview challenge against ${e(row.name)}">${content}<span class="pa-rank-chevron" aria-hidden="true">›</span></button>` :
+      `<div class="pa-rank-entry">${content}</div>`;
     const named = state.offline.defenseMode === "automatic";
     const canDiscover = named && state.offline.available && !queueInfo() && !state.pending && !state.offline.pending;
     const podium = model.rows.slice(0, 3).map(row =>
-      `<li class="pa-card pa-podium-slot" data-place="${row.position}" ${row.you ? 'data-you="true"' : ''}>
-        <span class="pa-podium-place">#${row.position}</span>
-        <strong>${e(row.name)}</strong><span>${row.points} pts</span>${preview(row)}
+      `<li class="pa-podium-slot" data-place="${row.position}" ${row.you ? 'data-you="true"' : ''}>${entry(row,
+        `<span class="pa-podium-place">#${row.position}</span><strong title="${e(row.name)}">${e(row.name)}</strong><span class="pa-rank-points">${row.points} pts</span>`)}
       </li>`).join("");
     const table = model.rows.slice(3).map(row =>
-      `<li class="pa-rank-row" ${row.you ? 'data-you="true"' : ''}><span>#${row.position}</span><strong>${e(row.name)}</strong><span>${row.points} pts</span>${preview(row)}</li>`).join("");
+      `<li class="pa-rank-row" ${row.you ? 'data-you="true"' : ''}>${entry(row,
+        `<span>#${row.position}</span><strong title="${e(row.name)}">${e(row.name)}</strong><span class="pa-rank-points">${row.points} pts</span>`)}</li>`).join("");
     const own = model.self ? `<p><strong>#${model.self.position}</strong> · ${model.self.points} pts · ${model.self.wins} W / ${model.self.losses} L</p>`
       : '<p class="pa-muted">Finish a ranked duel to place. Practice is not ranked.</p>';
-    target.innerHTML = `<section class="pa-compact" data-pa-ranking>
-      <header class="pa-rank-heading"><span class="pa-kicker">Pet Arena Rankings</span><h3 tabindex="-1">Hall of Champions</h3></header>
-      ${state.rankNotice ? `<div class="pa-card pa-compact"><p role="status" tabindex="-1" data-pa-ranking-notice>${e(state.rankNotice)}</p><div class="pa-actions"><button type="button" data-pa-rank-refresh>Refresh leaderboard</button>${state.practiceFromRanking ? '<button type="button" data-pa-rank-practice>Preview unranked practice</button>' : ""}</div></div>` : ""}
-      ${state.offline.rankedAccountNotice && !state.rankNotice ? '<p role="status">'+e(state.offline.rankedAccountNotice)+' Preview a rival to recheck.</p>' : ""}
-      ${named ? '<p class="pa-muted">Preview a rival’s companion before choosing a ranked battle. No live queue.</p>' : ""}
-      ${named && !model.rows.some(leaderboardPreviewable) ? '<p class="pa-muted">No ranked rival previews are available here right now.</p>' : ""}
-      ${podium ? `<ol class="pa-podium" aria-label="Top three">${podium}</ol>` : '<p class="pa-muted">No ranked contenders yet.</p>'}
-      <div class="pa-card pa-compact" data-pa-your-rank><span class="pa-kicker">Your position</span>${own}</div>
-      ${table ? `<ol class="pa-rank-table" aria-label="Other placements" start="4">${table}</ol>` : ""}
-      <div class="pa-actions">${canDiscover ? '<button type="button" data-pa-offline="open-ranked">Browse anonymous companions</button>' : ""}<button type="button" data-pa-rank-queue>Go to live matchmaking</button></div>
+    target.innerHTML = `<section class="pa-hall" data-pa-ranking>
+      <div class="pa-hall-sanctuary">
+        <header class="pa-rank-heading"><span class="pa-kicker">Frostbound · Pet Arena</span><h3 tabindex="-1">Hall of Champions</h3></header>
+        ${podium ? `<ol class="pa-podium" aria-label="Top three">${podium}</ol>` : '<p class="pa-hall-empty pa-muted">No ranked contenders yet.</p>'}
+      </div>
+      <div class="pa-hall-standings">
+        ${state.rankNotice ? `<div class="pa-compact pa-hall-notice"><p role="status" tabindex="-1" data-pa-ranking-notice>${e(state.rankNotice)}</p><div class="pa-actions"><button type="button" data-pa-rank-refresh>Refresh leaderboard</button>${state.practiceFromRanking ? '<button type="button" data-pa-rank-practice>Preview unranked practice</button>' : ""}</div></div>` : ""}
+        ${state.offline.rankedAccountNotice && !state.rankNotice ? '<p class="pa-hall-notice" role="status">Last ranked check: '+e(state.offline.rankedAccountNotice)+' Preview a rival to recheck.</p>' : ""}
+        ${named ? '<p class="pa-muted pa-hall-hint">Select a rival to preview their companion. Battles never start from the Hall.</p>' : ""}
+        ${named && !model.rows.some(leaderboardPreviewable) ? '<p class="pa-muted">No ranked rival previews are available here right now.</p>' : ""}
+        <div class="pa-hall-own" data-pa-your-rank><span class="pa-kicker">Your position</span>${own}</div>
+        ${table ? `<ol class="pa-rank-table" aria-label="Other placements" start="4">${table}</ol>` : ""}
+        <div class="pa-actions">${canDiscover ? '<button type="button" data-pa-offline="open-ranked">Browse anonymous companions</button>' : ""}<button type="button" data-pa-rank-queue>Go to live matchmaking</button></div>
+      </div>
     </section>`;
   }
 

@@ -40,13 +40,19 @@ async function open(kind,width){
   else if(action==='async/replay')dto=payload;
   else if(action==='async/preview'){
    dto={...rival,attackerRevision:ar};
-   if(body.mode==='ranked')dto.ranked=['off','cap','pair'].includes(kind)?{available:false,reason:kind==='cap'?'ASYNC_START_ACCOUNT_LIMIT':kind==='pair'?'ASYNC_RANK_REPEAT_LIMIT':'RANKED_OFF'}:{available:true,expiresAt:Math.floor(Date.now()/1000)+30,ticket};
+   if(body.mode==='ranked')dto.ranked=(['off','cap','pair'].includes(kind)||(kind==='stale-cap'&&log.filter(row=>row.action==='async/preview').length===1))?{available:false,reason:['cap','stale-cap'].includes(kind)?'ASYNC_START_ACCOUNT_LIMIT':kind==='pair'?'ASYNC_RANK_REPEAT_LIMIT':'RANKED_OFF'}:{available:true,expiresAt:Math.floor(Date.now()/1000)+30,ticket};
   }else if(action==='async/ranked-start'){
    assert.equal(body.rankedTicket,ticket);assert.ok(body.run_id);
    if(kind==='retry'&&!accepted){accepted=true;return route.fulfill({status:503,json:{error:'SETTLEMENT_PENDING'}});}
    accepted=true;dto=payload;
   }
-  else if(action==='ranking')dto={rows:[{name:'@VerifiedOpponent',position:1,points:20,wins:2,losses:0,you:false,challengeSelector:kind==='no-selector'?undefined:'d'.repeat(96)}],self:null};
+  else if(action==='ranking'&&kind==='rows')dto={rows:[
+   {name:'@First',position:1,points:50,wins:4,losses:0,you:false},
+   {name:'@Second',position:2,points:40,wins:3,losses:1,you:false},
+   {name:'@Owner',position:3,points:30,wins:2,losses:1,you:true,challengeSelector:'9'.repeat(96)},
+   {name:'@LongRivalNameWithNoSoftBreaks',position:4,points:20,wins:2,losses:0,you:false,challengeSelector:'8'.repeat(96)}
+ ],self:null};
+ else if(action==='ranking')dto={rows:[{name:'@VerifiedOpponent',position:1,points:20,wins:2,losses:0,you:false,challengeSelector:kind==='no-selector'?undefined:'d'.repeat(96)}],self:null};
   else throw Error(action);
   return route.fulfill({json:{ok:true,...dto}});
  });
@@ -99,6 +105,17 @@ try{
  assert.deepEqual(rivals.log.find(x=>x.action==='async/preview').body,{rankSelector:'d'.repeat(96),mode:'ranked'});
  assert.equal(writes(rivals.log).length,0);
 
+ const rows=await open('rows',320);
+ await rows.b('Browse ranked rivals').click();
+ const row=rows.b('Preview challenge against @LongRivalNameWithNoSoftBreaks');
+ await row.waitFor();
+ assert.equal(await rows.d.getByRole('button',{name:/Preview challenge against @Owner/}).count(),0);
+ assert.equal(await row.locator('strong').getAttribute('title'),'@LongRivalNameWithNoSoftBreaks');
+ assert((await row.boundingBox()).height>=44);
+ await row.focus(); await row.press('Enter');
+ await rows.b('Start ranked battle').waitFor();
+ assert.deepEqual(rows.log.find(x=>x.action==='async/preview').body,{rankSelector:'8'.repeat(96),mode:'ranked'});
+ assert.deepEqual(writes(rows.log),[]);
  const cap=await open('cap',390);
  await cap.b('Browse ranked rivals').click();await cap.d.getByRole('button',{name:'Preview challenge against @VerifiedOpponent'}).click();
  await cap.d.getByText('You’ve reached your companion battle limit.',{exact:false}).waitFor();
@@ -106,6 +123,16 @@ try{
  await cap.b('Browse anonymous companions').click();
  await cap.d.getByText('Preview a rival to recheck.',{exact:false}).waitFor();
  assert.equal(writes(cap.log).length,0);
+ const stale=await open('stale-cap',390);
+ await stale.b('Browse ranked rivals').click();
+ await stale.d.getByRole('button',{name:'Preview challenge against @VerifiedOpponent'}).click();
+ await stale.d.getByText('You’ve reached your companion battle limit.',{exact:false}).waitFor();
+ await stale.b('Refresh leaderboard').click();
+ await stale.d.getByText('Last ranked check: You’ve reached your companion battle limit.',{exact:false}).waitFor();
+ await stale.d.getByRole('button',{name:'Preview challenge against @VerifiedOpponent'}).click();
+ await stale.b('Start ranked battle').waitFor();
+ assert.equal(await stale.d.getByText('Last ranked check:',{exact:false}).count(),0);
+ assert.deepEqual(writes(stale.log),[]);
  const pair=await open('pair',430);
  await pair.b('Browse ranked rivals').click();await pair.d.getByRole('button',{name:'Preview challenge against @VerifiedOpponent'}).click();
  await pair.d.getByText('You’ve reached the ranked battle limit against this rival.',{exact:false}).waitFor();
