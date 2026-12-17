@@ -46,7 +46,7 @@ async function open(kind,width){
    if(kind==='retry'&&!accepted){accepted=true;return route.fulfill({status:503,json:{error:'SETTLEMENT_PENDING'}});}
    accepted=true;dto=payload;
   }
-  else if(action==='ranking')dto={rows:[{name:'Verified opponent',position:1,points:20,wins:2,losses:0,you:false,challengeSelector:'d'.repeat(96)}],self:null};
+  else if(action==='ranking')dto={rows:[{name:kind==='generic-name'?'Arena contender':'@VerifiedOpponent',position:1,points:20,wins:2,losses:0,you:false,challengeSelector:kind==='no-selector'?undefined:'d'.repeat(96)}],self:null};
   else throw Error(action);
   return route.fulfill({json:{ok:true,...dto}});
  });
@@ -60,7 +60,7 @@ try{
  const good=await open('on',320);
  assert.equal(await good.d.evaluate(e=>e.scrollWidth<=e.clientWidth),true);
  await good.d.getByText('Your equipped companion can defend automatically while you’re away',{exact:false}).waitFor({timeout:2500}).catch(async err=>{console.error(await good.d.innerText(),good.log);throw err});
- await good.b('Browse ranked companions').click();
+ await good.b('Browse anonymous companions').click();
  await good.b('Check ranked challenge').click();
  await good.b('Start ranked battle').waitFor();
  assert.deepEqual(good.log.find(x=>x.action==='async/preview').body,{rival:id,mode:'ranked'});
@@ -71,14 +71,14 @@ try{
  assert.equal(writes(good.log).length,1);
  assert.deepEqual(good.errors,[]);
  const retry=await open('retry',390);
- await retry.b('Browse ranked companions').click();await retry.b('Check ranked challenge').click();
+ await retry.b('Browse anonymous companions').click();await retry.b('Check ranked challenge').click();
  await retry.b('Start ranked battle').click();await retry.b('Confirm ranked result').waitFor();
  await retry.b('Battle').click();await retry.b('Find opponent').click();await retry.b('Resume previous battle').click();
  await retry.b('Confirm ranked result').click();await retry.b('Skip to result').click();
  assert.deepEqual(writes(retry.log).map(x=>x.action),['async/ranked-start','async/ranked-start']);
  assert.deepEqual(writes(retry.log)[0].body,writes(retry.log)[1].body);
  const off=await open('off',390);
- await off.b('Browse ranked companions').click();await off.b('Check ranked challenge').click();
+ await off.b('Browse anonymous companions').click();await off.b('Check ranked challenge').click();
  await off.d.getByText('Ranked isn’t available',{exact:false}).waitFor();
  assert.equal(await off.b('Start ranked battle').count(),0);assert.equal(await off.b('Start battle').count(),0);
  assert.equal(writes(off.log).length,0);
@@ -88,15 +88,28 @@ try{
  assert.equal(writes(off.log).length,0);
  for(const kind of ['legacy','missing']){
   const old=await open(kind,430);
-  assert.equal(await old.b('Browse ranked companions').count(),0);
+  assert.equal(await old.b('Browse anonymous companions').count(),0);
   assert.equal(await old.b('Companion Challenges').count(),kind==='legacy'?1:0);
   await old.b('Join live queue').click();await old.d.getByText('Searching for an opponent…').waitFor();
   assert.deepEqual(writes(old.log).map(x=>x.action),['queue']);
  }
- const rivals=await open('on',390);await rivals.b('Challenge rivals').click();await rivals.d.getByText('Verified opponent',{exact:true}).waitFor();
- await rivals.d.getByRole('button',{name:'Preview challenge against Verified opponent'}).click();
+ const rivals=await open('on',390);await rivals.b('Browse ranked rivals').click();await rivals.d.getByRole('list',{name:'Named ranked rivals'}).getByText('@VerifiedOpponent',{exact:true}).waitFor();
+ await rivals.d.getByRole('button',{name:'Preview challenge against @VerifiedOpponent'}).click();
  await rivals.b('Start ranked battle').waitFor();
  assert.deepEqual(rivals.log.find(x=>x.action==='async/preview').body,{rankSelector:'d'.repeat(96),mode:'ranked'});
  assert.equal(writes(rivals.log).length,0);
+ const empty=await open('no-selector',320);
+ await empty.b('Browse ranked rivals').click();
+ await empty.d.getByText('No named rivals can be checked right now.').waitFor();
+ assert.equal(await empty.d.getByRole('button',{name:/Preview challenge against/}).count(),0);
+ await empty.b('Browse anonymous companions').click();await empty.b('Check ranked challenge').click();
+ assert.deepEqual(empty.log.find(x=>x.action==='async/preview').body,{rival:id,mode:'ranked'});
+ assert.equal(writes(empty.log).length,0);
+ const generic=await open('generic-name',390);
+ await generic.b('Browse ranked rivals').click();
+ await generic.d.getByText('No named rivals can be checked right now.').waitFor();
+ assert.equal(await generic.d.getByRole('list',{name:'Named ranked rivals'}).count(),0);
+ assert.equal(await generic.d.getByRole('button',{name:'Preview challenge against Arena contender'}).count(),1);
+ assert.equal(writes(generic.log).length,0);
  console.log('PASS Chromium 320/390/430: chooser no writes; ranked direct and leaderboard exact selectors; positive preview before explicit ranked start; refusal no fallback start; practice explicitly chosen; legacy and missing backend retain explicit live; settled mastery and return preserved.');
 }finally{await browser.close();await new Promise(r=>app.close(r));}

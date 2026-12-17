@@ -3,7 +3,7 @@
   "use strict";
 
   const API = "/webapp/pet-arena";
-  const ART_SHEET = "/css/pet_arena.css?v=pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-arena-v2-composed-review-experience-v1";
+  const ART_SHEET = "/css/pet_arena.css?v=pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-arena-v2-composed-review-experience-v1-mobile-motion-named-v2";
   const ART_ROOT = "/images/pet_arena/v1";
   // The canonical local adult portraits face left in their source files.
   // Unknown/alternate art and sprite sheet orientation keep the existing contract.
@@ -93,7 +93,12 @@
     opener: null, back: null, reviewKey: null, ranking: null, rankLoading: false, rankNotice: "", practiceFromRanking: "", rankRead: 0
   };
   const reduced = w.matchMedia?.("(prefers-reduced-motion: reduce)");
-  const staticMotion = () => reduced?.matches || document.documentElement.classList.contains("ah-perf-lite");
+  const mobileLite = w.matchMedia?.("(pointer: coarse), (max-width: 768px)");
+  const lite = () => document.documentElement.classList.contains("ah-perf-lite");
+  // The app automatically selects Lite on normal phones. Keep their combat
+  // portraits responsive without loading atlases or overriding Reduced Motion.
+  const staticMotion = () => reduced?.matches || (lite() && !(mobileLite?.matches ?? w.innerWidth <= 768));
+  const spriteMotion = () => !staticMotion() && !lite();
   const root = () => document.getElementById("petArenaModal");
   const el = sel => root()?.querySelector(sel);
   const text = val => String(val ?? "");
@@ -290,12 +295,12 @@
       } else mark.textContent = "◆";
       return mark;
     };
-    const localMotion = animate && !staticMotion() && localAdult && art === localAdult
+    const localMotion = animate && spriteMotion() && localAdult && art === localAdult
       && w.PetSprite?.supportsTimedClips === true;
     const spriteSheetUrl = localMotion ? (species === "icywolf_alpha" ? "/images/pet_arena/motion-v2/icywolf_alpha-shoulder-pilot-1.webp" : species === "husky_alpha" ? "/images/pet_arena/motion-v2/husky_alpha-organic-q82-1.webp" : `/images/pet_arena/motion-v2/${species}-7.webp`)
       : safeArtUrl(pet.spriteSheetUrl || pet.sprite_sheet_url);
     const spritePet = localMotion ? {...pet,spriteSheetUrl,sprite:ALPHA_MOTION} : {...pet,spriteSheetUrl};
-    if (animate && !staticMotion() && art && spriteSheetUrl && w.PetSprite?.hasSprite?.(spritePet)) {
+    if (animate && spriteMotion() && art && spriteSheetUrl && w.PetSprite?.hasSprite?.(spritePet)) {
       try {
         const api = w.PetSprite.mount(container, spritePet, {state:"idle",fallbackUrl:art,
           mirror:localMotion ? !mirror : mirror, timedClips:Boolean(localMotion), alt:text(pet.name),
@@ -1078,24 +1083,36 @@
     const model = state.ranking;
     if (state.rankLoading) { target.innerHTML = '<p role="status" data-pa-rank-status>Loading rankings…</p>'; return; }
     if (!model) {
-      target.innerHTML = '<section class="pa-card pa-compact"><p role="status">Rankings could not be loaded.</p><button type="button" data-pa-rank-refresh>Retry</button></section>';
+      target.innerHTML = '<section class="pa-card pa-compact"><p role="status">Rankings could not be loaded.</p><button type="button" data-pa-rank-refresh>Retry</button>' +
+        (state.offline.defenseMode === "automatic" && !queueInfo() && !state.pending && !state.offline.pending ? '<button type="button" data-pa-offline="open-ranked">Browse anonymous companions</button>' : "") + '</section>';
       return;
     }
     const preview = row => leaderboardPreviewable(row) ?
       `<button type="button" data-pa-rank-preview="${e(row.challengeSelector)}"${state.busy || state.rankNotice ? " disabled" : ""}
         aria-label="Preview challenge against ${e(row.name)}">Preview challenge</button>` : "";
+    const named = state.offline.defenseMode === "automatic";
+    const canDiscover = named && state.offline.available && !queueInfo() && !state.pending && !state.offline.pending;
+    const namedRows = named ? model.rows.filter(row => /^@[A-Za-z0-9_]{1,32}$/.test(row.name) && leaderboardPreviewable(row)).slice(0, 4) : [];
+    const finder = named ? `<section class="pa-card pa-compact"><h4>Ranked companion challenges</h4>
+      <p class="pa-muted">No live queue. Check a rival before deciding whether to start a ranked battle.</p>
+      ${namedRows.length ? `<ul class="pa-rank-table" aria-label="Named ranked rivals">${namedRows.map(row =>
+        `<li class="pa-rank-row"><span>#${row.position}</span><strong>${e(row.name)}</strong>${preview(row)}</li>`).join("")}</ul>`
+        : '<p>No named rivals can be checked right now.</p>'}
+      ${canDiscover ? '<div class="pa-actions"><button type="button" data-pa-offline="open-ranked">Browse anonymous companions</button></div>' : ""}
+    </section>` : "";
     const podium = model.rows.slice(0, 3).map(row =>
       `<li class="pa-card pa-podium-slot" data-place="${row.position}" ${row.you ? 'data-you="true"' : ''}>
         <span class="pa-podium-place">#${row.position}</span>
-        <strong>${e(row.name)}</strong><span>${row.points} pts</span>${preview(row)}
+        <strong>${e(row.name)}</strong><span>${row.points} pts</span>${namedRows.includes(row) ? "" : preview(row)}
       </li>`).join("");
     const table = model.rows.slice(3).map(row =>
-      `<li class="pa-rank-row" ${row.you ? 'data-you="true"' : ''}><span>#${row.position}</span><strong>${e(row.name)}</strong><span>${row.points} pts</span>${preview(row)}</li>`).join("");
+      `<li class="pa-rank-row" ${row.you ? 'data-you="true"' : ''}><span>#${row.position}</span><strong>${e(row.name)}</strong><span>${row.points} pts</span>${namedRows.includes(row) ? "" : preview(row)}</li>`).join("");
     const own = model.self ? `<p><strong>#${model.self.position}</strong> · ${model.self.points} pts · ${model.self.wins} W / ${model.self.losses} L</p>`
       : '<p class="pa-muted">Finish a ranked duel to place. Practice is not ranked.</p>';
     target.innerHTML = `<section class="pa-compact" data-pa-ranking>
       <header class="pa-rank-heading"><span class="pa-kicker">Pet Arena Rankings</span><h3 tabindex="-1">Hall of Champions</h3></header>
       ${state.rankNotice ? `<div class="pa-card pa-compact"><p role="status" tabindex="-1" data-pa-ranking-notice>${e(state.rankNotice)}</p><div class="pa-actions"><button type="button" data-pa-rank-refresh>Refresh leaderboard</button>${state.practiceFromRanking ? '<button type="button" data-pa-rank-practice>Preview unranked practice</button>' : ""}</div></div>` : ""}
+      ${finder}
       ${podium ? `<ol class="pa-podium" aria-label="Top three">${podium}</ol>` : '<p class="pa-muted">No ranked contenders yet.</p>'}
       <div class="pa-card pa-compact" data-pa-your-rank><span class="pa-kicker">Your position</span>${own}</div>
       ${table ? `<ol class="pa-rank-table" aria-label="Other placements" start="4">${table}</ol>` : ""}
@@ -1158,9 +1175,9 @@
         ${!state.findOpen
           ? `<button type="button" class="pa-primary" data-pa-find ${disabled ? "disabled" : ""}>Find opponent</button>`
           : `<h4 tabindex="-1" data-pa-find-heading>Choose how to battle</h4>
-        ${state.offline.defenseMode === "automatic" ? '<p class="pa-muted">'+(state.offline.defense ? 'Your equipped companion can defend automatically while you’re away.' : 'No eligible equipped companion is available for automatic defense.')+' See the results in Battle History and earned badges in Badge Wall.</p><div class="pa-actions"><button type="button" class="pa-primary" data-pa-offline="open-ranked" '+(disabled ? 'disabled' : '')+'>Browse ranked companions</button>'+(model.rankingAvailable === true ? '<button type="button" data-pa-tab="ranking">Challenge rivals</button>' : '')+'</div>' : ""}
+        ${state.offline.defenseMode === "automatic" ? '<p class="pa-muted">'+(state.offline.defense ? 'Your equipped companion can defend automatically while you’re away.' : 'No eligible equipped companion is available for automatic defense.')+' See the results in Battle History and earned badges in Badge Wall.</p><div class="pa-actions">'+(model.rankingAvailable === true ? '<button type="button" class="pa-primary" data-pa-tab="ranking">Browse ranked rivals</button>' : "")+'<button type="button" data-pa-offline="open-ranked" '+(disabled ? 'disabled' : '')+'>Browse anonymous companions</button>'+'</div>' : ""}
         ${state.offline.pending ? '<div class="pa-actions"><button type="button" class="pa-primary" data-pa-offline="open">Resume previous battle</button></div>' : ""}
-        <p class="pa-muted">Live matchmaking · ${shown(model.freeLeft)} free left</p>
+        <p class="pa-muted">Live matchmaking · wait for another player · ${shown(model.freeLeft)} free left</p>
         ${!equipped ? '<p class="pa-muted">Equip this pet to join the live queue. This also changes your Tactical Ops companion.</p>' : ""}
         ${ready && !equipped
           ? `<button type="button" data-pa-equip ${disabled ? "disabled" : ""}>Equip companion</button>`
@@ -1421,7 +1438,7 @@
       contact.style.removeProperty("--pa-impact-y");
       const passiveSide = Array.isArray(step.effects)
         ? step.effects.find(effect => PASSIVE_ART.has(effect?.key) && (effect.side === "player" || effect.side === "opponent"))?.side : "";
-      if (!staticMotion() && animate && (kind || passiveSide)) {
+      if (spriteMotion() && animate && (kind || passiveSide)) {
         // Match the rendered position to a recorded attack or passive, never a predicted roll.
         contact.getAnimations?.().forEach(a => a.cancel());
         contact.dataset.side = kind ? target.dataset.actor : passiveSide;

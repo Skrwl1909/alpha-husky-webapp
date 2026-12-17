@@ -74,9 +74,9 @@
 #petArenaModal .pa-log summary{cursor:pointer;min-height:44px;align-content:center}
 #petArenaModal .pa-log li{overflow-wrap:anywhere}
 #petArenaModal .pa-compact{display:grid;gap:6px}
-@keyframes pa-attack{20%{transform:translateX(calc(var(--pa-facing) * -2%))}46%{transform:translateX(calc(var(--pa-facing) * 6%))}}
-@keyframes pa-hurt{32%{transform:translateX(calc(var(--pa-facing) * -3%));opacity:.76}}
-@keyframes pa-dodge{40%{transform:translateX(calc(var(--pa-facing) * -5%)) translateY(-2%);opacity:.83}}
+@keyframes pa-attack{20%{transform:translateX(calc(var(--pa-facing) * -3%))}46%{transform:translateX(calc(var(--pa-facing) * 12%))}}
+@keyframes pa-hurt{32%{transform:translateX(calc(var(--pa-facing) * -6%));opacity:.76}}
+@keyframes pa-dodge{40%{transform:translateX(calc(var(--pa-facing) * -9%)) translateY(-2%);opacity:.83}}
 @media(prefers-reduced-motion:reduce){#petArenaModal .pa-actor .pa-art{animation:none!important}}
 @media(max-height:410px){#petArenaModal .pa-arena-view{max-height:135px}}
 #petArenaModal .pa-stats summary{font-size:12px;color:var(--pa-muted);cursor:pointer;display:list-item;align-content:center;min-height:44px}
@@ -238,9 +238,9 @@
 #petArenaModal .pa-actor{bottom:31%;left:26%;width:46%;height:68%}
 #petArenaModal .pa-actor[data-actor=opponent]{left:74%}
 @media(prefers-reduced-motion:no-preference){
-  html:not(.ah-perf-lite) #petArenaModal .pa-actor[data-phase=attack] .pa-art:not(:has(canvas[style*="display: block"])){animation:pa-attack .315s ease-out}
-  html:not(.ah-perf-lite) #petArenaModal .pa-actor[data-phase=hurt] .pa-art:not(:has(canvas[style*="display: block"])){animation:pa-hurt .28s ease-out}
-  html:not(.ah-perf-lite) #petArenaModal .pa-actor[data-phase=dodge] .pa-art:not(:has(canvas[style*="display: block"])){animation:pa-dodge .3s ease-out}
+  #petArenaModal .pa-actor[data-phase=attack] .pa-art:not(:has(canvas[style*="display: block"])){animation:pa-attack .315s ease-out}
+  #petArenaModal .pa-actor[data-phase=hurt] .pa-art:not(:has(canvas[style*="display: block"])){animation:pa-hurt .28s ease-out}
+  #petArenaModal .pa-actor[data-phase=dodge] .pa-art:not(:has(canvas[style*="display: block"])){animation:pa-dodge .3s ease-out}
 }
 #petArenaModal .pa-actor[data-recorded-role=preparing] .pa-actor-footprint{
   border-color:#baf9ffbd;background:#a7edff36;box-shadow:0 0 12px #83d6eb72;
