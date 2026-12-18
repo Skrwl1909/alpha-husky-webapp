@@ -78,6 +78,28 @@
     return openBuilding(context, node, buildingId);
   }
 
+  async function openRecoveryFromHub({ canProceed, onNavigate } = {}) {
+    const context = configuredAdapter;
+    const allowed = () => typeof canProceed !== "function" || canProceed();
+    if (!allowed() || typeof context.isNodeUnlocked !== "function") return false;
+    if (!resolveNode("abandoned_wallets", context)) await call(context, "loadRecoveryCatalog");
+    const node = resolveNode("abandoned_wallets", context);
+    if (!allowed() || node?.buildingId !== "abandoned_wallets_vault" ||
+        node.action !== "building_enter" || !call(context, "getRegion", node.region)) return false;
+    if (!context.isNodeUnlocked(node)) {
+      if (typeof context.openLocked !== "function") return false;
+      onNavigate?.();
+      await context.openLocked(node);
+      return true;
+    }
+    await ensureRuntime(context, "ensureSlots", "ensureSlotsLoaded");
+    if (!allowed() || !context.isNodeUnlocked(node) || typeof global.Slots?.open !== "function") return false;
+    onNavigate?.();
+    // Slots owns the server state check, disabled actions and any offline message.
+    await global.Slots.open({ buildingId: node.buildingId, name: node.name, desc: node.desc });
+    return true;
+  }
+
   async function open(nodeId, options = {}) {
     const context = Object.assign({}, configuredAdapter, options || {});
     const id = String(nodeId || "").trim();
@@ -279,6 +301,6 @@
     return call(context, "openRegion", node.region);
   }
 
-  const API = Object.freeze({ configure, open });
+  const API = Object.freeze({ configure, open, openRecoveryFromHub });
   global.MapActivityRouter = API;
 })(window);

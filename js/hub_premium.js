@@ -378,15 +378,24 @@
         return true;
       case "pack_comms": open = window.PackComms?.openFromLauncher; break;
       case "recovery": {
-        if (!window.MapActivityRouter?.open) return false;
-        void Promise.resolve(window.MapActivityRouter.open("abandoned_wallets", { source: "command_hub" }))
-          .then(opened => {
-            if (opened === false) window.HomeNav?.openMap?.();
-          })
-          .catch(() => {
-            window.toast?.("Lucky Wheel could not be opened.");
-            window.HomeNav?.openMap?.();
-          });
+        const router = window.MapActivityRouter;
+        if (typeof router?.openRecoveryFromHub !== "function") return false;
+        const visit = hubVisit;
+        const canProceed = () => isOpen() && hubVisit === visit;
+        if (root.dataset.recoveryOpening === "1") return true;
+        root.dataset.recoveryOpening = "1";
+        const unavailable = () => {
+          if (canProceed()) {
+            const message = "Lucky Wheel is unavailable right now. Try again.";
+            if (typeof window.toast === "function") window.toast(message);
+            else window.Telegram?.WebApp?.showAlert?.(message);
+          }
+        };
+        void router.openRecoveryFromHub({
+          canProceed,
+          onNavigate: () => home?.closeAll?.(),
+        }).then(opened => { if (!opened) unavailable(); }, unavailable)
+          .finally(() => { delete root.dataset.recoveryOpening; });
         return true;
       }
       default: return false;
@@ -407,7 +416,7 @@
     event.stopPropagation();
     const key = route.dataset.hubRoute;
     // Do not invent destinations or rewrite game state.
-    window.HomeNav?.closeAll?.();
+    if (key !== "recovery") window.HomeNav?.closeAll?.();
     const opened = openExistingRoute(key);
     if (opened === false) console.warn("[HubNetworkV2] route unavailable", key);
   }

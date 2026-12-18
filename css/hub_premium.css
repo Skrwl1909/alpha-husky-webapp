@@ -2495,3 +2495,18 @@ body.ah-perf-lite #hubBack.ah-hub-network-v3 :is(.ahn-command-core-orbit,.ahn-co
 @container (max-width:340px) {
   #hubBack.ah-command-v4 .ah4-identity strong {background:#091624c9;}
 }
+
+/* S26 Telegram: anchor the iris line, not the bottom of the wide artwork. */
+@container (max-width:440px) {
+  #hubBack.ah-command-v4 .ah4-brief::before {
+    background-position:center,center,center calc(35% - 13px);
+  }
+}
+#hubBack.ah-command-v4 #hubStoryRoot [data-activity-status] {
+  height:auto;
+  margin-top:4px;
+}
+#hubBack.ah-command-v4 #hubStoryRoot [data-activity-status]:empty {
+  display:none;
+}
+body.ah-hub-open #ahDevFreshRoot {display:none!important;}
