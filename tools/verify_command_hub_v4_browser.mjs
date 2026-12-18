@@ -141,7 +141,25 @@ try {
     if(screens) await page.screenshot({path:`${screens}/${baseline?"before":"after"}-${width}.png`});
     if(width===390) {
       const media=await page.evaluate(()=>performance.getEntriesByType("resource").filter(x=>/\/hub_v[234]\/.+\.webp/.test(x.name)).map(x=>({file:x.name.split("/").at(-1),bytes:x.encodedBodySize})));
-      console.log("390px initial Hub artwork",JSON.stringify({files:media,total:media.reduce((s,x)=>s+x.bytes,0)}));
+      const total=media.reduce((s,x)=>s+x.bytes,0);
+      if(!baseline) {
+        assert.ok(total>0&&total<=494364,"Do not exceed the accepted V4 art budget");
+        for(const file of ["ops-command-room.webp","tactical-arena-tile.webp","moon-tower-tile.webp","objective-signal.webp"])
+          assert.ok(media.some(x=>x.file===file&&x.bytes>0),file);
+      }
+      console.log("390px initial Hub artwork",JSON.stringify({files:media,total}));
+    }
+    if(!baseline && width===320) {
+      await hub.locator("[data-pack-signal-status]").evaluate(e=>{e.hidden=false;});
+      await hub.locator("[data-ah4-live]").waitFor();
+      const activity=await hub.locator(".ah4-activity").evaluate(el=>{
+        const buttons=[...el.querySelectorAll("button:not([hidden])")];
+        return {h:el.getBoundingClientRect().height,touch:buttons.map(x=>[x.offsetHeight,x.offsetWidth,x.scrollWidth])};
+      });
+      assert.equal(activity.touch.length,3);
+      assert.ok(activity.h<=74,JSON.stringify(activity));
+      assert.ok(activity.touch.every(([h,w,sw])=>h>=44&&w>=44&&sw<=w+1),JSON.stringify(activity));
+      if(screens) await page.screenshot({path:`${screens}/three-signals-320.png`});
     }
     if(!baseline && width===390) {
       const routeSet = async (control,id) => {

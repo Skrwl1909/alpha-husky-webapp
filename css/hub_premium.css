@@ -2364,3 +2364,117 @@ body.ah-perf-lite #hubBack.ah-hub-network-v3 :is(.ahn-command-core-orbit,.ahn-co
 #hubBack.ah-command-v4 .ah4-grid .ahn-arena-shortcut small {font-size:9px;}
 #hubBack.ah-command-v4 #hubStoryRoot .ahs-activity-list li:first-child .ahs-activity-go:has(.ah4-objective-action) {display:grid;grid-template-columns:minmax(0,1fr);gap:7px;}
 #hubBack.ah-command-v4 .ah4-objective-action {justify-self:start;color:#ffde9f;font-size:11px;font-weight:800;letter-spacing:.04em;}
+
+/* Command Hub V4 — premium surfaces. All dimensions, routes and live controls
+   remain owned by the accepted V4. Artwork is decorative, with solid fallbacks. */
+#hubBack.ah-command-v4 {
+  --ah4-cut: polygon(0 11px,11px 0,calc(100% - 12px) 0,100% 12px,100% calc(100% - 11px),calc(100% - 11px) 100%,12px 100%,0 calc(100% - 12px));
+  --ah4-cut-inner: polygon(0 10px,10px 0,calc(100% - 11px) 0,100% 11px,100% calc(100% - 10px),calc(100% - 10px) 100%,11px 100%,0 calc(100% - 11px));
+  --ah4-vista: url("/assets/images/hub_v4/command-vista.webp");
+  --ah4-howler: url("/assets/images/hub_v4/howler-insignia.webp");
+  --ah4-tactical-arena: url("/assets/images/hub_v4/tactical-arena-tile.webp");
+  --ah4-moon-tower: url("/assets/images/hub_v4/moon-tower-tile.webp");
+}
+#hubBack.ah-command-v4 .ah-hub-command-panel {background:linear-gradient(170deg,#0c1b2a,#060d16 53%,#0a1722);}
+#hubBack.ah-command-v4 .ahn-header {
+  background:linear-gradient(105deg,#091827,#112638 54%,#08121d);
+  border-bottom:1px solid #375965;
+}
+#hubBack.ah-command-v4 .ahn-header .ah-title {font-weight:900;letter-spacing:.135em;text-shadow:0 1px 1px #020810;}
+#hubBack.ah-command-v4 .ahn-header-crest {background:linear-gradient(145deg,#2b5a70,#112736);}
+#hubBack.ah-command-v4 .ah4-tool {border-inline-start:1px solid #8bc6e228;}
+#hubBack.ah-command-v4 .ah4-brief {
+  isolation:isolate;position:relative;clip-path:var(--ah4-cut);border:0;border-radius:0;
+  padding-inline:7px;background:linear-gradient(100deg,#538398,#183b50 58%,#4c7588);
+}
+#hubBack.ah-command-v4 .ah4-brief::before {
+  content:"";pointer-events:none;position:absolute;z-index:-1;inset:1px;clip-path:var(--ah4-cut-inner);
+  background:
+    linear-gradient(90deg,#071120fb 1%,#091827e8 30%,#0a17294a 47%,#07152235 65%,#06131ed9 86%),
+    var(--ah4-howler) 53% 31%/105px auto no-repeat,
+    var(--ah4-vista) center 49%/cover no-repeat,#0c2334;
+}
+#hubBack.ah-command-v4 .ah4-identity img {border:0;background:linear-gradient(145deg,#336078,#132a3e);box-shadow:inset 0 0 0 1px #8ebfce;}
+#hubBack.ah-command-v4 .ah4-identity strong {font-size:14px;font-weight:830;text-shadow:0 1px 2px #000;}
+#hubBack.ah-command-v4 .ah4-identity small {color:#d3e7ef;text-shadow:0 1px 1px #000;}
+#hubBack.ah-command-v4 .ah4-moon {
+  padding-inline:7px;clip-path:polygon(8px 0,100% 0,100% 100%,8px 100%,0 50%);
+  background:linear-gradient(90deg,#244151,#0c2130 7%,#0a1826);border:0;
+}
+#hubBack.ah-command-v4 .ahn-signal-card {
+  isolation:isolate;position:relative;clip-path:var(--ah4-cut);border:0;border-radius:0;background:linear-gradient(115deg,#90b9c7,#274c65 70%,#688d9d);
+}
+#hubBack.ah-command-v4 .ahn-signal-card::before {
+  content:"";position:absolute;z-index:-1;inset:1px;clip-path:var(--ah4-cut-inner);pointer-events:none;
+  background:linear-gradient(90deg,#081421ff 2%,#0a1928e8 31%,#0b1a2968 72%,#0818274a),url("/assets/images/hub_v4/objective-signal.webp") center/cover no-repeat,#0b1e2c;
+}
+#hubBack.ah-command-v4 .ahn-signal-top {border-image:linear-gradient(90deg,#69c6df90,#69c6df09) 1;}
+#hubBack.ah-command-v4 #hubStoryRoot .ahs-story-card .ahs-story-go:not([data-next-move-dismiss]) {
+  clip-path:polygon(8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px),0 8px);
+  border-radius:0!important;box-shadow:inset 0 0 0 2px #a76b362a;
+  background:linear-gradient(110deg,#64401a,#442b13 60%,#372012)!important;letter-spacing:.11em;
+}
+#hubBack.ah-command-v4 #hubStoryRoot .ahs-story-card .ahs-story-go:focus-visible {box-shadow:inset 0 0 0 2px #ffe6b4;outline-offset:-4px;}
+#hubBack.ah-command-v4 .ah4-activity {
+  display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);align-items:stretch;position:relative;
+  gap:0 1px;padding:16px 5px 1px;background:linear-gradient(90deg,#101e2b,#0b1a27);
+  border-radius:2px;border-color:#3a6275;box-shadow:inset 0 2px #7ddff02b;
+}
+#hubBack.ah-command-v4 .ah4-activity h2 {
+  position:absolute;top:4px;left:9px;font-size:9px;line-height:1;letter-spacing:.15em;
+}
+#hubBack.ah-command-v4 .ah4-activity h2::before {content:"";display:inline-block;width:7px;height:7px;margin-right:6px;vertical-align:1px;background:#67dbeb;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);}
+#hubBack.ah-command-v4 .ah4-activity button {
+  display:block;min-width:44px;min-height:44px;padding:2px 7px;border-left:1px solid #2f5065;
+  font-size:11px;line-height:1.16;overflow-wrap:anywhere;color:#daedf5;
+}
+#hubBack.ah-command-v4 .ah4-activity button:focus-visible {outline-offset:-2px;}
+#hubBack.ah-command-v4 .ah4-activity [data-ah4-defense] {color:#f7dfb7;}
+#hubBack.ah-command-v4 .ahn-command-heading::before {box-shadow:none;background:linear-gradient(90deg,#a5f2ff,#5295a6);}
+#hubBack.ah-command-v4 .ahn-command-deploy .ah4-flagship {
+  --ah4-frame: #8bd9e9;--ah4-edge:#2b526c;--ah4-button:#163f51;
+  background:linear-gradient(155deg,var(--ah4-frame),var(--ah4-edge) 43%,var(--ah4-edge) 65%,var(--ah4-frame));
+  box-shadow:none;
+}
+#hubBack.ah-command-v4 .ahn-command-deploy .ahn-node--ops {--ah4-frame:#e7ba76;--ah4-edge:#745236;--ah4-button:#543416;}
+#hubBack.ah-command-v4 .ahn-command-deploy .ah4-flagship > img {inset:1px;clip-path:var(--ah4-cut-inner);}
+#hubBack.ah-command-v4 .ahn-command-deploy .ah4-flagship::after {
+  clip-path:var(--ah4-cut-inner);
+  background:linear-gradient(0deg,#050f19 5%,#081522f2 30%,#0a162871 56%,#07142400 76%);
+}
+#hubBack.ah-command-v4 .ah4-flag-copy {gap:3px;padding:1px;}
+#hubBack.ah-command-v4 .ah4-flag-copy strong {text-shadow:0 2px 3px #040912;letter-spacing:-.012em;}
+#hubBack.ah-command-v4 .ah4-flag-copy em {
+  border-color:var(--ah4-frame);border-radius:0;
+  background:linear-gradient(100deg,var(--ah4-button),#091720);
+  clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px);
+  min-height:26px;
+}
+#hubBack.ah-command-v4 .ahn-command-deploy .ahn-node--ops .ah4-flag-copy em {border-color:var(--ah4-frame);background:linear-gradient(100deg,var(--ah4-button),#231810);}
+#hubBack.ah-command-v4 .ahn-command-deploy .ah4-flagship:focus-visible {outline-offset:-4px;}
+#hubBack.ah-command-v4 .ah4-grid .ah4-mini,#hubBack.ah-command-v4 .ah4-grid .ahn-node--inventory {
+  border-color:#5b7b8d;border-radius:2px;
+  background:linear-gradient(145deg,#193649,#0b1c2b);
+  box-shadow:inset 0 1px #8ac0d53c;
+}
+#hubBack.ah-command-v4 .ah4-grid .ah4-mini[aria-label="Open Tactical Arena"],
+#hubBack.ah-command-v4 .ah4-grid .ah4-mini[aria-label="Open Blood Moon Tower"] {
+  background-image:linear-gradient(0deg,#040e17 3%,#071623db 37%,#071a2930 87%),var(--ah4-tile-art);
+  background-size:cover;background-position:center;
+}
+#hubBack.ah-command-v4 .ah4-grid .ah4-mini[aria-label="Open Tactical Arena"] {--ah4-tile-art:var(--ah4-tactical-arena);}
+#hubBack.ah-command-v4 .ah4-grid .ah4-mini[aria-label="Open Blood Moon Tower"] {--ah4-tile-art:var(--ah4-moon-tower);}
+#hubBack.ah-command-v4 .ah4-grid .ah4-mini strong {color:#f4fafe;text-shadow:0 1px 2px #000;}
+#hubBack.ah-command-v4 .ahn-footer {background:linear-gradient(0deg,#081521,#122638);border-color:#446d83;}
+@container (max-width:340px) {
+  #hubBack.ah-command-v4 .ah4-brief::before {background-position:center,56% 30%,center;}
+  #hubBack.ah-command-v4 .ah4-activity button {padding-inline:5px;}
+}
+
+#hubBack.ah-command-v4 .ahn-command-deploy .ahn-node--ops > img {object-position:center 49%;}
+#hubBack.ah-command-v4 .ah4-activity button {text-wrap:pretty;}
+@media(max-width:340px) {
+  #hubBack.ah-command-v4 .ahn-header-brand {gap:4px;}
+  #hubBack.ah-command-v4 .ahn-header .ah-title {font-size:12px;letter-spacing:.07em;}
+  #hubBack.ah-command-v4 .ah-hub-head-sub {font-size:8px;letter-spacing:.06em;}
+}
