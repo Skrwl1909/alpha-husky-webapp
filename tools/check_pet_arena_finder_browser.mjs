@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
-import {chromium} from 'playwright';
+const {chromium}=await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const source=await readFile('js/arena.js');
 const css=await readFile('css/pet_arena.css');
 const app=createServer((q,r)=>{
@@ -41,8 +41,10 @@ async function open(kind,width){
   else if(action==='async/preview'){
    dto={...rival,attackerRevision:ar};
    if(body.mode==='ranked')dto.ranked=(['off','cap','pair'].includes(kind)||(kind==='stale-cap'&&log.filter(row=>row.action==='async/preview').length===1))?{available:false,reason:['cap','stale-cap'].includes(kind)?'ASYNC_START_ACCOUNT_LIMIT':kind==='pair'?'ASYNC_RANK_REPEAT_LIMIT':'RANKED_OFF'}:{available:true,expiresAt:Math.floor(Date.now()/1000)+30,ticket};
+   if(kind==='pair'&&body.mode==='ranked')dto.ranked.rematch={remaining:0,limit:5,serverNow:1700000000,resetAt:1700000001,availableAt:1700000001};
   }else if(action==='async/ranked-start'){
    assert.equal(body.rankedTicket,ticket);assert.ok(body.run_id);
+   if(kind==='start-race')return route.fulfill({status:409,json:{error:'ASYNC_RANK_PAIR_COOLDOWN'}});
    if(kind==='retry'&&!accepted){accepted=true;return route.fulfill({status:503,json:{error:'SETTLEMENT_PENDING'}});}
    accepted=true;dto=payload;
   }
@@ -137,10 +139,20 @@ try{
  await pair.b('Browse ranked rivals').click();await pair.d.getByRole('button',{name:'Preview challenge against @VerifiedOpponent'}).click();
  await pair.d.getByText('You’ve reached the ranked battle limit against this rival.',{exact:false}).waitFor();
  assert.equal(await pair.b('Preview unranked practice').count(),1);
+ assert.match(await pair.d.locator('[data-pa-rivalry-status]').innerText(),/last check: 0/);
+ await pair.d.getByText('Check availability again.',{exact:true}).waitFor();
+ assert.equal(await pair.b('Start ranked battle').count(),0);
  await pair.b('Browse anonymous companions').click();
  await pair.b('Check ranked challenge').waitFor();
  assert.equal(await pair.d.getByText('Preview a rival to recheck.',{exact:false}).count(),0);
  assert.equal(writes(pair.log).length,0);
+ const race=await open('start-race',390);
+ await race.b('Browse ranked rivals').click();
+ await race.d.getByRole('button',{name:'Preview challenge against @VerifiedOpponent'}).click();
+ await race.b('Start ranked battle').click();
+ await race.d.getByText('This rival is still on ranked cooldown.',{exact:false}).waitFor();
+ assert.deepEqual(writes(race.log).map(row=>row.action),['async/ranked-start']);
+ assert.equal(await race.b('Confirm ranked result').count(),0);
  const empty=await open('no-selector',320);
  await empty.b('Browse ranked rivals').click();
  await empty.d.getByText('No ranked rival previews are available here right now.').waitFor();

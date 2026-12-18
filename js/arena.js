@@ -349,6 +349,7 @@
   function clearTimers() {
     w.clearInterval(state.queueTimer); state.queueTimer = 0;
     w.clearTimeout(state.poll); state.poll = 0;
+    w.clearTimeout(state.rivalryTimer); state.rivalryTimer = 0;
   }
 
   function destroySprites() {
@@ -580,9 +581,47 @@
   }
   const validRankSelector = value => typeof value === "string" && /^[0-9a-f]{96}$/.test(value);
   const validRankTicket = value => typeof value === "string" && /^[0-9a-f]{80}$/.test(value);
+  function rankedRivalry(value) {
+    const r = value?.rematch;
+    const time = v => v === null || (Number.isSafeInteger(v) && v > 0 && v < 4102444800);
+    return Number.isSafeInteger(r?.limit) && r.limit > 0 && r.limit <= 100 &&
+      Number.isSafeInteger(r.remaining) && r.remaining >= 0 && r.remaining <= r.limit &&
+      time(r.resetAt) && time(r.availableAt) && r.serverNow !== null && time(r.serverNow)
+      ? {...r, observedAt:w.performance.now()} : null;
+  }
+
+  function rivalryCountdown(until) {
+    const minutes = Math.ceil((until - w.performance.now()) / 60000);
+    if (minutes <= 0) return "Check availability again.";
+    const hours = Math.floor(minutes / 60);
+    return "Recheck in " + (hours ? hours + "h " : "") + (minutes % 60) + "m.";
+  }
+
+  function rivalryMarkup(info, denied = false) {
+    if (!info) return "";
+    const stamp = denied ? info.availableAt : null;
+    const until = stamp === null ? null : info.observedAt + (stamp - info.serverNow)*1000;
+    const copy = denied ? 'Ranked starts left against this rival at last check: ' + info.remaining + '.'
+      : 'You can start ' + info.remaining + ' more ranked ' + (info.remaining === 1 ? 'challenge' : 'challenges') + ' against this rival.';
+    return '<p class="pa-muted" data-pa-rivalry-status>' + e(copy) + ' Up to ' + info.limit + ' per pair in 24 hours.' +
+      (until ? ' <span data-pa-rivalry-until="' + until + '">' + e(rivalryCountdown(until)) + '</span>' : '') + '</p>';
+  }
+
+  function scheduleRivalryCountdown() {
+    const node = el("[data-pa-rivalry-until]");
+    if (!node) return;
+    const until = Number(node.dataset.paRivalryUntil);
+    const update = () => {
+      if (!node.isConnected || !state.open) return;
+      node.textContent = rivalryCountdown(until);
+      if (until > w.performance.now()) state.rivalryTimer = w.setTimeout(update,1000);
+    };
+    update();
+  }
+
   function explicitRankedPreview(value) {
     return value?.available === true && validRankTicket(value.ticket) && sane(value.expiresAt) &&
-      value.expiresAt > Math.floor(Date.now()/1000) ? {ticket:value.ticket,expiresAt:value.expiresAt} : null;
+      value.expiresAt > Math.floor(Date.now()/1000) ? {ticket:value.ticket,expiresAt:value.expiresAt,rivalry:rankedRivalry(value)} : null;
   }
   function settledChallengeReward(value) {
     if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -712,6 +751,9 @@
           offlineButton("check-rematch",offlineOutcome(role,h.winner) === "defeat" ? "Check revenge" : "Check rematch",h.battle) : ""}</div></div>`).join("") || '<p class="pa-muted">No confirmed results yet.</p>';
     target.innerHTML = `<section class="pa-card pa-compact"><h3 data-pa-offline-heading tabindex="-1">Battle History</h3>
       ${x.message && (x.available || state.fieldReport) ? '<p role="status" data-pa-rematch-notice tabindex="-1">'+e(x.message)+'</p>' : ""}
+      ${x.message ? rivalryMarkup(x.rivalry,true) : ""}
+      ${x.rivalry && canPreviewHistory(x.rivalrySelector) ?
+        offlineButton("check-rematch","Recheck ranked availability",x.rivalrySelector) : ""}
       ${x.practiceFromHistory && canPreviewHistory(x.practiceFromHistory) ?
         offlineButton("practice-rematch","Preview unranked rematch",x.practiceFromHistory) : ""}
       <div class="pa-actions"><button type="button" data-pa-legacy ${state.busy || state.pending ? "disabled" : ""}>Watch last live duel</button></div></section>
@@ -725,6 +767,9 @@
     const title = `<section class="pa-card pa-compact"><h3 data-pa-offline-heading tabindex="-1">${x.discoveryRanked && !x.previewOrigin ? "Ranked companions" : "Companion Challenges"}</h3>
       <p class="pa-muted">${x.discoveryRanked && !x.previewOrigin ? "Challenge equipped companions without waiting for their players. Ranking is checked in each preview." : x.previewOrigin ? "Battle another player’s companion while they’re away. No live queue." : "Battle another player’s companion while they’re away. Unranked, no rewards, no live queue."}</p>
       ${x.message ? '<p role="status">'+e(x.message)+'</p>' : x.discoveryRanked && x.rankedAccountNotice ? '<p role="status">Last ranked check: '+e(x.rankedAccountNotice)+' Preview a rival to recheck.</p>' : ""}
+      ${x.message && !x.preview ? rivalryMarkup(x.rivalry,true) : ""}
+      ${x.rivalry && x.discoveryRanked && x.rivals.some(r => r.rival === x.rivalrySelector) ?
+        button("preview","Recheck ranked availability",x.rivalrySelector) : ""}
       ${x.loaded && !x.status && !x.previewOrigin ? '<div class="pa-actions">'+button("refresh","Refresh opponents")+'</div>' : ""}</section>`;
     if (!x.loaded || x.status) {
       target.innerHTML = title + (x.status !== "off" && x.status !== "queue" ? `<div class="pa-actions">${button("refresh",state.busy ? "Loading…" : "Try again")}</div>` : "");
@@ -747,6 +792,7 @@
       <div class="pa-actions">${x.pending ? "" : button("preview",x.discoveryRanked ? "Check ranked challenge" : "Preview opponent",card.rival)}</div></div>`).join("");
     const rated = x.pending ? x.pendingRanked : Boolean(x.preview?.ranked);
     const preview = x.preview ? `<section class="pa-card pa-compact"><h3 data-pa-challenge-preview tabindex="-1">Ready to challenge</h3>${identity(x.preview)}
+      ${!x.pending ? rivalryMarkup(x.preview.ranked?.rivalry) : ""}
       <p class="pa-muted">${rated ? "Ranked companion challenge · affects Arena standings." : "Unranked · no rewards"}</p><div class="pa-actions">${button("start",x.pending ? (rated ? "Confirm ranked result" : "Confirm previous battle") : (rated ? "Start ranked battle" : "Start battle"), "", true)}
       ${x.pending ? "" : button("dismiss",x.previewOrigin === "history" ? "Back to Battle History" : x.previewOrigin ? "Back to Leaderboard" : "Choose a different opponent")}</div></section>` : "";
     target.innerHTML = title + preview +
@@ -831,7 +877,7 @@
   async function offlineAction(action, id) {
     const x = state.offline, view = state.view;
     if (state.busy || !(state.tab === "offline" || (state.tab === "history" && ["replay","refresh"].includes(action)))) return;
-    if (action === "refresh") { await loadOffline({keepPending:true}); return; }
+    if (action === "refresh") { x.rivalry = null; await loadOffline({keepPending:true}); return; }
     if (!x.loaded || x.status || queueInfo() || state.pending) return;
     if (action === "dismiss") {
       if (!x.pending) {
@@ -853,7 +899,7 @@
       if (x.defenseMode !== "legacy" || !x.defense) return;
     } else if (action === "preview") {
       if (x.pending || !petId || !x.rivals.some(r => r.rival === id)) return;
-      x.preview = null; body = x.discoveryRanked ? {rival:id,mode:"ranked"} : {rival:id};
+      x.rivalry = null; x.rivalrySelector = id; x.preview = null; body = x.discoveryRanked ? {rival:id,mode:"ranked"} : {rival:id};
     } else if (action === "start") {
       const p = x.preview;
       if (!p || !petId) return;
@@ -888,6 +934,7 @@
         const ranked = x.discoveryRanked ? explicitRankedPreview(result.ranked) : null;
         if (x.discoveryRanked && !ranked) {
           const denial = rankedPreviewDenial(result.ranked);
+          x.rivalry = rankedPairDenial(result.ranked);
           x.rankedAccountNotice = denial.global ? denial.message : "";
           x.message = denial.message + (denial.practice ? (denial.global ? " Return to Battle to choose unranked practice." : " Try another opponent or choose unranked practice in Battle.") : " Return to Battle for live matchmaking.");
         } else { if (ranked) x.rankedAccountNotice = ""; x.preview = {...result,ranked}; }
@@ -910,7 +957,8 @@
       const stale = ["RIVAL_UNAVAILABLE","ATTACKER_UNAVAILABLE","PREVIEW_STALE","WRONG_PET","PET_STATS_UNAVAILABLE","UNSUPPORTED_COMPANION","REQUEST_CONFLICT"].includes(code);
       const unavailable = code === "NOT_FOUND" || code === "NO_RESULT";
       // Refusal codes are authoritative; transient failures retain the exact original route, ticket and run ID.
-      const rankedRefusal = rankedStart && (code === "ASYNC_RANK_CLOSED" || code === "ASYNC_RANK_MASTERY_POLICY_REQUIRED" || code === "ASYNC_RANK_PAID_RECOVERY_REQUIRED" || code === "ASYNC_RANK_REPEAT_LIMIT" ||
+      const rivalryRefusal = ["ASYNC_RANK_REPEAT_LIMIT","ASYNC_RANK_INITIATOR_LIMIT","ASYNC_RANK_PAIR_COOLDOWN"].includes(code);
+      const rankedRefusal = rankedStart && (rivalryRefusal || code === "ASYNC_RANK_CLOSED" || code === "ASYNC_RANK_MASTERY_POLICY_REQUIRED" || code === "ASYNC_RANK_PAID_RECOVERY_REQUIRED" ||
         code === "RANKED_PREVIEW_STALE" || code === "RANKED_PREVIEW_REQUIRED");
       const admission = action === "start" ? {
         ASYNC_START_POLICY_CLOSED: "New companion challenges are not available right now.",
@@ -921,8 +969,8 @@
       if (rankedStart && (rankedRefusal || stale || unavailable || typeof admission === "string")) {
         x.pending = null; x.pendingRanked = false;
         returnFromPreview(
-          code === "ASYNC_RANK_REPEAT_LIMIT" ? "Ranked rematches against this opponent are limited." : "Ranked challenge could not start. Check the rematch again.",
-          code === "ASYNC_RANK_REPEAT_LIMIT" ? "Ranked rematches against this opponent are limited. Refresh the leaderboard to choose another."
+          rivalryRefusal ? rankedPreviewDenial({available:false,reason:code}).message + " Check availability again." : "Ranked challenge could not start. Check the rematch again.",
+          rivalryRefusal ? rankedPreviewDenial({available:false,reason:code}).message + " Check availability again."
             : "Ranked challenge could not start. Refresh the leaderboard for a new preview."
         );
       } else if (action === "start" && x.previewOrigin && (stale || unavailable || typeof admission === "string")) {
@@ -981,9 +1029,9 @@
         : '<button type="button" data-pa-refresh>Try again</button>';
       return;
     }
-    if (state.tab === "ranking") { renderRanking(content); return; }
-    if (state.tab === "offline") { renderOffline(content); return; }
-    if (state.tab === "history") { renderHistory(content); return; }
+    if (state.tab === "ranking") { renderRanking(content); scheduleRivalryCountdown(); return; }
+    if (state.tab === "offline") { renderOffline(content); scheduleRivalryCountdown(); return; }
+    if (state.tab === "history") { renderHistory(content); scheduleRivalryCountdown(); return; }
     const { pets } = state.model;
     if (!pets.length) {
       content.innerHTML = `<article class="pa-card"><h3>No companions yet</h3><p class="pa-muted">Adopt a pet first. Then you can enter the Arena, train its passives and use it in Tactical Ops.</p>${offlineHistoryEntry()}</article>`;
@@ -1074,12 +1122,19 @@
     else state.rankNotice = leaderboardNotice;
   }
 
+  function rankedPairDenial(value) {
+    return value?.available === false && ["ASYNC_RANK_REPEAT_LIMIT","ASYNC_RANK_PAIR_COOLDOWN","ASYNC_RANK_INITIATOR_LIMIT"].includes(value.reason)
+      ? rankedRivalry(value) : null;
+  }
+
   function rankedPreviewDenial(value) {
     const reason = value?.available === false ? value.reason : "";
     const messages = {
       ASYNC_START_POLICY_CLOSED: "New companion battles are closed right now.",
       ASYNC_START_ACCOUNT_LIMIT: "You’ve reached your companion battle limit. It covers ranked and unranked companion challenges.",
       ASYNC_START_PILOT_FULL: "New companion battles are at capacity right now.",
+      ASYNC_RANK_INITIATOR_LIMIT: "You’ve reached your ranked challenge limit against this rival.",
+      ASYNC_RANK_PAIR_COOLDOWN: "This rival is still on ranked cooldown.",
       ASYNC_RANK_REPEAT_LIMIT: "You’ve reached the ranked battle limit against this rival.",
       ASYNC_RANK_CLOSED: "Ranked companion battles are closed right now.",
       RANKED_OFF: "Ranked companion battles are off right now.",
@@ -1102,7 +1157,7 @@
           : !canPreviewHistory(selector) || (!wantsRanked && state.offline.practiceFromHistory !== selector))) return;
     const x = state.offline, view = state.view, fromHistory = origin === "history";
     const notice = value => { if (fromHistory) x.message = value; else state.rankNotice = value; };
-    state.busy = true; notice(""); x.practiceFromHistory = ""; state.practiceFromRanking = "";
+    x.rivalry = null; x.rivalrySelector = selector; state.busy = true; notice(""); x.practiceFromHistory = ""; state.practiceFromRanking = "";
     render();
     try {
       const input = fromHistory ? {battle:selector} : {rankSelector:selector};
@@ -1112,6 +1167,7 @@
       const ranked = wantsRanked ? explicitRankedPreview(result.ranked) : null;
       if (wantsRanked && !ranked) {
         const denial = rankedPreviewDenial(result.ranked);
+        x.rivalry = rankedPairDenial(result.ranked);
         x.rankedAccountNotice = denial.global ? denial.message : "";
         if (denial.practice) {
           if (fromHistory) x.practiceFromHistory = selector;
@@ -1166,7 +1222,7 @@
         ${podium ? `<ol class="pa-podium" aria-label="Top three">${podium}</ol>` : '<p class="pa-hall-empty pa-muted">No ranked contenders yet.</p>'}
       </div>
       <div class="pa-hall-standings">
-        ${state.rankNotice ? `<div class="pa-compact pa-hall-notice"><p role="status" tabindex="-1" data-pa-ranking-notice>${e(state.rankNotice)}</p><div class="pa-actions"><button type="button" data-pa-rank-refresh>Refresh leaderboard</button>${state.practiceFromRanking ? '<button type="button" data-pa-rank-practice>Preview unranked practice</button>' : ""}</div></div>` : ""}
+        ${state.rankNotice ? `<div class="pa-compact pa-hall-notice"><p role="status" tabindex="-1" data-pa-ranking-notice>${e(state.rankNotice)}</p>${rivalryMarkup(state.offline.rivalry,true)}<div class="pa-actions"><button type="button" data-pa-rank-refresh>Refresh leaderboard</button>${state.offline.rivalry && model.rows.some(row => row.challengeSelector === state.offline.rivalrySelector && leaderboardPreviewable(row)) ? '<button type="button" data-pa-rank-preview="'+e(state.offline.rivalrySelector)+'">Recheck ranked availability</button>' : ""}${state.practiceFromRanking ? '<button type="button" data-pa-rank-practice>Preview unranked practice</button>' : ""}</div></div>` : ""}
         ${state.offline.rankedAccountNotice && !state.rankNotice ? '<p class="pa-hall-notice" role="status">Last ranked check: '+e(state.offline.rankedAccountNotice)+' Preview a rival to recheck.</p>' : ""}
         ${named ? '<p class="pa-muted pa-hall-hint">Select a rival to preview their companion. Battles never start from the Hall.</p>' : ""}
         ${named && !model.rows.some(leaderboardPreviewable) ? '<p class="pa-muted">No ranked rival previews are available here right now.</p>' : ""}
@@ -1180,7 +1236,7 @@
   async function loadRanking() {
     if (!state.open || state.tab !== "ranking" || state.model?.rankingAvailable !== true) return;
     const view = state.view, read = ++state.rankRead;
-    state.rankLoading = true; state.ranking = null; state.rankNotice = ""; state.practiceFromRanking = "";
+    state.offline.rivalry = null; state.rankLoading = true; state.ranking = null; state.rankNotice = ""; state.practiceFromRanking = "";
     render();
     try {
       const res = await post(API + "/ranking");
@@ -1803,7 +1859,7 @@
       if (queueInfo() || state.pending || (!state.offline.pending &&
           (!state.offline.available || (action === "open-ranked" && state.offline.defenseMode !== "automatic")))) return;
       if (!state.offline.pending) state.offline.discoveryRanked = action === "open-ranked";
-      state.findOpen = false; state.tab = "offline"; void loadOffline({keepPending:true,focus:true}); return;
+      state.offline.rivalry = null; state.findOpen = false; state.tab = "offline"; void loadOffline({keepPending:true,focus:true}); return;
     }
     if (action === "check-rematch" || action === "practice-rematch") {
       void previewFromArena("history",btn.dataset.paOfflineId,action === "check-rematch"); return;
@@ -1812,7 +1868,7 @@
     const tab = btn.getAttribute("data-pa-tab");
     if (tab) {
       if (state.tab !== tab) {
-        state.tab = tab; state.reviewKey = null; state.findOpen = false;
+        state.offline.rivalry = null; state.tab = tab; state.reviewKey = null; state.findOpen = false;
         if (tab === "ranking") { state.offline.discoveryRanked = false; void loadRanking(); }
         else if (tab === "history" && state.offline?.available && !queueInfo() && !state.pending) void loadOffline({keepPending:true,focus:true});
         else if (state.model && !(tab === "duel" && queueInfo())) render();
