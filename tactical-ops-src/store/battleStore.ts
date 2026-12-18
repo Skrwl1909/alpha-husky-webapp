@@ -15,7 +15,7 @@ import { canSelectLungeDoctrine, resolveGrowthSkill, type GrowthSnapshot, type L
 import { withFieldRend, type FieldRend } from "../data/fieldContracts";
 import { fieldReport, type DeploymentApproach, type DirectiveTier, type FieldContext, type FieldResult } from "../data/fieldOps";
 import { create } from "zustand";
-import type { BattleEvent, BattleState, CombatUnit, Screen } from "../combat/types";
+import type { BattleEvent, BattleState, Cell, CombatUnit, Screen } from "../combat/types";
 import { a1Range, planAi, applyAi, previewQueue, reachableCells, startBattle, tryMove, trySkill, trySkip, tryRecover, advanceToNext } from "../combat";
 import { availableSkills } from "../combat/skills";
 import { skillNeedsTargetPick, validTargetIds } from "../combat/targeting";
@@ -78,6 +78,8 @@ import { emptyThreatCycle, markAlliedReaction, pruneInvalidThreats, queueEnemyTh
 import type { KodaSidegrade } from "../data/kodaSidegrade";
 import { withTeammateSidegrades, type ShadowSidegrade } from "../data/shadowSidegrade";
 
+import { confirmedBeat, type ConfirmedBeat } from "../ui/combatPresentation/confirmedBeat";
+
 export const TACTICAL_VERSION = VERSION;
 
 export interface FloatText {
@@ -86,6 +88,7 @@ export interface FloatText {
   text: string;
   kind: string;
   defeatText?: string;
+  confirmedBeat?: ConfirmedBeat;
 }
 
 interface UiBattle {
@@ -341,9 +344,9 @@ export const useBattleStore = create<Store>((set, get) => {
     set(st=>({consequences:[...st.consequences,item].slice(-4)}));
     void wait(1050).then(()=>{set(st=>({consequences:st.consequences.filter(x=>x.id!==item.id)}));});
   };
-  const pushFloat = (unitId: string, text: string, kind: string, defeatText?: string) => {
+  const pushFloat = (unitId: string, text: string, kind: string, defeatText?: string, beat?: ConfirmedBeat) => {
     const id = floatSeq++;
-    set((s) => ({ floats: [...s.floats, { id, unitId, text, kind, defeatText }] }));
+    set((s) => ({ floats: [...s.floats, { id, unitId, text, kind, defeatText, ...(beat ? {confirmedBeat:beat} : {}) }] }));
     void wait(900).then(() => {
       set((s) => ({ floats: s.floats.filter((f) => f.id !== id) }));
     });
@@ -358,7 +361,7 @@ export const useBattleStore = create<Store>((set, get) => {
     if (alpha) pushFloat(alpha.id, event.text, "info");
   }
 
-  const playEvents = async (events: BattleEvent[], g: number, experimentalContact?: CombatFrameKey, confirmedHowl = false) => {
+  const playEvents = async (events: BattleEvent[], g: number, experimentalContact?: CombatFrameKey, confirmedHowl = false, action?: {skillId:string; from?:Cell; hostile?:boolean}) => {
     if (g !== runGen) return;
     set(s => ({ s3CombatProof: recordFieldcraft(s.s3CombatProof,events) }));
     const pressure = confirmedHowl && howlMotionAllowed();
@@ -367,7 +370,8 @@ export const useBattleStore = create<Store>((set, get) => {
     // Snapshot the current event sequence: never borrow a still-mounted
     // previous skill's tone for a later damage tick.
     const contactEffect = contactId === null ? undefined : get().combatFx.find(fx => fx.id === contactId);
-    const hostileContact = get().enemyScene?.targetId;
+    const hostileScene = get().enemyScene;
+    const hostileContact = hostileScene?.targetId;
     let contactTonePlayed = false;
     const releaseContactFx = () => {
       if (contactId !== null && get().pendingContactFxId === contactId) set({pendingContactFxId:null});
@@ -399,8 +403,15 @@ export const useBattleStore = create<Store>((set, get) => {
           impact?.startsWith("cnc_") ? "precision" : impact?.startsWith("pet_") ? "claw" : undefined);
         set({ impactId: ev.unitId, impactKey: impactSeq++ });
         const next = events[index + 1];
+        // BLEED ticks carry a companion ticker, not a new weapon contact.
+        const bleed = next?.type === "ticker" && next.text?.endsWith("  ·  BLEED") === true
+          && next.text === `${get().battle.units.find(unit=>unit.id===ev.unitId)?.name}  ·  BLEED`;
+        const death = bleed ? events[index + 2] : next;
         const defeatText = next?.type === "defeat" && next.unitId === ev.unitId ? next.text || "DOWN" : undefined;
-        pushFloat(ev.unitId, ev.text, ev.kind ?? "dmg", defeatText);
+        pushFloat(ev.unitId, ev.text, ev.kind ?? "dmg", defeatText, confirmedBeat(ev,{
+          hasHowl:confirmedHowl, skillId:action?.skillId, hostile:hostile || action?.hostile, bleed, defeat:death?.type==="defeat" && death.unitId===ev.unitId,
+          from:bleed ? undefined : action?.from ?? (hostile ? hostileScene?.from : impact ? contactEffect?.from : undefined)
+        }));
         await wait(360);
         if (g !== runGen) return;
         set((current) => current.impactId === ev.unitId ? { impactId: null } : {});
@@ -408,14 +419,14 @@ export const useBattleStore = create<Store>((set, get) => {
       if (ev.type === "heal" && ev.unitId && ev.text) {
         revealHp(ev);
         sfx("heal");
-        pushFloat(ev.unitId, ev.text, "heal");
+        pushFloat(ev.unitId, ev.text, "heal", undefined, confirmedBeat(ev,{hasHowl:confirmedHowl}));
         await wait(240);
       }
       if (ev.type === "status" && ev.unitId && ev.text) {
         if (pressure && /^(ATK UP|SPD UP|GUARD|PACK LINK · GUARD)$/i.test(ev.text)) {
           if(!didHowlSound){sfx("howl");didHowlSound=true;}
         } else sfx("status");
-        pushFloat(ev.unitId, ev.text, ev.kind ?? "status");
+        pushFloat(ev.unitId, ev.text, ev.kind ?? "status", undefined, confirmedBeat(ev,{hasHowl:confirmedHowl}));
         await wait(180);
       }
       if (ev.type === "expire" && ev.unitId && ev.text) {
@@ -575,7 +586,7 @@ export const useBattleStore = create<Store>((set, get) => {
         howl=effects.some(fx=>fx.confirmedCue?.kind==="howl" && !!fx.confirmedCue.area);
         if (!(await waitForContact(effects, g))) return;
       }
-      await playEvents(frame.events, g, undefined, howl);
+      await playEvents(frame.events, g, undefined, howl, actor && frame.skillId ? {skillId:frame.skillId, from:actor, hostile:actor.team==="enemy"} : undefined);
       if (g !== runGen) return;
     }
     acceptLastHowl(accepted);
@@ -707,7 +718,7 @@ export const useBattleStore = create<Store>((set, get) => {
         publishFx([fx("objective_recover", impactSeq++, undefined, battle.objective.terminal)], g);
       }
       if (!(await showEnemyScene(scene, g))) return;
-      await playEvents(frame.events, g, experimentalKey, howl);
+      await playEvents(frame.events, g, experimentalKey, howl, skill && attackActor ? {skillId:skill, from:attackActor, hostile:attackActor.team==="enemy"} : undefined);
       if (g !== runGen) return;
       if (experimentalKey) endCombatPresentation(experimentalKey.runId);
       set({ enemyScene: null, attackingId: null });
@@ -792,7 +803,7 @@ export const useBattleStore = create<Store>((set, get) => {
           stageHp(st,events);
           set({ battle: resolved.state, queue: refreshQueue(resolved.state) });
           if(!(await showEnemyScene(scene,g)))return;
-          await playEvents(events,g);
+          await playEvents(events,g,undefined,false,action?.type==="skill"?{skillId:action.skillId,from:scene?.from,hostile:true}:undefined);
           if (g !== runGen) return;
           set({enemyScene:null});
           await wait(160);
@@ -838,7 +849,7 @@ export const useBattleStore = create<Store>((set, get) => {
     stageHp(st,applied.events);
     set({ battle: applied.state, queue: refreshQueue(applied.state), attackingId: action.type === "skill" ? actor.id : null });
     if(!(await showEnemyScene(scene,g)))return;
-    await playEvents(applied.events, g);
+    await playEvents(applied.events, g, undefined, false, skillAction?.type==="skill"?{skillId:skillAction.skillId,from:scene?.from,hostile:true}:undefined);
     if (g !== runGen) return;
     set({enemyScene:null});
     set({ attackingId: null });
@@ -1965,7 +1976,7 @@ export const useBattleStore = create<Store>((set, get) => {
         void (async () => {
           if (!(await waitForContact(effects,g))) return;
           publishMoment(confirmedSkillMoment(actor, skillId, res.events, impactSeq++, false), g);
-          await playEvents(res.events, g, undefined, effects.some(fx=>fx.confirmedCue?.kind==="howl" && !!fx.confirmedCue.area));
+          await playEvents(res.events, g, undefined, effects.some(fx=>fx.confirmedCue?.kind==="howl" && !!fx.confirmedCue.area), {skillId,from:actor});
           set({ attackingId: null });
           await afterPlayerAction(g);
         })();
@@ -2022,7 +2033,7 @@ export const useBattleStore = create<Store>((set, get) => {
       void (async () => {
         if (!(await waitForContact(effects,g))) return;
         publishMoment(confirmedSkillMoment(actor, selectedSkillId, res.events, impactSeq++, interrupt.interrupted), g);
-        await playEvents(res.events, g);
+        await playEvents(res.events, g, undefined, false, {skillId:selectedSkillId,from:actor});
         if (interrupt.interrupted) {
           showConsequence(confirmedCounterConsequence(interrupt.interrupted,id,res.events),g);
           set({ ticker: "SIGNAL INTERRUPTED Ă‚Â· ENEMY INTENT CANCELED" });

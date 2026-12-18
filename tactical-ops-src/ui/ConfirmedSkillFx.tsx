@@ -7,7 +7,7 @@ type Project = (c: number, r: number) => {x: number; y: number};
 const glyph = {cut:"⌁",bleed:"⌁",rally:"»",guard:"◇",control:"⌄",interrupt:"×",heal:"+",ward:"◇","heal-ward":"✚"} as const;
 
 /** The ray/arc is decorative motion, never a cell highlight or declared damage area. */
-export function ConfirmedSkillFx({cue,units,project,ms,premiumHowl=false, marksOnly=false}:{cue:SkillCue;units:readonly (Cell & {id:string})[];project:Project;ms:number;premiumHowl?:boolean;marksOnly?:boolean}) {
+export function ConfirmedSkillFx({cue,units,project,ms,premiumHowl=false, lunarSignature=false, marksOnly=false}:{cue:SkillCue;units:readonly (Cell & {id:string})[];project:Project;ms:number;premiumHowl?:boolean;marksOnly?:boolean}) {
   const at = project(cue.from.c, cue.from.r);
   const targets = cue.targets.flatMap(t => {
     const u = units.find(unit => unit.id === t.id);
@@ -28,6 +28,21 @@ export function ConfirmedSkillFx({cue,units,project,ms,premiumHowl=false, marksO
     {premiumHowl && cue.kind==="howl" && cue.area && low && high && stepX>0 && stepY>0 &&
       <HowlPressureFx ms={ms} frame={{origin:at,lo:low,hi:high,step:{x:stepX,y:stepY},
         radius:Math.max(cue.from.c-cue.area.min.c,cue.area.max.c-cue.from.c,cue.from.r-cue.area.min.r,cue.area.max.r-cue.from.r)-.5}}/>}
+    {lunarSignature&&cue.kind==="howl"&&<div className="t-v31-howl-shell" style={{
+      left:`${low?.x??at.x-stepX*.55}%`,top:`${low?.y??at.y-stepY*.55}%`,
+      width:`${low&&high?high.x-low.x:stepX*1.1}%`,height:`${low&&high?high.y-low.y:stepY*1.1}%`,
+      "--crest-x":`${low&&high?100*(at.x-low.x)/Math.max(.001,high.x-low.x):50}%`,
+      "--crest-y":`${low&&high?100*(at.y-low.y)/Math.max(.001,high.y-low.y):50}%`,
+    } as CSSProperties}>
+      <svg className="t-v31-howl-cast" viewBox="0 0 120 70" preserveAspectRatio="none">
+        <path className="t-v31-howl-wake" d="M5 38Q7 7 37 6Q21 15 17 32Q17 48 41 56Q83 75 114 40Q105 62 80 66Q47 73 19 57Q8 51 5 38Z"/>
+        <path className="t-v31-howl-edge" d="M7 37Q10 12 35 8 M6 40Q18 66 61 65Q97 65 114 43 M28 55l-5 4-7-4 M54 60l5 5 6-5 M84 58l7 3 3-6 M103 47l7 1 1-5"/>
+      </svg>
+    </div>}
+    {lunarSignature&&cue.kind==="howl"&&targets.map(t=><svg className="t-v31-howl-mark"
+      key={`howl-note-${t.id}`} data-recipient={t.id} viewBox="0 0 36 24" style={{left:`${t.x}%`,top:`${t.y}%`}}>
+      <path d="M4 19l5-10 4 3 5-10 5 10 4-3 5 10 M9 20q9 4 18 0"/>
+    </svg>)}
     {cue.kind==="howl" && <div className="t-confirmed-fx-wave" data-local={!cue.area||undefined} style={{
       left:`${low?.x??at.x-stepX*.6}%`,top:`${low?.y??at.y-stepY*.6}%`,
       width:`${low&&high?high.x-low.x:stepX*1.2}%`,height:`${low&&high?high.y-low.y:stepY*1.2}%`,

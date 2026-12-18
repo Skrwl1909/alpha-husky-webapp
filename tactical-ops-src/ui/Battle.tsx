@@ -25,6 +25,7 @@ import { getSkill } from "../data/skills";
 import { getActionPresentation, RECOVER_PRESENTATION, type ActionArchetype } from "./actionPresentation";
 import { affinityFor, combatIdentityLabel, combatTier, skillRankLabel } from "./combatIdentity";
 import { ConfirmedSkillFx } from "./ConfirmedSkillFx";
+import { ConfirmedBeatFx } from "./combatPresentation/ConfirmedBeatFx";
 import { warmHowlPressure } from "./howlPressure";
 import { FX_ROOT, LIVING_FX_ROOT, premiumLivingAtlas, directionalLivingAtlas, livingAtlasRoster, queueLivingAtlasWarm, mayLoadLivingAtlas, combatFxVisualClasses, combatFxTravelKind, combatFxContactMs, livingImpactAtlases } from "./combatFxAtlas";
 import { tacticalEmblemFor } from "./tacticalEmblems";
@@ -1011,6 +1012,18 @@ export function BattleScreen() {
   const feelFrom=feelDamage&&impact ? combatFx.find(f=>f.targetId===impactId)?.from ?? enemyScene?.from : null;
   const feelOrigin=feelFrom ? fieldPercent(feelFrom.c,feelFrom.r) : null;
   const feelAngle=feelOrigin&&impactPos ? Math.atan2((impactPos.y-feelOrigin.y)*1.42,impactPos.x-feelOrigin.x)*180/Math.PI : -20;
+  // One accent at a time, using the accepted event's existing cleanup clock.
+  // Frozen replays retain their shipped view. Dead Air uses the same cue
+  // as every live fight; its old contact draws only when no shared cue exists.
+  const accent = !historicalReplay
+    ? [...floats].reverse().find(f=>f.confirmedBeat) : undefined;
+  const accentUnit = accent && units.find(u=>u.id===accent.unitId);
+  const accentTarget = accentUnit && fieldPercent(accentUnit.c,accentUnit.r);
+  const accentFrom = accent?.confirmedBeat?.from;
+  const accentOrigin = accentFrom && fieldPercent(accentFrom.c,accentFrom.r);
+  const accentAngle = accentOrigin&&accentTarget
+    ? Math.atan2((accentTarget.y-accentOrigin.y)*1.35,accentTarget.x-accentOrigin.x)*180/Math.PI : 0;
+
 
   useEffect(() => {
     if (!presentation.targeting || busy) return;
@@ -1303,8 +1316,8 @@ export function BattleScreen() {
             const impactDuration = traveling ? effect.durationMs - combatFxContactMs(combatFx) : effect.durationMs;
             if(effect.confirmedCueSibling)return null;
             const cue=effect.confirmedCue;
-            // Howl keeps its shipped renderer and fallback unmodified.
-            if(cue?.kind==="howl")return <ConfirmedSkillFx key={effect.id} cue={cue} units={units} project={fieldPercent} ms={impactDuration} premiumHowl/>;
+            // Keep the shipped Howl renderer and fallback; the confirmed crescent is Standard-only.
+            if(cue?.kind==="howl")return <ConfirmedSkillFx key={effect.id} cue={cue} units={units} project={fieldPercent} ms={impactDuration} premiumHowl lunarSignature={!historicalReplay}/>;
             // Low-motion/low-bandwidth modes keep the shipped lightweight cue,
             // rather than substituting a heavier legacy contact sheet.
             if(!mayLoadLivingAtlas()&&(cue?.kind==="pack"||cue?.kind==="suppression"))
@@ -1372,7 +1385,9 @@ export function BattleScreen() {
               {counter ? <Radio aria-hidden="true"/> : <Crosshair aria-hidden="true"/>}<span>{unit.name}<small>{unit.hp}/{unit.maxHp} HP</small></span>
             </button>; })}
           </div> : null}
-          {feelDamage&&impactPos ? <ConfirmedHitAccent key={feelDamage.id} x={impactPos.x} y={impactPos.y-4}
+          {accent?.confirmedBeat&&accentTarget ? <ConfirmedBeatFx key={accent.id} beat={accent.confirmedBeat}
+            x={accentTarget.x} y={accentTarget.y} angle={accentAngle}/> : null}
+          {feelDamage&&(historicalReplay||!feelDamage.confirmedBeat)&&impactPos ? <ConfirmedHitAccent key={feelDamage.id} x={impactPos.x} y={impactPos.y-4}
             angle={feelAngle} kind={lastActionSkillId==="alpha-strike"?"strike":lastActionSkillId==="alpha-rend"?"rend":"enemy"}
             finisher={!!feelDamage.defeatText} /> : null}
           {impactPos && presentation.showFallbackImpact ? (
