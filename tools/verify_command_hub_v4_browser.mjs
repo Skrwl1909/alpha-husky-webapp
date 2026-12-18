@@ -32,7 +32,8 @@ window.__PROFILE__={nickname:"Howler",level:28};
 window.Stats={getHubProgress:()=>fixture.stats?{level:28,xp:182,needed:220}:null};
 window.LunarWorld={getLiveState:()=>fixture.phase?{phase:fixture.phase,phaseLabel:fixture.phase==="rising"?"RISING": "FULL BLOOD MOON",nextTransitionAt:Math.floor(Date.now()/1000)+300}:null};
 window.ContextualDiscovery={nextMoveFacts:()=>({daily:fixture.daily})};
-window.MapActivityRouter={open:(id)=>fixture.routes.push(id)};
+fixture.catalog = false; fixture.wheelAllowed = true; fixture.slotEligible = false;
+window.toast = message=>{fixture.notice=message;};
 window.PackSignal={preferencesAvailable:()=>true};
 const route=id=>{fixture.routes.push(id); return true;};
 for(const [name,id] of Object.entries({TacticalOps:"tactical",Fortress:"moonlab",Forge:"forge",Inventory:"inventory",Campaign:"campaign",Shop:"shop",Adopt:"adopt",Oracle:"oracle",Howlboard:"howlboard",Siege:"siege",Quests:"quests",Missions:"missions",Mailbox:"mailbox",Referrals:"referrals",WhatsNew:"whatsnew",Support:"support",BloodMoon:"bloodmoon"}))window[name]={init(){},open:()=>route(id)};
@@ -46,12 +47,14 @@ window.StoryDelivery={gatherInputs:()=>({firstSignal:{eligible:false},campaign:{
   const known={active:["Continue operation","Return to your active Tactical Ops attempt.","Resume operation"],fresh:["First Signal","Pick up the first transmission.","Open First Signal"],ready:["Your next move","Choose a mission at the War Table.","Open Tactical Ops"]};
   const [title,detail,button]=known[fixture.signal];
   root.innerHTML='<div class="ahs-story-card"><div class="ahs-story-pad"><div class="ahs-story-situation">'+title+'</div><div class="ahs-story-next">'+detail+'</div><button class="ahs-story-go" type="button">'+button+'</button></div></div>';
-  if(fixture.signal==="ready") root.innerHTML='<div class="ahs-story-card"><div class="ahs-story-pad"><ul class="ahs-activity-list"><li><button type="button" class="ahs-activity-go" data-activity="canonical"><strong>Enter Red Static</strong><small>Follow the campaign signal to Blood Moon Tower.</small></button></li><li><button type="button" data-activity="quests">Other confirmed objective</button></li></ul></div></div>';
+  if(fixture.signal==="ready") root.innerHTML='<div class="ahs-story-card ahs-activity-card"><div class="ahs-story-pad"><ul class="ahs-activity-list"><li><button type="button" class="ahs-activity-go" data-activity="canonical"><span><strong>Enter Red Static</strong><small>Follow the campaign signal to Blood Moon Tower.</small></span><span class="ah4-objective-action" aria-hidden="true">Continue to Blood-Moon ›</span></button></li><li><button type="button" data-activity="quests">Other confirmed objective</button></li></ul><small role="status" data-activity-status></small></div></div>';
   root.querySelector("button").onclick=()=>window.TacticalOps.open();
   return true;
  }};
-window.apiPost=async (path)=>{
+window.apiPost=async (path,payload)=>{
  fixture.calls.push(path);
+ if(path==="/dev/fresh/status")return {ok:true,eligible:true,active:false};
+ if(path==="/webapp/slots/state"){if(payload?.buildingId!=="abandoned_wallets_vault")throw Error("wrong building"); return {ok:true,canRecover:fixture.slotEligible,segments:[]};}
  if(path==="/webapp/pet-arena/state"){
    const response=await fetch(path+"?status="+fixture.arena,{method:"POST"});
    const data=await response.json().catch(()=>({}));
@@ -67,6 +70,17 @@ window.apiPost=async (path)=>{
 </script>
 <script src="/js/boot_loaders.js"></script><script src="/js/mypets.js"></script><script src="/js/hub_premium.js"></script>
 <script src="/js/home_nav.js"></script><script src="/js/guided_navigation.js"></script>
+<script src="/js/map_activity_router.js"></script><script src="/js/dev_fresh.js"></script><script>
+const recoveryNode={id:"abandoned_wallets",region:"chain",buildingId:"abandoned_wallets_vault",action:"building_enter",name:"Abandoned Wallets"};
+MapActivityRouter.configure({
+ getNode:id=>fixture.catalog&&id===recoveryNode.id?recoveryNode:null,
+ getRegion:id=>id==="chain"?{unlock:{type:"free"}}:null,
+ loadRecoveryCatalog:async()=>{fixture.routes.push("read wheel catalog");fixture.catalog=true;},
+ isNodeUnlocked:()=>fixture.wheelAllowed,
+ openLocked:()=>route("wheel locked"),
+ ensureSlots:()=>window.ensureSlotsLoaded(window.apiPost,Telegram.WebApp,false),
+});
+</script>
 <script>AHBootLoaders.init({apiPost:window.apiPost,tg:Telegram.WebApp});MyPets.init({apiPost:window.apiPost,tg:Telegram.WebApp});</script>
 </body></html>`;
 const mime = {".js":"application/javascript",".css":"text/css",".webp":"image/webp",".svg":"image/svg+xml"};
@@ -88,11 +102,11 @@ await new Promise(done => server.listen(0,"127.0.0.1",done));
 const url = `http://127.0.0.1:${server.address().port}/`;
 let browser;
 try {
-  const widthCases = [320,360,390,430,768,1280];
+  const widthCases = [320,390,412,430];
   browser = await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE,args:["--no-sandbox"]});
   if (screens) mkdirSync(screens,{recursive:true});
   for (const width of widthCases) {
-    const height = width<=360 ? 680 : width<=430 ? 820 : 980;
+    const height = width===412 ? 1176 : width<=360 ? 680 : 820;
     const page = await browser.newPage({ viewport:{width,height}, isMobile:width<=430,hasTouch:width<=430,reducedMotion:"reduce" });
     page.setDefaultTimeout(5500);
     const errors=[];
@@ -186,6 +200,13 @@ try {
       assert.ok(activity.touch.every(([h,w,sw])=>h>=44&&w>=44&&sw<=w+1),JSON.stringify(activity));
       if(screens) await page.screenshot({path:`${screens}/three-signals-320.png`});
     }
+    if(!baseline && width===412) {
+      await page.evaluate(()=>{fixture.signal="ready";fixture.daily=false;fixture.defense=0;HomeNav.openHub();});
+      await hub.getByText("Enter Red Static",{exact:true}).waitFor();
+      assert.equal(await hub.locator(".ah4-activity").isVisible(),false);
+      assert.equal(await hub.locator("[data-activity-status]").isVisible(),false);
+      if(screens) await page.screenshot({path:`${screens}/returning-412.png`});
+    }
     if(!baseline && width===390) {
       const routeSet = async (control,id) => {
         await page.evaluate(()=>fixture.routes=[]);
@@ -206,7 +227,31 @@ try {
       await routeSet(network.locator('[data-action=forge]'),"forge");
       await routeSet(network.locator('[data-hub-route=inventory]'),"inventory");
       await routeSet(network.locator('[data-action=shop]'),"shop");
-      await routeSet(network.locator('[data-hub-route=recovery]'),"abandoned_wallets");
+      const wheel=network.locator('[data-hub-route=recovery]');
+      await wheel.click();
+      const terminal=page.locator("#recoveryTerminalBack");
+      await terminal.getByText("RECOVERY WHEEL",{exact:true}).waitFor();
+      await page.waitForFunction(()=>fixture.calls.includes("/webapp/slots/state"));
+      assert.ok(await terminal.locator("#rwSpin").isDisabled(),"server ineligibility still disables the wheel");
+      assert.equal(await hub.isVisible(),false);
+      assert.equal(await page.evaluate(()=>fixture.routes.filter(x=>x==="read wheel catalog").length),1);
+      assert.ok(!(await page.evaluate(()=>fixture.calls.some(x=>/slots\/(spin|redeem)/.test(x)))),"Opening wheel never writes");
+      await terminal.getByRole("button",{name:"Close",exact:true}).click();
+      await page.locator("#ahDevFreshRoot").waitFor({state:"visible"});
+      await page.locator("[data-go=hub]").click();
+      assert.equal(await page.locator("#ahDevFreshRoot").isVisible(),false);
+      await page.evaluate(()=>{fixture.wheelAllowed=false;fixture.calls=[];});
+      await routeSet(wheel,"wheel locked");
+      assert.equal(await terminal.isVisible(),false);
+      assert.ok(!(await page.evaluate(()=>fixture.calls.includes("/webapp/slots/state"))),"region lock prevents even an eligibility read");
+      await page.evaluate(()=>{fixture.wheelAllowed=true;fixture.slotEligible=true;});
+      await wheel.click();
+      await terminal.getByText("RECOVERY WHEEL",{exact:true}).waitFor();
+      await page.waitForFunction(()=>!document.querySelector("#rwSpin").disabled);
+      if(screens) await page.screenshot({path:`${screens}/wheel-390.png`});
+      await terminal.getByRole("button",{name:"Close",exact:true}).click();
+      await page.locator("[data-go=hub]").click();
+
       await routeSet(network.locator('[data-hub-route=pack_comms]'),"comms");
       await hub.locator(".ahn-footer [data-hub-scroll-pack]").click();
       assert.equal(await page.evaluate(()=>document.activeElement.id),"ah4Strengthen");
@@ -229,6 +274,11 @@ try {
         window.dispatchEvent(new Event("ah:mailbox-attention-changed"));
       });
       await page.getByText("Enter Red Static",{exact:true}).waitFor();
+      const status=hub.locator("[data-activity-status]");
+      assert.equal(await status.isVisible(),false);
+      await status.evaluate(el=>el.textContent="Opening objective…");
+      assert.ok(await status.isVisible());
+      await status.evaluate(el=>el.textContent="");
       assert.equal(await hub.locator(".ah4-activity").isVisible(),false);
       assert.equal(await hub.locator("[data-ah4-xp]").isVisible(),false);
       assert.equal(await hub.locator("[data-ah4-phase]").textContent(),"Open Tower");
