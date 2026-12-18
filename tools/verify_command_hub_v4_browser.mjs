@@ -138,18 +138,43 @@ try {
       await Promise.all([...document.querySelectorAll("#ahnHubScroll img")].filter(i=>!i.loading||i.loading!=="lazy").map(i=>i.decode()));
       await document.fonts.ready;
     });
+    if (screens && process.env.HUB_CONTRAST_SAMPLE && [320,390,430].includes(width)) {
+      const inks = ".ah4-identity strong,.ah4-identity small,.ah4-moon strong,.ah4-moon small,.ahn-node--arena .ah4-flag-copy strong,.ahn-node--arena .ah4-flag-copy span,.ahn-node--arena .ah4-flag-copy small,.ahn-node--arena .ah4-flag-copy em";
+      const rects = await hub.evaluate((root, inks) => [...root.querySelectorAll(inks)].filter(el=>el.getClientRects().length).flatMap(el => {
+        const clip = el.getBoundingClientRect();
+        const color = getComputedStyle(el).color;
+        return [...el.childNodes].filter(n=>n.nodeType===Node.TEXT_NODE&&n.textContent.trim()).flatMap(node=>{
+          const range=document.createRange();
+          range.selectNodeContents(node);
+          return [...range.getClientRects()].map(box=>({
+            text:node.textContent.trim(),color,
+            x:Math.max(box.left,clip.left),y:Math.max(box.top,clip.top),
+            right:Math.min(box.right,clip.right),bottom:Math.min(box.bottom,clip.bottom)
+          })).filter(box=>box.right>box.x && box.bottom>box.y);
+        });
+      }), inks);
+      const style = await page.addStyleTag({content: inks + "{-webkit-text-fill-color:transparent!important;text-shadow:none!important}"});
+      await page.screenshot({path:`${screens}/contrast-bg-${width}.png`});
+      await style.evaluate(el=>el.remove());
+      console.log("CONTRAST_BOXES",JSON.stringify({width,rects}));
+    }
     if(screens) await page.screenshot({path:`${screens}/${baseline?"before":"after"}-${width}.png`});
-    if(width===390) {
+    if([320,390,430].includes(width)) {
       const media=await page.evaluate(()=>performance.getEntriesByType("resource").filter(x=>/\/hub_v[234]\/.+\.webp/.test(x.name)).map(x=>({file:x.name.split("/").at(-1),bytes:x.encodedBodySize})));
       const total=media.reduce((s,x)=>s+x.bytes,0);
       if(!baseline) {
         assert.ok(total>0&&total<=494364,"Do not exceed the accepted V4 art budget");
-        for(const file of ["ops-command-room.webp","tactical-arena-tile.webp","moon-tower-tile.webp","objective-signal.webp"])
+        for(const file of ["ops-command-room.webp","tactical-arena-tile.webp","moon-tower-tile.webp","objective-signal.webp","pet-arena-rivalry.webp","howler-command-header.webp"])
           assert.ok(media.some(x=>x.file===file&&x.bytes>0),file);
       }
-      console.log("390px initial Hub artwork",JSON.stringify({files:media,total}));
+      console.log(`${width}px initial Hub artwork`,JSON.stringify({files:media,total}));
     }
     if(!baseline && width===320) {
+      await page.evaluate(()=>{fixture.phase="full";window.dispatchEvent(new CustomEvent("ah:lunar-state-changed"));});
+      await hub.getByText("FULL BLOOD MOON",{exact:true}).waitFor();
+      if(screens) await page.screenshot({path:`${screens}/full-moon-320.png`});
+      await page.evaluate(()=>{fixture.phase="rising";window.dispatchEvent(new CustomEvent("ah:lunar-state-changed"));});
+
       await hub.locator("[data-pack-signal-status]").evaluate(e=>{e.hidden=false;});
       await hub.locator("[data-ah4-live]").waitFor();
       const activity=await hub.locator(".ah4-activity").evaluate(el=>{
@@ -220,13 +245,16 @@ try {
       await page.locator(".ah4-services").getByText("All Systems",{exact:true}).waitFor();
       await page.evaluate(()=>Promise.all([...document.querySelectorAll(".ah4-grid img")].map(i=>i.decode().catch(()=>{}))));
       if(screens) await page.screenshot({path:`${screens}/pack-390.png`});
-      await page.route("**/arena-rivals.webp",route=>route.abort());
+      await page.route("**/pet-arena-rivalry.webp",route=>route.abort());
+      await page.route("**/howler-command-header.webp",route=>route.abort());
       await page.reload();
       await page.locator("[data-go=hub]").click();
       const fallback=hub.getByRole("button",{name:"Open Pet Arena",exact:true}).first();
       await fallback.waitFor();
       assert.equal(await fallback.evaluate(el=>el.querySelector("img").naturalWidth),0);
       assert.ok(await fallback.isEnabled());
+      assert.ok(await hub.locator(".ah4-identity").isEnabled());
+      assert.ok(await hub.getByText("Howler",{exact:true}).isVisible());
     }
     assert.deepEqual(errors,[]);
     console.log(`${baseline?"V3":"V4"} ${width}px fit, objective and controls PASS`);

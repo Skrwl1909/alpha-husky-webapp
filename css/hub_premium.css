@@ -2370,8 +2370,8 @@ body.ah-perf-lite #hubBack.ah-hub-network-v3 :is(.ahn-command-core-orbit,.ahn-co
 #hubBack.ah-command-v4 {
   --ah4-cut: polygon(0 11px,11px 0,calc(100% - 12px) 0,100% 12px,100% calc(100% - 11px),calc(100% - 11px) 100%,12px 100%,0 calc(100% - 12px));
   --ah4-cut-inner: polygon(0 10px,10px 0,calc(100% - 11px) 0,100% 11px,100% calc(100% - 10px),calc(100% - 10px) 100%,11px 100%,0 calc(100% - 11px));
-  --ah4-vista: url("/assets/images/hub_v4/command-vista.webp");
-  --ah4-howler: url("/assets/images/hub_v4/howler-insignia.webp");
+  --ah4-vista: url("/assets/images/hub_v4/howler-command-header.webp");
+  --ah4-howler: none;
   --ah4-tactical-arena: url("/assets/images/hub_v4/tactical-arena-tile.webp");
   --ah4-moon-tower: url("/assets/images/hub_v4/moon-tower-tile.webp");
 }
@@ -2477,4 +2477,21 @@ body.ah-perf-lite #hubBack.ah-hub-network-v3 :is(.ahn-command-core-orbit,.ahn-co
   #hubBack.ah-command-v4 .ahn-header-brand {gap:4px;}
   #hubBack.ah-command-v4 .ahn-header .ah-title {font-size:12px;letter-spacing:.07em;}
   #hubBack.ah-command-v4 .ah-hub-head-sub {font-size:8px;letter-spacing:.06em;}
+}
+
+/* Owner-supplied art: only the focus points move, never the live controls. */
+#hubBack.ah-command-v4 .ah4-brief::before {background-position:center,center,center 44%;}
+#hubBack.ah-command-v4 .ahn-command-deploy .ahn-node--arena > img {object-position:center 24%;}
+@container (max-width:340px) {
+  /* Keep both irises in the clear band above the live Moon badge at 320px. */
+  #hubBack.ah-command-v4 .ah4-brief::before {background-position:center,center,center 96%;}
+}
+#hubBack.ah-command-v4 .ahn-node--arena .ah4-flag-copy :is(small,strong) {
+  /* Local scrim keeps type readable without darkening either animal's face. */
+  background:linear-gradient(90deg,#081522fa 78%,#081522f0);
+  justify-self:start;
+  border-radius:2px;
+}
+@container (max-width:340px) {
+  #hubBack.ah-command-v4 .ah4-identity strong {background:#091624c9;}
 }
