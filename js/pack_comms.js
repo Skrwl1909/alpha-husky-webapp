@@ -53,7 +53,7 @@
 .pack-comms-root{position:fixed;inset:0;z-index:12000;display:flex;align-items:flex-end;background:rgba(0,0,0,.58);font-family:inherit;color:#eef8ff}
 .pack-comms-root *{box-sizing:border-box}.pack-comms-sheet{width:100%;height:min(76vh,760px);display:flex;flex-direction:column;background:linear-gradient(180deg,#111a23,#080d13);border:1px solid rgba(105,213,255,.34);border-bottom:0;border-radius:20px 20px 0 0;box-shadow:0 -20px 60px rgba(0,0,0,.55);padding-bottom:max(12px,calc(env(safe-area-inset-bottom,0px) + 8px))}
 .pack-comms-head{flex:0 0 auto;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 16px 12px;border-bottom:1px solid rgba(146,224,255,.14)}.pack-comms-title{margin:0;font-size:17px;letter-spacing:.08em}.pack-comms-subtitle{margin:4px 0 0;color:#91a9b8;font-size:12px}.pack-comms-close{width:44px;height:44px;border:1px solid rgba(146,224,255,.28);border-radius:12px;background:rgba(255,255,255,.04);color:#eaf9ff;font-size:20px;cursor:pointer}.pack-comms-close:focus-visible,.pack-comms-send:focus-visible,.pack-comms-full:focus-visible{outline:2px solid #67dfff;outline-offset:2px}
-.pack-comms-status{min-height:20px;padding:8px 16px 0;color:#9edaf1;font-size:12px}.pack-comms-status[hidden]{display:none}.pack-comms-list{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px 16px 16px;overscroll-behavior:contain}.pack-comms-empty{padding:28px 8px;color:#a4b5c0;line-height:1.45;text-align:center}.pack-comms-message{padding:9px 0;border-bottom:1px solid rgba(255,255,255,.07)}.pack-comms-message:last-child{border-bottom:0}.pack-comms-meta{display:flex;align-items:center;gap:7px;min-width:0;color:#bcd3df;font-size:12px}.pack-comms-pill{flex:0 0 auto;border:1px solid rgba(98,218,255,.35);border-radius:999px;padding:2px 6px;color:#79ddff;font-size:10px;font-weight:800;letter-spacing:.05em}.pack-comms-pill.game{border-color:rgba(255,190,94,.35);color:#ffd08b}.pack-comms-author{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}.pack-comms-time{margin-left:auto;color:#748895;font-variant-numeric:tabular-nums}.pack-comms-text{padding:5px 0 0;color:#eef5f8;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.4}
+.pack-comms-status{min-height:20px;padding:8px 16px 0;color:#9edaf1;font-size:12px}.pack-comms-status[hidden]{display:none}.pack-comms-list{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px 16px 16px;overscroll-behavior:contain}.pack-comms-empty{padding:28px 8px;color:#a4b5c0;line-height:1.45;text-align:center}.pack-comms-message{padding:9px 0;border-bottom:1px solid rgba(255,255,255,.07)}.pack-comms-message:last-child{border-bottom:0}.pack-comms-meta{display:flex;align-items:center;gap:7px;min-width:0;color:#bcd3df;font-size:12px}.pack-comms-pill{flex:0 0 auto;border:1px solid rgba(98,218,255,.35);border-radius:999px;padding:2px 6px;color:#79ddff;font-size:10px;font-weight:800;letter-spacing:.05em}.pack-comms-pill.game{border-color:rgba(255,190,94,.35);color:#ffd08b}.pack-comms-author{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}.pack-comms-identity{display:inline-flex;flex:0 0 22px;width:22px;height:22px;overflow:hidden;border-radius:4px}.pack-comms-identity img{width:100%;height:100%;object-fit:contain}.pack-comms-time{margin-left:auto;color:#748895;font-variant-numeric:tabular-nums}.pack-comms-text{padding:5px 0 0;color:#eef5f8;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.4}
 .pack-comms-foot{flex:0 0 auto;padding:10px 16px 0;border-top:1px solid rgba(146,224,255,.14)}.pack-comms-readonly{margin:0 0 8px;color:#9eb3be;font-size:12px}.pack-comms-composer{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}.pack-comms-input{width:100%;min-height:44px;max-height:92px;resize:vertical;border:1px solid rgba(117,215,255,.28);border-radius:12px;background:rgba(0,0,0,.23);color:#effaff;padding:10px;font:inherit;font-size:14px}.pack-comms-input::placeholder{color:#75909d}.pack-comms-send{min-width:58px;min-height:44px;border:1px solid rgba(92,215,255,.45);border-radius:12px;background:rgba(41,151,188,.24);color:#e9fbff;font-weight:800;cursor:pointer}.pack-comms-send:disabled{opacity:.5;cursor:not-allowed}.pack-comms-count{grid-column:1 / -1;margin:-2px 2px 0;color:#78909d;font-size:11px;text-align:right}.pack-comms-error{min-height:18px;margin:6px 0 0;color:#ffb2a6;font-size:12px}.pack-comms-full{width:100%;min-height:44px;margin-top:9px;border:1px solid rgba(146,224,255,.3);border-radius:12px;background:rgba(255,255,255,.045);color:#dff8ff;font:inherit;font-size:13px;font-weight:700;cursor:pointer}.pack-comms-full:disabled{opacity:.45;cursor:not-allowed}
 @media (min-width:700px){.pack-comms-root{align-items:center;justify-content:flex-end;padding:24px}.pack-comms-sheet{width:min(448px,100%);height:min(80vh,720px);border:1px solid rgba(105,213,255,.34);border-radius:18px;padding-bottom:12px}}`;
     document.head.appendChild(style);
@@ -80,13 +80,41 @@
   function unlockBody() { if (!document.body) return; document.body.style.overflow=document.body.dataset.packCommsOverflow || ""; delete document.body.dataset.packCommsOverflow; }
 
   function formatTime(value) { const ts=Number(value); if (!Number.isFinite(ts) || ts<=0) return ""; try { return new Intl.DateTimeFormat(undefined,{hour:"2-digit",minute:"2-digit",hour12:false}).format(new Date(ts*1000)); } catch (_) { return ""; } }
-  function normalizedRows(rows) { const seen=new Set(), out=[]; for (const raw of Array.isArray(rows)?rows:[]) { const id=text(raw?.id); const body=String(raw?.text??""); if (!id || !text(body) || seen.has(id)) continue; seen.add(id); out.push({id,source:text(raw?.source).toLowerCase(),author:text(raw?.authorName)||"Pack member",body,createdAt:Number(raw?.createdAt)||0}); } return out.slice(-30); }
+  function normalizedRows(rows) {
+    const seen = new Set(), out = [];
+    for (const raw of Array.isArray(rows) ? rows : []) {
+      const id = text(raw?.id), body = String(raw?.text ?? ""), source = text(raw?.source).toLowerCase();
+      if (!id || !text(body) || seen.has(id)) continue;
+      seen.add(id);
+      out.push({id, source, author:text(raw?.authorName) || "Pack member", body, createdAt:Number(raw?.createdAt) || 0,
+        // External Telegram authors are not inferred to be Alpha Husky accounts.
+        ownerIdentity:source === "game" ? raw.authorIdentity : null});
+    }
+    return out.slice(-30);
+  }
   function renderMessages(forceBottom) {
     const {list}=refs(); if (!list) return;
     const nearBottom=list.scrollHeight-list.scrollTop-list.clientHeight<48;
     list.textContent="";
     if (!S.messages.length) { const empty=document.createElement("div"); empty.className="pack-comms-empty"; empty.textContent=S.sendEnabled ? "The Pack is quiet right now.\nStart the conversation or open the full Pack Chat." : "The Pack is quiet right now.\nOpen the full Pack Chat or check back soon."; list.appendChild(empty); return; }
-    for (const row of S.messages) { const item=document.createElement("article"), meta=document.createElement("div"), pill=document.createElement("span"), author=document.createElement("span"), time=document.createElement("time"), body=document.createElement("div"); item.className="pack-comms-message"; meta.className="pack-comms-meta"; pill.className="pack-comms-pill"; const source=row.source==="telegram"?"TG":row.source==="game"?"GAME":"PACK"; pill.textContent=source; if(source==="GAME")pill.classList.add("game"); author.className="pack-comms-author"; author.textContent=row.author; time.className="pack-comms-time"; time.textContent=formatTime(row.createdAt); body.className="pack-comms-text"; body.textContent=row.body; meta.append(pill,author,time); item.append(meta,body); list.appendChild(item); }
+    for (const row of S.messages) {
+      const item=document.createElement("article"), meta=document.createElement("div"), pill=document.createElement("span"), author=document.createElement("span"), time=document.createElement("time"), body=document.createElement("div");
+      item.className="pack-comms-message"; meta.className="pack-comms-meta"; pill.className="pack-comms-pill";
+      const source=row.source==="telegram"?"TG":row.source==="game"?"GAME":"PACK";
+      pill.textContent=source; if(source==="GAME")pill.classList.add("game");
+      author.className="pack-comms-author"; author.textContent=row.author;
+      time.className="pack-comms-time"; time.textContent=formatTime(row.createdAt);
+      body.className="pack-comms-text"; body.textContent=row.body;
+      meta.append(pill);
+      const art = row.ownerIdentity && window.AHPlayerIdentity?.markup(row.ownerIdentity, {variant:"avatar", historical:true});
+      if (art) {
+        const frame = document.createElement("span");
+        frame.className = "pack-comms-identity";
+        frame.innerHTML = art;
+        meta.append(frame);
+      }
+      meta.append(author,time); item.append(meta,body); list.appendChild(item);
+    }
     if (forceBottom || nearBottom) requestAnimationFrame(()=>{ if(S.open) list.scrollTop=list.scrollHeight; });
   }
   function render() { const r=refs(); if(!r.list)return; r.composer.hidden=!S.sendEnabled; r.readonly.hidden=!!S.sendEnabled; r.full.disabled=!validUrl(S.fullChatUrl); renderMessages(false); onInput(); }

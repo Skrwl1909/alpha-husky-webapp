@@ -512,3 +512,32 @@
 }
 #petArenaModal .pa-hall .pa-rank-chevron { color:#edc787; font-size:1.25em; }
 #petArenaModal .pa-hall .pa-actions button { background:#152028d9; border-color:#8c806757; }
+
+/* Player identity is separate from companion battle art. */
+#petArenaModal .pa-rank-owner,#petArenaModal .pa-owner-badge {
+  min-width:0; display:flex; align-items:center; gap:5px;
+}
+#petArenaModal .pa-owner-badge { width:fit-content; color:#c3d2db; font-size:.73rem; }
+#petArenaModal .pa-fighter[data-side=opponent] .pa-owner-badge { margin-inline-start:auto; }
+#petArenaModal .pa-owner-avatar {
+  flex:0 0 22px; display:inline-block; width:22px; height:22px;
+  box-sizing:border-box; border:1px solid #af9d786f; border-radius:4px;
+  background:#14222e; vertical-align:middle; overflow:hidden; object-fit:contain;
+}
+#petArenaModal .pa-owner-avatar img { width:100%; height:100%; object-fit:contain; }
+#petArenaModal .pa-hall .pa-podium-slot .pa-rank-entry { grid-template-rows:var(--hall-art-size); }
+#petArenaModal .pa-hall .pa-podium-slot .pa-rank-owner {
+  justify-content:center; max-width:100%; margin-inline:auto;
+}
+#petArenaModal .pa-hall .pa-podium-slot .pa-owner-avatar {
+  flex-basis:clamp(14px,5cqw,22px); width:clamp(14px,5cqw,22px); height:clamp(14px,5cqw,22px);
+}
+#petArenaModal .pa-podium-companion {
+  pointer-events:none; position:absolute; inset:0 3px auto;
+  height:calc(var(--hall-art-size) * .65); display:grid; place-items:end center;
+}
+#petArenaModal .pa-podium-companion .pa-art { width:90%; height:100%; }
+#petArenaModal .pa-podium-companion-name {
+  color:#f7e4ce; font-weight:800; white-space:nowrap; overflow:hidden;
+  text-overflow:ellipsis; font-size:clamp(11px,3.15cqw,14px);
+}
