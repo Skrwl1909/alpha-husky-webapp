@@ -534,17 +534,17 @@ export function Token({
   );
 }
 
-function HudPortrait({ unit }: { unit: CombatUnit }) {
+function HudPortrait({ unit, historical }: { unit: CombatUnit; historical: boolean }) {
   const [failed, setFailed] = useState(false);
   const image = unit.portrait || unit.sprite;
-  if (unit.role==="alpha"||unit.defId==="alpha"||unit.id==="alpha") return <CommanderPortrait className="t-status-portrait" fallbackUrl={image} />;
+  if (unit.team==="ally"&&(unit.role==="alpha"||unit.defId==="alpha"||unit.id==="alpha")) return <CommanderPortrait className="t-status-portrait" fallbackUrl={image} historical={historical} />;
   return <span className="t-status-portrait" aria-hidden="true">
     {!failed && image ? <img key={image} src={image} alt="" onError={() => setFailed(true)} /> : null}
     <PawPrint className="t-status-portrait-fallback" />
   </span>;
 }
 
-function StatusStrip() {
+function StatusStrip({historical}:{historical:boolean}) {
   const inspectId = useBattleStore((s) => s.battle.inspectId);
   const activeId = useBattleStore((s) => s.battle.activeId);
   const units = useBattleStore((s) => s.battle.units);
@@ -562,8 +562,8 @@ function StatusStrip() {
   const power = confirmedRunCombatPower(progression, currentRunKey);
   const acceptedStats = isAlpha ? power?.profile.alpha :
     power?.petDeployed && power.profile.pet && unit.id === `pet:${power.profile.pet.id}` ? power.profile.pet : null;
-  const level = isAlpha ? readHostLevel() : null;
-  const kit = isAlpha ? [level != null ? `Lv ${level}` : null, identity.skinName || identity.armorLabel || identity.weaponLabel].filter(Boolean).join(" · ") : "";
+  const level = isAlpha && !historical ? readHostLevel() : null;
+  const kit = isAlpha && !historical ? [level != null ? `Lv ${level}` : null, identity.skinName || identity.armorLabel || identity.weaponLabel].filter(Boolean).join(" · ") : "";
   const atk = effectiveAtk(unit);
   const defn = effectiveDef(unit);
   const primaryStatus = unit.statuses.find(status => !isBuff(status.type)) ?? unit.statuses[0];
@@ -573,14 +573,14 @@ function StatusStrip() {
   const detail = `${acceptedText}${inspected && inspected.id !== unit.id ? `${inspected.name} ${displayHp[inspected.id] ?? inspected.hp}/${inspected.maxHp} HP · ` : ""}${statusNames ? `${statusNames} · ` : ""}LIVE ATK ${atk} · DEF ${defn} · SPD ${effectiveSpd(unit)} · MOV ${unit.move}${kit ? ` · ${kit}` : ""}`;
   return (
     <button type="button" title={expanded ? detail : undefined} className={`t-status t-hud-card ${expanded ? "is-expanded" : ""} ${unit.team}${isAlpha ? " is-alpha" : ""}`} onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} aria-label={`Acting unit: ${unit.name}, ${hp} of ${unit.maxHp} HP. ${expanded ? detail + ". Tap to close details" : `${acceptedStats ? `Server-confirmed ${powerLabel} power. ` : ""}${statusNames ? statusNames + ". " : ""}Toggle combat details`}`}>
-      <HudPortrait key={unit.id} unit={unit} />
+      <HudPortrait key={unit.id} unit={unit} historical={historical} />
       <div className="t-status-main">
         <small className="t-hud-v3-kicker">{unit.team === "enemy" ? "Enemy acting" : activeId ? "Acting unit" : "Squad"}</small>
         <div className="t-status-head">
           <div className="t-status-name">{unit.name}</div>
           {acceptedStats ? <span className="t-run-power-chip" title={`Server-frozen ${powerLabel} for this accepted run`}>{powerLabel}</span> : null}
           {primaryStatus ? <span className={`t-chip t-status-effect ${isBuff(primaryStatus.type) ? "buff" : "debuff"}`}>{STATUS_SHORT[primaryStatus.type]}</span> : null}
-          {isAlpha && equippedPet ? <span className="t-status-pet" title={equippedPet.name}><PawPrint className="t-ico" aria-hidden="true" /></span> : null}
+          {isAlpha && !historical && equippedPet ? <span className="t-status-pet" title={equippedPet.name}><PawPrint className="t-ico" aria-hidden="true" /></span> : null}
         </div>
         {combatIdentityLabel(unit) ? <span className={`t-combat-identity t-identity-${affinityFor(unit)}`}>{tacticalEmblemFor(unit.defId, unit.growth?.discipline) ? <img className="t-combat-emblem" src={tacticalEmblemFor(unit.defId, unit.growth?.discipline)!} alt="" onError={e => { e.currentTarget.style.display = "none"; }} /> : null}{combatIdentityLabel(unit)}</span> : null}
         {kit ? <div className="t-status-kit">{kit}</div> : null}
@@ -1052,7 +1052,7 @@ export function BattleScreen() {
       <CounterstrikeSignal/>
       <header className="t-top t-battle-hud-rail" data-last-howl={lastHowl ? "true" : undefined} aria-label="Battle status and mission">
         {!lastHowl ? <ObjectiveChip /> : null}
-        <StatusStrip />
+        <StatusStrip historical={historicalReplay} />
         {lastHowl ? <LastHowlHud view={lastHowl} /> : null}
       </header>
       <div className="t-field-wrap">

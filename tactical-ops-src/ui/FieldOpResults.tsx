@@ -142,7 +142,7 @@ export function FieldOpResults({ victory, missionName, plate, receipt, milestone
   const primaryAction = <div className="t-brief-actions t-result-actions">{actions}</div>;
   return <div className={`t-modal t-panel t-results t-field-results ${victory ? "is-victory" : "is-failure"}`} data-reach-reward={reachReward || undefined} data-recording={state} data-milestone={hasProgressionMilestone ? "confirmed" : undefined}>
     {reachReward ? <section className="t-fr-reach-reward" aria-label="Confirmed field contract">
-      <div className="t-fr-reward-commander" aria-label="Your equipped Alpha"><CommanderPortrait /></div>
+      <div className="t-fr-reward-commander" aria-label="Your equipped Alpha"><CommanderPortrait variant="full-body" /></div>
       <div className="t-fr-reward-copy">
         <span className="t-kicker">VICTORY · ALPHA / A2</span>
         {rewardIcon ? <img className="t-fr-reward-icon" src={rewardIcon} alt="" /> : null}

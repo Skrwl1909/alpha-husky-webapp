@@ -12,6 +12,9 @@ import { Token } from "./Battle";
 import { SkinnedActor,useBattleSkinArt,type BattleSkin } from "./combatPresentation/SkinnedActor";
 import { tacticalHybridEnabled,useTacticalMotionPolicy } from "./combatPresentation/TacticalHybrid";
 import { arenaDefaultAppearance,arenaOwnSkinKey,confirmedArenaEdges,confirmedArenaOwnKnockout,isArenaLocalAppearanceSlot } from "./combatPresentation/arenaPresentation";
+import { resolveIdentityArt } from "../host/identityArt";
+import { IdentityImage } from "./PlayerIdentity";
+import { useBattleStore } from "../store/battleStore";
 import { resolvePlayerIdentity } from "../host/identity";
 import { unitPresence } from "./unitVisual";
 import type {ConfirmedTraversal} from "./combatPresentation/motion";
@@ -248,14 +251,13 @@ function Board({view,choices,busy,chosen,onCommand,tape,steps,onBoardAtlas}:{vie
     })}
   </div>{scored&&<strong className="t-duel-point">{scored}</strong>}<span className="t-arena-zone-label" aria-label={`Relay zone: ${allies} allies, ${opponents} opponents. ${relay}. Scored at round end.`}>Relay zone · {relay} <b>{allies} – {opponents}</b></span></div>;
 }
-function Portrait({src}:{src?:string}){
-  const [failed,setFailed]=useState(false);
-  useEffect(()=>setFailed(false),[src]);
-  return src&&!failed?<img src={src} alt="" onError={()=>setFailed(true)} draggable={false} />:<PawPrint aria-hidden/>;
+function Portrait({src,skinKey,historical=false,own=false}:{src?:string;skinKey?:string;historical?:boolean;own?:boolean}){
+  const art=skinKey||own?resolveIdentityArt({skinKey},{variant:"avatar",historical},own):{};
+  return <IdentityImage src={art.src||art.fallbackSrc||src} fallbackSrc={art.fallbackSrc} emptyIcon />;
 }
-function Composition({name,units,side}:{name:string;units:ArenaRosterUnit[];side:"ally"|"enemy"}){
+function Composition({name,units,side,commanderSkin}:{name:string;units:ArenaRosterUnit[];side:"ally"|"enemy";commanderSkin?:string}){
   return <section className="t-arena-roster" data-side={side}><h3>{name}</h3>{units.length?<ul>{units.map((u,i)=><li key={i}>
-    <div className="t-arena-preview-id"><span className="t-arena-portrait"><Portrait src={u.portrait??arenaRosterArt[u.role]}/></span><strong>{arenaName(u.name)}</strong></div>
+    <div className="t-arena-preview-id"><span className="t-arena-portrait"><Portrait src={u.portrait??arenaRosterArt[u.role]} own={side==="ally"&&u.role==="alpha"} skinKey={u.role==="alpha"?(side==="ally"?(commanderSkin??u.skinKey):(u.skinKey??commanderSkin)):undefined}/></span><strong>{arenaName(u.name)}</strong></div>
     <span>{u.hp} HP · {u.atk} ATK</span>
     <details><summary aria-label={`Inspect ${arenaName(u.name)} build`}>Build details</summary>
       <small>{u.discipline?u.discipline+" · ":""}{u.def==null?"":`${u.def} DEF · `}{u.spd} SPD · {u.move} MOVE</small>
@@ -284,11 +286,11 @@ function battleEvent(view:ArenaView,index:number,brief=false){
   }
   return `R${row.round} · ${who} · ${action}${effects.length?" · "+[...new Set(effects)].join(" / "):""}`;
 }
-function Ranking({board,busy,onChallenge}:{board:ArenaLeaderboard;busy:boolean;onChallenge:(r:ArenaOpponent)=>void}){
+function Ranking({board,busy,onChallenge,ownSkin}:{board:ArenaLeaderboard;busy:boolean;onChallenge:(r:ArenaOpponent)=>void;ownSkin?:string}){
   const row=(entry:ArenaLeaderboard["rows"][number],index:number)=>(
     <li key={index} data-you={entry.you} data-place={entry.position}>
       <b aria-label={`Position ${entry.position}`}>#{entry.position}</b>
-      <strong>{entry.you?"You":entry.name}</strong>
+      <div className="t-arena-player-id"><span className="t-arena-portrait" aria-hidden="true"><Portrait own={entry.you} skinKey={entry.you?(ownSkin??entry.skinKey):(entry.skinKey??entry.challenge?.skinKey)} /></span><strong>{entry.you?"You":entry.name}</strong></div>
       <span>{entry.points} pts</span>
       {entry.challenge?<button className="t-btn" disabled={busy} onClick={()=>onChallenge(entry.challenge!)}
         aria-label={`Challenge ${entry.name}`}>Fight</button>:null}
@@ -305,6 +307,7 @@ function Ranking({board,busy,onChallenge}:{board:ArenaLeaderboard;busy:boolean;o
   </section>;
 }
 export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExit:()=>void;defense?:{id:string;pending:boolean}}){
+  const ownSkin=useBattleStore(s=>s.identity.equippedBattleSkinKey)||undefined;
   const [state,setState]=useState(initial);
   const [opponentId,setOpponent]=useState(initial.opponents[0]?.id??"");
   const [squad,setSquad]=useState(initial.competition?.build.savedSquadIds??initial.challenger.squadIds);
@@ -487,13 +490,13 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
           <button type="button" className="t-btn" disabled={busy} onClick={arenaAlerts}>Arena alerts</button>}
         <div className="t-arena-staging-heading"><span className="t-kicker">{screen==="build"?"SQUAD CONTROL":"MATCH PREPARATION"}</span><h2>{screen==="build"?"My Build":screen==="history"?"Battle History":screen==="ranking"?"Ranking":"Prepare your squad"}</h2></div>
         {startsPaused?<p>New duels are paused. Accepted duels can still be resumed.</p>
-          :screen==="ranking"&&state.leaderboard?<Ranking board={state.leaderboard} busy={busy} onChallenge={challenge}/>:screen==="history"?
+          :screen==="ranking"&&state.leaderboard?<Ranking board={state.leaderboard} busy={busy} onChallenge={challenge} ownSkin={ownSkin}/>:screen==="history"?
           <section aria-label="Recent duels">
             {state.competition?.history.length?<ol className="t-arena-history">{state.competition.history.map(h=>
               <li key={h.id}>
                 {defense?.id===h.id&&h.direction==="defense"?<span className="t-kicker">FROM YOUR ARENA SIGNAL</span>:null}
                 <strong>{h.direction==="defense"?"Defense":h.training?"Training":"Attack"} · {h.result==="victory"?"Victory":h.result==="defeat"?"Defeat":"Draw"}</strong>
-                <p>{h.opponent} · Relay {h.you} – {h.rival}</p>
+                <p className="t-arena-player-id"><span className="t-arena-portrait" aria-hidden="true"><Portrait skinKey={h.opponentSkinKey} historical /></span><span>{h.opponent} · Relay {h.you} – {h.rival}</span></p>
                 <div className="t-arena-row">
                   {h.challenge?<button type="button" className="t-btn t-btn-primary" disabled={busy} onClick={()=>challenge(h.challenge!)}>{h.direction==="defense"?"Counter-challenge":"Rematch"}</button>:null}
                   {h.revision!==null?<button type="button" className="t-btn" disabled={busy} onClick={()=>openReplay(h.id,h.revision!)}>Replay duel</button>:null}
@@ -505,7 +508,7 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
             {[0,1,2].map(i=>{const id=squad[i];const opt=state.challenger.options.find(o=>o.id===id);
               return <button type="button" key={i} disabled={busy||i===0} aria-expanded={slot===i}
                 aria-label={`Squad slot ${i+1}: ${opt?.name??"Empty"}`} onClick={()=>setSlot(slot===i?null:i)}>
-                <span className="t-arena-portrait">{opt?<Portrait src={preview?.ally[i]?.portrait??rosterPortrait(id)}/>:<Plus aria-hidden/>}</span>
+                <span className="t-arena-portrait">{opt?<Portrait own={id==="alpha"} src={preview?.ally[i]?.portrait??rosterPortrait(id)} skinKey={id==="alpha"?(ownSkin??preview?.ally[i]?.skinKey):undefined}/>:<Plus aria-hidden/>}</span>
                 <span>{opt?.name??"Fill slot"}</span>
               </button>;
             })}
@@ -529,7 +532,7 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
           <div className="t-arena-rivals" aria-label="Opponent lineup">{[0,1,2].map(i=>{
             const rival=preview?.enemy[i];
             return <div key={i}>
-              <span className="t-arena-portrait"><Portrait src={rival?(rival.portrait??arenaRosterArt[rival.role]):undefined}/></span>
+              <span className="t-arena-portrait"><Portrait src={rival?(rival.portrait??arenaRosterArt[rival.role]):undefined} skinKey={rival?.role==="alpha"&&!enemy?.training?(rival.skinKey??enemy?.skinKey):undefined}/></span>
               <strong>{rival?arenaName(rival.name):enemy?.composition[i]??"—"}</strong>
             </div>;
           })}</div>
@@ -560,12 +563,12 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
           </div>
           <details className="t-arena-intel">
             <summary>Compare squads & skills</summary>
-            <div className="t-arena-compositions"><Composition side="ally" name="Your build" units={preview?.ally??[]}/><Composition side="enemy" name="Opponent" units={preview?.enemy??[]}/></div>
+            <div className="t-arena-compositions"><Composition side="ally" name="Your build" commanderSkin={ownSkin} units={preview?.ally??[]}/><Composition side="enemy" name="Opponent" commanderSkin={enemy?.training?undefined:enemy?.skinKey} units={preview?.enemy??[]}/></div>
           </details>
           </>:<>
             {snapshot}
             <details className="t-arena-intel"><summary>View tactical stats & skills</summary>
-              <Composition side="ally" name="Current lineup" units={preview?.ally??[]}/>
+              <Composition side="ally" name="Current lineup" commanderSkin={ownSkin} units={preview?.ally??[]}/>
               <p className="t-arena-fine">Gear and progression can change these values; raw stat gains may not cross a Tactical threshold.</p>
             </details>
           </>}
