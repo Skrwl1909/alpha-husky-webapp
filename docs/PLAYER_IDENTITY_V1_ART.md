@@ -29,9 +29,10 @@ were not inferred from public filenames. Frontend baseline is `5328957f`.
 | pack_veteran | Versioned Cloudinary canonical animation, frame 0 | Local WebP pair |
 | coldncursed_warden | Versioned Cloudinary preview art | No equipped output: authoritative `preview_only` |
 
-No missing portrait masters for the 18 identities in the inspected default
-catalogue that can be equipped (including Default). 17 distinct pairs are
-served. Unregistered MP4 labels such as ASHCLAW, NOMADS_GUARD, X_HOUND,
+Coverage: **18 equipped identity IDs** (the 17 equip-capable catalogue keys
+plus virtual Default), **17 distinct visual sets** (Default shares the Lunar
+Howl pair). Approved visual masters cover all 18 IDs in the inspected default
+catalogue. ColdNCursed Warden is the separate, non-equippable preview. Unregistered MP4 labels such as ASHCLAW, NOMADS_GUARD, X_HOUND,
 STORMVAIN, RUINWARDEN, SHADOW_AGENT and MOONLAB_ROGUE did not become playable
 skin keys just because they exist in the asset directory. SHARDGLASS_RONIN,
 LUNARHOWL and FROSTBORN MP4s are existing presentation assets, not identity
@@ -58,6 +59,17 @@ initiated by the registry. Large canonical source files remain outside the
 new runtime package. Avatar and portrait share no downloaded source at
 runtime; each surface should request only its chosen variant.
 
+## Final optical sizing
+All 17 visual sets were compared against `19ecfeb` at 24, 32, 40 and 48
+actual CSS pixels in the same dark circular housing (Chromium DPR 1). Nine
+avatars received tighter square framing from the identical pinned canonical
+pixels: Biohazard, Bloodmoon Whisper, Blue-Moon Hunter, Frostborn, Ghost Ledger
+Alpha, Iron Howler, Raider Warlord, Shardglass and Vault Warden Alpha. The other
+avatars, including unmirrored Default/Lunar Howl, and every larger portrait are
+byte-identical. Dark hooded or masked skins keep their approved silhouettes;
+contrast was not fabricated by changing eye effects or skin details. Evidence
+captures a local avatar component fixture, not authenticated production or S26.
+
 ## Character Factory handoff (when new/unknown art is required)
 - Exact authoritative equipped skin key and the approved full-body source
   URL/revision and SHA-256. Include any authoritative aliases deliberately;
@@ -71,7 +83,7 @@ runtime; each surface should request only its chosen variant.
   substitute or invent missing facial details.
 - Export static RGBA WebP avatar 128×128 (target ≤15 KiB) and portrait
   256×320 (target ≤35 KiB). Keep ears and eyes legible inside the central
-  circular safe area at 32–48 CSS px; retain shoulders and identifying
+  circular safe area at 24–48 CSS px; retain shoulders and identifying
   armor in bust at 112–160 CSS px. Check flat dark navy and light contrast,
   no letters/badges baked in, no image transforms in the consumer beyond
   aspect-preserving fit. Overlay frames belong to the component, never the art.

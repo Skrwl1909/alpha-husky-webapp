@@ -48,6 +48,11 @@ def main():
         parser.error("Use --verify-only or --masters plus a separate --out")
     records = json.loads(MANIFEST.read_text())["skinAssets"]
     seen = set()
+    covered = {key for key, pair in records.items() if "excluded" not in pair}
+    for key in covered:
+        if "aliasOf" in records[key] and (records[key]["aliasOf"] not in covered or
+                                           "aliasOf" in records[records[key]["aliasOf"]]):
+            raise ValueError(f"Alias does not target a real visual pair: {key}")
     total = 0
     for key, pair in records.items():
         if "aliasOf" in pair or "excluded" in pair:
@@ -57,6 +62,10 @@ def main():
             name = f"{key}-{variant}.webp"
             seen.add(name)
             target = RUNTIME / name
+            l, t, r, b = meta["crop"]
+            # Preserve source aspect ratio, accounting for portrait height rounded to a whole pixel.
+            if r <= l or b <= t or b - t != round((r - l) * shape[1] / shape[0]):
+                raise ValueError(f"Source crop would distort the {variant}: {key}")
             verify_output(target, meta, shape)
             total += target.stat().st_size
             if args.verify_only:
@@ -73,7 +82,8 @@ def main():
                 transformed.save(args.out / name, "WEBP", quality=quality, method=6)
     if {f.name for f in RUNTIME.glob("*.webp")} != seen:
         raise ValueError("Orphan or missing runtime WebP")
-    print(f"PASS: {len(seen)} pinned static WebPs, {total:,} total bytes; {len(seen) // 2} distinct pairs")
+    print(f"PASS: {len(seen)} pinned static WebPs, {total:,} total bytes; "
+          f"{len(covered)} equipped identity IDs and {len(seen) // 2} distinct visual pairs")
 
 
 if __name__ == "__main__":

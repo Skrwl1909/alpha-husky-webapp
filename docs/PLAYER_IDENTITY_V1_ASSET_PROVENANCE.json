@@ -44,10 +44,10 @@
     "frostborn": {
       "avatar": {
         "crop": [
-          50,
-          -52,
-          474,
-          372
+          80,
+          -35,
+          446,
+          331
         ],
         "sourceDimensions": [
           512,
@@ -56,8 +56,8 @@
         "sourceFrames": 1,
         "frame": 0,
         "sourceSha256": "fe1d12921661c8603b3acc470dbf9fb6eb23bc5006c17a5c46421624238220f2",
-        "outputBytes": 7478,
-        "sha256": "30230afe83f0994347b56658cdab565a09c8c075203b4930f371db3571b7a9de",
+        "outputBytes": 8174,
+        "sha256": "f7647c2befefb3db4b1a4320075d63c92003e1cd9fb2965834444487f7b26298",
         "source": "/assets/skins/frostborn_skin.webp"
       },
       "portrait": {
@@ -83,10 +83,10 @@
     "shardglass": {
       "avatar": {
         "crop": [
-          36,
-          -8,
-          441,
-          397
+          70,
+          32,
+          420,
+          382
         ],
         "sourceDimensions": [
           512,
@@ -95,8 +95,8 @@
         "sourceFrames": 1,
         "frame": 0,
         "sourceSha256": "bf23a05f50629fc96319fea959ca442fad979c638eceb04599e8037ae3274189",
-        "outputBytes": 8668,
-        "sha256": "7719cb1ab77252f3090fd8105917db78f2fea57cdc1678d57cfe73a1b38d92ce",
+        "outputBytes": 9924,
+        "sha256": "cb603a6eb666581b6213f3bf37fbba4423ca1eeb7390f2e482a6360e912ad4e4",
         "source": "/assets/skins/shardglass_skin.webp"
       },
       "portrait": {
@@ -122,10 +122,10 @@
     "biohazard": {
       "avatar": {
         "crop": [
-          66,
-          -4,
-          486,
-          416
+          109,
+          0,
+          469,
+          360
         ],
         "sourceDimensions": [
           512,
@@ -134,8 +134,8 @@
         "sourceFrames": 1,
         "frame": 0,
         "sourceSha256": "58612ebe74279284d35dc42de9431ce6213530ed10e228927d93cceb9104c49c",
-        "outputBytes": 7410,
-        "sha256": "644cb910577ff7b6ac858a0958ca4b8bd73a483825d8c24089d605d3e269c2a4",
+        "outputBytes": 7578,
+        "sha256": "a6ed993288270d2876d9aa658bd9c68b74ddbd0ab4583fd9a517d2761566fe51",
         "source": "/assets/skins/biohazard_skin.webp"
       },
       "portrait": {
@@ -161,10 +161,10 @@
     "blue_moon_hunter": {
       "avatar": {
         "crop": [
-          128,
-          -35,
-          463,
-          300
+          145,
+          -22,
+          439,
+          272
         ],
         "sourceDimensions": [
           634,
@@ -173,8 +173,8 @@
         "sourceFrames": 49,
         "frame": 0,
         "sourceSha256": "84ce5376501aff7eea0e6753e0d934f97c2cfd209b88ce8061c71ce76e371da3",
-        "outputBytes": 5824,
-        "sha256": "cd35a22d1a0ede5d849a9b2a0a5dea799409b0a0a53ab8b6da73aa0ef3d7d437",
+        "outputBytes": 5886,
+        "sha256": "abdb19cbaab2ed15113b3b6fca2281d9c9a78b6e8a80bd0d4b81412480b1a2bd",
         "source": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1779886756/skins/blue_moon_hunter.webp"
       },
       "portrait": {
@@ -200,10 +200,10 @@
     "ghost_ledger_alpha": {
       "avatar": {
         "crop": [
-          175,
-          -26,
-          935,
-          734
+          218,
+          10,
+          880,
+          672
         ],
         "sourceDimensions": [
           1024,
@@ -212,8 +212,8 @@
         "sourceFrames": 1,
         "frame": 0,
         "sourceSha256": "bfab2c7ec0917b07dc80283b892611c281c2d160db1bb2819d9d00c9b8d70672",
-        "outputBytes": 7510,
-        "sha256": "9bb9ebb71ab2650b20899e30c7a820f21ea1b3a476fd1c664953ea7f9c354a9d",
+        "outputBytes": 7668,
+        "sha256": "4d624f231954a1b71949099a1a8c150047291a4bb85f1f182e044ba9c364effb",
         "source": "/images/slots/ghost_ledger_alpha_teaser.png"
       },
       "portrait": {
@@ -239,10 +239,10 @@
     "iron_howler": {
       "avatar": {
         "crop": [
-          152,
-          -55,
-          627,
-          420
+          190,
+          -24,
+          590,
+          376
         ],
         "sourceDimensions": [
           812,
@@ -251,8 +251,8 @@
         "sourceFrames": 25,
         "frame": 0,
         "sourceSha256": "255d139a1e2b4155cc2f1a2c0312741271ab3389519c43f2abcd0f11ef3204f1",
-        "outputBytes": 5164,
-        "sha256": "95425b99fd425ec137c07b7a5d2e3f3ea3a378c149539c6facde051cd2c7aabd",
+        "outputBytes": 5692,
+        "sha256": "f6001b6f44c00179e59a3e386a091e1b2b32e8b971031e58082af22fd315f664",
         "source": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1783243075/skins/iron_howler.webp"
       },
       "portrait": {
@@ -278,10 +278,10 @@
     "vault_warden_alpha": {
       "avatar": {
         "crop": [
-          131,
-          -46,
-          523,
-          346
+          148,
+          -27,
+          500,
+          325
         ],
         "sourceDimensions": [
           724,
@@ -290,8 +290,8 @@
         "sourceFrames": 43,
         "frame": 0,
         "sourceSha256": "d8c88755d31adae35806dee64571775f0f75efbe5c6070fd8c58bcf32f4b9358",
-        "outputBytes": 5996,
-        "sha256": "77911c9db8cbdfe3d6bb12606508191d010d8dfcf666d10729b99dd22d27fe90",
+        "outputBytes": 6304,
+        "sha256": "354545bd6cd8f3047af7499d94e6b9c4830929b0ecea74999395339ea9697042",
         "source": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1782825740/skins/vault_warden_alpha.webp"
       },
       "portrait": {
@@ -512,10 +512,10 @@
     "raider_warlord": {
       "avatar": {
         "crop": [
-          48,
-          -12,
-          357,
-          297
+          69,
+          -3,
+          341,
+          269
         ],
         "sourceDimensions": [
           408,
@@ -524,8 +524,8 @@
         "sourceFrames": 1,
         "frame": 0,
         "sourceSha256": "0eb5a217597a64c85843938a2dc2929675f383a910789fdda31dc21e8b97dfce",
-        "outputBytes": 6150,
-        "sha256": "0e7d741d2e375907333ca64f998e0e51bfb9b3f3ab194619279d8e966b7c91bb",
+        "outputBytes": 6072,
+        "sha256": "524ccb57a5248f5b8ddb2c42d224195a2b9f7add415eb2212f17ba427fc5871c",
         "source": "/assets/skins/raider_warlord.webp"
       },
       "portrait": {
@@ -590,10 +590,10 @@
     "bloodmoon_whisper": {
       "avatar": {
         "crop": [
-          93,
-          -31,
-          398,
-          274
+          115,
+          -18,
+          393,
+          260
         ],
         "sourceDimensions": [
           512,
@@ -602,8 +602,8 @@
         "sourceFrames": 34,
         "frame": 0,
         "sourceSha256": "631d2258d8c7709480a2718491af9eda418ecf1d7b1a70f0ea72e7c09c307ce3",
-        "outputBytes": 4674,
-        "sha256": "10ea54859c44777bef9aba3d4d71112425795f63b0c415e7b875f5d495719eeb",
+        "outputBytes": 4660,
+        "sha256": "b7fc30b6e150b154399af5e7eaeb9b1efa6a841be6c34c168edf9699f0361669",
         "source": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1769606494/skins/bloodmoon_whisper.webp"
       },
       "portrait": {
@@ -673,5 +673,27 @@
       "excluded": "Authoritative catalogue entry is preview_only, never an equipped identity in the checked contract.",
       "fullBody": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1783172259/skins/coldncursed_warden.webp"
     }
+  },
+  "opticalPolish": {
+    "base": "19ecfeb",
+    "testedCssWidths": [
+      24,
+      32,
+      40,
+      48
+    ],
+    "variant": "avatar",
+    "method": "Manually framed square crops from unchanged pinned canonical pixels; no mirroring, retouching, recoloring or extra per-surface CSS.",
+    "updatedKeys": [
+      "biohazard",
+      "bloodmoon_whisper",
+      "blue_moon_hunter",
+      "frostborn",
+      "ghost_ledger_alpha",
+      "iron_howler",
+      "raider_warlord",
+      "shardglass",
+      "vault_warden_alpha"
+    ]
   }
 }
