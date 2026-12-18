@@ -13,7 +13,6 @@
     syncCodeBusy: false,
   };
   const DEFAULT_DAILY_PACK_SIGNALS = 3;
-  const DEFAULT_PROFILE_PORTRAIT = "/assets/skins/lunarhowl_skin.webp";
 
   const FACTION_ACCENTS = {
     rogue_byte: "0,229,255",
@@ -42,15 +41,6 @@
       .replaceAll(">", "&gt;")
       .replaceAll('"', "&quot;")
       .replaceAll("'", "&#039;");
-  }
-
-  function mediaMarkup(url, cls, alt) {
-    const src = asText(url);
-    if (!src) return "";
-    if (/\.(mp4|webm)(\?|#|$)/i.test(src)) {
-      return `<video class="${esc(cls)}" src="${esc(src)}" autoplay muted loop playsinline onerror="this.remove();"></video>`;
-    }
-    return `<img class="${esc(cls)}" src="${esc(src)}" alt="${esc(alt || "")}" loading="lazy" onerror="this.remove();">`;
   }
 
   function initials(name) {
@@ -254,6 +244,7 @@
       .pp-default-portrait{position:absolute;inset:0;z-index:1;width:100%;height:100%;object-fit:cover;object-position:center 24%;border-radius:10px}
       .pp-skin{position:relative;z-index:3;width:100%;height:100%;object-fit:cover;object-position:center 24%;display:block}
       .pp-frame{position:absolute;inset:-5px;width:calc(100% + 10px);height:calc(100% + 10px);object-fit:contain;z-index:3;pointer-events:none;filter:drop-shadow(0 12px 21px rgba(0,0,0,.42))}
+      .pp-identity-portrait{position:absolute;z-index:2;inset:0;width:100%;height:100%;object-fit:contain;}
       .pp-avatar-fallback{position:relative;z-index:2;width:100%;height:100%;object-fit:cover;border-radius:11px;background:rgba(255,255,255,.04)}
       .pp-skin-window .pp-avatar-fallback{position:absolute;inset:0;border-radius:0}
       .pp-fallback-mark{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:11px;border:1px solid rgba(var(--pp-accent-rgb,125,211,252),.22);background:radial-gradient(circle at 50% 22%,rgba(var(--pp-accent-rgb,125,211,252),.24),transparent 34%),linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));color:rgba(245,248,255,.92);gap:10px;z-index:0}
@@ -617,7 +608,6 @@
     const social = p.social || {};
     const viewerUid = asText(global.Telegram?.WebApp?.initDataUnsafe?.user?.id);
     const isSelf = viewerUid && viewerUid === asText(p.uid);
-    const skin = p.skin || {};
     const frame = p.frame || {};
     const signal = p.howlSignal || p.signal || p.cosmetics?.signal || {};
     const signalActive = !!signal.active;
@@ -626,9 +616,6 @@
     const factionKey = normalizeFactionKey(p.faction);
     const accentRgb = factionAccentRgb(p.faction);
     const visualStyle = `style="--pp-accent-rgb:${esc(accentRgb)}"`;
-    const appearance = global.AHPlayerAppearance?.resolve(p);
-    const candidate = asText(skin.url || skin.img || skin.preview_url || skin.previewUrl);
-    const skinUrl = appearance?.url || (!/(?:^|\/)ah\.png(?:[?#]|$)/i.test(candidate) ? candidate : "");
     const frameUrl = asText(frame.url || frame.img || frame.preview_url || frame.previewUrl);
     const originLabel = asText(p.origin_label || p.originLabel);
     const activeTitle = asText(p.displayTitle || p.title);
@@ -657,33 +644,18 @@
     // Codes can only be generated with a real Telegram initData session, never from Browser Guest.
     const canGenerateBrowserCode = S.selfView && !!asText(global.Telegram?.WebApp?.initData);
 
-    // Display fallback only: equipped cosmetics and player data remain unchanged.
-    const defaultUrl = global.AHPlayerAppearance?.DEFAULT_URL || DEFAULT_PROFILE_PORTRAIT;
-    const isBasePortrait = !skinUrl || skinUrl === defaultUrl;
-    const defaultPortrait = isBasePortrait && !appearance?.fallback
-      ? `<img class="pp-default-portrait" src="${defaultUrl}" alt="" onerror="this.remove();">` : "";
+    const appearance = global.AHPlayerIdentity;
+    const current = S.selfView ? appearance?.currentRecord() : null;
+    // Do not mix profiles on a stale or mismatched self-route.
+    const signedId = asText(current?.uid || current?.user_id || viewerUid);
+    const identity = current && signedId && signedId === asText(p.uid) ? current : p;
+    const portrait = appearance?.markup(identity, {variant:"portrait", className:"pp-identity-portrait"}) || "";
     const framePortrait = frameUrl
       ? `<img class="pp-frame" src="${esc(frameUrl)}" alt="" onerror="this.remove();">`
       : "";
-    const visual = !isBasePortrait
-      ? `
-        <div class="${esc(visualClass)}" ${visualStyle}>
-          <div class="pp-skin-window">
-            ${fallback}
-            ${defaultPortrait}
-            ${mediaMarkup(skinUrl, "pp-skin", skin.name || p.name)}
-          </div>
-          ${framePortrait}
-        </div>
-      `
-      : `
-        <div class="${esc(visualClass)}" ${visualStyle}>
-          ${fallback}
-          ${defaultPortrait}
-          ${framePortrait}
-        </div>
-      `;
-
+    const visual = `<div class="${esc(visualClass)}" ${visualStyle}>
+      <div class="pp-skin-window">${fallback}${portrait}</div>${framePortrait}
+    </div>`;
     body.innerHTML = `
       <div class="pp-hero-shell">
         <div class="pp-hero">
@@ -919,6 +891,18 @@
     S.dbg = !!dbg;
     ensureModal();
   }
+
+  global.addEventListener("ah:profile-updated", () => {
+    if (!S.selfView || S.backEl?.style.display !== "flex" || !S.profile) return;
+    const resolver = global.AHPlayerIdentity, record = resolver?.currentRecord();
+    const owner = asText(record?.uid || record?.user_id || global.Telegram?.WebApp?.initDataUnsafe?.user?.id);
+    if (!record || !owner || owner !== asText(S.profile.uid)) return;
+    const host = S.backEl.querySelector(".pp-skin-window");
+    if (!host) return;
+    const image = host.querySelector(".pp-identity-portrait");
+    if (image) resolver.mount(image, record, {variant:"portrait"});
+    else host.insertAdjacentHTML("beforeend", resolver.markup(record, {variant:"portrait", className:"pp-identity-portrait"}));
+  });
 
   global.PlayerProfile = {
     init,

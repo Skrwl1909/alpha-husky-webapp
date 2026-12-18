@@ -512,3 +512,96 @@
 }
 #petArenaModal .pa-hall .pa-rank-chevron { color:#edc787; font-size:1.25em; }
 #petArenaModal .pa-hall .pa-actions button { background:#152028d9; border-color:#8c806757; }
+
+/* Player identity is separate from companion battle art. */
+#petArenaModal .pa-rank-owner,#petArenaModal .pa-owner-badge {
+  min-width:0; display:flex; align-items:center; gap:5px;
+}
+#petArenaModal .pa-owner-badge { width:fit-content; color:#c3d2db; font-size:.73rem; }
+#petArenaModal .pa-owner-avatar {
+  flex:0 0 22px; display:inline-block; width:22px; height:22px;
+  box-sizing:border-box; border:1px solid #af9d786f; border-radius:4px;
+  background:#14222e; vertical-align:middle; overflow:hidden; object-fit:contain;
+}
+#petArenaModal .pa-owner-avatar img { width:100%; height:100%; object-fit:contain; }
+#petArenaModal .pa-hall .pa-podium-slot .pa-rank-entry { grid-template-rows:var(--hall-art-size); }
+#petArenaModal .pa-hall .pa-podium-slot .pa-rank-owner {
+  justify-content:center; max-width:100%; margin-inline:auto;
+}
+#petArenaModal .pa-hall .pa-podium-slot .pa-owner-avatar {
+  flex-basis:clamp(14px,5cqw,22px); width:clamp(14px,5cqw,22px); height:clamp(14px,5cqw,22px);
+}
+#petArenaModal .pa-podium-companion {
+  pointer-events:none; position:absolute;
+  inset:calc(var(--hall-art-size) * -.28) 3px auto;
+  height:calc(var(--hall-art-size) * .65); display:grid; grid-template-rows:minmax(0,1fr); place-items:end center;
+}
+#petArenaModal .pa-podium-slot[data-place="1"] .pa-podium-companion {
+  inset-block-start:calc(var(--hall-art-size) * -.21);
+  height:calc(var(--hall-art-size) * .64);
+}
+#petArenaModal .pa-podium-slot[data-place="2"] .pa-podium-companion {
+  inset-block-start:calc(var(--hall-art-size) * -.38);
+}
+#petArenaModal .pa-podium-companion .pa-art { width:90%; height:100%; grid-template-rows:minmax(0,1fr); }
+#petArenaModal .pa-podium-companion .pa-art>img { min-width:0; min-height:0; object-position:center bottom; }
+#petArenaModal .pa-podium-companion .pa-art>.pa-art-fallback { display:none; }
+#petArenaModal .pa-podium-companion-name {
+  color:#f7e4ce; font-weight:800; white-space:nowrap; overflow:hidden;
+  text-overflow:ellipsis; font-size:clamp(11px,3.15cqw,14px);
+}
+
+/* Companion-led stage on authoritative podiums. Legacy podiums keep their layout. */
+#petArenaModal .pa-hall .pa-podium:has(.pa-podium-companion) {
+  --pa-champion-rise:clamp(35px,13cqw,62px);
+  gap:3px;
+}
+#petArenaModal .pa-hall-sanctuary:has(.pa-podium-companion) { padding-inline:5%; }
+#petArenaModal .pa-hall .pa-podium:has(.pa-podium-companion) .pa-rank-entry {
+  grid-template-columns:1fr 1fr;
+  grid-template-rows:calc(var(--hall-art-size) + var(--pa-champion-rise)) minmax(23px,auto) minmax(16px,auto) auto;
+  gap:3px;
+  padding:0 3px 6px;
+  background:linear-gradient(0deg,#060a0fc9,transparent) center bottom/100% 5.5rem no-repeat;
+  border-bottom-color:#b0986b4d;
+}
+#petArenaModal .pa-hall .pa-podium:has(.pa-podium-companion) .pa-rank-entry:is(:focus-visible,:hover) {
+  background:linear-gradient(0deg,#101c23f2,transparent) center bottom/100% 5.5rem no-repeat;
+}
+#petArenaModal .pa-hall .pa-podium:has(.pa-podium-companion) .pa-rank-entry::before {
+  background-size:contain;
+  grid-column:1/-1; margin-block-start:var(--pa-champion-rise);
+}
+#petArenaModal .pa-hall .pa-podium:has(.pa-podium-companion) .pa-podium-companion {
+  inset:0 2px auto;
+  height:calc(var(--pa-champion-rise) + var(--hall-art-size) * .28);
+}
+#petArenaModal .pa-hall .pa-podium:has(.pa-podium-companion) [data-place="2"] .pa-podium-companion {
+  height:calc(var(--pa-champion-rise) + var(--hall-art-size) * .18);
+}
+#petArenaModal .pa-hall .pa-podium:has(.pa-podium-companion) .pa-podium-companion .pa-art {
+  width:100%;
+}
+#petArenaModal .pa-hall .pa-podium:has(.pa-podium-companion) .pa-podium-companion-name {
+  grid-row:2; grid-column:1/-1; align-self:center;
+  font-size:clamp(11px,3.6cqw,15px);
+  line-height:1.08; white-space:normal; overflow-wrap:anywhere; text-wrap:balance;
+}
+#petArenaModal .pa-hall .pa-podium:has(.pa-podium-companion) .pa-podium-place {
+  grid-row:3; grid-column:1; justify-self:end; align-self:center;
+  font-size:clamp(11px,3.5cqw,15px);
+}
+#petArenaModal .pa-hall .pa-podium:has(.pa-podium-companion) .pa-rank-owner {
+  grid-row:4; grid-column:1/-1; min-height:18px; gap:3px;
+}
+#petArenaModal .pa-hall .pa-podium:has(.pa-podium-companion) .pa-rank-owner strong {
+  font-size:clamp(11px,3.7cqw,14px);
+}
+#petArenaModal .pa-hall .pa-podium:has(.pa-podium-companion) .pa-rank-points {
+  grid-row:3; grid-column:2; justify-self:start; align-self:center;
+  padding-inline:0; font-size:clamp(12px,4cqw,17px);
+}
+#petArenaModal .pa-hall .pa-podium:has(.pa-podium-companion) .pa-podium-slot:has(button) .pa-rank-points {
+  padding-inline:0;
+}
+#petArenaModal .pa-hall .pa-podium:has(.pa-podium-companion) button .pa-rank-owner { padding-inline-end:8px; }

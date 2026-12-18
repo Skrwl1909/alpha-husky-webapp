@@ -1464,7 +1464,7 @@
 
         try { _tg?.showAlert?.("Skin equipped!"); } catch (_) {}
         _closeSkinsModal();
-        try { window.loadProfile?.(); } catch (_) {}
+        try { await window.loadProfile?.({afterCurrent:true}); } catch (_) {}
         return;
       }
 

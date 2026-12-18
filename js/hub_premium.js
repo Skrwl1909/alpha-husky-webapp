@@ -164,6 +164,12 @@
     if (!v4() || !isOpen()) return;
     const signed = window.Telegram?.WebApp?.initDataUnsafe?.user;
     const p = window.__AH_PROFILE_SESSION_REF__ === (window.__ahAlphaAccountSession || null) ? window.__PROFILE__ : null;
+    const identity = window.AHPlayerIdentity;
+    const subject = identity?.currentRecord();
+    identity?.mount($("[data-ah4-avatar]", root), subject || {}, {
+      variant: "avatar", allowPlaceholder: !!subject,
+      legacyUrl: subject ? "" : "/assets/images/hub_v4/howler-insignia.webp",
+    });
     const name = String(p?.nickname || p?.name || signed?.first_name || "").trim();
     const progress = window.Stats?.getHubProgress?.();
     const level = progress?.level ?? p?.level;

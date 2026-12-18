@@ -3,7 +3,7 @@
   "use strict";
 
   const API = "/webapp/pet-arena";
-  const ART_SHEET = "/css/pet_arena.css?v=pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-arena-v2-composed-review-experience-v1-mobile-motion-named-v2-unified-hall-v1-frostbound-sanctuary-v1";
+  const ART_SHEET = "/css/pet_arena.css?v=pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-arena-v2-composed-review-experience-v1-mobile-motion-named-v2-unified-hall-v1-frostbound-sanctuary-v1-identity-v1-hall-r2";
   const ART_ROOT = "/images/pet_arena/v1";
   // The canonical local adult portraits face left in their source files.
   // This set selects the canonical Alpha artwork and authored motion only.
@@ -763,6 +763,18 @@
       && ["attacker", "defender", "draw"].includes(row.winner)) || null;
   }
 
+  function ownerAvatar(identity) {
+    if (typeof identity?.skinKey !== "string") return "";
+    return w.AHPlayerIdentity?.markup({skinKey:identity.skinKey}, {variant:"avatar", className:"pa-owner-avatar"}) || "";
+  }
+
+  // Owner art comes only from the named leaderboard/preview projection.
+  // Anonymous and historical flows do not resolve current player appearance.
+  function ownerBadge(identity) {
+    const avatar = ownerAvatar(identity);
+    return avatar ? `<span class="pa-owner-badge">${avatar}<span>Owner</span></span>` : "";
+  }
+
   function renderDefenseReport(row,hasRanked) {
     if (!row) return "";
     const outcome = offlineOutcome("defense", row.winner);
@@ -821,16 +833,16 @@
       "Your shared companion is no longer eligible. Share an eligible equipped companion or stop sharing.") :
       "Your companion is not available to others.";
     const portraits = [];
-    const identity = row => {
+    const identity = (row, namedPreview = false) => {
       const pet = challengePet(row), index = portraits.push(pet) - 1;
       return `<div class="pa-current"><div class="pa-art" data-pa-challenge-art="${index}" aria-hidden="true"></div>
-        <div><strong>${e(pet.name)}</strong><p class="pa-muted">Lv ${shown(row.level)} · ${e(label(row.archetype))}</p></div></div>`;
+        <div><strong>${e(pet.name)}</strong><p class="pa-muted">Lv ${shown(row.level)} · ${e(label(row.archetype))}</p>${namedPreview ? ownerBadge(row.ownerIdentity) : ""}</div></div>`;
     };
     const optIn = x.defenseMode === "legacy" && hasPet && !active && !x.pending ? button("register","Share equipped companion") : "";
     const rivals = x.rivals.map(card => `<div class="pa-card pa-compact">${identity(card)}
       <div class="pa-actions">${x.pending ? "" : button("preview",x.discoveryRanked ? "Check ranked challenge" : "Preview opponent",card.rival)}</div></div>`).join("");
     const rated = x.pending ? x.pendingRanked : Boolean(x.preview?.ranked);
-    const preview = x.preview ? `<section class="pa-card pa-compact"><h3 data-pa-challenge-preview tabindex="-1">Ready to challenge</h3>${identity(x.preview)}
+    const preview = x.preview ? `<section class="pa-card pa-compact"><h3 data-pa-challenge-preview tabindex="-1">Ready to challenge</h3>${identity(x.preview, x.previewOrigin === "ranking")}
       ${!x.pending ? rivalryMarkup(x.preview.ranked?.rivalry) : ""}
       <p class="pa-muted">${rated ? "Ranked companion challenge · affects Arena standings." : "Unranked · no rewards"}</p><div class="pa-actions">${button("start",x.pending ? (rated ? "Confirm ranked result" : "Confirm previous battle") : (rated ? "Start ranked battle" : "Start battle"), "", true)}
       ${x.pending ? "" : button("dismiss",x.previewOrigin === "history" ? "Back to Battle History" : x.previewOrigin ? "Back to Leaderboard" : "Choose a different opponent")}</div></section>` : "";
@@ -1246,13 +1258,23 @@
       `<div class="pa-rank-entry">${content}</div>`;
     const named = state.offline.defenseMode === "automatic";
     const canDiscover = named && state.offline.available && !queueInfo() && !state.pending && !state.offline.pending;
+    const companions = [];
+    const podiumCompanion = row => {
+      if (!row.companion || typeof row.companion.species !== "string") return "";
+      const pet = challengePet(row.companion);
+      if (!pet.image) return "";
+      const name = pet.name;
+      const i = companions.push(pet) - 1;
+      return `<span class="pa-podium-companion" aria-hidden="true"><span class="pa-art" data-pa-podium-art="${i}"></span></span><span class="pa-podium-companion-name" title="${e(name)}">${e(name)}</span>`;
+    };
+    const rankOwner = row => `<span class="pa-rank-owner">${ownerAvatar(row.ownerIdentity)}<strong title="${e(row.name)}">${e(row.name)}</strong></span>`;
     const podium = model.rows.slice(0, 3).map(row =>
       `<li class="pa-podium-slot" data-place="${row.position}" ${row.you ? 'data-you="true"' : ''}>${entry(row,
-        `<span class="pa-podium-place">#${row.position}</span><strong title="${e(row.name)}">${e(row.name)}</strong><span class="pa-rank-points">${row.points} pts</span>`)}
+        `${podiumCompanion(row)}<span class="pa-podium-place">#${row.position}</span>${rankOwner(row)}<span class="pa-rank-points">${row.points} pts</span>`)}
       </li>`).join("");
     const table = model.rows.slice(3).map(row =>
       `<li class="pa-rank-row" ${row.you ? 'data-you="true"' : ''}>${entry(row,
-        `<span>#${row.position}</span><strong title="${e(row.name)}">${e(row.name)}</strong><span class="pa-rank-points">${row.points} pts</span>`)}</li>`).join("");
+        `<span>#${row.position}</span>${rankOwner(row)}<span class="pa-rank-points">${row.points} pts</span>`)}</li>`).join("");
     const own = model.self ? `<p><strong>#${model.self.position}</strong> · ${model.self.points} pts · ${model.self.wins} W / ${model.self.losses} L</p>`
       : '<p class="pa-muted">Finish a ranked duel to place. Practice is not ranked.</p>';
     target.innerHTML = `<section class="pa-hall" data-pa-ranking>
@@ -1270,6 +1292,7 @@
         <div class="pa-actions">${canDiscover ? '<button type="button" data-pa-offline="open-ranked">Browse anonymous companions</button>' : ""}<button type="button" data-pa-rank-queue>Go to live matchmaking</button></div>
       </div>
     </section>`;
+    target.querySelectorAll("[data-pa-podium-art]").forEach(node => renderArt(node, companions[node.dataset.paPodiumArt]));
   }
 
   async function loadRanking() {

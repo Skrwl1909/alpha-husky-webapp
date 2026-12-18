@@ -611,3 +611,10 @@
 @keyframes duel-hurt {from{transform:translateY(-33.3333%)}to{transform:translate(-60%,-33.3333%)}}
 @keyframes duel-thrust {18%{translate:calc(-4px * var(--dir)) 2px}32%,42%{translate:calc(13px * var(--dir)) calc(16px * var(--rise) - 2px)}80%{translate:0 1px}}
 @keyframes duel-recoil {18%{translate:var(--motion-recoil-x) var(--motion-recoil-y);filter:brightness(2.3)}}
+
+/* Shared player identity stays separate from companion/squad art. */
+#tacticalOpsRoot .t-arena-player-id{display:flex;align-items:center;gap:.34rem;min-width:0}
+#tacticalOpsRoot .t-arena-player-id>.t-arena-portrait{display:grid;place-items:center;width:24px;height:24px;flex:0 0 24px;margin:0;border-radius:5px;overflow:hidden}
+#tacticalOpsRoot .t-arena-player-id>.t-arena-portrait>svg{width:14px;height:14px}
+#tacticalOpsRoot .t-arena-player-id>strong,#tacticalOpsRoot .t-arena-player-id>span:not(.t-arena-portrait){min-width:0;overflow-wrap:anywhere}
+#tacticalOpsRoot .t-arena-podium .t-arena-player-id{flex-direction:column;text-align:center}

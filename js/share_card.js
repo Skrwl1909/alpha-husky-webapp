@@ -224,10 +224,8 @@
     return S.moment;
   }
 
-  function activeSkinUrl(player) {
-    const skin = player?.skin || {};
-    // Skin may be a URL string in the canonical profile. Never substitute an avatar.
-    return txt((typeof skin === "string" ? skin : (skin.url || skin.img || skin.preview_url || skin.previewUrl)) || player?.heroImg || "/assets/skins/lunarhowl_skin.webp");
+  function activeSkinArt(player) {
+    return window.AHPlayerIdentity?.resolve(player, {variant:"fullBody"}) || {};
   }
   function frameUrl(player) { const f = player?.frame || {}; return txt(f.url || f.img || f.preview_url || f.previewUrl || ""); }
 
@@ -642,14 +640,15 @@
     setStatus("Loading card artwork…");
     const player = S.player || {};
     const badges = publicBadges(player);
+    const skinArt = activeSkinArt(player);
     const [skin, frame, background, ...badgeImgs] = await Promise.all([
-      loadImage(activeSkinUrl(player)),
+      loadImage(skinArt.src),
       loadImage(frameUrl(player)),
       S.mode === "identity" ? loadIdentityBackground(player)
         : (S.mode === "moment" && S.moment ? loadMomentBackground() : Promise.resolve(null)),
       ...badges.map((b) => loadImage(b.icon))
     ]);
-    S.skinReady = !!(activeSkinUrl(player) && skin);
+    S.skinReady = !!(skinArt.verified && skin);
     if (S.mode === "moment" && !S.moment) {
       S.blob = null; S.upload = null;
       if (S.objectUrl) URL.revokeObjectURL(S.objectUrl); S.objectUrl = "";
