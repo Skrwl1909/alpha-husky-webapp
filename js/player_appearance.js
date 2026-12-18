@@ -114,7 +114,7 @@
     const art = key && owns(catalog, key) ? catalog[key] : null;
     const legacy = staticUrl(legacyUrl || p.avatar?.img || p.avatarUrl || p.avatar_url);
     if (variant === "fullBody") {
-      const matchingLocal = key === "lunarhowl" ? DEFAULT_URL : localArt[key];
+      const matchingLocal = key === "lunarhowl" ? DEFAULT_URL : (owns(localArt,key) ? localArt[key] : "");
       // Never silently publish a different skin on share cards when art is missing.
       // Record-provided skin URLs remain valid for skins with no local full-body still.
       const src = url && (!byUrl(url) || !key || byUrl(url) === key) ? url :

@@ -24,6 +24,7 @@ assert.equal(id.resolve({skinKey:"new_skin",avatarUrl:moon.avatar}).src,"");
 assert.equal(id.resolve({skinKey:"new_skin"},{allowPlaceholder:true}).src,"/assets/player_identity/unavailable.svg");
 assert.equal(id.resolve({}).src,"");
 assert.equal(id.resolve({skinKey:"constructor"}).src,"");
+assert.equal(id.resolve({skinKey:"constructor"},{variant:"fullBody"}).src,"");
 assert.equal(id.resolve({skinKey:"coldncursed_warden"}).src,"");
 assert.equal(id.resolve({skin_url:"https://invalid.example/skins/frostborn_skin.webp"}).src,"");
 assert.equal(id.resolve({avatarUrl:"/x/..//invalid.example/abc.webp"}).src,"");
