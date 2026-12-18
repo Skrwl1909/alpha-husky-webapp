@@ -8,7 +8,6 @@ const fail=():never=>{throw new FoundationProgressionError("invalid_tactical_are
 const nat=(v:unknown):v is number=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=0;
 const text=(v:unknown):v is string=>typeof v==="string"&&v.length>0&&v.length<=160;
 const id=(v:unknown):v is string=>text(v)&&/^[a-z0-9:_-]+$/i.test(v);
-const publicSkinKey=(v:unknown)=>typeof v==="string"&&/^[a-zA-Z0-9_-]{1,64}$/.test(v)?v:undefined;
 const localArt=(v:unknown)=>typeof v==="string"&&/^\/(?:images|assets)\/[\w/.-]+\.(?:webp|png|jpe?g)$/i.test(v)&&!v.split("/").includes("..")?v:undefined;
 export const arenaRosterArt:Record<string,string>={
   alpha:"/images/tactical_ops/alpha-portrait.jpg",
@@ -31,14 +30,14 @@ export type ArenaView = {battle:BattleState;score:{ally:number;enemy:number};res
 export type ArenaRankReceipt = {rated:true;change:{delta:number;points:number;position:number}|null};
 export type ArenaQualification = {rated:boolean;reason:"pair_limit"|"rating_gap"|"training"|"disabled"|null};
 export type ArenaRankPosition = {points:number;position:number};
-export type ArenaRankRow = ArenaRankPosition & {name:string;you:boolean;challenge:ArenaOpponent|null;skinKey?:string};
+export type ArenaRankRow = ArenaRankPosition & {name:string;you:boolean;challenge:ArenaOpponent|null};
 export type ArenaLeaderboard = {rows:ArenaRankRow[];self:ArenaRankPosition|null};
 export type ArenaPreview = {ally:ArenaRosterUnit[];enemy:ArenaRosterUnit[];ranking?:ArenaQualification};
 export type ArenaMatch = ArenaView & {id:string;revision:number;legal:ArenaLegal[];ranking?:ArenaRankReceipt};
-export type ArenaRosterUnit = {name:string;role:string;hp:number;atk:number;def?:number;spd:number;move:number;discipline:string|null;portrait?:string;skinKey?:string;skills:{name:string;id?:string}[]};
-export type ArenaOpponent = {id:string;name:string;training:boolean;composition:string[];skinKey?:string};
+export type ArenaRosterUnit = {name:string;role:string;hp:number;atk:number;def?:number;spd:number;move:number;discipline:string|null;portrait?:string;skills:{name:string;id?:string}[]};
+export type ArenaOpponent = {id:string;name:string;training:boolean;composition:string[]};
 export type ArenaHistory = {id:string; direction:"attack"|"defense"; opponent:string; training:boolean; revision:number|null;
-  result:ArenaOutcome["outcome"]; finishedAt:number; you:number; rival:number; challenge:ArenaOpponent|null;opponentSkinKey?:string};
+  result:ArenaOutcome["outcome"]; finishedAt:number; you:number; rival:number; challenge:ArenaOpponent|null};
 type ArenaStatChange = {unit:"alpha"|"pet";stat:"hp"|"atk"|"def"|"spd";published:number;current:number};
 function statChanges(raw:unknown):ArenaStatChange[] {
   if(!Array.isArray(raw)||raw.length>8)return [];
@@ -111,14 +110,14 @@ function roster(raw:unknown):ArenaRosterUnit[] {
   return list.map(v=>{
     const u=obj(v);
     if(!text(u.name)||!text(u.role)||!nat(u.hp)||!nat(u.atk)||!nat(u.spd)||!nat(u.move)||!Array.isArray(u.skills)||u.skills.length>16)fail();
-    return {name:u.name,role:u.role,hp:u.hp,atk:u.atk,def:nat(u.def)?u.def:undefined,spd:u.spd,move:u.move,discipline:text(u.discipline)?u.discipline:null,portrait:art(u.portrait)??art(u.sprite),skinKey:publicSkinKey(u.skinKey),
+    return {name:u.name,role:u.role,hp:u.hp,atk:u.atk,def:nat(u.def)?u.def:undefined,spd:u.spd,move:u.move,discipline:text(u.discipline)?u.discipline:null,portrait:art(u.portrait)??art(u.sprite),
       skills:(u.skills as unknown[]).map(k=>{const skill=obj(k),name=skill.name;if(!text(name))return fail();return {name,id:id(skill.id)?skill.id:undefined};})};
   });
 }
 function opponent(raw:unknown):ArenaOpponent {
   const r=obj(raw);
   if(!id(r.id)||!text(r.name)||typeof r.training!=="boolean"||!Array.isArray(r.composition)||r.composition.length>3||!r.composition.every(text))return fail();
-  return {id:r.id,name:r.name,training:r.training,composition:r.composition,skinKey:r.training?undefined:publicSkinKey(r.skinKey)};
+  return {id:r.id,name:r.name,training:r.training,composition:r.composition};
 }
 function squad(raw:unknown):string[] {
   if(!Array.isArray(raw)||raw.length!==3||!raw.every(id)||new Set(raw).size!==3||raw[0]!=="alpha")return fail();
@@ -137,7 +136,7 @@ function competition(raw:unknown):ArenaCompetition {
     const challenge=h.challenge===null?null:opponent(h.challenge);
     if(challenge?.training||h.training&&(challenge||h.direction==="defense"))return fail();
     return {id:h.id,direction:h.direction,opponent:h.opponent,training:h.training,revision:h.revision,
-        result:h.result,finishedAt:h.finishedAt,you:h.you,rival:h.rival,challenge,opponentSkinKey:h.training?undefined:publicSkinKey(h.opponentSkinKey)} as ArenaHistory;
+        result:h.result,finishedAt:h.finishedAt,you:h.you,rival:h.rival,challenge} as ArenaHistory;
   });
   return {build:{savedSquadIds:b.savedSquadIds===null?null:squad(b.savedSquadIds),
     published:p?{name:p.name as string,squadIds:squad(p.squadIds),composition:p.composition as string[],available:p.available===true,freshness:p.freshness==="outdated"||p.freshness==="current"?p.freshness:undefined,statChanges:statChanges(p.statChanges)}:null},history};
@@ -155,7 +154,7 @@ function leaderboard(raw:unknown):ArenaLeaderboard{
     if(!text(r.name)||typeof r.you!=="boolean")return fail();
     const challenge=r.challenge===null?null:opponent(r.challenge);
     if(challenge&&(r.you||challenge.training))return fail();
-    return {...rankPosition(r),name:r.name,you:r.you,challenge,skinKey:publicSkinKey(r.skinKey)};
+    return {...rankPosition(r),name:r.name,you:r.you,challenge};
   });
   return {rows,self:v.self===null?null:rankPosition(v.self)};
 }

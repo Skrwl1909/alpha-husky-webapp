@@ -6,19 +6,28 @@ import {createServer} from "vite";
 import {chromium} from "playwright";
 
 const root=process.cwd(), refs=JSON.parse(gunzipSync(readFileSync("tools/fixtures/tactical-arena-v1-browser.json.gz")));
-const state=structuredClone(refs.find(x=>x.path.endsWith("/tactical-arena/state")).result);
-const preview=structuredClone(refs.find(x=>x.path.endsWith("/tactical-arena/preview")).result);
-const rival={id:"qa-rival",name:"LongNameForInactiveRival0000000",training:false,composition:["Howler","CNC","Shadow"],skinKey:"lunarhowl"};
-state.opponents=[rival,{...rival,id:"qa-legacy",name:"Unknown human skin",skinKey:undefined}];
-state.leaderboard={self:{position:1,points:42},rows:[
-  {position:1,points:42,name:"Owner",you:true,challenge:null},
+const actual=process.env.IDENTITY_QA_TACTICAL_CAPTURE?JSON.parse(readFileSync(process.env.IDENTITY_QA_TACTICAL_CAPTURE,"utf8")):null;
+const state=actual?.state??structuredClone(refs.find(x=>x.path.endsWith("/tactical-arena/state")).result);
+const preview=actual?.preview??structuredClone(refs.find(x=>x.path.endsWith("/tactical-arena/preview")).result);
+const historyReplay=actual?.historicalReplay;
+const trainingPreview=actual?.trainingPreview??structuredClone(refs.find(x=>x.path.endsWith("/tactical-arena/preview")).result);
+const rival={id:"704ecab090fe4fc1af5fa0f5f9c9ab43",name:"Player build 2A3D5F",training:false,composition:["Howler","CNC","Shadow"],skinKey:"lunarhowl"};
+if(!actual){
+ // Unexpected fields must never reveal the real player behind an opaque alias.
+ const alpha=preview.preview.lineups.enemy.find(row=>row.role==="alpha");
+ alpha.skinKey="lunarhowl";
+ alpha.portrait="/assets/player_identity/v1/lunarhowl-avatar.webp";
+ state.opponents=[rival,...state.opponents.filter(entry=>entry.training)];
+ state.leaderboard={self:{position:1,points:42},rows:[
+  {position:1,points:42,name:"Player build 8CB54F",you:true,challenge:null},
   {position:2,points:40,name:rival.name,you:false,challenge:rival,skinKey:"lunarhowl"},
-  {position:3,points:39,name:"Legacy rival",you:false,challenge:null,skinKey:"https://example.invalid/not-art"},
-]};
-state.competition={build:{savedSquadIds:null,published:null},history:[
-  {id:"qa-tape-1",direction:"defense",opponent:"Frozen rival",training:false,result:"victory",revision:null,finishedAt:1764270700,you:3,rival:1,challenge:rival,opponentSkinKey:"lunarhowl"},
-  {id:"qa-tape-2",direction:"defense",opponent:"Unknown historical rival",training:false,result:"draw",revision:null,finishedAt:1764270600,you:1,rival:1,challenge:rival},
-]};
+  {position:3,points:39,name:"Player squad",you:false,challenge:null,skinKey:"https://example.invalid/not-art"},
+ ]};
+ state.competition={build:{savedSquadIds:null,published:null},history:[
+  {id:"qa-tape-1",direction:"defense",opponent:rival.name,training:false,result:"victory",revision:null,finishedAt:1764270700,you:3,rival:1,challenge:rival,opponentSkinKey:"lunarhowl"},
+  {id:"qa-tape-2",direction:"defense",opponent:"Player squad",training:false,result:"draw",revision:null,finishedAt:1764270600,you:1,rival:1,challenge:null},
+ ]};
+}
 const appearance=readFileSync(process.env.IDENTITY_QA_RESOLVER||"js/player_appearance.js","utf8");
 const registry=process.env.IDENTITY_QA_ART||"js/player_identity_art.js";
 const authored=readFileSync(registry,"utf8");
@@ -33,14 +42,15 @@ import{useBattleStore as store}from"/tactical-ops-src/store/battleStore.ts";
 import{loadArenaState}from"/tactical-ops-src/host/tacticalArena.ts";
 import{resolvePlayerIdentity}from"/tactical-ops-src/host/identity.ts";
 import{TACTICAL_CSS}from"/tactical-ops-src/styles.ts";
-const state=${JSON.stringify(state)}, preview=${JSON.stringify(preview)};
+const state=${JSON.stringify(state)}, preview=${JSON.stringify(preview)}, training=${JSON.stringify(trainingPreview)}, replay=${JSON.stringify(historyReplay??null)};
 window.__PROFILE__={nickname:"Fixture Howler",tacticalEquippedSkinKey:"frostborn"};
 store.setState({identity:resolvePlayerIdentity()});
 window.qaCalls=[];
-window.apiPost=async route=>{
+window.apiPost=async (route,body)=>{
  window.qaCalls.push(route);
  if(route.endsWith("/state")) return structuredClone(state);
- if(route.endsWith("/preview")) return structuredClone(preview);
+ if(route.endsWith("/preview")) return structuredClone(state.opponents.some(o=>o.id===body?.opponentId&&o.training)?training:preview);
+ if(route.endsWith("/replay")&&replay&&body?.matchId===replay.replay.id) return structuredClone(replay);
  throw new Error("Unexpected mutating route: "+route);
 };
 window.changeSkin=key=>{
@@ -52,7 +62,7 @@ const mode=new URLSearchParams(location.search).get("mode");
 const root=createRoot(document.getElementById("tacticalOpsRoot"));
 if(mode==="arena") {
  const initial=await loadArenaState();
- root.render(React.createElement(TacticalArena,{initial,onExit:()=>{}}));
+ root.render(React.createElement(TacticalArena,{initial,onExit:()=>{},defense:replay?{id:replay.replay.id,pending:false}:undefined}));
 } else {
  const p={version:1,revision:10,foundationStage:"completed",completed:true,activeRunId:null,operations:{}};
  store.setState({progression:p,screen:"brief",foundationCompleted:true,progressionStatus:"ready",progressionCommitPending:false,
@@ -97,35 +107,43 @@ try{
   }
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.goto(origin+"/@identity-fixture?mode=arena");
+  if(actual) await page.getByRole("button",{name:"Battle",exact:true}).click();
   const slots=page.getByRole("group",{name:"Squad slots"});
   await slots.waitFor();
   assert.equal(await slots.locator("img").first().getAttribute("src"),baseline?"/images/tactical_ops/alpha-portrait.jpg":frost);
   if(!baseline){
    const rivalSlot=page.locator(".t-arena-rivals .t-arena-portrait").first();
-   await page.waitForFunction(src=>document.querySelector(".t-arena-rivals .t-arena-portrait img")?.getAttribute("src")===src,lunar);
-   await page.getByRole("combobox",{name:"Opponent",exact:true}).selectOption("qa-legacy");
-   await page.waitForFunction(()=>!document.querySelector(".t-arena-rivals>div:first-child img")&&Boolean(document.querySelector(".t-arena-rivals>div:nth-child(2) img")));
-   assert.equal(await rivalSlot.locator("svg").count(),1,"Unknown human skin must not inherit the stock Alpha image");
+   await page.waitForFunction(()=>Boolean(document.querySelector(".t-arena-rivals>div:nth-child(2) img")));
+   assert.equal(await rivalSlot.locator("img").count(),0,"Aliased human opposite an own skin must never reveal skin or default art");
+   assert.equal(await rivalSlot.locator("svg").count(),1,"Aliased commander has a neutral emblem");
+   await page.getByRole("combobox",{name:"Opponent",exact:true}).selectOption("reach");
+   await page.waitForFunction(()=>document.querySelector(".t-arena-rivals>div:first-child img")?.getAttribute("src")==="/images/tactical_ops/alpha-portrait.jpg");
   }
   await page.getByRole("button",{name:"Ranking",exact:true}).click();
   const podium=page.getByRole("list",{name:"Top 3"});
   await podium.waitFor();
   if(!baseline){
-   assert.equal(await podium.locator('[data-place="1"] img').getAttribute("src"),frost);
-   assert.equal(await podium.locator('[data-place="2"] img').getAttribute("src"),lunar);
+   assert.equal(await podium.locator('[data-you="true"] img').getAttribute("src"),frost);
+   assert.equal(await podium.locator('[data-you="false"] img').count(),0,"Aliased rivals never render extra skin fields");
   }
   assert.equal(await podium.locator('[data-place="3"] img').count(),0,"Do not guess malformed/legacy rival art");
   if(out)await page.screenshot({path:out+"/tactical-arena-ranking-"+width+".png",fullPage:true});
   await page.getByRole("button",{name:"Battle History",exact:true}).click();
   const history=page.locator(".t-arena-history");
   await history.waitFor();
-  if(!baseline) assert.equal(await history.locator("li").nth(0).locator("img").getAttribute("src"),lunar);
-  assert.equal(await history.locator("li").nth(1).locator("img").count(),0,"No historical skin inferred from current challenge");
+  assert.equal(await history.locator("li img").count(),0,"No historical skin inferred from extra fields or current challenge");
+  if(actual){
+   await page.getByRole("button",{name:"Replay duel",exact:true}).click();
+   const historic=page.getByRole("region",{name:"Recorded duel replay"});
+   await historic.waitFor();
+   assert(await historic.locator('img[src="/images/tactical_ops/alpha.png"]').count()>0,"Replay uses the frozen worker sprite, not current owner art");
+   assert.equal(await historic.locator('img[src^="/assets/player_identity/"]').count(),0);
+  }
   assert.deepEqual(errors,[]);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-  assert(await page.evaluate(()=>window.qaCalls.every(x=>x.endsWith("/state")||x.endsWith("/preview"))));
+  assert(await page.evaluate(()=>window.qaCalls.every(x=>x.endsWith("/state")||x.endsWith("/preview")||x.endsWith("/replay"))));
   ++count;
   await page.close();
  }
- console.log("PASS Tactical identity "+(baseline?"baseline capture":"candidate")+": "+count+" widths, actual brief and Arena components; local fixture only; own skin refresh, frozen/legacy fallback, podium/history role, no mutations.");
+ console.log("PASS Tactical identity "+(baseline?"baseline capture":"candidate")+": "+count+" widths, actual brief and Arena components; "+(actual?"exact BE-generated capture":"captured/synthetic probes")+"; own refresh, frozen legacy, aliased vs training roles, no mutations.");
 }finally{await browser.close();await server.close();}
