@@ -255,9 +255,16 @@ function Portrait({src,skinKey,historical=false,own=false}:{src?:string;skinKey?
   const art=skinKey||own?resolveIdentityArt({skinKey},{variant:"avatar",historical},own):{};
   return <IdentityImage src={art.src||art.fallbackSrc||src} fallbackSrc={art.fallbackSrc} emptyIcon />;
 }
-function Composition({name,units,side,commanderSkin}:{name:string;units:ArenaRosterUnit[];side:"ally"|"enemy";commanderSkin?:string}){
+/** Generic battle assets do not identify a named human with unknown skin. */
+function lineupPortrait(unit:ArenaRosterUnit, humanRival:boolean): string|undefined {
+  if(humanRival&&unit.role==="alpha"){
+    return unit.portrait===arenaRosterArt.alpha||unit.portrait===baseAlphaArt?undefined:unit.portrait;
+  }
+  return unit.portrait??arenaRosterArt[unit.role];
+}
+function Composition({name,units,side,commanderSkin,training=false}:{name:string;units:ArenaRosterUnit[];side:"ally"|"enemy";commanderSkin?:string;training?:boolean}){
   return <section className="t-arena-roster" data-side={side}><h3>{name}</h3>{units.length?<ul>{units.map((u,i)=><li key={i}>
-    <div className="t-arena-preview-id"><span className="t-arena-portrait"><Portrait src={u.portrait??arenaRosterArt[u.role]} own={side==="ally"&&u.role==="alpha"} skinKey={u.role==="alpha"?(side==="ally"?(commanderSkin??u.skinKey):(u.skinKey??commanderSkin)):undefined}/></span><strong>{arenaName(u.name)}</strong></div>
+    <div className="t-arena-preview-id"><span className="t-arena-portrait"><Portrait src={lineupPortrait(u,side==="enemy"&&!training)} own={side==="ally"&&u.role==="alpha"} skinKey={u.role==="alpha"?(side==="ally"?(commanderSkin??u.skinKey):(u.skinKey??commanderSkin)):undefined}/></span><strong>{arenaName(u.name)}</strong></div>
     <span>{u.hp} HP · {u.atk} ATK</span>
     <details><summary aria-label={`Inspect ${arenaName(u.name)} build`}>Build details</summary>
       <small>{u.discipline?u.discipline+" · ":""}{u.def==null?"":`${u.def} DEF · `}{u.spd} SPD · {u.move} MOVE</small>
@@ -532,7 +539,7 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
           <div className="t-arena-rivals" aria-label="Opponent lineup">{[0,1,2].map(i=>{
             const rival=preview?.enemy[i];
             return <div key={i}>
-              <span className="t-arena-portrait"><Portrait src={rival?(rival.portrait??arenaRosterArt[rival.role]):undefined} skinKey={rival?.role==="alpha"&&!enemy?.training?(rival.skinKey??enemy?.skinKey):undefined}/></span>
+              <span className="t-arena-portrait"><Portrait src={rival?lineupPortrait(rival,!enemy?.training):undefined} skinKey={rival?.role==="alpha"&&!enemy?.training?(rival.skinKey??enemy?.skinKey):undefined}/></span>
               <strong>{rival?arenaName(rival.name):enemy?.composition[i]??"—"}</strong>
             </div>;
           })}</div>
@@ -563,7 +570,7 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
           </div>
           <details className="t-arena-intel">
             <summary>Compare squads & skills</summary>
-            <div className="t-arena-compositions"><Composition side="ally" name="Your build" commanderSkin={ownSkin} units={preview?.ally??[]}/><Composition side="enemy" name="Opponent" commanderSkin={enemy?.training?undefined:enemy?.skinKey} units={preview?.enemy??[]}/></div>
+            <div className="t-arena-compositions"><Composition side="ally" name="Your build" commanderSkin={ownSkin} units={preview?.ally??[]}/><Composition side="enemy" name="Opponent" training={enemy?.training} commanderSkin={enemy?.training?undefined:enemy?.skinKey} units={preview?.enemy??[]}/></div>
           </details>
           </>:<>
             {snapshot}
