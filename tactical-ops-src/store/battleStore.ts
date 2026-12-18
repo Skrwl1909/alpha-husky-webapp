@@ -403,10 +403,17 @@ export const useBattleStore = create<Store>((set, get) => {
           impact?.startsWith("cnc_") ? "precision" : impact?.startsWith("pet_") ? "claw" : undefined);
         set({ impactId: ev.unitId, impactKey: impactSeq++ });
         const next = events[index + 1];
+        // BLEED ticks carry a companion ticker, not a new weapon contact.
+        const bleed = !impact && !hostile && next?.type === "ticker" && next.text?.endsWith("  ·  BLEED") === true
+          && next.text === `${get().battle.units.find(unit=>unit.id===ev.unitId)?.name}  ·  BLEED`;
+        const death = bleed ? events[index + 2] : next;
+        const rendSibling = !bleed && !hostile && contactEffect?.confirmedCue?.kind==="rend" &&
+          contactEffect.confirmedCue.targets.some(target=>target.id===ev.unitId);
+        const visualContact = rendSibling ? "alpha_rend" : impact;
         const defeatText = next?.type === "defeat" && next.unitId === ev.unitId ? next.text || "DOWN" : undefined;
         pushFloat(ev.unitId, ev.text, ev.kind ?? "dmg", defeatText, confirmedBeat(ev,{
-          hasHowl:confirmedHowl, contact:impact, hostile, defeat:!!defeatText,
-          from:hostile ? hostileScene?.from : impact ? contactEffect?.from : undefined
+          hasHowl:confirmedHowl, contact:visualContact, hostile, bleed, defeat:death?.type==="defeat" && death.unitId===ev.unitId,
+          from:hostile ? hostileScene?.from : visualContact ? contactEffect?.from : undefined
         }));
         await wait(360);
         if (g !== runGen) return;

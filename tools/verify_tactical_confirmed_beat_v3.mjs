@@ -10,6 +10,9 @@ assert.equal(confirmedBeat(target,{contact:"pet_hamstring"}).kind,"claw");
 assert.equal(confirmedBeat(target,{hostile:true,contact:"alpha_strike"}).kind,"machine");
 assert.equal(confirmedBeat(target,{contact:"constructor"}).kind,"kinetic");
 assert.equal(confirmedBeat(target,{hasHowl:true}),undefined);
+assert.deepEqual(confirmedBeat(target,{bleed:true}),{kind:"bleed",grade:"normal"});
+assert.deepEqual(confirmedBeat(target,{bleed:true,defeat:true}),{kind:"bleed",grade:"decisive"});
+assert.deepEqual(confirmedBeat({...target,type:"status",text:"BLEED"},{defeat:true}),{kind:"bleed",grade:"normal"});
 for (const amount of [0,-1,Infinity,NaN,undefined,"7"]) {
   assert.equal(confirmedBeat({...target,amount},{defeat:true}),undefined);
   assert.equal(confirmedBeat({...target,amount,type:"heal"},{}),undefined);

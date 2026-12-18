@@ -1315,8 +1315,8 @@ export function BattleScreen() {
             const impactDuration = traveling ? effect.durationMs - combatFxContactMs(combatFx) : effect.durationMs;
             if(effect.confirmedCueSibling)return null;
             const cue=effect.confirmedCue;
-            // Howl keeps its shipped renderer and fallback unmodified.
-            if(cue?.kind==="howl")return <ConfirmedSkillFx key={effect.id} cue={cue} units={units} project={fieldPercent} ms={impactDuration} premiumHowl/>;
+            // Keep the shipped Howl renderer and fallback; the confirmed crescent is Standard-only.
+            if(cue?.kind==="howl")return <ConfirmedSkillFx key={effect.id} cue={cue} units={units} project={fieldPercent} ms={impactDuration} premiumHowl lunarSignature={!historicalReplay}/>;
             // Low-motion/low-bandwidth modes keep the shipped lightweight cue,
             // rather than substituting a heavier legacy contact sheet.
             if(!mayLoadLivingAtlas()&&(cue?.kind==="pack"||cue?.kind==="suppression"))
