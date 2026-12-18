@@ -42,7 +42,7 @@ const cors = { 'Access-Control-Allow-Origin':'*', 'Access-Control-Allow-Headers'
 
 function fixture(developed, slow) {
   let fangs = developed ? null : rust, activeSkin = developed ? skin : null;
-  let gearLevel = 1, delay = 0;
+  let gearLevel = 1, delay = 0, nextProfileGate = null;
   const calls = [];
   const firstSignal = {eligible:false,state:'COMPLETED'};
   function state() {
@@ -64,7 +64,11 @@ function fixture(developed, slow) {
       const profile = canonicalProfile();
       let value={ok:false,reason:'fixture_not_required'};
       if(p==='/mobile/auth/start-new') value={ok:true,session_token:'ARMORY_FIXTURE_TOKEN',expires_in:3600,guest_recovery_token:'ARMORY_FIXTURE_RECOVERY'};
-      if(p==='/webapp/profile') value={ok:true,profile};
+      if(p==='/webapp/profile') {
+        value={ok:true,profile};
+        const hold=nextProfileGate; nextProfileGate=null;
+        if (hold) {hold.started(); await hold.gate;}
+      }
       if(p==='/webapp/player/profile') value={ok:true,player:{...profile,name:profile.nickname,stats:equipped.stats,loadout:equipped.slots}};
       if(p==='/webapp/tutorial/state') value={ok:true,data:{first_signal:firstSignal}};
       if(p==='/webapp/missions/state') value={ok:true,data:{firstSignal}};
@@ -101,7 +105,13 @@ function fixture(developed, slow) {
     if (slow && (/equipped_v2\.css$/.test(p) || /frostborn_skin\.webp$/.test(p))) await new Promise(done=>setTimeout(done,260));
     return bytes ? r.fulfill({body:bytes,contentType:mime[extname(path)]||'application/octet-stream'}) : r.fulfill({status:404});
   }
-  return {calls,route,setSkin:s=>activeSkin=s,setDelay:t=>delay=t};
+  return {calls,route,setSkin:s=>activeSkin=s,setDelay:t=>delay=t,holdNextProfile(){
+    let started, release;
+    const captured=new Promise(r=>{started=r;});
+    const gate=new Promise(r=>{release=r;});
+    nextProfileGate={started,gate};
+    return {captured,release};
+  }};
 }
 
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--no-sandbox']});
@@ -232,14 +242,22 @@ try {
       await page.waitForFunction(()=>document.getElementById('skinButtons'));
       await page.evaluate(async()=>{await window.ensureSkinsLoaded(window.apiPost);await window.Skins.open();});
       await page.locator('#skinButtons [data-skin="shardglass"]').click();
+      // Regression: a GET-equivalent profile read started before equip must not win.
+      const oldProfile=scenario.holdNextProfile();
+      await page.evaluate(()=>{void window.loadProfile();});
+      await oldProfile.captured;
+      const equippedResponse=page.waitForResponse(r=>r.url().endsWith("/webapp/skins/equip"));
       await page.locator('#equipSkin').click();
+      await equippedResponse;
+      oldProfile.release();
       await page.waitForFunction(()=>window.__PROFILE__?.skin?.key==='shardglass');
       assert(scenario.calls.some(x=>x.p==='/webapp/skins/equip'&&x.body.skin===altSkin.key));
       await page.reload({waitUntil:'domcontentloaded'});
       await page.waitForFunction(()=>window.Equipped?.open && window.__PROFILE__?.uid==='armory-fixture');
       await page.evaluate(()=>window.PlayerProfile.open("armory-fixture",{source:"field_record_self"}));
       const profile=page.locator('#playerProfileBack');
-      assert.match(await profile.locator('img.pp-skin').evaluate(el=>el.getAttribute("src")),/shardglass_skin\.webp/);
+      const portrait=profile.locator('img.pp-identity-portrait');
+      assert.match(await portrait.evaluate(async el=>{await el.decode();return el.currentSrc;}),/player_identity\/v1\/shardglass-portrait\.webp/);
       await page.evaluate(()=>window.PlayerProfile.close());
       await openArmory(page);
       assert.match(await art.evaluate(el=>el.currentSrc),/shardglass_skin\.webp/);
