@@ -42,8 +42,9 @@ const output=process.env.IDENTITY_SCREENSHOTS;
 if (output) await mkdir(output,{recursive:true});
 try {
   for (const width of [320,390,430]) {
+    const measured={};
     for (const variant of ["current","legacy",...(baseline?["baseline"]:[])]) {
-      const legacy = variant !== "current";
+      const legacy = variant === "legacy";
       const page=await browser.newPage({viewport:{width,height:820},isMobile:true,hasTouch:true,reducedMotion:"reduce"});
       const writes=[], errors=[];
       page.setDefaultTimeout(9000);
@@ -103,6 +104,21 @@ try {
         assert.match(await champion.locator("[data-pa-podium-art] img").getAttribute("src"),/husky_alpha\.webp$/);
         assert.match(await d.locator('[data-place="3"] [data-pa-podium-art] img').getAttribute("src"),/icywolf_alpha\.webp$/);
         assert.equal(await champion.getByText("Husky Alpha",{exact:true}).count(),1);
+        measured[variant]=await d.locator(".pa-podium").evaluate(stage=>{
+          const heading=stage.parentElement.querySelector(".pa-rank-heading").getBoundingClientRect();
+          return [...stage.querySelectorAll(".pa-podium-slot:has(.pa-podium-companion)")].map(slot=>{
+            const rect=sel=>slot.querySelector(sel).getBoundingClientRect();
+            const font=sel=>Number.parseFloat(getComputedStyle(slot.querySelector(sel)).fontSize);
+            const companion=rect("[data-pa-podium-art] img");
+            return {place:slot.dataset.place, artHeight:companion.height, avatarHeight:rect(".pa-owner-avatar").height,
+              clearsHeading:companion.top>=heading.bottom, scorePx:font(".pa-rank-points"),
+              companionNameFits:slot.querySelector(".pa-podium-companion-name").scrollWidth<=rect(".pa-podium-companion-name").width+1};
+          });
+        });
+        if (variant==="current") for (const row of measured[variant]) {
+          assert(row.artHeight >= row.avatarHeight * 2.6 && row.clearsHeading,JSON.stringify(row));
+          assert(row.scorePx>=12 && row.companionNameFits,JSON.stringify(row));
+        }
       }
       assert((await champion.boundingBox()).height>=44);
       assert.equal(await d.evaluate(el=>el.scrollWidth<=el.clientWidth),true);
@@ -119,6 +135,13 @@ try {
       assert.equal(await d.locator(".pa-owner-avatar").count(),0); // No current-profile enrichment into history.
       assert.deepEqual(writes,[]); assert.deepEqual(errors,[]);
       await page.close();
+    }
+    if (baseline) {
+      for (const row of measured.current) {
+        const previous=measured.baseline.find(x=>x.place===row.place);
+        assert(previous && row.artHeight>=previous.artHeight*1.1, JSON.stringify({width,row,previous}));
+      }
+      console.log("PLAYER_IDENTITY_PODIUM_METRICS",JSON.stringify({width,...measured}));
     }
   }
   console.log("PLAYER_IDENTITY_PET_ARENA PASS Chromium 320/390/430; named ranking/preview, companion art, anonymous privacy, historical replay, legacy fallback; zero mutations.");
