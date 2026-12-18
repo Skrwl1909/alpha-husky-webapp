@@ -419,6 +419,10 @@
         else clickLegacy(".btn.howlboard") || clickLegacy("button.btn.howlboard");
         break;
 
+      case "arena_alerts":
+        openArenaAlerts();
+        return;
+
       case "mailbox":
         if (typeof window.Mailbox?.open === "function") window.Mailbox.open();
         else clickLegacy(".btn.mailbox") || clickLegacy("button.btn.mailbox");

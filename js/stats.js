@@ -11,6 +11,8 @@
   let _loadSeq = 0;
   let _hubGoalSeq = 0;
   let _lastStats = null;
+  let _hubStatsSession;
+  let _hubStats = null;
   let _lastMystats = null;
   let _progressionExtras = {
     badgeCount: 0,
@@ -2668,6 +2670,7 @@
     }
 
     const hubGoalSeq = ++_hubGoalSeq;
+    const hubStatsSession = window.__ahAlphaAccountSession;
     const now = Date.now();
 
     try {
@@ -2684,9 +2687,12 @@
         return;
       }
 
-      if (hubGoalSeq !== _hubGoalSeq) return;
+      if (hubGoalSeq !== _hubGoalSeq || hubStatsSession !== window.__ahAlphaAccountSession) return;
 
       _lastStats = stats;
+      _hubStats = stats;
+      _hubStatsSession = hubStatsSession;
+      window.dispatchEvent(new Event("ah:hub-progress-changed"));
       renderHubGoalCard(stats, _progressionExtras);
       renderHubSignalPathCard(stats, _progressionExtras);
 
@@ -2823,6 +2829,18 @@
     }
   }
 
+  Stats.getHubProgress = function () {
+    const stats = _hubStats;
+    if (!stats) return null;
+    const accountStillMatches = _hubStatsSession === window.__ahAlphaAccountSession;
+    if (!accountStillMatches) return null;
+    const xp = stats?.xp;
+    return {
+      level: stats.level,
+      xp: xp?.current_in_level ?? stats.xpCur,
+      needed: xp?.needed_for_next_level ?? stats.xpNeed,
+    };
+  };
   Stats.refresh = load;
   Stats.refreshHubGoal = refreshHubGoal;
   Stats.open = function(options = {}){ if(STATS3_ENABLED){ window.AlphaStats3?.reset(); if(options?.tab === "build") window.AlphaStats3?.openTab?.("build"); } show(); load(); };

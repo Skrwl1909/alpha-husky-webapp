@@ -6775,19 +6775,31 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
 
 
 
-<!-- Alpha Husky — Living Network HUB V2 (presentation only, real systems underneath) -->
-<div id="hubBack" class="ah-back ah-hub-premium ah-hub-network-v2 ah-hub-network-v3" style="display:none">
-  <div class="ah-panel ah-hub-command-panel" role="dialog" aria-modal="true" aria-label="Alpha Husky living network hub">
+<!-- Alpha Husky — Command Hub V4 (presentation only, real systems underneath) -->
+<div id="hubBack" class="ah-back ah-hub-premium ah-hub-network-v2 ah-hub-network-v3 ah-command-v4" style="display:none">
+  <div class="ah-panel ah-hub-command-panel" role="dialog" aria-modal="true" aria-label="Alpha Husky command hub">
     <div class="ah-panel-hd ahn-header">
       <div class="ahn-header-brand">
         <span class="ahn-header-crest" aria-hidden="true"><span class="ahn-glyph ahn-glyph--network-core"></span></span>
         <div class="ah-hub-head-copy"><div class="ah-title">ALPHA HUSKY</div><div class="ah-hub-head-sub">Command Network</div></div>
       </div>
+      <div class="ah4-tools">
+        <button class="ah4-tool" type="button" data-action="mailbox" aria-label="Open Field Mailbox" title="Field Mailbox"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3z M3 7l9 6 9-6"/></svg><span data-ah4-mail-count hidden></span></button>
+        <button class="ah4-tool" type="button" data-action="arena_alerts" data-ah4-notifications hidden aria-label="Arena notification preferences" title="Arena notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18h14l-2-3v-4a5 5 0 0 0-10 0v4z M10 21h4"/></svg></button>
+        <button class="ah4-tool" type="button" data-action="quests" aria-label="Open Quest Board" title="Quest Board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4z M4 10h16 M8 3v5 M16 3v5 M8 14h2 M14 14h2"/></svg></button>
+      </div>
       <button class="ah-x" data-close="hubBack" aria-label="Close Hub" type="button">✕</button>
     </div>
     <main class="ah-panel-scroll ah-hub-command-body" id="ahnHubScroll">
+      <div class="ah4-brief">
+        <button class="ah4-identity" type="button" data-action="profile">
+          <img src="/assets/images/hub_v4/howler-insignia.webp" alt="" width="64" height="64" decoding="async">
+          <span><strong data-ah4-name>Field Record</strong><small data-ah4-level hidden></small><small data-ah4-xp hidden></small><progress data-ah4-progress max="1" value="0" aria-label="XP toward next level" hidden></progress></span>
+        </button>
+        <button class="ah4-moon" type="button" data-hub-route="bloodmoon"><i aria-hidden="true"></i><span><strong>Blood Moon</strong><small data-ah4-phase>Open Tower</small></span></button>
+      </div>
       <section class="ahn-signal-card" aria-label="Current player objective">
-        <div class="ahn-signal-top"><span><i aria-hidden="true"></i><span class="ahn-glyph ahn-glyph--signal" aria-hidden="true"></span> CURRENT SIGNAL</span><span class="ahn-signal-identity">PACK COMMAND</span></div>
+        <div class="ahn-signal-top"><span><i aria-hidden="true"></i><span class="ahn-glyph ahn-glyph--signal" aria-hidden="true"></span> YOUR NEXT OBJECTIVE</span><span class="ahn-signal-identity">COMMAND BRIEF</span></div>
         <div class="ahn-signal-content" id="ahnSignalContent">
           <div id="hubStoryRoot"></div>
           <div id="hubPursuitRoot" hidden></div>
@@ -6799,58 +6811,56 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
           <button type="button" data-hub-retry hidden>Retry signal</button>
         </div>
       </section>
+      <section class="ah4-activity" aria-label="Living World activity" hidden>
+        <h2>Living World</h2>
+        <button type="button" data-action="mailbox" data-ah4-defense hidden></button>
+        <button type="button" data-action="arena" data-ah4-live hidden>Live opponent waiting <span aria-hidden="true">›</span></button>
+        <button type="button" data-action="quests" data-ah4-daily hidden>Daily objectives available <span aria-hidden="true">›</span></button>
+      </section>
       <div class="ahn-command-network" id="ahnNetworkStage">
         <section class="ahn-command-group" aria-labelledby="ahnDeployTitle">
           <h2 class="ahn-command-heading" id="ahnDeployTitle">Deploy</h2>
           <div class="ahn-command-deploy">
-          <button type="button" class="ahn-node ahn-node--ops" data-action="tactical_ops" aria-label="Open Tactical Ops">
-            <img src="/assets/images/hub_v3/tactical-ops-banner.webp" alt="" decoding="async" fetchpriority="high">
-            <span class="ahn-node-label"><span class="ahn-glyph ahn-glyph--tactical-ops" aria-hidden="true"></span><span>Tactical Ops</span></span>
-          </button>
-          <button type="button" class="ahn-node ahn-node--moon" data-action="moonlab" aria-label="Open MoonLab">
-            <img src="/assets/images/hub_v3/moonlab-banner.webp" alt="" loading="eager" width="960" height="384">
-            <span class="ahn-node-label"><span class="ahn-glyph ahn-glyph--moonlab" aria-hidden="true"></span><span>MoonLab</span></span>
-          </button>
-          <button type="button" class="ahn-node ahn-node--arena" data-action="arena" aria-label="Open Pet Arena" aria-describedby="ahnPetArenaReason">
-            <span class="ahn-arena-waiting" data-pack-signal-status aria-live="polite" hidden>Opponent waiting</span>
-            <img src="/assets/images/hub_v3/pet-arena-banner.webp" alt="" loading="eager" width="960" height="384">
-            <span class="ahn-node-label"><svg viewBox="0 0 32 32" class="ahn-arena-crest" aria-hidden="true" fill="none" stroke="currentColor"><ellipse cx="16" cy="21" rx="12" ry="6"/><path d="m16 6 8 14H8L16 6Z" opacity=".55"/><circle cx="16" cy="7" r="2"/><circle cx="24" cy="20" r="2"/><circle cx="8" cy="20" r="2"/></svg><span><strong>Pet Arena</strong><small id="ahnPetArenaReason">Duel or train your companion</small></span></span>
-          </button>
+            <button type="button" class="ahn-node ahn-node--arena ah4-flagship" data-action="arena" aria-label="Open Pet Arena" aria-describedby="ahnPetArenaReason">
+              <img src="/assets/images/hub_v4/arena-rivals.webp" alt="" width="560" height="370" decoding="async">
+              <span class="ahn-arena-waiting" data-pack-signal-status aria-live="polite" hidden>Opponent waiting</span>
+              <span class="ah4-flag-copy"><small>Companion duels</small><strong>Pet Arena</strong><span id="ahnPetArenaReason">Challenge ranked rivals</span><em>Enter Arena <b aria-hidden="true">›</b></em></span>
+            </button>
+            <button type="button" class="ahn-node ahn-node--ops ah4-flagship" data-action="tactical_ops" aria-label="Open Tactical Ops" aria-describedby="ah4OpsContext">
+              <img src="/assets/images/hub_v3/tactical-ops-banner.webp" alt="" width="1200" height="480" decoding="async">
+              <span class="ah4-flag-copy"><small>Squad operations</small><strong>Tactical Ops</strong><span id="ah4OpsContext">Campaign &amp; field missions</span><em>Open War Table <b aria-hidden="true">›</b></em></span>
+            </button>
           </div>
-          <button type="button" class="ahn-arena-shortcut" data-action="tactical_arena" aria-label="Open Tactical Arena" aria-describedby="ahnTacticalArenaReason">
-            <span class="ahn-glyph ahn-glyph--tactical-ops" aria-hidden="true"></span>
-            <span><strong>Tactical Arena</strong><small id="ahnTacticalArenaReason">Train your squad or challenge a saved player build</small></span>
-            <span class="ahn-arena-arrow" aria-hidden="true">›</span>
-          </button>
         </section>
-        <button class="ahn-directory-trigger" data-hub-open-systems aria-expanded="false" aria-controls="hubSystemsDrawer" type="button">
-          <svg class="ahn-command-links" viewBox="0 0 360 76" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-            <path d="M48 38H96L111 15H212L224 5H290 M48 38H83L98 62H170L179 70H240 M48 38H88L105 53H312L329 40H349"/>
-            <path class="ahn-command-links-energy" d="M49 38H96L111 15H168 M49 38H83L98 62H153 M255 53H312L329 40H349"/>
-          </svg>
-          <span class="ahn-command-core" aria-hidden="true">
-            <span class="ahn-command-core-light"></span>
-            <span class="ahn-command-core-ring"></span>
-            <span class="ahn-command-core-orbit"></span>
-            <img src="/assets/images/hub_v2/ahn_network_core.webp" alt="" decoding="async">
-          </span>
-          <span class="ahn-command-directory-copy"><strong>All Systems</strong><small>Open systems directory</small></span><span class="ahn-directory-arrow" aria-hidden="true">›</span>
-        </button>
-        <section class="ahn-command-group" aria-labelledby="ahnStrengthenTitle">
-          <h2 class="ahn-command-heading" id="ahnStrengthenTitle">Strengthen</h2>
-          <div class="ahn-command-strengthen">
-          <button type="button" class="ahn-node ahn-node--pets" data-action="pets" aria-label="Open Pets">
-            <img src="/assets/images/hub_v2/ahn_pets.webp" alt="" decoding="async" fetchpriority="low">
-            <span class="ahn-node-label"><span class="ahn-glyph ahn-glyph--pets" aria-hidden="true"></span><span>Pets</span></span>
-          </button>
-          <button type="button" class="ahn-node ahn-node--forge" data-action="forge" aria-label="Open Forge">
-            <img src="/assets/images/hub_v2/ahn_forge.webp" alt="" decoding="async" fetchpriority="low">
-            <span class="ahn-node-label"><span class="ahn-glyph ahn-glyph--forge" aria-hidden="true"></span><span>Forge</span></span>
-          </button>
-          <button type="button" class="ahn-node ahn-node--inventory" data-hub-route="inventory" aria-label="Open Inventory">
-            <img src="/assets/images/hub_v2/ahn_inventory.webp" alt="" decoding="async" fetchpriority="low">
+        <section class="ahn-command-group" aria-labelledby="ah4MoreTitle">
+          <h2 class="ahn-command-heading" id="ah4MoreTitle">More to play</h2>
+          <div class="ah4-grid">
+            <button type="button" class="ah4-mini ahn-arena-shortcut" data-action="tactical_arena" aria-label="Open Tactical Arena" aria-describedby="ahnTacticalArenaReason"><span class="ahn-glyph ahn-glyph--tactical-ops" aria-hidden="true"></span><strong>Tactical Arena</strong><small id="ahnTacticalArenaReason">Squad PvP</small></button>
+            <button type="button" class="ah4-mini" data-action="moonlab" aria-label="Open MoonLab"><img src="/assets/images/hub_v3/moonlab-banner.webp" alt="" loading="lazy" decoding="async"><span class="ahn-glyph ahn-glyph--moonlab" aria-hidden="true"></span><strong>MoonLab</strong><small>Boss ladder</small></button>
+            <button type="button" class="ah4-mini" data-hub-route="bloodmoon" aria-label="Open Blood Moon Tower"><span class="ahn-glyph ahn-glyph--siege" aria-hidden="true"></span><strong>Blood Moon Tower</strong></button>
+            <button type="button" class="ah4-mini" data-hub-route="map" aria-label="Open World Map"><img src="/assets/images/hub_v4/map-tile.webp" alt="" loading="lazy" decoding="async"><span class="ahn-glyph ahn-glyph--war-map" aria-hidden="true"></span><strong>World Map</strong></button>
+          </div>
+        </section>
+        <section class="ahn-command-group" aria-labelledby="ahnStrengthenTitle" id="ah4Strengthen" tabindex="-1">
+          <h2 class="ahn-command-heading" id="ahnStrengthenTitle">Strengthen your pack</h2>
+          <div class="ah4-grid ahn-command-strengthen">
+            <button type="button" class="ah4-mini" data-action="pets" aria-label="Open Pets"><img src="/assets/images/hub_v4/pets-tile.webp" alt="" loading="lazy" decoding="async"><span class="ahn-glyph ahn-glyph--pets" aria-hidden="true"></span><strong>Pets</strong></button>
+            <button type="button" class="ah4-mini" data-action="adopt" aria-label="Open Adoption Center"><span class="ahn-glyph ahn-glyph--factions" aria-hidden="true"></span><strong>Adopt Center</strong></button>
+            <button type="button" class="ah4-mini" data-action="forge" aria-label="Open Forge"><img src="/assets/images/hub_v4/forge-tile.webp" alt="" loading="lazy" decoding="async"><span class="ahn-glyph ahn-glyph--forge" aria-hidden="true"></span><strong>Forge</strong></button>
+                      <button type="button" class="ahn-node ahn-node--inventory" data-hub-route="inventory" aria-label="Open Inventory">
+            <img src="/assets/images/hub_v4/inventory-tile.webp" alt="" decoding="async" loading="lazy">
             <span class="ahn-node-label"><span class="ahn-glyph ahn-glyph--inventory" aria-hidden="true"></span><span>Inventory</span></span><span class="ahn-node-unseen" hidden>NEW ITEMS</span>
           </button>
+          </div>
+        </section>
+        <section class="ahn-command-group" aria-labelledby="ah4ServicesTitle">
+          <h2 class="ahn-command-heading" id="ah4ServicesTitle">Pack Operations</h2>
+          <div class="ah4-grid ah4-services">
+            <button type="button" class="ah4-mini" data-action="quests"><span class="ahn-glyph ahn-glyph--story" aria-hidden="true"></span><strong>Quest Board</strong></button>
+            <button type="button" class="ah4-mini" data-action="shop"><span class="ahn-glyph ahn-glyph--inventory" aria-hidden="true"></span><strong>Shop</strong></button>
+            <button type="button" class="ah4-mini" data-hub-route="recovery"><span class="ahn-glyph ahn-glyph--oracle" aria-hidden="true"></span><strong>Lucky Wheel</strong></button>
+            <button type="button" class="ah4-mini" data-hub-route="pack_comms"><span class="ahn-glyph ahn-glyph--pack-comms" aria-hidden="true"></span><strong>Pack Comms</strong></button>
+            <button type="button" class="ah4-mini ahn-directory-trigger" data-hub-open-systems aria-expanded="false" aria-controls="hubSystemsDrawer"><span class="ahn-glyph ahn-glyph--all-systems" aria-hidden="true"></span><strong>All Systems</strong></button>
           </div>
         </section>
       </div>
@@ -6870,6 +6880,7 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
             <button class="ah-tile" data-action="tactical_ops" type="button"><img src="/assets/images/hub_v3/tactical-ops-banner.webp" alt="" decoding="async" loading="lazy"><b>Tactical Ops</b></button>
             <button class="ah-tile" data-action="moonlab" type="button"><img src="/assets/images/hub_v3/moonlab-banner.webp" alt="" decoding="async" loading="lazy"><b>MoonLab</b></button>
             <button class="ah-tile" data-action="arena" type="button"><img src="/assets/images/hub_v3/pet-arena-banner.webp" alt="" decoding="async" loading="lazy"><b>Pet Arena</b></button>
+            <button class="ah-tile" data-action="tactical_arena" type="button"><span class="ahn-glyph ahn-glyph--tactical-ops" aria-hidden="true"></span><b>Tactical Arena</b></button>
             <button class="ah-tile" data-action="missions" type="button"><span class="ahn-glyph ahn-glyph--tactical-ops" aria-hidden="true"></span><b>Missions</b></button>
             <button class="ah-tile" data-hub-route="bloodmoon" type="button"><span class="ahn-glyph ahn-glyph--moonlab" aria-hidden="true"></span><b>Blood Moon Tower</b></button>
             <button class="ah-tile" data-hub-route="siege" type="button"><img src="/assets/images/hub_v2/ahn_siege.webp" alt="" decoding="async" loading="lazy"><b>Siege</b></button>
@@ -6951,6 +6962,7 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
           <h3 class="ah-system-section-title">Services</h3>
           <div class="ah-system-grid">
             <button class="ah-tile" data-action="mailbox" type="button"><span class="ahn-glyph ahn-glyph--signal" aria-hidden="true"></span><b>Mailbox</b></button>
+            <button class="ah-tile" data-hub-route="recovery" type="button"><span class="ahn-glyph ahn-glyph--oracle" aria-hidden="true"></span><b>Lucky Wheel</b></button>
             <button class="ah-tile" data-action="faq" type="button"><span class="ahn-glyph ahn-glyph--directory" aria-hidden="true"></span><b>FAQ</b></button>
             <button class="ah-tile" data-action="support" type="button"><span class="ahn-glyph ahn-glyph--support" aria-hidden="true"></span><b>Support</b></button>
             <button class="ah-tile" id="ahAddToHomeTile" data-action="add_to_home" type="button" hidden><span class="ah-hub-tile-icon" aria-hidden="true"></span><b>Add to Home</b></button>
@@ -6989,8 +7001,8 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
     <nav class="ahn-footer" aria-label="Hub quick navigation">
       <button type="button" class="ahn-footer-item is-current" data-hub-nav="hub" aria-current="page"><span class="ahn-glyph ahn-glyph--home" aria-hidden="true"></span><small>HUB</small></button>
       <button type="button" class="ahn-footer-item" data-hub-route="map"><span class="ahn-glyph ahn-glyph--war-map" aria-hidden="true"></span><small>MAP</small></button>
-      <button type="button" class="ahn-footer-item" data-hub-open-systems aria-label="All Systems" aria-expanded="false" aria-controls="hubSystemsDrawer"><span class="ahn-glyph ahn-glyph--all-systems" aria-hidden="true"></span><small>ALL SYSTEMS</small></button>
-      <button type="button" class="ahn-footer-item" data-hub-open-pack aria-expanded="false" aria-controls="hubSystemsDrawer"><span class="ahn-glyph ahn-glyph--pack-comms" aria-hidden="true"></span><small>PACK</small></button>
+      <button type="button" class="ahn-footer-item" data-action="arena" aria-label="Open Pet Arena"><span class="ahn-glyph ahn-glyph--pets" aria-hidden="true"></span><small>PET ARENA</small></button>
+      <button type="button" class="ahn-footer-item" data-hub-scroll-pack aria-label="Go to Strengthen Your Pack"><span class="ahn-glyph ahn-glyph--pack-comms" aria-hidden="true"></span><small>PACK</small></button>
       <button type="button" class="ahn-footer-item" data-action="profile"><span class="ahn-glyph ahn-glyph--profile" aria-hidden="true"></span><small>PROFILE</small></button>
     </nav>
   </div>
@@ -8181,7 +8193,7 @@ body.bc-open #ahCommunityBtn{
     var q = encodeURIComponent(String(ver || "dev"));
     var link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "/css/hub_premium.css?v=" + q + "-hub-network-concentric-v1-reward-guide-p3b1-hub-v3-live-core-pack-signal-presence-v1-frostbound-discovery-p0-arena-alerts-v1";
+    link.href = "/css/hub_premium.css?v=" + q + "-hub-network-concentric-v1-reward-guide-p3b1-hub-v3-live-core-pack-signal-presence-v1-frostbound-discovery-p0-arena-alerts-v1-command-hub-v4";
     document.head.appendChild(link);
   })(window.WEBAPP_VER);
   </script>
@@ -13144,9 +13156,9 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 <script>document.write('<script src="js/map_sections_v2.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-ftue-bloodmoon-marker-20261012-world-map-v3-unified-regions-v2') + '"><\/script>');</script>
 <script>document.write('<script src="js/player_profile.js?service=1&rewardguide=hub-p3b1&identity=armory-v1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/field_record.js?service=1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
-<script src="js/mailbox.js?v=field-defense-report-v1"></script>
+<script src="js/mailbox.js?v=field-defense-report-v1-command-hub-v4"></script>
 <script>document.write('<script src="js/campaign.js?v=' + encodeURIComponent(window.WEBAPP_VER + "-archive-honors-v1") + '"><\/script>');</script>
-<script>document.write('<script src="js/story_delivery.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-session-closure-v1-journey-v1-navfix') + '"><\/script>');</script>
+<script>document.write('<script src="js/story_delivery.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-session-closure-v1-journey-v1-navfix-command-hub-v4') + '"><\/script>');</script>
 <script src="/js/updates.js?v=WEBAPP_VER"></script>
 <link rel="stylesheet" href="/css/phantom_echo.css?v=pe-p0a-1">
 <script src="js/pet_sprite.js?v=living-frostbound-motion-v6-visible-v2-base-icy-v1"></script>
@@ -13380,7 +13392,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 
   const v = window.WEBAPP_VER || "dev";
   const s = document.createElement("script");
-  s.src = "/js/stats.js?v=" + encodeURIComponent(v) + "-stats3-telegram-safe1";
+  s.src = "/js/stats.js?v=" + encodeURIComponent(v) + "-stats3-telegram-safe1-command-hub-v4";
 
   s.onload = () => {
     console.log("[Stats] script loaded:", s.src);
@@ -13625,9 +13637,9 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 </script>
   
 <script>document.write('<script src="/js/living_world.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
-<script>document.write('<script src="/js/hub_premium.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-first-session-hub-v1-hub-v3"><\/script>');</script>
+<script>document.write('<script src="/js/hub_premium.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-first-session-hub-v1-hub-v3-command-hub-v4"><\/script>');</script>
 <script>document.write('<script src="/js/reward_guide_shell.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-p3c2-loot-authority-v1"><\/script>');</script>
-<script>document.write('<script src="/js/home_nav.js?v=navbar-v3-arena-engagement-v1-pet-entry-v1-' + encodeURIComponent(window.WEBAPP_VER) + '-hub-v3"><\/script>');</script>
+<script>document.write('<script src="/js/home_nav.js?v=navbar-v3-arena-engagement-v1-pet-entry-v1-' + encodeURIComponent(window.WEBAPP_VER) + '-hub-v3-command-hub-v4"><\/script>');</script>
 <script>document.write('<script src="/js/discovery_guide.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="/js/scout_guide.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="/js/first_session_spine.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>

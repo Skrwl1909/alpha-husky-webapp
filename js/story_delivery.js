@@ -1159,12 +1159,14 @@
       if (currentList?.dataset.routes === renderKey) return scf;
       root.innerHTML = '<div class="ahs-story-card ahs-activity-card"><div class="ahs-story-pad">'
         + '<ul class="ahs-activity-list" aria-label="Available activities">'
-        + choices.map(function (choice) {
+        + choices.map(function (choice, index) {
           return '<li><button class="ahs-activity-go" type="button" data-activity="' + esc(choice.id)
             + '" aria-labelledby="ahs-activity-title-' + esc(choice.id) + '" aria-describedby="ahs-activity-detail-' + esc(choice.id) + '">'
             + '<span><strong id="ahs-activity-title-' + esc(choice.id) + '">' + esc(choice.title) + '</strong><small id="ahs-activity-detail-' + esc(choice.id) + '">'
             + esc(choice.detail) + '</small></span>'
-            + '<span class="ahs-route-arrow" aria-hidden="true">›</span></button></li>';
+            + ((index === 0 && choice.label && hub?.classList.contains("ah-command-v4"))
+              ? '<span class="ah4-objective-action" aria-hidden="true">' + esc(choice.label) + ' ›</span>'
+              : '<span class="ahs-route-arrow" aria-hidden="true">›</span>') + '</button></li>';
         }).join("")
         + '</ul><small role="status" data-activity-status></small></div></div>';
       root.querySelector(".ahs-activity-list").dataset.routes = renderKey;
@@ -1352,6 +1354,15 @@
     observeNextMove: observeNextMove,
     openNextMove: openNextMove,
     validatedHubTacticalEntry: validatedHubTacticalEntry,
+    getHubTacticalContext: function () {
+      if (!returnReady || returnPromise) return "";
+      if (acceptedTacticalRun()) return "Saved operation ready to resume";
+      var chapter = nextMoveState.foundation?.tacticalChapter;
+      if (chapter?.status === "COMPLETED") return "Campaign chapter completed";
+      if (chapter?.status !== "ACTIVE" || !Array.isArray(chapter.completedMissionIds)) return "";
+      var cleared = new Set(chapter.completedMissionIds.filter(function (id) { return typeof id === "string" && !!id; })).size;
+      return cleared ? cleared + (cleared === 1 ? " chapter mission cleared" : " chapter missions cleared") : "Campaign chapter active";
+    },
     resolveNextMove: resolveNextMove,
     contextualDiscoveryReady: contextualDiscoveryReady,
     resolve: resolve,
