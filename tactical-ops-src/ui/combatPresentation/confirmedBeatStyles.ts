@@ -113,7 +113,7 @@ export const CONFIRMED_BEAT_CSS = `
  0%,10%{opacity:0;transform:translate(-50%,-68%) scale(.62)}
  42%{opacity:.96} 100%{opacity:0;transform:translate(-50%,-90%) scale(1)}
 }
-:where(html.ah-perf-lite,body.ah-perf-lite) #tacticalOpsRoot .t-battle .t-confirmed-beat{
+:where(html.ah-perf-lite,body.ah-perf-lite) #tacticalOpsRoot .t-battle .t-confirmed-beat[data-grade]{
  width:43px;height:36px;animation-name:t-confirmed-beat-lite;animation-duration:225ms;
 }
 :where(html.ah-perf-lite,body.ah-perf-lite) #tacticalOpsRoot .t-confirmed-beat .t-beat-form{opacity:1;stroke-width:3}
