@@ -1,0 +1,150 @@
+{
+  "kit": "Alpha Husky Frostbound Ring Production Kit V1",
+  "kit_zip_sha256": "06105567e9f4edaa6791c60bbe3e65a7b97dc171f102f4d4865f4481aea26ecf",
+  "source_atlas_sha256": "dd58e86e25af29b95991c55a73de78a82cba4741539fa8c11be7b65755ba1b39",
+  "assets": [
+    {
+      "path": "images/pet_arena/frostbound-v1/backgrounds/arena-home.webp",
+      "kit_path": "assets/backgrounds/arena-home.webp",
+      "width": 627,
+      "height": 364,
+      "bytes": 74102,
+      "alpha": false,
+      "sha256": "0fd64ea02cc9f42585816123bb8ff80deb8634ac867025b5b85384cd9c76a1d6",
+      "usage": "Short Battle lobby hero, actual selected companion is separate canonical art."
+    },
+    {
+      "path": "images/pet_arena/frostbound-v1/banners/companion.webp",
+      "kit_path": "assets/banners/companion.webp",
+      "width": 100,
+      "height": 229,
+      "bytes": 6914,
+      "alpha": true,
+      "sha256": "49c500f9093470fd2b1a2f4fd5bb7214e768cf6e789bd40871fc8ba3871e8fb8",
+      "usage": "Small authored banner only on the My Companion hero."
+    },
+    {
+      "path": "images/pet_arena/frostbound-v1/icons/battle.webp",
+      "kit_path": "assets/icons/battle.webp",
+      "width": 68,
+      "height": 68,
+      "bytes": 6538,
+      "alpha": true,
+      "sha256": "79b4619ad07401b80f59ec7c72efe204bddc09a61e5aac82fd28ea3b6876a8db",
+      "usage": "Labeled Battle tab."
+    },
+    {
+      "path": "images/pet_arena/frostbound-v1/icons/companion.webp",
+      "kit_path": "assets/icons/companion.webp",
+      "width": 67,
+      "height": 68,
+      "bytes": 6250,
+      "alpha": true,
+      "sha256": "35828c640e16f6d9a82564ffb1f966a24e33ca3b9156b2d2b00e764a77530c6c",
+      "usage": "Labeled My Companion tab."
+    },
+    {
+      "path": "images/pet_arena/frostbound-v1/icons/history.webp",
+      "kit_path": "assets/icons/history.webp",
+      "width": 65,
+      "height": 68,
+      "bytes": 5920,
+      "alpha": true,
+      "sha256": "4cfff4d335564d8d8f431f0452b241ac170a963b3bb7a8d5c95c2aa22ba87f22",
+      "usage": "Labeled Battle History tab and archive header; one shared URL."
+    },
+    {
+      "path": "images/pet_arena/frostbound-v1/icons/leaderboard.webp",
+      "kit_path": "assets/icons/leaderboard.webp",
+      "width": 66,
+      "height": 68,
+      "bytes": 6156,
+      "alpha": true,
+      "sha256": "07c228bd3d6d354732153a9a84026e093e2839e26b5209cad1a7abdf4ee74690",
+      "usage": "Labeled Leaderboard tab."
+    },
+    {
+      "path": "images/pet_arena/frostbound-v1/icons/target.webp",
+      "kit_path": "assets/icons/target.webp",
+      "width": 60,
+      "height": 63,
+      "bytes": 5862,
+      "alpha": true,
+      "sha256": "535b24b8d2a1c5f17884ddc30768fab07654252b264b571ab90654151790b57c",
+      "usage": "Neutral visual anchor on authorized or anonymous opponent preview; never an identity."
+    },
+    {
+      "path": "images/pet_arena/frostbound-v1/resources/moonstone-orb.webp",
+      "kit_path": "assets/resources/moonstone-orb.webp",
+      "width": 67,
+      "height": 68,
+      "bytes": 2850,
+      "alpha": true,
+      "sha256": "502b11ffea4fa21b7b272d08849c161e7a1ba83bcaa4ea5c42a9d319776c5f10",
+      "usage": "Icon next to exact server-reported Moonstone Orb balance."
+    },
+    {
+      "path": "images/pet_arena/frostbound-v1/resources/rune-dust.webp",
+      "kit_path": "assets/resources/rune-dust.webp",
+      "width": 68,
+      "height": 68,
+      "bytes": 2420,
+      "alpha": true,
+      "sha256": "34259e6759988c6582365d3fc88f864567d461a91bc49e676845b82d47dec1a3",
+      "usage": "Icon next to exact server-reported Rune Dust balance."
+    },
+    {
+      "path": "images/pet_arena/frostbound-v1/results/defeat.webp",
+      "kit_path": "assets/results/defeat.webp",
+      "width": 87,
+      "height": 90,
+      "bytes": 3978,
+      "alpha": true,
+      "sha256": "74fc6fa95439d743f09f661d68dc624f8af93439960d77827c2a141977436c93",
+      "usage": "Confirmed loss in archive or settled result only."
+    },
+    {
+      "path": "images/pet_arena/frostbound-v1/results/defense.webp",
+      "kit_path": "assets/results/defense.webp",
+      "width": 85,
+      "height": 89,
+      "bytes": 3876,
+      "alpha": true,
+      "sha256": "23f0e7b504b199c886f95d0c1608d8b2a8bb93ea54655f5df55a6ccb6e59875d",
+      "usage": "Existing latest practice-defense summary (not a new outcome)."
+    },
+    {
+      "path": "images/pet_arena/frostbound-v1/results/victory.webp",
+      "kit_path": "assets/results/victory.webp",
+      "width": 117,
+      "height": 89,
+      "bytes": 5704,
+      "alpha": true,
+      "sha256": "b43b570fd681ae571c074f874b05b4513951129fb2fa6e4e7fca416200b4add7",
+      "usage": "Confirmed win in archive or settled result only."
+    },
+    {
+      "path": "images/pet_arena/frostbound-v1/status/equipped.webp",
+      "kit_path": "assets/status/equipped.webp",
+      "width": 29,
+      "height": 34,
+      "bytes": 1844,
+      "alpha": true,
+      "sha256": "484bc030a724c777266ca29262652f50ac78573fb4eb9dad88b5dba132d715c9",
+      "usage": "Only when the server-equipped ID matches the selected companion."
+    }
+  ],
+  "total_runtime_new_bytes": 132414,
+  "unchanged": [
+    "published full-resolution Ring and Hall scene",
+    "canonical companion portraits and atlases",
+    "existing Arena class and passive art"
+  ],
+  "excluded": [
+    "kit landscape battle and miniature leaderboard (existing production scenes are sharper and preserve placement)",
+    "raster buttons/frames and baked labels",
+    "status art that would add a fake state",
+    "optional FX and particles",
+    "review-only ranks and skills"
+  ]
+}

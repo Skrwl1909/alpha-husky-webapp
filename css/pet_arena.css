@@ -605,3 +605,357 @@
   padding-inline:0;
 }
 #petArenaModal .pa-hall .pa-podium:has(.pa-podium-companion) button .pa-rank-owner { padding-inline-end:8px; }
+
+/* Frostbound Ring premium shell. Keep all labels live and keep compact layouts
+   usable if glyphs fail to load. No ambient animations or new motion policy. */
+#petArenaModal .pa-ring-emblem {
+  display:block; width:25px; height:25px; object-fit:contain; flex:none;
+}
+#petArenaModal[data-pa-scene] .pa-panel {
+  background:linear-gradient(150deg,#182d38,#101a23 32%,#0b1218 78%);
+  border-color:#627d87;
+}
+#petArenaModal[data-pa-scene] .pa-head {
+  background:linear-gradient(105deg,#24414d,#14232b 60%,#10191f);
+  border-bottom-color:#a1c8c674;
+}
+#petArenaModal .pa-head .pa-kicker { color:#b1e7f0; }
+#petArenaModal .pa-tabs { gap:5px; padding:7px 9px 0; }
+#petArenaModal .pa-tabs:not(.pa-tabs-ranked) { grid-template-columns:repeat(3,minmax(0,1fr)); }
+#petArenaModal .pa-tabs.pa-tabs-ranked:has([data-pa-tab=history][hidden]) { grid-template-columns:repeat(3,minmax(0,1fr)); }
+#petArenaModal .pa-tabs:not(.pa-tabs-ranked):has([data-pa-tab=history][hidden]) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+#petArenaModal .pa-tabs button {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  min-height:55px; min-width:0; gap:3px;
+  border-radius:7px 7px 0 0; font-size:clamp(11px,3vw,13px);
+  background:#09141d60;
+}
+#petArenaModal .pa-tabs button .pa-ring-emblem { width:20px; height:20px; }
+#petArenaModal .pa-tabs button[aria-pressed=true] {
+  border-color:#edd39f; color:#fff2d8; background:linear-gradient(0deg,#3e392f,#1b3038 92%);
+}
+#petArenaModal [data-pa-content] > :not(:last-child) { margin-block-end:8px; }
+#petArenaModal .pa-ring-heading {
+  display:flex; align-items:center; gap:10px; min-width:0;
+}
+#petArenaModal .pa-ring-heading h3 { font:700 clamp(19px,5vw,27px)/1.12 Georgia,serif; color:#fff2d8; }
+#petArenaModal .pa-archive-heading,#petArenaModal .pa-rival-brief {
+  border-color:#507984b5; background:linear-gradient(130deg,#223d47,#111e28 79%);
+}
+#petArenaModal .pa-archive-records h4 { color:#f4dbac; margin-top:4px; }
+#petArenaModal .pa-history-receipt {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:8px; padding-block:10px;
+}
+#petArenaModal .pa-history-verdict { display:flex; align-items:center; gap:8px; min-width:0; }
+#petArenaModal .pa-history-verdict strong { color:#e1edf0; overflow-wrap:anywhere; }
+#petArenaModal [data-pa-history-outcome=victory] .pa-history-verdict strong { color:#f6da9c; }
+#petArenaModal [data-pa-history-outcome=defeat] .pa-history-verdict strong { color:#ffc8b8; }
+#petArenaModal .pa-history-receipt .pa-actions > button { flex:1 1 108px; }
+#petArenaModal .pa-defense-brief { border-inline-start:2px solid #91b8bc; }
+#petArenaModal .pa-rival-brief .pa-current {
+  grid-template-columns:minmax(84px,36%) minmax(0,1fr);
+  gap:10px; min-width:0; padding:7px; border-radius:9px;
+  background:linear-gradient(135deg,#112933,#0b181f 75%);
+}
+#petArenaModal .pa-rival-brief .pa-art { height:clamp(83px,25vw,124px); }
+#petArenaModal .pa-rival-brief .pa-current strong { display:block; color:#ffebc5; font-size:clamp(16px,5vw,22px); overflow-wrap:anywhere; }
+#petArenaModal .pa-rival-brief .pa-owner-badge { margin-top:4px; }
+#petArenaModal .pa-hall .pa-standing-record {
+  display:grid; grid-template-columns:.85fr 1fr 1.2fr; align-items:center; gap:4px; margin-block-start:5px;
+}
+#petArenaModal .pa-standing-record span { min-width:0; text-align:center; line-height:1.25; overflow-wrap:anywhere; }
+#petArenaModal .pa-standing-record span+span { border-inline-start:1px solid #839ba365; }
+#petArenaModal .pa-standing-record strong,#petArenaModal .pa-standing-record small { display:block; }
+#petArenaModal .pa-standing-record strong { color:#ffe9b3; font-variant-numeric:tabular-nums; font-size:clamp(13px,3.9vw,17px); }
+#petArenaModal .pa-standing-record small { color:#c5d4d9; font-size:11px; }
+@media(min-width:435px) {
+  #petArenaModal .pa-history-receipt { grid-template-columns:minmax(0,1fr) minmax(138px,1.1fr); }
+}
+
+/* Frostbound Ring lobby / companion. Canonical state and actions stay in Arena. */
+#petArenaModal .pa-current.pa-fr-hero {
+  position:relative; isolation:isolate; overflow:hidden;
+  display:grid; grid-template-columns:minmax(0,1.02fr) minmax(0,1fr);
+  gap:4px; align-items:center; min-height:clamp(152px,52vw,245px);
+  padding:14px 10px;
+  border:1px solid #80acbe88; border-radius:11px;
+  color:#f0f5fc;
+  background:
+    linear-gradient(90deg,#091522 2%,#091522e8 27%,#09152278 65%,#09152214),
+    linear-gradient(0deg,#08121bd9,transparent 70%),
+    url("/images/pet_arena/frostbound-v1/backgrounds/arena-home.webp") center 56%/cover no-repeat,
+    #172936;
+  box-shadow:inset 0 1px #ddf5fa20,inset 0 -10px 25px #06111d84;
+}
+#petArenaModal .pa-current.pa-fr-hero[data-pa-fr-hero="companion"] {
+  background:
+    linear-gradient(90deg,#0b1820 8%,#0b182060 70%,#0b182025),
+    radial-gradient(ellipse at 82% 72%,#36667b 0%,transparent 52%),
+    linear-gradient(145deg,#213b4c,#0c1721 65%);
+}
+#petArenaModal .pa-current.pa-fr-hero[data-pa-fr-hero="companion"]::before {
+  content:""; position:absolute; z-index:-1; pointer-events:none;
+  inset:0 9px auto auto; inline-size:clamp(30px,11%,49px); aspect-ratio:100/229;
+  opacity:.7; background:url("/images/pet_arena/frostbound-v1/banners/companion.webp") center top/contain no-repeat;
+}
+#petArenaModal .pa-fr-hero-copy {
+  min-width:0; z-index:1; grid-column:1; grid-row:1;
+  display:grid; gap:5px; align-content:center;
+}
+#petArenaModal .pa-fr-hero-copy h3 {
+  font:700 clamp(20px,6.15vw,33px)/1.06 Georgia,serif;
+  color:#fff1ce; text-shadow:0 2px 4px #030810;
+  overflow-wrap:anywhere;
+}
+#petArenaModal .pa-fr-hero-copy .pa-muted { color:#d1e4ed; line-height:1.34; }
+#petArenaModal .pa-fr-hero-copy .pa-stats summary { color:#d5eefb; }
+#petArenaModal .pa-current.pa-fr-hero .pa-fr-role {
+  grid-row:2; grid-column:1/-1;
+  border-top:1px solid #a2cce34f; padding-top:5px; color:#e0eef8;
+}
+#petArenaModal .pa-current.pa-fr-hero .pa-art {
+  grid-column:2; grid-row:1; align-self:end;
+  min-width:0; min-height:0; grid-template-rows:minmax(0,1fr);
+  height:clamp(132px,44vw,212px);
+  border:0; border-radius:0; background:none; box-shadow:none;
+}
+#petArenaModal .pa-current.pa-fr-hero .pa-art img {
+  min-width:0; min-height:0; object-position:center bottom;
+  filter:drop-shadow(0 8px 5px #02090cce);
+}
+#petArenaModal .pa-fr-identity-meta { display:flex; flex-wrap:wrap; align-items:center; gap:3px 6px; }
+#petArenaModal .pa-ring-emblem {
+  display:inline-block; flex:none; width:19px; height:19px; object-fit:contain;
+}
+#petArenaModal .pa-fr-equipped {
+  color:#cfe3c7; font-size:11px; font-weight:700; white-space:nowrap;
+}
+#petArenaModal .pa-fr-equipped .pa-ring-emblem { width:15px; height:17px; }
+#petArenaModal .pa-fr-lobby .pa-fr-find, #petArenaModal .pa-fr-companion .pa-fr-materials {
+  background:linear-gradient(150deg,#1a3344,#101c27 74%); border-color:#59818c8f;
+}
+#petArenaModal .pa-fr-lobby .pa-fr-find:has(.pa-fr-find-button) {
+  text-align:center; justify-items:center; padding:10px; gap:6px;
+}
+#petArenaModal .pa-fr-lobby .pa-fr-find-button {
+  width:min(100%,246px); min-height:46px;
+  border:1px solid #edc478; border-radius:7px; padding:7px 14px;
+  background:radial-gradient(ellipse at 50% 0%,#ffe6af 0%,#f5ce8b 48%,#d39852);
+  box-shadow:inset 0 0 0 2px #ffe5af3f,0 3px 10px #0006;
+  color:#1a1008; font-size:15px; font-weight:800;
+  text-shadow:0 1px 0 #ffe2a7a6;
+}
+#petArenaModal .pa-fr-lobby .pa-fr-find-button:not(:disabled):active { color:#080506; }
+#petArenaModal .pa-fr-lobby .pa-fr-rank { background:#14232f; border-color:#8c775275; }
+#petArenaModal .pa-fr-companion .pa-fr-materials { display:grid; gap:6px; }
+#petArenaModal .pa-fr-resource-row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+#petArenaModal .pa-fr-material {
+  min-width:0; display:flex; align-items:center; gap:6px;
+  color:#cce5f0; background:#0a1925; border:1px solid #58798867;
+  border-radius:7px; padding:7px 5px; font-size:13px; overflow-wrap:anywhere;
+}
+#petArenaModal .pa-fr-material strong { color:#fff0ce; }
+#petArenaModal .pa-fr-material .pa-ring-emblem { width:27px; height:27px; }
+#petArenaModal .pa-fr-passives-header { display:grid; gap:2px; padding:3px 2px 0; }
+#petArenaModal .pa-fr-companion .pa-passive { border-color:#4e748489; background:linear-gradient(155deg,#203848,#12212f 76%); }
+
+/* Frostbound Ring kit: paint only. Existing stage geometry, strike cues, focus,
+   HP, playback and the settlement receipt are intentionally left alone. */
+#petArenaModal .pa-duel .pa-duel-caption {
+  gap:8px;
+  min-width:0;
+  padding:5px 6px;
+  border-block-end:1px solid #7299ab35;
+}
+#petArenaModal .pa-duel .pa-duel-caption h3 {
+  color:#e7f7ff;
+  line-height:1.25;
+  overflow-wrap:anywhere;
+}
+#petArenaModal .pa-duel .pa-duel-caption .pa-muted {
+  flex:0 0 auto;
+  color:#d4caad;
+  text-align:end;
+}
+#petArenaModal .pa-duel .pa-stage {
+  border-color:#75929dc2;
+  background:#0a1825;
+  box-shadow:0 6px 14px #02070c53,inset 0 0 25px #060c13bb;
+}
+#petArenaModal .pa-duel .pa-combatants {
+  background:linear-gradient(90deg,#122939 0%,#0e1b27 50%,#2a221f 100%);
+  box-shadow:0 1px #91b6bf36;
+}
+#petArenaModal .pa-duel .pa-stage .pa-event {
+  background:linear-gradient(110deg,#112434,#0d1925 66%);
+}
+
+/* Outcome artwork is scoped to already-confirmed result state. Draws, unknown
+   old receipts and hidden cards instruct neither a file load nor a badge. */
+#petArenaModal .pa-duel .pa-result:not([hidden])[data-outcome=victory] {
+  --pa-frostbound-verdict:url("/images/pet_arena/frostbound-v1/results/victory.webp");
+}
+#petArenaModal .pa-duel .pa-result:not([hidden])[data-outcome=defeat] {
+  --pa-frostbound-verdict:url("/images/pet_arena/frostbound-v1/results/defeat.webp");
+}
+#petArenaModal .pa-duel .pa-result:not([hidden]):is([data-outcome=victory],[data-outcome=defeat]) .pa-verdict-copy {
+  position:relative;
+  padding-inline-end:clamp(49px,15vw,65px);
+  min-height:44px;
+}
+#petArenaModal .pa-duel .pa-result:not([hidden]):is([data-outcome=victory],[data-outcome=defeat]) .pa-verdict-copy::after {
+  content:"";
+  position:absolute;
+  inset-inline-end:0;
+  inset-block:0 auto;
+  width:clamp(43px,13vw,57px);
+  height:clamp(40px,12vw,51px);
+  background:var(--pa-frostbound-verdict) center/contain no-repeat;
+  pointer-events:none;
+}
+#petArenaModal .pa-duel .pa-verdict-copy .pa-muted {
+  color:#d6e2eb;
+  overflow-wrap:anywhere;
+}
+
+/* Prevent an orphan last letter at the actual four-tab 320px width. The
+   longer two-word labels still wrap at the space, not inside a word. */
+#petArenaModal .pa-tabs button > span { overflow-wrap:normal; }
+#petArenaModal .pa-tabs [data-pa-tab=ranking] > span {
+  white-space:nowrap; font-size:clamp(10px,3vw,13px); letter-spacing:-.012em;
+}
+
+/* Showdown uses the same companions as selection/preview and no separate art layer. */
+#petArenaModal .pa-fr-showdown .pa-fr-showdown-ring {
+  display:grid; grid-template-columns:minmax(0,1fr) 26px minmax(0,1fr);
+  gap:3px; align-items:start; padding:9px 4px; text-align:center;
+  border-block:1px solid #67889685;
+  background:radial-gradient(ellipse at 25% 48%,#264e62,#111f2c 49%,transparent 70%),
+    radial-gradient(ellipse at 75% 48%,#48392e,#141a23 60%);
+}
+#petArenaModal .pa-fr-showdown .pa-fr-showdown-solo { grid-template-columns:minmax(0,1fr); }
+#petArenaModal .pa-fr-showdown-fighter { display:grid; gap:3px; justify-items:center; min-width:0; }
+#petArenaModal .pa-fr-showdown-fighter strong { font-size:clamp(12px,4vw,17px); color:#fff1d7; overflow-wrap:anywhere; }
+#petArenaModal .pa-fr-showdown-fighter .pa-art { width:100%; height:clamp(74px,23vw,111px); }
+#petArenaModal .pa-fr-showdown-fighter .pa-muted { font-size:11px; overflow-wrap:anywhere; }
+#petArenaModal .pa-fr-showdown .pa-fr-showdown-vs {
+  display:grid; place-items:center; align-self:center; min-height:26px;
+  color:#ffdf9e; font-weight:800; font-size:11px;
+  border:1px solid #af957050; background:#121d25;
+}
+#petArenaModal .pa-fr-showdown .pa-actions button { min-height:44px; flex:1 1 150px; }
+
+#petArenaModal .pa-duel .pa-result:not([hidden])[data-outcome] .pa-fr-verdict {
+  padding:8px clamp(58px,20vw,88px) 8px 9px;
+  border-block-end:1px solid color-mix(in srgb,var(--pa-seal) 33%,transparent);
+}
+#petArenaModal .pa-duel .pa-result:not([hidden])[data-outcome] .pa-fr-verdict::after {
+  inset-block:8px auto; width:clamp(48px,17vw,74px); height:clamp(47px,17vw,74px);
+}
+#petArenaModal .pa-duel .pa-result:not([hidden])[data-outcome=draw] .pa-fr-verdict::after {
+  content:"＝"; position:absolute; inset-inline-end:4px; display:grid; place-items:center;
+  color:#d9f2ff; font:700 clamp(24px,8vw,35px)/1 Georgia,serif;
+  background:#2e4655; border:1px solid #9fbccc;
+  clip-path:polygon(12% 0,88% 0,100% 17%,100% 83%,88% 100%,12% 100%,0 83%,0 17%);
+}
+#petArenaModal .pa-duel .pa-verdict-award { padding-block:6px; overflow-wrap:anywhere; }
+
+/* Frostbound finish: the Hall's architecture stays untouched. The pedestal
+   remains in its existing row; the fighter fills the space above its plinth. */
+#petArenaModal .pa-hall .pa-podium:has(.pa-podium-companion) {
+  --pa-champion-rise:clamp(42px,15cqw,75px);
+  gap:4px;
+}
+#petArenaModal .pa-hall-sanctuary:has(.pa-podium-companion) {
+  padding-inline:3%;
+}
+#petArenaModal .pa-hall .pa-podium:has(.pa-podium-companion) .pa-rank-entry {
+  grid-template-rows:calc(var(--hall-art-size) + var(--pa-champion-rise)) minmax(24px,auto) auto minmax(24px,auto);
+  background-size:100% 6rem;
+  padding-inline:2px;
+}
+#petArenaModal .pa-hall .pa-podium:has(.pa-podium-companion) .pa-podium-companion {
+  inset:0 0 auto;
+  height:calc(var(--pa-champion-rise) + var(--hall-art-size) * .39);
+}
+#petArenaModal .pa-hall .pa-podium:has(.pa-podium-companion) [data-place="2"] .pa-podium-companion {
+  height:calc(var(--pa-champion-rise) + var(--hall-art-size) * .31);
+}
+#petArenaModal .pa-hall .pa-podium:has(.pa-podium-companion) [data-place="1"] .pa-podium-companion {
+  height:calc(var(--pa-champion-rise) + var(--hall-art-size) * .46);
+}
+#petArenaModal .pa-hall .pa-podium:has(.pa-podium-companion) .pa-podium-companion::before {
+  content:""; position:absolute; inset:0 -5% -6%; z-index:-1;
+  background:radial-gradient(ellipse at 50% 66%,#72b6cf47,transparent 65%);
+}
+#petArenaModal .pa-hall .pa-podium:has(.pa-podium-companion) [data-place="1"] .pa-podium-companion::before {
+  background:radial-gradient(ellipse at 50% 66%,#f2ba6c66,transparent 65%);
+}
+#petArenaModal .pa-hall .pa-podium:has(.pa-podium-companion) .pa-rank-owner {
+  align-self:stretch; padding:2px; margin:0; justify-content:center;
+  border-block-start:1px solid #b7a07a66; color:#f1f4f5;
+}
+#petArenaModal .pa-hall .pa-podium:has(.pa-podium-companion) button .pa-rank-owner { padding-inline-end:2px; }
+#petArenaModal .pa-hall .pa-podium:has(.pa-podium-companion) .pa-rank-owner strong {
+  font-size:clamp(11px,3.5cqw,14px); white-space:normal; overflow-wrap:anywhere;
+  line-height:1.15; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+}
+#petArenaModal .pa-hall .pa-podium:has(.pa-podium-companion) .pa-rank-chevron { right:4px; bottom:auto; top:5px; }
+#petArenaModal .pa-hall .pa-podium:has(.pa-podium-companion) .pa-rank-points { color:#ffe6b1; }
+
+#petArenaModal .pa-fr-lobby .pa-fr-find:has(.pa-fr-find-button) { gap:5px; padding:8px; }
+#petArenaModal .pa-fr-lobby .pa-fr-find-button {
+  width:100%; min-height:48px; padding-inline:25px; position:relative;
+  background:linear-gradient(112deg,#c18e56,#ffe5ab 44%,#efc07d 72%,#c18e56);
+  border-color:#ffe8b0; box-shadow:inset 0 0 0 3px #1e160a36,0 3px 9px #0008;
+  border-radius:5px 11px 5px 11px; letter-spacing:.015em;
+}
+#petArenaModal .pa-fr-lobby .pa-fr-find-button::after {
+  content:""; position:absolute; inset-inline-end:12px; inset-block-start:calc(50% - 3px);
+  width:6px; height:6px; border-block-start:1px solid; border-inline-end:1px solid;
+  transform:rotate(45deg);
+}
+#petArenaModal .pa-fr-lobby .pa-fr-find [data-pa-waiting]:empty { display:none; }
+#petArenaModal[data-pa-scene] :is(.pa-actions button, select, [data-pa-close]):not(.pa-primary, .pa-fr-find-button) {
+  background:linear-gradient(165deg,#203542,#111e27 87%);
+  border-color:#86aab366; border-radius:5px 9px 5px 9px;
+}
+#petArenaModal[data-pa-scene] .pa-actions button.pa-primary:not(:disabled) {
+  background:linear-gradient(160deg,#c9ecec,#8bbbc9); border-color:#c2edf1;
+  border-radius:5px 9px 5px 9px;
+}
+#petArenaModal[data-pa-scene] .pa-note:not(:empty) {
+  background:linear-gradient(100deg,#253b44,#12202a); border-inline-start-color:#a6c7cc;
+}
+
+#petArenaModal .pa-fr-showdown-fighter .pa-art {
+  grid-template-rows:minmax(0,1fr); min-width:0; align-items:end;
+}
+#petArenaModal .pa-fr-showdown-fighter .pa-art > img { min-width:0; min-height:0; object-position:center bottom; }
+#petArenaModal .pa-fr-showdown-fighter strong { width:100%; min-width:0; text-wrap:balance; }
+#petArenaModal .pa-hall .pa-podium:has(.pa-podium-companion) .pa-rank-owner {
+  display:grid; gap:2px; justify-items:center; min-width:0; justify-content:stretch;
+}
+#petArenaModal .pa-hall .pa-podium:has(.pa-podium-companion) .pa-rank-owner strong {
+  display:block; max-width:100%; white-space:nowrap; text-overflow:ellipsis;
+}
+#petArenaModal .pa-hall .pa-podium:has(.pa-podium-companion) .pa-rank-chevron {
+  top:auto; bottom:14px; right:4px;
+}
+
+/* One ceremonial result panel, three distinct palettes. The confirmed receipt
+   stays live and is never inferred from the effect or final HP. */
+#petArenaModal .pa-duel .pa-result:not([hidden])[data-outcome] .pa-fr-verdict {
+  min-height:clamp(62px,20vw,86px);
+  background:linear-gradient(106deg,color-mix(in srgb,var(--pa-seal) 15%,transparent),transparent 72%);
+}
+#petArenaModal .pa-duel .pa-result:not([hidden])[data-outcome] .pa-fr-verdict h3 {
+  font:700 clamp(25px,7.6vw,35px)/1.1 Georgia,serif;
+  color:#fff3df; text-shadow:0 2px 3px #0009;
+}
+#petArenaModal .pa-duel .pa-result:not([hidden])[data-outcome=victory] .pa-fr-verdict h3 { color:#ffe0a1; }
+#petArenaModal .pa-duel .pa-result:not([hidden])[data-outcome=defeat] .pa-fr-verdict h3 { color:#ffd1be; }
+#petArenaModal .pa-duel .pa-result:not([hidden])[data-outcome=draw] .pa-fr-verdict h3 { color:#d9f2ff; }
+#petArenaModal .pa-duel .pa-result:not([hidden]) .pa-verdict-award {
+  background:#0b171dd9; border-inline-start:2px solid var(--pa-seal); padding-inline:8px;
+}

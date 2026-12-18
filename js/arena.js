@@ -3,8 +3,18 @@
   "use strict";
 
   const API = "/webapp/pet-arena";
-  const ART_SHEET = "/css/pet_arena.css?v=pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-arena-v2-composed-review-experience-v1-mobile-motion-named-v2-unified-hall-v1-frostbound-sanctuary-v1-identity-v1-hall-r2";
+  const ART_SHEET = "/css/pet_arena.css?v=pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-arena-v2-composed-review-experience-v1-mobile-motion-named-v2-unified-hall-v1-frostbound-sanctuary-v1-identity-v1-hall-r2-ring-premium-v1-final-r1";
   const ART_ROOT = "/images/pet_arena/v1";
+  const FROSTBOUND_ART = "/images/pet_arena/frostbound-v1";
+  const RING_EMBLEMS = Object.freeze({
+    duel:"icons/battle", passives:"icons/companion", ranking:"icons/leaderboard",
+    history:"icons/history", target:"icons/target", defense:"results/defense",
+    victory:"results/victory", defeat:"results/defeat", equipped:"status/equipped",
+    "rune-dust":"resources/rune-dust", "moonstone-orb":"resources/moonstone-orb"
+  });
+  const ringEmblem = key => Object.hasOwn(RING_EMBLEMS,key)
+    ? `<img class="pa-ring-emblem" alt="" width="24" height="24" decoding="async" src="${FROSTBOUND_ART}/${RING_EMBLEMS[key]}.webp">`
+    : "";
   // The canonical local adult portraits face left in their source files.
   // This set selects the canonical Alpha artwork and authored motion only.
   const LEFT_FACING_DUEL_ART = new Set(["husky_alpha", "icywolf_alpha"]);
@@ -170,10 +180,10 @@
           <button type="button" data-pa-close aria-label="Close Pet Arena">×</button>
         </header>
         <nav class="pa-tabs" aria-label="Pet Arena sections">
-          <button type="button" data-pa-tab="duel" aria-pressed="true">Battle</button>
-          <button type="button" data-pa-tab="passives" aria-pressed="false">My Companion</button>
-          <button type="button" data-pa-tab="ranking" aria-pressed="false" hidden>Leaderboard</button>
-          <button type="button" data-pa-tab="history" aria-pressed="false">Battle History</button>
+          <button type="button" data-pa-tab="duel" aria-pressed="true">${ringEmblem("duel")}<span>Battle</span></button>
+          <button type="button" data-pa-tab="passives" aria-pressed="false">${ringEmblem("passives")}<span>My Companion</span></button>
+          <button type="button" data-pa-tab="ranking" aria-pressed="false" hidden>${ringEmblem("ranking")}<span>Leaderboard</span></button>
+          <button type="button" data-pa-tab="history" aria-pressed="false">${ringEmblem("history")}<span>Battle History</span></button>
         </nav>
         <div class="pa-scroll" data-pa-scroll>
           <div class="pa-note" role="status" aria-atomic="true" data-pa-note></div>
@@ -303,7 +313,7 @@
     node.style.transform = (nativeFacing || "right") === face ? "" : "scaleX(-1)";
   }
 
-  function renderArt(container, pet, animate = false, mirror = false) {
+  function renderArt(container, pet, animate = false, mirror = false, orientPreview = false) {
     if (!container || !pet) return null;
     let art = safeArtUrl(pet.icon || pet.img || pet.pet_img || pet.pet_icon || pet.image);
     const cloud = "https://res.cloudinary.com/dnjwvxinh/image/upload/";
@@ -368,7 +378,11 @@
     image.alt = "";
     image.loading = "lazy"; image.decoding = "async"; image.referrerPolicy = "no-referrer";
     const usePortrait = src => {
-      if (animate) faceDuelArt(image, portraitFacing(src), mirror);
+      if (animate || orientPreview) {
+        const facing = portraitFacing(src);
+        if (animate || facing) faceDuelArt(image, facing, mirror);
+        else image.style.transform = "";
+      }
       image.src = src;
     };
     image.addEventListener("error", () => {
@@ -783,8 +797,8 @@
       : outcome === "defeat" ? "Watch where your defense gave way, then preview a different matchup."
       : "Replay the close fight, then test your companion in a different matchup.";
     const reportTitle = hasRanked ? "Latest practice defense" : "Latest confirmed defense";
-    return `<section class="pa-card pa-compact" aria-label="${reportTitle}">
-      <span class="pa-kicker">${reportTitle}</span><h4>${verdict}</h4>
+    return `<section class="pa-card pa-compact pa-defense-brief" aria-label="${reportTitle}">
+      <div class="pa-ring-heading">${ringEmblem("defense")}<div><span class="pa-kicker">${reportTitle}</span><h4>${verdict}</h4></div></div>
       <p class="pa-muted">Unranked practice · no ranking or reward changes.</p><p>${copy}</p>
       <div class="pa-actions">${offlineButton("replay","Watch replay",row.battle)}
       ${!queueInfo() && !state.pending && !state.offline.pending && text(state.model?.equippedPetId) ? offlineButton("open","Browse practice opponents") : ""}</div>
@@ -796,11 +810,17 @@
     const latestDefense = recentPracticeDefense(x.history);
     const hasRanked = Boolean(state.fieldReport) || x.history.some(h => h.unranked === false);
     const rows = role => x.historyFailed ? '<p class="pa-muted">Challenge results could not be loaded.</p>'
-      : x.history.filter(h => h.role === role && h !== latestDefense).map(h => `<div class="pa-card-title pa-history-entry"><div><strong>${label(offlineOutcome(role,h.winner))}</strong>${hasRanked ? `<p class="pa-muted">${h.unranked ? "Unranked practice" : "Ranked companion challenge"}</p>` : ""}</div>
-        <div class="pa-actions">${offlineButton("replay","Watch replay",h.battle)}
-        ${h.unranked === false && canPreviewHistory(h.battle) ?
-          offlineButton("check-rematch",offlineOutcome(role,h.winner) === "defeat" ? "Check revenge" : "Check rematch",h.battle) : ""}</div></div>`).join("") || '<p class="pa-muted">No confirmed results yet.</p>';
-    target.innerHTML = `<section class="pa-card pa-compact"><h3 data-pa-offline-heading tabindex="-1">Battle History</h3>
+      : x.history.filter(h => h.role === role && h !== latestDefense).map(h => {
+        const outcome = offlineOutcome(role,h.winner);
+        const seal = ["attacker","defender","draw"].includes(h.winner) ? ringEmblem(outcome) : "";
+        return `<div class="pa-history-entry pa-history-receipt" data-pa-history-outcome="${outcome}">
+          <div class="pa-history-verdict">${seal}<div><strong>${label(outcome)}</strong><p class="pa-muted">${h.unranked ? "Unranked practice" : "Ranked companion challenge"}</p></div></div>
+          <div class="pa-actions">${offlineButton("replay","Watch replay",h.battle)}
+          ${h.unranked === false && canPreviewHistory(h.battle) ?
+            offlineButton("check-rematch",outcome === "defeat" ? "Check revenge" : "Check rematch",h.battle) : ""}</div>
+        </div>`;
+      }).join("") || '<p class="pa-muted">No confirmed results yet.</p>';
+    target.innerHTML = `<section class="pa-card pa-compact pa-archive-heading"><div class="pa-ring-heading">${ringEmblem("history")}<div><span class="pa-kicker">Arena Archive</span><h3 data-pa-offline-heading tabindex="-1">Battle History</h3></div></div>
       ${x.message && (x.available || state.fieldReport) ? '<p role="status" data-pa-rematch-notice tabindex="-1">'+e(x.message)+'</p>' : ""}
       ${x.message ? rivalryMarkup(x.rivalry,true) : ""}
       ${x.rivalry && canPreviewHistory(x.rivalrySelector) ?
@@ -808,7 +828,7 @@
       ${x.practiceFromHistory && canPreviewHistory(x.practiceFromHistory) ?
         offlineButton("practice-rematch","Preview unranked rematch",x.practiceFromHistory) : ""}
       <div class="pa-actions"><button type="button" data-pa-legacy ${state.busy || state.pending ? "disabled" : ""}>Watch last live duel</button></div></section>
-      ${x.available ? `<section class="pa-card pa-compact"><h3>Companion Challenges</h3><p class="pa-muted">${hasRanked ? "Ranked results and unranked practice" : "Unranked · no rewards"}</p>
+      ${x.available ? `<section class="pa-card pa-compact pa-archive-records"><h3>Companion Challenges</h3><p class="pa-muted">${hasRanked ? "Ranked results and unranked practice" : "Unranked · no rewards"}</p>
         ${state.busy ? '<p role="status">Loading…</p>' : x.status || x.historyFailed ? offlineButton("refresh","Try again")
           : `<h4>Your challenges</h4>${rows("attack")}<h4>Your defenses</h4>${renderDefenseReport(latestDefense,hasRanked)}${!latestDefense || x.history.some(h => h.role === "defense" && h !== latestDefense) ? rows("defense") : ""}`}</section>` : ""}`;
   }
@@ -842,7 +862,21 @@
     const rivals = x.rivals.map(card => `<div class="pa-card pa-compact">${identity(card)}
       <div class="pa-actions">${x.pending ? "" : button("preview",x.discoveryRanked ? "Check ranked challenge" : "Preview opponent",card.rival)}</div></div>`).join("");
     const rated = x.pending ? x.pendingRanked : Boolean(x.preview?.ranked);
-    const preview = x.preview ? `<section class="pa-card pa-compact"><h3 data-pa-challenge-preview tabindex="-1">Ready to challenge</h3>${identity(x.preview, x.previewOrigin === "ranking")}
+    const equipped = x.preview && state.model?.pets?.find(pet => text(pet.id) === text(state.model?.equippedPetId));
+    const fighter = (pet, rival, info, owner = "") => {
+      const side = rival ? "Rival companion" : "Your companion";
+      const index = portraits.push(pet) - 1;
+      return `<div class="pa-fr-showdown-fighter"><span class="pa-kicker">${side}</span>
+        <div class="pa-art" data-pa-challenge-art="${index}" data-pa-face-opponent="${rival}" aria-hidden="true"></div>
+        <strong>${e(pet.name)}</strong><p class="pa-muted">${info}</p>${owner}</div>`;
+    };
+    const opponentCard = x.preview ? fighter(challengePet(x.preview), true,
+      `Lv ${shown(x.preview.level)} · ${e(label(x.preview.archetype))}`,
+      x.previewOrigin === "ranking" ? ownerBadge(x.preview.ownerIdentity) : "") : "";
+    const preview = x.preview ? `<section class="pa-card pa-compact pa-rival-brief pa-fr-showdown"><div class="pa-ring-heading">${ringEmblem("target")}<div><span class="pa-kicker">Opponent preview</span><h3 data-pa-challenge-preview tabindex="-1">Ready to challenge</h3></div></div>
+      <div class="pa-fr-showdown-ring${equipped ? "" : " pa-fr-showdown-solo"}">
+        ${equipped ? fighter(equipped, false, `Lv ${shown(equipped.level)} · ${e(label(equipped.archetype || equipped.pet_type))}`) + '<span class="pa-fr-showdown-vs" aria-hidden="true">VS</span>' : ""}
+        ${opponentCard}</div>
       ${!x.pending ? rivalryMarkup(x.preview.ranked?.rivalry) : ""}
       <p class="pa-muted">${rated ? "Ranked companion challenge · affects Arena standings." : "Unranked · no rewards"}</p><div class="pa-actions">${button("start",x.pending ? (rated ? "Confirm ranked result" : "Confirm previous battle") : (rated ? "Start ranked battle" : "Start battle"), "", true)}
       ${x.pending ? "" : button("dismiss",x.previewOrigin === "history" ? "Back to Battle History" : x.previewOrigin ? "Back to Leaderboard" : "Choose a different opponent")}</div></section>` : "";
@@ -854,7 +888,9 @@
       (x.previewOrigin ? "" : `<section class="pa-card pa-compact"><h3>Your defense</h3><p>${defense}</p>${x.defense ? identity(x.defense) : ""}
       <p class="pa-muted">${automatic ? "Only your companion’s battle stats are used, not your account identity." : "Only your companion’s battle stats are shared, not your account identity. Stop sharing any time."}</p>
       <div class="pa-actions">${optIn}${x.defenseMode === "legacy" && x.defense ? button("withdraw","Stop sharing companion") : ""}</div></section>`);
-    target.querySelectorAll("[data-pa-challenge-art]").forEach(node => renderArt(node, portraits[node.dataset.paChallengeArt]));
+    target.querySelectorAll("[data-pa-challenge-art]").forEach(node =>
+      renderArt(node, portraits[node.dataset.paChallengeArt], false,
+        node.dataset.paFaceOpponent === "true", Object.hasOwn(node.dataset,"paFaceOpponent")));
   }
 
   async function probeOfflineAvailability() {
@@ -1100,11 +1136,23 @@
     const statNames = [["STR","str","strength"],["AGI","agi","agility"],["DEF","def","defense"],["VIT","vit","vitality"],["INT","int","intelligence"],["LUCK","luk","luck"]];
     const stats = statNames.map(([name,short,long]) => [name,integer(pet.stats?.[short] ?? pet.stats?.[long])])
       .filter(([,value]) => value !== null).map(([name,value]) => `${name} ${value}`).join(" · ");
-    const card = `<div class="pa-card pa-current" data-pa-featured="${state.tab === "duel"}">
-      <div class="pa-art" data-pa-preview></div><div><span class="pa-badge">${crest(role)}<span class="pa-chip">${e(label(role))}</span></span><h3>${e(pet.name)}</h3><span class="pa-level">Lv ${shown(pet.level)}${text(pet.id) === text(state.model.equippedPetId) ? " · Equipped" : ""}</span>
+    const equipped = text(pet.id) === text(state.model.equippedPetId);
+    const hero = state.tab === "duel" ? "battle" : "companion";
+    const card = `<article class="pa-card pa-current pa-fr-hero" data-pa-featured="${state.tab === "duel"}" data-pa-fr-hero="${hero}">
+      <div class="pa-art" data-pa-preview></div>
+      <div class="pa-fr-hero-copy">
+        <p class="pa-kicker">${hero === "battle" ? "Companion duels" : "Pack fighter"}</p>
+        <h3>${e(pet.name)}</h3>
+        <div class="pa-fr-identity-meta">
+          ${Object.hasOwn(ROLE,role) ? `<span class="pa-badge pa-chip">${crest(role)}${e(label(role))}</span>` : ""}
+          <span class="pa-level">Lv ${shown(pet.level)}</span>
+          ${equipped ? `<span class="pa-badge pa-fr-equipped">${ringEmblem("equipped")}Equipped</span>` : ""}
+        </div>
         ${pet.specialization ? `<p class="pa-muted">${e(pet.specialization)}</p>` : ""}
-        <p class="pa-muted">${e(ROLE[role] || "This companion uses its existing Tactical Ops role.")}</p>
-        ${stats ? `<details class="pa-stats"><summary>Current pet stats</summary><span class="pa-muted">${e(stats)}</span></details>` : ""}</div></div>`;
+        ${stats ? `<details class="pa-stats"><summary>Current pet stats</summary><span class="pa-muted">${e(stats)}</span></details>` : ""}
+      </div>
+      <p class="pa-muted pa-fr-role">${e(ROLE[role] || "This companion uses its existing Tactical Ops role.")}</p>
+    </article>`;
     if (state.tab === "passives") renderPassives(content, card);
     else renderLobby(content, card);
     renderArt(el("[data-pa-preview]"), pet);
@@ -1130,9 +1178,17 @@
   function renderPassives(target, card) {
     const resources = state.model.resources || {};
     const pending = state.model.pendingUpgrade;
-    target.innerHTML = `<section class="pa-compact">${card}
-      <div class="pa-card pa-card-title pa-materials"><strong>Arena materials</strong><span class="pa-muted">${shown(resources.runeDust)} Rune Dust · ${shown(resources.moonstoneOrb)} Moonstone Orb</span></div>
-      <p class="pa-muted">These passives affect Arena duels, not Tactical Ops. Check Campaign Rewards for available Rune Dust.</p>
+    const material = (value, name, key) => `<span class="pa-fr-material">${ringEmblem(key)}<span><strong>${shown(value)}</strong> ${name}</span></span>`;
+    target.innerHTML = `<section class="pa-compact pa-fr-companion">${card}
+      <section class="pa-card pa-materials pa-fr-materials">
+        <h3>Arena materials</h3>
+        <div class="pa-fr-resource-row">
+          ${material(resources.runeDust,"Rune Dust","rune-dust")}
+          ${material(resources.moonstoneOrb,"Moonstone Orb","moonstone-orb")}
+        </div>
+      </section>
+      <div class="pa-fr-passives-header"><h3>Arena passives</h3>
+        <p class="pa-muted">These passives affect Arena duels, not Tactical Ops. Check Campaign Rewards for available Rune Dust.</p></div>
       ${state.model.available === false ? '<p class="pa-muted">Arena entry and upgrades unavailable on this account.</p>' : ""}
       ${pending?.requestId && !state.pending ? `<div class="pa-card pa-compact">
         <p>A previous upgrade is waiting for confirmation.</p><button type="button" data-pa-resume-upgrade>Finish pending upgrade</button></div>` : ""}
@@ -1275,7 +1331,7 @@
     const table = model.rows.slice(3).map(row =>
       `<li class="pa-rank-row" ${row.you ? 'data-you="true"' : ''}>${entry(row,
         `<span>#${row.position}</span>${rankOwner(row)}<span class="pa-rank-points">${row.points} pts</span>`)}</li>`).join("");
-    const own = model.self ? `<p><strong>#${model.self.position}</strong> · ${model.self.points} pts · ${model.self.wins} W / ${model.self.losses} L</p>`
+    const own = model.self ? `<p class="pa-standing-record"><span><strong>#${model.self.position}</strong><small>Place</small></span><span><strong>${model.self.points}</strong><small>Points</small></span><span><strong>${model.self.wins} W / ${model.self.losses} L</strong><small>Record</small></span></p>`
       : '<p class="pa-muted">Finish a ranked duel to place. Practice is not ranked.</p>';
     target.innerHTML = `<section class="pa-hall" data-pa-ranking>
       <div class="pa-hall-sanctuary">
@@ -1343,13 +1399,13 @@
         ${queue.canLeave === true ? `<button type="button" data-pa-leave ${disabled ? "disabled" : ""}>Leave queue</button>` : ""}
       </div>
     </section>` : "";
-    target.innerHTML = `<section class="pa-compact">${queue ? search : '<div class="pa-frostbound-gate"><div><span>COMPANION DUELS</span><strong>Frostbound Ring</strong></div></div>'}
-      ${rank?.name ? `<div class="pa-card pa-card-title"><strong>${e(rank.name)}</strong><span class="pa-muted">${points} pts · ${shown(rank.wins)} W / ${shown(rank.losses)} L</span></div>` : ""}
-      ${queue ? "" : `<div class="pa-card pa-compact"><h3>Find an opponent</h3>
-        <p class="pa-muted" role="status" data-pa-waiting></p>
+    target.innerHTML = `<section class="pa-compact pa-fr-lobby">${queue ? search : card}
+      ${queue ? "" : `<div class="pa-card pa-compact pa-fr-find">
         ${!state.findOpen
-          ? `<button type="button" class="pa-primary" data-pa-find ${disabled ? "disabled" : ""}>Find opponent</button>`
+          ? `<button type="button" class="pa-primary pa-fr-find-button" data-pa-find ${disabled ? "disabled" : ""}>Find opponent</button>
+             <p class="pa-muted" role="status" data-pa-waiting></p>`
           : `<h4 tabindex="-1" data-pa-find-heading>Choose how to battle</h4>
+        <p class="pa-muted" role="status" data-pa-waiting></p>
         ${state.offline.defenseMode === "automatic" ? '<p class="pa-muted">'+(state.offline.defense ? 'Your equipped companion can defend automatically while you’re away.' : 'No eligible equipped companion is available for automatic defense.')+' See the results in Battle History and earned badges in Badge Wall.</p><div class="pa-actions">'+(model.rankingAvailable === true ? '<button type="button" class="pa-primary" data-pa-tab="ranking">Browse ranked rivals</button>' : "")+'<button type="button" data-pa-offline="open-ranked" '+(disabled ? 'disabled' : '')+'>Browse anonymous companions</button>'+'</div>' : ""}
         ${state.offline.pending ? '<div class="pa-actions"><button type="button" class="pa-primary" data-pa-offline="open">Resume previous battle</button></div>' : ""}
         <p class="pa-muted">Live matchmaking · wait for another player · ${shown(model.freeLeft)} free left</p>
@@ -1359,7 +1415,8 @@
           : `<button type="button" data-pa-queue ${disabled || !ready ? "disabled" : ""}>${ready ? "Join live queue" : model.available === false ? "Live Arena unavailable" : "No free entries available"}</button>`}
         <div class="pa-actions">${state.offline?.available === true ? '<button type="button" data-pa-offline="open" '+(disabled ? 'disabled' : '')+'>'+(state.offline.defenseMode === "automatic" ? 'Unranked practice' : 'Companion Challenges')+'</button>' : ""}<button type="button" data-pa-find-cancel>Back</button></div>` }
       </div>`}
-      ${card}
+      ${queue ? card : ""}
+      ${rank?.name ? `<div class="pa-card pa-card-title pa-fr-rank"><strong>${e(rank.name)}</strong><span class="pa-muted">${points} pts · ${shown(rank.wins)} W / ${shown(rank.losses)} L</span></div>` : ""}
       <div class="pa-actions">
         ${receipt?.mode === "ranked" && receipt.id !== state.battleSeenId ? '<button type="button" data-pa-legacy>Watch duel result</button>' : ""}
         <button type="button" data-pa-tab="passives" ${state.busy ? "disabled" : ""}>Improve this pet</button>
@@ -1726,7 +1783,7 @@
     });
     result.hidden = false;
     result.dataset.outcome = outcome || "";
-    result.innerHTML = `<div class="pa-verdict-copy"><span class="pa-kicker">CONFIRMED DUEL</span>
+    result.innerHTML = `<div class="pa-verdict-copy pa-fr-verdict"><span class="pa-kicker">CONFIRMED DUEL</span>
       <h3>${outcome ? label(outcome) : "Duel complete"}</h3>
       ${detail ? `<p class="pa-muted">${e(detail)}</p>` : ""}</div>
       ${b.mode === "offline practice" ? '<p class="pa-muted">Unranked · no rewards. Choose another opponent to test this companion again.</p>' : ""}
