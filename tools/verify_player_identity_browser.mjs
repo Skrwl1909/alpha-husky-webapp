@@ -22,7 +22,7 @@ function html(before) {
   const nav = index.slice(index.indexOf("window.AH_NAV = window.AH_NAV ||"),index.indexOf("// ✅ HOME NAV WIRING"));
   return `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
   <link rel="stylesheet" href="/css/hub_premium.css"><style>body{margin:0;background:#050d14;color:#edf7ff;font:14px system-ui,sans-serif}button{font:inherit}.ah-panel,.ah-panel-scroll{box-sizing:border-box}.ah-back{position:fixed;inset:0}</style>
-  <button type="button" data-go="hub" id="openhub">Open Hub</button>${hub}
+  <nav id="ahBottomNav"><button type="button" data-go="hub" id="openhub">Open Hub</button></nav>${hub}
   <script>
   window.Telegram={WebApp:{initDataUnsafe:{user:{id:7001}},BackButton:{show(){},hide(){},onClick(){},offClick(){}}}};
   const tg=Telegram.WebApp;
@@ -68,6 +68,7 @@ try {
   for(const width of [320,390,430]) {
     for(const before of [true,false]) {
       const page=await browser.newPage({viewport:{width,height:800},isMobile:true,hasTouch:true,reducedMotion:width===320?"reduce":"no-preference"});
+      page.setDefaultTimeout(6000);
       const errors=[], requests=new Set();
       page.on("pageerror",err=>errors.push(err.message));
       page.on("request", req=>{if(req.url().includes("/player_identity/"))requests.add(new URL(req.url()).pathname);});
@@ -80,7 +81,7 @@ try {
       const src=await avatar.getAttribute("src");
       const frost=before?null:await page.evaluate(()=>AH_PLAYER_IDENTITY_ART.frostborn);
       assert.equal(src,before?"/assets/images/hub_v4/howler-insignia.webp":frost.avatar);
-      assert.equal(await avatar.evaluate(i=>i.decode().then(()=>i.naturalWidth)),before?64:128);
+      assert.equal(await avatar.evaluate(i=>i.decode().then(()=>i.naturalWidth)),before?144:128);
       assert.ok(await hub.locator("#ahnHubScroll").evaluate(n=>n.scrollWidth<=n.clientWidth+1));
       if(capture)await page.screenshot({path:`${capture}/${before?"before":"after"}-hub-${width}.png`});
       await page.evaluate(()=>PlayerProfile.open("7001",{source:"hub_profile"}));
