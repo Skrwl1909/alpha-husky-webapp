@@ -922,15 +922,34 @@
   }
 
   const FIELD = "/webapp/field-mailbox/";
+  let fieldFocus = null;
+  const validFieldReport = r => typeof r?.id === "string" && /^[a-f0-9]{32}$/.test(r.id)
+    && Number.isSafeInteger(r.created) && typeof r.won === "boolean" && typeof r.unread === "boolean"
+    && Number.isSafeInteger(r.rankDelta) && (r.won ? r.rankDelta > 0 : r.rankDelta < 0);
+  async function openDefenseReport(id) {
+    if (!S.inited || !/^[a-f0-9]{32}$/.test(id)) return false;
+    const focus = {id,status:"loading",report:null};
+    fieldFocus = focus;
+    await open();
+    if (focus !== fieldFocus || !isOpen()) return true;
+    try {
+      const out = await api(FIELD + "report", {report:id});
+      if (out?.ok === true && out.report?.id === id && validFieldReport(out.report)) focus.report = out.report;
+    } catch (_) {}
+    if (focus === fieldFocus && isOpen()) {
+      focus.status = focus.report ? "ready" : "unavailable";
+      render();
+      S.backEl?.querySelector("[data-field-focus-heading]")?.focus();
+    }
+    return true;
+  }
   async function fetchField(before) {
     if (S.fieldOff) return null;
     try {
       const out = await api(FIELD + "state", before ? {before} : {});
       if (!out?.ok || !Array.isArray(out.reports) || !Number.isSafeInteger(out.unread) || out.unread < 0) return null;
       return {
-        reports: out.reports.filter(r => typeof r?.id === "string" && /^[a-f0-9]{32}$/.test(r.id)
-          && Number.isSafeInteger(r.created) && typeof r.won === "boolean" && typeof r.unread === "boolean"
-          && Number.isSafeInteger(r.rankDelta) && (r.won ? r.rankDelta > 0 : r.rankDelta < 0)),
+        reports: out.reports.filter(validFieldReport),
         unread: out.unread,
         before: Array.isArray(out.before) && out.before.length === 2 ? out.before : null,
         telegramEnabled: out.telegramEnabled === true,
@@ -953,21 +972,43 @@
     if (!report.unread) return;
     const answer = await api(FIELD + "read", {battle:report.id});
     if (answer?.ok !== true || answer.read !== true) throw Error("field_read_unconfirmed");
-    const current = S.field?.reports.find(r => r.id === report.id);
-    if (current?.unread) {
+    const snapshot = S.field;
+    const current = snapshot?.reports.find(r => r.id === report.id);
+    if (!current) {
+      const fresh = await fetchField();
+      if (fresh && snapshot === S.field) {
+        if (snapshot) snapshot.unread = fresh.unread;
+        else S.field = fresh;
+      }
+    }
+    if (current?.unread && snapshot === S.field) {
       current.unread = false;
       S.field.unread = Math.max(0, S.field.unread - 1);
     }
+    report.unread = false;
     applyHubUnreadBadge();
     if (isOpen()) render();
   }
 
   function renderField(root, data) {
-    if (!data) return;
+    if (!data && !fieldFocus) return;
     const section = document.createElement("section");
     section.className = "mailbox-section";
     section.innerHTML = '<div class="mailbox-section-title">Companion defense reports</div>';
-    if (!data.reports.length) {
+    if (fieldFocus) {
+      section.firstElementChild.setAttribute("data-field-focus-heading", "");
+      section.firstElementChild.tabIndex = -1;
+      section.firstElementChild.textContent = "Defense report";
+      if (!fieldFocus.report) {
+        const message = document.createElement("p");
+        message.setAttribute("role", "status");
+        message.textContent = fieldFocus.status === "loading" ? "Checking your report…" : "This defense report isn’t available. You can still browse your Field Mailbox.";
+        section.appendChild(message);
+      }
+    }
+    const focused = fieldFocus?.report;
+    const reports = data?.reports || [];
+    if (!reports.length && !fieldFocus) {
       const empty = document.createElement("p");
       empty.textContent = "No settled ranked defense reports yet.";
       section.appendChild(empty);
@@ -980,7 +1021,7 @@
       node.addEventListener("click", () => void fieldAction(run));
       return node;
     }
-    for (const report of data.reports) {
+    for (const report of focused ? [focused,...reports.filter(r => r.id !== focused.id)] : reports) {
       const row = document.createElement("article");
       row.className = "mailbox-item";
       const copy = document.createElement("div");
@@ -1006,8 +1047,12 @@
           showNotice("Reopen the Mini App to load defense replays. This report stays unread.");
           return;
         }
+        const previousFocus = fieldFocus;
         close();
-        if (!await window.Arena.openFieldReport(report.id, {onReturn:open})) {
+        const returnToReport = async () => { fieldFocus = previousFocus; await open(); };
+        if (!await window.Arena.openFieldReport(report.id, {onReturn:returnToReport})) {
+          window.Arena.close?.({returnToHost:false});
+          await returnToReport();
           showNotice("Defense replay unavailable. The report stays in your Field Mailbox.");
           return;
         }
@@ -1018,7 +1063,7 @@
       section.appendChild(row);
     }
 
-    if (data.before) {
+    if (data?.before) {
       section.appendChild(button("Earlier defenses", async () => {
         const paging = await fetchField(data.before);
         if (!paging || S.field !== data) return;
@@ -1027,7 +1072,7 @@
         render();
       }));
     }
-    if (data.canEnableTelegram || data.telegramEnabled) {
+    if (data?.canEnableTelegram || data?.telegramEnabled) {
       const setting = document.createElement("div");
       setting.className = "mailbox-item-line";
       setting.textContent = data.telegramEnabled
@@ -1053,7 +1098,7 @@
 
     const hasPending = S.pendingSignals.length > 0;
     const hasMessages = S.messages.length > 0;
-    if (!hasPending && !hasMessages && !S.field) {
+    if (!hasPending && !hasMessages && !S.field && !fieldFocus) {
       body.innerHTML = `<div class="mailbox-empty">No important personal items right now. Pack Signals will appear when rewards are waiting.</div>`;
       return;
     }
@@ -1094,6 +1139,7 @@
   }
 
   function close() {
+    fieldFocus = null;
     if (S.backEl) S.backEl.style.display = "none";
   }
 
@@ -1137,6 +1183,9 @@
       void loadState({ reason: "init_reentry" });
     }
     ensurePolling();
+    if (/^pet_defense_[0-9a-f]{32}$/.test(global.getTelegramStartParam?.() || "")) {
+      global.routeTelegramStartParam?.();
+    }
 
     if (!S.visHandler) {
       S.visHandler = () => {
@@ -1151,6 +1200,7 @@
     clearPolling();
     S.inited = false;
     S.loadSeq += 1;
+    fieldFocus = null;
     S.field = null;
     S.fieldOff = false;
     S.loadPromise = null;
@@ -1171,6 +1221,7 @@
     open,
     close,
     openTarget,
+    openDefenseReport,
     destroy,
   };
 })(window);

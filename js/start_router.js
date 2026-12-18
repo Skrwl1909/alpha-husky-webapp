@@ -234,7 +234,8 @@
     if (!param) return false;
 
     var signal = /^ps1_([0-9a-f]{32})$/.exec(param);
-    var handler = signal ? function () { return global.PackSignal?.open(signal[1]) || false; } : ROUTE_HANDLERS[param];
+    var report = /^pet_defense_([0-9a-f]{32})$/.exec(param);
+    var handler = report ? function () { return global.Mailbox?.openDefenseReport?.(report[1]) || false; } : signal ? function () { return global.PackSignal?.open(signal[1]) || false; } : ROUTE_HANDLERS[param];
     if (typeof handler !== "function") {
       global.__AH_STARTAPP_ROUTED__ = true;
       dbgWarn("Unsupported startapp param", param);
@@ -274,10 +275,10 @@
           }
 
           if (attempt >= maxAttempts) {
-            global.__AH_STARTAPP_ROUTED__ = true;
+            if (!report) global.__AH_STARTAPP_ROUTED__ = true;
             state.running = false;
             clearTimer();
-            dbgWarn("Startapp route not opened in retry window", { param: signal ? "pack-signal" : param, attempts: attempt });
+            dbgWarn("Startapp route not opened in retry window", { param: report ? "defense-report" : signal ? "pack-signal" : param, attempts: attempt });
             return;
           }
 
@@ -285,7 +286,7 @@
         })
         .catch(function onError(err) {
           if (attempt >= maxAttempts) {
-            global.__AH_STARTAPP_ROUTED__ = true;
+            if (!report) global.__AH_STARTAPP_ROUTED__ = true;
             state.running = false;
             clearTimer();
             dbgWarn("Startapp route failed", err);

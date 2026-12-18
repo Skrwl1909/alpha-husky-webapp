@@ -417,6 +417,7 @@
     state.reviewKey = null;
     state.battle = null;
     state.battleSeenId = null;
+    state.fieldReport = "";
     state.offline = freshOffline();
     state.model = null;
     state.queueBaseline = null;
@@ -449,6 +450,7 @@
       }
       if (current !== state.view) return false;
       if (!confirmed) { setNote("This defense replay is not available right now."); render(); return false; }
+      state.fieldReport = id;
       showBattle(confirmed);
       return true;
     }
@@ -702,14 +704,14 @@
   function renderHistory(target) {
     const x = state.offline;
     const latestDefense = recentPracticeDefense(x.history);
-    const hasRanked = x.history.some(h => h.unranked === false);
+    const hasRanked = Boolean(state.fieldReport) || x.history.some(h => h.unranked === false);
     const rows = role => x.historyFailed ? '<p class="pa-muted">Challenge results could not be loaded.</p>'
       : x.history.filter(h => h.role === role && h !== latestDefense).map(h => `<div class="pa-card-title pa-history-entry"><div><strong>${label(offlineOutcome(role,h.winner))}</strong>${hasRanked ? `<p class="pa-muted">${h.unranked ? "Unranked practice" : "Ranked companion challenge"}</p>` : ""}</div>
         <div class="pa-actions">${offlineButton("replay","Watch replay",h.battle)}
         ${h.unranked === false && canPreviewHistory(h.battle) ?
           offlineButton("check-rematch",offlineOutcome(role,h.winner) === "defeat" ? "Check revenge" : "Check rematch",h.battle) : ""}</div></div>`).join("") || '<p class="pa-muted">No confirmed results yet.</p>';
     target.innerHTML = `<section class="pa-card pa-compact"><h3 data-pa-offline-heading tabindex="-1">Battle History</h3>
-      ${x.message && x.available ? '<p role="status" data-pa-rematch-notice tabindex="-1">'+e(x.message)+'</p>' : ""}
+      ${x.message && (x.available || state.fieldReport) ? '<p role="status" data-pa-rematch-notice tabindex="-1">'+e(x.message)+'</p>' : ""}
       ${x.practiceFromHistory && canPreviewHistory(x.practiceFromHistory) ?
         offlineButton("practice-rematch","Preview unranked rematch",x.practiceFromHistory) : ""}
       <div class="pa-actions"><button type="button" data-pa-legacy ${state.busy || state.pending ? "disabled" : ""}>Watch last live duel</button></div></section>
@@ -1057,7 +1059,7 @@
   function canPreviewHistory(id) {
     return Boolean(opaque(id) && text(state.model?.equippedPetId) && !queueInfo() &&
       !state.pending && !state.offline?.pending &&
-      state.offline?.history.some(row => row.battle === id && row.unranked === false));
+      (state.fieldReport === id || state.offline?.history.some(row => row.battle === id && row.unranked === false)));
   }
 
   function returnFromPreview(historyNotice, leaderboardNotice) {
@@ -1610,6 +1612,7 @@
       <h3>${outcome ? label(outcome) : "Duel complete"}</h3>
       ${detail ? `<p class="pa-muted">${e(detail)}</p>` : ""}</div>
       ${b.mode === "offline practice" ? '<p class="pa-muted">Unranked · no rewards. Choose another opponent to test this companion again.</p>' : ""}
+      ${b.id === state.fieldReport && canPreviewHistory(b.id) ? '<button type="button" data-pa-battle-action="field-rematch">Check rematch</button>' : ""}
       ${award ? `<p class="pa-verdict-award">${e(award)}</p>` : ""}
       ${mastery ? `<p class="pa-verdict-award" data-pa-mastery-granted>${e(mastery)}</p>` : ""}
       ${delta !== null && points !== null ? `<p data-pa-rank-delta>Ranking: ${delta > 0 ? "+" : ""}${delta} pts · ${points} pts after duel</p>` : ""}`;
@@ -1882,6 +1885,14 @@
       return;
     }
     switch (btn.dataset.paBattleAction) {
+      case "field-rematch": {
+        const id = state.fieldReport;
+        if (root().dataset.paScene !== "verdict" || state.battle?.id !== id || !canPreviewHistory(id) || state.busy) break;
+        pause(); destroySprites(); state.battle = null; state.tab = "history";
+        root().dataset.paScene = "entrance";
+        void previewFromArena("history",id,true);
+        break;
+      }
       case "play": if (state.playing) pause(); else play(); break;
       case "step": stepOnce(false); break;
       case "skip": skip(); break;
