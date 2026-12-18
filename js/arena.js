@@ -6,7 +6,7 @@
   const ART_SHEET = "/css/pet_arena.css?v=pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-arena-v2-composed-review-experience-v1-mobile-motion-named-v2-unified-hall-v1-frostbound-sanctuary-v1";
   const ART_ROOT = "/images/pet_arena/v1";
   // The canonical local adult portraits face left in their source files.
-  // Unknown/alternate art and sprite sheet orientation keep the existing contract.
+  // This set selects the canonical Alpha artwork and authored motion only.
   const LEFT_FACING_DUEL_ART = new Set(["husky_alpha", "icywolf_alpha"]);
   // Exact canonical match only. Atlas rows share a planted four-paw registration.
   const ALPHA_MOTION = Object.freeze({
@@ -268,6 +268,41 @@
     return fields.every(key => artSpecies(key) === first) ? first : null;
   }
 
+  // Facing belongs to the actual image, not a displayed name or assumed
+  // species orientation. These source assets were inspected unmirrored.
+  const LEFT_FACING_DUEL_PORTRAITS = new Set([
+    "/images/pet_progression/v1/defaultpup.webp",
+    "/images/pet_progression/v1/default_alpha.webp",
+    "/images/pet_progression/v1/husky_alpha.webp",
+    "/images/pet_progression/v1/icywolf_alpha.webp",
+    "/images/pet_progression/v1/rustfang.webp",
+    "/images/pet_motion/v2/icywolf-master-1.webp"
+  ]);
+  const CLOUD_DUEL_PORTRAITS = Object.freeze({
+    fracture_sentinel_pet: "left", fracture_sentinel_pup: "left", icywolf: "left",
+    robopup: "left", rustypup: "left", shadowpup: "left",
+    arclynxkit: "right", armadrone_alpha: "right", armadronepup: "right",
+    crowpup: "right", cyberboar: "right", cyberboar_alpha: "right",
+    darkhuskypup: "right", frostfawn: "right", malamute_alpha: "right",
+    malamutepup: "right", nebulapup: "right", raccoon_alpha: "right", raccoonpup: "right"
+  });
+  function portraitFacing(url) {
+    if (!url) return null;
+    const {origin, pathname} = new URL(url, w.location.href);
+    if (origin === w.location.origin && LEFT_FACING_DUEL_PORTRAITS.has(pathname)) return "left";
+    if (origin !== "https://res.cloudinary.com") return null;
+    const match = pathname.match(/^\/dnjwvxinh\/image\/upload\/(?:f_auto,q_auto,w_256,c_limit\/)?(?:v\d+\/)?pets\/([a-z0-9_]+)\.(?:png|webp)$/i);
+    return match && Object.hasOwn(CLOUD_DUEL_PORTRAITS,match[1]) ? CLOUD_DUEL_PORTRAITS[match[1]] : null;
+  }
+
+  function faceDuelArt(node, nativeFacing, opponentSide) {
+    if (!node) return;
+    // Undeclared external art retains the previously assumed right-facing
+    // contract. Do not guess from labels, or mirror a wrapper/effects/UI.
+    const face = opponentSide ? "left" : "right";
+    node.style.transform = (nativeFacing || "right") === face ? "" : "scaleX(-1)";
+  }
+
   function renderArt(container, pet, animate = false, mirror = false) {
     if (!container || !pet) return null;
     let art = safeArtUrl(pet.icon || pet.img || pet.pet_img || pet.pet_icon || pet.image);
@@ -306,12 +341,17 @@
     if (!basePortrait && animate && spriteMotion() && art && spriteSheetUrl && w.PetSprite?.hasSprite?.(spritePet)) {
       try {
         const api = w.PetSprite.mount(container, spritePet, {state:"idle",fallbackUrl:art,
-          mirror:localMotion ? !mirror : mirror, timedClips:Boolean(localMotion), alt:text(pet.name),
+          timedClips:Boolean(localMotion), alt:text(pet.name),
           ...(localMotion ? {onClipFrame:(clip,i)=>advanceClip(container,clip,i)} : {})});
         if(api&&localMotion) api.el.dataset.paSpecies=species;
         if (api) {
           state.sprites.push(api);
           const fallback = api.fallback;
+          // The decoded atlas and loading/failed-decode portrait may have
+          // different native directions. Keep their transforms independent.
+          const atlasFacing = localMotion ? "left" : null;
+          faceDuelArt(api.canvas, atlasFacing, mirror);
+          faceDuelArt(fallback, portraitFacing(art) || atlasFacing, mirror);
           if (fallback.tagName === "IMG") fallback.addEventListener("error", () => {
             const mark = fallbackMark();
             mark.classList.add("pa-sprite-missing");
@@ -328,8 +368,7 @@
     image.alt = "";
     image.loading = "lazy"; image.decoding = "async"; image.referrerPolicy = "no-referrer";
     const usePortrait = src => {
-      const knownLeftFacing = animate && localAdult && src === localAdult;
-      image.style.transform = (knownLeftFacing ? !mirror : mirror) ? "scaleX(-1)" : "";
+      if (animate) faceDuelArt(image, portraitFacing(src), mirror);
       image.src = src;
     };
     image.addEventListener("error", () => {
