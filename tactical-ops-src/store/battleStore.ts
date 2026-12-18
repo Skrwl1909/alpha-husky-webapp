@@ -78,6 +78,8 @@ import { emptyThreatCycle, markAlliedReaction, pruneInvalidThreats, queueEnemyTh
 import type { KodaSidegrade } from "../data/kodaSidegrade";
 import { withTeammateSidegrades, type ShadowSidegrade } from "../data/shadowSidegrade";
 
+import { confirmedBeat, type ConfirmedBeat } from "../ui/combatPresentation/confirmedBeat";
+
 export const TACTICAL_VERSION = VERSION;
 
 export interface FloatText {
@@ -86,6 +88,7 @@ export interface FloatText {
   text: string;
   kind: string;
   defeatText?: string;
+  confirmedBeat?: ConfirmedBeat;
 }
 
 interface UiBattle {
@@ -341,9 +344,9 @@ export const useBattleStore = create<Store>((set, get) => {
     set(st=>({consequences:[...st.consequences,item].slice(-4)}));
     void wait(1050).then(()=>{set(st=>({consequences:st.consequences.filter(x=>x.id!==item.id)}));});
   };
-  const pushFloat = (unitId: string, text: string, kind: string, defeatText?: string) => {
+  const pushFloat = (unitId: string, text: string, kind: string, defeatText?: string, beat?: ConfirmedBeat) => {
     const id = floatSeq++;
-    set((s) => ({ floats: [...s.floats, { id, unitId, text, kind, defeatText }] }));
+    set((s) => ({ floats: [...s.floats, { id, unitId, text, kind, defeatText, ...(beat ? {confirmedBeat:beat} : {}) }] }));
     void wait(900).then(() => {
       set((s) => ({ floats: s.floats.filter((f) => f.id !== id) }));
     });
@@ -367,7 +370,8 @@ export const useBattleStore = create<Store>((set, get) => {
     // Snapshot the current event sequence: never borrow a still-mounted
     // previous skill's tone for a later damage tick.
     const contactEffect = contactId === null ? undefined : get().combatFx.find(fx => fx.id === contactId);
-    const hostileContact = get().enemyScene?.targetId;
+    const hostileScene = get().enemyScene;
+    const hostileContact = hostileScene?.targetId;
     let contactTonePlayed = false;
     const releaseContactFx = () => {
       if (contactId !== null && get().pendingContactFxId === contactId) set({pendingContactFxId:null});
@@ -400,7 +404,10 @@ export const useBattleStore = create<Store>((set, get) => {
         set({ impactId: ev.unitId, impactKey: impactSeq++ });
         const next = events[index + 1];
         const defeatText = next?.type === "defeat" && next.unitId === ev.unitId ? next.text || "DOWN" : undefined;
-        pushFloat(ev.unitId, ev.text, ev.kind ?? "dmg", defeatText);
+        pushFloat(ev.unitId, ev.text, ev.kind ?? "dmg", defeatText, confirmedBeat(ev,{
+          hasHowl:confirmedHowl, contact:impact, hostile, defeat:!!defeatText,
+          from:hostile ? hostileScene?.from : impact ? contactEffect?.from : undefined
+        }));
         await wait(360);
         if (g !== runGen) return;
         set((current) => current.impactId === ev.unitId ? { impactId: null } : {});
@@ -408,14 +415,14 @@ export const useBattleStore = create<Store>((set, get) => {
       if (ev.type === "heal" && ev.unitId && ev.text) {
         revealHp(ev);
         sfx("heal");
-        pushFloat(ev.unitId, ev.text, "heal");
+        pushFloat(ev.unitId, ev.text, "heal", undefined, confirmedBeat(ev,{hasHowl:confirmedHowl}));
         await wait(240);
       }
       if (ev.type === "status" && ev.unitId && ev.text) {
         if (pressure && /^(ATK UP|SPD UP|GUARD|PACK LINK · GUARD)$/i.test(ev.text)) {
           if(!didHowlSound){sfx("howl");didHowlSound=true;}
         } else sfx("status");
-        pushFloat(ev.unitId, ev.text, ev.kind ?? "status");
+        pushFloat(ev.unitId, ev.text, ev.kind ?? "status", undefined, confirmedBeat(ev,{hasHowl:confirmedHowl}));
         await wait(180);
       }
       if (ev.type === "expire" && ev.unitId && ev.text) {
