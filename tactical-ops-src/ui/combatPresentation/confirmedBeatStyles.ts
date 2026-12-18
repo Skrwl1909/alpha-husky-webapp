@@ -17,11 +17,12 @@ export const CONFIRMED_BEAT_CSS = `
 #tacticalOpsRoot .t-confirmed-beat[data-beat=machine] {--beat-hot:#ffe7cb;--beat-edge:#ec936b}
 #tacticalOpsRoot .t-confirmed-beat[data-beat=mend] {--beat-hot:#e4ffe9;--beat-edge:#77ccaa}
 #tacticalOpsRoot .t-confirmed-beat[data-beat=guard] {--beat-hot:#e0fff9;--beat-edge:#83c0bb}
+#tacticalOpsRoot .t-confirmed-beat[data-beat=rally] {--beat-hot:#e4f9ff;--beat-edge:#97b7df}
 #tacticalOpsRoot .t-confirmed-beat[data-beat=slow] {--beat-hot:#e9efff;--beat-edge:#9caeff}
 #tacticalOpsRoot .t-confirmed-beat[data-beat=pressure] {--beat-hot:#d8faff;--beat-edge:#73c8e4}
 #tacticalOpsRoot .t-confirmed-beat .t-beat-form {stroke:var(--beat-hot);stroke-width:2.15;transform:rotate(var(--beat-course,0deg))}
 #tacticalOpsRoot .t-confirmed-beat .t-beat-ground {stroke:var(--beat-edge);stroke-width:1.2;opacity:.68}
-#tacticalOpsRoot .t-confirmed-beat:is([data-beat=mend],[data-beat=guard],[data-beat=slow],[data-beat=pressure]) .t-beat-ground {display:none}
+#tacticalOpsRoot .t-confirmed-beat:is([data-beat=mend],[data-beat=guard],[data-beat=slow],[data-beat=pressure],[data-beat=rally]) .t-beat-ground {display:none}
 #tacticalOpsRoot .t-confirmed-beat[data-grade=decisive] {width:clamp(55px,15vw,80px);animation-duration:335ms}
 #tacticalOpsRoot .t-confirmed-beat .t-beat-weight {stroke:var(--beat-edge);stroke-width:1.8}
 @keyframes t-confirmed-beat-v3 {
@@ -120,5 +121,14 @@ export const CONFIRMED_BEAT_CSS = `
 :where(html.ah-perf-lite,body.ah-perf-lite) #tacticalOpsRoot :is(.t-v31-course,.t-v31-crown,.t-v31-ward,.t-v31-howl-shell,.t-v31-howl-mark){display:none}
 @media(prefers-reduced-motion:reduce){
  #tacticalOpsRoot :is(.t-v31-howl-shell,.t-v31-howl-mark){display:none}
+}
+
+/* Keep staged Dead Air’s existing no-double-contact behavior. Only the
+   redundant matching contact sheet is hidden, never the actor or telegraph. */
+@media (prefers-reduced-motion:no-preference) {
+ #tacticalOpsRoot .t-battle.t-feel-b .t-field:has(> .t-confirmed-beat[data-beat=frost]) > .t-sprite-fx.fx-strike,
+ #tacticalOpsRoot .t-battle.t-feel-b .t-field:has(> .t-confirmed-beat[data-beat=steel]) > .t-sprite-fx.fx-rend {
+  visibility:hidden;
+ }
 }
 `;

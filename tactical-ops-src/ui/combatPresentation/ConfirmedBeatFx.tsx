@@ -12,6 +12,7 @@ const strokes: Record<ConfirmedBeat["kind"], string> = {
  mend:"M-11 7Q-15 -1 -5 -8 M10 7Q15 -2 6 -8 M0 5v-11 M-4 -1h8",
  guard:"M-11 -7 0 -12 11 -7v8L8 7 0 12 -8 7 -11 1Z M-7 -4 0 -7 7 -4",
  bleed:"M-9 -5l-2 9 M0 -9l1 12 M9 2v6",
+ rally:"M-14 6l7-8 7 8 M0 4l8-9 8 9 M-1-4l6-7 5 5",
  slow:"M-13 -8l6 6 6 -6 M1 -8l6 6 6 -6 M-8 1L0 9l8 -8",
  pressure:"M-15 -7v-4h6 M15 -7v-4H9 M-15 7v4h6 M15 7v4H9 M-8 0h16 M0 -3v6"
 };

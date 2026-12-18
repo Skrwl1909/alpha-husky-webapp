@@ -15,7 +15,7 @@ import { canSelectLungeDoctrine, resolveGrowthSkill, type GrowthSnapshot, type L
 import { withFieldRend, type FieldRend } from "../data/fieldContracts";
 import { fieldReport, type DeploymentApproach, type DirectiveTier, type FieldContext, type FieldResult } from "../data/fieldOps";
 import { create } from "zustand";
-import type { BattleEvent, BattleState, CombatUnit, Screen } from "../combat/types";
+import type { BattleEvent, BattleState, Cell, CombatUnit, Screen } from "../combat/types";
 import { a1Range, planAi, applyAi, previewQueue, reachableCells, startBattle, tryMove, trySkill, trySkip, tryRecover, advanceToNext } from "../combat";
 import { availableSkills } from "../combat/skills";
 import { skillNeedsTargetPick, validTargetIds } from "../combat/targeting";
@@ -361,7 +361,7 @@ export const useBattleStore = create<Store>((set, get) => {
     if (alpha) pushFloat(alpha.id, event.text, "info");
   }
 
-  const playEvents = async (events: BattleEvent[], g: number, experimentalContact?: CombatFrameKey, confirmedHowl = false) => {
+  const playEvents = async (events: BattleEvent[], g: number, experimentalContact?: CombatFrameKey, confirmedHowl = false, action?: {skillId:string; from?:Cell; hostile?:boolean}) => {
     if (g !== runGen) return;
     set(s => ({ s3CombatProof: recordFieldcraft(s.s3CombatProof,events) }));
     const pressure = confirmedHowl && howlMotionAllowed();
@@ -404,16 +404,13 @@ export const useBattleStore = create<Store>((set, get) => {
         set({ impactId: ev.unitId, impactKey: impactSeq++ });
         const next = events[index + 1];
         // BLEED ticks carry a companion ticker, not a new weapon contact.
-        const bleed = !impact && !hostile && next?.type === "ticker" && next.text?.endsWith("  ·  BLEED") === true
+        const bleed = next?.type === "ticker" && next.text?.endsWith("  ·  BLEED") === true
           && next.text === `${get().battle.units.find(unit=>unit.id===ev.unitId)?.name}  ·  BLEED`;
         const death = bleed ? events[index + 2] : next;
-        const rendSibling = !bleed && !hostile && contactEffect?.confirmedCue?.kind==="rend" &&
-          contactEffect.confirmedCue.targets.some(target=>target.id===ev.unitId);
-        const visualContact = rendSibling ? "alpha_rend" : impact;
         const defeatText = next?.type === "defeat" && next.unitId === ev.unitId ? next.text || "DOWN" : undefined;
         pushFloat(ev.unitId, ev.text, ev.kind ?? "dmg", defeatText, confirmedBeat(ev,{
-          hasHowl:confirmedHowl, contact:visualContact, hostile, bleed, defeat:death?.type==="defeat" && death.unitId===ev.unitId,
-          from:hostile ? hostileScene?.from : visualContact ? contactEffect?.from : undefined
+          hasHowl:confirmedHowl, skillId:action?.skillId, hostile:hostile || action?.hostile, bleed, defeat:death?.type==="defeat" && death.unitId===ev.unitId,
+          from:bleed ? undefined : action?.from ?? (hostile ? hostileScene?.from : impact ? contactEffect?.from : undefined)
         }));
         await wait(360);
         if (g !== runGen) return;
@@ -589,7 +586,7 @@ export const useBattleStore = create<Store>((set, get) => {
         howl=effects.some(fx=>fx.confirmedCue?.kind==="howl" && !!fx.confirmedCue.area);
         if (!(await waitForContact(effects, g))) return;
       }
-      await playEvents(frame.events, g, undefined, howl);
+      await playEvents(frame.events, g, undefined, howl, actor && frame.skillId ? {skillId:frame.skillId, from:actor, hostile:actor.team==="enemy"} : undefined);
       if (g !== runGen) return;
     }
     acceptLastHowl(accepted);
@@ -721,7 +718,7 @@ export const useBattleStore = create<Store>((set, get) => {
         publishFx([fx("objective_recover", impactSeq++, undefined, battle.objective.terminal)], g);
       }
       if (!(await showEnemyScene(scene, g))) return;
-      await playEvents(frame.events, g, experimentalKey, howl);
+      await playEvents(frame.events, g, experimentalKey, howl, skill && attackActor ? {skillId:skill, from:attackActor, hostile:attackActor.team==="enemy"} : undefined);
       if (g !== runGen) return;
       if (experimentalKey) endCombatPresentation(experimentalKey.runId);
       set({ enemyScene: null, attackingId: null });
@@ -806,7 +803,7 @@ export const useBattleStore = create<Store>((set, get) => {
           stageHp(st,events);
           set({ battle: resolved.state, queue: refreshQueue(resolved.state) });
           if(!(await showEnemyScene(scene,g)))return;
-          await playEvents(events,g);
+          await playEvents(events,g,undefined,false,action?.type==="skill"?{skillId:action.skillId,from:scene?.from,hostile:true}:undefined);
           if (g !== runGen) return;
           set({enemyScene:null});
           await wait(160);
@@ -852,7 +849,7 @@ export const useBattleStore = create<Store>((set, get) => {
     stageHp(st,applied.events);
     set({ battle: applied.state, queue: refreshQueue(applied.state), attackingId: action.type === "skill" ? actor.id : null });
     if(!(await showEnemyScene(scene,g)))return;
-    await playEvents(applied.events, g);
+    await playEvents(applied.events, g, undefined, false, skillAction?.type==="skill"?{skillId:skillAction.skillId,from:scene?.from,hostile:true}:undefined);
     if (g !== runGen) return;
     set({enemyScene:null});
     set({ attackingId: null });
@@ -1979,7 +1976,7 @@ export const useBattleStore = create<Store>((set, get) => {
         void (async () => {
           if (!(await waitForContact(effects,g))) return;
           publishMoment(confirmedSkillMoment(actor, skillId, res.events, impactSeq++, false), g);
-          await playEvents(res.events, g, undefined, effects.some(fx=>fx.confirmedCue?.kind==="howl" && !!fx.confirmedCue.area));
+          await playEvents(res.events, g, undefined, effects.some(fx=>fx.confirmedCue?.kind==="howl" && !!fx.confirmedCue.area), {skillId,from:actor});
           set({ attackingId: null });
           await afterPlayerAction(g);
         })();
@@ -2036,7 +2033,7 @@ export const useBattleStore = create<Store>((set, get) => {
       void (async () => {
         if (!(await waitForContact(effects,g))) return;
         publishMoment(confirmedSkillMoment(actor, selectedSkillId, res.events, impactSeq++, interrupt.interrupted), g);
-        await playEvents(res.events, g);
+        await playEvents(res.events, g, undefined, false, {skillId:selectedSkillId,from:actor});
         if (interrupt.interrupted) {
           showConsequence(confirmedCounterConsequence(interrupt.interrupted,id,res.events),g);
           set({ ticker: "SIGNAL INTERRUPTED Ă‚Â· ENEMY INTENT CANCELED" });

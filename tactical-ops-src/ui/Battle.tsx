@@ -1013,8 +1013,9 @@ export function BattleScreen() {
   const feelOrigin=feelFrom ? fieldPercent(feelFrom.c,feelFrom.r) : null;
   const feelAngle=feelOrigin&&impactPos ? Math.atan2((impactPos.y-feelOrigin.y)*1.42,impactPos.x-feelOrigin.x)*180/Math.PI : -20;
   // One accent at a time, using the accepted event's existing cleanup clock.
-  // The staged Dead Air contact and frozen replays retain their shipped view.
-  const accent = !feelB&&!historicalReplay
+  // Frozen replays retain their shipped view. Dead Air uses the same cue
+  // as every live fight; its old contact draws only when no shared cue exists.
+  const accent = !historicalReplay
     ? [...floats].reverse().find(f=>f.confirmedBeat) : undefined;
   const accentUnit = accent && units.find(u=>u.id===accent.unitId);
   const accentTarget = accentUnit && fieldPercent(accentUnit.c,accentUnit.r);
@@ -1386,7 +1387,7 @@ export function BattleScreen() {
           </div> : null}
           {accent?.confirmedBeat&&accentTarget ? <ConfirmedBeatFx key={accent.id} beat={accent.confirmedBeat}
             x={accentTarget.x} y={accentTarget.y} angle={accentAngle}/> : null}
-          {feelDamage&&impactPos ? <ConfirmedHitAccent key={feelDamage.id} x={impactPos.x} y={impactPos.y-4}
+          {feelDamage&&(historicalReplay||!feelDamage.confirmedBeat)&&impactPos ? <ConfirmedHitAccent key={feelDamage.id} x={impactPos.x} y={impactPos.y-4}
             angle={feelAngle} kind={lastActionSkillId==="alpha-strike"?"strike":lastActionSkillId==="alpha-rend"?"rend":"enemy"}
             finisher={!!feelDamage.defeatText} /> : null}
           {impactPos && presentation.showFallbackImpact ? (
