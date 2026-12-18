@@ -748,14 +748,10 @@
     const ranked = payload.unranked === false;
     const outcome = offlineOutcome(role,result.winner);
     const mastery = ranked && outcome === "victory" ? confirmedMasteryKey(payload.masteryGrant) : null;
-    const replayPet = seat => {
-      const pet = challengePet(seat);
-      return ranked && seat.ownerIdentity ? {...pet, ownerIdentity:seat.ownerIdentity} : pet;
-    };
     return {id, mode:ranked ? "ranked async" : "offline practice", outcome, reason:result.reason,
       ...(mastery ? {[SETTLED_ASYNC_MASTERY]:mastery} : {}),
       ...(ranked ? {rewards:settledChallengeReward(payload.reward),rankChange:settledChallengeRank(payload.rankChange)} : {}),
-      player:replayPet(forward ? a : d), opponent:replayPet(forward ? d : a), events};
+      player:challengePet(forward ? a : d), opponent:challengePet(forward ? d : a), events};
   }
 
   const offlineButton = (action, copy, id = "", primary = false) =>
@@ -767,14 +763,14 @@
       && ["attacker", "defender", "draw"].includes(row.winner)) || null;
   }
 
-  function ownerAvatar(identity, historical = false) {
-    return identity ? w.AHPlayerIdentity?.markup(identity, {variant:"avatar", historical, className:"pa-owner-avatar"}) || "" : "";
+  function ownerAvatar(identity) {
+    return identity ? w.AHPlayerIdentity?.markup(identity, {variant:"avatar", className:"pa-owner-avatar"}) || "" : "";
   }
 
-  // Do not inspect account IDs, names, or the current viewer to fill missing historical art.
-  // Only a server-supplied owner identity on the appropriate record is eligible.
-  function ownerBadge(identity, {historical = false} = {}) {
-    const avatar = ownerAvatar(identity, historical);
+  // Owner art comes only from the named leaderboard/preview projection.
+  // Anonymous and historical flows do not resolve current player appearance.
+  function ownerBadge(identity) {
+    const avatar = ownerAvatar(identity);
     return avatar ? `<span class="pa-owner-badge">${avatar}<span>Owner</span></span>` : "";
   }
 
@@ -799,7 +795,7 @@
     const latestDefense = recentPracticeDefense(x.history);
     const hasRanked = Boolean(state.fieldReport) || x.history.some(h => h.unranked === false);
     const rows = role => x.historyFailed ? '<p class="pa-muted">Challenge results could not be loaded.</p>'
-      : x.history.filter(h => h.role === role && h !== latestDefense).map(h => `<div class="pa-card-title pa-history-entry"><div><strong>${label(offlineOutcome(role,h.winner))}</strong>${h.unranked === false ? ownerBadge(h.ownerIdentity,{historical:true}) : ""}${hasRanked ? `<p class="pa-muted">${h.unranked ? "Unranked practice" : "Ranked companion challenge"}</p>` : ""}</div>
+      : x.history.filter(h => h.role === role && h !== latestDefense).map(h => `<div class="pa-card-title pa-history-entry"><div><strong>${label(offlineOutcome(role,h.winner))}</strong>${hasRanked ? `<p class="pa-muted">${h.unranked ? "Unranked practice" : "Ranked companion challenge"}</p>` : ""}</div>
         <div class="pa-actions">${offlineButton("replay","Watch replay",h.battle)}
         ${h.unranked === false && canPreviewHistory(h.battle) ?
           offlineButton("check-rematch",offlineOutcome(role,h.winner) === "defeat" ? "Check revenge" : "Check rematch",h.battle) : ""}</div></div>`).join("") || '<p class="pa-muted">No confirmed results yet.</p>';
@@ -845,7 +841,7 @@
     const rivals = x.rivals.map(card => `<div class="pa-card pa-compact">${identity(card)}
       <div class="pa-actions">${x.pending ? "" : button("preview",x.discoveryRanked ? "Check ranked challenge" : "Preview opponent",card.rival)}</div></div>`).join("");
     const rated = x.pending ? x.pendingRanked : Boolean(x.preview?.ranked);
-    const preview = x.preview ? `<section class="pa-card pa-compact"><h3 data-pa-challenge-preview tabindex="-1">Ready to challenge</h3>${identity(x.preview, x.previewOrigin === "ranking" || x.previewOrigin === "history")}
+    const preview = x.preview ? `<section class="pa-card pa-compact"><h3 data-pa-challenge-preview tabindex="-1">Ready to challenge</h3>${identity(x.preview, x.previewOrigin === "ranking")}
       ${!x.pending ? rivalryMarkup(x.preview.ranked?.rivalry) : ""}
       <p class="pa-muted">${rated ? "Ranked companion challenge · affects Arena standings." : "Unranked · no rewards"}</p><div class="pa-actions">${button("start",x.pending ? (rated ? "Confirm ranked result" : "Confirm previous battle") : (rated ? "Start ranked battle" : "Start battle"), "", true)}
       ${x.pending ? "" : button("dismiss",x.previewOrigin === "history" ? "Back to Battle History" : x.previewOrigin ? "Back to Leaderboard" : "Choose a different opponent")}</div></section>` : "";
@@ -1266,7 +1262,7 @@
       if (!row.companion || typeof row.companion.species !== "string") return "";
       const pet = challengePet(row.companion);
       if (!pet.image) return "";
-      const name = text(row.companion.name).slice(0, 80) || pet.name;
+      const name = pet.name;
       const i = companions.push(pet) - 1;
       return `<span class="pa-podium-companion" aria-hidden="true"><span class="pa-art" data-pa-podium-art="${i}"></span></span><span class="pa-podium-companion-name" title="${e(name)}">${e(name)}</span>`;
     };
@@ -1507,7 +1503,6 @@
     const max = integer(p.hpMax ?? p.maxHp ?? p.max_hp);
     return `<div class="pa-fighter" data-side="${side}">
       <div class="pa-label"><strong>${e(p.pet_name || p.name || (side === "player" ? "Your companion" : "Opponent"))}</strong>
-      ${ownerBadge(p.ownerIdentity,{historical:true})}
       ${p.archetype ? `<div class="pa-badge pa-badge-center">${crest(p.archetype)}<span class="pa-chip">${e(label(p.archetype))}</span></div>` : ""}
       <progress aria-label="${side === "player" ? "Your pet HP" : "Opponent HP"}" max="${Math.max(1, max ?? 1)}" value="${max ?? 0}" ${max === null ? "hidden" : ""}></progress>
       <div data-pa-hp class="pa-hp-value">${max === null ? "HP unavailable" : max + " / " + max + " HP"}</div></div></div>`;

@@ -452,12 +452,6 @@
         align-items:flex-end;
         gap:6px;
       }
-      .mailbox-sender-art {
-        display:inline-grid; place-items:center; vertical-align:middle;
-        width:20px; height:20px; margin-inline-end:5px;
-        border-radius:4px; overflow:hidden;
-      }
-      .mailbox-sender-art img { width:100%; height:100%; object-fit:contain; }
       .mailbox-dismiss-x{
         position:absolute;
         top:6px;
@@ -896,10 +890,8 @@
         : "";
       const senderUid = asText(item?.meta?.sender_uid || item?.meta?.senderUid);
       const senderName = asText(item?.meta?.sender_name || item?.meta?.senderName);
-      const senderAvatar = senderUid && item.meta?.senderIdentity
-        ? window.AHPlayerIdentity?.markup(item.meta.senderIdentity, {variant:"avatar", historical:true}) || "" : "";
       const profileButton = senderUid
-        ? `<button type="button" class="mailbox-dismiss mailbox-profile" data-profile-uid="${esc(senderUid)}">${senderAvatar ? `<span class="mailbox-sender-art">${senderAvatar}</span>` : ""}${esc(senderName || "View Profile")}</button>`
+        ? `<button type="button" class="mailbox-dismiss mailbox-profile" data-profile-uid="${esc(senderUid)}">${esc(senderName || "View Profile")}</button>`
         : "";
       const kicker = stamp ? `${kindIcon(item.kind)} · ${stamp}` : kindIcon(item.kind);
       row.innerHTML = `
@@ -1063,17 +1055,6 @@
           report.reward.shards + (report.reward.shards === 1 ? " shard" : " shards");
       }
       copy.appendChild(when);
-      if (report.opponentIdentity) {
-        const art = window.AHPlayerIdentity?.markup(report.opponentIdentity, {variant:"avatar", historical:true});
-        if (art) {
-          const opponent = document.createElement("span");
-          opponent.className = "mailbox-sender-art";
-          opponent.setAttribute("role","img");
-          opponent.setAttribute("aria-label","Rival");
-          opponent.innerHTML = art;
-          copy.prepend(opponent);
-        }
-      }
       row.appendChild(copy);
       const actions = document.createElement("div");
       actions.className = "mailbox-actions";
