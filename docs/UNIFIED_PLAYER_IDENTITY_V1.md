@@ -45,17 +45,18 @@ a prestige feature.
 | Web share cards | Same authoritative full-body identity and accepted card art. Telegram bot server renderer remains independent; its older selector is not changed. |
 | Faction HQ / Pack member preview | Current authoritative compact square next to the existing frame/name; unknown retains the existing initials. |
 | Tactical Ops Campaign, Special Ops, Field Ops | Shared commander small portrait in existing squad/loadout and active HUD; result retains approved full-body framing. Canonical teammate/NPC roles and token art remain unchanged. Replay HUD does not inject current cosmetic or kit details. |
-| Tactical Arena | Shared own square in build/staging, ranking and live lineup. Optional explicit public/frozen skin fields can be consumed. Current backend does not supply rival skin identity on current rows, published builds or old tapes: neutral/existing frozen known artwork, never active viewer appearance. |
+| Tactical Arena | Shared own square in build/staging and ranking. All current human rivals are deliberately aliased by the backend: neutral commander, no cosmetic payload trust. Training retains its known assets, and old replays use their frozen art, never the viewer appearance. |
 | Pet Arena named Hall / ranked preview | Separate owner square and equipped companion art; companion artwork stays canonical. Optional backend patch enables these visuals for currently named public rivals, without modifying rank/eligibility. Older server safely continues the previous Hall and previews. |
 | Pet Arena anonymous discovery / live duel / history and replay | No added owner identity. Approved companion artwork, combat motion and frozen historic data preserved. |
 | Field Mailbox / Pack Comms | Existing names/reports/navigation preserved. Their persisted rows do not carry frozen or authorized owner skin. Profile link, when already available, opens a **current** profile; no retroactive portraits, identity inference or Telegram lookup. |
 | Historical Siege/Blood Moon, receipt/chapter/signal art | Keep captured presentation or canonical NPC/static art, not the live player resolver. Expanding the catalog does not change stored appearances. |
 
-The remaining gaps are missing *identity data*, not missing character art.
-A future independent change can record a public skin key for new accepted
-Tactical Arena/history/message records where appropriate; historical records
-without it cannot honestly be made complete. Telegram chat authors and
-anonymous players must not be deanonymized. Server-only legacy share art
+The remaining limits are missing historical data or deliberate privacy, not
+missing character art. An explicitly named, consented future mode could add
+its own display-only key with an independently reviewed privacy policy. Existing
+Tactical aliases, Telegram authors and anonymous players must not be linked to
+public skin/handle data from another surface. Historical records without
+identity data cannot honestly be backfilled. Server-only legacy share art
 requires a separate compatible renderer change if desired.
 
 ## Assets, sizing and rollout
