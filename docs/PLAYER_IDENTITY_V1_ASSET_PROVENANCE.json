@@ -1,0 +1,677 @@
+{
+  "backendDashboardBlob": "f9720d39721bf73260fd86e66da2c3e652d87c91",
+  "frontEndBase": "5328957fde633fbf224a05640a256143376e9108",
+  "skinAssets": {
+    "lunarhowl": {
+      "avatar": {
+        "crop": [
+          -40,
+          -90,
+          760,
+          710
+        ],
+        "sourceDimensions": [
+          768,
+          768
+        ],
+        "sourceFrames": 1,
+        "frame": 0,
+        "sourceSha256": "9fd29efd80d09f594972829f536b4a65ef3e9594ed61d455d6f25a6c88cdab57",
+        "outputBytes": 6548,
+        "sha256": "841f7e60ed80b4f38531a1df929206c7f8abc640186092ef22d4b750540eaf2c",
+        "source": "images/tactical_ops/signal_atlas/v1/premium/atlas_alpha_portrait_closeup_v1.webp"
+      },
+      "portrait": {
+        "crop": [
+          33,
+          -72,
+          801,
+          888
+        ],
+        "sourceDimensions": [
+          768,
+          768
+        ],
+        "sourceFrames": 1,
+        "frame": 0,
+        "sourceSha256": "dcd0e9c1ae3d285d320fd65bb377b12f6e10988df9dfdc418390484c6d28fc83",
+        "outputBytes": 21384,
+        "sha256": "e3c5b365d2d5521d787c7839c9a5482dcde8894b05e2dc155b50bf4de2225038",
+        "source": "images/tactical_ops/signal_atlas/v1/premium/atlas_alpha_portrait_full_v1.webp"
+      },
+      "fullBody": "/assets/skins/lunarhowl_skin.webp"
+    },
+    "frostborn": {
+      "avatar": {
+        "crop": [
+          50,
+          -52,
+          474,
+          372
+        ],
+        "sourceDimensions": [
+          512,
+          768
+        ],
+        "sourceFrames": 1,
+        "frame": 0,
+        "sourceSha256": "fe1d12921661c8603b3acc470dbf9fb6eb23bc5006c17a5c46421624238220f2",
+        "outputBytes": 7478,
+        "sha256": "30230afe83f0994347b56658cdab565a09c8c075203b4930f371db3571b7a9de",
+        "source": "/assets/skins/frostborn_skin.webp"
+      },
+      "portrait": {
+        "crop": [
+          8,
+          -44,
+          503,
+          575
+        ],
+        "sourceDimensions": [
+          512,
+          768
+        ],
+        "sourceFrames": 1,
+        "frame": 0,
+        "sourceSha256": "fe1d12921661c8603b3acc470dbf9fb6eb23bc5006c17a5c46421624238220f2",
+        "outputBytes": 28822,
+        "sha256": "d4301fe97b6dec1d049aa9091bb5b095adbb674c8b01d4217450f449f70989df",
+        "source": "/assets/skins/frostborn_skin.webp"
+      },
+      "fullBody": "/assets/skins/frostborn_skin.webp"
+    },
+    "shardglass": {
+      "avatar": {
+        "crop": [
+          36,
+          -8,
+          441,
+          397
+        ],
+        "sourceDimensions": [
+          512,
+          768
+        ],
+        "sourceFrames": 1,
+        "frame": 0,
+        "sourceSha256": "bf23a05f50629fc96319fea959ca442fad979c638eceb04599e8037ae3274189",
+        "outputBytes": 8668,
+        "sha256": "7719cb1ab77252f3090fd8105917db78f2fea57cdc1678d57cfe73a1b38d92ce",
+        "source": "/assets/skins/shardglass_skin.webp"
+      },
+      "portrait": {
+        "crop": [
+          3,
+          -10,
+          473,
+          578
+        ],
+        "sourceDimensions": [
+          512,
+          768
+        ],
+        "sourceFrames": 1,
+        "frame": 0,
+        "sourceSha256": "bf23a05f50629fc96319fea959ca442fad979c638eceb04599e8037ae3274189",
+        "outputBytes": 31924,
+        "sha256": "62a15a8e49106aad4421784e44fb07452f69f2a9ed86166cd1d4bb11225e9ee4",
+        "source": "/assets/skins/shardglass_skin.webp"
+      },
+      "fullBody": "/assets/skins/shardglass_skin.webp"
+    },
+    "biohazard": {
+      "avatar": {
+        "crop": [
+          66,
+          -4,
+          486,
+          416
+        ],
+        "sourceDimensions": [
+          512,
+          768
+        ],
+        "sourceFrames": 1,
+        "frame": 0,
+        "sourceSha256": "58612ebe74279284d35dc42de9431ce6213530ed10e228927d93cceb9104c49c",
+        "outputBytes": 7410,
+        "sha256": "644cb910577ff7b6ac858a0958ca4b8bd73a483825d8c24089d605d3e269c2a4",
+        "source": "/assets/skins/biohazard_skin.webp"
+      },
+      "portrait": {
+        "crop": [
+          30,
+          -10,
+          500,
+          578
+        ],
+        "sourceDimensions": [
+          512,
+          768
+        ],
+        "sourceFrames": 1,
+        "frame": 0,
+        "sourceSha256": "58612ebe74279284d35dc42de9431ce6213530ed10e228927d93cceb9104c49c",
+        "outputBytes": 28328,
+        "sha256": "2cf8fa7eeb22a5ba74eadf0058ed846826638739e8e8d7afd93f3a899e2bbc99",
+        "source": "/assets/skins/biohazard_skin.webp"
+      },
+      "fullBody": "/assets/skins/biohazard_skin.webp"
+    },
+    "blue_moon_hunter": {
+      "avatar": {
+        "crop": [
+          128,
+          -35,
+          463,
+          300
+        ],
+        "sourceDimensions": [
+          634,
+          720
+        ],
+        "sourceFrames": 49,
+        "frame": 0,
+        "sourceSha256": "84ce5376501aff7eea0e6753e0d934f97c2cfd209b88ce8061c71ce76e371da3",
+        "outputBytes": 5824,
+        "sha256": "cd35a22d1a0ede5d849a9b2a0a5dea799409b0a0a53ab8b6da73aa0ef3d7d437",
+        "source": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1779886756/skins/blue_moon_hunter.webp"
+      },
+      "portrait": {
+        "crop": [
+          80,
+          -38,
+          498,
+          484
+        ],
+        "sourceDimensions": [
+          634,
+          720
+        ],
+        "sourceFrames": 49,
+        "frame": 0,
+        "sourceSha256": "84ce5376501aff7eea0e6753e0d934f97c2cfd209b88ce8061c71ce76e371da3",
+        "outputBytes": 21798,
+        "sha256": "327b6cdf148de8c56d39c5d24070352e7045c8d8d97e8387a74c2e263a70eb34",
+        "source": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1779886756/skins/blue_moon_hunter.webp"
+      },
+      "fullBody": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1779886756/skins/blue_moon_hunter.webp"
+    },
+    "ghost_ledger_alpha": {
+      "avatar": {
+        "crop": [
+          175,
+          -26,
+          935,
+          734
+        ],
+        "sourceDimensions": [
+          1024,
+          1536
+        ],
+        "sourceFrames": 1,
+        "frame": 0,
+        "sourceSha256": "bfab2c7ec0917b07dc80283b892611c281c2d160db1bb2819d9d00c9b8d70672",
+        "outputBytes": 7510,
+        "sha256": "9bb9ebb71ab2650b20899e30c7a820f21ea1b3a476fd1c664953ea7f9c354a9d",
+        "source": "/images/slots/ghost_ledger_alpha_teaser.png"
+      },
+      "portrait": {
+        "crop": [
+          92,
+          -50,
+          1002,
+          1088
+        ],
+        "sourceDimensions": [
+          1024,
+          1536
+        ],
+        "sourceFrames": 1,
+        "frame": 0,
+        "sourceSha256": "bfab2c7ec0917b07dc80283b892611c281c2d160db1bb2819d9d00c9b8d70672",
+        "outputBytes": 27638,
+        "sha256": "0e681089b23d50bc1e2044a5cb6c963eb3e21493b97391c19919013a2f2f96f7",
+        "source": "/images/slots/ghost_ledger_alpha_teaser.png"
+      },
+      "fullBody": "/images/slots/ghost_ledger_alpha_teaser.png"
+    },
+    "iron_howler": {
+      "avatar": {
+        "crop": [
+          152,
+          -55,
+          627,
+          420
+        ],
+        "sourceDimensions": [
+          812,
+          978
+        ],
+        "sourceFrames": 25,
+        "frame": 0,
+        "sourceSha256": "255d139a1e2b4155cc2f1a2c0312741271ab3389519c43f2abcd0f11ef3204f1",
+        "outputBytes": 5164,
+        "sha256": "95425b99fd425ec137c07b7a5d2e3f3ea3a378c149539c6facde051cd2c7aabd",
+        "source": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1783243075/skins/iron_howler.webp"
+      },
+      "portrait": {
+        "crop": [
+          106,
+          -50,
+          683,
+          671
+        ],
+        "sourceDimensions": [
+          812,
+          978
+        ],
+        "sourceFrames": 25,
+        "frame": 0,
+        "sourceSha256": "255d139a1e2b4155cc2f1a2c0312741271ab3389519c43f2abcd0f11ef3204f1",
+        "outputBytes": 22896,
+        "sha256": "650c737c21167d5ebe9279c60a2b2a83845443c554fb6e07429cd9f380fa0683",
+        "source": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1783243075/skins/iron_howler.webp"
+      },
+      "fullBody": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1783243075/skins/iron_howler.webp"
+    },
+    "vault_warden_alpha": {
+      "avatar": {
+        "crop": [
+          131,
+          -46,
+          523,
+          346
+        ],
+        "sourceDimensions": [
+          724,
+          800
+        ],
+        "sourceFrames": 43,
+        "frame": 0,
+        "sourceSha256": "d8c88755d31adae35806dee64571775f0f75efbe5c6070fd8c58bcf32f4b9358",
+        "outputBytes": 5996,
+        "sha256": "77911c9db8cbdfe3d6bb12606508191d010d8dfcf666d10729b99dd22d27fe90",
+        "source": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1782825740/skins/vault_warden_alpha.webp"
+      },
+      "portrait": {
+        "crop": [
+          79,
+          -53,
+          587,
+          582
+        ],
+        "sourceDimensions": [
+          724,
+          800
+        ],
+        "sourceFrames": 43,
+        "frame": 0,
+        "sourceSha256": "d8c88755d31adae35806dee64571775f0f75efbe5c6070fd8c58bcf32f4b9358",
+        "outputBytes": 23390,
+        "sha256": "d67b69d2154fb92816b0507de006d87f638c892214bcbd31fbebe767d04f5441",
+        "source": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1782825740/skins/vault_warden_alpha.webp"
+      },
+      "fullBody": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1782825740/skins/vault_warden_alpha.webp"
+    },
+    "dominion_alpha": {
+      "avatar": {
+        "crop": [
+          239,
+          -24,
+          653,
+          390
+        ],
+        "sourceDimensions": [
+          924,
+          934
+        ],
+        "sourceFrames": 53,
+        "frame": 0,
+        "sourceSha256": "00de795aa50f2a1fdb07cb9723ae76948f3d2a61a1500a70d3fad65fde6ddce4",
+        "outputBytes": 5644,
+        "sha256": "461e4360db262a4fe54dea12fd2228d4eecd0314b3bbff99f901f649bf86e61b",
+        "source": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1778921150/skins/dominion_alpha.webp"
+      },
+      "portrait": {
+        "crop": [
+          148,
+          -48,
+          751,
+          706
+        ],
+        "sourceDimensions": [
+          924,
+          934
+        ],
+        "sourceFrames": 53,
+        "frame": 0,
+        "sourceSha256": "00de795aa50f2a1fdb07cb9723ae76948f3d2a61a1500a70d3fad65fde6ddce4",
+        "outputBytes": 19030,
+        "sha256": "0433dc78f4540b39b26481aab817bf9ac5f4e01f65338c84b6a599bc10ec1815",
+        "source": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1778921150/skins/dominion_alpha.webp"
+      },
+      "fullBody": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1778921150/skins/dominion_alpha.webp"
+    },
+    "unbroken_alpha": {
+      "avatar": {
+        "crop": [
+          71,
+          -10,
+          348,
+          267
+        ],
+        "sourceDimensions": [
+          400,
+          580
+        ],
+        "sourceFrames": 64,
+        "frame": 0,
+        "sourceSha256": "0ec7e782076a0044c2e69f82564bd100a01614c2a7cfa76d0c7f01c061f64d40",
+        "outputBytes": 5432,
+        "sha256": "bd802be9b76232648091d8e9fcc2ece2b6b2bad27e3c63f49ca72d6283c79768",
+        "source": "https://res.cloudinary.com/dnjwvxinh/image/upload/skins/unbroken_alpha.webp?v=20260408"
+      },
+      "portrait": {
+        "crop": [
+          25,
+          -14,
+          391,
+          444
+        ],
+        "sourceDimensions": [
+          400,
+          580
+        ],
+        "sourceFrames": 64,
+        "frame": 0,
+        "sourceSha256": "0ec7e782076a0044c2e69f82564bd100a01614c2a7cfa76d0c7f01c061f64d40",
+        "outputBytes": 17616,
+        "sha256": "7f4e5e3904eaf13234a7c58655eba4924fc6b787ceffd18ee677185dd4db88f8",
+        "source": "https://res.cloudinary.com/dnjwvxinh/image/upload/skins/unbroken_alpha.webp?v=20260408"
+      },
+      "fullBody": "https://res.cloudinary.com/dnjwvxinh/image/upload/skins/unbroken_alpha.webp?v=20260408"
+    },
+    "token_supporter": {
+      "avatar": {
+        "crop": [
+          121,
+          -18,
+          343,
+          204
+        ],
+        "sourceDimensions": [
+          464,
+          688
+        ],
+        "sourceFrames": 48,
+        "frame": 0,
+        "sourceSha256": "0cce57aa006b0b617c4954fc17a787134e7c26d42b061e4bcafe46ca216ddf94",
+        "outputBytes": 4494,
+        "sha256": "4603371fb2ce682a9cd8f12086edb3b6bdcd8000ac0abe9384581400bc1a8184",
+        "source": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1767009222/skins/token_supporter.webp"
+      },
+      "portrait": {
+        "crop": [
+          94,
+          -8,
+          395,
+          368
+        ],
+        "sourceDimensions": [
+          464,
+          688
+        ],
+        "sourceFrames": 48,
+        "frame": 0,
+        "sourceSha256": "0cce57aa006b0b617c4954fc17a787134e7c26d42b061e4bcafe46ca216ddf94",
+        "outputBytes": 15684,
+        "sha256": "69669a7ce767c53db7019623c160d3c2fdd7eaf9f4ecc657e933c5aa19a50d68",
+        "source": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1767009222/skins/token_supporter.webp"
+      },
+      "fullBody": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1767009222/skins/token_supporter.webp"
+    },
+    "believe_holder": {
+      "avatar": {
+        "crop": [
+          46,
+          -14,
+          297,
+          237
+        ],
+        "sourceDimensions": [
+          400,
+          598
+        ],
+        "sourceFrames": 55,
+        "frame": 0,
+        "sourceSha256": "4bcbaff9e4ec62f5c75be285625fb0465d8be9a15ae62677bde923c038449b63",
+        "outputBytes": 4818,
+        "sha256": "be70afff36f76a1aa368a239a8e172084cee3650c4d667213afb93c312255787",
+        "source": "https://res.cloudinary.com/dnjwvxinh/image/upload/skins/believe_holder.webp?v=20260408"
+      },
+      "portrait": {
+        "crop": [
+          20,
+          -15,
+          350,
+          397
+        ],
+        "sourceDimensions": [
+          400,
+          598
+        ],
+        "sourceFrames": 55,
+        "frame": 0,
+        "sourceSha256": "4bcbaff9e4ec62f5c75be285625fb0465d8be9a15ae62677bde923c038449b63",
+        "outputBytes": 15880,
+        "sha256": "3b69589888861b1bf9d51de4a07f68498d53f83cd1338a1e4180a9bfec1c7b3d",
+        "source": "https://res.cloudinary.com/dnjwvxinh/image/upload/skins/believe_holder.webp?v=20260408"
+      },
+      "fullBody": "https://res.cloudinary.com/dnjwvxinh/image/upload/skins/believe_holder.webp?v=20260408"
+    },
+    "pack_recruiter": {
+      "avatar": {
+        "crop": [
+          61,
+          -10,
+          297,
+          226
+        ],
+        "sourceDimensions": [
+          400,
+          547
+        ],
+        "sourceFrames": 104,
+        "frame": 0,
+        "sourceSha256": "13253453306faf70e5442ffa920996e089ec355f3488e94d1ff47cb22e89c1bb",
+        "outputBytes": 5928,
+        "sha256": "4fb8a7e42dd486c64dfbdfd5b26de792b18af94a64db381b4fb342fea10fe170",
+        "source": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1774705033/skins/pack_recruiter.webp"
+      },
+      "portrait": {
+        "crop": [
+          32,
+          -16,
+          354,
+          386
+        ],
+        "sourceDimensions": [
+          400,
+          547
+        ],
+        "sourceFrames": 104,
+        "frame": 0,
+        "sourceSha256": "13253453306faf70e5442ffa920996e089ec355f3488e94d1ff47cb22e89c1bb",
+        "outputBytes": 20288,
+        "sha256": "3ad5f84ec6535c68c299f033c6bf46fa25eadf90092344073f9ee91fe87ef1fb",
+        "source": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1774705033/skins/pack_recruiter.webp"
+      },
+      "fullBody": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1774705033/skins/pack_recruiter.webp"
+    },
+    "raider_warlord": {
+      "avatar": {
+        "crop": [
+          48,
+          -12,
+          357,
+          297
+        ],
+        "sourceDimensions": [
+          408,
+          612
+        ],
+        "sourceFrames": 1,
+        "frame": 0,
+        "sourceSha256": "0eb5a217597a64c85843938a2dc2929675f383a910789fdda31dc21e8b97dfce",
+        "outputBytes": 6150,
+        "sha256": "0e7d741d2e375907333ca64f998e0e51bfb9b3f3ab194619279d8e966b7c91bb",
+        "source": "/assets/skins/raider_warlord.webp"
+      },
+      "portrait": {
+        "crop": [
+          23,
+          -15,
+          384,
+          436
+        ],
+        "sourceDimensions": [
+          408,
+          612
+        ],
+        "sourceFrames": 1,
+        "frame": 0,
+        "sourceSha256": "0eb5a217597a64c85843938a2dc2929675f383a910789fdda31dc21e8b97dfce",
+        "outputBytes": 18326,
+        "sha256": "02eceaeeb579ed835df0ae6198c225b7e6e62bbb1f2a96ab10ffe9b50c1c7795",
+        "source": "/assets/skins/raider_warlord.webp"
+      },
+      "fullBody": "/assets/skins/raider_warlord.webp"
+    },
+    "shardborn_wardener": {
+      "avatar": {
+        "crop": [
+          164,
+          -40,
+          519,
+          315
+        ],
+        "sourceDimensions": [
+          694,
+          720
+        ],
+        "sourceFrames": 35,
+        "frame": 0,
+        "sourceSha256": "91061de6d87377c8af13f9541dc9aeea6bd53c10fb2a949b5ce553da98210f0e",
+        "outputBytes": 5914,
+        "sha256": "28caea52e491243d53bbb551ceb20ab91a90a347a208c48b90bab854b208accc",
+        "source": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1784285400/skins/shardborn_wardener.webp"
+      },
+      "portrait": {
+        "crop": [
+          99,
+          -42,
+          583,
+          563
+        ],
+        "sourceDimensions": [
+          694,
+          720
+        ],
+        "sourceFrames": 35,
+        "frame": 0,
+        "sourceSha256": "91061de6d87377c8af13f9541dc9aeea6bd53c10fb2a949b5ce553da98210f0e",
+        "outputBytes": 24580,
+        "sha256": "621ef94bc1b505d48d53e6f4e4ceff0ca18d0d5bdc7646bb27ad85387efa4b83",
+        "source": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1784285400/skins/shardborn_wardener.webp"
+      },
+      "fullBody": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1784285400/skins/shardborn_wardener.webp"
+    },
+    "bloodmoon_whisper": {
+      "avatar": {
+        "crop": [
+          93,
+          -31,
+          398,
+          274
+        ],
+        "sourceDimensions": [
+          512,
+          512
+        ],
+        "sourceFrames": 34,
+        "frame": 0,
+        "sourceSha256": "631d2258d8c7709480a2718491af9eda418ecf1d7b1a70f0ea72e7c09c307ce3",
+        "outputBytes": 4674,
+        "sha256": "10ea54859c44777bef9aba3d4d71112425795f63b0c415e7b875f5d495719eeb",
+        "source": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1769606494/skins/bloodmoon_whisper.webp"
+      },
+      "portrait": {
+        "crop": [
+          58,
+          -35,
+          432,
+          433
+        ],
+        "sourceDimensions": [
+          512,
+          512
+        ],
+        "sourceFrames": 34,
+        "frame": 0,
+        "sourceSha256": "631d2258d8c7709480a2718491af9eda418ecf1d7b1a70f0ea72e7c09c307ce3",
+        "outputBytes": 12738,
+        "sha256": "92e9cdb8620ad759cddd638975ed9387e4d7c41b640969a133fe86fae8e7c905",
+        "source": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1769606494/skins/bloodmoon_whisper.webp"
+      },
+      "fullBody": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1769606494/skins/bloodmoon_whisper.webp"
+    },
+    "pack_veteran": {
+      "avatar": {
+        "crop": [
+          57,
+          -21,
+          306,
+          228
+        ],
+        "sourceDimensions": [
+          400,
+          588
+        ],
+        "sourceFrames": 78,
+        "frame": 0,
+        "sourceSha256": "90c1a8ff240dace6290dd43f0a5f22baacf4a6e87d61d0ca93dd63205baf5869",
+        "outputBytes": 5046,
+        "sha256": "25265253d952d6724f1f0fa9974a186808b80ca9696aaeac273b5cb8233efd66",
+        "source": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1773747928/skins/pack_veteran.webp"
+      },
+      "portrait": {
+        "crop": [
+          13,
+          -20,
+          347,
+          398
+        ],
+        "sourceDimensions": [
+          400,
+          588
+        ],
+        "sourceFrames": 78,
+        "frame": 0,
+        "sourceSha256": "90c1a8ff240dace6290dd43f0a5f22baacf4a6e87d61d0ca93dd63205baf5869",
+        "outputBytes": 18694,
+        "sha256": "902a372e23a2e7c1ea26642f316dbb0abb757204314a54456d2258db6f38da4f",
+        "source": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1773747928/skins/pack_veteran.webp"
+      },
+      "fullBody": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1773747928/skins/pack_veteran.webp"
+    },
+    "default": {
+      "aliasOf": "lunarhowl",
+      "reason": "Default and Lunar Howl refer to the same approved art; preserve distinct equipment keys."
+    },
+    "coldncursed_warden": {
+      "excluded": "Authoritative catalogue entry is preview_only, never an equipped identity in the checked contract.",
+      "fullBody": "https://res.cloudinary.com/dnjwvxinh/image/upload/v1783172259/skins/coldncursed_warden.webp"
+    }
+  }
+}
