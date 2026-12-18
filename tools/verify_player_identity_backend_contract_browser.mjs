@@ -3,13 +3,15 @@
  * Navigation/availability setup is an isolated fixture; no production service calls. */
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
+import {execFileSync} from "node:child_process";
 import {createServer} from "node:http";
 import {join} from "node:path";
 import {chromium} from "playwright";
 
-const variants = ["legacy","current"];
+const variants = ["legacy","current","legacy-frontend"];
+const oldArena=execFileSync("git",["show","5328957fde633fbf224a05640a256143376e9108:js/arena.js"]);
 const dtos = Object.fromEntries(await Promise.all(variants.map(async (variant,i) =>
-  [variant,JSON.parse(await readFile(process.argv[i+2],"utf8"))])));
+  [variant,JSON.parse(await readFile(process.argv[Math.min(i,1)+2],"utf8"))])));
 const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <button id="open">Open Arena</button>
   <script src="/js/player_identity_art.js"></script><script src="/js/player_appearance.js"></script>
@@ -47,6 +49,7 @@ try {
       await page.route("**/*",async route=>{
         const url=new URL(route.request().url());
         if(url.origin!==origin)return route.abort();
+        if(variant==="legacy-frontend" && url.pathname==="/js/arena.js")return route.fulfill({body:oldArena,contentType:"application/javascript"});
         if(!url.pathname.startsWith("/webapp/pet-arena/"))return route.continue();
         const action=url.pathname.slice("/webapp/pet-arena/".length), body=route.request().postDataJSON();
         calls.push([action,body]);
@@ -94,7 +97,7 @@ try {
       assert.deepEqual(failures,[]);
       await page.close();
     }
-    console.log("PASS "+width+"px: identical FE consumes real local old/new BE ranking + named/anonymous previews; no writes.");
+    console.log("PASS "+width+"px: new/new, new/old and old/new against real local BE ranking and named/anonymous previews; no writes.");
   }
 } finally{
   await browser?.close();
