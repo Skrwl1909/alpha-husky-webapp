@@ -52,5 +52,126 @@
     };
   }
 
+  // UI identity is deliberately separate from motion atlases, entitlement and stats.
+  // Runtime data supplies an equipped key; this module only projects it into art.
+  const NEUTRAL = "/assets/player_identity/unavailable.svg";
+  const keyAliases = Object.freeze({default: "lunarhowl", lunarhowl_skin: "lunarhowl", frostborn_skin: "frostborn"});
+  const deployedSources = Object.freeze({
+    "/assets/skins/lunarhowl_skin.webp": "lunarhowl",
+    "/assets/skins/frostborn_skin.webp": "frostborn",
+  });
+  const normalize = value => {
+    const input = text(value).toLowerCase();
+    if (!/^[a-z0-9][a-z0-9_-]{0,79}$/.test(input)) return "";
+    return owns(keyAliases, input) ? keyAliases[input] : input;
+  };
+  function registry() { return window.AH_PLAYER_IDENTITY_ART || {}; }
+  function staticUrl(raw) {
+    const src = staticMedia(raw);
+    if (!src || !/\.(?:png|jpe?g|webp|avif|svg)(?:[?#]|$)/i.test(src) ||
+        /[\x00-\x20\\]/.test(src)) return "";
+    try {
+      const url = new URL(src, window.location.origin);
+      if (url.username || url.password) return "";
+      if (url.origin === window.location.origin && /^\/(?!\/)/.test(url.pathname)) return url.pathname + url.search;
+      if (url.protocol === "https:" && url.hostname === "res.cloudinary.com" && !url.port &&
+          url.pathname.startsWith("/dnjwvxinh/image/upload/")) return url.href;
+    } catch (_) {}
+    return "";
+  }
+  function byUrl(value) {
+    const src = staticUrl(value).split(/[?#]/)[0];
+    if (!src) return "";
+    if (owns(deployedSources, src)) return deployedSources[src];
+    return Object.entries(registry()).find(([, a]) =>
+      (a.sources || []).some(candidate => staticUrl(candidate).split(/[?#]/)[0] === src))?.[0] || "";
+  }
+  function recordSkin(p) {
+    // Explicit null means Default. An absent field must never be interpreted as Default.
+    for (const field of ["skin", "activeSkin", "equippedSkin", "equipped_skin"]) {
+      if (owns(p, field) && p[field] !== undefined) return p[field];
+    }
+    return p.cosmetics?.skin;
+  }
+  function recordUrl(p, s) {
+    return (typeof s === "string" ? [s] : [s?.img, s?.url, s?.previewUrl, s?.preview_url])
+      .concat([p.skin_url, p.skinUrl]).map(staticUrl).find(Boolean) || "";
+  }
+  function skinIdentity(subject) {
+    const p = subject && typeof subject === "object" ? subject : {skin: subject};
+    const s = recordSkin(p);
+    const raw = s && typeof s === "object" ? s.key ?? s.skinKey ?? s.skin_key : s;
+    const explicit = normalize(raw) || normalize(p.tacticalEquippedSkinKey) ||
+      normalize(p.skinKey) || normalize(p.skin_key) || normalize(p.cosmetics?.skinKey);
+    const url = s === null ? "" : recordUrl(p, s);
+    return { p, url, key: s === null ? "lunarhowl" : explicit || byUrl(url) };
+  }
+
+  function identity(subject, opts = {}) {
+    const { variant = "avatar", historical = false, legacyUrl = "", allowPlaceholder = false } = opts;
+    const {p, url, key} = skinIdentity(subject);
+    const catalog = registry();
+    const art = key && owns(catalog, key) ? catalog[key] : null;
+    const legacy = staticUrl(legacyUrl || p.avatar?.img || p.avatarUrl || p.avatar_url);
+    if (variant === "fullBody") {
+      const matchingLocal = key === "lunarhowl" ? DEFAULT_URL : localArt[key];
+      // Never silently publish a different skin on share cards when art is missing.
+      // Record-provided skin URLs remain valid for skins with no local full-body still.
+      const src = url && (!byUrl(url) || !key || byUrl(url) === key) ? url :
+        (key && matchingLocal) || (!historical && !key ? staticUrl(p.heroImg) : "");
+      return { src: src || "", fallbackSrc: "", skinKey: key, verified: !!src && !!(key || url) };
+    }
+    if (variant !== "avatar" && variant !== "portrait") {
+      return {src:"", fallbackSrc:"", skinKey:key, verified:false};
+    }
+    const authored = staticUrl(art?.[variant] || (variant === "portrait" ? art?.avatar : ""));
+    const fallbackSrc = NEUTRAL;
+    // A frozen record can keep its own original artwork; never look up someone's current profile.
+    // Live old payloads can keep only explicit avatar art, never a full-body projection.
+    const knownLegacy = (!key || historical) && (!url || historical) && !byUrl(legacy) ? legacy : "";
+    const src = authored || knownLegacy || (allowPlaceholder ? fallbackSrc : "");
+    return { src, fallbackSrc, skinKey: key, verified: Boolean(authored || knownLegacy) };
+  }
+
+  const escape = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  function frameClass(value) {
+    // Accent hooks are presentation-only and explicit. No derived awards, titles or ownership.
+    return text(value) === "standard" ? " ah-player-frame--standard" : "";
+  }
+  function markup(subject, opts = {}) {
+    const {src, fallbackSrc} = identity(subject, opts);
+    if (!src) return "";
+    const variant = opts.variant === "portrait" ? "portrait" : "avatar";
+    const extra = text(opts.className);
+    const cls = "ah-player-" + variant + frameClass(opts.frame) + (extra ? " " + extra : "");
+    return `<img class="${escape(cls)}" data-ah-identity-image data-ah-identity-fallback="${escape(fallbackSrc)}" src="${escape(src)}" alt="${escape(opts.label || "")}" width="${variant === "avatar" ? 128 : 256}" height="${variant === "avatar" ? 128 : 320}" decoding="async" loading="lazy">`;
+  }
+  function mount(img, subject, opts = {}) {
+    if (!img) return;
+    const {src,fallbackSrc} = identity(subject, opts);
+    if (img.dataset.ahIdentityIntended === src) return;
+    img.dataset.ahIdentityImage = "";
+    img.dataset.ahIdentityFallback = fallbackSrc;
+    img.dataset.ahIdentityIntended = src;
+    img.hidden = !src;
+    if (src) img.setAttribute("src", src); else img.removeAttribute("src");
+  }
+  window.document?.addEventListener("error", event => {
+    const img = event.target;
+    if (img?.tagName !== "IMG" || !("ahIdentityImage" in img.dataset)) return;
+    const fallback = img.dataset.ahIdentityFallback;
+    if (fallback && img.getAttribute("src") !== fallback) img.setAttribute("src", fallback);
+    else img.hidden = true;
+  }, true);
+
+  function currentRecord() {
+    const value = window.__AH_PROFILE_IDENTITY__;
+    if (!value || value.session !== (window.__ahAlphaAccountSession || null) ||
+        value.telegramUser !== window.Telegram?.WebApp?.initDataUnsafe?.user?.id) return null;
+    return value.record;
+  }
+
+  window.AHPlayerIdentity = Object.freeze({ resolve: identity, markup, mount, currentRecord });
+
   window.AHPlayerAppearance = Object.freeze({ DEFAULT_URL, isLegacyLogo, usable, resolve });
 })();

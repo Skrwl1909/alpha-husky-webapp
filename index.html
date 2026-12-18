@@ -6569,7 +6569,8 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
   <link rel="stylesheet" href="/css/inventory_frost_ember.css?v=reward-v1">
   <link rel="stylesheet" href="/css/item_prestige.css?v=reward-v1">
   <script src="/js/item_presentation.js?v=frost-ember-v1"></script>
-  <script src="/js/player_appearance.js?v=armory-v1"></script>
+  <script src="/js/player_identity_art.js?v=identity-v1"></script>
+  <script src="/js/player_appearance.js?v=identity-v1"></script>
 </head>
 <body>
 <script>
@@ -6793,7 +6794,7 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
     <main class="ah-panel-scroll ah-hub-command-body" id="ahnHubScroll">
       <div class="ah4-brief">
         <button class="ah4-identity" type="button" data-action="profile">
-          <img src="/assets/images/hub_v4/howler-insignia.webp" alt="" width="64" height="64" decoding="async">
+          <img data-ah4-avatar src="/assets/images/hub_v4/howler-insignia.webp" alt="" width="64" height="64" decoding="async" loading="lazy">
           <span><strong data-ah4-name>Field Record</strong><small data-ah4-level hidden></small><small data-ah4-xp hidden></small><progress data-ah4-progress max="1" value="0" aria-label="XP toward next level" hidden></progress></span>
         </button>
         <button class="ah4-moon" type="button" data-hub-route="bloodmoon"><i aria-hidden="true"></i><span><strong>Blood Moon</strong><small data-ah4-phase>Open Tower</small></span></button>
@@ -8193,7 +8194,7 @@ body.bc-open #ahCommunityBtn{
     var q = encodeURIComponent(String(ver || "dev"));
     var link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "/css/hub_premium.css?v=" + q + "-hub-network-concentric-v1-reward-guide-p3b1-hub-v3-live-core-pack-signal-presence-v1-frostbound-discovery-p0-arena-alerts-v1-command-hub-v4-s26-polish-v1";
+    link.href = "/css/hub_premium.css?v=" + q + "-hub-network-concentric-v1-reward-guide-p3b1-hub-v3-live-core-pack-signal-presence-v1-frostbound-discovery-p0-arena-alerts-v1-command-hub-v4-s26-polish-v1-identity-v1";
     document.head.appendChild(link);
   })(window.WEBAPP_VER);
   </script>
@@ -11137,8 +11138,10 @@ async function loadProfile() {
   try {
     const requestPerfT0 = window.__ahPerf?.now?.() || Date.now();
     const profileSessionAtRequest = window.__ahAlphaAccountSession || null;
+    const profileTelegramAtRequest = window.Telegram?.WebApp?.initDataUnsafe?.user?.id;
     const out = await apiPost("/webapp/profile", {});
-    if ((window.__ahAlphaAccountSession || null) !== profileSessionAtRequest) return;
+    if ((window.__ahAlphaAccountSession || null) !== profileSessionAtRequest ||
+        window.Telegram?.WebApp?.initDataUnsafe?.user?.id !== profileTelegramAtRequest) return;
     window.__ahPerf?.boot?.("loadProfile.request", requestPerfT0);
     if (!out || out.ok === false) return;
 
@@ -11217,6 +11220,7 @@ async function loadProfile() {
       };
       window.PROFILE = PROFILE;
       window.__AH_PROFILE_SESSION_REF__ = profileSessionAtRequest;
+      window.__AH_PROFILE_IDENTITY__ = { session: profileSessionAtRequest, telegramUser: profileTelegramAtRequest, record: p };
       window.__PROFILE__ = sharedProfile;
       window.lastProfile = sharedProfile;
       window.profileState = sharedProfile;
@@ -13158,9 +13162,9 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 <script>document.write('<script src="js/map_interaction_geometry.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/lunar_world.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/map_sections_v2.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-ftue-bloodmoon-marker-20261012-world-map-v3-unified-regions-v2') + '"><\/script>');</script>
-<script>document.write('<script src="js/player_profile.js?service=1&rewardguide=hub-p3b1&identity=armory-v1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
+<script>document.write('<script src="js/player_profile.js?service=1&rewardguide=hub-p3b1&identity=identity-v1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/field_record.js?service=1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
-<script src="js/mailbox.js?v=field-defense-report-v1-command-hub-v4"></script>
+<script src="js/mailbox.js?v=field-defense-report-v1-command-hub-v4-identity-v1"></script>
 <script>document.write('<script src="js/campaign.js?v=' + encodeURIComponent(window.WEBAPP_VER + "-archive-honors-v1") + '"><\/script>');</script>
 <script>document.write('<script src="js/story_delivery.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-session-closure-v1-journey-v1-navfix-command-hub-v4') + '"><\/script>');</script>
 <script src="/js/updates.js?v=WEBAPP_VER"></script>
@@ -13213,9 +13217,9 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 <script>document.write('<script src="/js/faction_chamber.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/oath.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/ftue_continuity.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
-  <script src="/js/pack_comms.js?v=pack-comms-lite-v1"></script>
+  <script src="/js/pack_comms.js?v=pack-comms-lite-v1-identity-v1"></script>
   <script src="/js/community_btn.js?v=pack-comms-lite-v1"></script>
-<script>document.write('<script src="' + window.location.origin + '/js/share_card.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-identity-art-v1-moment-bg-v1') + '"><\/script>');</script>
+<script>document.write('<script src="' + window.location.origin + '/js/share_card.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-identity-art-v1-moment-bg-v1-resolver-v1') + '"><\/script>');</script>
 <script>
 (function initAwakening(){
   function boot(apiPost){
@@ -13471,7 +13475,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 
   const v = String(window.WEBAPP_VER || "hq");
   const s = document.createElement("script");
-  s.src = "/js/faction_hq.js?v=" + encodeURIComponent(v);
+  s.src = "/js/faction_hq.js?v=" + encodeURIComponent(v + "-identity-v1");
 
   s.onload = async () => {
     try {
@@ -13641,7 +13645,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 </script>
   
 <script>document.write('<script src="/js/living_world.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
-<script>document.write('<script src="/js/hub_premium.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-first-session-hub-v1-hub-v3-command-hub-v4-s26-polish-v1"><\/script>');</script>
+<script>document.write('<script src="/js/hub_premium.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-first-session-hub-v1-hub-v3-command-hub-v4-s26-polish-v1-identity-v1"><\/script>');</script>
 <script>document.write('<script src="/js/reward_guide_shell.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-p3c2-loot-authority-v1"><\/script>');</script>
 <script>document.write('<script src="/js/home_nav.js?v=navbar-v3-arena-engagement-v1-pet-entry-v1-' + encodeURIComponent(window.WEBAPP_VER) + '-hub-v3-command-hub-v4"><\/script>');</script>
 <script>document.write('<script src="/js/discovery_guide.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>

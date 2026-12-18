@@ -60,14 +60,7 @@
       .replace(/'/g, "&#39;");
   }
 
-  function mediaTag(url, cls, alt = "") {
-    const src = String(url || "").trim();
-    if (!src) return "";
-    if (/\.(mp4|webm)(\?|#|$)/i.test(src)) {
-      return `<video class="${esc(cls)}" src="${esc(src)}" autoplay muted loop playsinline onloadeddata="this.previousElementSibling.style.display='none';" onerror="this.previousElementSibling.style.display='grid';this.remove();"></video>`;
-    }
-    return `<img class="${esc(cls)}" src="${esc(src)}" alt="${esc(alt)}" loading="lazy" onload="this.previousElementSibling.style.display='none';" onerror="this.previousElementSibling.style.display='grid';this.remove();">`;
-  }
+
 
   function num(v) {
     const n = Number(v || 0);
@@ -489,7 +482,9 @@ function _contribSummaryLegacy(c) {
     return `
       <div class="hq-member-list">
         ${members.map((row) => {
-          const visual = row.skin_url || row.avatar_url || "";
+          const identity = window.AHPlayerIdentity;
+          const subject = (row.isYou === true ? identity?.currentRecord() : null) || row;
+          const avatar = identity?.markup(subject, {variant:"avatar", className:"hq-member-img"}) || "";
           const avatarInitials = String(row.name || "AH").trim().slice(0, 2).toUpperCase() || "AH";
           const roleLine = row.title || row.role || "Faction member";
           const score = Number(row.weeklyScore || 0);
@@ -497,7 +492,7 @@ function _contribSummaryLegacy(c) {
             <button type="button" class="hq-member-row ${row.isYou ? "is-you" : ""}" data-pack-profile-uid="${esc(row.uid)}">
               <span class="hq-member-visual">
                 <span class="hq-member-fallback" aria-hidden="true">${esc(avatarInitials)}</span>
-                ${mediaTag(visual, "hq-member-img", row.name || "Member")}
+                ${avatar}
                 ${row.frame_url ? `<img class="hq-member-frame" src="${esc(row.frame_url)}" alt="" onerror="this.remove();">` : ""}
               </span>
               <span class="hq-member-main">
