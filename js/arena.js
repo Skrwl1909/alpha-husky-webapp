@@ -764,7 +764,8 @@
   }
 
   function ownerAvatar(identity) {
-    return identity ? w.AHPlayerIdentity?.markup(identity, {variant:"avatar", className:"pa-owner-avatar"}) || "" : "";
+    if (typeof identity?.skinKey !== "string") return "";
+    return w.AHPlayerIdentity?.markup({skinKey:identity.skinKey}, {variant:"avatar", className:"pa-owner-avatar"}) || "";
   }
 
   // Owner art comes only from the named leaderboard/preview projection.
