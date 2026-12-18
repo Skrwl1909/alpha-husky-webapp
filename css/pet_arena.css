@@ -533,18 +533,18 @@
 }
 #petArenaModal .pa-podium-companion {
   pointer-events:none; position:absolute;
-  inset:calc(var(--hall-art-size) * -.35) 3px auto;
-  height:calc(var(--hall-art-size) * .57); display:grid; place-items:end center;
+  inset:calc(var(--hall-art-size) * -.28) 3px auto;
+  height:calc(var(--hall-art-size) * .65); display:grid; grid-template-rows:minmax(0,1fr); place-items:end center;
 }
 #petArenaModal .pa-podium-slot[data-place="1"] .pa-podium-companion {
-  inset-block-start:calc(var(--hall-art-size) * -.27);
-  height:calc(var(--hall-art-size) * .49);
+  inset-block-start:calc(var(--hall-art-size) * -.21);
+  height:calc(var(--hall-art-size) * .64);
 }
 #petArenaModal .pa-podium-slot[data-place="2"] .pa-podium-companion {
-  inset-block-start:calc(var(--hall-art-size) * -.46);
+  inset-block-start:calc(var(--hall-art-size) * -.38);
 }
-#petArenaModal .pa-podium-companion .pa-art { width:90%; height:100%; }
-#petArenaModal .pa-podium-companion .pa-art>img { object-position:center bottom; }
+#petArenaModal .pa-podium-companion .pa-art { width:90%; height:100%; grid-template-rows:minmax(0,1fr); }
+#petArenaModal .pa-podium-companion .pa-art>img { min-width:0; min-height:0; object-position:center bottom; }
 #petArenaModal .pa-podium-companion .pa-art>.pa-art-fallback { display:none; }
 #petArenaModal .pa-podium-companion-name {
   color:#f7e4ce; font-weight:800; white-space:nowrap; overflow:hidden;

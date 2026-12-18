@@ -93,6 +93,9 @@ try {
         await d.locator(".pa-podium [data-pa-podium-art] img, .pa-podium .pa-owner-avatar").evaluateAll(
           imgs=>Promise.all(imgs.map(async img=>{
             await img.decode();
+            const frame=img.closest(".pa-podium-companion");
+            if (frame && img.getBoundingClientRect().bottom > frame.getBoundingClientRect().bottom + 2)
+              throw Error("companion exceeds its podium box");
             if (!img.naturalWidth || !img.naturalHeight || img.getBoundingClientRect().height < 10)
               throw Error("undecoded or invisible podium art: "+img.src);
           })));
