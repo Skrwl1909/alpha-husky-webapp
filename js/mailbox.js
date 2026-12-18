@@ -272,7 +272,21 @@
     return pending + unreadMessageCount() + (S.field?.unread || 0);
   }
 
+  let lastAttentionOwner = null;
+  function hubAttentionOwner() {
+    const user = global.Telegram?.WebApp?.initDataUnsafe?.user?.id || null;
+    return { session: global.__ahAlphaAccountSession || null, user };
+  }
+  function sameAttentionOwner(a, b) {
+    return a && b && a.session === b.session && a.user === b.user;
+  }
+  function getHubAttention() {
+    if (!sameAttentionOwner(lastAttentionOwner, hubAttentionOwner())) return null;
+    return {total:attentionCount(), defenseUnread:S.field?.unread || 0};
+  }
+
   function applyHubUnreadBadge() {
+    global.dispatchEvent(new Event("ah:mailbox-attention-changed"));
     const badge = document.querySelector('.ah-badge[data-badge="hub"]');
     if (!badge) return;
 
@@ -589,6 +603,7 @@
     }
 
     const reqSeq = ++S.loadSeq;
+    const requestOwner = hubAttentionOwner();
     log("load mailbox/state", {
       reason,
       force: !!force,
@@ -614,6 +629,8 @@
           };
         }
         if (!raw && !field) throw Error("mailbox_state_unavailable");
+        if (!sameAttentionOwner(requestOwner, hubAttentionOwner())) return null;
+        lastAttentionOwner = requestOwner;
         S.field = field;
         const normalized = normalizePayload(raw || {});
         S.items = normalized.items;
@@ -1201,6 +1218,7 @@
     S.inited = false;
     S.loadSeq += 1;
     fieldFocus = null;
+    lastAttentionOwner = null;
     S.field = null;
     S.fieldOff = false;
     S.loadPromise = null;
@@ -1222,6 +1240,7 @@
     close,
     openTarget,
     openDefenseReport,
+    getHubAttention,
     destroy,
   };
 })(window);

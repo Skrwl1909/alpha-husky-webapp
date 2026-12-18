@@ -136,12 +136,108 @@
   }
   function setCard() { resetDeck(); }
 
+  const v4 = () => root?.classList.contains("ah-command-v4");
+  const setText = (selector, value) => {
+    const node = $(selector, root);
+    if (node && node.textContent !== value) node.textContent = value;
+  };
+  function paintV4Activity() {
+    if (!v4() || !isOpen()) return;
+    const mailbox = window.Mailbox?.getHubAttention?.();
+    const count = mailbox?.total || 0;
+    const unread = mailbox?.defenseUnread || 0;
+    const badge = $("[data-ah4-mail-count]", root);
+    badge.hidden = count <= 0;
+    setText("[data-ah4-mail-count]", count > 99 ? "99+" : String(count));
+    badge.parentElement.setAttribute("aria-label", count ? `Open Field Mailbox, ${count} to review` : "Open Field Mailbox");
+    const defense = $("[data-ah4-defense]", root);
+    defense.hidden = unread <= 0;
+    setText("[data-ah4-defense]", `${unread} unread defense ${unread === 1 ? "report" : "reports"} ›`);
+    const live = $("[data-ah4-live]", root);
+    live.hidden = $("[data-pack-signal-status]", root)?.hidden !== false;
+    const daily = $("[data-ah4-daily]", root);
+    daily.hidden = window.ContextualDiscovery?.nextMoveFacts?.().daily !== true;
+    $("[data-ah4-notifications]", root).hidden = window.PackSignal?.preferencesAvailable?.() !== true;
+    $(".ah4-activity", root).hidden = defense.hidden && live.hidden && daily.hidden;
+  }
+  function paintV4Header() {
+    if (!v4() || !isOpen()) return;
+    const signed = window.Telegram?.WebApp?.initDataUnsafe?.user;
+    const p = window.__AH_PROFILE_SESSION_REF__ === (window.__ahAlphaAccountSession || null) ? window.__PROFILE__ : null;
+    const name = String(p?.nickname || p?.name || signed?.first_name || "").trim();
+    const progress = window.Stats?.getHubProgress?.();
+    const level = progress?.level ?? p?.level;
+    const isLevel = Number.isInteger(Number(level)) && Number(level) >= 1;
+    const xp = progress?.xp;
+    const max = progress?.needed;
+    const showXP = Number.isFinite(xp) && xp >= 0 && Number.isFinite(max) && max > 0;
+    setText("[data-ah4-name]", name || "Field Record");
+    $("[data-ah4-name]", root).title = name;
+    $("[data-ah4-level]", root).hidden = !isLevel;
+    setText("[data-ah4-level]", isLevel ? `Level ${level}` : "");
+    $("[data-ah4-xp]", root).hidden = !showXP;
+    setText("[data-ah4-xp]", showXP ? `${xp.toLocaleString("en")} / ${max.toLocaleString("en")} XP` : "");
+    const meter = $("[data-ah4-progress]", root);
+    meter.hidden = !showXP;
+    if (showXP) { meter.max = max; meter.value = Math.min(xp,max); }
+    const lunar = window.LunarWorld?.getLiveState?.();
+    const stale = lunar?.nextTransitionAt && lunar.nextTransitionAt <= Date.now() / 1000;
+    const phase = !stale && lunar?.phaseLabel;
+    setText("[data-ah4-phase]", phase || "Open Tower");
+    $(".ah4-moon", root).dataset.phase = phase ? lunar.phase : "";
+  }
+  let hubVisit = 0;
+  async function refreshV4Rank(visit) {
+    setText("#ahnPetArenaReason", "Challenge ranked rivals");
+    const session = window.__ahAlphaAccountSession;
+    const tg = window.Telegram?.WebApp;
+    const owner = tg?.initDataUnsafe?.user?.id;
+    const post = window.apiPost || window.S?.apiPost;
+    if (typeof post !== "function" || (!session && !tg?.initData)) return;
+    try {
+      const res = await post("/webapp/pet-arena/ranking", {});
+      if (hubVisit !== visit || !isOpen() || session !== window.__ahAlphaAccountSession ||
+          owner !== window.Telegram?.WebApp?.initDataUnsafe?.user?.id) return;
+      const rank = res?.self;
+      if (rank?.you === true && Number.isSafeInteger(rank.position) && rank.position > 0)
+        setText("#ahnPetArenaReason", `Your rank #${rank.position}`);
+    } catch (_) {} // Legacy backend, no eligibility or network error: no invented rank.
+  }
+  function paintV4Objective(story) {
+    if (!v4() || !story) return;
+    const list = $(".ahs-activity-list", story);
+    if (!list || list.dataset.ah4Ready) return;
+    list.dataset.ah4Ready = "1";
+    const rows = Array.from(list.children);
+    if (rows.length < 2) return;
+    rows.slice(1).forEach(row => {row.hidden = !row.contains(document.activeElement);});
+    let expanded = rows.some((row,index) => index > 0 && !row.hidden);
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "ah4-alternatives";
+    list.id = "ah4AvailableActivities";
+    toggle.setAttribute("aria-controls", list.id);
+    const paint = () => {
+      toggle.textContent = expanded ? "Hide other activities" : "Other activities";
+      toggle.setAttribute("aria-expanded", String(expanded));
+      rows.slice(1).forEach(row => {row.hidden = !expanded;});
+    };
+    toggle.addEventListener("click", () => {expanded = !expanded; paint();});
+    list.after(toggle);
+    paint();
+  }
   function syncStoryPriority() {
     if (!root) return;
     const story = $("#hubStoryRoot", root);
     const hasStory = !!story && story.childElementCount > 0
       && String(story.textContent || "").trim().length > 0;
     root.classList.toggle("ahp-has-story", hasStory);
+    paintV4Objective(story);
+    if (v4()) {
+      const context = window.StoryDelivery?.getHubTacticalContext?.();
+      setText("#ah4OpsContext", context || "Campaign & field missions");
+    }
+    paintV4Activity();
   }
   function observeStory() {
     const story = $("#hubStoryRoot", root);
@@ -155,7 +251,7 @@
   function isSystemsOpen() { return drawer()?.dataset.open === "1"; }
   let directoryOpener = null;
   function paintFooter(view) {
-    const tabs = { hub: '[data-hub-nav="hub"]', systems: "[data-hub-open-systems]", pack: "[data-hub-open-pack]" };
+    const tabs = { strengthen: "[data-hub-scroll-pack]", hub: '[data-hub-nav="hub"]', systems: "[data-hub-open-systems]", pack: "[data-hub-open-pack]" };
     $$(".ahn-footer button", root).forEach(button => {
       const current = button.matches(tabs[view]);
       button.classList.toggle("is-current", current);
@@ -281,6 +377,18 @@
         })().catch(() => window.toast?.("Blood Moon Tower could not be opened."));
         return true;
       case "pack_comms": open = window.PackComms?.openFromLauncher; break;
+      case "recovery": {
+        if (!window.MapActivityRouter?.open) return false;
+        void Promise.resolve(window.MapActivityRouter.open("abandoned_wallets", { source: "command_hub" }))
+          .then(opened => {
+            if (opened === false) window.HomeNav?.openMap?.();
+          })
+          .catch(() => {
+            window.toast?.("Lucky Wheel could not be opened.");
+            window.HomeNav?.openMap?.();
+          });
+        return true;
+      }
       default: return false;
     }
     if (typeof open !== "function") return false;
@@ -330,9 +438,18 @@
       }
       const closer = event.target.closest("[data-hub-close-systems]");
       if (closer && root.contains(closer)) { closeSystems(); return; }
+      const strengthen = event.target.closest("[data-hub-scroll-pack]");
+      if (strengthen && root.contains(strengthen)) {
+        closeSystems({restoreFocus:false});
+        const section = $("#ah4Strengthen", root);
+        section?.scrollIntoView({block:"start",behavior:"auto"});
+        section?.focus({preventScroll:true});
+        paintFooter("strengthen");
+        return;
+      }
       const pack = event.target.closest("[data-hub-open-pack]");
       if (pack && root.contains(pack)) { openSystems({section:"pack", opener:pack}); return; }
-      if (event.target.closest('[data-hub-nav="hub"]')) { closeSystems({restoreFocus:false}); focusNetwork(); return; }
+      if (event.target.closest('[data-hub-nav="hub"]')) { closeSystems({restoreFocus:false}); focusNetwork(); paintFooter("hub"); return; }
       routeClicked(event);
     });
     root.addEventListener("keydown", (event) => {
@@ -344,11 +461,25 @@
     });
     window.addEventListener("ah:inventory-viewed", onInventoryViewed);
     window.addEventListener("ah:session-state-changed", () => {
-      if (isOpen()) void refreshInventoryAttention();
+      if (!isOpen()) return;
+      paintV4Header();
+      paintV4Activity();
+      void refreshInventoryAttention();
     });
     window.addEventListener("ah:browser-guest-ready", () => {
       if (isOpen()) void syncCanonicalSignal();
     });
+    if (v4()) {
+      ["ah:profile-updated","ah:hub-progress-changed","ah:lunar-state-changed"].forEach(
+        event => window.addEventListener(event, paintV4Header));
+      window.addEventListener("ah:mailbox-attention-changed",paintV4Activity);
+      if (window.MutationObserver) {
+        const status = $("[data-pack-signal-status]",root);
+        const notifications = $("[data-pack-signal]",root);
+        const observer = new MutationObserver(paintV4Activity);
+        [status,notifications].filter(Boolean).forEach(node => observer.observe(node,{attributes:true,attributeFilter:["hidden"]}));
+      }
+    }
     // Never store a fake node availability. Only the real destination decides.
   }
 
@@ -363,6 +494,13 @@
       const sub=n.querySelector(".ahn-node-sub");
       if(label)label.textContent=member?"Faction HQ":"Factions";
       if(sub)sub.textContent=member?"YOUR FACTION":"CHOOSE A FACTION";
+    }
+    if (v4()) {
+      paintFooter("hub");
+      paintV4Header();
+      paintV4Activity();
+      void window.LunarWorld?.refresh?.();
+      void refreshV4Rank(++hubVisit);
     }
     void refreshInventoryAttention();
     void syncCanonicalSignal();
