@@ -20,7 +20,7 @@ function html(before) {
   const index = read("index.html",before).toString();
   const hub = index.slice(index.indexOf('<div id="hubBack"'),index.indexOf("<!-- ✅ Character Sheet"));
   const nav = index.slice(index.indexOf("window.AH_NAV = window.AH_NAV ||"),index.indexOf("// ✅ HOME NAV WIRING"));
-  return `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+  return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <link rel="stylesheet" href="/css/hub_premium.css"><style>body{margin:0;background:#050d14;color:#edf7ff;font:14px system-ui,sans-serif}button{font:inherit}.ah-panel,.ah-panel-scroll{box-sizing:border-box}.ah-back{position:fixed;inset:0}</style>
   <nav id="ahBottomNav"><button type="button" data-go="hub" id="openhub">Open Hub</button></nav>${hub}
   <script>

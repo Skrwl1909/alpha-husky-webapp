@@ -8246,7 +8246,7 @@ body.bc-open #ahCommunityBtn{
   <script>
   (function(v){
     var s = document.createElement('script');
-    s.src = 'js/skins.js?v=' + encodeURIComponent(v || 'dev');
+    s.src = 'js/skins.js?v=' + encodeURIComponent((v || 'dev') + '-identity-refresh-v1');
     s.async = false;
     document.head.appendChild(s);
   })(window.WEBAPP_VER);
@@ -11131,7 +11131,12 @@ let __loadPlayerStatePromise = null;
 let __lastPlayerStateLoadedAt = 0;
 const MAP_PLAYER_STATE_FRESH_MS = 15000;
 
-async function loadProfile() {
+async function loadProfile(options) {
+  if (__loadProfilePromise && options?.afterCurrent === true) {
+    // An equip may finish while an old profile read is in flight. Wait for it,
+    // then request the server's new equipped skin instead of reusing stale data.
+    await __loadProfilePromise;
+  }
   if (__loadProfilePromise) return __loadProfilePromise;
   const run = (async () => {
   const perfT0 = window.__ahPerf?.now?.() || Date.now();
