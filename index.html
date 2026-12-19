@@ -6207,6 +6207,14 @@ body.missions-open{
   #charBack .ah-x:active{
     transform: translateY(1px);
   }
+  .ah-player-id:not([hidden]){display:grid;gap:5px;min-width:0;padding:9px 10px;border:1px solid #7596ab66;border-radius:8px;color:#e5f4fc;background:#101e2b}
+  .ah-player-id small{font-size:12px;line-height:1.35;color:#bfd1dc}
+  .ah-player-id small:empty{display:none}
+  .ah-player-id-controls{display:flex;align-items:center;gap:6px;min-width:0}
+  .ah-player-id-controls input{min-width:0;flex:1;padding:7px;border-radius:5px;border:1px solid #7596ab80;background:#091521;color:#edf6ff;font:12px ui-monospace,monospace;height:44px}
+  .ah-player-id-controls button{min-height:44px;flex:none;border:1px solid #87b6cb;border-radius:6px;background:#23394b;color:#f2f8fd;padding:6px 10px;font-weight:700}
+  .ah-player-id-controls :focus-visible{outline:2px solid #9fe7ff;outline-offset:2px}
+  @media(max-width:430px){.ah-player-id-controls{flex-wrap:wrap}.ah-player-id-controls input{flex:1 0 100%;width:100%;font-size:11px}}
   #charBack .ah-actions.ah-character-actions{
     padding: 12px 14px 14px;
     gap: 9px;
@@ -7021,6 +7029,7 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
     </div>
 
     <div class="ah-actions ah-character-actions">
+      <section class="ah-player-id" data-own-player-id hidden></section>
       <button class="ah-action ah-character-row" data-action="field_record" type="button">
         <span class="ah-character-copy">
           <span class="ah-character-title">FIELD RECORD</span>
@@ -8252,6 +8261,7 @@ body.bc-open #ahCommunityBtn{
   })(window.WEBAPP_VER);
 </script>
 
+  <script src="/js/player_id.js?v=own-player-id-v1"></script>
   <script>document.write('<script src="/js/boot_loaders.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-alpha-skill-tree-art-v1-pet-arena-v1-hub-v3-armory-v1-pet-evolution-duel-stage-confirmed-receipt-pack-signal-v1-pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-icy-shoulder-pilot-1-husky-organic-1-arena-discovery-p0-own-ticket-v1-engagement-v1-player-experience-closure-v1-living-combat-v1-tactical-visual-evolution-v1-dead-relay-art-v2-unified-premium-tactical-v1-physicality-v1-character-factory-v1-rc2-receipt-tactical-director-v1-hound-practice-v1-allies-v3-silent-route-return-v1-factory-v1-special-ops-loop-v1-permanent-honor-v1-astra-presentation-v1-next-battle-v1-last-howl-next-v1-recovery-wheel-rc3-offline-practice-v1-companion-challenges-v2-rustfang-art-arena-v2-composed-review-settled-mastery-experience-v1-mobile-motion-named-v2-unified-hall-v1-frostbound-sanctuary-v1-base-icy-v1-defense-report-v1-rivalry-preview-v1-native-facing-r1-tactical-combat-vfx-v31-coverage-identity-hall-r2-ring-premium-v1-final-r1') + '"><\/script>');</script>
   <script>document.write('<script src="/js/map_activity_router.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-hub-recovery-v1"><\/script>');</script>
   <script src="/js/level_up_monitor_v2.js?v=levelup-global-v2-20261014"></script>
@@ -8657,6 +8667,7 @@ body.bc-open #ahCommunityBtn{
           if (el === hubBack) {
             try { window.LivingWorld?.activate?.(); } catch (_) {}
           }
+          if (el === charBack) window.AHPlayerId?.refresh();
         }
         function hide(el){
           if(!el) return;
@@ -11144,6 +11155,7 @@ async function loadProfile(options) {
     const requestPerfT0 = window.__ahPerf?.now?.() || Date.now();
     const profileSessionAtRequest = window.__ahAlphaAccountSession || null;
     const profileTelegramAtRequest = window.Telegram?.WebApp?.initDataUnsafe?.user?.id;
+    const playerIdScope = window.AHPlayerId?.authScope();
     const out = await apiPost("/webapp/profile", {});
     if ((window.__ahAlphaAccountSession || null) !== profileSessionAtRequest ||
         window.Telegram?.WebApp?.initDataUnsafe?.user?.id !== profileTelegramAtRequest) return;
@@ -11151,7 +11163,8 @@ async function loadProfile(options) {
     if (!out || out.ok === false) return;
 
     // ✅ odporny picker na różne wrappery backendu
-    const p = out?.profile || out?.data?.profile || out?.data || out || {};
+    const { playerId, ...p } = out?.profile || out?.data?.profile || out?.data || out || {};
+    window.AHPlayerId?.accept(playerId, playerIdScope);
     window.__ahLastProfilePayload = p;
     try { window.Callsign?.consumeProfile?.(p); } catch (_) {}
     hydrateFactionFromPayload({ profile: p, ...out });
@@ -13167,7 +13180,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 <script>document.write('<script src="js/map_interaction_geometry.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/lunar_world.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/map_sections_v2.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-ftue-bloodmoon-marker-20261012-world-map-v3-unified-regions-v2') + '"><\/script>');</script>
-<script>document.write('<script src="js/player_profile.js?service=1&rewardguide=hub-p3b1&identity=identity-v1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
+<script>document.write('<script src="js/player_profile.js?service=1&rewardguide=hub-p3b1&identity=identity-v1&player-id=1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/field_record.js?service=1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script src="js/mailbox.js?v=field-defense-report-v1-command-hub-v4"></script>
 <script>document.write('<script src="js/campaign.js?v=' + encodeURIComponent(window.WEBAPP_VER + "-archive-honors-v1") + '"><\/script>');</script>
