@@ -39,6 +39,7 @@
     if (key === "default") return { key, url: DEFAULT_URL, imageUrl: DEFAULT_URL, name: "Default", isDefault:true, fallback:false };
 
     const raw = (typeof skin === "string" ? [skin] : [skin?.img, skin?.url, skin?.preview_url, skin?.previewUrl]).map(usable).find(Boolean) || "";
+    if (key === "hearthkeeper" || privateHearthPath(raw)) return {key:"",name:"",url:DEFAULT_URL,imageUrl:DEFAULT_URL,isDefault:false,fallback:true};
     const heroMatches = !hasSkin || (!!key && key === keyOf(hero?.dataset?.skinKey));
     const mirrored = heroMatches ? hero?.getAttribute?.("src") || hero?.currentSrc || hero?.src : "";
     const matchedLocal = owns(localArt, key) ? localArt[key] : "";
@@ -107,9 +108,68 @@
     return { p, url, key: s === null ? "lunarhowl" : explicit || byUrl(url) };
   }
 
+  // No private visual marker enters the shared skin/stats DTO. Only opt-in
+  // owner surfaces can resolve an authenticated own view of Hearthkeeper.
+  let selfVisual = null;
+  function privateScope() {
+    const session = window.__ahAlphaAccountSession || null;
+    const bearer = text(session?.sessionToken || session?.session_token);
+    const signed = text(window.Telegram?.WebApp?.initData);
+    return bearer || signed ? [session, bearer, signed] : null;
+  }
+  function samePrivateScope(a, b = privateScope()) {
+    return !!a && !!b && a.every((part, i) => part === b[i]);
+  }
+  function acceptPrivateVisual(record, visual, recognition, scope) {
+    if (record !== currentRecord() || !samePrivateScope(scope)) return;
+    selfVisual = visual?.key === "hearthkeeper" &&
+      visual?.img === registry().hearthkeeper?.fullBody &&
+      recognition?.key === "heart_of_the_pack" && recognition?.skin === "hearthkeeper" &&
+      recognition?.skinEquipped === true ? {record, scope} : null;
+  }
+  function privateHearthPath(value) {
+    const path = staticUrl(value).split(/[?#]/)[0];
+    const art = registry().hearthkeeper;
+    return !!path && !!art && [art.avatar,art.portrait,art.fullBody].includes(path);
+  }
+  function privateHearthArt(variant) {
+    const allowed = {avatar:"/assets/player_identity/v1/hearthkeeper-avatar.webp",
+      portrait:"/assets/player_identity/v1/hearthkeeper-portrait.webp",fullBody:"/assets/skins/hearthkeeper_skin.webp"};
+    const src = registry().hearthkeeper?.[variant];
+    if (!owns(allowed,variant) || src !== allowed[variant]) return null;
+    return {src,fallbackSrc:variant === "fullBody" ? "" : NEUTRAL,skinKey:"hearthkeeper",verified:true};
+  }
+  function ownHearthArt(record, variant) {
+    return selfVisual?.record === record && record === currentRecord() &&
+      samePrivateScope(selfVisual?.scope) ? privateHearthArt(variant) : null;
+  }
+
+  // Only existing, named live DTO entrypoints may opt in. Never project ownership.
+  function equippedHonor(record, namedCurrent) {
+    if (namedCurrent !== true || record?.anonymous === true || record?.historical === true || record?.frozen === true) return {};
+    const honor = record?.equippedHonor;
+    return {
+      skin: honor?.skin === "hearthkeeper",
+      title: honor?.title === "heart_of_the_pack_title" ? "Heart of the Pack" : "",
+      frame: honor?.frame === "heart_of_the_pack_frame" ? "/assets/heart_of_the_pack/frame-256.webp" : "",
+      badge: honor?.badge === "heart_of_the_pack_badge" ? "/assets/heart_of_the_pack/badge-64.webp" : "",
+    };
+  }
   function identity(subject, opts = {}) {
     const { variant = "avatar", historical = false, legacyUrl = "", allowPlaceholder = false } = opts;
     const {p, url, key} = skinIdentity(subject);
+    if (opts.privateSelf && !historical) {
+      const overlay = ownHearthArt(subject, variant);
+      if (overlay) return overlay;
+    }
+    if (!historical && equippedHonor(subject, opts.namedCurrent).skin) {
+      const overlay = privateHearthArt(variant);
+      if (overlay) return overlay;
+    }
+    if (key === "hearthkeeper" || privateHearthPath(url)) {
+      const src = allowPlaceholder && variant !== "fullBody" ? NEUTRAL : "";
+      return {src,fallbackSrc:NEUTRAL,skinKey:"",verified:false};
+    }
     const catalog = registry();
     const art = key && owns(catalog, key) ? catalog[key] : null;
     const legacy = staticUrl(legacyUrl || p.avatar?.img || p.avatarUrl || p.avatar_url);
@@ -118,7 +178,7 @@
       // Never silently publish a different skin on share cards when art is missing.
       // Record-provided skin URLs remain valid for skins with no local full-body still.
       const src = url && (!byUrl(url) || !key || byUrl(url) === key) ? url :
-        (key && matchingLocal) || (!historical && !key ? staticUrl(p.heroImg) : "");
+        (key && matchingLocal) || (!historical && !key ? (privateHearthPath(p.heroImg) ? "" : staticUrl(p.heroImg)) : "");
       return { src: src || "", fallbackSrc: "", skinKey: key, verified: !!src && !!(key || url) };
     }
     if (variant !== "avatar" && variant !== "portrait") {
@@ -128,7 +188,7 @@
     const fallbackSrc = NEUTRAL;
     // A frozen record can keep its own original artwork; never look up someone's current profile.
     // Live old payloads can keep only explicit avatar art, never a full-body projection.
-    const knownLegacy = (!key || historical) && (!url || historical) && !byUrl(legacy) ? legacy : "";
+    const knownLegacy = (!key || historical) && (!url || historical) && !byUrl(legacy) && !privateHearthPath(legacy) ? legacy : "";
     const src = authored || knownLegacy || (allowPlaceholder ? fallbackSrc : "");
     return { src, fallbackSrc, skinKey: key, verified: Boolean(authored || knownLegacy) };
   }
@@ -171,7 +231,7 @@
     return value.record;
   }
 
-  window.AHPlayerIdentity = Object.freeze({ resolve: identity, markup, mount, currentRecord });
+  window.AHPlayerIdentity = Object.freeze({ resolve: identity, markup, mount, currentRecord, privateScope, samePrivateScope, acceptPrivateVisual, privateHearthArt, ownHearthArt, equippedHonor });
 
   window.AHPlayerAppearance = Object.freeze({ DEFAULT_URL, isLegacyLogo, usable, resolve });
 })();

@@ -9,7 +9,12 @@ const markup=index.slice(index.indexOf('<div id="shareBack"'),index.indexOf('<!-
 assert(markup.includes('shareCardCanvas')&&markup.includes('data-share-mode="hearth"'));
 const css=index.slice(index.indexOf('  #shareBack{'),index.indexOf('  #shareBack{')+19000).split('</style>')[0];
 const images='/assets/heart_of_the_pack/share/hearth-v1/';
+const arenaSource=readFileSync('js/arena.js','utf8');
+const ownerRenderer=arenaSource.slice(arenaSource.indexOf('  function ownerAvatar('),arenaSource.indexOf('  function renderDefenseReport('));
+const howlRenderer=index.slice(index.indexOf('function boardEquippedAvatar('),index.indexOf('function renderBoardViewer('));
+assert(ownerRenderer.includes('namedCurrent')&&howlRenderer.includes('namedCurrent'));
 const originArt=process.env.HEARTH_CANONICAL_INPUTS;
+const privateOnly=process.env.HEARTHKEEPER_ONLY==='1';
 const shots=process.env.HEARTH_EVIDENCE;
 if(shots)mkdirSync(shots,{recursive:true});
 const uid="4123", privatePID="AH-"+"E".repeat(32), receiptID="9".repeat(32);
@@ -22,7 +27,7 @@ const server=createServer((req,res)=>{
  if(p==='/')return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(`<!DOCTYPE html><meta name="viewport" content="width=device-width,initial-scale=1"><style>
  :root{--ah-safe-top:0px;--ah-safe-bottom:0px}body{margin:0;color:#eee;background:#111;font-family:system-ui}.ah-back{position:fixed;inset:0;justify-content:center}.ah-panel{box-sizing:border-box}.ah-panel-hd{display:flex;justify-content:space-between}.ah-action{min-height:44px;border:1px solid rgba(220,232,249,.14);background:rgba(10,15,24,.34);color:rgba(242,248,255,.96)}.ah-actions{display:flex;gap:8px}[hidden]{display:none!important}
  ${css}</style><link rel="stylesheet" href="/css/pack_legacy.css">${markup}<div data-pack-legacy="mailbox" hidden></div>
- <script src="/js/player_identity_art.js"></script><script src="/js/player_appearance.js"></script><script src="/js/player_id.js"></script><script src="/js/pack_legacy.js"></script><script src="/js/share_card.js"></script>`);
+ <script src="/js/player_identity_art.js"></script><script src="/js/player_appearance.js"></script><script src="/js/player_id.js"></script><script src="/js/pack_legacy.js"></script><script src="/js/share_card.js"></script><script src="/js/player_profile.js"></script>`);
  const file=resolve('.'+p);
  if(!file.startsWith(root+'/')||!existsSync(file))return res.writeHead(404).end();
  return res.writeHead(200,{'Content-Type':mime[extname(file)]||'application/octet-stream'}).end(readFileSync(file));
@@ -76,7 +81,7 @@ const Save=p=>p.getByRole('button',{name:'Save Image',exact:true});
 const ready=p=>p.waitForFunction(()=>ShareCard.getDiagnostics().imageReady&&!ShareCard.getDiagnostics().busy);
 const blank=p=>p.locator('#shareCardCanvas').evaluate(c=>Array.from(c.getContext('2d').getImageData(100,200,1,1).data).slice(0,3).every(x=>x===0));
 try{
- for(const width of [320,390,430,1366]){
+ for(const width of privateOnly ? [] : [320,390,430,1366]){
    const {page:p,requests}=await fixture(width,{telegram:width===430});
    assert(await openIdentity(p));await Hearth(p).waitFor();
    assert(!requests.some(x=>x.startsWith(images)),'identity does not download Hearth');
@@ -115,7 +120,75 @@ try{
    console.log('PASS',width,'Identity and Moment unchanged; Hearth owner-only preview, local export, no upload/IDs');
    await p.close();
  }
- for(const variant of ['no_award','old_backend','unavailable_skin','switch_during_loading','revoked_during_render','changed_identity','ceremony']){
+ for(const width of [320,390,430]) {
+   const {page:p,requests} = await fixture(width);
+   const privacy = await p.evaluate(() => {
+     const I = AHPlayerIdentity, record = fixturePlayer;
+     const art = {key:'hearthkeeper',img:'/assets/skins/hearthkeeper_skin.webp'};
+     const honor = {key:'heart_of_the_pack',skin:'hearthkeeper',skinEquipped:true};
+     window.__AH_PROFILE_IDENTITY__ = {session:window.__ahAlphaAccountSession,record};
+     const scope = I.privateScope();
+     I.acceptPrivateVisual(record,art,honor,scope);
+     const privateAvatar = I.resolve(record,{privateSelf:true}).src;
+     const publicAvatar = I.resolve({...record,privateVisualSkin:art}).src;
+     const historical = I.resolve(record,{privateSelf:true,historical:true}).src;
+     const fake = I.resolve({skin:art},{variant:'fullBody'}).src;
+     const legacy = I.resolve({avatar:{img:privateAvatar}},{historical:true}).src;
+     const priorSession = window.__ahAlphaAccountSession;
+     window.__ahAlphaAccountSession = {sessionToken:'TEST_SESSION_B'};
+     const otherAccount = I.resolve(record,{privateSelf:true}).src;
+     window.__ahAlphaAccountSession = priorSession;
+     return {privateAvatar,publicAvatar,historical,fake,legacy,otherAccount};
+   });
+   assert.match(privacy.privateAvatar,/hearthkeeper-avatar/);
+   for(const state of ['publicAvatar','historical','fake','legacy','otherAccount']) assert(!privacy[state].includes('hearthkeeper'),state);
+   await p.evaluate(()=>Object.assign(award,{skin:'hearthkeeper',skinEquipped:true}));
+   assert(await openHearth(p)); await ready(p);
+   assert(requests.includes('/assets/skins/hearthkeeper_skin.webp'));
+   assert(await p.locator('.ah-panel-scroll').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+   if(shots) await p.screenshot({path:shots+'/hearthkeeper-private-'+width+'.png'});
+   await p.evaluate(()=>{award.skinEquipped=false;});
+   await Save(p).click();
+   await p.waitForFunction(()=>!ShareCard.getDiagnostics().imageReady);
+   assert(await Save(p).isDisabled());
+   assert(!requests.some(x=>x.includes('/upload')||x.includes('/telegram/prepare')||x.includes('/skins/flex')));
+   console.log('PASS',width,'Hearthkeeper private art; remote, legacy and stale scope excluded; export denied after unequip');
+   await p.addScriptTag({content:`const w=window; ${ownerRenderer}
+${howlRenderer}`});
+   const visuals=await p.evaluate(async ()=>{
+     const payload={uid:'7751',name:'QA Named Opponent',level:4,skin:{key:'lunarhowl'},equippedHonor:{skin:'hearthkeeper',title:'heart_of_the_pack_title',frame:'heart_of_the_pack_frame',badge:'heart_of_the_pack_badge'}};
+     PlayerProfile.init({apiPost:async(path)=>{
+       if(path==='/webapp/player/profile')return {ok:true,player:payload};
+       return {ok:false};
+     }});
+     await PlayerProfile.open(payload.uid);
+     const wrap=document.querySelector('#playerProfileBack');
+     const face=wrap.querySelector('.pp-identity-portrait');
+     const allowed={face:face?.getAttribute('src'),title:wrap.querySelector('.pp-active-title')?.textContent,
+       frame:wrap.querySelector('.pp-frame')?.getAttribute('src'),badge:wrap.querySelector('.pp-badge-icon img')?.getAttribute('src')};
+     PlayerProfile.close();
+     const noRemote=AHPlayerIdentity.resolve(payload,{variant:'avatar'}).src;
+     const frozen=AHPlayerIdentity.resolve({...payload,frozen:true},{variant:'avatar',namedCurrent:true}).src;
+     const anonymous=AHPlayerIdentity.resolve({...payload,anonymous:true},{variant:'avatar',namedCurrent:true}).src;
+     const row={skinKey:'lunarhowl',equippedHonor:payload.equippedHonor,displayName:'QA Named Opponent'};
+     const arenaLive=ownerAvatar(row,true), arenaLegacy=ownerAvatar(row,false), arenaHidden=ownerAvatar({...row,anonymous:true},true);
+     const howler=boardEquippedAvatar(row), howlerUnnamed=boardEquippedAvatar({...row,displayName:''});
+     return {allowed,noRemote,frozen,anonymous,arenaLive,arenaLegacy,arenaHidden,howler,howlerUnnamed};
+   });
+   assert.match(visuals.allowed.face,/hearthkeeper-avatar/);
+   assert.equal(visuals.allowed.title,'Heart of the Pack');
+   assert.match(visuals.allowed.frame,/frame-256/);
+   assert.match(visuals.allowed.badge,/badge-64/);
+   for(const v of ['arenaLive','howler'])assert.match(visuals[v],/hearthkeeper-avatar/);
+   for(const v of ['noRemote','frozen','anonymous','arenaLegacy','arenaHidden','howlerUnnamed'])assert.doesNotMatch(visuals[v],/hearthkeeper/);
+   await p.evaluate(()=>{ShareCard.hide();award.skinEquipped=true});
+   assert(await openIdentity(p));await ready(p);
+   assert((await p.evaluate(()=>ShareCard.getState().mode))==='identity');
+   console.log('PASS',width,'named PlayerProfile + exact equipped cosmetics; anonymous/frozen unchanged; own Identity card ready');
+
+   await p.close();
+ }
+ for(const variant of privateOnly ? [] : ['no_award','old_backend','unavailable_skin','switch_during_loading','revoked_during_render','changed_identity','ceremony']){
    const {page:p,requests}=await fixture(390);
    if(variant==='no_award'){await p.evaluate(()=>award=null);assert(await openIdentity(p));assert.equal(await Hearth(p).count(),0);assert.equal(await openHearth(p),false);}
    if(variant==='old_backend'){await p.evaluate(()=>honorStatus=404);assert(await openIdentity(p));assert.equal(await Hearth(p).count(),0);assert.equal(await openHearth(p),false);}
@@ -145,9 +218,9 @@ try{
    assert(await Save(p).isDisabled()); assert(await blank(p));
    console.log('PASS fail closed:',variant);await p.close();
  }
- if(originArt){
+ if(originArt && !privateOnly){
    const {page:p}=await fixture(390);
-   const catalog=await p.evaluate(()=>Object.entries(AH_PLAYER_IDENTITY_ART).map(([key,value])=>({key,sources:value.sources})));
+   const catalog=await p.evaluate(()=>Object.entries(AH_PLAYER_IDENTITY_ART).filter(([key])=>key!=='hearthkeeper').map(([key,value])=>({key,sources:value.sources})));
    assert.equal(catalog.length,18);
    for(const {key,sources} of catalog){
      await p.evaluate(({key,sources})=>{fixturePlayer.skin=key==="default"?null:{key,url:sources[0]};},{key,sources});
