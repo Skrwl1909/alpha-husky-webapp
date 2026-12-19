@@ -1,0 +1,118 @@
+{
+  "recognitionKey": "heart_of_the_pack",
+  "titleKey": "heart_of_the_pack_title",
+  "frameKey": "heart_of_the_pack_frame",
+  "badgeKey": "heart_of_the_pack_badge",
+  "visibility": "authenticated_self",
+  "state": "local_rc_default_off",
+  "skinBinding": "existing canonical equipped-skin resolver",
+  "combatStatAvatarBinding": "unchanged",
+  "sourceSha256": "c44ac0b941a882e28a66d4b5c6cf5804e5126a3206099a9d125b2f062e4fce2d",
+  "sourceGeometry": {
+    "masterSize": 512,
+    "center": [
+      256,
+      256
+    ],
+    "transparentCenterHorizontalSpan": [
+      109,
+      399
+    ],
+    "transparentCenterVerticalSpan": [
+      156,
+      346
+    ],
+    "fullyClearCenteredSquarePx": 181,
+    "portraitScaleCandidate": 0.64,
+    "requiredClearCenteredSquareFraction": 0.76,
+    "meetsRequiredClearSquare": false,
+    "note": "Actual aperture is round and tighter than the foundation target. Separate avatar from frame; review crop and revise contract or commission native frame before activation."
+  },
+  "frameLayout": {
+    "cssPx": 206,
+    "avatarPx": 66,
+    "enabledAtSmallSizes": false,
+    "physicalApprovalRequired": true
+  },
+  "files": [
+    {
+      "path": "assets/heart_of_the_pack/badge-128.webp",
+      "bytes": 5842,
+      "dimensions": [
+        128,
+        128
+      ],
+      "sha256": "a602d419b565b698dfab0ce25a803d73f973563e798dcf5ac4ec1a6c77309495"
+    },
+    {
+      "path": "assets/heart_of_the_pack/badge-64.webp",
+      "bytes": 2376,
+      "dimensions": [
+        64,
+        64
+      ],
+      "sha256": "eeaeb39edcac17e6d6ba42735f05c71c717cb5e7227c000e9602deded8b01973"
+    },
+    {
+      "path": "assets/heart_of_the_pack/badge-compact-48.webp",
+      "bytes": 1722,
+      "dimensions": [
+        48,
+        48
+      ],
+      "sha256": "49d93c67c0d06ce9d275642936841f9f429e7633aa3963366f2b7cce4b26fc19"
+    },
+    {
+      "path": "assets/heart_of_the_pack/badge-compact-96.webp",
+      "bytes": 4162,
+      "dimensions": [
+        96,
+        96
+      ],
+      "sha256": "7d9f7617103a2f1521ff6a467f6f910324eba135b84c5c6c734338f3d69b42d7"
+    },
+    {
+      "path": "assets/heart_of_the_pack/frame-256.webp",
+      "bytes": 26370,
+      "dimensions": [
+        256,
+        256
+      ],
+      "sha256": "bb418673b321f0fd4a31036fae67d98ab9dc28de698eb8b48a01d2132b8cafa5"
+    },
+    {
+      "path": "assets/heart_of_the_pack/recognition-hero.webp",
+      "bytes": 65318,
+      "dimensions": [
+        642,
+        269
+      ],
+      "sha256": "50625f9a186a369886251f66b0c0603c34323877a58ffa6d43366ed18da4a09c"
+    },
+    {
+      "path": "assets/heart_of_the_pack/seal-192.webp",
+      "bytes": 12998,
+      "dimensions": [
+        192,
+        192
+      ],
+      "sha256": "06cc3883436eaa21596bdb4c2bdb4815bbed061db863811c796a19a68ff463e6"
+    },
+    {
+      "path": "assets/heart_of_the_pack/seal-96.webp",
+      "bytes": 4528,
+      "dimensions": [
+        96,
+        96
+      ],
+      "sha256": "e4ea9e00c5caa8deaa91c43d43faeabd1eedcf39361f8912417a92d1389b3cb7"
+    }
+  ],
+  "runtimeInventoryBytes": 123316,
+  "excluded": [
+    "frame-128.webp",
+    "review/",
+    "masters/"
+  ],
+  "preloadHero": false
+}

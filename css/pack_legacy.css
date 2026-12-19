@@ -1,0 +1,37 @@
+[data-pack-legacy][hidden],.pl-dialog [hidden],.pl-profile-media [hidden]{display:none!important}
+.pl-dialog,.pl-dialog *,.pl-profile,.pl-mail,.pl-profile-media{box-sizing:border-box}
+.pl-dialog{width:min(calc(100% - 24px),480px);max-height:calc(100vh - 36px);max-height:calc(100dvh - 36px);padding:0;color:#edf5fb;background:#0d1823;border:1px solid #a18860;border-radius:16px;overflow:auto;overscroll-behavior:contain;font:14px/1.45 system-ui,sans-serif;box-shadow:0 20px 60px #000b}
+.pl-dialog::backdrop{background:#03070ceb}
+.pl-ceremony-art{display:block;width:100%;aspect-ratio:2.25;object-fit:cover;object-position:center 48%;background:#0a121a}
+.pl-ceremony-copy{padding:16px}
+.pl-dialog h2,.pl-profile h2{margin:4px 0 6px;color:#fff;font:700 clamp(20px,6vw,30px)/1.15 system-ui}
+.pl-kicker{margin:0;color:#f0d4a2;text-transform:uppercase;font-size:.75rem;font-weight:700;letter-spacing:.08em}
+.pl-detail{margin:8px 0;color:#d7e4ef;line-height:1.45}
+.pl-recipient{margin:8px 0;font-size:1.02rem;font-weight:700;overflow-wrap:anywhere}
+.pl-date{color:#bed0df;font-size:.85rem}
+.pl-picks{min-width:0;margin:14px 0;padding:4px 0 0;border:0}
+.pl-picks legend{padding:0;font-weight:700}
+.pl-picks .pl-button{display:flex;justify-content:space-between;width:100%;margin:5px 0}
+.pl-pick-state{margin-left:8px;color:#e8d09f}
+.pl-actions{display:flex;flex-wrap:wrap;gap:8px}
+.pl-button{appearance:none;min-height:44px;padding:7px 12px;color:#edf5fb;background:#182735;border:1px solid #708397;border-radius:8px;font:700 .87rem/1.2 system-ui;text-align:left;cursor:pointer}
+.pl-button[aria-pressed=true]{border-color:#d7b678;background:#27271f}
+.pl-button:disabled{opacity:.65;cursor:wait}
+.pl-button.pl-primary{background:#eac888;color:#1e180c;border-color:#f0d8a6}
+.pl-button:focus-visible,.pl-dialog h2:focus-visible{outline:2px solid #92e1ff;outline-offset:2px}
+.pl-status{margin:6px 0 0;min-height:1.3em;color:#d7e4ef;font-size:.8rem}
+.pl-profile{padding:14px;margin:10px 0;border:1px solid #88745266;border-radius:14px;background:#15202b;color:#edf5fb}
+.pl-profile-media{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;margin:2px 0 8px}
+.pl-frame-slot{width:206px;height:206px;position:relative;flex:none}
+.pl-frame,.pl-avatar{position:absolute;display:block;object-fit:contain;inset:0;margin:auto}
+.pl-frame{width:206px;height:206px;pointer-events:none}
+.pl-avatar{width:66px;height:66px;object-fit:cover;border-radius:50%}
+.pl-profile-badge{width:54px;height:54px;object-fit:contain}
+.pl-compact{width:20px;height:20px;vertical-align:middle;object-fit:contain}
+.pl-mail{display:grid;grid-template-columns:44px 1fr;align-items:center;gap:8px;padding:10px;margin:10px 0;border:1px solid #a188607a;border-radius:12px;background:#182430;color:#edf5fb}
+.pl-mail-copy{display:grid;gap:2px;overflow-wrap:anywhere}
+.pl-mail-copy span{font-size:.8rem;color:#d6e2ed}
+.pl-mail .pl-button{grid-column:2;justify-self:start}
+.pl-seal{width:44px;height:44px;object-fit:contain}
+#hubBack.ah-command-v4 .ah4-identity [data-pack-legacy=compact] {display:inline-flex;vertical-align:middle;margin-left:3px}
+#hubBack.ah-command-v4 .ah4-identity img.pl-compact {width:20px;height:20px;object-fit:contain;clip-path:none;background:none;box-shadow:none}

@@ -269,7 +269,7 @@
 
   function attentionCount() {
     const pending = Math.max(0, asInt(S.pendingCount, S.pendingSignals.length));
-    return pending + unreadMessageCount() + (S.field?.unread || 0);
+    return pending + unreadMessageCount() + (S.field?.unread || 0) + (global.AHPackLegacy?.unread() || 0);
   }
 
   let lastAttentionOwner = null;
@@ -614,6 +614,7 @@
 
     S.loadPromise = (async () => {
       try {
+        const recognitionToken = global.AHPackLegacy?.token();
         const fieldRequest = fetchField();
         const raw = await api("/webapp/mailbox/state", {}).catch(err => {
           if (Number(err?.status || 0) === 401) return null;
@@ -631,6 +632,7 @@
         if (!raw && !field) throw Error("mailbox_state_unavailable");
         if (!sameAttentionOwner(requestOwner, hubAttentionOwner())) return null;
         lastAttentionOwner = requestOwner;
+        if (field) global.AHPackLegacy?.accept(field.recognition, recognitionToken);
         S.field = field;
         const normalized = normalizePayload(raw || {});
         S.items = normalized.items;
@@ -967,6 +969,7 @@
       if (!out?.ok || !Array.isArray(out.reports) || !Number.isSafeInteger(out.unread) || out.unread < 0) return null;
       return {
         reports: out.reports.filter(validFieldReport),
+        recognition: out.recognition,
         unread: out.unread,
         before: Array.isArray(out.before) && out.before.length === 2 ? out.before : null,
         telegramEnabled: out.telegramEnabled === true,
@@ -1126,6 +1129,15 @@
       renderItemsSection(body, "Pack Signals", S.pendingSignals, nowTs, { pending: true });
     }
 
+    if (S.field && sameAttentionOwner(lastAttentionOwner, hubAttentionOwner())) {
+      const recognition = document.createElement("section");
+      recognition.className = "pl-mail";
+      recognition.dataset.packLegacy = "mailbox";
+      recognition.setAttribute("aria-label","Private Pack recognition");
+      recognition.hidden = true;
+      body.append(recognition);
+      global.AHPackLegacy?.refresh();
+    }
     renderField(body, S.field);
     const fresh = [];
     const older = [];
@@ -1231,6 +1243,8 @@
       S.backEl = null;
     }
   }
+
+  global.addEventListener("ah:recognition-updated", applyHubUnreadBadge);
 
   global.Mailbox = {
     init,
