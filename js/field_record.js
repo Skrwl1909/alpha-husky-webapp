@@ -4,6 +4,7 @@
 
   const SEEN_KEY = "ah.fieldRecord.activationSeen.v1";
   let shownThisRuntime = false;
+  let pendingOpen = null;
 
   function text(value) {
     return String(value ?? "").trim();
@@ -22,21 +23,33 @@
     return global.__PROFILE__ || global.profileState || global.lastProfile || global.PROFILE || {};
   }
 
-  function currentUid() {
-    const p = profile();
-    const candidates = [
-      global.Telegram?.WebApp?.initDataUnsafe?.user?.id,
-      p.uid,
-      p.id,
-      p.user_id,
-      global.__ahRealProfileData?.uid,
-      global.__ahRealProfileData?.id,
-    ];
-    for (const candidate of candidates) {
-      const uid = text(candidate);
-      if (uid && uid !== "0") return uid;
+  function authScope() {
+    const session = global.__ahAlphaAccountSession;
+    const token = text(session?.sessionToken || session?.session_token);
+    const telegram = global.Telegram?.WebApp;
+    if (token) {
+      return { token, current: () => {
+        const active = global.__ahAlphaAccountSession;
+        return active === session && text(active?.sessionToken || active?.session_token) === token;
+      }};
     }
-    return "";
+    const signed = text(telegram?.initData);
+    const uid = text(telegram?.initDataUnsafe?.user?.id);
+    if (!signed || !uid) return null;
+    return { uid, current: () => !text(global.__ahAlphaAccountSession?.sessionToken || global.__ahAlphaAccountSession?.session_token)
+      && text(global.Telegram?.WebApp?.initData) === signed
+      && text(global.Telegram?.WebApp?.initDataUnsafe?.user?.id) === uid };
+  }
+
+  async function ownUid(scope) {
+    if (!scope.token) return scope.uid;
+    // SecureSession clients don't have a Telegram user, and /webapp/profile
+    // intentionally doesn't return an internal UID. Use the authenticated mobile
+    // profile contract rather than an unscoped cached profile or the public Player ID.
+    const api = global.apiPost || global.S?.apiPost;
+    if (typeof api !== "function") return "";
+    const state = await api("/mobile/profile/state", {});
+    return text(state?.gameUserId);
   }
 
   function presentationKey() {
@@ -118,14 +131,39 @@
     return true;
   }
 
-  async function openSelf(options = {}) {
-    const uid = currentUid();
-    if (!uid || typeof global.PlayerProfile?.open !== "function") return false;
+  function openSelf(options = {}) {
+    if (pendingOpen?.scope?.current()) return pendingOpen.promise;
+    const scope = authScope();
+    const promise = openOwnRecord(scope, options);
+    const request = { scope, promise };
+    pendingOpen = request;
+    const clear = () => { if (pendingOpen === request) pendingOpen = null; };
+    void promise.then(clear, clear);
+    return promise;
+  }
+
+  async function openOwnRecord(scope, options) {
+    const fail = () => {
+      if (!options.quiet) global.toast?.("Field Record is not available. Try again.");
+      return false;
+    };
+    if (!scope || typeof global.PlayerProfile?.open !== "function") return fail();
+
+    let uid;
+    try { uid = await ownUid(scope); }
+    catch (_) { return scope.current() ? fail() : false; }
+    if (!scope.current()) return false;
+    if (!/^\d+$/.test(uid) || /^0+$/.test(uid)) return fail();
+
     const charBack = document.getElementById("charBack");
-    if (charBack) charBack.style.display = "none";
+    if (charBack && charBack.style.display !== "none") {
+      charBack.style.display = "none";
+      global.navClose?.(charBack);
+    }
     return !!(await global.PlayerProfile.open(uid, {
-      source: options.source || "field_record_self",
+      source: "field_record_self",
       focusService: options.focusService === true,
+      isCurrentSession: scope.current,
     }));
   }
 

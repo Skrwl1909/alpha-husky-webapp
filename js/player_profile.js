@@ -608,7 +608,7 @@
     const p = player || {};
     const social = p.social || {};
     const viewerUid = asText(global.Telegram?.WebApp?.initDataUnsafe?.user?.id);
-    const isSelf = viewerUid && viewerUid === asText(p.uid);
+    const isSelf = (S.selfView && S.activeUid === asText(p.uid)) || (viewerUid && viewerUid === asText(p.uid));
     const frame = p.frame || {};
     const signal = p.howlSignal || p.signal || p.cosmetics?.signal || {};
     const signalActive = !!signal.active;
@@ -648,10 +648,9 @@
     const appearance = global.AHPlayerIdentity;
     const current = S.selfView ? appearance?.currentRecord() : null;
     // Do not mix profiles on a stale or mismatched self-route.
-    const signedId = asText(current?.uid || current?.user_id || viewerUid);
+    const signedId = asText(current?.uid || current?.user_id || current?.id || (isSelf && S.activeUid));
     const identity = current && signedId && signedId === asText(p.uid) ? current : p;
-    const signedOwnUid = asText(current?.uid || current?.user_id || viewerUid);
-    const isPrivateProfile = S.selfView && !!signedOwnUid && signedOwnUid === asText(p.uid);
+    const isPrivateProfile = S.selfView && isSelf;
     const portrait = appearance?.markup(identity, {variant:"portrait", className:"pp-identity-portrait"}) || "";
     const framePortrait = frameUrl
       ? `<img class="pp-frame" src="${esc(frameUrl)}" alt="" onerror="this.remove();">`
@@ -865,8 +864,13 @@
     if (!uid) return false;
     const requestId = ++S.requestId;
     S.activeUid = uid;
+    S.profile = null;
     const source = asText(opts?.source).toLowerCase();
-    S.selfView = ["field_record_self", "hub_profile", "hero_profile", "character"].includes(source);
+    const ownRecord = global.AHPlayerIdentity?.currentRecord?.();
+    const knownOwnUid = asText(ownRecord?.uid || ownRecord?.user_id || ownRecord?.id
+      || global.Telegram?.WebApp?.initDataUnsafe?.user?.id);
+    S.selfView = ["field_record_self", "hub_profile", "hero_profile", "character"].includes(source)
+      && (typeof opts.isCurrentSession === "function" || knownOwnUid === uid);
     const back = ensureModal();
     const body = back.querySelector(".pp-body");
     if (body) body.innerHTML = `<div class="pp-empty">Loading profile...</div>`;
@@ -875,11 +879,14 @@
     try {
       const player = await loadProfile(uid);
       if (requestId !== S.requestId) return false;
+      if (opts.isCurrentSession && !opts.isCurrentSession()) { close(); return false; }
+      if (opts.isCurrentSession && asText(player?.uid) !== uid) throw new Error("profile_identity_mismatch");
       S.profile = player;
       renderProfile(player, { focusService: opts.focusService === true });
       return true;
     } catch (err) {
       if (requestId !== S.requestId) return false;
+      if (opts.isCurrentSession && !opts.isCurrentSession()) { close(); return false; }
       if (S.dbg) console.warn("[PlayerProfile] open failed", err);
       if (body) body.innerHTML = `<div class="pp-empty">Profile is not available.</div>`;
       return false;
@@ -902,7 +909,7 @@
   global.addEventListener("ah:profile-updated", () => {
     if (!S.selfView || S.backEl?.style.display !== "flex" || !S.profile) return;
     const resolver = global.AHPlayerIdentity, record = resolver?.currentRecord();
-    const owner = asText(record?.uid || record?.user_id || global.Telegram?.WebApp?.initDataUnsafe?.user?.id);
+    const owner = asText(record?.uid || record?.user_id || record?.id || S.activeUid);
     if (!record || !owner || owner !== asText(S.profile.uid)) {
       S.backEl.querySelector("[data-pack-legacy=profile]")?.remove();
       return;
