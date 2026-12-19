@@ -5905,6 +5905,8 @@ body.missions-open{
   #shareBack .share-card-preview-shell{flex:0 0 auto;position:relative;border-radius:20px;padding:9px;background:linear-gradient(180deg,rgba(18,28,40,.94),rgba(5,9,15,.98));border:1px solid rgba(125,211,252,.12);box-shadow:0 20px 48px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.04);overflow:hidden}
   #shareBack #shareCardCanvasWrap{position:relative;display:grid;place-items:center;border-radius:14px;overflow:hidden;background:#02060b;border:1px solid rgba(255,255,255,.045)}
   #shareBack #shareCardCanvas{display:block;width:100%;height:auto;max-height:min(58dvh,700px);object-fit:contain;margin:0 auto;border-radius:14px;background:#03070d}
+  #shareBack .share-mode[hidden], #shareBack .ah-action[hidden], #shareBack .share-card-help[hidden]{display:none!important}
+  #shareBack .share-mode[data-share-mode="hearth"]{grid-column:1/-1;box-shadow:inset 0 0 0 1px rgba(245,213,154,.28)}
   #shareBack #shareCardMeta{font:500 11.5px/1.48 ui-sans-serif,system-ui,sans-serif;color:rgba(229,238,248,.62);padding:0 2px}
   #shareBack .share-moment-empty{padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.025);color:rgba(231,239,248,.55);font:600 11px/1.45 ui-sans-serif,system-ui,sans-serif}
   #shareBack .share-card-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
@@ -7138,6 +7140,7 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
       <div class="share-studio-modes" role="tablist" aria-label="Share card type">
         <button type="button" class="share-mode is-active" data-share-mode="identity" role="tab" aria-selected="true">IDENTITY</button>
         <button type="button" class="share-mode" data-share-mode="moment" role="tab" aria-selected="false">MOMENT</button>
+        <button type="button" class="share-mode" data-share-mode="hearth" role="tab" aria-selected="false" hidden>HEART OF THE PACK</button>
       </div>
       <div id="shareMomentPicker" class="share-moment-picker" hidden>
         <label for="shareMomentSelect">RECORD</label>
@@ -7163,7 +7166,8 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
         <button class="ah-action" id="shareCardSaveBtn" type="button">Save Image</button>
         <button class="ah-action" id="shareCardCopyBtn" type="button">Copy Caption</button>
       </div>
-      <div class="share-card-help">Sharing to X opens a text post; attach your PNG manually. Save Image requests a download, and Telegram may offer a native file download on supported clients. Neither action can guarantee a file reached your Gallery.</div>
+      <div id="shareCardHelp" class="share-card-help">Sharing to X opens a text post; attach your PNG manually. Save Image requests a download, and Telegram may offer a native file download on supported clients. Neither action can guarantee a file reached your Gallery.</div>
+      <div id="shareHearthHelp" class="share-card-help" hidden>PNG stays on this device unless you choose to share it. Telegram Mini App uses the full-size local preview; a browser can download the PNG directly.</div>
       <div id="shareCardStatus" class="share-card-status" role="status" aria-live="polite"></div>
       <button type="button" id="shareCardRetryBtn" class="ah-action" hidden>Retry card</button>
       <div class="share-card-caption">
@@ -8266,7 +8270,7 @@ body.bc-open #ahCommunityBtn{
 
   <link rel="stylesheet" href="/css/pack_legacy.css?v=heart-v1">
   <script src="/js/player_id.js?v=own-player-id-v1"></script>
-  <script src="/js/pack_legacy.js?v=heart-v1"></script>
+  <script src="/js/pack_legacy.js?v=heart-v1-hearth-v1"></script>
   <script>document.write('<script src="/js/boot_loaders.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-alpha-skill-tree-art-v1-pet-arena-v1-hub-v3-armory-v1-pet-evolution-duel-stage-confirmed-receipt-pack-signal-v1-pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-icy-shoulder-pilot-1-husky-organic-1-arena-discovery-p0-own-ticket-v1-engagement-v1-player-experience-closure-v1-living-combat-v1-tactical-visual-evolution-v1-dead-relay-art-v2-unified-premium-tactical-v1-physicality-v1-character-factory-v1-rc2-receipt-tactical-director-v1-hound-practice-v1-allies-v3-silent-route-return-v1-factory-v1-special-ops-loop-v1-permanent-honor-v1-astra-presentation-v1-next-battle-v1-last-howl-next-v1-recovery-wheel-rc3-offline-practice-v1-companion-challenges-v2-rustfang-art-arena-v2-composed-review-settled-mastery-experience-v1-mobile-motion-named-v2-unified-hall-v1-frostbound-sanctuary-v1-base-icy-v1-defense-report-v1-rivalry-preview-v1-native-facing-r1-tactical-combat-vfx-v31-coverage-identity-hall-r2-ring-premium-v1-final-r1') + '"><\/script>');</script>
   <script>document.write('<script src="/js/map_activity_router.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-hub-recovery-v1"><\/script>');</script>
   <script src="/js/level_up_monitor_v2.js?v=levelup-global-v2-20261014"></script>
@@ -13216,7 +13220,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 <script>document.write('<script src="js/ftue_continuity.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
   <script src="/js/pack_comms.js?v=pack-comms-lite-v1"></script>
   <script src="/js/community_btn.js?v=pack-comms-lite-v1"></script>
-<script>document.write('<script src="' + window.location.origin + '/js/share_card.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-identity-art-v1-moment-bg-v1-resolver-v1') + '"><\/script>');</script>
+<script>document.write('<script src="' + window.location.origin + '/js/share_card.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-identity-art-v1-moment-bg-v1-resolver-v1-hearth-v1') + '"><\/script>');</script>
 <script>
 (function initAwakening(){
   function boot(apiPost){
