@@ -129,6 +129,13 @@ try {
       await page.evaluate(()=>PlayerProfile.close());
       await page.locator('#heroFrame').evaluate(el=>el.click());
       await char.waitFor();
+      const skins=char.locator('[data-action=skins]');
+      const avatar=char.locator('[data-action=avatar]');
+      assert.match(await skins.innerText(), /Customize your character and profile appearance\./);
+      assert.match(await avatar.innerText(), /Avatar Bonuses\s+Manage stat bonuses separately from your skin\./);
+      for (const tile of [skins,avatar]) {
+        assert(await tile.evaluate(el=>el.scrollWidth<=el.clientWidth+1), 'menu copy fits');
+      }
       await char.locator('[data-action=field_record]').click();
       await field.getByRole('textbox',{name:'Player ID'}).waitFor();
       assert(!await char.isVisible());
