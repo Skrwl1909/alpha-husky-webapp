@@ -673,6 +673,7 @@
         </div>
       </div>
 
+      ${S.selfView ? '<section class="ah-player-id" data-own-player-id hidden></section>' : ""}
       ${S.selfView ? `<section class="pp-section pp-service" aria-labelledby="pp-service-title">
         <div class="pp-service-label">Tactical Ops · Personnel file</div>
         <h2 id="pp-service-title" tabindex="-1">Commander Service Record</h2>
@@ -754,6 +755,7 @@
       </footer>
     `;
 
+    global.AHPlayerId?.refresh();
     const service = body.querySelector(".pp-service");
     if (service) {
       if (focusService) service.querySelector("h2")?.focus();
