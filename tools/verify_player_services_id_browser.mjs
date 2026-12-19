@@ -37,6 +37,7 @@ try {
           if(window.delayProfile) return new Promise(resolve=>window.finishProfile=resolve);
           return window.nextProfile;
         }
+        if(path==="/mobile/profile/state") return {gameUserId:"321"};
         if(path==="/webapp/player/profile") return {ok:true,player:{uid:body.target_uid,name:"Fixture",
           playerId:${JSON.stringify(forged)},origin_label:"unchained",fieldRecord:{marks:[]}}};
         return {ok:false};

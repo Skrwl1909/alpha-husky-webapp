@@ -442,23 +442,8 @@
         break;
 
       case "profile":
-        if (typeof window.FieldRecord?.openSelf === "function") {
-          Promise.resolve(window.FieldRecord.openSelf({ source: "home_nav_profile" }))
-            .then((opened) => { if (!opened) openCharSheet(); })
-            .catch(() => openCharSheet());
-        } else {
-          openCharSheet();
-        }
-        break;
-
       case "field_record":
-        if (typeof window.FieldRecord?.openSelf === "function") {
-          Promise.resolve(window.FieldRecord.openSelf({ source: "home_nav_character" }))
-            .then((opened) => { if (!opened) openCharSheet(); })
-            .catch(() => openCharSheet());
-        } else {
-          openCharSheet();
-        }
+        void window.FieldRecord?.openSelf?.();
         break;
 
       case "support":

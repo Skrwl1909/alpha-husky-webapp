@@ -4660,6 +4660,8 @@ body.missions-open{
     border:1px solid #2a3b4d;background:#0f1620;color:#e5eef7;font-size:20px;cursor:pointer;z-index:9999;
     box-shadow:0 6px 18px rgba(0,0,0,.35)
   }
+  /* Keep the browser-only floating shortcut behind active sheets and Hub navigation. */
+  html.ah-modal-open #quests-launcher.q-launcher{ display:none; }
   #quests-launcher.q-launcher:hover{filter:brightness(1.08)}
 
   /* Legendary Path: MAIN REWARD */
@@ -6738,7 +6740,7 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
 </div>
           <!-- PRAWA KOLUMNA (tożsamość / companions) -->
           <div class="hud-col hud-right" id="homeLegacyRight">
-            <button class="btn avatar" aria-label="Open Avatar" type="button">Avatar</button>
+            <button class="btn avatar" aria-label="Open Avatar Bonuses" type="button">Avatar Bonuses</button>
             <button class="btn skins" aria-label="Open Skins" type="button">Skins</button>
             <button class="btn frames" aria-label="Open Frames" type="button">Frames</button>
             <button class="btn char" aria-label="Open Character" type="button">Character</button>
@@ -7048,7 +7050,7 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
       <button class="ah-action ah-character-row" data-action="skins" type="button">
         <span class="ah-character-copy">
           <span class="ah-character-title">Skins</span>
-          <span class="ah-character-sub">Switch your hero appearance</span>
+          <span class="ah-character-sub">Customize your character and profile appearance.</span>
         </span>
         <span class="ah-character-go" aria-hidden="true">&rsaquo;</span>
       </button>
@@ -7068,8 +7070,8 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
       </button>
       <button class="ah-action ah-character-row" data-action="avatar" type="button">
         <span class="ah-character-copy">
-          <span class="ah-character-title">Avatar</span>
-          <span class="ah-character-sub">Pick your profile portrait</span>
+          <span class="ah-character-title">Avatar Bonuses</span>
+          <span class="ah-character-sub">Manage stat bonuses separately from your skin.</span>
         </span>
         <span class="ah-character-go" aria-hidden="true">&rsaquo;</span>
       </button>
@@ -8880,11 +8882,7 @@ function closeFaqModal(){
             .then(() => window.Referrals?.open?.() || document.querySelector('.btn.referral')?.click())
             .catch(() => document.querySelector('.btn.referral')?.click()),
           howlboard: ()=>window.Howlboard?.open?.("signal_power"),
-          profile:   async ()=>{
-            let opened = false;
-            try { opened = !!(await window.FieldRecord?.openSelf?.({ source: "hub_profile" })); } catch (_) {}
-            if (!opened) show(charBack);
-          },
+          profile:   ()=>window.FieldRecord?.openSelf?.(),
           support:   ()=>{ hide(hubBack); return window.Support?.open?.(); },
           mailbox:   ()=>window.Mailbox?.open?.(),
           campaign:  ()=>window.Campaign?.open?.(),
@@ -8893,7 +8891,7 @@ function closeFaqModal(){
           share:     ()=>{ hide(hubBack); window.ShareCard?.open?.("hub"); },
 
           // character sheet actions
-          field_record: ()=>window.FieldRecord?.openSelf?.({ source: "character" }),
+          field_record: ()=>window.FieldRecord?.openSelf?.(),
           equipped:  ()=>window.Equipped?.open?.() || document.querySelector('.btn.equipped')?.click(),
           skins: () => { void openSkins(); },
           frames: () => { void openFrames(); },
@@ -8916,7 +8914,7 @@ function closeFaqModal(){
 
         // Hub/Character tile click (delegacja)
         document.addEventListener('click', (e)=>{
-          const el = e.target.closest('.ah-tile,.ah-action,.ah-hub-quick');
+          const el = e.target.closest('.ah-tile,.ah-action,.ah-hub-quick,#hubBack [data-action="profile"]');
           if(!el) return;
           const a = el.getAttribute('data-action');
           if(!a) return;
@@ -8926,11 +8924,7 @@ function closeFaqModal(){
         // Tap hero-frame => Character sheet
         $('#heroFrame')?.addEventListener('click', ()=>show(charBack));
 
-        $('#heroProfileBtn')?.addEventListener('click', async ()=>{
-          let opened = false;
-          try { opened = !!(await window.FieldRecord?.openSelf?.({ source: "hero_profile" })); } catch (_) {}
-          if (!opened) show(charBack);
-        });
+        $('#heroProfileBtn')?.addEventListener('click', ()=>window.FieldRecord?.openSelf?.());
         $('#heroShareBtn')?.addEventListener('click', ()=>window.ShareCard?.open?.("hub"));
 
         // Stable facade for discovery/contextual guidance while legacy HomeNav owns clicks.
@@ -9146,6 +9140,7 @@ async function getInitDataSafe(timeoutMs = 800) {
 
 // Bound only read-only state reads used by the first-session Hub and My Pets.
 const FIRST_SESSION_READ_DEADLINES = new Set([
+  "/mobile/profile/state",
   "/webapp/pack-signal/presence", "/webapp/tactical-arena/state",
   "/webapp/tutorial/state", "/webapp/campaign/state", "/webapp/cta/state",
   "/webapp/missions/state", "/webapp/tactical-foundation/state",
@@ -12390,18 +12385,7 @@ const actions = {
       });
   },
 
-  ".btn.profile": async () => {
-    let opened = false;
-    try { opened = !!(await window.FieldRecord?.openSelf?.({ source: "legacy_profile_button" })); } catch (_) {}
-    if (!opened) {
-      const charBack = document.getElementById("charBack");
-      if (charBack) {
-        charBack.style.display = "flex";
-        document.body.classList.add("ah-sheet-open");
-        try { window.navOpen?.(charBack); } catch (_) {}
-      }
-    }
-  },
+  ".btn.profile": () => window.FieldRecord?.openSelf?.(),
   ".btn.referral": () =>
     ensureReferralsLoaded(apiPost, _tg, _dbg)
       .then(() => window.Referrals?.open?.())
@@ -12915,19 +12899,9 @@ async function showSection(name){
     case "shop":
       sendAction("shop_open");
       break;
-    case "profile": {
-      let opened = false;
-      try { opened = !!(await window.FieldRecord?.openSelf?.({ source: "section_profile" })); } catch (_) {}
-      if (!opened) {
-        const charBack = document.getElementById("charBack");
-        if (charBack) {
-          charBack.style.display = "flex";
-          document.body.classList.add("ah-sheet-open");
-          try { window.navOpen?.(charBack); } catch (_) {}
-        }
-      }
+    case "profile":
+      await window.FieldRecord?.openSelf?.();
       break;
-    }
     case "pets":
       sendAction("pets_open");
       break;
@@ -13185,8 +13159,8 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 <script>document.write('<script src="js/map_interaction_geometry.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/lunar_world.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/map_sections_v2.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-ftue-bloodmoon-marker-20261012-world-map-v3-unified-regions-v2') + '"><\/script>');</script>
-<script>document.write('<script src="js/player_profile.js?service=1&rewardguide=hub-p3b1&identity=identity-v1&player-id=1&caption-flow=1&legacy=heart-v1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
-<script>document.write('<script src="js/field_record.js?service=1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
+<script>document.write('<script src="js/player_profile.js?service=1&rewardguide=hub-p3b1&identity=identity-v1&player-id=1&caption-flow=1&legacy=heart-v1&profile-nav=1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
+<script>document.write('<script src="js/field_record.js?service=1&profile-nav=1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script src="js/mailbox.js?v=field-defense-report-v1-command-hub-v4-heart-v1"></script>
 <script>document.write('<script src="js/campaign.js?v=' + encodeURIComponent(window.WEBAPP_VER + "-archive-honors-v1") + '"><\/script>');</script>
 <script>document.write('<script src="js/story_delivery.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-session-closure-v1-journey-v1-navfix-command-hub-v4') + '"><\/script>');</script>
@@ -13670,7 +13644,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 <script>document.write('<script src="/js/living_world.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="/js/hub_premium.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-first-session-hub-v1-hub-v3-command-hub-v4-s26-polish-v1-identity-v1"><\/script>');</script>
 <script>document.write('<script src="/js/reward_guide_shell.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-p3c2-loot-authority-v1"><\/script>');</script>
-<script>document.write('<script src="/js/home_nav.js?v=navbar-v3-arena-engagement-v1-pet-entry-v1-' + encodeURIComponent(window.WEBAPP_VER) + '-hub-v3-command-hub-v4"><\/script>');</script>
+<script>document.write('<script src="/js/home_nav.js?v=navbar-v3-arena-engagement-v1-pet-entry-v1-' + encodeURIComponent(window.WEBAPP_VER) + '-hub-v3-command-hub-v4-profile-nav-v1"><\/script>');</script>
 <script>document.write('<script src="/js/discovery_guide.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="/js/scout_guide.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="/js/first_session_spine.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
