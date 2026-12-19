@@ -650,6 +650,8 @@
     // Do not mix profiles on a stale or mismatched self-route.
     const signedId = asText(current?.uid || current?.user_id || viewerUid);
     const identity = current && signedId && signedId === asText(p.uid) ? current : p;
+    const signedOwnUid = asText(current?.uid || current?.user_id || viewerUid);
+    const isPrivateProfile = S.selfView && !!signedOwnUid && signedOwnUid === asText(p.uid);
     const portrait = appearance?.markup(identity, {variant:"portrait", className:"pp-identity-portrait"}) || "";
     const framePortrait = frameUrl
       ? `<img class="pp-frame" src="${esc(frameUrl)}" alt="" onerror="this.remove();">`
@@ -674,6 +676,7 @@
         </div>
       </div>
 
+      ${isPrivateProfile ? '<section class="pl-profile" data-pack-legacy="profile" aria-label="Your private Pack recognition" hidden></section>' : ""}
       ${S.selfView ? '<section class="ah-player-id" data-own-player-id hidden></section>' : ""}
       ${S.selfView ? `<section class="pp-section pp-service" aria-labelledby="pp-service-title">
         <div class="pp-service-label">Tactical Ops · Personnel file</div>
@@ -757,6 +760,7 @@
     `;
 
     global.AHPlayerId?.refresh();
+    global.AHPackLegacy?.refresh();
     const service = body.querySelector(".pp-service");
     if (service) {
       if (focusService) service.querySelector("h2")?.focus();
@@ -899,7 +903,10 @@
     if (!S.selfView || S.backEl?.style.display !== "flex" || !S.profile) return;
     const resolver = global.AHPlayerIdentity, record = resolver?.currentRecord();
     const owner = asText(record?.uid || record?.user_id || global.Telegram?.WebApp?.initDataUnsafe?.user?.id);
-    if (!record || !owner || owner !== asText(S.profile.uid)) return;
+    if (!record || !owner || owner !== asText(S.profile.uid)) {
+      S.backEl.querySelector("[data-pack-legacy=profile]")?.remove();
+      return;
+    }
     const host = S.backEl.querySelector(".pp-skin-window");
     if (!host) return;
     const image = host.querySelector(".pp-identity-portrait");
