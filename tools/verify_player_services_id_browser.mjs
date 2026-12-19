@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {mkdirSync,readFileSync} from "node:fs";
+import {execFileSync} from "node:child_process";
 import {chromium} from "playwright";
 
 const files = Object.fromEntries(["index.html","js/player_id.js","js/player_profile.js","js/field_record.js"]
   .map(path => [path,readFileSync(new URL("../"+path,import.meta.url),"utf8")]));
+const compare = process.env.FIELD_RECORD_CAPTURE;
+const before = process.env.FIELD_RECORD_LAYOUT_BEFORE === "1";
+if (compare) mkdirSync(compare, {recursive:true});
+if (before) files["js/player_profile.js"] = execFileSync("git",["show","fbf9444:js/player_profile.js"],{encoding:"utf8"});
 const index = files["index.html"];
 const css = index.split("  .ah-player-id:not([hidden])")[1].split("  #charBack .ah-actions")[0];
 const character = index.match(/<section class="ah-player-id" data-own-player-id hidden><\/section>/)?.[0];
@@ -33,7 +38,7 @@ try {
           return window.nextProfile;
         }
         if(path==="/webapp/player/profile") return {ok:true,player:{uid:body.target_uid,name:"Fixture",
-          playerId:${JSON.stringify(forged)},fieldRecord:{marks:[]}}};
+          playerId:${JSON.stringify(forged)},origin_label:"unchained",fieldRecord:{marks:[]}}};
         return {ok:false};
       };
       if(${JSON.stringify(client)}==="telegram")window.Telegram={WebApp:{initData:"signed-fixture-a",initDataUnsafe:{user:{id:321}}}};
@@ -52,6 +57,21 @@ try {
     await page.evaluate(()=>FieldRecord.openSelf());
     const field=page.getByRole("dialog",{name:"Field Record"});
     assert.equal(await field.getByRole("textbox",{name:"Player ID"}).inputValue(),id);
+    const layout=await field.evaluate(el=>{
+      const rect=sel=>el.querySelector(sel).getBoundingClientRect();
+      const cap=rect(".pp-visual-caption"), art=rect(".pp-visual"), card=rect("[data-own-player-id]");
+      return {gap:+(card.top-cap.bottom).toFixed(1),anchor:+(cap.top-art.bottom).toFixed(1),
+        caption:el.querySelector(".pp-visual-caption").textContent.trim(), overflow:el.scrollWidth>el.clientWidth+1};
+    });
+    assert.match(layout.caption,/ALPHA DEN.*UNCHAINED/i);
+    if (before) assert(layout.gap<0,"production baseline must reproduce overlap");
+    else {
+      assert(layout.anchor>=8,"caption lives below portrait");
+      assert(layout.gap>=14,"card never intersects caption");
+      assert.equal(layout.overflow,false);
+    }
+    console.log("FIELD_RECORD_LAYOUT",width,before?"baseline overlap":"PASS",JSON.stringify(layout));
+    if(compare)await page.screenshot({path:`${compare}/${width}-${before?"before":"after"}.png`});
     assert.equal(await page.locator("#playerProfileBack").innerText().then(t=>t.includes(forged)),false);
     await page.evaluate(()=>PlayerProfile.open("654",{source:"other_profile"}));
     assert.equal(await field.getByRole("textbox",{name:"Player ID"}).count(),0);

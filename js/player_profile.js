@@ -229,9 +229,10 @@
       .pp-title strong{margin-top:2px;font-size:13px;font-weight:950;letter-spacing:.17em;color:rgba(247,250,255,.96)}
       .pp-close{width:34px;height:34px;border-radius:50%;border:1px solid rgba(125,211,252,.22);background:rgba(0,0,0,.28);color:#f4f8fc;font-size:17px;cursor:pointer;box-shadow:inset 0 0 18px rgba(125,211,252,.035)}
       .pp-notice{display:none;margin:0 0 11px;padding:10px 12px;border:1px solid rgba(125,211,252,.19);border-radius:10px;background:rgba(8,30,43,.84);font-size:12px;line-height:1.35;color:rgba(235,247,255,.94)}
-      .pp-hero-shell{position:relative;padding:6px 4px 30px}
+      .pp-hero-shell{position:relative;padding:6px 4px 16px}
       .pp-hero-shell::after{content:"MORE THAN A GAME · A STRONGER PACK";position:absolute;right:5px;top:0;font-size:8px;font-weight:850;letter-spacing:.17em;color:rgba(151,198,225,.36)}
       .pp-hero{display:grid;grid-template-columns:154px minmax(0,1fr);gap:17px;align-items:center;min-height:226px}
+      .pp-portrait-column{display:grid;justify-items:center;align-content:start;gap:9px;min-width:0}
       .pp-visual{position:relative;width:154px;aspect-ratio:3/4;overflow:visible;filter:drop-shadow(0 18px 28px rgba(0,0,0,.42))}
       .pp-visual::before{content:"";position:absolute;inset:-5px;border-radius:14px;pointer-events:none;z-index:2}
       .pp-visual.has-default-frame::before{
@@ -253,7 +254,7 @@
       .pp-skin-window .pp-fallback-mark{border:0;border-radius:0;gap:7px}
       .pp-skin-window .pp-fallback-mark::before{width:38px;height:45px}
       .pp-skin-window .pp-fallback-mark b{font-size:22px}
-      .pp-visual-caption{position:absolute;left:0;right:0;bottom:-28px;text-align:center;font-size:8px;font-weight:850;letter-spacing:.22em;text-transform:uppercase;color:rgba(115,195,231,.66)}
+      .pp-visual-caption{min-width:0;max-width:100%;overflow-wrap:anywhere;text-align:center;line-height:1.35;font-size:8px;font-weight:850;letter-spacing:.22em;text-transform:uppercase;color:rgba(115,195,231,.66)}
       .pp-visual-caption span,.pp-visual-caption small{display:block}
       .pp-visual-caption small{margin-top:3px;font-size:6px;letter-spacing:.19em;color:rgba(151,186,205,.44)}
       .pp-main{min-width:0;padding-top:10px}
@@ -357,11 +358,11 @@
         #playerProfileBack{padding:0;align-items:flex-end}
         #playerProfileBack .pp-sheet{width:100vw;max-height:94dvh;border-radius:20px 20px 0 0;padding:0 11px 14px}
         .pp-head{margin:0 -11px 11px;padding:8px 11px}
-        .pp-hero-shell{padding:2px 2px 24px}
+        .pp-hero-shell{padding:2px 2px 14px}
         .pp-hero-shell::after{display:none}
         .pp-hero{grid-template-columns:122px minmax(0,1fr);gap:12px;min-height:190px}
         .pp-visual{width:122px}
-        .pp-visual-caption{bottom:-21px;font-size:7px}
+        .pp-visual-caption{font-size:7px}
         .pp-main{padding-top:4px}
         .pp-name{font-size:23px}
         .pp-active-title{font-size:14px}
@@ -659,7 +660,7 @@
     body.innerHTML = `
       <div class="pp-hero-shell">
         <div class="pp-hero">
-          <div>
+          <div class="pp-portrait-column">
             ${visual}
             <div class="pp-visual-caption"><span>ALPHA DEN</span><small>${esc(displayLabel(originLabel) || "RECORDED")}</small></div>
           </div>
