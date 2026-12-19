@@ -165,6 +165,14 @@
       const read=button("Acknowledge",()=>void action("read",{},"ack"),"pl-button pl-primary");
       read.disabled=busy; read.dataset.plFocus="ack"; actions.append(read);
     }
+    if (typeof w.ShareCard?.openHearth === "function") {
+      const share=button("Open in Share Studio",()=>{
+        close(false);
+        void w.ShareCard.openHearth();
+      });
+      share.disabled=busy;
+      actions.append(share);
+    }
     const exit=button("Close",()=>close()); exit.dataset.plFocus="close"; actions.append(exit);
     const status=node("p","pl-status",banner); status.setAttribute("role","status");
     body.append(group,actions,status);

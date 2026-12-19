@@ -12,6 +12,8 @@
   const PNG_TIMEOUT_MS = 10000;
   const ASSET_TIMEOUT_MS = 12000;
   const MAX_BADGES = 3;
+  const HEARTH_ROOT = "/assets/heart_of_the_pack/share/hearth-v1/";
+  const HEARTH_STATE = "/webapp/field-mailbox/recognition";
   const TELEGRAM_SHARE_TIMEOUT_MS = 90000;
   const DOWNLOAD_RESPONSE_TIMEOUT_MS = 30000;
 
@@ -58,6 +60,10 @@
     skinReady: false,
     stage: "idle",
     lastError: "",
+    revision: 0,
+    hearthTab: false,
+    hearthProof: null,
+    hearthScope: null,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -67,7 +73,7 @@
 
   function normalizeMode(v) {
     const x = txt(v).toLowerCase();
-    return x === "moment" ? "moment" : "identity"; // old hub/equipped routes intentionally converge on identity
+    return x === "hearth" || x === "moment" ? x : "identity"; // old hub/equipped routes intentionally converge on identity
   }
 
   function normalizeFaction(v) {
@@ -199,10 +205,169 @@
     });
   }
 
-  async function loadState() {
-    S.stage = "state";
+  function currentAuth() {
+    const session = global.__ahAlphaAccountSession || null;
+    const bearer = txt(session?.sessionToken || session?.session_token);
+    const telegram = txt(getTelegram()?.initData);
+    return bearer || telegram ? [session, bearer, telegram] : null;
+  }
+
+  function sameAuth(a, b = currentAuth()) {
+    return !!a && !!b && a.every((part, i) => part === b[i]);
+  }
+
+  function clearImage({ canvas = false } = {}) {
+    if (S.objectUrl) URL.revokeObjectURL(S.objectUrl);
+    S.objectUrl = ""; S.blob = null; S.upload = null; S.skinReady = false;
+    hideManualPreview();
+    if (canvas) {
+      const el = $("shareCardCanvas");
+      if (el) el.width = CARD_W; // clears the backing bitmap, including any private preview
+    }
+  }
+
+  async function getHearthHonor(scope) {
+    if (!sameAuth(scope)) return null;
+    try {
+      // Existing authenticated SELF route only; no account/award selector in the request.
+      const result = await withDeadline(() => apiPost(HEARTH_STATE, {}), STATE_TIMEOUT_MS, "HEARTH_STATE_TIMEOUT");
+      const h = result?.recognition;
+      if (!sameAuth(scope) || result?.ok !== true || h?.key !== "heart_of_the_pack"
+          || typeof h.id !== "string" || !/^[a-f0-9]{32}$/.test(h.id)
+          || typeof h.grantedAt !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|\+00:00)$/.test(h.grantedAt)
+          || !Number.isFinite(Date.parse(h.grantedAt))) return null;
+      return { id: h.id, grantedAt: h.grantedAt };
+    } catch (_) { return null; }
+  }
+
+  function isSameHonor(a, b) {
+    return !!a && !!b && a.id === b.id && a.grantedAt === b.grantedAt;
+  }
+
+  function hearthIdentity(player) {
+    // Only canonical, registry-backed art (never a legacy avatar, remote fallback, or preview image).
+    const art = global.AHPlayerIdentity?.resolve(player, { variant: "fullBody" });
+    const uid = txt(player?.uid), name = txt(player?.name);
+    return art?.verified && art.src && Object.hasOwn(global.AH_PLAYER_IDENTITY_ART || {}, art.skinKey) && uid && name
+      ? { uid, name, src: art.src, skinKey: art.skinKey } : null;
+  }
+
+  function sameIdentity(a, b) {
+    return !!a && !!b && a.uid === b.uid && a.name === b.name && a.src === b.src && a.skinKey === b.skinKey;
+  }
+
+  async function fetchShareState() {
     const data = await withDeadline(() => apiPost("/webapp/share/card/state", {}), STATE_TIMEOUT_MS, "STATE_TIMEOUT");
     if (!data || data.ok === false || !data.player) throw new Error(data?.reason || "SHARE_STATE_FAILED");
+    return data;
+  }
+
+  let hearthScript;
+  function loadHearthRenderer() {
+    if (global.AHHearthCard) return Promise.resolve(global.AHHearthCard);
+    if (!hearthScript) hearthScript = withDeadline(() => new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = HEARTH_ROOT + "hearth-card.js";
+      script.onload = () => global.AHHearthCard ? resolve(global.AHHearthCard) : reject(new Error("HEARTH_RENDERER_UNAVAILABLE"));
+      script.onerror = () => { script.remove(); reject(new Error("HEARTH_RENDERER_UNAVAILABLE")); };
+      document.head.append(script);
+    }), ASSET_TIMEOUT_MS, "HEARTH_ASSET_TIMEOUT").catch(error => { hearthScript = null; throw error; });
+    return hearthScript;
+  }
+
+  function hearthLive(scope, revision) {
+    return S.mode === "hearth" && revision === S.revision && sameAuth(scope)
+      && $("shareBack")?.dataset.open === "1";
+  }
+
+  function assertHearth(scope, revision) {
+    if (!hearthLive(scope, revision)) throw new Error("HEARTH_SESSION_CHANGED");
+  }
+
+  async function renderHearth() {
+    const revision = S.revision, scope = S.hearthScope;
+    clearImage({ canvas: true });
+    S.hearthProof = null;
+    assertHearth(scope, revision);
+    S.stage = "hearth-verification"; setStatus("Verifying your private recognition…");
+    const [honor, data] = await Promise.all([getHearthHonor(scope), fetchShareState()]);
+    assertHearth(scope, revision);
+    if (!honor) {
+      S.hearthTab = false;
+      syncUiAfterRender();
+      setStatus("An active Heart of the Pack recognition is required.");
+      return null;
+    }
+    const identity = hearthIdentity(data.player);
+    if (!identity) throw new Error("ACTIVE_SKIN_UNAVAILABLE");
+    S.hearthTab = true;
+    S.stage = "hearth-artwork"; setStatus("Loading The Hearth artwork…");
+    const renderer = await loadHearthRenderer();
+    assertHearth(scope, revision);
+    const assets = await withDeadline(() => renderer.loadAssets(HEARTH_ROOT, proxify(identity.src)),
+      ASSET_TIMEOUT_MS, "HEARTH_ART_UNAVAILABLE");
+    assertHearth(scope, revision);
+    // Render privately into a detached canvas until the final owner/recognition check passes.
+    const preview = document.createElement("canvas");
+    renderer.draw(preview, assets, { name: identity.name, grantedAt: honor.grantedAt });
+    const blob = await withDeadline(() => new Promise((resolve, reject) => {
+      preview.toBlob(b => b ? resolve(b) : reject(new Error("PNG_EXPORT_FAILED")), "image/png");
+    }), PNG_TIMEOUT_MS, "PNG_EXPORT_TIMEOUT");
+    assertHearth(scope, revision);
+    const final = await getHearthHonor(scope);
+    assertHearth(scope, revision);
+    if (!isSameHonor(honor, final)) {
+      S.hearthTab = !!final;
+      syncUiAfterRender();
+      setStatus("Recognition changed or could not be verified. Reopen the card to retry.");
+      return null;
+    }
+    const canvas = $("shareCardCanvas");
+    if (!canvas || blob.size < 5000) throw new Error("PNG_EXPORT_FAILED");
+    canvas.width = CARD_W; canvas.height = CARD_H;
+    canvas.getContext("2d", { alpha: false }).drawImage(preview, 0, 0);
+    S.player = data.player;
+    S.blob = blob; S.objectUrl = URL.createObjectURL(blob); S.skinReady = true;
+    S.hearthProof = { scope, revision, honor, identity };
+    S.stage = "ready"; S.lastError = "";
+    syncUiAfterRender();
+    return blob;
+  }
+
+  async function revalidateHearthExport() {
+    if (S.mode !== "hearth") return;
+    const proof = S.hearthProof;
+    if (!proof || !hearthLive(proof.scope, proof.revision)) {
+      invalidateHearth();
+      throw new Error("HEARTH_NOT_VERIFIED");
+    }
+    const [honor, data] = await Promise.all([
+      getHearthHonor(proof.scope),
+      fetchShareState().catch(() => null),
+    ]);
+    if (!hearthLive(proof.scope, proof.revision) || !isSameHonor(proof.honor, honor)
+        || !sameIdentity(proof.identity, hearthIdentity(data?.player))) {
+      invalidateHearth();
+      throw new Error("HEARTH_NOT_VERIFIED");
+    }
+  }
+
+  function invalidateHearth() {
+    if (S.mode !== "hearth") return;
+    ++S.revision;
+    S.hearthProof = null;
+    S.hearthTab = false;
+    clearImage({ canvas: true });
+    syncModeTabs();
+    const retry = $("shareCardRetryBtn");
+    if (retry && $("shareBack")?.dataset.open === "1") retry.hidden = false;
+    setBusy(S.busy);
+    setStatus("The Hearth needs a fresh verification. Retry the card to continue.");
+  }
+
+  async function loadState() {
+    S.stage = "state";
+    const data = await fetchShareState();
     S.state = data;
     S.player = data.player;
     S.stage = "state-ready";
@@ -632,6 +797,8 @@
   }
 
   async function render() {
+    if (S.mode === "hearth") return renderHearth();
+    const revision = S.revision;
     if (!S.player) await loadState();
     S.stage = "fonts";
     try { await withDeadline(() => document.fonts?.ready || Promise.resolve(), FONT_TIMEOUT_MS, "FONTS_TIMEOUT"); }
@@ -648,6 +815,7 @@
         : (S.mode === "moment" && S.moment ? loadMomentBackground() : Promise.resolve(null)),
       ...badges.map((b) => loadImage(b.icon))
     ]);
+    if (revision !== S.revision) return null;
     S.skinReady = !!(skinArt.verified && skin);
     if (S.mode === "moment" && !S.moment) {
       S.blob = null; S.upload = null;
@@ -670,8 +838,9 @@
     else drawIdentity(ctx, player, { skin, frame, background, badges: badgeImgs });
 
     S.stage = "png-export"; setStatus("Preparing PNG…");
+    let encodedBlob;
     try {
-      S.blob = await withDeadline(() => new Promise((resolve, reject) => {
+      encodedBlob = await withDeadline(() => new Promise((resolve, reject) => {
         if (typeof canvas.toBlob !== "function") return reject(new Error("TO_BLOB_UNSUPPORTED"));
         canvas.toBlob((b) => b ? resolve(b) : reject(new Error("PNG_EXPORT_FAILED")), "image/png");
       }), PNG_TIMEOUT_MS, "PNG_EXPORT_TIMEOUT");
@@ -682,8 +851,10 @@
       if (!encoded) throw new Error("PNG_EXPORT_FAILED");
       const binary = atob(encoded), bytes = new Uint8Array(binary.length);
       for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-      S.blob = new Blob([bytes], { type: "image/png" });
+      encodedBlob = new Blob([bytes], { type: "image/png" });
     }
+    if (revision !== S.revision) return null;
+    S.blob = encodedBlob;
     if (!S.blob || S.blob.size < 5000) throw new Error("PNG_EXPORT_FAILED");
     if (S.objectUrl) URL.revokeObjectURL(S.objectUrl);
     S.objectUrl = URL.createObjectURL(S.blob); S.upload = null;
@@ -701,9 +872,12 @@
   function momentCaption() {
     const m = S.moment || {}; return [`${txt(m.label || "Record")} — recorded.`, txt(m.copy || "Another record added."), `#AlphaHusky`].filter(Boolean).join("\n");
   }
-  function caption() { return S.mode === "moment" && S.moment ? momentCaption() : identityCaption(); }
+  function caption() {
+    if (S.mode === "hearth") return S.hearthProof ? "Heart of the Pack.\nSome earn their place through battle. Others earn it through heart.\n#AlphaHusky" : "";
+    return S.mode === "moment" && S.moment ? momentCaption() : identityCaption(); }
 
   function filename() {
+    if (S.mode === "hearth") return "alpha-husky-heart-of-the-pack.png";
     const name = (txt(S.player?.name) || "howler").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32) || "howler";
     if (S.mode === "moment" && S.moment) {
       const event = txt(S.moment.key || "record").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -713,6 +887,10 @@
   }
 
   function ensureExportable() {
+    if (S.mode === "hearth" && (!S.hearthProof || !hearthLive(S.hearthProof.scope, S.hearthProof.revision))) {
+      invalidateHearth();
+      throw new Error("HEARTH_NOT_VERIFIED");
+    }
     if (S.mode === "moment" && !S.moment) throw new Error("MOMENT_NOT_VERIFIED");
     if (!S.skinReady) throw new Error("ACTIVE_SKIN_UNAVAILABLE");
     if (!S.blob || !S.objectUrl) throw new Error("EXPORT_NOT_READY");
@@ -731,12 +909,13 @@
   }
 
   async function nativeShare() {
+    await revalidateHearthExport();
     if (!S.blob) await render();
     ensureExportable();
     const file = buildFile();
     if (!file || typeof navigator.share !== "function") return false;
     try { if (navigator.canShare && !navigator.canShare({ files: [file] })) return false; } catch (_) { return false; }
-    try { await navigator.share({ files: [file], title: S.mode === "moment" ? "Alpha Husky Recorded Moment" : "Alpha Husky Identity", text: caption() }); return true; }
+    try { await navigator.share({ files: [file], title: S.mode === "hearth" ? "Heart of the Pack" : S.mode === "moment" ? "Alpha Husky Recorded Moment" : "Alpha Husky Identity", text: caption() }); return true; }
     catch (e) { if (e?.name === "AbortError") throw e; return false; }
   }
 
@@ -767,10 +946,11 @@
   }
 
   async function saveImage() {
+    await revalidateHearthExport();
     if (!S.blob) await render();
     ensureExportable();
     if (inTelegram()) {
-      if (telegramDownloadSupported()) {
+      if (S.mode !== "hearth" && telegramDownloadSupported()) {
         try {
           const upload = await ensureUpload();
           const url = txt(upload?.download_abs || upload?.abs);
@@ -782,7 +962,7 @@
           console.warn("[ShareStudio] Telegram download could not start", txt(error?.message));
         }
       }
-      showManualPreview("Telegram download unavailable or declined. Long-press the full-size image below and use Save Image if your device supports it.");
+      showManualPreview(S.mode === "hearth" ? "Private copy. Long-press the full-size image, or use Save Image from a signed-in browser." : "Telegram download unavailable or declined. Long-press the full-size image below and use Save Image if your device supports it.");
       return "manual-preview";
     }
     // Browser download is a best-effort request; JS has no reliable completion signal.
@@ -794,6 +974,7 @@
   }
 
   async function ensureUpload() {
+    if (S.mode === "hearth") throw new Error("HEARTH_LOCAL_EXPORT_ONLY");
     if (S.upload) return S.upload;
     if (!S.blob) await render();
     ensureExportable();
@@ -862,6 +1043,7 @@
   }
 
   async function shareX() {
+    if (S.mode === "hearth") return false;
     if (!S.blob) await render();
     ensureExportable();
     const copied = await copyCaption();
@@ -879,6 +1061,7 @@
       const isMoment = btn.dataset.shareMode === "moment";
       const active = btn.dataset.shareMode === S.mode;
       btn.classList.toggle("is-active", active); btn.setAttribute("aria-selected", active ? "true" : "false");
+      if (btn.dataset.shareMode === "hearth") { btn.hidden = !S.hearthTab; btn.disabled = !S.hearthTab; }
       if (isMoment) { btn.disabled = !hasMoments; btn.title = hasMoments ? "" : "No verified moments yet"; }
     });
     const picker = $("shareMomentPicker"); if (picker) picker.hidden = S.mode !== "moment";
@@ -897,23 +1080,33 @@
   function syncUiAfterRender() {
     syncModeTabs(); syncMomentSelector();
     const title = $("shareCardTitle"); if (title) title.textContent = "Share Studio";
-    const context = $("shareCardContext"); if (context) context.textContent = S.mode === "moment" ? "RECORDED MOMENT // VERIFIED HISTORY" : "IDENTITY // THIS IS MY ALPHA";
+    const context = $("shareCardContext"); if (context) context.textContent = S.mode === "hearth" ? "PACK LEGACY // THE HEARTH" : S.mode === "moment" ? "RECORDED MOMENT // VERIFIED HISTORY" : "IDENTITY // THIS IS MY ALPHA";
     const cap = $("shareCardCaptionPreview"); if (cap) cap.textContent = caption();
-    const meta = $("shareCardMeta"); if (meta) meta.textContent = S.mode === "moment" ? "Built from verified Field Record data. The achievement cannot be edited here." : "Built from your live player identity, active skin and displayed badges.";
+    const meta = $("shareCardMeta"); if (meta) meta.textContent = S.mode === "hearth" ? "A private card for your active Heart of the Pack recognition. You decide whether to save or share it." : S.mode === "moment" ? "Built from verified Field Record data. The achievement cannot be edited here." : "Built from your live player identity, active skin and displayed badges.";
     const empty = $("shareMomentEmpty"); if (empty) empty.hidden = !(S.mode === "moment" && !S.moment);
+    const hearth = S.mode === "hearth";
+    const canvas = $("shareCardCanvas");
+    if (canvas) canvas.setAttribute("aria-label", hearth ? "Heart of the Pack card preview" : "Alpha Husky share card preview");
+    for (const id of ["shareCardTelegramBtn", "shareCardXBtn"]) {
+      const el = $(id); if (el) el.hidden = hearth;
+    }
+    const normalHelp = $("shareCardHelp"), hearthHelp = $("shareHearthHelp");
+    if (normalHelp) normalHelp.hidden = hearth;
+    if (hearthHelp) hearthHelp.hidden = !hearth;
     hideManualPreview();
     setStatus("");
   }
 
   function setBusy(v) {
     S.busy = !!v;
-    const allowed = !S.busy && S.skinReady && !!S.blob && (S.mode !== "moment" || !!S.moment);
+    const allowed = !S.busy && S.skinReady && !!S.blob && (S.mode !== "moment" || !!S.moment)
+      && (S.mode !== "hearth" || !!S.hearthProof);
     ["shareCardPrimaryBtn", "shareCardXBtn", "shareCardSaveBtn", "shareCardCopyBtn"].forEach((id) => {
       const el = $(id); if (el) el.disabled = !allowed;
     });
     const tg = $("shareCardTelegramBtn");
     if (tg) {
-      tg.disabled = !allowed || !telegramShareSupported();
+      tg.disabled = !allowed || S.mode === "hearth" || !telegramShareSupported();
       tg.title = telegramShareSupported() ? "" : "Direct share requires Telegram Mini App 8.0+. Use Share or Save Image instead.";
     }
     const picker = $("shareMomentSelect"); if (picker) picker.disabled = S.busy || !moments().length;
@@ -927,24 +1120,54 @@
   }
 
   async function setMode(mode, momentKey) {
+    ++S.revision;
+    clearImage({ canvas: true });
+    S.hearthProof = null;
     S.mode = normalizeMode(mode);
+    S.hearthScope = currentAuth();
+    syncUiAfterRender();
     S.requestedMomentKey = momentKey != null ? txt(momentKey) : "";
     if (!S.state) await loadState(); else selectMoment(S.requestedMomentKey);
-    syncModeTabs(); await rerender();
+    syncModeTabs();
+    const retry = $("shareCardRetryBtn");
+    if (retry) retry.hidden = true;
+    try { await rerender(); }
+    catch (error) {
+      if (S.mode !== "hearth") throw error;
+      if (retry) retry.hidden = false;
+      setStatus("The Hearth could not be prepared with your current skin or session. Retry the card.");
+    }
   }
 
   async function open(mode, options) {
     const modal = $("shareBack"); if (!modal) return false;
+    if (S.openPromise || S.busy) return S.openPromise || false;
     const opts = options && typeof options === "object" ? options : {};
+    ++S.revision;
+    clearImage({ canvas: true });
+    S.hearthProof = null; S.hearthTab = false; S.hearthScope = currentAuth();
+    const revision = S.revision, scope = S.hearthScope;
     S.mode = normalizeMode(mode); S.requestedMomentKey = txt(opts.momentKey || (typeof options === "string" ? options : ""));
     modal.style.display = "flex"; modal.dataset.open = "1"; document.body.classList.add("ah-sheet-open");
     try { global.navOpen?.(modal); } catch (_) {}
-    if (S.openPromise) return S.openPromise;
+    syncUiAfterRender();
     S.openPromise = (async () => {
       setBusy(true); setStatus("Loading live record…");
       S.stage = "starting"; S.lastError = "";
       const retry = $("shareCardRetryBtn"); if (retry) retry.hidden = true;
-      try { await loadState(); syncModeTabs(); await render(); return true; }
+      try {
+        if (S.mode === "hearth") { await renderHearth(); return !!S.hearthProof; }
+        const honor = getHearthHonor(scope);
+        await loadState();
+        if (revision !== S.revision) return false;
+        await render();
+        void honor.then(active => {
+          if (revision === S.revision && sameAuth(scope) && $("shareBack")?.dataset.open === "1") {
+            S.hearthTab = !!active; syncModeTabs();
+          }
+        });
+        return true;
+      }
       catch (e) {
         const failedStage = S.stage;
         S.stage = "failed"; S.lastError = txt(e?.message).slice(0, 100);
@@ -962,7 +1185,8 @@
     const modal = $("shareBack"); if (modal) { modal.style.display = "none"; delete modal.dataset.open; }
     document.body.classList.remove("ah-sheet-open");
     hideManualPreview();
-    if (S.objectUrl) URL.revokeObjectURL(S.objectUrl); S.objectUrl = ""; S.blob = null; S.upload = null; S.skinReady = false;
+    ++S.revision; S.hearthProof = null; S.hearthScope = null; S.hearthTab = false;
+    clearImage({ canvas: true }); syncModeTabs();
     try { global.navClose?.(modal); } catch (_) {}
   }
 
@@ -1005,7 +1229,22 @@
       catch (e) { console.warn("[ShareStudio] save unavailable", txt(e?.message)); toast("Image download could not start. Try Share."); }
       finally { setBusy(false); }
     });
-    $("shareCardCopyBtn")?.addEventListener("click", async () => setStatus(await copyCaption() ? "Caption copied." : "Caption copy failed."));
+    $("shareCardCopyBtn")?.addEventListener("click", async () => {
+      if (S.busy) return;
+      setBusy(true);
+      try { await revalidateHearthExport(); ensureExportable(); setStatus(await copyCaption() ? "Caption copied." : "Caption copy failed."); }
+      catch (_) { /* revalidation already removed a stale card */ }
+      finally { setBusy(false); }
+    });
+    for (const event of ["ah:recognition-updated", "ah:session-state-changed", "ah:profile-updated", "pageshow", "offline"]) {
+      global.addEventListener(event, () => {
+        if ($("shareBack")?.dataset.open === "1" && S.mode === "hearth") invalidateHearth();
+        else if (S.hearthScope && !sameAuth(S.hearthScope)) { S.hearthTab = false; syncModeTabs(); }
+      });
+    }
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && $("shareBack")?.dataset.open === "1" && S.mode === "hearth") invalidateHearth();
+    });
   }
 
   global.ShareCard = {
@@ -1013,6 +1252,7 @@
     openHub: () => open("identity"),
     openEquipped: () => open("identity"),
     openIdentity: () => open("identity"),
+    openHearth: () => open("hearth"),
     openMoment: (momentKey) => open("moment", { momentKey }),
     hide: close,
     getState: () => ({ mode: S.mode, player: S.player, moment: S.moment }),
