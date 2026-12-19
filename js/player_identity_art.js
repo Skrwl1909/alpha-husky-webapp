@@ -19,6 +19,7 @@
     "shardborn_wardener": {"avatar": "/assets/player_identity/v1/shardborn_wardener-avatar.webp", "portrait": "/assets/player_identity/v1/shardborn_wardener-portrait.webp", "sources": ["https://res.cloudinary.com/dnjwvxinh/image/upload/v1784285400/skins/shardborn_wardener.webp"]},
     "bloodmoon_whisper": {"avatar": "/assets/player_identity/v1/bloodmoon_whisper-avatar.webp", "portrait": "/assets/player_identity/v1/bloodmoon_whisper-portrait.webp", "sources": ["https://res.cloudinary.com/dnjwvxinh/image/upload/v1769606494/skins/bloodmoon_whisper.webp"]},
     "pack_veteran": {"avatar": "/assets/player_identity/v1/pack_veteran-avatar.webp", "portrait": "/assets/player_identity/v1/pack_veteran-portrait.webp", "sources": ["https://res.cloudinary.com/dnjwvxinh/image/upload/v1773747928/skins/pack_veteran.webp"]},
+    "hearthkeeper": {"avatar": "/assets/player_identity/v1/hearthkeeper-avatar.webp", "portrait": "/assets/player_identity/v1/hearthkeeper-portrait.webp", "fullBody": "/assets/skins/hearthkeeper_skin.webp", "sources": []},
     "default": {"avatar": "/assets/player_identity/v1/lunarhowl-avatar.webp", "portrait": "/assets/player_identity/v1/lunarhowl-portrait.webp", "sources": []},
   };
   for (const entry of Object.values(art)) {

@@ -236,17 +236,18 @@
           || typeof h.id !== "string" || !/^[a-f0-9]{32}$/.test(h.id)
           || typeof h.grantedAt !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|\+00:00)$/.test(h.grantedAt)
           || !Number.isFinite(Date.parse(h.grantedAt))) return null;
-      return { id: h.id, grantedAt: h.grantedAt };
+      return { id: h.id, grantedAt: h.grantedAt, skinEquipped: h.skin === "hearthkeeper" && h.skinEquipped === true };
     } catch (_) { return null; }
   }
 
   function isSameHonor(a, b) {
-    return !!a && !!b && a.id === b.id && a.grantedAt === b.grantedAt;
+    return !!a && !!b && a.id === b.id && a.grantedAt === b.grantedAt && a.skinEquipped === b.skinEquipped;
   }
 
-  function hearthIdentity(player) {
+  function hearthIdentity(player, honor) {
     // Only canonical, registry-backed art (never a legacy avatar, remote fallback, or preview image).
-    const art = global.AHPlayerIdentity?.resolve(player, { variant: "fullBody" });
+    const resolver = global.AHPlayerIdentity;
+    const art = honor?.skinEquipped ? resolver?.privateHearthArt("fullBody") : resolver?.resolve(player, { variant: "fullBody" });
     const uid = txt(player?.uid), name = txt(player?.name);
     return art?.verified && art.src && Object.hasOwn(global.AH_PLAYER_IDENTITY_ART || {}, art.skinKey) && uid && name
       ? { uid, name, src: art.src, skinKey: art.skinKey } : null;
@@ -298,7 +299,7 @@
       setStatus("An active Heart of the Pack recognition is required.");
       return null;
     }
-    const identity = hearthIdentity(data.player);
+    const identity = hearthIdentity(data.player, honor);
     if (!identity) throw new Error("ACTIVE_SKIN_UNAVAILABLE");
     S.hearthTab = true;
     S.stage = "hearth-artwork"; setStatus("Loading The Hearth artwork…");
@@ -335,7 +336,17 @@
   }
 
   async function revalidateHearthExport() {
-    if (S.mode !== "hearth") return;
+    if (S.mode !== "hearth") {
+      if (S.currentHearthArt && (!isSameHonor(S.currentHearthHonor, await getHearthHonor(S.hearthScope)) ||
+          !sameAuth(S.hearthScope) || $("shareBack")?.dataset.open !== "1")) {
+        S.currentHearthArt = false;
+        clearImage({ canvas:true });
+        syncUiAfterRender();
+        setStatus("Your equipped skin changed. Reopen to refresh this card.");
+        throw new Error("HEARTH_NOT_VERIFIED");
+      }
+      return;
+    }
     const proof = S.hearthProof;
     if (!proof || !hearthLive(proof.scope, proof.revision)) {
       invalidateHearth();
@@ -346,7 +357,7 @@
       fetchShareState().catch(() => null),
     ]);
     if (!hearthLive(proof.scope, proof.revision) || !isSameHonor(proof.honor, honor)
-        || !sameIdentity(proof.identity, hearthIdentity(data?.player))) {
+        || !sameIdentity(proof.identity, hearthIdentity(data?.player, honor))) {
       invalidateHearth();
       throw new Error("HEARTH_NOT_VERIFIED");
     }
@@ -367,7 +378,11 @@
 
   async function loadState() {
     S.stage = "state";
-    const data = await fetchShareState();
+    const revision = S.revision, scope = S.hearthScope;
+    const [data,honor] = await Promise.all([fetchShareState(),getHearthHonor(scope)]);
+    if (revision !== S.revision) return null;
+    S.currentHearthHonor = sameAuth(scope) ? honor : null;
+    S.currentHearthArt = S.currentHearthHonor?.skinEquipped === true;
     S.state = data;
     S.player = data.player;
     S.stage = "state-ready";
@@ -390,7 +405,9 @@
   }
 
   function activeSkinArt(player) {
-    return window.AHPlayerIdentity?.resolve(player, {variant:"fullBody"}) || {};
+    const resolver = global.AHPlayerIdentity;
+    return (S.currentHearthArt && sameAuth(S.hearthScope) ? resolver?.privateHearthArt("fullBody")
+      : resolver?.resolve(player, {variant:"fullBody"})) || {};
   }
   function frameUrl(player) { const f = player?.frame || {}; return txt(f.url || f.img || f.preview_url || f.previewUrl || ""); }
 
@@ -1145,8 +1162,8 @@
     const opts = options && typeof options === "object" ? options : {};
     ++S.revision;
     clearImage({ canvas: true });
-    S.hearthProof = null; S.hearthTab = false; S.hearthScope = currentAuth();
-    const revision = S.revision, scope = S.hearthScope;
+    S.hearthProof = null; S.hearthTab = false; S.hearthScope = currentAuth(); S.currentHearthArt = false;
+    const revision = S.revision;
     S.mode = normalizeMode(mode); S.requestedMomentKey = txt(opts.momentKey || (typeof options === "string" ? options : ""));
     modal.style.display = "flex"; modal.dataset.open = "1"; document.body.classList.add("ah-sheet-open");
     try { global.navOpen?.(modal); } catch (_) {}
@@ -1157,15 +1174,10 @@
       const retry = $("shareCardRetryBtn"); if (retry) retry.hidden = true;
       try {
         if (S.mode === "hearth") { await renderHearth(); return !!S.hearthProof; }
-        const honor = getHearthHonor(scope);
         await loadState();
         if (revision !== S.revision) return false;
         await render();
-        void honor.then(active => {
-          if (revision === S.revision && sameAuth(scope) && $("shareBack")?.dataset.open === "1") {
-            S.hearthTab = !!active; syncModeTabs();
-          }
-        });
+        S.hearthTab = !!S.currentHearthHonor && sameAuth(S.hearthScope); syncModeTabs();
         return true;
       }
       catch (e) {
@@ -1239,7 +1251,11 @@
     for (const event of ["ah:recognition-updated", "ah:session-state-changed", "ah:profile-updated", "pageshow", "offline"]) {
       global.addEventListener(event, () => {
         if ($("shareBack")?.dataset.open === "1" && S.mode === "hearth") invalidateHearth();
-        else if (S.hearthScope && !sameAuth(S.hearthScope)) { S.hearthTab = false; syncModeTabs(); }
+        else if (S.hearthScope && !sameAuth(S.hearthScope)) {
+          if (S.currentHearthArt) clearImage({canvas:true});
+          S.currentHearthArt = false;
+          S.hearthTab = false; syncModeTabs();
+        }
       });
     }
     document.addEventListener("visibilitychange", () => {

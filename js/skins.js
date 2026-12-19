@@ -15,6 +15,13 @@
 
   // state
   let _catalog = [];
+  let hearthScope = null;
+  const hearthKey = "hearthkeeper";
+  function captureHearthScope() { return window.AHPlayerIdentity?.privateScope(); }
+  function hasHearthSkin(row) {
+    return !!window.AHPlayerIdentity?.samePrivateScope(hearthScope) && row?.owned === true &&
+      row.cosmeticOnly === true && _owned.includes(hearthKey);
+  }
   let _owned = [];
   let _equipped = { skin: "" };
   let _selectedKey = "";
@@ -617,6 +624,7 @@
     if (!k || k === "default") return true;
 
     const m = getMeta(k);
+    if (k === hearthKey) return hasHearthSkin(m);
     if (m && isPreviewOnly(m)) return false;
 
     if (isOwned(k)) return true;
@@ -939,6 +947,22 @@
 
   function setPrimaryButtonState() {
     if (!equipBtn) return;
+    if (shareBtn) {
+      const selectedHearth = normKey(_selectedKey) === hearthKey;
+      if (selectedHearth || shareBtn.dataset.hearthShare === "1") {
+        const equippedHearth = selectedHearth && normKey(_equipped?.skin) === hearthKey && hasHearthSkin(getMeta(hearthKey));
+        shareBtn.hidden = selectedHearth && !equippedHearth;
+        shareBtn.disabled = selectedHearth && !equippedHearth;
+        shareBtn.dataset.hearthShare = selectedHearth ? "1" : "0";
+        if (selectedHearth) {
+          shareBtn.dataset.normalLabel ||= shareBtn.textContent;
+          shareBtn.textContent = "The Hearth";
+        } else if (shareBtn.dataset.normalLabel) {
+          shareBtn.textContent = shareBtn.dataset.normalLabel;
+          delete shareBtn.dataset.normalLabel;
+        }
+      }
+    }
     equipBtn.removeAttribute("data-kind");
 
     const k = normKey(_selectedKey);
@@ -1208,8 +1232,10 @@
   async function reloadSkinsState(preferKey) {
     if (!_apiPost) throw new Error("NO_API_POST");
 
+    const scope = captureHearthScope();
     const out = await _apiPost("/webapp/skins", {});
     if (!out || !out.ok) throw new Error(out?.reason || "skins refresh failed");
+    hearthScope = scope;
 
     _catalog = Array.isArray(out.skins) ? out.skins : [];
     _owned = Array.isArray(out.owned) ? out.owned : ["default"];
@@ -1335,8 +1361,10 @@
     all.forEach((s) => {
       const key = normKey(s.key);
       const owned = isEffectivelyOwned(key);
-      const previewUrl = String(s?.img || "").trim() || (key === "default" ? defaultArt : "");
-      const thumbUrl = String(s?.thumb || s?.preview || s?.preview_url || previewUrl).trim();
+      const privateArt = key === hearthKey ? window.AHPlayerIdentity?.privateHearthArt("fullBody") : null;
+      if (key === hearthKey && (!owned || !privateArt)) return;
+      const previewUrl = privateArt?.src || String(s?.img || "").trim() || (key === "default" ? defaultArt : "");
+      const thumbUrl = privateArt?.src || String(s?.thumb || s?.preview || s?.preview_url || previewUrl).trim();
 
       const b = document.createElement("button");
       b.type = "button";
@@ -1377,10 +1405,11 @@
       b.appendChild(chip);
 
       b.addEventListener("click", () => {
+        if (key === hearthKey && !hasHearthSkin(s)) { buildSkinButtons(); return; }
         _selectedKey = key;
         refreshSkinButtonStates();
 
-        renderSkinPreview(previewUrl, s.name || s.key, s.fallback, !!s.animated);
+        renderSkinPreview(previewUrl, s.name || s.key, privateArt ? "" : s.fallback, !privateArt && !!s.animated);
 
         const meta = (key === "default") ? null : s;
         setSkinInfo(meta, key, owned);
@@ -1418,8 +1447,10 @@
     }
 
     try {
+      const scope = captureHearthScope();
       const out = await _apiPost("/webapp/skins", {});
       if (!out || !out.ok) throw new Error(out?.reason || "skins get failed");
+      hearthScope = scope;
 
       _catalog = Array.isArray(out.skins) ? out.skins : [];
       _owned = Array.isArray(out.owned) ? out.owned : ["default"];
@@ -1452,10 +1483,13 @@
     }
 
     const meta = getMeta(key);
+    if (key === hearthKey && !hasHearthSkin(meta)) { buildSkinButtons(); return; }
+    const selectedScope = hearthScope;
 
     try {
       if (isEffectivelyOwned(key) || key === "default") {
         const out = await _apiPost("/webapp/skins/equip", { skin: key === "default" ? "default" : key });
+        if (key === hearthKey && !window.AHPlayerIdentity?.samePrivateScope(selectedScope)) { buildSkinButtons(); return; }
         if (!out || !out.ok) {
           const r = out?.reason || "equip failed";
           const msg = (r === "SPINS_ONLY") ? "Available in Spins only." : r;
@@ -1531,6 +1565,13 @@
 
   async function onShare() {
     const key = normKey(_selectedKey);
+    if (key === hearthKey) {
+      if (hasHearthSkin(getMeta(key)) && normKey(_equipped?.skin) === hearthKey) {
+        _closeSkinsModal();
+        await window.ShareCard?.openHearth?.();
+      }
+      return;
+    }
 
     try {
       let res;

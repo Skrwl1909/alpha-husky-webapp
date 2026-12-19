@@ -167,7 +167,7 @@
     const identity = window.AHPlayerIdentity;
     const subject = identity?.currentRecord();
     identity?.mount($("[data-ah4-avatar]", root), subject || {}, {
-      variant: "avatar", allowPlaceholder: !!subject,
+      variant: "avatar", privateSelf: true, allowPlaceholder: !!subject,
       legacyUrl: subject ? "" : "/assets/images/hub_v4/howler-insignia.webp",
     });
     const name = String(p?.nickname || p?.name || signed?.first_name || "").trim();

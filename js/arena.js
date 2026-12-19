@@ -777,15 +777,15 @@
       && ["attacker", "defender", "draw"].includes(row.winner)) || null;
   }
 
-  function ownerAvatar(identity) {
+  function ownerAvatar(identity, namedCurrent) {
     if (typeof identity?.skinKey !== "string") return "";
-    return w.AHPlayerIdentity?.markup({skinKey:identity.skinKey}, {variant:"avatar", className:"pa-owner-avatar"}) || "";
+    return w.AHPlayerIdentity?.markup(identity, {variant:"avatar", namedCurrent, className:"pa-owner-avatar"}) || "";
   }
 
   // Owner art comes only from the named leaderboard/preview projection.
   // Anonymous and historical flows do not resolve current player appearance.
   function ownerBadge(identity) {
-    const avatar = ownerAvatar(identity);
+    const avatar = ownerAvatar(identity, true);
     return avatar ? `<span class="pa-owner-badge">${avatar}<span>Owner</span></span>` : "";
   }
 
@@ -1323,7 +1323,7 @@
       const i = companions.push(pet) - 1;
       return `<span class="pa-podium-companion" aria-hidden="true"><span class="pa-art" data-pa-podium-art="${i}"></span></span><span class="pa-podium-companion-name" title="${e(name)}">${e(name)}</span>`;
     };
-    const rankOwner = row => `<span class="pa-rank-owner">${ownerAvatar(row.ownerIdentity)}<strong title="${e(row.name)}">${e(row.name)}</strong></span>`;
+    const rankOwner = row => `<span class="pa-rank-owner">${ownerAvatar(row.ownerIdentity, named)}<strong title="${e(row.name)}">${e(row.name)}</strong></span>`;
     const podium = model.rows.slice(0, 3).map(row =>
       `<li class="pa-podium-slot" data-place="${row.position}" ${row.you ? 'data-you="true"' : ''}>${entry(row,
         `${podiumCompanion(row)}<span class="pa-podium-place">#${row.position}</span>${rankOwner(row)}<span class="pa-rank-points">${row.points} pts</span>`)}

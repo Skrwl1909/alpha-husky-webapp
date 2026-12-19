@@ -6581,8 +6581,8 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
   <link rel="stylesheet" href="/css/inventory_frost_ember.css?v=reward-v1">
   <link rel="stylesheet" href="/css/item_prestige.css?v=reward-v1">
   <script src="/js/item_presentation.js?v=frost-ember-v1"></script>
-  <script src="/js/player_identity_art.js?v=identity-v1"></script>
-  <script src="/js/player_appearance.js?v=identity-v1"></script>
+  <script src="/js/player_identity_art.js?v=identity-v1-hearthkeeper"></script>
+  <script src="/js/player_appearance.js?v=identity-v1-hearthkeeper-equipped"></script>
 </head>
 <body>
 <script>
@@ -7373,6 +7373,7 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
     </div>
 
     <!-- Howlboard modal — Pack Standing V2 -->
+<style>.hb-equipped-avatar{width:24px;height:24px;object-fit:cover;border-radius:50%;vertical-align:middle;margin-inline-end:6px;flex:none}</style>
 <div class="sheet-back howlboard-back" id="boardBack" style="display:none" role="dialog" aria-modal="true" aria-label="Howlboard Pack Standing">
   <div class="sheet-card howlboard-card">
     <header class="howlboard-head">
@@ -8262,7 +8263,7 @@ body.bc-open #ahCommunityBtn{
   <script>
   (function(v){
     var s = document.createElement('script');
-    s.src = 'js/skins.js?v=' + encodeURIComponent((v || 'dev') + '-identity-refresh-v1');
+    s.src = 'js/skins.js?v=' + encodeURIComponent((v || 'dev') + '-identity-refresh-v1-hearthkeeper');
     s.async = false;
     document.head.appendChild(s);
   })(window.WEBAPP_VER);
@@ -8270,8 +8271,8 @@ body.bc-open #ahCommunityBtn{
 
   <link rel="stylesheet" href="/css/pack_legacy.css?v=heart-v1">
   <script src="/js/player_id.js?v=own-player-id-v1"></script>
-  <script src="/js/pack_legacy.js?v=heart-v1-hearth-v1"></script>
-  <script>document.write('<script src="/js/boot_loaders.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-alpha-skill-tree-art-v1-pet-arena-v1-hub-v3-armory-v1-pet-evolution-duel-stage-confirmed-receipt-pack-signal-v1-pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-icy-shoulder-pilot-1-husky-organic-1-arena-discovery-p0-own-ticket-v1-engagement-v1-player-experience-closure-v1-living-combat-v1-tactical-visual-evolution-v1-dead-relay-art-v2-unified-premium-tactical-v1-physicality-v1-character-factory-v1-rc2-receipt-tactical-director-v1-hound-practice-v1-allies-v3-silent-route-return-v1-factory-v1-special-ops-loop-v1-permanent-honor-v1-astra-presentation-v1-next-battle-v1-last-howl-next-v1-recovery-wheel-rc3-offline-practice-v1-companion-challenges-v2-rustfang-art-arena-v2-composed-review-settled-mastery-experience-v1-mobile-motion-named-v2-unified-hall-v1-frostbound-sanctuary-v1-base-icy-v1-defense-report-v1-rivalry-preview-v1-native-facing-r1-tactical-combat-vfx-v31-coverage-identity-hall-r2-ring-premium-v1-final-r1') + '"><\/script>');</script>
+  <script src="/js/pack_legacy.js?v=heart-v1-hearthkeeper-hearth-v1"></script>
+  <script>document.write('<script src="/js/boot_loaders.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-alpha-skill-tree-art-v1-pet-arena-v1-hub-v3-armory-v1-pet-evolution-duel-stage-confirmed-receipt-pack-signal-v1-pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-icy-shoulder-pilot-1-husky-organic-1-arena-discovery-p0-own-ticket-v1-engagement-v1-player-experience-closure-v1-living-combat-v1-tactical-visual-evolution-v1-dead-relay-art-v2-unified-premium-tactical-v1-physicality-v1-character-factory-v1-rc2-receipt-tactical-director-v1-hound-practice-v1-allies-v3-silent-route-return-v1-factory-v1-special-ops-loop-v1-permanent-honor-v1-astra-presentation-v1-next-battle-v1-last-howl-next-v1-recovery-wheel-rc3-offline-practice-v1-companion-challenges-v2-rustfang-art-arena-v2-composed-review-settled-mastery-experience-v1-mobile-motion-named-v2-unified-hall-v1-frostbound-sanctuary-v1-base-icy-v1-defense-report-v1-rivalry-preview-v1-native-facing-r1-tactical-combat-vfx-v31-coverage-identity-hall-r2-ring-premium-v1-final-r1-hearth-equipped') + '"><\/script>');</script>
   <script>document.write('<script src="/js/map_activity_router.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-hub-recovery-v1"><\/script>');</script>
   <script src="/js/level_up_monitor_v2.js?v=levelup-global-v2-20261014"></script>
   <!-- 4) Główny skrypt aplikacji -->
@@ -11159,6 +11160,7 @@ async function loadProfile(options) {
     const profileTelegramAtRequest = window.Telegram?.WebApp?.initDataUnsafe?.user?.id;
     const playerIdScope = window.AHPlayerId?.authScope();
     const recognitionToken = window.AHPackLegacy?.token();
+    const privateVisualScope = window.AHPlayerIdentity?.privateScope();
     const out = await apiPost("/webapp/profile", {});
     if ((window.__ahAlphaAccountSession || null) !== profileSessionAtRequest ||
         window.Telegram?.WebApp?.initDataUnsafe?.user?.id !== profileTelegramAtRequest) return;
@@ -11166,7 +11168,7 @@ async function loadProfile(options) {
     if (!out || out.ok === false) return;
 
     // ✅ odporny picker na różne wrappery backendu
-    const { playerId, recognition, ...p } = out?.profile || out?.data?.profile || out?.data || out || {};
+    const { playerId, recognition, privateVisualSkin, ...p } = out?.profile || out?.data?.profile || out?.data || out || {};
     window.AHPlayerId?.accept(playerId, playerIdScope);
     window.__ahLastProfilePayload = p;
     try { window.Callsign?.consumeProfile?.(p); } catch (_) {}
@@ -11242,6 +11244,7 @@ async function loadProfile(options) {
       window.PROFILE = PROFILE;
       window.__AH_PROFILE_SESSION_REF__ = profileSessionAtRequest;
       window.__AH_PROFILE_IDENTITY__ = { session: profileSessionAtRequest, telegramUser: profileTelegramAtRequest, record: p };
+      window.AHPlayerIdentity?.acceptPrivateVisual(p, privateVisualSkin, recognition, privateVisualScope);
       window.__PROFILE__ = sharedProfile;
       window.lastProfile = sharedProfile;
       window.profileState = sharedProfile;
@@ -12568,6 +12571,12 @@ function boardGapCopy(rival, viewerValue, sort, direction) {
   return `${formatBoardNumber(gap)} ${label} ${direction === "ahead" ? "ahead" : "behind"}`;
 }
 
+function boardEquippedAvatar(row) {
+  if (!String(row?.displayName || "").trim()) return "";
+  const identities = window.AHPlayerIdentity;
+  if (!identities?.equippedHonor(row,true).skin) return "";
+  return identities.markup(row,{variant:"avatar",namedCurrent:true,className:"hb-equipped-avatar"});
+}
 function renderBoardViewer(viewer, rows = [], sort = boardSort) {
   if (!boardViewer) return;
   if (!viewer) {
@@ -12607,7 +12616,7 @@ function renderBoardViewer(viewer, rows = [], sort = boardSort) {
     <section class="hb-player-card" aria-label="Your Pack Rank">
       <div class="hb-player-main">
         <div class="hb-eyebrow">YOUR POSITION</div>
-        <div class="hb-rank-line"><strong>${rank}</strong><span>${name}</span></div>
+        <div class="hb-rank-line"><strong>${rank}</strong>${boardEquippedAvatar(viewer)}<span>${name}</span></div>
         <div class="hb-player-meta">Signal ${signal}<i></i>Level ${level}</div>
       </div>
       <div class="hb-player-stat"><span>${statLabel}</span><b>${formatBoardNumber(statValue)}</b></div>
@@ -12650,7 +12659,7 @@ function renderBoardRows(rows, sort, viewer) {
       <article class="hb-row${tone}${isViewer ? " is-viewer" : ""}" ${isViewer ? 'aria-current="true"' : ""}>
         <div class="hb-rank-badge">#${formatBoardNumber(rank)}</div>
         <div class="hb-row-main">
-          <div class="hb-row-name">${name}${isViewer ? '<span class="hb-you">YOU</span>' : ""}</div>
+          <div class="hb-row-name">${boardEquippedAvatar(row)}${name}${isViewer ? '<span class="hb-you">YOU</span>' : ""}</div>
           <div class="hb-row-meta">Signal ${signal}<i></i>Level ${level}</div>
         </div>
         <div class="hb-row-stat"><span>${statLabel}</span><b>${statValue}</b></div>
@@ -13163,7 +13172,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 <script>document.write('<script src="js/map_interaction_geometry.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/lunar_world.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/map_sections_v2.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-ftue-bloodmoon-marker-20261012-world-map-v3-unified-regions-v2') + '"><\/script>');</script>
-<script>document.write('<script src="js/player_profile.js?service=1&rewardguide=hub-p3b1&identity=identity-v1&player-id=1&caption-flow=1&legacy=heart-v1&profile-nav=1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
+<script>document.write('<script src="js/player_profile.js?service=1&rewardguide=hub-p3b1&identity=identity-v1&player-id=1&caption-flow=1&legacy=heart-v1&hearthkeeper=equipped&profile-nav=1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/field_record.js?service=1&profile-nav=1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script src="js/mailbox.js?v=field-defense-report-v1-command-hub-v4-heart-v1"></script>
 <script>document.write('<script src="js/campaign.js?v=' + encodeURIComponent(window.WEBAPP_VER + "-archive-honors-v1") + '"><\/script>');</script>
@@ -13220,7 +13229,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 <script>document.write('<script src="js/ftue_continuity.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
   <script src="/js/pack_comms.js?v=pack-comms-lite-v1"></script>
   <script src="/js/community_btn.js?v=pack-comms-lite-v1"></script>
-<script>document.write('<script src="' + window.location.origin + '/js/share_card.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-identity-art-v1-moment-bg-v1-resolver-v1-hearth-v1') + '"><\/script>');</script>
+<script>document.write('<script src="' + window.location.origin + '/js/share_card.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-identity-art-v1-moment-bg-v1-resolver-v1-hearthkeeper-equipped-hearth-v1') + '"><\/script>');</script>
 <script>
 (function initAwakening(){
   function boot(apiPost){
@@ -13646,7 +13655,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 </script>
   
 <script>document.write('<script src="/js/living_world.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
-<script>document.write('<script src="/js/hub_premium.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-first-session-hub-v1-hub-v3-command-hub-v4-s26-polish-v1-identity-v1"><\/script>');</script>
+<script>document.write('<script src="/js/hub_premium.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-first-session-hub-v1-hub-v3-command-hub-v4-s26-polish-v1-identity-v1-hearthkeeper"><\/script>');</script>
 <script>document.write('<script src="/js/reward_guide_shell.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-p3c2-loot-authority-v1"><\/script>');</script>
 <script>document.write('<script src="/js/home_nav.js?v=navbar-v3-arena-engagement-v1-pet-entry-v1-' + encodeURIComponent(window.WEBAPP_VER) + '-hub-v3-command-hub-v4-profile-nav-v1"><\/script>');</script>
 <script>document.write('<script src="/js/discovery_guide.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>

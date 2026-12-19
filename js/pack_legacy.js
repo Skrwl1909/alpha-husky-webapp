@@ -71,11 +71,11 @@
     if (state.selected.frame) {
       const frame=node("div","pl-frame-slot");
       const record=w.AHPlayerIdentity?.currentRecord();
-      const avatar=w.AHPlayerIdentity?.resolve(record, {variant:"avatar"});
+      const avatar=w.AHPlayerIdentity?.resolve(record, {variant:"avatar",privateSelf:true});
       if (avatar?.src) {
         const picture=node("img","pl-avatar");
         picture.alt=""; picture.loading="lazy"; picture.decoding="async";
-        w.AHPlayerIdentity.mount(picture,record,{variant:"avatar"});
+        w.AHPlayerIdentity.mount(picture,record,{variant:"avatar",privateSelf:true});
         // Centered 66 px square in a 206 px display, within the kit's measured 181/512 aperture.
         frame.append(picture,img("pl-frame","frame",256));
         art.append(frame);
@@ -93,7 +93,7 @@
     const visible=!!state && (type!=="compact" || state.selected.badge);
     // Keep attached buttons as focus return targets when the DOM has not changed.
     const rec=w.AHPlayerIdentity?.currentRecord();
-    const skin=type==="profile" ? w.AHPlayerIdentity?.resolve(rec,{variant:"avatar"})?.src : "";
+    const skin=type==="profile" ? w.AHPlayerIdentity?.resolve(rec,{variant:"avatar",privateSelf:true})?.src : "";
     const signature=visible ? JSON.stringify([state,type,skin]) : "";
     if (signature === rendered.get(host)) return;
     rendered.set(host,signature);

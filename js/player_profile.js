@@ -244,6 +244,8 @@
       .pp-skin-window{position:absolute;inset:10% 14% 15%;border-radius:10px;overflow:hidden;background:rgba(255,255,255,.035);border:1px solid rgba(var(--pp-accent-rgb,125,211,252),.15)}
       .pp-default-portrait{position:absolute;inset:0;z-index:1;width:100%;height:100%;object-fit:cover;object-position:center 24%;border-radius:10px}
       .pp-skin{position:relative;z-index:3;width:100%;height:100%;object-fit:cover;object-position:center 24%;display:block}
+      .pp-honor-frame .pp-skin-window{inset:33% 35%;border-radius:50%}
+      .pp-honor-frame .pp-identity-portrait{object-fit:cover;object-position:50% 30%}
       .pp-frame{position:absolute;inset:-5px;width:calc(100% + 10px);height:calc(100% + 10px);object-fit:contain;z-index:3;pointer-events:none;filter:drop-shadow(0 12px 21px rgba(0,0,0,.42))}
       .pp-identity-portrait{position:absolute;z-index:2;inset:0;width:100%;height:100%;object-fit:contain;}
       .pp-avatar-fallback{position:relative;z-index:2;width:100%;height:100%;object-fit:cover;border-radius:11px;background:rgba(255,255,255,.04)}
@@ -609,17 +611,21 @@
     const social = p.social || {};
     const viewerUid = asText(global.Telegram?.WebApp?.initDataUnsafe?.user?.id);
     const isSelf = (S.selfView && S.activeUid === asText(p.uid)) || (viewerUid && viewerUid === asText(p.uid));
+    const honor = global.AHPlayerIdentity?.equippedHonor(p, Boolean(asText(p.uid) && asText(p.uid) === S.activeUid)) || {};
     const frame = p.frame || {};
     const signal = p.howlSignal || p.signal || p.cosmetics?.signal || {};
     const signalActive = !!signal.active;
-    const badges = Array.isArray(p.badges) ? p.badges : [];
+    const originalBadges = Array.isArray(p.badges) ? p.badges : [];
+    const badges = honor.badge && !originalBadges.some(b=>b?.key === "heart_of_the_pack_badge")
+      ? [...originalBadges, {key:"heart_of_the_pack_badge",name:"Heart of the Pack",icon:honor.badge}]
+      : originalBadges;
     const loadout = Array.isArray(p.loadout) ? p.loadout : [];
     const factionKey = normalizeFactionKey(p.faction);
     const accentRgb = factionAccentRgb(p.faction);
     const visualStyle = `style="--pp-accent-rgb:${esc(accentRgb)}"`;
-    const frameUrl = asText(frame.url || frame.img || frame.preview_url || frame.previewUrl);
+    const frameUrl = honor.frame || asText(frame.url || frame.img || frame.preview_url || frame.previewUrl);
     const originLabel = asText(p.origin_label || p.originLabel);
-    const activeTitle = asText(p.displayTitle || p.title);
+    const activeTitle = honor.title || asText(p.displayTitle || p.title);
     const activeTag = asText(p.displayTag || p.activeTag);
     const activeAura = asText(p.activeAura?.label || p.activeAura?.name);
     const identityPath = [displayLabel(originLabel), displayLabel(p.faction)].filter(Boolean).join("  ·  ");
@@ -628,6 +634,7 @@
       "pp-visual",
       frameUrl ? "has-frame" : "has-default-frame",
       factionKey ? `is-${factionKey}` : "",
+      honor.frame ? "pp-honor-frame" : "",
     ].filter(Boolean).join(" ");
     const fallback = `<div class="pp-fallback-mark" aria-hidden="true"><b>${esc(initials(p.name))}</b></div>`;
     const identityChips = [
@@ -651,7 +658,10 @@
     const signedId = asText(current?.uid || current?.user_id || current?.id || (isSelf && S.activeUid));
     const identity = current && signedId && signedId === asText(p.uid) ? current : p;
     const isPrivateProfile = S.selfView && isSelf;
-    const portrait = appearance?.markup(identity, {variant:"portrait", className:"pp-identity-portrait"}) || "";
+    const portrait = appearance?.markup(identity, {
+      variant:honor.frame ? "avatar" : "portrait", privateSelf:isPrivateProfile,
+      namedCurrent:identity === p && Boolean(asText(p.uid) && asText(p.uid) === S.activeUid), className:"pp-identity-portrait"
+    }) || "";
     const framePortrait = frameUrl
       ? `<img class="pp-frame" src="${esc(frameUrl)}" alt="" onerror="this.remove();">`
       : "";
@@ -914,11 +924,8 @@
       S.backEl.querySelector("[data-pack-legacy=profile]")?.remove();
       return;
     }
-    const host = S.backEl.querySelector(".pp-skin-window");
-    if (!host) return;
-    const image = host.querySelector(".pp-identity-portrait");
-    if (image) resolver.mount(image, record, {variant:"portrait"});
-    else host.insertAdjacentHTML("beforeend", resolver.markup(record, {variant:"portrait", className:"pp-identity-portrait"}));
+    S.profile = {...S.profile, equippedHonor:record.equippedHonor};
+    renderProfile(S.profile);
   });
 
   global.PlayerProfile = {
