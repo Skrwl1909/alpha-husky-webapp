@@ -140,3 +140,23 @@
  .fc-reveal{display:none}
  .fc-signal,.fc-scene{transition:none!important}
 }
+/* Give every signal a visible name without hiding its canonical art. */
+.fc-signal {opacity:.9}
+.fc-signal:not(.is-active) img {filter:drop-shadow(0 3px 6px #0009)}
+.fc-signal[data-key="ew"],.fc-signal[data-key="pb"] {--y:52%}
+.fc-signal-name {
+  position:absolute;top:calc(100% - 4px);left:50%;transform:translateX(-50%);
+  white-space:nowrap;color:#f5fbff;background:#081421;border:1px solid #a3d3ff55;
+  border-radius:6px;padding:3px 5px;font-size:11px;line-height:1.2;font-weight:800;
+}
+.fc-choice {margin-top:8px;font-size:12px;line-height:1.4;color:#e4edf5}
+.fc-signal:focus-visible,.fc-btn:focus-visible,.fc-close:focus-visible {outline:2px solid #ffe59a;outline-offset:3px}
+.fc-close {width:44px;height:44px}
+@media (max-height:620px) {
+  .fc-signal {width:52px;height:52px}
+  .fc-signal img {width:42px;height:42px}
+  .fc-signal[data-key="ih"],.fc-signal[data-key="rb"] {--y:24%}
+  .fc-signal[data-key="ew"],.fc-signal[data-key="pb"] {--y:43%}
+  .fc-bottom {padding:10px}
+  .fc-title {font-size:21px}
+}

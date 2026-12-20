@@ -156,12 +156,14 @@
     const defense = $("[data-ah4-defense]", root);
     defense.hidden = unread <= 0;
     setText("[data-ah4-defense]", `${unread} unread defense ${unread === 1 ? "report" : "reports"} ›`);
+    const recognition = $("[data-ah4-recognition]", root);
+    if (recognition) recognition.hidden = mailbox?.recognitionUnread !== 1;
     const live = $("[data-ah4-live]", root);
     live.hidden = $("[data-pack-signal-status]", root)?.hidden !== false;
     const daily = $("[data-ah4-daily]", root);
     daily.hidden = window.ContextualDiscovery?.nextMoveFacts?.().daily !== true;
     $("[data-ah4-notifications]", root).hidden = window.PackSignal?.preferencesAvailable?.() !== true;
-    $(".ah4-activity", root).hidden = defense.hidden && live.hidden && daily.hidden;
+    $(".ah4-activity", root).hidden = defense.hidden && live.hidden && daily.hidden && recognition?.hidden !== false;
   }
   function paintV4Header() {
     if (!v4() || !isOpen()) return;
@@ -197,7 +199,7 @@
   }
   let hubVisit = 0;
   async function refreshV4Rank(visit) {
-    setText("#ahnPetArenaReason", "Challenge ranked rivals");
+    setText("#ahnPetArenaReason", "Companion duels");
     const session = window.__ahAlphaAccountSession;
     const tg = window.Telegram?.WebApp;
     const owner = tg?.initDataUnsafe?.user?.id;
@@ -244,7 +246,7 @@
     paintV4Objective(story);
     if (v4()) {
       const context = window.StoryDelivery?.getHubTacticalContext?.();
-      setText("#ah4OpsContext", context || "Campaign & field missions");
+      setText("#ah4OpsContext", context || "Turn-based squad tactics");
     }
     paintV4Activity();
     if (signalConfirmed && v4()) paintConfirmedObjective();

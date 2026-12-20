@@ -5,6 +5,8 @@ import {resolve,extname} from 'node:path';
 import {chromium} from 'playwright';
 const index=readFileSync('index.html','utf8');
 const runtimeProfile=index.slice(index.indexOf('async function loadProfile(options)'),index.indexOf('window.loadProfile = loadProfile;'));
+const runtimeScope=index.slice(index.indexOf("function capturePlayerScope()"),index.indexOf("async function apiPostRaw"));
+assert(runtimeScope.includes("function samePlayerScope"));
 assert(runtimeProfile.includes('AHPackLegacy?.accept(recognition, recognitionToken)'));
 const hub=index.slice(index.indexOf('<div id="hubBack"'),index.indexOf("<!-- ✅ Character Sheet"))
   .replace(/<div id="hubBack"[^>]*>/,'<div id="hubBack" class="ah-command-v4" data-open="1">');
@@ -12,7 +14,7 @@ const shots=process.env.LEGACY_SHOTS;
 if(shots)mkdirSync(shots,{recursive:true});
 const id='ab'.repeat(16),regrantId='bc'.repeat(16);
 const sessions=new Map();
-const initial={key:'heart_of_the_pack',id,grantedAt:'2026-12-18T21:00:00+00:00',unread:true,selected:{title:false,badge:false,frame:false}};
+const initial={key:'heart_of_the_pack',id,grantedAt:'2026-12-18T21:00:00+00:00',unread:true,skin:"hearthkeeper",skinEquipped:false,selected:{title:false,badge:false,frame:false}};
 const log=[];
 const mimes={'.webp':'image/webp','.svg':'image/svg+xml','.js':'text/javascript','.css':'text/css'};
 function fixtureHtml(user) {return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pack Legacy fixture</title>
@@ -23,12 +25,15 @@ ${hub}
 <script src="/js/player_identity_art.js"></script><script src="/js/player_appearance.js"></script><script src="/js/player_id.js"></script><script src="/js/pack_legacy.js"></script>
 <script src="/js/hub_premium.js"></script><script src="/js/player_profile.js"></script><script src="/js/mailbox.js"></script>
 <script>
-let __loadProfilePromise=null, PROFILE={};
+let __loadProfilePromise=null, __loadProfileScope=null, activeProfileScope=null, PROFILE={};
+window.__ahBootDefer={ready:true};
+${runtimeScope}
 window.fixtureAuth=${JSON.stringify(user)};
+window.openSkinsModal=()=>{document.body.dataset.skinsOpened='1';};
 if(innerWidth<400)document.documentElement.classList.add("ah-perf-lite");
 window.Telegram={WebApp:{initData:fixtureAuth,initDataUnsafe:{user:{id:321}}}};
 window.hydrateFactionFromPayload=()=>{};
-window.extractProfileLevel=()=>undefined;
+window.extractProfileLevel=p=>Number.isFinite(p?.level)?p.level:null;
 window.setPlayerLabel=window.applyProfileSkin=window.setHeroFrame=window.applyHeroAura=window.applyHeroSignal=window.renderTopbar=()=>{};
 window.pickFrameUrl=window.pickFrameKey=()=>null;window.isOwnTacticalSkin=()=>true;
 window.isValidTopIdentityTag=()=>false;window.pickSkinKey=p=>p.skin?.key;
@@ -59,7 +64,7 @@ const server=createServer(async(req,res)=>{
     let raw='';for await(const part of req)raw+=part; const body=JSON.parse(raw||'{}');
     log.push([auth,p,body]);
     if(!session)return send({ok:false,code:'AUTH_REQUIRED'},401);
-    const player={uid:"321",name:"Ash Winter",nickname:"Ash Winter",skin:{key:"frostborn",img:"/assets/skins/frostborn_skin.webp"},avatar:{key:"legacy_stats_sample",img:"/test-legacy.webp"}};
+    const player={uid:"321",name:"Ash Winter",nickname:"Ash Winter",level:28,skin:{key:"frostborn",img:"/assets/skins/frostborn_skin.webp"},avatar:{key:"legacy_stats_sample",img:"/test-legacy.webp"}};
     const optional=session.enabled?{recognition:session.rec}:{};
     if(p==='/webapp/profile')return send({ok:true,profile:{...player,...optional}});
     if(p==='/webapp/player/profile')return send({ok:true,player:body.target_uid==="321"?player:{...player,uid:"654",name:"Other Player",recognition:initial}});
@@ -106,7 +111,8 @@ try {
     await inbox.click();
     const open=page.getByRole('button',{name:'Open recognition'});
     await open.waitFor();
-    assert.equal(await page.evaluate(()=>Mailbox.getHubAttention().total),1); // server-persistent honor remains unread while inbox is open
+    assert.equal(await page.evaluate(()=>Mailbox.getHubAttention().total),1);
+    assert.equal(await page.evaluate(()=>Mailbox.getHubAttention().recognitionUnread),1); // server-persistent honor remains unread while inbox is open
     assert(![...assets].some(p=>p.includes('hero')));
     await snap('mailbox-new-honor');
     await open.click();
@@ -117,6 +123,11 @@ try {
     assert.equal(await ceremony.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
     assert.equal(await ceremony.locator(':focus').getAttribute('id'),'pl-ceremony-title');
     await snap('ceremony-first',ceremony);
+    await ceremony.getByRole('button',{name:'Open Skins',exact:true}).click();
+    assert.equal(await page.locator('body').getAttribute('data-skins-opened'),'1');
+    assert.equal(await page.locator('#mailboxBack').isVisible(),false);
+    assert.equal(await ceremony.isVisible(),false);
+    await inbox.click(); await open.click(); await ceremony.waitFor();
     assert.equal(log.filter(row=>row[0]===user&&row[1].endsWith('recognition-read')).length,0);
     await ceremony.getByRole('button',{name:'Close',exact:true}).click();
     await open.click();

@@ -14,13 +14,13 @@
  function haptic(kind="light"){try{ if(kind==="success")tg?.HapticFeedback?.notificationOccurred?.("success"); else tg?.HapticFeedback?.impactOccurred?.(kind);}catch(_){}}
  function ensure(){
   if(root&&document.body.contains(root))return root;
-  root=document.createElement("div");root.id="factionChamber";root.setAttribute("aria-hidden","true");
-  root.innerHTML='<div class="fc-scene"><div class="fc-architecture"></div><div class="fc-beam"></div><div class="fc-core"></div><div class="fc-fog"></div><div class="fc-signals"></div></div><div class="fc-ui"><div class="fc-top"><div class="fc-kicker">FACTION SIGNAL</div><button class="fc-close" aria-label="Close">×</button></div><div class="fc-bottom"></div></div>';
+  root=document.createElement("div");root.id="factionChamber";root.setAttribute("aria-hidden","true");root.setAttribute("role","dialog");root.setAttribute("aria-modal","true");root.setAttribute("aria-label","Choose your faction");
+  root.innerHTML='<div class="fc-scene"><div class="fc-architecture"></div><div class="fc-beam"></div><div class="fc-core"></div><div class="fc-fog"></div><div class="fc-signals" role="group" aria-label="Compare factions"></div></div><div class="fc-ui"><div class="fc-top"><div class="fc-kicker">FACTION SIGNAL</div><button class="fc-close" aria-label="Close">×</button></div><div class="fc-bottom"></div></div>';
   document.body.appendChild(root);root.querySelector(".fc-close").onclick=close;
   root.querySelector(".fc-signals").onclick=e=>{const b=e.target.closest("[data-key]");if(b)select(b.dataset.key)};
   return root;
  }
- function renderSignals(){const host=root.querySelector(".fc-signals");host.innerHTML=global.FactionIdentity.all.map(f=>'<button class="fc-signal '+(active===f.key?"is-active":"")+'" data-key="'+f.key+'" aria-label="'+esc(f.name)+'"><img src="'+esc(f.icon80)+'" alt=""></button>').join("");}
+ function renderSignals(){const host=root.querySelector(".fc-signals");host.innerHTML=global.FactionIdentity.all.map(f=>'<button class="fc-signal '+(active===f.key?"is-active":"")+'" data-key="'+f.key+'" type="button" aria-pressed="'+String(active===f.key)+'"><img src="'+esc(f.icon80)+'" alt=""><span class="fc-signal-name">'+esc(f.name)+'</span></button>').join("");}
  function render(){
   ensure(); const f=meta(active); const sceneKey=f?.key||"neutral";
   root.style.setProperty("--fc-accent",f?.rgb||"145,225,255");
@@ -29,13 +29,18 @@
   root.classList.toggle("fc-neutral",!f);
   renderSignals();
   const bottom=root.querySelector(".fc-bottom");
-  if(!f){bottom.innerHTML='<div class="fc-title">EXPLORE THE SIGNALS</div><div class="fc-copy">One Pack. Four answers. No choice is required yet.</div><div class="fc-traits">TAP A SIGNAL TO ENTER ITS FREQUENCY</div>';return;}
-  bottom.innerHTML='<div class="fc-title">'+esc(f.name)+'</div><div class="fc-creed">'+esc(f.creed)+'</div><div class="fc-copy">'+esc(f.doctrine)+'</div><div class="fc-traits">'+f.traits.map(esc).join(" · ")+'</div><div class="fc-actions"><button class="fc-btn" data-back>BACK TO CHAMBER</button><button class="fc-btn primary fc-hold" data-bind><i class="fc-hold-fill"></i><span>HOLD TO BIND</span></button></div>';
+  if(!f){bottom.innerHTML='<div class="fc-title">Choose your faction</div><div class="fc-copy">The Pack fractured after the Meme War. The four factions are different answers to that betrayal.</div><div class="fc-traits">PREVIEW ANY FACTION BEFORE YOU COMMIT</div>';return;}
+  bottom.innerHTML='<div class="fc-title">'+esc(f.name)+'</div><div class="fc-creed">'+esc(f.creed)+'</div><div class="fc-copy">'+esc(f.doctrine)+'</div><div class="fc-traits">'+f.traits.map(esc).join(" · ")+'</div><div class="fc-choice">Joining sets your allegiance and opens this faction’s HQ. Switching has a cooldown. The creeds are beliefs, not combat classes.</div><div class="fc-actions"><button type="button" class="fc-btn" data-back>COMPARE FACTIONS</button><button type="button" class="fc-btn primary fc-hold" data-bind><i class="fc-hold-fill"></i><span>HOLD TO JOIN</span></button></div>';
   bottom.querySelector("[data-back]").onclick=()=>{
     root?.classList.add("fc-switching");
     setTimeout(()=>{active="";render();requestAnimationFrame(()=>root?.classList.remove("fc-switching"));},110);
   };
-  const bind=bottom.querySelector("[data-bind]");["pointerdown","touchstart"].forEach(ev=>bind.addEventListener(ev,startHold,{passive:false}));["pointerup","pointercancel","pointerleave","touchend","touchcancel"].forEach(ev=>bind.addEventListener(ev,cancelHold,{passive:false}));
+  const joinButton=bottom.querySelector("[data-bind]");
+  joinButton.setAttribute("aria-label","Join "+f.name);
+  ["pointerdown","touchstart"].forEach(ev=>joinButton.addEventListener(ev,startHold,{passive:false}));
+  ["pointerup","pointercancel","pointerleave","touchend","touchcancel"].forEach(ev=>joinButton.addEventListener(ev,cancelHold,{passive:false}));
+  // Pointer keeps its explicit hold; keyboard/assistive clicks provide an equivalent explicit action.
+  joinButton.addEventListener("click", e=>{if(e.detail===0)void bind();});
  }
  function select(k){
   if(busy)return;
@@ -43,9 +48,12 @@
   if(!next||next===active)return;
   haptic("light");
   root?.classList.add("fc-switching");
+  const restoreFocus = document.activeElement?.dataset?.key === next;
   setTimeout(()=>{
+    if (!root?.classList.contains("is-open") || busy) return;
     active=next;
     render();
+    if (restoreFocus) root.querySelector(".fc-signal.is-active")?.focus({preventScroll:true});
     requestAnimationFrame(()=>root?.classList.remove("fc-switching"));
   },110);
  }
@@ -92,7 +100,7 @@
    try{localStorage.setItem("ah_faction",f.key)}catch(_){}
    if(global.PLAYER_STATE?.profile)global.PLAYER_STATE.profile.faction=f.key;if(global.PROFILE)global.PROFILE.faction=f.key;
    haptic("success");bottomBound(f);void refreshBoundJourney();setTimeout(()=>{close();global.FactionHQ?.open?.();},900);
-  }catch(err){busy=false;if(btn){btn.disabled=false;btn.querySelector("span").textContent="HOLD TO BIND";btn.style.setProperty("--hold","0%");}alert("Signal bind failed: "+(err?.message||"unknown"));}
+  }catch(err){busy=false;if(btn){btn.disabled=false;btn.querySelector("span").textContent="HOLD TO JOIN";btn.style.setProperty("--hold","0%");}alert("Signal bind failed: "+(err?.message||"unknown"));}
  }
  function bottomBound(f){const bottom=root.querySelector(".fc-bottom");bottom.innerHTML='<div class="fc-creed">SIGNAL BOUND</div><div class="fc-title">WELCOME TO '+esc(f.name)+'</div><div class="fc-copy">Your signal is recognized. Entering your HQ.</div>';}
  function open(){ensure();active="";busy=false;root.classList.add("is-open");root.setAttribute("aria-hidden","false");document.documentElement.classList.add("ah-modal-open");render();let seen=false;try{seen=localStorage.getItem(seenKey)==="1";localStorage.setItem(seenKey,"1")}catch(_){}if(!seen){const r=document.createElement("div");r.className="fc-reveal";r.innerHTML="<div><small>PACK SIGNAL DETECTED</small><strong>ONE WOUND.<br>FOUR ANSWERS.</strong></div>";root.appendChild(r);setTimeout(()=>r.remove(),3600);}return true;}

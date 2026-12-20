@@ -2512,3 +2512,13 @@ body.ah-perf-lite #hubBack.ah-hub-network-v3 :is(.ahn-command-core-orbit,.ahn-co
   display:none;
 }
 body.ah-hub-open #ahDevFreshRoot {display:none!important;}
+
+/* Keep the inbox recognizable without relying on a hover tooltip or icon literacy. */
+#hubBack.ah-command-v4 .ah4-tool[data-ah4-mail-entry] {
+  width:58px; min-width:58px; flex-basis:58px;
+  display:grid; justify-items:center; align-content:center; gap:2px;
+}
+#hubBack.ah-command-v4 [data-ah4-mail-entry] svg {width:19px;height:19px;}
+#hubBack.ah-command-v4 .ah4-mail-label {font-size:10px;font-weight:750;line-height:1.1;color:#e6f5ff;}
+#hubBack.ah-command-v4 [data-ah4-mail-count] {top:2px;right:0;}
+#hubBack.ah-command-v4 .ah4-activity [data-ah4-recognition] {color:#ffe19c;font-weight:750;}
