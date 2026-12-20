@@ -396,7 +396,7 @@
       A.makePlayer(s,WORLD);
       if(s.ahPlayer.setScale)s.ahPlayer.setScale(s.ahPlayer.scaleX*1.23);
       s.rfFx=w.AlphaRelayFrontierFX?.create(s);
-      s.ahEnemies=s.physics.add.group();s.ahProjectiles=s.physics.add.group();
+      s.ahEnemies=s.physics.add.group({collideWorldBounds:true});s.ahProjectiles=s.physics.add.group();
       s.physics.add.collider(s.ahPlayer,s.ahEnemies);
       s.physics.add.overlap(s.ahPlayer,s.ahProjectiles,(_,b)=>{
         if(b.active){const damage=b.ahDamage;b.destroy();hitPlayer(s,damage,true);}

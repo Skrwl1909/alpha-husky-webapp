@@ -74,7 +74,7 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTA
 const facts=p=>p.evaluate(()=>{
  const s=observed,r=s.rf;
  return {i:r.index,phase:r.status,clock:r.clock,hp:r.hp,perk:r.perks.slice(),ready:r.ready.slice(), build:r.build, p:{x:s.ahPlayer.x,y:s.ahPlayer.y},
-  e:s.ahEnemies.getChildren().filter(e=>e.active&&!e.ah.dead).map(e=>({x:e.x,y:e.y,type:e.ah.type,status:e.ah.state,hp:e.ah.hp,max:e.ah.maxHp,bleed:e.ah.bleed?.left||0})), textures:s.textures.getTextureKeys().length};
+  e:s.ahEnemies.getChildren().filter(e=>e.active&&!e.ah.dead).map(e=>({x:e.x,y:e.y,type:e.ah.type,status:e.ah.state,hp:e.ah.hp,max:e.ah.maxHp,bounded:e.body.collideWorldBounds,bleed:e.ah.bleed?.left||0})), textures:s.textures.getTextureKeys().length};
 });
 async function release(page){for(const k of ["w","a","s","d"])await page.keyboard.up(k);}
 async function steer(page,dx,dy){
@@ -140,7 +140,7 @@ try{
    if(process.env.RECORD_DIR){console.log("CAPTURE arena1",(performance.now()-captureStart)/1000);await page.screenshot({path:process.env.RECORD_DIR+"/frontier-stage-1.png"});}
    const runtimeMillis=()=>Math.round(performance.now()-intro);
    while(runtimeMillis()<130000){
-    const f=await facts(page);seen.add(f.i);
+    const f=await facts(page);seen.add(f.i);assert(f.e.every(e=>e.bounded && e.x>=-5 && e.y>=-5 && e.x<=685 && e.y<=905),JSON.stringify(f.e));
     if(f.phase==="complete"){done=f; if(process.env.RECORD_DIR)console.log("CAPTURE complete", (performance.now()-captureStart)/1000);break;}
     if(f.phase==="failed")throw Error("Died in stage "+f.i+" "+JSON.stringify(f));
     if(f.phase==="pending"){await page.getByRole("button",{name:"Check result / retry"}).click();continue;}
