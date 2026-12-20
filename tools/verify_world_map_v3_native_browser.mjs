@@ -195,8 +195,13 @@ try {
     await frame.locator("#world-labels [data-region='blackglass_reach']").tap();
     await frame.locator("#stage[data-first-paint=true]").waitFor({timeout:20000});
     await frame.locator("#pins [data-id='world_exploration']").tap();
+    const explorationStarted=performance.now();
     await frame.locator("#enter-place").tap();
     const dock=native.locator(".map-native-exploration");
+    const originalFrame=await frameElement.elementHandle();
+    await dock.locator('[data-we-surface-sector="relay_fringe_02"]').waitFor();
+    console.log("PASS native Exploration catalog timing (ms)",Math.round(performance.now()-explorationStarted));
+    assert.equal(await native.locator(".map-v2-view").count(),0,"no legacy map while exploring");
     await dock.locator('[data-we-surface-sector="relay_fringe_02"]').tap();
     await dock.getByRole("button",{name:"Start scan",exact:true}).tap();
     await dock.getByRole("button",{name:"Claim sector",exact:true}).tap({timeout:12000});
@@ -233,12 +238,15 @@ try {
     await dock.getByRole("button",{name:"Start expedition",exact:true}).tap();
     await room.locator("canvas").first().waitFor({state:"visible",timeout:15000});
     await page.waitForFunction(()=>window.AlphaRelayFrontier?.isOpen?.(),{},{timeout:8000});
+    const abandon=page.waitForResponse(r=>r.url().endsWith("/frontier/abandon"));
     await room.locator('[data-action-sector="back"]').tap();
     await room.waitFor({state:"detached"});
     await dock.getByRole("button",{name:"Start expedition",exact:true}).waitFor();
+    assert.equal((await abandon).ok(),true);
     assert.deepEqual(frontierCalls,["start","abandon"]);
     await dock.getByRole("button",{name:"← World Map",exact:true}).tap();
     await frameElement.waitFor({state:"visible",timeout:15000});
+    assert.equal(await originalFrame.evaluate(el=>el.isConnected),true,"return retains the original V3 iframe");
     console.log("PASS real V3 → native Exploration → RF02 scan/claim → RF02/RF01/Frontier game canvases → return to same V3. Backend fixtures only.");
     continue;
    }
