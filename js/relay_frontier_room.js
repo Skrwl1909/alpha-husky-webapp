@@ -18,6 +18,21 @@
     {name:"Vault Lockdown", goal:"Defeat the Vault Sentinel", tip:"Dodge the charge. Strike when the shield drops.",
       art:"rf02_vault", floor:"rf02_vault_floor", props:[[167,392,"rf02_vault_wall",162,300],[513,392,"rf02_vault_wall",162,300],[340,354,"rf02_pedestal",168,116]], tint:0xc0b8ff, enemies:[[340,395,"sentinel"],[225,510,"chaser"],[490,510,"shooter"]]},
   ];
+  const VETERAN_VERSION="veteran-1", VETERAN_MIN_MS=[4100,5100,6100];
+  // Authored threat, not a multiplier of this player's build or account level.
+  const VETERAN=[
+    {tip:"Separate the flanks. Save a skill for the rear reinforcement.",
+      waves:[[[227,519,"chaser",24,5],[463,507,"chaser",24,5]],
+             [[332,835,"shooter",28,6],[436,402,"chaser",22,5]]], reinforceAt:2600},
+    {tip:"Shooter fire crosses the surge lanes. The central corridor stays open.",
+      waves:[[[296,493,"chaser",26,5],[485,458,"shooter",30,6,1000],[180,432,"shooter",30,6,1790]],
+             [[425,760,"chaser",27,6]]], reinforceAt:4200},
+    {tip:"Dodge the Sentinel. Its first recovery calls in a flanking unit.",
+      waves:[[[318,397,"sentinel",64,10],[486,484,"shooter",32,6,1740]],
+             [[194,631,"chaser",29,7]]], reinforceAt:0},
+  ];
+  const isVeteran=run=>run?.difficulty==="veteran"&&run.encounterVersion===VETERAN_VERSION;
+  const withDifficulty=(body,veteran)=>veteran?{...body,difficulty:"veteran"}:body;
   const PERKS = [
     [{id:"edge",title:"Honed Edge",copy:"Strike and Rend +18% damage"},{id:"repair",title:"Field Repair",copy:"Restore 30% of max HP"}],
     [{id:"echo",title:"Surge Echo",copy:"Howl +30% damage"},{id:"guard",title:"Impact Guard",copy:"Repair 24% max HP and take 20% less damage"}],
@@ -164,6 +179,8 @@
       if(btn.dataset.perk)advance(s,btn.dataset.perk);
       if(btn.hasAttribute("data-record")&&s.rf.status==="pending")void recordStage(s);
       if(btn.hasAttribute("data-retry")&&["failed","complete"].includes(s.rf.status))void retry(s);
+      if(btn.hasAttribute("data-veteran")&&s.rf.status==="complete"&&s.rf.veteranUnlocked)void retry(s,true);
+      if(btn.hasAttribute("data-standard")&&["failed","complete"].includes(s.rf.status)&&s.rf.veteran)void retry(s,false);
       if(btn.hasAttribute("data-exit"))void ctx.close();
     },opts);
     s.rfControls={reset,dispose:()=>control.abort(),axes:()=>[
@@ -178,12 +195,12 @@
     if(!s.rfControls || (!force && s.rf.clock<(s.rfUiAt||0)))return;
     const r=s.rf,d=s.rfControls, cfg=STAGES[r.index];
     s.rfUiAt=r.clock+90;
-    copy(d.stage,`${r.index+1}/${STAGES.length} · ${cfg.name}`);
+    copy(d.stage,`${r.index+1}/${STAGES.length} · ${cfg.name}${r.veteran?" · Veteran":""}`);
     copy(d.goal,r.status==="active"?`${r.remaining} hostile${r.remaining===1?"":"s"}`:cfg.goal);
     copy(d.hp,`HP ${r.hp}/${r.build.combat.maxHp}`);
     d.meter.max=r.build.combat.maxHp;d.meter.value=r.hp;
     const ranks=r.build.growth.ranks;
-    copy(d.tip,r.note&&r.clock<r.noteUntil?r.note:cfg.tip);
+    copy(d.tip,r.note&&r.clock<r.noteUntil?r.note:r.veteran?VETERAN[r.index].tip:cfg.tip);
     d.build.hidden=!ranks.some(Boolean);
     if(!d.build.hidden)copy(d.build,[
       ranks[0]? `Strike +${ranks[0]*12} reach` : "",
@@ -213,15 +230,22 @@
     }else{
       d.card.innerHTML=`<strong>${r.status==="complete"?"Relay secured":"Expedition ended"}</strong>
       <small>${r.status==="complete"?"All three stages cleared.":"Alpha was downed. Confirmed stage progress is saved; no clear reward."}</small>
+      ${r.veteranStartError?'<small>Veteran unavailable. Try again or continue in Standard.</small>':""}
       ${r.receipt?'<small data-rf-reward></small><small data-rf-record></small>':''}
-      <button data-retry type="button">Run again</button><button data-exit type="button">Return</button>`;
+      ${r.status==="complete"&&!r.veteran&&r.veteranUnlocked?'<button data-veteran type="button">Try Veteran <small>Fixed challenge · 6 XP when eligible</small></button>':""}
+      <button data-retry type="button">Run again</button>${r.veteran?'<button data-standard type="button">Run Standard</button>':""}<button data-exit type="button">Return</button>`;
     }
     const reward=d.card.querySelector("[data-rf-reward]");
     if(reward){
       const p=r.receipt;
       const record=d.card.querySelector("[data-rf-record]");
-      if(Number.isSafeInteger(r.progress?.clears))record.textContent=`${r.progress.clears} expedition clear${r.progress.clears===1?"":"s"}`;
-      reward.textContent=p.xp||p.bones||p.scrap?`Received: ${p.xp} XP`:"Clear recorded · reward limit reached";
+      if(Number.isSafeInteger(r.progress?.clears)){
+        const n=r.progress.clears, best=r.progress.bestSeconds;
+        const clock=Number.isSafeInteger(best)&&best>0?` · Best ${Math.floor(best/60)}:${String(best%60).padStart(2,"0")}`:"";
+        record.textContent=`${n} ${r.veteran?"Veteran":"expedition"} clear${n===1?"":"s"}${r.veteran?clock:""}`;
+      }
+      reward.textContent=p.xp>0?`Received: ${p.xp} XP`:
+        r.veteran?"Clear recorded · Frontier XP limit reached":"Clear recorded · reward limit reached";
     }
     d.card.querySelector("button")?.focus();
     drawUI(s,true);
@@ -296,33 +320,49 @@
     s.ahPlayer.body.reset(WORLD.spawn.x,WORLD.spawn.y);A.syncActorShadow(s.ahPlayer);
     s.cameras.main.centerOn(s.ahPlayer.x,s.ahPlayer.y);
     if(!(s.rfFx?.isLite()??s.rfLite))s.cameras.main.fadeIn(175,4,10,16);
-    for(const [x,y,type] of cfg.enemies) {
-      const e=A.spawn(s,[x,y,type,1],{id:"frontier"});
-      // Fixed encounter tuning: equipment never increases enemy HP or damage.
-      const [life,dmg]=({chaser:[[9,3],[12,3],[15,3]],shooter:[[12,3],[13,3],[16,3]],sentinel:[[39,6],[39,6],[39,6]]})[type][r.index];
-      e.ah.hp=e.ah.maxHp=life;e.ah.damage=dmg;
-      if(type==="sentinel")e.ah.recoveryMs+=390;
-      if(e.setScale)e.setScale(e.scaleX*1.19);
-      e.ah.next=r.clock+800;
-      e.ah.until=r.clock+700;
-    }
-    r.remaining=cfg.enemies.length;r.status="active";r.note="";r.started=r.clock;
+    const veteran=r.veteran?VETERAN[r.index]:null;
+    r.reinforce=!!veteran;
+    spawnWave(s,veteran?veteran.waves[0]:cfg.enemies);
+    r.remaining=veteran?veteran.waves.reduce((n,wave)=>n+wave.length,0):cfg.enemies.length;
+    r.status="active";r.note="";r.started=r.clock;
     r.lane=0;r.surgeAt=r.clock+1250;r.surgePhase=0;
     s.rfControls.reset();s.rfControls.choice.hidden=true;
     s.rfControls.ui.querySelector('[data-skill="0"]')?.focus({preventScroll:true});
     drawUI(s,true);
   }
+  function spawnWave(s,wave){
+    const r=s.rf;
+    for(const [x,y,type,hp,damage,delay] of wave){
+      const e=A.spawn(s,[x,y,type,1],{id:"frontier"});
+      const [life,dmg]=r.veteran?[hp,damage]:
+        ({chaser:[[9,3],[12,3],[15,3]],shooter:[[12,3],[13,3],[16,3]],sentinel:[[39,6],[39,6],[39,6]]})[type][r.index];
+      e.ah.hp=e.ah.maxHp=life;e.ah.damage=dmg;
+      if(type==="sentinel")e.ah.recoveryMs+=r.veteran?90:390;
+      if(e.setScale)e.setScale(e.scaleX*1.19);
+      e.ah.next=r.clock+(delay||800);
+      e.ah.until=r.clock+700;
+    }
+  }
+  function reinforce(s){
+    const r=s.rf;if(!r.reinforce||r.status!=="active")return;
+    const wave=VETERAN[r.index], remaining=livePlayers(s);
+    if(r.index===2?
+       remaining.some(e=>e.ah.type==="sentinel"&&e.ah.state!=="recovery"):
+       r.clock-r.started<wave.reinforceAt)return;
+    r.reinforce=false;spawnWave(s,wave.waves[1]);
+    note(s,r.index===2?"Flank contact":"Reinforcements entering");
+  }
   function start(s,run){
     const growth=projectGrowth({ok:true,data:{revision:run.build.revision,playerGrowth:run.build.playerGrowth}});
     const build=freezeBuild(run.build.combatProfile,growth);
-    s.rf={index:0,hp:build.combat.maxHp,perks:[],build,ready:[0,0,0],clock:0,status:"active",id:run.id};
+    s.rf={index:0,hp:build.combat.maxHp,perks:[],build,ready:[0,0,0],clock:0,status:"active",id:run.id,veteran:isVeteran(run),veteranUnlocked:false};
     s.ahRun={combatSnapshot:build.combat,threatSnapshot:C.makeRunThreatSnapshot("standard"),runId:ID};
     s.ahNextHowlAt=0;s.rfHurtUntil=0;s.rfAttackUntil=0;s.ahPlayer.clearTint?.();
     stage(s);
   }
-  function validRun(run,stage=0){
+  function validRun(run,stage=0,veteran=false){
     return run?.version===1 && typeof run.id==="string" && run.id.length>0 && run.stage===stage &&
-      run.status==="active" && C.normalizeCombatProfile(run.build?.combatProfile)!==null;
+      run.status==="active" && (veteran?isVeteran(run):!run.difficulty&&!run.encounterVersion) && C.normalizeCombatProfile(run.build?.combatProfile)!==null;
   }
   async function request(s,action,body){
     const reply=await s.rfRequest(action,body);
@@ -333,12 +373,12 @@
     const r=s.rf;if(!["clearing","pending"].includes(r.status))return;
     r.status="recording";showMenu(s);
     try{
-      const out=await request(s,"advance",{runId:r.id,stage:r.index});
+      const out=await request(s,"advance",withDifficulty({runId:r.id,stage:r.index},r.veteran));
       if(s.rfClosed||r!==s.rf)return;
       const final=r.index===STAGES.length-1,run=out.run;
-      if(run?.id!==r.id||run.stage!==r.index+1||run.status!==(final?"completed":"active"))throw new Error("unexpected_stage");
+      if(run?.id!==r.id||isVeteran(run)!==r.veteran||run.stage!==r.index+1||run.status!==(final?"completed":"active"))throw new Error("unexpected_stage");
       if(final){
-        r.progress=out.progress;
+        r.progress=out.progress;r.veteranUnlocked=out.veteranUnlocked===true;
         const reward=out.reward||run.reward;
         if(!reward||!["xp","bones","scrap"].every(k=>Number.isSafeInteger(reward[k])&&reward[k]>=0))throw new Error("receipt_missing");
         r.receipt=reward;
@@ -347,14 +387,20 @@
     }catch(_){if(!s.rfClosed&&s.rf===r)r.status="pending";}
     if(!s.rfClosed&&s.rf===r)showMenu(s);
   }
-  async function retry(s){
-    const r=s.rf,previous=r.status;r.status="restarting";showMenu(s);
+  async function verifyVeteranAccess(send){
+    const raw=await send("state",{difficulty:"veteran"}), access=raw?.data||raw;
+    return raw?.ok===true&&access?.veteranUnlocked===true&&access?.veteranEncounterVersion===VETERAN_VERSION;
+  }
+  async function retry(s,veteran=s.rf.veteran){
+    const r=s.rf,previous=r.status;r.veteranStartError=false;r.status="restarting";showMenu(s);
     try{
-      const result=await request(s,"start",{restart:true});
-      if(!validRun(result.run))throw new Error("unexpected_run");
-      if(s.rfClosed){void request(s,"abandon",{runId:result.run.id}).catch(()=>{});return;}
+      if(veteran&&(!await verifyVeteranAccess(s.rfRequest)||s.rfClosed))throw new Error("veteran_unavailable");
+      const result=await request(s,"start",withDifficulty({restart:true},veteran));
+      if(!validRun(result.run,0,veteran))throw new Error("unexpected_run");
+      if(s.rfClosed){void request(s,"abandon",withDifficulty({runId:result.run.id},veteran)).catch(()=>{});return;}
+      if(veteran!==r.veteran&&previous==="failed")void request(s,"abandon",withDifficulty({runId:r.id},r.veteran)).catch(()=>{});
       start(s,result.run);
-    }catch(_){if(!s.rfClosed&&s.rf===r){r.status=previous;showMenu(s);}}
+    }catch(_){if(!s.rfClosed&&s.rf===r){r.status=previous;r.veteranStartError=veteran;showMenu(s);}}
   }
   function advance(s,id) {
     const r=s.rf;
@@ -402,7 +448,7 @@
       A.showDeathBurst(s,e);
       s.tweens.add({targets:e,alpha:0,duration:e.ah.type==="sentinel"&&!(s.rfFx?.isLite()??s.rfLite)?295:180,onComplete:()=>{A.destroyActorShadow(e);e.destroy();}});
       if(--r.remaining===0){
-        r.status="clearing";r.clearAt=r.clock+350;s.rfControls.reset();
+        r.status="clearing";r.clearAt=r.veteran?Math.max(r.clock+350,r.started+VETERAN_MIN_MS[r.index]):r.clock+350;s.rfControls.reset();
         s.ahProjectiles.clear(true,true);
       }
       drawUI(s,true);
@@ -442,14 +488,14 @@
     if(!cfg.lanes || r.clock<r.surgeAt)return;
     const [x,y,width,height]=cfg.lanes[r.lane],p=s.ahPlayer;
     if(r.surgePhase===0){
-      r.surgePhase=1;r.surgeAt=r.clock+1050;
+      r.surgePhase=1;r.surgeAt=r.clock+(r.veteran?950:1050);
       fx.clear().fillStyle(0xd69048,.22).fillRect(x,y,width,height).lineStyle(4,0xffb867,.9).strokeRect(x,y,width,height);
     }else if(r.surgePhase===1){
       r.surgePhase=2;r.surgeAt=r.clock+260;
       fx.clear().fillStyle(0x86e9ff,.36).fillRect(x,y,width,height).lineStyle(4,0xaef8ff,1).strokeRect(x,y,width,height);
       if(p.x>x&&p.x<x+width&&p.y>y&&p.y<y+height)hitPlayer(s,5);
     }else{
-      fx.clear();r.surgePhase=0;r.surgeAt=r.clock+1700;r.lane=(r.lane+1)%cfg.lanes.length;
+      fx.clear();r.surgePhase=0;r.surgeAt=r.clock+(r.veteran?1250:1700);r.lane=(r.lane+1)%cfg.lanes.length;
     }
   }
 
@@ -520,13 +566,13 @@
         fx.fillStyle(a.type==="sentinel"?0xffbd6d:0xe96c7e,.95).fillRect(e.x-17,e.y-39,34*a.hp/a.maxHp,4);
       }
       for(const b of s.ahProjectiles.getChildren().slice())if(b.active&&(s.time.now>b.ahEnd||b.x<0||b.x>WORLD.width||b.y<0||b.y>WORLD.height))b.destroy();
-      updateSurge(s);drawUI(s);
+      reinforce(s);updateSurge(s);drawUI(s);
     },
     cleanupSector(s){
       if(!s||s.rfClosed)return;
       s.rfClosed=true;
       if(s.rf?.id&&!["complete","recording","pending","restarting"].includes(s.rf.status))
-        void request(s,"abandon",{runId:s.rf.id}).catch(()=>{});
+        void request(s,"abandon",withDifficulty({runId:s.rf.id},s.rf.veteran)).catch(()=>{});
       s.rfControls?.dispose();s.scale?.off("resize",s.rfResize);
       if(s.ahEnemies&&s.rfGraphics)disposeStage(s);
       s.rfFx?.dispose();
@@ -534,8 +580,8 @@
   });
 
   async function open(run,request,onClose,progress){
-    if(!validRun(run)||typeof request!=="function")return false;
+    if(!validRun(run,0,isVeteran(run))||typeof request!=="function")return false;
     return runtime.open({sectorId:ID,combatProfile:run.build.combatProfile,threatTier:"standard",launch:{run,request,progress},onClose});
   }
-  w.AlphaRelayFrontier=Object.freeze({open,close:runtime.close,isOpen:runtime.isOpen,projectGrowth,skillValues});
+  w.AlphaRelayFrontier=Object.freeze({open,close:runtime.close,isOpen:runtime.isOpen,projectGrowth,skillValues,verifyVeteranAccess});
 })(window);

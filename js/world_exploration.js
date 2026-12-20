@@ -684,7 +684,7 @@
       const description = typeof sector?.description === "string" && sector.description.trim() ? sector.description.trim() : "No sector description supplied.";
       return `<article class="world-exploration-v2-sector" data-sector-id="${escapeHtml(sector.id)}"><div><p class="world-exploration-v2-state">${escapeHtml(surfaceStateLabel(sector))}</p><h4>${escapeHtml(formatSectorName(sector))}</h4><p>${escapeHtml(description)}</p><p class="world-exploration-v2-meta">${escapeHtml(surfaceRequirementsSummary(sector))}</p></div><button class="world-exploration-v2-open" type="button" data-we-surface-sector="${escapeHtml(sector.id)}">View sector</button></article>`;
     }).join("");
-    container.innerHTML = `<section class="world-exploration-v2-surface"><header class="world-exploration-v2-head"><h3>WORLD EXPLORATION</h3><span>${escapeHtml(`${visibleSectors.length} sector${visibleSectors.length === 1 ? "" : "s"}`)}</span></header><div class="world-exploration-v2-list">${frontierEnabled() ? '<article class="world-exploration-v2-sector"><div><p class="world-exploration-v2-state">REAL-TIME EXPEDITION</p><h4>Relay Frontier</h4><p>Clear three arenas to earn character XP. Starting again replaces an unfinished run.</p></div><button class="world-exploration-v2-open" type="button" data-we-frontier>Start expedition</button></article>' : ""}${sectors}</div></section>`;
+    container.innerHTML = `<section class="world-exploration-v2-surface"><header class="world-exploration-v2-head"><h3>WORLD EXPLORATION</h3><span>${escapeHtml(`${visibleSectors.length} sector${visibleSectors.length === 1 ? "" : "s"}`)}</span></header><div class="world-exploration-v2-list">${frontierEnabled() ? '<article class="world-exploration-v2-sector"><div><p class="world-exploration-v2-state">REAL-TIME EXPEDITION</p><h4>Relay Frontier</h4><p>Clear three arenas to earn character XP. Starting again replaces an unfinished run.</p></div>' + (frontierVeteranUnlocked() ? '<div>' : '') + '<button class="world-exploration-v2-open" type="button" data-we-frontier>Start expedition</button>' + (frontierVeteranUnlocked() ? '<button class="world-exploration-v2-open" type="button" data-we-frontier="veteran">Enter Veteran</button></div>' : '') + '</article>' : ""}${sectors}</div></section>`;
     pathModule()?.destroyTacticalStage?.("surface_catalog");
   }
 
@@ -709,7 +709,7 @@
     const surfaceBack = event.target?.closest?.("[data-we-surface-back]");
     if (surfaceBack) { event.preventDefault(); closePanelView(); return; }
     const frontierButton = event.target?.closest?.("[data-we-frontier]");
-    if (frontierButton) { event.preventDefault(); void openFrontier({opener:frontierButton}); return; }
+    if (frontierButton) { event.preventDefault(); void openFrontier({opener:frontierButton,veteran:frontierButton.dataset.weFrontier==="veteran"}); return; }
     const sectorButton = event.target?.closest?.("[data-we-surface-sector]");
     if (sectorButton) { event.preventDefault(); openSector(sectorButton.getAttribute("data-we-surface-sector")); return; }
     const threatButton = event.target?.closest?.("[data-we-threat-tier]");
@@ -1130,7 +1130,9 @@
 
   let frontierOpening = false;
   const frontierEnabled = () => state.projectionAccount === accountScope() && state.projection?.frontierEnabled === true;
-  async function openFrontier({opener, fromHub=false, suspend}={}) {
+  const frontierVeteranUnlocked = () => frontierEnabled() && state.projection?.frontierVeteranUnlocked === true;
+  async function openFrontier({opener, fromHub=false, suspend, veteran=false}={}) {
+    if (veteran&&!frontierVeteranUnlocked()) return false;
     if ((!fromHub && !frontierEnabled()) || frontierOpening || state.requestBusy || byId(RELAY_ROOM_ROOT_ID)) return false;
     const post=apiPost();
     if (typeof post!=="function") return false;
@@ -1153,16 +1155,17 @@
       const request=(action,body)=>current()?post(`/webapp/world-exploration/frontier/${action}`,body):Promise.reject(new Error("session_changed"));
       const game=await window.AHBootLoaders?.ensureRelayFrontierLoaded?.(post,window.Telegram?.WebApp);
       if(!game || !current() || !sourceIsCurrent() || byId(RELAY_ROOM_ROOT_ID)) return false;
-      const raw=await request("start",{restart:true});
+      if(veteran&&(!await game.verifyVeteranAccess?.(request)||!current()||!sourceIsCurrent()))throw new Error("Veteran unavailable");
+      const raw=await request("start",veteran?{restart:true,difficulty:"veteran"}:{restart:true});
       const run=(raw?.data||raw)?.run;
-      if(raw?.ok!==true||!run)throw new Error("Expedition unavailable");
+      if(raw?.ok!==true||!run||(veteran?(run.difficulty!=="veteran"||run.encounterVersion!=="veteran-1"):!!run.difficulty))throw new Error("Expedition unavailable");
       if(!current()||!sourceIsCurrent()){
-        void request("abandon",{runId:run.id}).catch(()=>{});return false;
+        void request("abandon",veteran?{runId:run.id,difficulty:"veteran"}:{runId:run.id}).catch(()=>{});return false;
       }
       restore=fromHub?suspend?.():suspendActivePresentation();
       try { window.Telegram?.WebApp?.expand?.(); } catch (_) {}
       const ok=await game.open(run,request,returnToSource,(raw?.data||raw).progress);
-      if(!ok)void request("abandon",{runId:run.id}).catch(()=>{});
+      if(!ok)void request("abandon",veteran?{runId:run.id,difficulty:"veteran"}:{runId:run.id}).catch(()=>{});
       if(!ok)returnToSource();
       return ok;
     }catch(_){

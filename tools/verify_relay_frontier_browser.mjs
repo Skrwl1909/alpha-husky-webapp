@@ -5,6 +5,7 @@ import {createReadStream,existsSync,statSync,readFileSync} from "node:fs";
 import {resolve,extname} from "node:path";
 import {performance} from "node:perf_hooks";
 const serve=process.argv.includes("--serve");
+const veteranTest=process.env.VETERAN==="1";
 const profiles=JSON.parse(readFileSync(new URL("./fixtures/relay_frontier_builds.json",import.meta.url)));
 const html=`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><style>body{background:#07111b;color:#f4fbff;font:16px system-ui}#mapBack.is-action-sector-suspended{visibility:hidden}button{min-height:44px}</style>
 <section id="mapBack"><div id="surface"></div></section>
@@ -16,20 +17,23 @@ if(matchMedia("(max-width: 768px)").matches || matchMedia("(pointer: coarse)").m
  document.documentElement.classList.add("ah-perf-lite");
  document.body.classList.add("ah-perf-lite");
 }
-const enabled=!params.has("off");let simRun=null,simCount=0,lost=false;
+const enabled=!params.has("off"), veteranUnlocked=params.has("veteran");let simRun=null,simCount=0,lost=false;
 window.calls=[];
 const profile=high?${JSON.stringify(profiles.equipped)}:${JSON.stringify(profiles.fresh)};
 const sector={id:"relay_fringe_02",name:"Deep Carrier",geometry:{x:3,y:3,width:10,height:10},status:"unlocked"};
 const growth={version:3,heroes:[{heroId:"alpha",discipline:high?"vanguard":null,ranks:high?{"alpha-strike":2,"alpha-howl":1,"alpha-rend":2}:{}},{heroId:"u02",discipline:null,ranks:{}},{heroId:"u03",discipline:null,ranks:{}}]};
 window.apiPost=async(path,body)=>{
  calls.push([path,body]);
- if(path==="/webapp/world-exploration/state")return {ok:true,data:{worldBounds:{width:80,height:80},serverNow:1766250000,sectorCatalog:[sector],combatProfile:profile,frontierEnabled:enabled}};
+ if(path==="/webapp/world-exploration/state")return {ok:true,data:{worldBounds:{width:80,height:80},serverNow:1766250000,sectorCatalog:[sector],combatProfile:profile,frontierEnabled:enabled,frontierVeteranUnlocked:veteranUnlocked}};
  if(path==="/webapp/tactical-foundation/state")return {ok:true,data:{revision:30,playerGrowth:growth}};
  const verb=path.split("/").pop(), put=(extra={})=>({ok:true,run:structuredClone(simRun),...extra});
  if(path.startsWith("/webapp/world-exploration/frontier/")&&enabled){
-  if(verb==="state")return {ok:true,enabled};
-  if(verb==="start"){simRun={id:"test-"+ ++simCount,version:1,stage:0,status:"active",build:{combatProfile:profile,playerGrowth:growth,revision:30}};return put();}
-  if(body.runId!==simRun?.id)throw Error("wrong fixture run");
+  if(verb==="state")return {ok:true,enabled,
+    ...(veteranUnlocked&&body.difficulty==="veteran"&&!params.has("old-backend")?{veteranUnlocked:true,veteranEncounterVersion:"veteran-1"}:{})};
+  if(verb==="start"){
+   if(body.difficulty==="veteran"&&!veteranUnlocked)throw Error("not unlocked");
+   simRun={...(body.difficulty==="veteran"?{difficulty:"veteran",encounterVersion:"veteran-1"}:{}),id:"test-"+ ++simCount,version:1,stage:0,status:"active",build:{combatProfile:profile,playerGrowth:growth,revision:30}};return put();}
+  if(body.runId!==simRun?.id||body.difficulty!==simRun.difficulty)throw Error("wrong fixture run/difficulty");
   if(verb==="abandon"){simRun.status="abandoned";return put();}
   if(verb==="advance"){
    if(body.stage===simRun.stage)simRun.stage++;
@@ -37,7 +41,7 @@ window.apiPost=async(path,body)=>{
    if(simRun.stage===3){
     simRun.status="completed";
     if(!lost){lost=true;throw Error("response lost after commit");}
-    return put({reward:{xp:12,bones:0,scrap:0}});
+    return put({reward:{xp:simRun.difficulty==="veteran"?6:12,bones:0,scrap:0},veteranUnlocked});
    }
    return put();
   }
@@ -117,6 +121,13 @@ try{
  }
  const off=await browser.newPage();await off.goto(base+"/?off");
  await off.getByText("Deep Carrier").waitFor();assert.equal(await off.locator("[data-we-frontier]").count(),0);await off.close();
+ if(veteranTest){
+  const stale=await browser.newPage();await stale.goto(base+"/?veteran&old-backend");
+  await stale.getByRole("button",{name:/Enter Veteran/}).click();
+  await stale.getByRole("button",{name:/Unable to load/}).waitFor();
+  assert.equal(await stale.evaluate(()=>window.calls.filter(([url])=>url.endsWith("/frontier/start")).length),0);
+  await stale.close();console.log("PASS stale map offer cannot launch a Standard run on old API");
+ }
  for(const width of (process.env.WIDTHS||"320,390,430").split(",").map(Number)){
   const high=width!==320&&!process.env.FRESH;
   const captureStart=performance.now();
@@ -124,12 +135,19 @@ try{
   page.setDefaultTimeout(22000);
   const errors=[],requests=[];
   page.on("pageerror",e=>errors.push(e.message));page.on("request",r=>requests.push(new URL(r.url()).pathname));
-  await page.goto(base+(high?"/?high":"/"));const intro=performance.now();
-  await page.getByRole("button",{name:"Start expedition"}).click();
+  await page.goto(base+"/?"+(high?"high":"")+(veteranTest?"&veteran":""));const intro=performance.now();
+  const veteranButton=page.getByRole("button",{name:/Enter Veteran/});
+  await page.getByRole("button",{name:"Start expedition"}).waitFor();
+  assert.equal(await veteranButton.count(),veteranTest?1:0);
+  await (veteranTest?veteranButton:page.getByRole("button",{name:"Start expedition"})).click();
   await page.getByRole("button",{name:/Strike/}).waitFor();
   const first=await facts(page);
   const entry=performance.now()-intro;
   assert.equal(first.hp,high?206:50);
+  if(veteranTest){
+   assert.match(await page.locator("[data-rf-stage]").textContent(),/Veteran/);
+   assert.deepEqual(first.e.map(e=>[e.type,e.max]),[["chaser",24],["chaser",24]]);
+  }
   assert.deepEqual(first.build.growth.ranks,high?[2,2,1]:[0,0,0]);
   assert.equal(first.build.skills.strikeRange,high?110:86);
   assert.equal(first.build.skills.rendTicks,high?5:3);
@@ -183,7 +201,7 @@ try{
        Math.hypot(a.x-f.p.x,a.y-f.p.y)-Math.hypot(b.x-f.p.x,b.y-f.p.y))[0];
     if(!e){await page.waitForTimeout(100);continue;}
     const dx=e.x-f.p.x,dy=e.y-f.p.y,dist=Math.hypot(dx,dy), block=e.type==="sentinel"&&e.status!=="recovery";
-    shield ||= block;
+    shield ||= f.e.some(unit=>unit.type==="sentinel"&&unit.status!=="recovery");
     const pre=f.hp;
     if(!firstHit && used.size && f.e.some(e=>e.hp<e.max)){firstHit=f.clock;}
     if(e.bleed){bleed=true;bleedProof??=e.bleed;}
@@ -210,12 +228,12 @@ try{
    assert.deepEqual(done.perk,high?["edge","echo"]:["guard"]);
    const afterFirst=await page.evaluate(()=>{const d=samples.slice().sort((a,b)=>a-b);return {samples:d.length,p50:d[Math.floor(d.length*.5)],p95:d[Math.floor(d.length*.95)]};});
    console.log("PASS full 390",high?"equipped":"fresh",JSON.stringify({entry,firstHit,firstClear,last:done.clock,firstDamage,bleedProof,hp:done.hp,iterations,frame:afterFirst}));
-   assert(await page.getByText("Received: 12 XP").isVisible());
+   assert(await page.getByText(veteranTest?"Received: 6 XP":"Received: 12 XP").isVisible());
    await page.getByRole("button",{name:"Run again"}).click();
    await page.waitForFunction(()=>observed.rf.status==="active");
    const retry=await facts(page);assert.equal(retry.i,0);assert.equal(retry.hp,high?206:50);assert.deepEqual(retry.perk,[]);
   }else{
-   if(width===320){
+   if(width===320&&!veteranTest){
     // Deterministic low-damage event proof: positions are controlled in this
     // disposable fixture, but cast and damage still go through real game input.
     const before=await page.evaluate(()=>{
@@ -251,6 +269,10 @@ try{
   await page.locator("#alphaExplorationRoom").waitFor({state:"detached"});
   assert(await page.locator("#surface").isVisible());
   assert.deepEqual(errors,[]);
+  if(veteranTest){
+   const requests=await page.evaluate(()=>window.calls.filter(([url])=>url.includes("/frontier/")&&!url.endsWith("/state")));
+   assert(requests.every(([,body])=>body.difficulty==="veteran"));
+  }
   const calls=await page.evaluate(()=>window.calls.map(o=>o[0]));
   assert(calls.every(p=>/^\/webapp\/world-exploration\/(?:state|frontier\/(?:state|start|advance|abandon))$/.test(p)));
   assert.equal(requests.filter(p=>p.includes("phaser.min.js")).length,1);
