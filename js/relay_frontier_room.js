@@ -4,6 +4,8 @@
   const C = w.AlphaSectorCombatConfig, A = w.AlphaRelayFringeActors;
   const ID = "relay_frontier_v1";
   const SKILLS = ["alpha-strike", "alpha-rend", "alpha-howl"];
+  const FX_PREF = "ah.rf.presentation.v1";
+  const preferFull=()=>{try{return w.localStorage.getItem(FX_PREF)==="full";}catch(_){return false;}};
   const LABELS = ["Strike", "Rend", "Howl"];
   const ICONS = ["hud_attack_slash_icon.png", "hud_attack_slash_icon.png", "hud_howl_signal_icon.png"];
   const WORLD = {width:680,height:900,spawn:{x:340,y:710}};
@@ -58,7 +60,9 @@
   .rf-exp .rf-meta{position:absolute;inset:8px 10px auto;padding:8px 10px;border:1px solid #386278;background:#081925e8;border-radius:8px;display:grid;gap:4px}
   .rf-exp .rf-meta strong{font-size:15px;color:#ddfaff}
   .rf-exp .rf-line{display:flex;justify-content:space-between;gap:8px}
-  .rf-exp .rf-meta [data-sound]{min-height:44px;min-width:44px;margin:-6px -4px -4px 0;padding:2px 6px;font-size:10px}
+  .rf-exp .rf-meta .rf-options{display:flex;gap:4px;margin:-6px -4px -4px 0;flex:none}
+  .rf-exp .rf-meta .rf-options button{min-height:44px;min-width:44px;padding:2px 6px;font-size:10px}
+  .rf-exp .rf-meta [data-rf-stage]{align-self:center;min-width:0}
   .rf-exp .rf-meta small,.rf-exp .rf-card small{color:#a9c7d9;font-size:11px}
   .rf-exp .rf-meta progress{width:100%;height:7px;accent-color:#65dbef;display:block}
   .rf-exp .rf-controls{position:absolute;inset:auto 10px max(14px,env(safe-area-inset-bottom)) 10px;display:flex;align-items:end;justify-content:space-between;gap:4px}
@@ -66,7 +70,12 @@
   .rf-exp .rf-thumb{width:30px;height:30px;border-radius:50%;background:#84d8ee98;pointer-events:none}
   .rf-exp .rf-skills{display:flex;align-items:end;gap:4px}
   .rf-exp .rf-skills button{display:grid;align-content:center;min-width:60px;font-size:10px;min-height:58px;justify-items:center;position:relative;overflow:hidden}
-  .rf-exp .rf-skills button[data-skill="2"]{border-color:#7fb4ff;background:#234267e8}
+  .rf-exp .rf-skills button[data-skill="0"]{border-color:#80cfe7;background:linear-gradient(150deg,#244657,#0d2433)}
+  .rf-exp .rf-skills button[data-skill="1"]{border-color:#d78883;background:linear-gradient(150deg,#543239,#201623)}
+  .rf-exp .rf-skills button[data-skill="1"] img{filter:sepia(1) saturate(2.5) hue-rotate(315deg)}
+  .rf-exp .rf-skills button[data-skill="2"]{border-color:#a6b2ff;background:linear-gradient(150deg,#343961,#1b2340)}
+  .rf-exp .rf-skills button:not(:disabled):active{background:#436b7d}
+  .rf-exp .rf-skills button span {color:#f4fbff}
   .rf-exp .rf-skills img{width:24px;height:22px;object-fit:contain;pointer-events:none}
   .rf-exp .rf-skills small{font:600 10px/1.42 system-ui;color:#c2d7ed}
   .rf-exp .rf-choice{position:absolute;inset:0;pointer-events:auto;display:grid;place-items:center;background:#051019a8;padding:14px;overflow:auto}
@@ -80,10 +89,10 @@
   function createUI(s,ctx) {
     const style=document.createElement("style");style.textContent=CSS;
     const ui=document.createElement("div");ui.className="rf-exp";
-    ui.innerHTML=`<section class="rf-meta"><div class="rf-line"><strong data-rf-stage></strong><button type="button" data-sound aria-pressed="true" aria-label="Combat sound">Sound on</button></div>
+    ui.innerHTML=`<section class="rf-meta"><div class="rf-line"><strong data-rf-stage></strong><div class="rf-options"><button type="button" data-fx aria-pressed="false" aria-label="Full combat effects" title="Switch combat effects; gameplay unchanged">FX: Lite</button><button type="button" data-sound aria-pressed="true" aria-label="Combat sound">Sound on</button></div></div>
       <div class="rf-line"><span data-rf-goal></span><span data-rf-hp></span></div><progress aria-label="Health"></progress>
       <small data-rf-tip></small><small data-rf-build hidden></small></section><div class="rf-controls"><button class="rf-stick" type="button" aria-label="Move"><span class="rf-thumb"></span></button>
-      <div class="rf-skills">${LABELS.map((name,i)=>`<button type="button" data-skill="${i}"><img alt="" style="${i===1?"filter:sepia(1) saturate(2) hue-rotate(288deg)":""}" src="/assets/world_exploration/relay_fringe_01/ui/${ICONS[i]}">${name}<small></small></button>`).join("")}</div></div>
+      <div class="rf-skills">${LABELS.map((name,i)=>`<button type="button" data-skill="${i}"><img alt="" src="/assets/world_exploration/relay_fringe_01/ui/${ICONS[i]}"><span>${name}</span><small></small></button>`).join("")}</div></div>
       <div class="rf-choice" hidden><section class="rf-card" aria-live="polite"></section></div>`;
     ctx.mount.querySelector("[data-action-sector-seal]").textContent="EXPEDITION";
     const stage=ctx.mount.querySelector(".ah-exploration-room__stage");
@@ -91,6 +100,17 @@
     const control=new AbortController(), opts={signal:control.signal};
     const stick=ui.querySelector(".rf-stick"), thumb=stick.firstElementChild;
     const q=sel=>ui.querySelector(sel);
+    const motion=w.matchMedia?.("(prefers-reduced-motion: reduce)");
+    const fxButton=q("[data-fx]");
+    function syncFX(){
+      const lite=s.rfFx?.isLite()??s.rfLite;
+      const label=lite?"FX: Lite":"FX: Full";
+      if(fxButton.textContent!==label)fxButton.textContent=label;
+      fxButton.setAttribute("aria-pressed",String(!s.rfLite));
+      fxButton.title=lite&&!s.rfLite?"Full selected; system motion or performance setting limits effects.":"Switch combat effects; gameplay unchanged.";
+    }
+    syncFX();
+    motion?.addEventListener?.("change",()=>{s.rfFx?.changeQuality();syncFX();},opts);
     let pointer=null, sx=0, sy=0;
     const keys=new Set();
     const reset=()=>{
@@ -130,6 +150,11 @@
     },opts);
     ui.addEventListener("click",e=>{
       const btn=e.target.closest("button");if(!btn)return;
+      if(btn.hasAttribute("data-fx")){
+        s.rfLite=!s.rfLite;
+        try{w.localStorage.setItem(FX_PREF,s.rfLite?"lite":"full");}catch(_){}
+        s.rfFx?.changeQuality();syncFX();return;
+      }
       if(btn.hasAttribute("data-sound")){
         const enable=btn.getAttribute("aria-pressed")!=="true";
         btn.setAttribute("aria-pressed",String(enable));btn.textContent=enable?"Sound on":"Sound off";
@@ -213,6 +238,41 @@
     s.rfArt=[];
     s.rfGraphics.clear();s.rfWarnings.clear();
   }
+  function dressStage(s,index,add){
+    const light=s.add.graphics().setDepth(1.5);
+    add(light);
+    const fixtures=[
+      {color:0x7accdf, nodes:[[92,282],[146,403],[530,300],[588,483],[89,634],[550,730],[152,802],[516,801]]},
+      {color:0xffa950, nodes:[[200,580],[252,437],[221,317],[425,590],[442,452],[461,317],[205,718],[453,718]]},
+      {color:0xbca1ff, nodes:[[174,328],[512,328],[202,469],[479,469],[243,555],[437,555],[276,640],[404,640]]},
+    ][index];
+    for(const [x,y] of fixtures.nodes){
+      // Pools of bounced light under the props; never above telegraphs or HP bars.
+      light.fillStyle(fixtures.color,.07).fillEllipse(x,y,111,index===1?112:41);
+      light.fillStyle(fixtures.color,.065).fillEllipse(x,y,70,index===1?86:26);
+    }
+    if(index===0){
+      for(const x of [83,597]){
+        light.lineStyle(3,0x9be7f4,.28).lineBetween(x,268,x,667);
+        for(let y=286;y<=667;y+=62)
+          light.fillStyle(0xc0f1f8,.45).fillRect(x-9,y,18,4);
+      }
+    }else if(index===1){
+      for(const x of [188,491]){
+        light.lineStyle(4,0x5a3520,.72).lineBetween(x,220,x,769);
+        for(let y=242;y<=759;y+=34)
+          light.lineStyle(2,0xf4b36d,.31).lineBetween(x-7,y,x+7,y-10);
+      }
+    }else{
+      for(const x of [178,502]){
+        light.lineStyle(4,0xb1a4f7,.27).lineBetween(x,416,x,537);
+        light.lineStyle(4,0xb1a4f7,.27).lineBetween(x,537,(x+340)/2,637);
+        light.fillStyle(0xd3c3ff,.4).fillRect((x+340)/2-7,637,14,4);
+      }
+      light.lineStyle(2,0xb9abef,.32).strokeEllipse(340,398,302,170);
+    }
+    s.rfFx?.ambience(index,fixtures.color,fixtures.nodes);
+  }
   function stage(s) {
     const r=s.rf,cfg=STAGES[r.index];
     disposeStage(s);
@@ -224,6 +284,7 @@
         .setTint(r.index===0?0x95acb3:0x7c9cac));
       add(s.add.image(340,450,cfg.floor).setDisplaySize(690,890).setDepth(1).setAlpha(.67));
     }else texture(340,450,cfg.floor,868,1152,1);
+    dressStage(s,r.index,add);
     cfg.props.forEach(([x,y,key,width,height])=>texture(x,y,key,width,height,2));
     texture(340,190,cfg.art,280,220,3);
     texture(82,227,"rf02_generator",126,130,4);texture(600,222,"rf02_generator",126,130,4);
@@ -234,7 +295,7 @@
     if(cfg.lanes)cfg.lanes.forEach(([x,y,w0,h0])=>add(s.add.rectangle(x+w0/2,y+h0/2,w0,h0,0xc9864c,.13).setDepth(5).setStrokeStyle(2,0xe39b52,.33)));
     s.ahPlayer.body.reset(WORLD.spawn.x,WORLD.spawn.y);A.syncActorShadow(s.ahPlayer);
     s.cameras.main.centerOn(s.ahPlayer.x,s.ahPlayer.y);
-    if(!s.rfLite)s.cameras.main.fadeIn(175,4,10,16);
+    if(!(s.rfFx?.isLite()??s.rfLite))s.cameras.main.fadeIn(175,4,10,16);
     for(const [x,y,type] of cfg.enemies) {
       const e=A.spawn(s,[x,y,type,1],{id:"frontier"});
       // Fixed encounter tuning: equipment never increases enemy HP or damage.
@@ -306,12 +367,12 @@
     r.index++;stage(s);
   }
   function note(s,msg){s.rf.note=msg;s.rf.noteUntil=s.rf.clock+1250;drawUI(s,true);}
-  function hitPlayer(s,base,projectile=false){
+  function hitPlayer(s,base,projectile=false,incoming=Math.PI/2){
     const r=s.rf;if(r.status!=="active")return;
     const damage=C.incomingPlayerDamage(base,r.build.combat);
     r.hp=Math.max(0,r.hp-Math.max(1,Math.round(damage*(has(s,"guard")?.8:1))));
     s.ahPlayer.setTint?.(0xff8298);s.rfHurtUntil=r.clock+100;
-    s.rfFx?.hurt(s.ahPlayer);
+    s.rfFx?.hurt(s.ahPlayer,incoming);
     if(projectile)A.showProjectileImpact(s,s.ahPlayer.x,s.ahPlayer.y);
     if(!r.hp){r.status="failed";showMenu(s);}
     drawUI(s,true);
@@ -325,15 +386,21 @@
     const actual=Math.min(e.ah.hp,damage);
     e.ah.hp-=actual;
     s.rfFx?.hit(source,e,s.ahPlayer,!e.ah.hp);
-    A.flashEnemy(s,e);A.showCombatNumber(s,e.x,e.y,(source==="bleed"?"Bleed ":"")+actual,source==="bleed"?"#ff839d":"#eafaff");
+    if(source!=="bleed"){
+      A.flashEnemy(s,e);
+      if(s.rfFx&&source==="strike"&&!(s.rfFx?.isLite()??s.rfLite))A.showMeleeHit(s,e,e.x-s.ahPlayer.x,e.y-s.ahPlayer.y);
+    }
+    A.showCombatNumber(s,e.x,e.y,(source==="bleed"?"Bleed ":"")+actual,
+      source==="bleed"?"#ff839d":source==="rend"?"#ffe2bd":source==="howl"?"#d7cdff":"#eafaff",
+      source==="rend"?"16px":source==="bleed"?"11px":"14px");
     if(!s.rfFx&&(source==="strike"||source==="rend")){
       A.showMeleeHit(s,e,e.x-s.ahPlayer.x,e.y-s.ahPlayer.y);
-      if(!s.rfLite)s.cameras.main.shake(55,.0018);
+      if(!(s.rfFx?.isLite()??s.rfLite))s.cameras.main.shake(55,.0018);
     }
     if(!e.ah.hp){
       e.ah.dead=true;e.body.setVelocity(0,0);e.body.enable=false;
       A.showDeathBurst(s,e);
-      s.tweens.add({targets:e,alpha:0,duration:180,onComplete:()=>{A.destroyActorShadow(e);e.destroy();}});
+      s.tweens.add({targets:e,alpha:0,duration:e.ah.type==="sentinel"&&!(s.rfFx?.isLite()??s.rfLite)?295:180,onComplete:()=>{A.destroyActorShadow(e);e.destroy();}});
       if(--r.remaining===0){
         r.status="clearing";r.clearAt=r.clock+350;s.rfControls.reset();
         s.ahProjectiles.clear(true,true);
@@ -346,12 +413,13 @@
     const r=s.rf,c=r.build.combat,k=r.build.skills, time=r.clock,p=s.ahPlayer;
     if(r.status!=="active"||!SKILLS[index]||time<r.ready[index]||document.hidden)return;
     if(index===2){
+      s.rfAttackUntil=time+160;
       const out=C.triggerHowlBurst(s,time,(sc,e,d)=>hit(sc,e,d,"howl"),{cooldownMs:k.howlMs,showVfx:!s.rfFx,damage:Math.round((4+c.howlDamage*.44)*(has(s,"echo")?1.30:1))});
       if(out.activated){s.rfFx?.cast("howl",p,0,C.HOWL_BURST.radius);r.ready[index]=time+k.howlMs;drawUI(s,true);}
       return;
     }
     const range=index===0?k.strikeRange:104;
-    s.rfAttackUntil=time+150;r.ready[index]=time+(index===0?370:2600);
+    s.rfAttackUntil=time+(index===0?130:235);r.ready[index]=time+(index===0?370:2600);
     const targets=livePlayers(s).filter(e=>near(p,e,range)).sort((a,b)=>Math.hypot(p.x-a.x,p.y-a.y)-Math.hypot(p.x-b.x,p.y-b.y));
     const target=targets[0], facing={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]}[p.ahDirection]||[0,-1];
     const aim=target||{x:p.x+facing[0]*range,y:p.y+facing[1]*range};
@@ -390,7 +458,7 @@
     preloadScene:preload,
     createScene(s,ctx){
       s.rfClosed=false;
-      s.rfLite=!!w.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches || document.documentElement.classList.contains("ah-perf-lite");
+      s.rfLite=!preferFull();
       s.rfRequest=ctx.launch.request;
       s.ahBlockers=s.physics.add.staticGroup();
       A.makePlayer(s,WORLD);
@@ -399,7 +467,10 @@
       s.ahEnemies=s.physics.add.group({collideWorldBounds:true});s.ahProjectiles=s.physics.add.group();
       s.physics.add.collider(s.ahPlayer,s.ahEnemies);
       s.physics.add.overlap(s.ahPlayer,s.ahProjectiles,(_,b)=>{
-        if(b.active){const damage=b.ahDamage;b.destroy();hitPlayer(s,damage,true);}
+        if(b.active){
+          const damage=b.ahDamage,velocity=b.body.velocity,incoming=Math.atan2(velocity.y,velocity.x);
+          b.destroy();hitPlayer(s,damage,true,incoming);
+        }
       });
       s.rfGraphics=s.add.graphics().setDepth(12);
       s.rfWarnings=s.add.graphics().setDepth(27);
@@ -433,7 +504,9 @@
           if(--b.left===0)delete a.bleed;
           if(e.ah.dead||r.status!=="active")continue;
         }
-        if(!C.updateHowlKnockback(e,r.clock))A.enemyUpdate(s,e,r.clock,hitPlayer);
+        if(!C.updateHowlKnockback(e,r.clock))A.enemyUpdate(s,e,r.clock,(sc,damage)=>{
+          hitPlayer(sc,damage,false,Math.atan2(p.y-e.y,p.x-e.x));
+        });
         if(r.status!=="active")break;
         if(a.type==="sentinel"&&a.state==="telegraph"){
           const dx=p.x-e.x,dy=p.y-e.y,length=Math.hypot(dx,dy)||1;

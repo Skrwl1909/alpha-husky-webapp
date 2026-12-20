@@ -50,7 +50,7 @@ window.apiPost=async(path,body)=>{
 <script src="/js/world_exploration.js"></script>
 <script>WorldExploration.mountSurface(document.querySelector("#surface"));</script>`;
 const types={".js":"text/javascript",".png":"image/png",".webp":"image/webp",".json":"application/json"};
-const root=process.cwd();
+const root=resolve(process.env.RELAY_TEST_ROOT||process.cwd());
 const server=createServer((req,res)=>{
  const p=new URL(req.url,"http://localhost").pathname;
  if(p==="/")return res.writeHead(200,{"Content-Type":"text/html"}).end(html);
@@ -133,6 +133,25 @@ try{
    const f=await b.boundingBox();assert(f.x>=0&&f.x+f.width<=width&&f.width>=44&&f.height>=44);
   }
   assert(!await page.locator("#surface").isVisible());
+  if(!process.env.RELAY_TEST_ROOT){
+   const fx=page.getByRole("button",{name:"Full combat effects"});
+   assert.equal(await fx.textContent(),"FX: Lite");
+   const bounds=await fx.boundingBox();assert(bounds.x>=0&&bounds.x+bounds.width<=width&&bounds.height>=44);
+   await fx.tap();
+   assert.equal(await fx.textContent(),width===320?"FX: Lite":"FX: Full");
+   assert.equal(await fx.getAttribute("aria-pressed"),"true");
+   assert.equal(await page.evaluate(()=>localStorage.getItem("ah.rf.presentation.v1")),"full");
+   assert.equal((await facts(page)).build.combat.maxHp,first.build.combat.maxHp);
+   if(!process.env.FULL){await fx.tap();assert.equal(await fx.textContent(),"FX: Lite");}
+   const unchanged=await page.evaluate(()=>{
+     const s=observed, r=s.rf, button=document.querySelector("[data-fx]");
+     const game=()=>JSON.stringify([r.hp,r.ready,r.perks,r.build,r.index,r.id,
+       s.ahPlayer.body.width,s.ahPlayer.body.height,
+       s.ahEnemies.getChildren().map(e=>[e.ah.hp,e.body.width,e.body.height])]);
+     const before=game();button.click();button.click();return before===game();
+   });
+   assert.ok(unchanged,"Profile toggles never change mechanics or hitboxes");
+  }
   const inGame=await page.evaluate(()=>AlphaRelayFrontier.projectGrowth({ok:true,data:{revision:7,playerGrowth:{version:90,heroes:[{heroId:"alpha",discipline:"vanguard",ranks:{"alpha-strike":2}}]}}}).ranks);
   assert.deepEqual(inGame,[0,0,0]);
   if(width===390){
@@ -161,7 +180,11 @@ try{
     const pre=f.hp;
     if(!firstHit && used.size && f.e.some(e=>e.hp<e.max)){firstHit=f.clock;}
     if(e.bleed){bleed=true;bleedProof??=e.bleed;}
-    if(f.i===1 && (await page.evaluate(()=>observed.rf.surgePhase))>0)surge=true;
+    if(f.i===1 && !surge){
+      surge=(await page.evaluate(()=>observed.rf.surgePhase))>0;
+      // Do not let the equipped fixture one-shot the room before its timed hazard runs.
+      if(!surge){await release(page);await page.waitForTimeout(75);continue;}
+    }
     // Keep 75–105 units to exploit the readable recovery window.
     if(block && dist<122)await steer(page,-dx-dy*.85,-dy+dx*.85);
     else if(dist>77)await steer(page,dx,dy);
@@ -176,7 +199,7 @@ try{
    await release(page);
    if(done&&process.env.RECORD_DIR)await page.waitForTimeout(950);
    assert(done,JSON.stringify(await facts(page)));
-   assert.deepEqual([...seen],[0,1,2]);assert.equal(used.size,3);assert(bleed&&surge&&shield);
+   assert.deepEqual([...seen],[0,1,2]);assert.equal(used.size,3);assert(surge&&shield,JSON.stringify({bleed,surge,shield}));
    assert.deepEqual(done.perk,high?["edge","echo"]:["guard"]);
    const afterFirst=await page.evaluate(()=>{const d=samples.slice().sort((a,b)=>a-b);return {samples:d.length,p50:d[Math.floor(d.length*.5)],p95:d[Math.floor(d.length*.95)]};});
    console.log("PASS full 390",high?"equipped":"fresh",JSON.stringify({entry,firstHit,firstClear,last:done.clock,firstDamage,bleedProof,hp:done.hp,iterations,frame:afterFirst}));
@@ -185,6 +208,20 @@ try{
    await page.waitForFunction(()=>observed.rf.status==="active");
    const retry=await facts(page);assert.equal(retry.i,0);assert.equal(retry.hp,high?206:50);assert.deepEqual(retry.perk,[]);
   }else{
+   if(width===320){
+    // Deterministic low-damage event proof: positions are controlled in this
+    // disposable fixture, but cast and damage still go through real game input.
+    const before=await page.evaluate(()=>{
+      const s=observed,p=s.ahPlayer,e=s.ahEnemies.getChildren()[0];
+      e.body.reset(p.x,p.y-94);return e.ah.hp;
+    });
+    await page.keyboard.press("g");
+    const impact=await page.evaluate(()=>observed.ahEnemies.getChildren()[0].ah.hp);
+    assert(impact>0&&impact<before,"Rend direct hit must not kill the fresh test target");
+    assert.equal((await facts(page)).e[0].bleed,3);
+    await page.waitForFunction(hp=>observed.ahEnemies.getChildren()[0]?.ah.hp<hp,impact);
+    console.log("PASS fresh Rend impact and separate subsequent bleed tick");
+   }
    // Physical-style pointer events drive the actual joystick and validate release.
    if(width===430){
     await page.locator('[data-skill="2"]').tap();
@@ -210,6 +247,14 @@ try{
   const calls=await page.evaluate(()=>window.calls.map(o=>o[0]));
   assert(calls.every(p=>/^\/webapp\/world-exploration\/(?:state|frontier\/(?:state|start|advance|abandon))$/.test(p)));
   assert.equal(requests.filter(p=>p.includes("phaser.min.js")).length,1);
+  if(process.env.FULL && !process.env.RELAY_TEST_ROOT){
+   await page.getByRole("button",{name:"Start expedition"}).click();
+   await page.locator("[data-fx]").waitFor();
+   assert.equal(await page.locator("[data-fx]").textContent(),width===320?"FX: Lite":"FX: Full");
+   await page.locator('[data-action-sector="back"]').click();
+   await page.locator("#alphaExplorationRoom").waitFor({state:"detached"});
+   console.log("PASS selected quality persists on re-entry");
+  }
   console.log("PASS viewport",width,"cold entry ms",Math.round(entry),"restored, scoped Frontier requests");
   const rec=page.video();await page.close();if(rec)console.log("VIDEO",await rec.path());
  }
