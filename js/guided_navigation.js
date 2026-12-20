@@ -2,8 +2,29 @@
   "use strict";
 
   const KEY = "ah.ftue.guidedNavigation.v1";
-  let saved = {}, target = null, notice = null, syncing = false;
-  try { saved = JSON.parse(global.localStorage.getItem(KEY) || "{}"); } catch (_) {}
+  let saved = {}, target = null, notice = null, syncing = null, owner, storageKey, retryAfter = 0;
+  function canonicalOwner() {
+    const session = global.__ahAlphaAccountSession;
+    const playerId = global.AHPlayerId?.currentId?.();
+    if (playerId) return "player_" + playerId;
+    if (session) return ""; // Never inherit Telegram/previous profile identity for a bearer session.
+    const tg = global.Telegram?.WebApp;
+    return tg?.initData && tg?.initDataUnsafe?.user?.id ? "telegram_" + tg.initDataUnsafe.user.id : "";
+  }
+  function useCurrentOwner() {
+    const raw = String(canonicalOwner());
+    const next = /^[A-Za-z0-9_-]{1,96}$/.test(raw) ? raw : "";
+    if (next === owner) return;
+    owner = next; retryAfter = 0;
+    storageKey = next ? KEY + ":" + next : null;
+    saved = {};
+    if (!storageKey) return;
+    try {
+      saved = JSON.parse(global.localStorage.getItem(storageKey) || "{}");
+      // The old key is device-wide and has no owner to safely migrate.
+      // A server-confirmed completion still suppresses this hint for every device.
+    } catch (_) {}
+  }
 
   const POST_ROUTES = Object.freeze({
     character: Object.freeze({
@@ -63,7 +84,7 @@
     })
   });
 
-  function persist() { try { global.localStorage.setItem(KEY, JSON.stringify(saved)); } catch (_) {} }
+  function persist() { if (storageKey) try { global.localStorage.setItem(storageKey, JSON.stringify(saved)); } catch (_) {} }
   function read(key) { try { return global.localStorage.getItem(key) || ""; } catch (_) { return ""; } }
   function inputs() { return global.StoryDelivery?.gatherInputs?.() || {}; }
   function firstSignal() { return inputs()?.firstSignal || inputs()?.tutorial?.first_signal || {}; }
@@ -81,6 +102,7 @@
   }
 
   function terminal(id) {
+    useCurrentOwner();
     if (routeScope(id) === "post") return false;
     if (["done", "dismissed"].includes(saved[id]?.status)) return true;
     if (id === "tactical") {
@@ -95,7 +117,7 @@
   function legacyEligible(id) {
     const fs = firstSignal();
     if (!fs.eligible || fs.state !== "COMPLETED" || terminal(id) || global.FirstSessionSpine?.view()?.complete) return false;
-    if (id === "bloodmoon") return fs.world_discovery === "pending" && fs.faction_selected === true;
+    if (id === "bloodmoon") return !!owner && fs.world_discovery === "pending" && fs.faction_selected === true;
     const frame = global.StoryDelivery?.getState?.();
     return frame?.id === "S-TO-DISCOVERY" || frame?.nextMove?.key === "tactical-first-attempt";
   }
@@ -128,6 +150,7 @@
   }
 
   function start(id, options = {}) {
+    useCurrentOwner();
     if (!eligible(id)) return false;
     const scope = routeScope(id);
     if (scope === "post") {
@@ -154,15 +177,18 @@
   }
 
   async function syncCompletion() {
+    useCurrentOwner();
     const fs = firstSignal();
-    if (syncing || !terminal("bloodmoon") || fs.world_discovery !== "pending" || fs.faction_selected !== true) return;
+    const pendingOwner = owner, session = global.__ahAlphaAccountSession;
+    if (!pendingOwner || Date.now() < retryAfter || syncing === pendingOwner || !terminal("bloodmoon") || fs.world_discovery !== "pending" || fs.faction_selected !== true) return;
     const api = global.S?.apiPost || global.apiPost;
     if (!api) return;
-    syncing = true;
+    syncing = pendingOwner; retryAfter = Date.now() + 5000;
     try {
       const result = await api("/webapp/tutorial/action", { action: "world_discovery_dismiss" });
-      if (result?.ok) {
+      if (result?.ok && String(canonicalOwner()) === pendingOwner && session === global.__ahAlphaAccountSession) {
         await global.Onboarding?.refreshContinuity?.();
+        if (String(canonicalOwner()) !== pendingOwner || session !== global.__ahAlphaAccountSession) return;
         global.StoryDelivery?.refreshHub?.("guided_navigation_complete");
         void global.CTA?.refresh?.();
         if (!saved.bloodmoon?.announced) {
@@ -179,7 +205,7 @@
         }
       }
     } catch (_) { /* Persisted completion is retried on the next user interaction/reload. */ }
-    finally { syncing = false; }
+    finally { if (syncing === pendingOwner) syncing = null; }
   }
 
   function finish(id, status = "done") {
@@ -329,9 +355,11 @@
   }
 
   function refresh() {
+    useCurrentOwner();
     observePostArrivals();
 
     const fs = firstSignal();
+    if (owner && fs.world_discovery === "pending" && terminal("bloodmoon")) void syncCompletion();
     // Never let a persisted later-stage target overlay a still-running first mission.
     if (fs.eligible && fs.state !== "COMPLETED") { paint(null); return; }
     if (fs.eligible && fs.state === "COMPLETED") {
@@ -387,12 +415,12 @@
   function reset() {
     saved = {};
     paint(null);
-    try { global.localStorage.removeItem(KEY); } catch (_) {}
+    if (storageKey) try { global.localStorage.removeItem(storageKey); } catch (_) {}
     notifyState();
   }
 
-  function state() { return JSON.parse(JSON.stringify(saved)); }
-  function reached(id) { return !!saved[id]?.reached; }
+  function state() { useCurrentOwner(); return JSON.parse(JSON.stringify(saved)); }
+  function reached(id) { useCurrentOwner(); return !!saved[id]?.reached; }
   function postRoutes() { return Object.keys(POST_ROUTES); }
 
   function init() {
@@ -410,6 +438,7 @@
     }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["style", "class", "hidden", "data-open", "data-map-v2-surface"] });
     global.StoryDelivery?.subscribe?.(refresh);
     global.FirstSessionSpine?.subscribe?.(refresh);
+    global.addEventListener("ah:profile-updated", refresh);
     document.addEventListener("click", () => { void syncCompletion(); });
     refresh(); void syncCompletion();
   }

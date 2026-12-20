@@ -979,6 +979,10 @@
     if (focusedState().world_discovery !== "pending") { close(false); return false; }
     _worldDiscoveryOpen = false;
     close(false);
+    if (window.GuidedNavigation?.terminal?.("bloodmoon")) {
+      window.GuidedNavigation.refresh?.();
+      return false;
+    }
     const started = window.GuidedNavigation?.start("bloodmoon") === true;
     if (!started) return false;
     try {

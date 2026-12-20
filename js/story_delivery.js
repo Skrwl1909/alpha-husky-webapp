@@ -59,6 +59,21 @@
   var returnRequested = false;
   var returnReady = false;
   var returnPromise = null;
+  var returnActor, returnEpoch = 0, returnActivity = false;
+  function requestActor() {
+    return global.__ahAlphaAccountSession || global.Telegram?.WebApp?.initData || null;
+  }
+  function syncReturnActor() {
+    const actor = requestActor();
+    if (returnActor === actor) return;
+    returnActor = actor; ++returnEpoch;
+    returnPromise = null; returnReady = false; returnRequested = false;
+    nextMoveState = { foundation: null, mission: null };
+    STATE.lastScf = null;
+    var root = document.getElementById("hubStoryRoot");
+    if (root) root.textContent = "";
+  }
+
   var nextMoveState = { foundation: null, mission: null };
   var NEXT_MOVE_DISMISSED_KEY = "ah.sd.nextMoveDismissed.v1";
   var lastArrivedId = "";
@@ -107,9 +122,16 @@
   }
 
   function refreshReturnState(activity) {
-    if (returnPromise) return returnPromise;
+    syncReturnActor();
+    if (returnPromise) {
+      if (activity && !returnActivity) return returnPromise.then(() => refreshReturnState(activity));
+      return returnPromise;
+    }
+    const epoch = returnEpoch, actor = returnActor;
+    const current = () => requestActor() === actor && epoch === returnEpoch;
+    returnActivity = !!activity;
     returnRequested = returnRequested || !!readContinuity();
-    returnReady = false;
+    if (activity) returnReady = false;
     returnPromise = Promise.resolve().then(async function () {
       if (!global.Onboarding || !global.Campaign || !global.CTA) return false;
       if (activity) {
@@ -119,7 +141,7 @@
           global.Onboarding.refreshContinuity(),
           global.Campaign.refresh({ strict: true })
         ]);
-        if (initialized.some(r => r.status !== "fulfilled")
+        if (!current() || initialized.some(r => r.status !== "fulfilled")
             || !initialized[1].value || initialized[1].value.ok === false) return false;
         // CTA uses the confirmed Tutorial/Campaign frame; mission and discovery reads
         // now run beside it. Skip ambient Scout reads and unrelated discoveries.
@@ -127,28 +149,34 @@
           global.CTA.refresh({ strict: true }),
           refreshNextMoveState(activity)
         ]);
-        if (refreshed.some(r => r.status !== "fulfilled")
+        if (!current() || refreshed.some(r => r.status !== "fulfilled")
             || !refreshed[0].value || refreshed[1].value === false) return false;
       } else {
-        await global.Onboarding.refreshContinuity();
-        var campaign = await global.Campaign.refresh({ strict: true });
-        if (!campaign || campaign.ok === false) return false;
-        nextMoveState.foundation = null;
-        if (!await global.CTA.refresh({ strict: true })) return false;
-        await Promise.allSettled([
-          Promise.resolve().then(() => refreshNextMoveState(null)),
-          Promise.resolve().then(async () => await global.FtueGrowthP3?.refreshOnReturn?.())
+        const phase = await Promise.allSettled([
+          global.Onboarding.refreshContinuity(),
+          global.Campaign.refresh({ strict: true })
         ]);
+        if (!current() || phase.some(x => x.status !== "fulfilled")
+            || !phase[1].value || phase[1].value.ok === false) return false;
+        // Only the confirmed Tutorial/Campaign → CTA chain gates the Hub.
+        if (!await global.CTA.refresh({ strict: true })) return false;
+        if (!current()) return false;
+        // The next-move data affects recommendation choice, but an unavailable optional
+        // service must never turn a confirmed Campaign/CTA into an error.
+        void refreshNextMoveState(null).catch(() => {});
+        void Promise.resolve().then(() => global.FtueGrowthP3?.refreshOnReturn?.()).catch(() => {});
       }
+      if (!current()) return false;
       returnReady = true;
       return true;
     }).catch(function () { return false; }).finally(function () {
+      if (!current()) return;
       returnPromise = null;
       global.ScoutGuide?.setFresh(returnReady);
       refreshHub("return");
     });
     global.ScoutGuide?.setFresh(false);
-    renderHub(null);
+    if (!returnReady) renderHub(null);
     return returnPromise;
   }
 
@@ -816,7 +844,9 @@
     return base;
   }
 
+  var nextMoveRead = 0;
   async function refreshNextMoveState(activity) {
+    const revision = ++nextMoveRead;
     // Read existing foundation state for established players even when an
     // unconsumed story handoff would otherwise suppress Next Move.
     var inputs = gatherInputs(), fs = firstSignalOf(inputs);
@@ -826,13 +856,15 @@
     if (typeof api !== "function") return !activity;
     // The app transport already observed any First Signal mission response.
     // Preserve it; fetch once only when that path did not supply it.
-    if (!activity) nextMoveState.mission = null;
-    var needMission = !activity || (nextMoveEligible(inputs) && !nextMoveState.mission);
+    var actor = requestActor();
+    var needMission = !nextMoveState.mission && (!activity || nextMoveEligible(inputs));
     var foundation = Promise.resolve().then(() => api("/webapp/tactical-foundation/state", {})).then(out => {
+      if (actor !== requestActor() || revision !== nextMoveRead) return false;
       observeNextMove("/webapp/tactical-foundation/state", out);
       return out?.ok === true && typeof (out.data || out).foundationStage === "string";
     });
     var mission = needMission ? Promise.resolve().then(() => api("/webapp/missions/state", {})).then(out => {
+      if (actor !== requestActor() || revision !== nextMoveRead) return false;
       observeNextMove("/webapp/missions/state", out);
       return out?.ok === true;
     }) : Promise.resolve(true);
@@ -843,8 +875,16 @@
       : /^(forge|skins|quests)$/.test(destination)
         ? discovery?.refreshNextMoveDestination?.(destination)
         : null;
+    if (!activity) {
+      void Promise.resolve(availability).catch(() => {});
+      var optional = await Promise.allSettled([foundation, mission]);
+      if (actor === requestActor() && revision === nextMoveRead) {
+        if (optional[0].status !== "fulfilled" || optional[0].value !== true) nextMoveState.foundation = null;
+        if (optional[1].status !== "fulfilled" || optional[1].value !== true) nextMoveState.mission = null;
+      }
+      return true;
+    }
     var result = await Promise.allSettled([foundation, mission, availability]);
-    if (!activity) return true;
     return result[0].status === "fulfilled" && result[0].value === true
       && result[1].status === "fulfilled" && result[1].value === true
       && result[2].status === "fulfilled" && result[2].value !== false;
@@ -855,7 +895,7 @@
     var data = out.data || out;
     if (path.indexOf("/webapp/tactical-foundation/") === 0 && typeof data.foundationStage === "string") {
       var currentRevision = nextMoveState.foundation?.revision;
-      if (hubActivityNavigation && Number.isFinite(currentRevision) &&
+      if (Number.isFinite(currentRevision) &&
           Number.isFinite(data.revision) && data.revision < currentRevision) return;
       nextMoveState.foundation = data;
     }
@@ -871,7 +911,7 @@
   }
 
   async function openNextMove(expectedKey) {
-    if (!await refreshReturn()) return false;
+    if (!await refreshReturnState({id:"canonical"})) return false;
     var choice = resolve(gatherInputs()).nextMove;
     if (!choice || (expectedKey && expectedKey !== choice.key)) return false;
     return await openConfirmedNextMove(choice);
@@ -1100,6 +1140,7 @@
     var root = ensureHubRoot();
     // Rendering is not authorization. Keep the confirmed card mounted while
     // pending; the tap handler independently validates before opening anything.
+    if (returnPromise && returnReady && root?.hasChildNodes()) return scf;
     if (root?.querySelector(".ahs-activity-list") &&
         (hubActivityNavigation || returnPromise || (!returnReady && (hubActivityRetry || !scf)))) return scf;
     var continuation = returnRequested && returnReady && !returnPromise && scf
@@ -1371,6 +1412,7 @@
     openNextMove: openNextMove,
     validatedHubTacticalEntry: validatedHubTacticalEntry,
     hubObjectiveState: function () {
+      syncReturnActor();
       if (!returnReady || returnPromise) return "unknown";
       var scf = STATE.lastScf;
       return scf?.target && scf.id !== "S-FALLBACK" ? "ready" : "none";

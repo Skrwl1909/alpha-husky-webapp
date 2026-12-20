@@ -74,6 +74,7 @@
   }
 
   function dismiss() {
+    if (saved.introSeen) return;
     saved.introSeen = true;
     persist();
     refresh();
