@@ -1,13 +1,23 @@
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
-import {readFile} from 'node:fs/promises';
+import {mkdir,readFile} from 'node:fs/promises';
+import {execFileSync} from 'node:child_process';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const source=await readFile('js/arena.js');
-const css=await readFile('css/pet_arena.css');
-const app=createServer((q,r)=>{
+const reference=process.env.ARENA_DECISION_BASELINE === "1";
+const evidence=process.env.ARENA_DECISION_EVIDENCE;
+if(evidence) await mkdir(evidence,{recursive:true});
+const file=path=>reference?execFileSync('git',['show','9a75d314:'+path]):readFile(path);
+const source=await file('js/arena.js');
+const css=await file('css/pet_arena.css');
+const app=createServer(async(q,r)=>{
  if(q.url.startsWith('/i.js'))return r.setHeader('Content-Type','text/javascript').end(source);
  if(q.url.startsWith('/css/'))return r.setHeader('Content-Type','text/css').end(css);
- if(q.url==='/')return r.setHeader('Content-Type','text/html; charset=utf-8').end('<meta name="viewport" content="width=device-width, initial-scale=1"><button id="open">Open Arena</button><script src="/i.js"></script><script>Arena.init({apiPost:async(p,b)=>{const r=await fetch(p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b??{})});const o=await r.json();if(!r.ok)throw new Error(o.error);return o;}});open.onclick=()=>Arena.open();</script>'.replace('open.onclick','document.getElementById("open").onclick'));
+ if(q.url==='/')return r.setHeader('Content-Type','text/html; charset=utf-8').end('<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{font:14px system-ui,sans-serif}</style><button id="open">Open Arena</button><script src="/i.js"></script><script src="/js/pet_sprite.js"></script><script>Arena.init({apiPost:async(p,b)=>{const r=await fetch(p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b??{})});const o=await r.json();if(!r.ok)throw new Error(o.error);return o;}});open.onclick=()=>Arena.open();</script>'.replace('open.onclick','document.getElementById("open").onclick'));
+ const path=new URL(q.url,"http://localhost").pathname;
+ if(path==="/js/pet_sprite.js"|| /^\/images\/(?:pet_arena|arena_ranking|pet_progression|pet_motion)\/[\w./-]+\.webp$/.test(path)&&!path.includes("..")){
+  try{return r.setHeader("Content-Type",path.endsWith(".js")?"text/javascript; charset=utf-8":"image/webp").end(await readFile("."+path));}
+  catch{}
+ }
  r.statusCode=404;r.end();
 });
 await new Promise(r=>app.listen(0,'127.0.0.1',r));
@@ -27,7 +37,7 @@ async function open(kind,width){
   let u=new URL(route.request().url());if(u.origin!==url)return route.abort();
   if(!u.pathname.startsWith(p))return route.continue();
   const action=u.pathname.slice(p.length),body=route.request().postDataJSON()??{};log.push({action,body});
-  const pet={id:'pet',name:'QA companion',species:'husky_alpha',archetype:'feral',level:5};
+  const pet={icon:"/images/pet_progression/v1/husky_alpha.webp",id:'pet',name:'QA companion',species:'husky_alpha',archetype:'feral',level:5};
   const model=()=>({pets:[pet],passives:[],selectedPetId:'pet',equippedPetId:'pet',freeLeft:2,available:true,canQueue:true,rankingAvailable:true,queue});
   let dto;
   if(action==='state')dto=model();
@@ -35,11 +45,12 @@ async function open(kind,width){
   else if(action==='async/defense'){
    if(kind==='missing')return route.fulfill({status:404,json:{ok:false,error:'NOT_FOUND'}});
    dto=kind==='legacy'?{defense:null}:{mode:'automatic',defense:{species:'husky_alpha',archetype:'feral',level:5,stats:{}}};
-  }else if(action==='async/discover')dto={rivals:[rival],partial:false,nextCursor:null};
+  }else if(action==='async/discover')dto={rivals:kind==="no-rivals"?[]:[rival],partial:false,nextCursor:null};
   else if(action==='async/history')dto={history:accepted?[{battle,role:'attack',unranked:false,winner:'attacker'}]:[]};
   else if(action==='async/replay')dto=payload;
   else if(action==='async/preview'){
-   dto={...rival,attackerRevision:ar};
+   const archetype=kind==="advantage"?"trickster":kind==="disadvantage"?"mystic":rival.archetype;
+   dto={...rival,...(kind==="disadvantage"?{species:"icywolf_alpha",stats:{strength:0,agility:5,defense:6,vitality:4,luck:3,intelligence:8,privateField:"do not render"}}:{}),archetype,attackerRevision:ar};
    if(body.mode==='ranked')dto.ranked=(['off','cap','pair'].includes(kind)||(kind==='stale-cap'&&log.filter(row=>row.action==='async/preview').length===1))?{available:false,reason:['cap','stale-cap'].includes(kind)?'ASYNC_START_ACCOUNT_LIMIT':kind==='pair'?'ASYNC_RANK_REPEAT_LIMIT':'RANKED_OFF'}:{available:true,expiresAt:Math.floor(Date.now()/1000)+30,ticket};
    if(kind==='pair'&&body.mode==='ranked')dto.ranked.rematch={remaining:0,limit:5,serverNow:1700000000,resetAt:1700000001,availableAt:1700000001};
   }else if(action==='async/ranked-start'){
@@ -65,6 +76,53 @@ async function open(kind,width){
  return {page,d,b,log,errors};
 }
 try{
+ if(reference || evidence){
+  const shot=await open('disadvantage',390);
+  const capture=async name=>{
+   await shot.d.evaluate(async el=>{await document.fonts.ready;await Promise.all(Array.from(el.querySelectorAll("img")).map(img=>img.decode().catch(()=>{})));});
+   if(evidence)await shot.page.screenshot({path:evidence+"/"+(reference?"before":"after")+"-"+name+".png"});
+  };
+  await capture("mode-selection");
+  await shot.b('Browse anonymous companions').click();await shot.b('Check ranked challenge').click();
+  await shot.b('Start ranked battle').waitFor();
+  await capture("opponent-preview");
+  assert.deepEqual(writes(shot.log),[]);
+  await shot.page.close();
+ }
+ if(!reference) {
+ for(const [i,width] of [320,390,430,1280].entries()){
+  const kind=["advantage","disadvantage","on","disadvantage"][i];
+  const t=await open(kind,width);
+  await t.d.getByRole("heading",{name:"Ranked challenge",exact:true}).waitFor();
+  assert.match(await t.d.locator(".pa-fr-find").innerText(),/Ranked and practice share the companion challenge limit/);
+  assert.equal(await t.d.locator(".pa-fr-find .pa-primary").count(),1);
+  await t.b('Browse anonymous companions').click();await t.b('Check ranked challenge').click();
+  await t.b('Start ranked battle').waitFor();
+  const peek=t.d.locator(".pa-fr-showdown");
+  assert.equal(await peek.locator(".pa-decision-role").count(),2);
+  for(const img of await peek.locator(".pa-decision-role img").all())
+   assert.equal(await img.evaluate(async node=>{await node.decode();return node.naturalWidth}),256);
+  const expected=kind==="advantage"?/Advantage vs Trickster · \+10% attack power/:kind==="disadvantage"?/Disadvantage vs Mystic · −10% attack power/:/Same archetype · No attack power modifier/;
+  assert.match(await peek.locator(".pa-decision-matchup").innerText(),expected);
+  if(kind==="disadvantage"){
+   await peek.getByText("Rival combat stats",{exact:true}).click();
+   assert.deepEqual(await peek.locator(".pa-decision-stats dd").allTextContents(),["0","5","6","4","3","8"]);
+   assert.doesNotMatch(await peek.innerText(),/privateField|do not render/);
+  }else await peek.getByText("Rival stats unavailable.",{exact:true}).waitFor();
+  assert.equal(await peek.locator(".pa-owner-avatar").count(),0);
+  assert(await t.d.locator("[data-pa-scroll]").evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  assert((await t.b('Start ranked battle').boundingBox()).height>=44);
+  await t.b('Choose a different opponent').click();
+  await t.b('Check ranked challenge').waitFor();
+  assert.deepEqual(writes(t.log),[]);assert.deepEqual(t.errors,[]);
+  console.log('PASS decision clarity',width,kind);await t.page.close();
+ }
+ const emptyDiscovery=await open('no-rivals',390);
+ await emptyDiscovery.b('Browse anonymous companions').click();
+ await emptyDiscovery.d.getByText('No companions are available right now.',{exact:true}).waitFor();
+ assert.deepEqual(writes(emptyDiscovery.log),[]);await emptyDiscovery.page.close();
+ }
+ if(!reference) {
  const good=await open('on',320);
  assert.equal(await good.d.evaluate(e=>e.scrollWidth<=e.clientWidth),true);
  await good.d.getByText('Your equipped companion can defend automatically while you’re away',{exact:false}).waitFor({timeout:2500}).catch(async err=>{console.error(await good.d.innerText(),good.log);throw err});
@@ -91,7 +149,7 @@ try{
  assert.equal(await off.b('Start ranked battle').count(),0);assert.equal(await off.b('Start battle').count(),0);
  assert.equal(writes(off.log).length,0);
  await off.b('Battle').click();await off.b('Find opponent').click();await off.b('Unranked practice').click();
- await off.b('Preview opponent').click();await off.b('Start battle').waitFor();
+ await off.b('Preview opponent').click();await off.b('Start practice').waitFor();
  assert.deepEqual(off.log.filter(x=>x.action==='async/preview').at(-1).body,{rival:id});
  assert.equal(writes(off.log).length,0);
  for(const kind of ['legacy','missing']){
@@ -161,4 +219,5 @@ try{
  assert.deepEqual(empty.log.find(x=>x.action==='async/preview').body,{rival:id,mode:'ranked'});
  assert.equal(writes(empty.log).length,0);
  console.log('PASS Chromium 320/390/430: chooser no writes; ranked direct and leaderboard exact selectors; positive preview before explicit ranked start; refusal no fallback start; practice explicitly chosen; legacy and missing backend retain explicit live; settled mastery and return preserved.');
+ }
 }finally{await browser.close();await new Promise(r=>app.close(r));}

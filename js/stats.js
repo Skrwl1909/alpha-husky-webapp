@@ -2651,6 +2651,7 @@
     ensureStyles();
     const root = qs("hubGoalRoot");
     if (!root) return;
+    delete root.dataset.confirmedObjective;
 
     if (!_apiPost && typeof window.apiPost === "function") _apiPost = window.apiPost;
     if (!_apiPost && typeof window.S?.apiPost === "function") _apiPost = window.S.apiPost;
@@ -2693,6 +2694,7 @@
       _hubStats = stats;
       _hubStatsSession = hubStatsSession;
       window.dispatchEvent(new Event("ah:hub-progress-changed"));
+      if (statsRes.ok === true) root.dataset.confirmedObjective = "1";
       renderHubGoalCard(stats, _progressionExtras);
       renderHubSignalPathCard(stats, _progressionExtras);
 

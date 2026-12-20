@@ -238,7 +238,7 @@
       // Dedicated cache key so Telegram cannot keep the v2.2.1 IIFE
       // even when window.WEBAPP_VER is stale.
       const prev = global.WEBAPP_VER;
-      global.WEBAPP_VER = "tops-3.9.51-tactical-director-v1-hound-practice-v1-allies-v3-silent-route-return-v1-factory-v1-special-ops-loop-v1-permanent-honor-v1-astra-presentation-v1-next-battle-v1-last-howl-next-v1-combat-vfx-v31-coverage-player-identity-v1";
+      global.WEBAPP_VER = "tops-3.9.52-tactical-director-v1-hound-practice-v1-allies-v3-silent-route-return-v1-factory-v1-special-ops-loop-v1-permanent-honor-v1-astra-presentation-v1-next-battle-v1-last-howl-next-v1-combat-vfx-v31-coverage-player-identity-v1-combat-readability-a";
       try {
         await loadScript("js/tactical_ops.js");
       } finally {
@@ -282,7 +282,7 @@
     }
     const loadScript = getLoadScript();
     return await once("adopt", async () => {
-      await loadScript("js/adopt.js?release=pet-progression-evolution-v1-base-icy-v1");
+      await loadScript("js/adopt.js?release=pet-progression-evolution-v1-base-icy-v1-adoption-d1-portraits");
       try { global.Adopt?.init?.(deps); } catch (_) {}
       return true;
     });
@@ -531,7 +531,7 @@
     }
     const loadScript = getLoadScript();
     return await once("arena", async () => {
-      const path = "js/arena.js?release=pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-icy-shoulder-pilot-1-husky-organic-1-arena-discovery-p0-own-ticket-v1-offline-practice-v1-companion-challenges-v2-rustfang-art-arena-v2-composed-review-settled-mastery-experience-v1-mobile-motion-named-v2-unified-hall-v1-frostbound-sanctuary-v1-base-icy-v1-defense-report-v1-rivalry-preview-v1-native-facing-r1-identity-v1-hall-r2-ring-premium-v1-final-r1-hearth-equipped";
+      const path = "js/arena.js?release=pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-icy-shoulder-pilot-1-husky-organic-1-arena-discovery-p0-own-ticket-v1-offline-practice-v1-companion-challenges-v2-rustfang-art-arena-v2-composed-review-settled-mastery-experience-v1-mobile-motion-named-v2-unified-hall-v1-frostbound-sanctuary-v1-base-icy-v1-defense-report-v1-rivalry-preview-v1-native-facing-r1-identity-v1-hall-r2-ring-premium-v1-final-r1-hearth-equipped-decision-c1";
       try {
         await loadScript(path);
         if (typeof global.Arena?.open !== "function") throw new Error("Pet Arena module unavailable");

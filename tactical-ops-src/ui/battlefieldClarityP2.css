@@ -89,3 +89,37 @@
   #tacticalOpsRoot .t-battle .t-threat-tether-core {stroke:Highlight}
   #tacticalOpsRoot .t-battle .t-p2-threat-readout {color:CanvasText}
 }
+
+/* Player Experience A: one affiliation glyph at the existing ring. Selection
+ * and the legal-target reticle remain independent; glyphs never intercept input. */
+#tacticalOpsRoot .t-battle .t-ownership-glyph {
+  flex:0 0 auto;width:11px;height:11px;pointer-events:none;color:#edf9fc;
+  stroke-width:2.4;
+}
+#tacticalOpsRoot .t-battle .t-field-ownership {
+  position:absolute;left:50%;bottom:-11px;z-index:6;transform:translateX(-50%);
+  width:15px;height:15px;display:grid;place-items:center;pointer-events:none;
+  background:#0a1a25;border:1px solid #a4c4d0;border-radius:3px;
+}
+#tacticalOpsRoot .t-battle .t-field-ownership[data-goal] {border-color:#ffe0a7}
+#tacticalOpsRoot .t-battle .t-ownership-glyph[data-ownership="enemy"] {color:#ffd6bd}
+#tacticalOpsRoot .t-battle .t-p2-active-marker:has(.t-ownership-glyph) {
+  display:flex;gap:3px;white-space:nowrap;
+}
+#tacticalOpsRoot .t-battle .t-p2-active-marker .t-ownership-glyph {width:10px;height:10px}
+#tacticalOpsRoot .t-battle .t-target-assist button > span {
+  display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+#tacticalOpsRoot .t-battle .t-target-assist small {
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+#tacticalOpsRoot .t-battle .t-hud-objective-glyph {width:11px;height:11px;flex:0 0 auto;color:#ffe4b3}
+#tacticalOpsRoot .t-battle .t-command-cue .t-inspected-relation {
+  display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  color:#dcf3fa;font-weight:700;
+}
+@media(forced-colors:active){
+  #tacticalOpsRoot .t-battle .t-field-ownership {background:Canvas;border-color:CanvasText}
+  #tacticalOpsRoot .t-battle .t-ownership-glyph,
+  #tacticalOpsRoot .t-battle .t-ownership-glyph[data-ownership="enemy"],
+  }

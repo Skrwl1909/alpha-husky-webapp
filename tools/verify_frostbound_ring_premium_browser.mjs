@@ -7,7 +7,7 @@ import {mkdir,readFile} from "node:fs/promises";
 import {join,extname} from "node:path";
 import {chromium} from "playwright";
 
-const pre="63a8b8539dd45988258ddc749846317c1fb404cd";
+const pre=process.env.FROSTBOUND_BASELINE || "63a8b8539dd45988258ddc749846317c1fb404cd";
 const files=Object.fromEntries(["js/arena.js","css/pet_arena.css"].map(p=>[p,execFileSync("git",["show",pre+":"+p])]));
 const shots=process.env.FROSTBOUND_CAPTURE;
 const html=`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

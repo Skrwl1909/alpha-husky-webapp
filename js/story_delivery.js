@@ -738,7 +738,7 @@
       Object.values(foundation.operations).some(function (op) { tacticalRun = op && op.activeMissionRun && op.activeMissionRun.runId; return !!tacticalRun; });
     }
     if (!tacticalRun) return null;
-    return { key: "tactical-run:" + tacticalRun, action: "Continue Tactical Ops", reason: "Your squad has an unfinished attempt.", destination: "tactical" };
+    return { key: "tactical-run:" + tacticalRun, action: "Continue Tactical Ops", reason: "Your squad and mission are saved. Review them at the War Table.", destination: "tactical" };
   }
 
   function nextMoveEligible(inputs) {
@@ -747,6 +747,18 @@
     // Existing veterans keep their current primary; completion alone does not enroll them.
     return !!(fs.eligible && fs.state === "COMPLETED" && inputs.campaign?.ok === true
       && camp.markLeft && !isMarkHandoffPending(camp));
+  }
+
+  function nextMoveLabel(choice) {
+    if (choice.destination === "tactical") {
+      if (choice.key.startsWith("tactical-run:")) return "Review saved operation";
+      if (choice.key === "first-session-tactical-run") return "Continue Tactical Ops";
+      if (choice.key.startsWith("first-session-result:")) return choice.action;
+      return "Open Tactical Ops";
+    }
+    if (choice.destination === "mission") return "Open Missions";
+    if (choice.destination === "campaign") return "Continue story";
+    return choice.action;
   }
 
   function resolveNextMove(inputs, base) {
@@ -782,8 +794,8 @@
     return frame({ id: "S-NEXT-MOVE", nextMove: choice,
       returnHook: !!(foundation && spine?.active && choice.key === "tactical-first-attempt"),
       graduationHook: !!(spine && spine.graduationHook),
-      situation: choice.action, why: choice.reason,
-      nextAction: choice.action, goLabel: choice.destination === "tactical" ? "OPEN" : "GO",
+      situation: choice.title || choice.action, why: choice.reason,
+      nextAction: choice.action, goLabel: nextMoveLabel(choice),
       ctaKind: "next_move", target: { type: "open_action", action: "next_move" } });
   }
 
@@ -1104,7 +1116,7 @@
     }
     var arriving = !!(scf && scf.id !== lastArrivedId && (scf.id === "S-FS-WORLD" || (factionHandoff && !factionHandoffSeen)));
     if (scf) lastArrivedId = scf.id;
-    if (!scf) {
+    if (!scf || (hub?.classList.contains("ah-command-v4") && scf.id === "S-FALLBACK")) {
       setHubSignalHeading(false);
       root.innerHTML = "";
       return scf;
@@ -1119,8 +1131,9 @@
           + '<div class="ahs-story-kicker" style="margin-top:12px">NEXT OBJECTIVE</div>'
           : '<div class="ahs-story-kicker">NEXT MOVE</div>';
       root.innerHTML = '<div class="ahs-story-card"><div class="ahs-story-pad">'
-        + returnHook + '<div class="ahs-story-situation">' + esc(scf.situation) + '</div>'
-        + '<div class="ahs-story-next">' + esc(scf.why) + '</div>'
+        + (scf.nextMove.spine || !hub?.classList.contains("ah-command-v4") ? returnHook : "")
+        + '<div class="ahs-story-situation">' + esc(scf.situation) + '</div>'
+        + '<div class="ahs-story-next">' + esc(scf.nextMove.receiptPending ? "Your result isn't confirmed yet. Open it to finish saving." : scf.why) + '</div>'
         + '<button type="button" class="ahs-story-go" data-next-move-go>' + esc(scf.goLabel) + '</button>'
         + '<button type="button" class="ahs-story-go" data-next-move-dismiss>Not now</button>'
         + '<small role="status" data-next-move-status></small></div></div>';
@@ -1226,15 +1239,18 @@
     }
     setHubSignalHeading(false);
     var storyLead = !!continuityFrame(gatherInputs(), scf);
-    var go = factionHandoff ? (scf.goLabel || "Pick Faction") : (continuation ? "CONTINUE" : (scf.goLabel || scf.nextAction || "Go"));
+    var compactObjective = hub?.classList.contains("ah-command-v4") && !scf.firstSession;
+    var go = factionHandoff ? (scf.goLabel || "Pick Faction") : (continuation && !compactObjective ? "CONTINUE" : (scf.goLabel || scf.nextAction || "Go"));
     root.innerHTML = ""
       + "<div class=\"ahs-story-card" + (arriving ? " ahs-arrive" : "") + "\">"
       + "  <div class=\"ahs-story-pad\">"
-      + (factionHandoff ? "" : "    <div class=\"ahs-story-kicker\">" + (continuation ? "CONTINUE THE SIGNAL" : "CURRENT SITUATION") + "</div>")
+      + (compactObjective || factionHandoff ? "" : "    <div class=\"ahs-story-kicker\">" + (continuation ? "CONTINUE THE SIGNAL" : "CURRENT SITUATION") + "</div>")
       + (continuation && continuation.lastBeat && (!factionHandoff || continuation.lastBeat !== scf.changed) ? "<div class=\"ahs-story-next\"><b>LAST:</b> " + esc(continuation.lastBeat) + "</div>" : "")
       + "    <div class=\"ahs-story-situation\">" + esc(scf.situation) + "</div>"
       + (factionHandoff && scf.changed ? "<div class=\"ahs-story-gain\">" + esc(scf.changed) + "</div>" : ((continuation && scf.changed) ? "<div class=\"ahs-story-next\"><b>NOW:</b> " + esc(scf.changed) + "</div>" : ""))
-      + "    <div class=\"ahs-story-next\"><b>NEXT:</b> " + esc(scf.nextAction) + "</div>"
+      + (compactObjective
+        ? (scf.why && scf.why !== scf.situation ? '<div class="ahs-story-next">' + esc(scf.why) + '</div>' : "")
+        : '    <div class="ahs-story-next"><b>NEXT:</b> ' + esc(scf.nextAction) + '</div>')
       + (scf.target
         ? "    <button type=\"button\" class=\"ahs-story-go\" data-story-go=\"1\">" + esc(go) + "</button>"
         : "")
@@ -1354,6 +1370,11 @@
     observeNextMove: observeNextMove,
     openNextMove: openNextMove,
     validatedHubTacticalEntry: validatedHubTacticalEntry,
+    hubObjectiveState: function () {
+      if (!returnReady || returnPromise) return "unknown";
+      var scf = STATE.lastScf;
+      return scf?.target && scf.id !== "S-FALLBACK" ? "ready" : "none";
+    },
     getHubTacticalContext: function () {
       if (!returnReady || returnPromise) return "";
       if (acceptedTacticalRun()) return "Saved operation ready to resume";

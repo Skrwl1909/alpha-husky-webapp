@@ -7,7 +7,7 @@ import {CampaignTransmission} from "./CampaignTransmission";
 import {COLD_ID,COLD_APPROACH_DISPLAY} from "../host/campaignC1";
 import {CounterstrikeSignal} from "./Counterstrike";
 import { CommanderPortrait } from "./PlayerIdentity";
-import { deriveBattlePresentation, cellTouchStyle } from "./battlePresentation";
+import { battleObjectiveUnitId, battleUnitLabel, deriveBattlePresentation, cellTouchStyle, type UnitOwnership } from "./battlePresentation";
 import { jammerRoute, missionHud, recoverSignalOpen } from "../combat/missionRules";
 import { getMissionDef, missionBattlefield } from "../data/operations";
 import { LastHowlHud } from "./LastHowl";
@@ -16,7 +16,7 @@ import { signalTrialRevision } from "../data/signalTrials";
 import { resolveCurrentEncounter } from "../data/onboarding";
 import { foundationBattleGuidance } from "./playerGuidance";
 import { Fragment, Profiler, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { Axe, ChevronDown, ChevronsRight, Crosshair, HeartPulse, Radio, LogOut, PawPrint, Shield, Slash, Swords, Target, Volume2, VolumeX } from "lucide-react";
+import { Axe, ChevronDown, ChevronsRight, Crosshair, HeartPulse, Radio, LogOut, PawPrint, Shield, Slash, Swords, Target, UserRound, Volume2, VolumeX } from "lucide-react";
 import { useBattleStore, moveCellsNow, skillFailureGuidance } from "../store/battleStore";
 import { fieldPercent, fieldPercentForGrid, cellKey, chebyshev } from "../combat/movement";
 import { availableSkills } from "../combat/skills";
@@ -110,6 +110,11 @@ function roleClass(unit: CombatUnit): string {
   return "";
 }
 
+function OwnershipGlyph({ kind }: { kind: UnitOwnership }) {
+  const Icon = kind === "hero" ? UserRound : kind === "companion" ? PawPrint : kind === "ally" ? Shield : Swords;
+  return <Icon className="t-ownership-glyph" data-ownership={kind} aria-hidden="true" focusable="false" />;
+}
+
 function ActIcon({ archetype }: { archetype?: ActionArchetype }) {
   const props = { className: "t-act-svg", "aria-hidden": true as const };
   if (archetype === "strike") return <Slash {...props} />;
@@ -188,6 +193,7 @@ export function Token({
   inspecting,
   signalCarrier,
   interceptTarget = false,
+  missionTarget = false,
   arriving = false,
   hitReacting = false,
   threatened = false,
@@ -217,6 +223,7 @@ export function Token({
   inspecting: boolean;
   signalCarrier: boolean;
   interceptTarget?: boolean;
+  missionTarget?: boolean;
   arriving?: boolean;
   hitReacting?: boolean;
   threatened?: boolean;
@@ -250,6 +257,7 @@ export function Token({
   const tokenRef=useRef<HTMLDivElement>(null);
   const pos = arena ? fieldPercentForGrid(unit.c,unit.r,arena.cols,arena.rows) : fieldPercent(unit.c, unit.r);
   const hp = shownHp ?? unit.hp;
+  const affiliation = battleUnitLabel(unit, missionTarget);
   const inspectUnit = useBattleStore((s) => s.inspectUnit);
   const selectTarget = useBattleStore((s) => s.selectTarget);
   const busy = useBattleStore((s) => s.busy);
@@ -440,7 +448,9 @@ export function Token({
       {/* A travel ghost or confirmed reaction does not have a stable place for
           the floating label. Keep the existing ring and Acting Unit HUD. */}
       {selected && !unit.defeated && (arena || hp > 0 && !travelGhost && !hitReacting)
-        ? <span className="t-p2-active-marker" aria-hidden="true">ACTIVE</span> : null}
+        ? <span className="t-p2-active-marker" aria-hidden="true">{!arena && <OwnershipGlyph kind={affiliation.kind} />}ACTIVE</span> : null}
+      {!arena && !selected && !unit.defeated && hp > 0 && !travelGhost && !hitReacting
+        ? <span className="t-field-ownership" data-goal={missionTarget || undefined} aria-hidden="true"><OwnershipGlyph kind={affiliation.kind} /></span> : null}
       {threatened && !unit.defeated ? <span className="t-p2-threat-marker" aria-hidden="true">!</span> : null}
       {targeting && validTarget && !unit.defeated ? (
         <span className={`t-target-reticle ${unit.team}`} aria-hidden="true">
@@ -521,7 +531,7 @@ export function Token({
         disabled={arena?.busy ?? busy}
         data-unit-id={unit.id}
         style={{ left: `${pos.x}%`, top: `${pos.y}%`, ...cellTouchStyle(unit.r, arena?.cols ?? GRID_COLS, arena?.rows ?? GRID_ROWS) } as CSSProperties}
-        aria-label={`${unit.name}. ${hp}/${unit.maxHp} HP${threatened ? ". Within a confirmed enemy attack area" : ""}${targeting && validTarget ? ". Legal target" : ""}`}
+        aria-label={`${unit.name}.${arena ? "" : ` ${affiliation.text}.${selected ? " Active unit." : ""}`} ${hp}/${unit.maxHp} HP${threatened ? ". Within a confirmed enemy attack area" : ""}${targeting && validTarget ? ". Legal target" : ""}`}
         onClick={(e) => {
           e.stopPropagation();
           unlockAudio();
@@ -546,6 +556,7 @@ function HudPortrait({ unit, historical }: { unit: CombatUnit; historical: boole
 
 function StatusStrip({historical}:{historical:boolean}) {
   const inspectId = useBattleStore((s) => s.battle.inspectId);
+  const objectiveUnitId = useBattleStore(s => battleObjectiveUnitId(s.battle));
   const activeId = useBattleStore((s) => s.battle.activeId);
   const units = useBattleStore((s) => s.battle.units);
   const displayHp = useBattleStore((s) => s.displayHp);
@@ -558,6 +569,9 @@ function StatusStrip({historical}:{historical:boolean}) {
   const inspected = units.find(u => u.id === inspectId);
   if (!unit) return null;
   const hp = displayHp[unit.id] ?? unit.hp;
+  const affiliation = battleUnitLabel(unit, objectiveUnitId === unit.id);
+  const inspectedText = inspected && inspected.id !== unit.id
+    ? `${inspected.name} · ${battleUnitLabel(inspected, objectiveUnitId === inspected.id).text}` : null;
   const isAlpha = unit.role === "alpha" || unit.defId === "alpha" || unit.id === "alpha";
   const power = confirmedRunCombatPower(progression, currentRunKey);
   const acceptedStats = isAlpha ? power?.profile.alpha :
@@ -570,14 +584,15 @@ function StatusStrip({historical}:{historical:boolean}) {
   const statusNames = unit.statuses.map(status => STATUS_SHORT[status.type]).join(", ");
   const powerLabel = power?.source === "meaningful-power" ? "POWER V1 (TEST)" : "V3";
   const acceptedText = acceptedStats ? `SERVER-LOCKED ${powerLabel} · MAX HP ${acceptedStats.hp} · ATK ${acceptedStats.atk} · DEF ${acceptedStats.def} · SPD ${acceptedStats.spd} · ` : "";
-  const detail = `${acceptedText}${inspected && inspected.id !== unit.id ? `${inspected.name} ${displayHp[inspected.id] ?? inspected.hp}/${inspected.maxHp} HP · ` : ""}${statusNames ? `${statusNames} · ` : ""}LIVE ATK ${atk} · DEF ${defn} · SPD ${effectiveSpd(unit)} · MOV ${unit.move}${kit ? ` · ${kit}` : ""}`;
+  const detail = `${acceptedText}${inspected && inspected.id !== unit.id ? `${inspectedText} · ${displayHp[inspected.id] ?? inspected.hp}/${inspected.maxHp} HP · ` : ""}${statusNames ? `${statusNames} · ` : ""}LIVE ATK ${atk} · DEF ${defn} · SPD ${effectiveSpd(unit)} · MOV ${unit.move}${kit ? ` · ${kit}` : ""}`;
   return (
-    <button type="button" title={expanded ? detail : undefined} className={`t-status t-hud-card ${expanded ? "is-expanded" : ""} ${unit.team}${isAlpha ? " is-alpha" : ""}`} onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} aria-label={`Acting unit: ${unit.name}, ${hp} of ${unit.maxHp} HP. ${expanded ? detail + ". Tap to close details" : `${acceptedStats ? `Server-confirmed ${powerLabel} power. ` : ""}${statusNames ? statusNames + ". " : ""}Toggle combat details`}`}>
+    <button type="button" title={expanded ? detail : undefined} className={`t-status t-hud-card ${expanded ? "is-expanded" : ""} ${unit.team}${isAlpha ? " is-alpha" : ""}`} onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} aria-label={`${activeId === unit.id ? "Acting unit" : "Squad"}: ${unit.name}. ${affiliation.text}. ${hp} of ${unit.maxHp} HP. ${!expanded && inspectedText ? `Inspecting: ${inspectedText}. ` : ""}${expanded ? detail + ". Tap to close details" : `${acceptedStats ? `Server-confirmed ${powerLabel} power. ` : ""}${statusNames ? statusNames + ". " : ""}Toggle combat details`}`}>
       <HudPortrait key={unit.id} unit={unit} historical={historical} />
       <div className="t-status-main">
-        <small className="t-hud-v3-kicker">{unit.team === "enemy" ? "Enemy acting" : activeId ? "Acting unit" : "Squad"}</small>
+        <small className="t-hud-v3-kicker">{activeId === unit.id ? "Active" : "Squad"} · {affiliation.short}</small>
         <div className="t-status-head">
           <div className="t-status-name">{unit.name}</div>
+          {objectiveUnitId === unit.id && <Target className="t-hud-objective-glyph" aria-label="Mission target" />}
           {acceptedStats ? <span className="t-run-power-chip" title={`Server-frozen ${powerLabel} for this accepted run`}>{powerLabel}</span> : null}
           {primaryStatus ? <span className={`t-chip t-status-effect ${isBuff(primaryStatus.type) ? "buff" : "debuff"}`}>{STATUS_SHORT[primaryStatus.type]}</span> : null}
           {isAlpha && !historical && equippedPet ? <span className="t-status-pet" title={equippedPet.name}><PawPrint className="t-ico" aria-hidden="true" /></span> : null}
@@ -988,6 +1003,8 @@ export function BattleScreen() {
     !!effect.actorId && !!effect.from && effects.findIndex(other => other.actorId === effect.actorId) === index);
   const threats = presentation.threats;
   const actor = presentation.actor;
+  const focusedUnit = presentation.mode === "READ" && inspectId !== actor?.id
+    ? units.find(unit => unit.id === inspectId && !unit.defeated && unit.hp > 0) : null;
   const { trace, clearTrace } = useMoveTrace(actor, battle.unitTurn);
   const moveFrom = trace && fieldPercent(trace.from.c, trace.from.r);
   const moveTo = trace && fieldPercent(trace.to.c, trace.to.r);
@@ -997,7 +1014,7 @@ export function BattleScreen() {
     : ticker === skillFailureGuidance("need-target") || ticker === skillFailureGuidance("invalid-target")
       ? presentation.targetIds.length
         ? ticker === skillFailureGuidance("need-target") ? "Missed. Choose a highlighted target." : "Not legal. Choose a highlighted target."
-        : "No legal target here. Cancel aiming to reposition."
+        : "No legal targets. Cancel aiming to choose another action."
       : null;
   const aimedEffect = actor && aimedSkill ? skillEffectView(aimedSkill, actor.growth,
     aimedSkill.cooldownMax + supportCooldownExtra(battle.directive, actor, aimedSkill)) : null;
@@ -1079,6 +1096,9 @@ export function BattleScreen() {
           <div className={`t-command-cue${combatMoment ? " t-master-moment-cue" : ""}`} role="status" aria-live="polite" aria-atomic="true">
             <p><strong><span className="t-hud-v3-state" aria-hidden="true" />{presentation.title}</strong><span>{presentation.mode === "REACT" ? presentation.detail : targetingFeedback ?? presentation.detail}</span></p>
             {presentation.mode === "REACT" && targetingFeedback ? <small>{targetingFeedback}</small> : null}
+            {focusedUnit ? <small className="t-inspected-relation">
+              {focusedUnit.name} · {battleUnitLabel(focusedUnit, focusedUnit.id === presentation.objectiveUnitId).text}
+            </small> : null}
             {presentation.mode === "REACT" && presentation.threatenedAllyNames.length
               ? <small className="t-p2-threat-readout">AT RISK · {presentation.threatenedAllyNames.join(" / ")}</small> : null}
             {presentation.targeting && aimedEffect ? <small>{[aimedEffect.geometry, ...aimedEffect.effects].join(" · ")}</small> : null}
@@ -1146,15 +1166,15 @@ export function BattleScreen() {
           {deadMarker?(()=>{
             const pos=fieldPercent(deadMarker.c,deadMarker.r);
             const label=deadAir?.phase==="inspect"?"TERMINAL":deadAir?.phase==="pickup"?"KEY":"EXTRACTION";
-            return <div className="t-terminal" style={{left:`${pos.x}%`,top:`${pos.y}%`}} aria-label={label}><img className="t-objective-marker-art" src={PRESENTATION.signalRecovery} alt=""/><span>{label}</span></div>;
+            return <div className="t-terminal" style={{left:`${pos.x}%`,top:`${pos.y}%`}} role="img" aria-label={`Mission objective: ${label.toLowerCase()}`}><img className="t-objective-marker-art" src={PRESENTATION.signalRecovery} alt=""/><span>{label}</span></div>;
           })():null}
           {!deadAir&&objective?.type === "RECOVER" ? (() => {
             const pos = fieldPercent(objective.terminal.c, objective.terminal.r);
-            return <div className={`t-terminal ${objective.completed ? "complete" : ""}`} style={{ left: `${pos.x}%`, top: `${pos.y}%` }} aria-label="Relay terminal"><img className="t-objective-marker-art" src={PRESENTATION.signalRecovery} alt="" /><span>RELAY</span><small>{objective.completed ? "RECOVERED" : "RECOVER"}</small></div>;
+            return <div className={`t-terminal ${objective.completed ? "complete" : ""}`} style={{ left: `${pos.x}%`, top: `${pos.y}%` }} role="img" aria-label="Mission objective: relay terminal"><img className="t-objective-marker-art" src={PRESENTATION.signalRecovery} alt="" /><span>RELAY</span><small>{objective.completed ? "RECOVERED" : "RECOVER"}</small></div>;
           })() : null}
           {objective?.type === "INTERCEPT" ? (() => {
             const pos = fieldPercent(objective.exit.c, objective.exit.r);
-            return <div className="t-terminal is-courier-exit" style={{ left: `${pos.x}%`, top: `${pos.y}%` }} aria-label="Courier escape exit"><LogOut aria-hidden="true" /><span>EXIT</span></div>;
+            return <div className="t-terminal is-courier-exit" style={{ left: `${pos.x}%`, top: `${pos.y}%` }} role="img" aria-label="Mission objective: courier escape exit"><LogOut aria-hidden="true" /><span>EXIT</span></div>;
           })() : null}
           {reinforcement?.telegraphed && !reinforcement.spawned ? (() => {
             const pos = fieldPercent(reinforcement.spawn.c, reinforcement.spawn.r);
@@ -1232,6 +1252,7 @@ export function BattleScreen() {
                   rc4Reaction={rc4?.phase === "contact" && rc4.targetId === u.id && impactId === u.id ? rc4 : null}
                   inspecting={u.id === inspectId}
                   signalCarrier={u.id === signalCarrierId}
+                  missionTarget={u.id === presentation.objectiveUnitId}
                   interceptTarget={objective?.type === "INTERCEPT" && u.id === objective.targetId}
                   arriving={!!reinforcement?.spawned && u.id === reinforcement.spawn.id}
                   facingTarget={facingTarget}
@@ -1381,9 +1402,17 @@ export function BattleScreen() {
             );
           })}
           {presentation.targeting && presentation.targetIds.length ? <div className="t-target-assist" role="group" aria-label="Large legal target buttons">
-            {presentation.targetIds.map(id => { const unit = units.find(u => u.id === id)!; const counter=!historicalReplay && presentation.aimedInterruptTargets.includes(id); return <button key={id} type="button" data-counter-target={counter || undefined} aria-label={counter ? `${unit.name}, ${unit.hp}/${unit.maxHp} HP. Can interrupt if control lands` : undefined} onClick={e => { e.stopPropagation(); unlockAudio(); useBattleStore.getState().selectTarget(id); }}>
-              {counter ? <Radio aria-hidden="true"/> : <Crosshair aria-hidden="true"/>}<span>{unit.name}<small>{unit.hp}/{unit.maxHp} HP</small></span>
-            </button>; })}
+            {presentation.targetIds.map(id => {
+              const unit = units.find(u => u.id === id)!;
+              const relation = battleUnitLabel(unit, id === presentation.objectiveUnitId);
+              const counter = !historicalReplay && presentation.aimedInterruptTargets.includes(id);
+              return <button key={id} type="button" data-counter-target={counter || undefined}
+                aria-label={`${unit.name}. ${relation.text}. Legal target. ${unit.hp}/${unit.maxHp} HP.${counter ? " Can interrupt if control lands." : ""}`}
+                onClick={e => { e.stopPropagation(); unlockAudio(); useBattleStore.getState().selectTarget(id); }}>
+                {counter ? <Radio aria-hidden="true"/> : <OwnershipGlyph kind={relation.kind}/>}
+                <span>{unit.name}<small>{relation.short}{id === presentation.objectiveUnitId ? " · Goal" : ""} · {unit.hp}/{unit.maxHp}</small></span>
+              </button>;
+            })}
           </div> : null}
           {accent?.confirmedBeat&&accentTarget ? <ConfirmedBeatFx key={accent.id} beat={accent.confirmedBeat}
             x={accentTarget.x} y={accentTarget.y} angle={accentAngle}/> : null}

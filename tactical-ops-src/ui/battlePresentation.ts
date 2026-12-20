@@ -19,6 +19,34 @@ const DEAD_AIR_GUIDANCE = {
   extracted: {objective:"Bearer extracted",detail:"Waiting for settlement."},
 } as const;
 
+const UNIT_RELATION = {
+  hero: { label: "Your hero", short: "Hero" },
+  companion: { label: "Your companion", short: "Companion" },
+  ally: { label: "Ally", short: "Ally" },
+  enemy: { label: "Enemy", short: "Enemy" },
+} as const;
+
+export type UnitOwnership = keyof typeof UNIT_RELATION;
+
+/** Ownership never depends on selection, actions, or legal targeting. */
+export function unitOwnership(unit: Pick<CombatUnit, "team" | "role">): UnitOwnership {
+  if (unit.team === "enemy") return "enemy";
+  if (unit.role === "alpha") return "hero";
+  if (unit.role === "companion") return "companion";
+  return "ally";
+}
+
+export function battleUnitLabel(unit: Pick<CombatUnit, "team" | "role">, objective = false) {
+  const kind = unitOwnership(unit);
+  return { kind, short: UNIT_RELATION[kind].short,
+    text: UNIT_RELATION[kind].label + (objective ? " · Mission target" : "") };
+}
+
+export function battleObjectiveUnitId(battle: Pick<BattleState, "objective">): string | undefined {
+  const objective = battle.objective;
+  return objective?.type === "INTERCEPT" || objective?.type === "BOSS" ? objective.targetId : undefined;
+}
+
 export type DecisionMode = "READ" | "TARGET" | "REACT" | "RESOLVE" | "WAIT";
 export interface BattlePresentationInput {
   battle: BattleState;
@@ -87,7 +115,10 @@ export function deriveBattlePresentation(input: BattlePresentationInput) {
   const objective = deadAir?.objective ?? missionLiveProgress(battle);
   const directive = objectiveDirective(battle);
   const sources = threats.map((t, i) => ({ id: t.enemyId, label: `${i + 1}`, name: battle.units.find(u => u.id === t.enemyId)?.name || "Enemy", effect: t.predictedEffect }));
-  const targetPrompt = targeting ? targetIds.length ? skill?.name : actor?.hasMoved ? "Cancel or use support" : "Cancel to move into range" : null;
+  const targetPrompt = !targeting ? null : targetIds.length
+    ? `${skill?.name} · ${targetIds.length} legal ${targetIds.length === 1 ? "target" : "targets"}`
+    : skill && !skill.ready ? `${skill.name} · Cooling down. Cancel aiming.`
+    : "No legal targets. Cancel aiming to choose another action.";
   // Store floats/consequences/moments are published only from accepted engine
   // events at contact. Atlas travel alone must never report a resolved hit.
   const counter = input.consequences.find(c => c.kind === "counter");
@@ -118,7 +149,7 @@ export function deriveBattlePresentation(input: BattlePresentationInput) {
   if (!threats.length && !targeting && battle.reinforcement?.telegraphed && !battle.reinforcement.spawned && mode === "READ") {
     title = "REINFORCEMENT INBOUND"; detail = "Marked entry · not spawned yet";
   }
-  return { mode, actor, interactive, targeting, targetIds, interruptTargetIds, interruptActions, aimedInterruptTargets, threats, danger, threatenedAllyIds, threatenedAllyNames, sources, objective, title, detail, result,
+  return { mode, actor, interactive, targeting, targetIds, objectiveUnitId: battleObjectiveUnitId(battle), interruptTargetIds, interruptActions, aimedInterruptTargets, threats, danger, threatenedAllyIds, threatenedAllyNames, sources, objective, title, detail, result,
     actions: skills.map(s => ({ id: s.id, reason: !s.ready ? `CD ${s.cd}` : !interactive ? "WAIT" : skillNeedsTargetPick(s) && !s.targets.length ? "NO TARGET" : battle.actionSkillId === s.id && targeting ? "CANCEL" : "READY" })),
     // An existing atlas owns the primary impact. Other layers retain numbers and
     // genuine consequences, without replaying a second burst for the same action.
