@@ -680,7 +680,7 @@
       const description = typeof sector?.description === "string" && sector.description.trim() ? sector.description.trim() : "No sector description supplied.";
       return `<article class="world-exploration-v2-sector" data-sector-id="${escapeHtml(sector.id)}"><div><p class="world-exploration-v2-state">${escapeHtml(surfaceStateLabel(sector))}</p><h4>${escapeHtml(formatSectorName(sector))}</h4><p>${escapeHtml(description)}</p><p class="world-exploration-v2-meta">${escapeHtml(surfaceRequirementsSummary(sector))}</p></div><button class="world-exploration-v2-open" type="button" data-we-surface-sector="${escapeHtml(sector.id)}">View sector</button></article>`;
     }).join("");
-    container.innerHTML = `<section class="world-exploration-v2-surface"><header class="world-exploration-v2-head"><p>CAMPAIGN SURFACE</p><h3>WORLD EXPLORATION</h3><span>${escapeHtml(`${visibleSectors.length} sector${visibleSectors.length === 1 ? "" : "s"}`)}</span></header><div class="world-exploration-v2-list">${sectors}</div></section>`;
+    container.innerHTML = `<section class="world-exploration-v2-surface"><header class="world-exploration-v2-head"><p>CAMPAIGN SURFACE</p><h3>WORLD EXPLORATION</h3><span>${escapeHtml(`${visibleSectors.length} sector${visibleSectors.length === 1 ? "" : "s"}`)}</span></header><div class="world-exploration-v2-list">${frontierEnabled() ? '<article class="world-exploration-v2-sector"><div><p class="world-exploration-v2-state">REAL-TIME EXPEDITION</p><h4>Relay Frontier</h4><p>Clear three arenas to earn character XP. Starting again replaces an unfinished run.</p></div><button class="world-exploration-v2-open" type="button" data-we-frontier>Start expedition</button></article>' : ""}${sectors}</div></section>`;
     pathModule()?.destroyTacticalStage?.("surface_catalog");
   }
 
@@ -693,6 +693,8 @@
     if (event.target?.closest?.("[data-we-close]")) { closePanel(); return; }
     const surfaceBack = event.target?.closest?.("[data-we-surface-back]");
     if (surfaceBack) { event.preventDefault(); closePanelView(); return; }
+    const frontierButton = event.target?.closest?.("[data-we-frontier]");
+    if (frontierButton) { event.preventDefault(); void openFrontier({opener:frontierButton}); return; }
     const sectorButton = event.target?.closest?.("[data-we-surface-sector]");
     if (sectorButton) { event.preventDefault(); openSector(sectorButton.getAttribute("data-we-surface-sector")); return; }
     const threatButton = event.target?.closest?.("[data-we-threat-tier]");
@@ -1105,6 +1107,48 @@
     }
   }
 
+  let frontierOpening = false;
+  const frontierEnabled = () => state.projection?.frontierEnabled === true;
+  async function openFrontier({opener, fromHub=false, suspend}={}) {
+    if ((!fromHub && !frontierEnabled()) || frontierOpening || state.requestBusy || byId(RELAY_ROOM_ROOT_ID)) return false;
+    const post=apiPost();
+    if (typeof post!=="function") return false;
+    frontierOpening=true;
+    const session=window.__ahAlphaAccountSession;
+    let restore=null;
+    const returnToSource=()=>{
+      const next=restore;restore=null;
+      next?.();
+    };
+    const oldLabel=opener?.textContent;
+    if(opener){opener.disabled=true;opener.textContent="Loading expedition…";}
+    try {
+      const current=()=>session===window.__ahAlphaAccountSession;
+      const request=(action,body)=>current()?post(`/webapp/world-exploration/frontier/${action}`,body):Promise.reject(new Error("session_changed"));
+      const game=await window.AHBootLoaders?.ensureRelayFrontierLoaded?.(post,window.Telegram?.WebApp);
+      if(!game || !current() || (opener&&(!opener.isConnected||!opener.getClientRects().length)) || byId(RELAY_ROOM_ROOT_ID)) return false;
+      const raw=await request("start",{restart:true});
+      const run=(raw?.data||raw)?.run;
+      if(raw?.ok!==true||!run)throw new Error("Expedition unavailable");
+      if(!current()||(opener&&(!opener.isConnected||!opener.getClientRects().length))){
+        void request("abandon",{runId:run.id}).catch(()=>{});return false;
+      }
+      restore=fromHub?suspend?.():suspendActivePresentation();
+      try { window.Telegram?.WebApp?.expand?.(); } catch (_) {}
+      const ok=await game.open(run,request,returnToSource,(raw?.data||raw).progress);
+      if(!ok)void request("abandon",{runId:run.id}).catch(()=>{});
+      if(!ok)returnToSource();
+      return ok;
+    }catch(_){
+      returnToSource();
+      if(opener?.isConnected)opener.textContent="Unable to load · retry";
+      return false;
+    }finally{
+      frontierOpening=false;
+      if(opener){opener.disabled=false;if(opener.textContent==="Loading expedition…")opener.textContent=oldLabel;}
+    }
+  }
+
   async function enterSelected() {
     const selected = String(state.selectedSectorId || "");
     if (!selected || state.requestBusy || !canEnterSector(selected)) return;
@@ -1366,7 +1410,7 @@
     snapshotSubscribers.clear();
   }
 
-  window.WorldExploration = { init, destroy, onMapOpened, onMapClosed, refreshState, getSnapshot, subscribe, mountSurface, unmountSurface, canOpenDeadRelay, canEnterSector, showDeadRelayLocked, syncLockedSectorNodePresentation, syncNetworkBridge, openSector, enterSector, closePanel };
+  window.WorldExploration = { init, destroy, openFrontier, onMapOpened, onMapClosed, refreshState, getSnapshot, subscribe, mountSurface, unmountSurface, canOpenDeadRelay, canEnterSector, showDeadRelayLocked, syncLockedSectorNodePresentation, syncNetworkBridge, openSector, enterSector, closePanel };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true });
   else init();
 })();
