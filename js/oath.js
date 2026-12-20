@@ -939,6 +939,7 @@
             We don't erase yesterday when it gets uncomfortable.<br><br>
             No reset button.<br>
             What happened stays part of the record.<br><br>
+            This oath joins the Pack. You can choose a faction later.<br><br>
             <strong>RUG-NEVER.</strong>
           </div>
         </div>
@@ -1286,7 +1287,7 @@
           <div class="oath-profile-rows">
             <div class="oath-profile-row"><div class="oath-profile-label">Origin</div><div class="oath-profile-value">${esc(currentOriginLabel())}</div></div>
             <div class="oath-profile-row"><div class="oath-profile-label">Pack</div><div class="oath-profile-value">ALPHA</div></div>
-            <div class="oath-profile-row"><div class="oath-profile-label">Faction</div><div class="oath-profile-value">UNBOUND</div></div>
+            <div class="oath-profile-row"><div class="oath-profile-label">Faction</div><div class="oath-profile-value">Not chosen yet</div></div>
             <div class="oath-profile-row"><div class="oath-profile-label">Status</div><div class="oath-profile-value">Bound to the Pack</div></div>
           </div>
         </div>

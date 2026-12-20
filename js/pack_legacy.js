@@ -32,6 +32,7 @@
         || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|\+00:00)$/.test(raw.grantedAt)
         || !Number.isFinite(Date.parse(raw.grantedAt)) || Object.keys(slots).some(k=>typeof raw.selected?.[k]!=="boolean")) return null;
     return {id:raw.id, grantedAt:raw.grantedAt, unread:raw.unread,
+      hasHearthkeeper:raw.skin === "hearthkeeper",
       selected:Object.fromEntries(Object.keys(slots).map(k=>[k, raw.selected[k]]))};
   }
   function accept(raw,t) {
@@ -161,6 +162,17 @@
       b.disabled=busy; group.append(b);
     }
     const actions=node("div","pl-actions");
+    if (state.hasHearthkeeper && openerSurface === "mailbox" && typeof w.openSkinsModal === "function") {
+      body.append(node("p","pl-detail","Hearthkeeper is in your Skins. You can equip it there whenever you like."));
+      const skins=button("Open Skins",()=>{
+        if (!guard() || !state?.hasHearthkeeper) return;
+        close(false);
+        w.Mailbox?.close?.();
+        void w.openSkinsModal();
+      });
+      skins.disabled=busy;
+      actions.append(skins);
+    }
     if (state.unread) {
       const read=button("Acknowledge",()=>void action("read",{},"ack"),"pl-button pl-primary");
       read.disabled=busy; read.dataset.plFocus="ack"; actions.append(read);

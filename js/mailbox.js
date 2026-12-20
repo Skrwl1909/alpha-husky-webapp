@@ -282,7 +282,11 @@
   }
   function getHubAttention() {
     if (!sameAttentionOwner(lastAttentionOwner, hubAttentionOwner())) return null;
-    return {total:attentionCount(), defenseUnread:S.field?.unread || 0};
+    return {
+      total: attentionCount(),
+      defenseUnread: S.field?.unread || 0,
+      recognitionUnread: S.field ? (global.AHPackLegacy?.unread() || 0) : 0,
+    };
   }
 
   function applyHubUnreadBadge() {
@@ -290,7 +294,7 @@
     const badge = document.querySelector('.ah-badge[data-badge="hub"]');
     if (!badge) return;
 
-    const count = attentionCount();
+    const count = getHubAttention()?.total || 0;
     if (count <= 0) {
       badge.hidden = true;
       badge.textContent = "";
@@ -512,11 +516,11 @@
     back.id = "mailboxBack";
     back.style.display = "none";
     back.innerHTML = `
-      <div class="sheet-card mailbox-sheet" role="dialog" aria-modal="true" aria-label="Mailbox">
+      <div class="sheet-card mailbox-sheet" role="dialog" aria-modal="true" aria-label="Field Mailbox">
         <div class="mailbox-head">
           <div>
-            <div class="mailbox-title">Mailbox</div>
-            <div class="mailbox-sub">Pack Signals and important updates.</div>
+            <div class="mailbox-title">Field Mailbox</div>
+            <div class="mailbox-sub">Private messages and important updates.</div>
           </div>
           <button type="button" class="mailbox-close" aria-label="Close mailbox">×</button>
         </div>
@@ -1125,11 +1129,9 @@
 
     const seenTs = readSeenTs();
     const nowTs = S.serverTs || Math.floor(Date.now() / 1000);
-    if (hasPending) {
-      renderItemsSection(body, "Pack Signals", S.pendingSignals, nowTs, { pending: true });
-    }
-
-    if (S.field && sameAttentionOwner(lastAttentionOwner, hubAttentionOwner())) {
+    const ownedField = sameAttentionOwner(lastAttentionOwner, hubAttentionOwner()) ? S.field : null;
+    function renderRecognition() {
+      if (!ownedField) return;
       const recognition = document.createElement("section");
       recognition.className = "pl-mail";
       recognition.dataset.packLegacy = "mailbox";
@@ -1138,7 +1140,13 @@
       body.append(recognition);
       global.AHPackLegacy?.refresh();
     }
-    renderField(body, S.field);
+    const unreadRecognition = ownedField && global.AHPackLegacy?.unread() === 1;
+    if (unreadRecognition) renderRecognition();
+    if (hasPending) {
+      renderItemsSection(body, "Pack Signals", S.pendingSignals, nowTs, { pending: true });
+    }
+    if (!unreadRecognition) renderRecognition();
+    renderField(body, ownedField);
     const fresh = [];
     const older = [];
     for (const item of S.messages) {

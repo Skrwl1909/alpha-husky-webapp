@@ -605,7 +605,7 @@
     let copy = "Most of the old network is broken. Some signals died. Some were abandoned. Some were never real. We don't fix all of it at once. Start with one.";
     let detail = "";
     let action = "start";
-    let label = "Find FIRST SIGNAL in Missions";
+    let label = "Open First Signal";
     let disabled = _focusedBusy;
 
     if (state.state === "MISSION_STARTED" && state.status === "RUNNING") {

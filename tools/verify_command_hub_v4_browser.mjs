@@ -41,7 +41,7 @@ window.TacticalOps.openArenaFromHub=async (guard,hide)=>{if(guard()){hide(); ret
 window.Factions={getMyFactionKey:()=>"test"};window.FactionHQ={open:()=>route("factions")};
 window.PackComms={openFromLauncher:()=>route("comms")};window.openFaqModal=()=>route("faq");
 window.FieldRecord={openSelf:()=>route("profile")};window.ShareCard={open:()=>route("share")};window.promptInstallPWA=()=>route("install");
-window.Mailbox.getHubAttention=()=>({total:fixture.defense,defenseUnread:fixture.defense});window.openMap=()=>route("map");window.ensureBloodMoonLoaded=async()=>true;
+window.Mailbox.getHubAttention=()=>({total:fixture.defense+(fixture.recognition||0),defenseUnread:fixture.defense,recognitionUnread:fixture.recognition||0});window.openMap=()=>route("map");window.ensureBloodMoonLoaded=async()=>true;
 window.StoryDelivery={gatherInputs:()=>({firstSignal:{eligible:false},campaign:{eligible:false}}),
  async refreshReturn(){const root=document.getElementById("hubStoryRoot");
   const known={active:["Continue operation","Return to your active Tactical Ops attempt.","Resume operation"],fresh:["First Signal","Pick up the first transmission.","Open First Signal"],ready:["Your next move","Choose a mission at the War Table.","Open Tactical Ops"]};
@@ -112,7 +112,7 @@ try {
     const errors=[];
     page.on("pageerror",e=>errors.push(e.message));
     await page.route("**/*",route=>route.request().url().startsWith(url)?route.continue():route.abort());
-    await page.goto(url);
+    await page.goto(url+"?dev_fresh=1");
     const hub = page.locator("#hubBack");
     const scroll = hub.locator("#ahnHubScroll");
     if(width===320) await page.evaluate(()=>{
@@ -214,7 +214,16 @@ try {
         await page.waitForFunction(id=>fixture.routes.includes(id),id);
         if(!await hub.isVisible()) await page.locator("[data-go=hub]").click();
       };
-      await routeSet(hub.locator(".ah4-tools [data-action=mailbox]"),"mailbox");
+      const mailEntry=hub.locator(".ah4-tools [data-action=mailbox]");
+      assert.equal(await mailEntry.locator(".ah4-mail-label").innerText(),"Mailbox");
+      assert((await mailEntry.boundingBox()).width>=44);
+      await routeSet(mailEntry,"mailbox");
+      const recognition=hub.locator("[data-ah4-recognition]");
+      await page.evaluate(()=>{fixture.recognition=1;window.dispatchEvent(new Event("ah:mailbox-attention-changed"));});
+      await recognition.waitFor();
+      await routeSet(recognition,"mailbox");
+      await page.evaluate(()=>{fixture.recognition=0;window.dispatchEvent(new Event("ah:mailbox-attention-changed"));});
+      await recognition.waitFor({state:"hidden"});
       await routeSet(hub.locator(".ah4-tools [data-action=quests]"),"quests");
       await routeSet(hub.locator(".ah4-brief [data-action=profile]"),"profile");
       await routeSet(hub.locator(".ah4-moon"),"bloodmoon");
@@ -282,7 +291,7 @@ try {
       assert.equal(await hub.locator(".ah4-activity").isVisible(),false);
       assert.equal(await hub.locator("[data-ah4-xp]").isVisible(),false);
       assert.equal(await hub.locator("[data-ah4-phase]").textContent(),"Open Tower");
-      assert.equal(await hub.locator("#ahnPetArenaReason").textContent(),"Challenge ranked rivals");
+      assert.equal(await hub.locator("#ahnPetArenaReason").textContent(),"Companion duels");
       assert.equal(await hub.getByText("Other confirmed objective",{exact:true}).isVisible(),false);
       await hub.getByRole("button",{name:"Other activities"}).click();
       assert.equal(await hub.getByText("Other confirmed objective",{exact:true}).isVisible(),true);

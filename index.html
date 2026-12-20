@@ -6768,7 +6768,7 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
         <div class="ah-hub-head-copy"><div class="ah-title">ALPHA HUSKY</div><div class="ah-hub-head-sub">Command Network</div></div>
       </div>
       <div class="ah4-tools">
-        <button class="ah4-tool" type="button" data-action="mailbox" aria-label="Open Field Mailbox" title="Field Mailbox"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3z M3 7l9 6 9-6"/></svg><span data-ah4-mail-count hidden></span></button>
+        <button class="ah4-tool" type="button" data-action="mailbox" aria-label="Open Field Mailbox" title="Field Mailbox" data-ah4-mail-entry><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3z M3 7l9 6 9-6"/></svg><span class="ah4-mail-label" aria-hidden="true">Mailbox</span><span data-ah4-mail-count hidden></span></button>
         <button class="ah4-tool" type="button" data-action="arena_alerts" data-ah4-notifications hidden aria-label="Arena notification preferences" title="Arena notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18h14l-2-3v-4a5 5 0 0 0-10 0v4z M10 21h4"/></svg></button>
         <button class="ah4-tool" type="button" data-action="quests" aria-label="Open Quest Board" title="Quest Board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4z M4 10h16 M8 3v5 M16 3v5 M8 14h2 M14 14h2"/></svg></button>
       </div>
@@ -6800,6 +6800,7 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
       </section>
       <section class="ah4-activity" aria-label="Living World activity" hidden>
         <h2>Living World</h2>
+        <button type="button" data-action="mailbox" data-ah4-recognition hidden>New Pack recognition <span aria-hidden="true">›</span></button>
         <button type="button" data-action="mailbox" data-ah4-defense hidden></button>
         <button type="button" data-action="arena" data-ah4-live hidden>Live opponent waiting <span aria-hidden="true">›</span></button>
         <button type="button" data-action="quests" data-ah4-daily hidden>Daily objectives available <span aria-hidden="true">›</span></button>
@@ -6811,11 +6812,11 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
             <button type="button" class="ahn-node ahn-node--arena ah4-flagship" data-action="arena" aria-label="Open Pet Arena" aria-describedby="ahnPetArenaReason">
               <img src="/assets/images/hub_v4/pet-arena-rivalry.webp" alt="" width="640" height="480" decoding="async">
               <span class="ahn-arena-waiting" data-pack-signal-status aria-live="polite" hidden>Opponent waiting</span>
-              <span class="ah4-flag-copy"><strong>Pet Arena</strong><span id="ahnPetArenaReason">Challenge ranked rivals</span><em>Enter Arena <b aria-hidden="true">›</b></em></span>
+              <span class="ah4-flag-copy"><strong>Pet Arena</strong><span id="ahnPetArenaReason">Companion duels</span><em>Enter Arena <b aria-hidden="true">›</b></em></span>
             </button>
             <button type="button" class="ahn-node ahn-node--ops ah4-flagship" data-action="tactical_ops" aria-label="Open Tactical Ops" aria-describedby="ah4OpsContext">
               <img src="/assets/images/hub_v4/ops-command-room.webp" alt="" width="648" height="365" decoding="async">
-              <span class="ah4-flag-copy"><strong>Tactical Ops</strong><span id="ah4OpsContext">Campaign &amp; field missions</span><em>Open War Table <b aria-hidden="true">›</b></em></span>
+              <span class="ah4-flag-copy"><strong>Tactical Ops</strong><span id="ah4OpsContext">Turn-based squad tactics</span><em>Open War Table <b aria-hidden="true">›</b></em></span>
             </button>
           </div>
         </section>
@@ -6825,7 +6826,7 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
             <button type="button" class="ah4-mini ahn-arena-shortcut" data-action="tactical_arena" aria-label="Open Tactical Arena" aria-describedby="ahnTacticalArenaReason"><span class="ahn-glyph ahn-glyph--tactical-ops" aria-hidden="true"></span><strong>Tactical Arena</strong><small id="ahnTacticalArenaReason">Squad PvP</small></button>
             <button type="button" class="ah4-mini" data-action="moonlab" aria-label="Open MoonLab"><img src="/assets/images/hub_v3/moonlab-banner.webp" alt="" loading="lazy" decoding="async"><span class="ahn-glyph ahn-glyph--moonlab" aria-hidden="true"></span><strong>MoonLab</strong><small>Boss ladder</small></button>
             <button type="button" class="ah4-mini" data-hub-route="bloodmoon" aria-label="Open Blood Moon Tower"><span class="ahn-glyph ahn-glyph--siege" aria-hidden="true"></span><strong>Blood Moon Tower</strong></button>
-            <button type="button" class="ah4-mini" hidden data-action="relay_frontier" aria-label="Enter Relay Frontier"><img src="/assets/images/hub_v4/map-tile.webp" alt="" loading="lazy" decoding="async"><strong>Relay Frontier</strong></button>
+            <button type="button" class="ah4-mini" hidden data-action="relay_frontier" aria-label="Enter Relay Frontier"><img src="/assets/images/hub_v4/map-tile.webp" alt="" loading="lazy" decoding="async"><strong>Relay Frontier</strong><small>Real-time action</small></button>
             <button type="button" class="ah4-mini" data-hub-route="map" aria-label="Open World Map"><img src="/assets/images/hub_v4/map-tile.webp" alt="" loading="lazy" decoding="async"><span class="ahn-glyph ahn-glyph--war-map" aria-hidden="true"></span><strong>World Map</strong></button>
           </div>
         </section>
@@ -6949,7 +6950,7 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
         <section class="ah-system-section" aria-label="Services">
           <h3 class="ah-system-section-title">Services</h3>
           <div class="ah-system-grid">
-            <button class="ah-tile" data-action="mailbox" type="button"><span class="ahn-glyph ahn-glyph--signal" aria-hidden="true"></span><b>Mailbox</b></button>
+            <button class="ah-tile" data-action="mailbox" type="button"><span class="ahn-glyph ahn-glyph--signal" aria-hidden="true"></span><b>Field Mailbox</b></button>
             <button class="ah-tile" data-hub-route="recovery" type="button"><span class="ahn-glyph ahn-glyph--oracle" aria-hidden="true"></span><b>Lucky Wheel</b></button>
             <button class="ah-tile" data-action="faq" type="button"><span class="ahn-glyph ahn-glyph--directory" aria-hidden="true"></span><b>FAQ</b></button>
             <button class="ah-tile" data-action="support" type="button"><span class="ahn-glyph ahn-glyph--support" aria-hidden="true"></span><b>Support</b></button>
@@ -8186,7 +8187,7 @@ body.bc-open #ahCommunityBtn{
     var q = encodeURIComponent(String(ver || "dev"));
     var link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "/css/hub_premium.css?v=" + q + "-hub-network-concentric-v1-reward-guide-p3b1-hub-v3-live-core-pack-signal-presence-v1-frostbound-discovery-p0-arena-alerts-v1-command-hub-v4-s26-polish-v1-identity-v1-clear-next-step-b";
+    link.href = "/css/hub_premium.css?v=" + q + "-hub-network-concentric-v1-reward-guide-p3b1-hub-v3-live-core-pack-signal-presence-v1-frostbound-discovery-p0-arena-alerts-v1-command-hub-v4-s26-polish-v1-identity-v1-clear-next-step-b-field-guides-v1";
     document.head.appendChild(link);
   })(window.WEBAPP_VER);
   </script>
@@ -8246,7 +8247,7 @@ body.bc-open #ahCommunityBtn{
 
   <link rel="stylesheet" href="/css/pack_legacy.css?v=heart-v1">
   <script src="/js/player_id.js?v=own-player-id-v1-first-impression-v1"></script>
-  <script src="/js/pack_legacy.js?v=heart-v1-hearthkeeper-hearth-v1"></script>
+  <script src="/js/pack_legacy.js?v=heart-v1-hearthkeeper-hearth-v1-field-guides-v1"></script>
   <script>document.write('<script src="/js/boot_loaders.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-alpha-skill-tree-art-v1-pet-arena-v1-hub-v3-armory-v1-pet-evolution-duel-stage-confirmed-receipt-pack-signal-v1-pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-icy-shoulder-pilot-1-husky-organic-1-arena-discovery-p0-own-ticket-v1-engagement-v1-player-experience-closure-v1-living-combat-v1-tactical-visual-evolution-v1-dead-relay-art-v2-unified-premium-tactical-v1-physicality-v1-character-factory-v1-rc2-receipt-tactical-director-v1-hound-practice-v1-allies-v3-silent-route-return-v1-factory-v1-special-ops-loop-v1-permanent-honor-v1-astra-presentation-v1-next-battle-v1-last-howl-next-v1-recovery-wheel-rc3-offline-practice-v1-companion-challenges-v2-rustfang-art-arena-v2-composed-review-settled-mastery-experience-v1-mobile-motion-named-v2-unified-hall-v1-frostbound-sanctuary-v1-base-icy-v1-defense-report-v1-rivalry-preview-v1-native-facing-r1-tactical-combat-vfx-v31-coverage-identity-hall-r2-ring-premium-v1-final-r1-hearth-equipped-decision-c1-adoption-d1-portraits-frontier-combat-profiles-2-veteran-1') + '"><\/script>');</script>
   <script>document.write('<script src="/js/map_activity_router.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-hub-recovery-v1-world-reclamation"><\/script>');</script>
   <script src="/js/level_up_monitor_v2.js?v=levelup-global-v2-20261014"></script>
@@ -13254,7 +13255,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 <script>document.write('<script src="js/map_sections_v2.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1') + '"><\/script>');</script>
 <script>document.write('<script src="js/player_profile.js?service=1&rewardguide=hub-p3b1&identity=identity-v1&player-id=1&caption-flow=1&legacy=heart-v1&hearthkeeper=equipped&profile-nav=1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/field_record.js?service=1&profile-nav=1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
-<script src="js/mailbox.js?v=field-defense-report-v1-command-hub-v4-heart-v1"></script>
+<script src="js/mailbox.js?v=field-defense-report-v1-command-hub-v4-heart-v1-field-guides-v1"></script>
 <script>document.write('<script src="js/campaign.js?v=' + encodeURIComponent(window.WEBAPP_VER + "-archive-honors-v1") + '"><\/script>');</script>
 <script>document.write('<script src="js/story_delivery.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1') + '"><\/script>');</script>
 <script src="/js/updates.js?v=WEBAPP_VER"></script>
@@ -13299,13 +13300,13 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 </script>
 <script>document.write('<script src="/js/scout_comms.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-scout-portrait-p1') + '"><\/script>');</script>
 <script>document.write('<script src="js/first_signal_v2.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-signal-v2-overlay-fix-pr91') + '"><\/script>');</script>
-<script>document.write('<script src="js/onboarding.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1') + '"><\/script>');</script>
+<script>document.write('<script src="js/onboarding.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1-field-guides-v1') + '"><\/script>');</script>
 <script>document.write('<script src="js/callsign.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1') + '"><\/script>');</script>
 <script>document.write('<script src="js/awakening.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
-<link rel="stylesheet" href="/css/faction_chamber.css?v=faction-identity-v1">
+<link rel="stylesheet" href="/css/faction_chamber.css?v=faction-identity-v1-field-guides-v1">
 <script>document.write('<script src="/js/faction_identity.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
-<script>document.write('<script src="/js/faction_chamber.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
-<script>document.write('<script src="js/oath.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
+<script>document.write('<script src="/js/faction_chamber.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-field-guides-v1') + '"><\/script>');</script>
+<script>document.write('<script src="js/oath.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-field-guides-v1') + '"><\/script>');</script>
 <script>document.write('<script src="js/ftue_continuity.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
   <script src="/js/pack_comms.js?v=pack-comms-lite-v1"></script>
   <script src="/js/community_btn.js?v=pack-comms-lite-v1"></script>
@@ -13735,7 +13736,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 </script>
   
 <script>document.write('<script src="/js/living_world.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
-<script>document.write('<script src="/js/hub_premium.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-first-impression-v1"><\/script>');</script>
+<script>document.write('<script src="/js/hub_premium.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-first-impression-v1-field-guides-v1"><\/script>');</script>
 <script>document.write('<script src="/js/reward_guide_shell.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-p3c2-loot-authority-v1"><\/script>');</script>
 <script>document.write('<script src="/js/home_nav.js?v=navbar-v3-arena-engagement-v1-pet-entry-v1-' + encodeURIComponent(window.WEBAPP_VER) + '-first-impression-v1"><\/script>');</script>
 <script>document.write('<script src="/js/discovery_guide.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1') + '"><\/script>');</script>
