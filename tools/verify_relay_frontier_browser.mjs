@@ -10,6 +10,12 @@ const html=`<!doctype html><meta charset=utf-8><meta name=viewport content="widt
 <section id="mapBack"><div id="surface"></div></section>
 <script>
 const params=new URL(location.href).searchParams, high=params.has("high");
+// The production shell enables global CSS Lite on these dimensions.
+// Frontier's explicit Full must remain usable without touching this class.
+if(matchMedia("(max-width: 768px)").matches || matchMedia("(pointer: coarse)").matches){
+ document.documentElement.classList.add("ah-perf-lite");
+ document.body.classList.add("ah-perf-lite");
+}
 const enabled=!params.has("off");let simRun=null,simCount=0,lost=false;
 window.calls=[];
 const profile=high?${JSON.stringify(profiles.equipped)}:${JSON.stringify(profiles.fresh)};
@@ -140,6 +146,7 @@ try{
    await fx.tap();
    assert.equal(await fx.textContent(),width===320?"FX: Lite":"FX: Full");
    assert.equal(await fx.getAttribute("aria-pressed"),"true");
+   assert.equal(await page.evaluate(()=>document.body.classList.contains("ah-perf-lite")),true);
    assert.equal(await page.evaluate(()=>localStorage.getItem("ah.rf.presentation.v1")),"full");
    assert.equal((await facts(page)).build.combat.maxHp,first.build.combat.maxHp);
    if(!process.env.FULL){await fx.tap();assert.equal(await fx.textContent(),"FX: Lite");}
