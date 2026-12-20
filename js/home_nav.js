@@ -181,7 +181,7 @@
     return clickLegacy(".btn.inventory") || clickLegacy("button.btn.inventory");
   }
 
-  async function openTacticalOps() {
+  async function openTacticalOps({ beforeOpen } = {}) {
     try {
       if (typeof window.ensureTacticalOpsLoaded === "function") {
         await window.ensureTacticalOpsLoaded(
@@ -191,7 +191,8 @@
         );
       }
       if (typeof window.TacticalOps?.open === "function") {
-        window.TacticalOps.open();
+        if (typeof beforeOpen === "function" && await beforeOpen() === false) return false;
+        await window.TacticalOps.open();
         return true;
       }
     } catch (err) {
@@ -618,7 +619,7 @@
     openMissions: () => openMissions(),
     openMap: () => openMap(),
     openInventory: () => openInventory(),
-    openTacticalOps: () => openTacticalOps(),
+    openTacticalOps,
     openArenaAlerts,
     openPetArenaFromHub: petId => openHubArena(document.querySelector("#hubBack .ahn-node--arena"), petId),
     openForge: () => openForge(),

@@ -46,6 +46,9 @@ function signal(runtime){
 }
 function access(id,node,input){
  const objective=input.objective;
+ const canonical=input.entryAccess?.[id];
+ if(canonical==='ready'&&(objective?.resolved===true&&objective.nodeId===id||id==='blood_moon_tower'&&input.firstSessionBloodMoon===true))return 'objective';
+ if(['ready','unknown','locked','sealed','requirements'].includes(canonical))return canonical;
  if(id==='dead_relay_exchange'&&(input.exploration?.valid!==true||boolean(input.exploration.canOpenDeadRelay)===null))return 'unknown';
  if(id==='dead_relay_exchange'&&input.exploration.canOpenDeadRelay===false)return 'locked';
  if(objective?.resolved===true&&objective.nodeId===id)return 'objective';
@@ -62,7 +65,7 @@ function access(id,node,input){
  // Same V2 access presentation, NOT a statement about cooldowns/permissions/router.
  return str(node.action)?'ready':'unknown';
 }
-export const ACCESS_LABELS=Object.freeze({objective:'Objective',sealed:'Sealed',locked:'Locked',ready:'Entry listed',unknown:'Unverified'});
+export const ACCESS_LABELS=Object.freeze({objective:'Objective',sealed:'Sealed',locked:'Locked',ready:'Entry listed',unknown:'Unverified',requirements:'Requirements'});
 export function projectFrontier(raw={}){
  const input=obj(raw)?raw:{};
  const comp=activePet(input.pets);

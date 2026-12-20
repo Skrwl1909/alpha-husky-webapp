@@ -11,6 +11,8 @@
   const TAP_MOVE_PX = 10;
   const TAP_MAX_DURATION_MS = 700;
   const RELAY_STARTUP_TIMEOUT_MS = 8000;
+  // RF02 loads a separate full scene on first entry. Keep a bounded rollback.
+  const RF02_COLD_START_TIMEOUT_MS = 18000;
   const RELAY_ROOM_ROOT_ID = "alphaExplorationRoom";
   const runtimeRegistry = window.AlphaSectorRuntimeRegistry || (() => {
     const runtimes = new Map();
@@ -199,23 +201,30 @@
   }
 
   function suspendActivePresentation() {
-    if (hasSurfaceHost()) {
-      state.surfaceHost.container.hidden = true;
-      return "surface";
+    const map = byId("mapBack");
+    const wasInert = !!map?.inert;
+    const host = hasSurfaceHost() ? state.surfaceHost : null;
+    const panelWasOpen = byId(PANEL_ID)?.hidden === false;
+    if (map) {
+      map.classList.add("is-action-sector-suspended");
+      map.inert = true;
     }
-    suspendRelayMapPresentation();
-    return "legacy";
-  }
+    if (host) host.container.hidden = true;
+    else suspendRelayMapPresentation();
 
-  function restoreActivePresentation(kind) {
-    if (kind === "surface") {
-      if (state.surfaceHost?.container) {
-        state.surfaceHost.container.hidden = false;
-        renderSurface();
+    let restored = false;
+    return () => {
+      if (restored) return;
+      restored = true;
+      if (map) {
+        map.classList.remove("is-action-sector-suspended");
+        map.inert = wasInert;
       }
-      return;
-    }
-    restoreRelayMapPresentation();
+      if (host && state.surfaceHost === host) {
+        host.container.hidden = false;
+        renderSurface();
+      } else if (!host && panelWasOpen && mapIsOpen()) restoreRelayMapPresentation();
+    };
   }
 
   function waitForRelayLayout() {
@@ -666,11 +675,12 @@
       }
       return;
     }
-    const sectors = snapshot.sectorCatalog.map((sector) => {
+    const visibleSectors = snapshot.sectorCatalog.filter((sector) => sector.visible !== false);
+    const sectors = visibleSectors.map((sector) => {
       const description = typeof sector?.description === "string" && sector.description.trim() ? sector.description.trim() : "No sector description supplied.";
       return `<article class="world-exploration-v2-sector" data-sector-id="${escapeHtml(sector.id)}"><div><p class="world-exploration-v2-state">${escapeHtml(surfaceStateLabel(sector))}</p><h4>${escapeHtml(formatSectorName(sector))}</h4><p>${escapeHtml(description)}</p><p class="world-exploration-v2-meta">${escapeHtml(surfaceRequirementsSummary(sector))}</p></div><button class="world-exploration-v2-open" type="button" data-we-surface-sector="${escapeHtml(sector.id)}">View sector</button></article>`;
     }).join("");
-    container.innerHTML = `<section class="world-exploration-v2-surface"><header class="world-exploration-v2-head"><p>CAMPAIGN SURFACE</p><h3>WORLD EXPLORATION</h3><span>${escapeHtml(`${snapshot.sectorCatalog.length} live sector${snapshot.sectorCatalog.length === 1 ? "" : "s"}`)}</span></header><div class="world-exploration-v2-list">${sectors}</div></section>`;
+    container.innerHTML = `<section class="world-exploration-v2-surface"><header class="world-exploration-v2-head"><p>CAMPAIGN SURFACE</p><h3>WORLD EXPLORATION</h3><span>${escapeHtml(`${visibleSectors.length} sector${visibleSectors.length === 1 ? "" : "s"}`)}</span></header><div class="world-exploration-v2-list">${sectors}</div></section>`;
     pathModule()?.destroyTacticalStage?.("surface_catalog");
   }
 
@@ -1001,7 +1011,7 @@
     let currentStage = "ENTRY_HANDLER";
     let timedOut = false;
     let watchdogId = null;
-    let presentationSuspended = "";
+    let restorePresentation = null;
     const updateStage = (stage) => {
       currentStage = String(stage || currentStage);
       state.relayStartupStage = currentStage;
@@ -1016,18 +1026,19 @@
     const rollback = async () => {
       try { await runtime.close?.({ relayStartupRollback: true }); } catch (_) {}
       byId(RELAY_ROOM_ROOT_ID)?.remove();
-      if (presentationSuspended) restoreActivePresentation(presentationSuspended);
+      restorePresentation?.();
     };
+    const startupBudget = selected === "relay_fringe_02" ? RF02_COLD_START_TIMEOUT_MS : RELAY_STARTUP_TIMEOUT_MS;
     const timeout = new Promise((_, reject) => {
       watchdogId = window.setTimeout(() => {
         timedOut = true;
         const facts = relayRuntimeFacts();
-        const failure = relayStartupError("RELAY STARTUP TIMEOUT", new Error("Relay startup exceeded 8 seconds."));
+        const failure = relayStartupError("RELAY STARTUP TIMEOUT", new Error("Relay startup exceeded " + startupBudget / 1000 + " seconds."));
         failure.relayLastStage = currentStage;
         failure.relayFacts = facts;
         try { console.error("[WorldExploration] Relay startup timeout", { lastStage: currentStage, ...facts }); } catch (_) {}
         reject(failure);
-      }, RELAY_STARTUP_TIMEOUT_MS);
+      }, startupBudget);
     });
     const previousTrace = window.__AH_RELAY_STARTUP_TRACE;
     const previousPreview = window.__AH_RELAY_STARTUP_DEV_PREVIEW;
@@ -1056,7 +1067,7 @@
       if (window.DBG) try { console.debug("[WorldExploration] resolved action combat profile", combatProfile); } catch (_) {}
       // The sector detail panel is z-index:1000002. It must be out before the Room Ready visibility test,
       // not after open() resolves, otherwise it physically covers the Relay root (z-index:12060).
-      presentationSuspended = suspendActivePresentation();
+      restorePresentation = suspendActivePresentation();
       updateStage("ROOM_OPEN_CALLED");
       let openedResult = false;
       try {
@@ -1070,7 +1081,7 @@
             if (!refreshed) throw relayStartupError("COMBAT_PROFILE_INVALID", new Error("Unable to load combat profile. Retry."));
             return refreshed;
           },
-          onClose: async () => { try { await refreshState({ force: true }); } catch (_) {} },
+          onClose: async () => { restorePresentation?.(); try { await refreshState({ force: true }); } catch (_) {} },
         });
         openedResult = opened;
       } catch (error) {
