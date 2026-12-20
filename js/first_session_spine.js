@@ -92,7 +92,8 @@
     const state = view(input), m = state.milestones;
     if (!state.active || !m.A || !m.B || !m.C) return null;
     if (graduated(canonical)) return null;
-    if (state.result) return { key: "first-session-result:" + state.result.runId, action: state.result.confirmed ? "Review Tactical result" : "Finish saving Tactical result",
+    if (state.result) return { key: "first-session-result:" + state.result.runId,
+      title: state.result.confirmed ? "Tactical result recorded" : "Confirming your result…", receiptPending: !state.result.confirmed, action: state.result.confirmed ? "Review Tactical result" : "Finish saving Tactical result",
       reason: "See the outcome and the progression recorded by your attempt.", destination: "tactical", spine: true };
     if (!m.D) {
       if (global.GuidedNavigation?.terminal("tactical")) return null;

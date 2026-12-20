@@ -73,7 +73,7 @@ try {
     await stale.close();
     for(const established of [false,true]) {
       const resume=await scenario(context,after,{established,resume:true});
-      assert.equal(await resume.getByRole("button",{name:/resume your operation|open/i}).count(),1);
+      assert.equal(await resume.getByRole("button",{name:/resume your operation|review saved operation|open/i}).count(),1);
       assert.equal(await resume.locator("[data-activity=forge]").count(),0);
       await resume.close();
     }

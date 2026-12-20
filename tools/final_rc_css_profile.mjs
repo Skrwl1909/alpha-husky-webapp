@@ -91,7 +91,7 @@ const PROFILE={
     "eol": "CRLF"
   },
   "tactical-ops-src/ui/battlefieldClarityP2.css": {
-    "sha256": "28259d6610ddbc64d30b0e4f359c7894e06b642a564b1118f10ed4d0fee9ee67",
+    "sha256": "23dec149b1b71075515834a3de016cbad978f8070ab02530d6dd24c2a4d4878e",
     "eol": "CRLF"
   },
   "tactical-ops-src/ui/warTableVisual.css": {

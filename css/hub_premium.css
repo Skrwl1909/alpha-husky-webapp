@@ -1224,8 +1224,10 @@
   color:#b2d8ec;font-size:12px;letter-spacing:.06em;
 }
 #hubBack.ah-hub-network-v2 .ahn-signal-loading[data-state="error"] {color:#f2cba5;}
+#hubBack.ah-hub-network-v2 .ahn-signal-actions {display:flex;flex-wrap:wrap;justify-content:center;gap:8px;}
+#hubBack.ah-hub-network-v2 .ahn-signal-actions:has(> button:not([hidden])) {margin-top:2px;}
 #hubBack.ah-hub-network-v2 .ahn-signal-loading button {
-  min-height:38px;padding:7px 22px;border-radius:8px;
+  min-height:44px;padding:7px 22px;border-radius:8px;
   background:#13415b;color:#eafaff;border:1px solid #5fbddd;font-weight:800;
 }
 #hubBack.ah-hub-network-v2 .ahn-loading-wave {

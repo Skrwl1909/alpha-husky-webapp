@@ -11,9 +11,10 @@
   let root = null;
   let storyObserver = null;
   let syncToken = 0;
+  let signalConfirmed = false;
   let initialized = false;
   let clickTimer = 0;
-  const SIGNAL_WAIT_MS = 9000;
+  const SIGNAL_WAIT_MS = 3500;
 
   // Read-only inventory attention. Never infer a drop from visual cosmetics.
   const INV_SEEN_PREFIX = "ah.hub.v2.inventorySeen.v1.";
@@ -244,12 +245,17 @@
       setText("#ah4OpsContext", context || "Campaign & field missions");
     }
     paintV4Activity();
+    if (signalConfirmed && v4()) paintConfirmedObjective();
   }
   function observeStory() {
     const story = $("#hubStoryRoot", root);
     if (!story || storyObserver || !window.MutationObserver) return;
     storyObserver = new MutationObserver(syncStoryPriority);
     storyObserver.observe(story, { childList: true, subtree: true, characterData: true });
+    if (v4()) for (const selector of ["#hubGoalRoot", "#hubPursuitRoot"]) {
+      const panel = $(selector, root);
+      if (panel) storyObserver.observe(panel, { childList:true, subtree:true, attributes:true, attributeFilter:["hidden","data-confirmed-objective"] });
+    }
     syncStoryPriority();
   }
 
@@ -309,21 +315,35 @@
     if (!root) return;
     const element = $("#ahnSignalLoading", root);
     const btn = root.querySelector("[data-hub-retry]");
+    const escape = root.querySelector("[data-hub-signal-systems]");
     if (!element) return;
     root.dataset.signalReady = kind === "ready" ? "1" : "0";
     element.dataset.state = kind;
-    if (btn) btn.hidden = kind !== "error" && kind !== "slow";
+    if (btn) btn.hidden = kind !== "error";
+    if (escape) escape.hidden = kind === "ready" || kind === "loading";
+    const wave = element.querySelector(".ahn-loading-wave");
+    if (wave) wave.hidden = kind !== "loading" && kind !== "slow";
     const message = element.querySelector("span:not(.ahn-loading-wave)");
     if (message) message.textContent = kind === "error"
-      ? "Could not sync the current signal."
-      : kind === "slow" ? "Signal is taking longer than usual. You can still open systems."
-        : "Synchronizing current signal…";
+      ? "Could not sync your current objective."
+      : kind === "slow" ? "Taking longer than usual. You can still explore."
+        : kind === "none" ? "No confirmed objective right now."
+          : "Checking your next objective…";
     element.setAttribute("aria-hidden", kind === "ready" ? "true" : "false");
+  }
+
+  function paintConfirmedObjective() {
+    const state = window.StoryDelivery?.hubObjectiveState?.();
+    if (state === "unknown") return;
+    const secondary = root.querySelector('#hubPursuitRoot:not([hidden]) button, #hubGoalRoot[data-confirmed-objective="1"] button.ahp-primary-action');
+    const kind = state === "none" && !secondary ? "none" : "ready";
+    if ($("#ahnSignalLoading", root)?.dataset.state !== kind) signalStatus(kind);
   }
 
   async function syncCanonicalSignal() {
     if (!root) return false;
     const seq = ++syncToken;
+    signalConfirmed = false;
     signalStatus("loading");
     // Never show the cached story objective before the canonical server refresh.
     // StoryDelivery handles reentry state, campaign, CTA, FTUE and next moves.
@@ -344,8 +364,9 @@
       window.clearTimeout(deadline);
     }
     if (seq !== syncToken || !isOpen()) return false;
+    signalConfirmed = success;
+    if (!success || !v4()) signalStatus(success ? "ready" : "error");
     syncStoryPriority();
-    signalStatus(success ? "ready" : "error");
     return success;
   }
 
@@ -492,7 +513,7 @@
         const status = $("[data-pack-signal-status]",root);
         const notifications = $("[data-pack-signal]",root);
         const observer = new MutationObserver(paintV4Activity);
-        [status,notifications].filter(Boolean).forEach(node => observer.observe(node,{attributes:true,attributeFilter:["hidden"]}));
+        [status,notifications].filter(Boolean).forEach(node => observer.observe(node,{attributes:true,attributeFilter:["hidden","data-confirmed-objective"]}));
       }
     }
     // Never store a fake node availability. Only the real destination decides.

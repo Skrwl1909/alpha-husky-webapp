@@ -959,3 +959,21 @@
 #petArenaModal .pa-duel .pa-result:not([hidden]) .pa-verdict-award {
   background:#0b171dd9; border-inline-start:2px solid var(--pa-seal); padding-inline:8px;
 }
+
+/* Decision clarity: existing Frostbound art, mode routes and confirmations. */
+#petArenaModal .pa-mode-choice {display:grid;gap:5px;padding:10px;border:1px solid #86aab366;border-radius:8px;background:#142a35;}
+#petArenaModal .pa-mode-ranked {border-color:#8ed4dc;background:linear-gradient(140deg,#193b46,#13272f);}
+#petArenaModal .pa-mode-choice :is(h5,p),#petArenaModal .pa-decision-detail :is(h4,p,dl) {margin:0;}
+#petArenaModal .pa-mode-choice h5,#petArenaModal .pa-decision-detail h4 {font-size:14px;line-height:1.2;}
+#petArenaModal .pa-mode-choice button,#petArenaModal .pa-decision-detail summary {min-height:44px;}
+#petArenaModal .pa-decision-role,#petArenaModal .pa-decision-meta {display:inline-flex;align-items:center;justify-content:center;gap:4px;}
+#petArenaModal .pa-decision-meta {flex-wrap:wrap;font-size:12px;}
+#petArenaModal .pa-decision-role .pa-crest {width:24px;height:24px;}
+#petArenaModal .pa-decision-detail {padding:8px 10px;border:1px solid #86aab366;border-radius:8px;background:#142a35;color:#e8f4f7;}
+#petArenaModal .pa-decision-matchup {display:grid;gap:4px;}
+#petArenaModal .pa-decision-matchup[data-pa-advantage="advantage"] strong {color:#a9ead6;}
+#petArenaModal .pa-decision-matchup[data-pa-advantage="disadvantage"] strong {color:#ffc4c1;}
+#petArenaModal .pa-decision-detail summary {align-content:center;cursor:pointer;}
+#petArenaModal .pa-decision-stats {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;}
+#petArenaModal .pa-decision-stats div {display:flex;flex-wrap:wrap;gap:2px 6px;justify-content:space-between;}
+#petArenaModal .pa-decision-stats dd {margin:0;font-weight:700;}

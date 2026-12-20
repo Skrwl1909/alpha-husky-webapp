@@ -113,7 +113,11 @@ try{
    const g=el.getBoundingClientRect();
    return {w:g.width,h:g.height,actors:[...el.querySelectorAll(".pa-actor")].map(a=>{const b=a.getBoundingClientRect();return [Math.round(b.x-g.x),Math.round(b.bottom-g.y),Math.round(b.width)];})};
   });
-  const receipt=(await result.innerText()).replace(/\s+/g," ").trim();
+  const rawReceipt=(await result.innerText()).replace(/\s+/g," ").trim();
+  if(!before) assert.match(rawReceipt,mode==="practice"?/^UNRANKED PRACTICE /:/^RANKED CHALLENGE /);
+  // Decision Clarity adds the mode label and spells out the existing practice restriction.
+  const receipt=rawReceipt.replace(/^(?:CONFIRMED DUEL|RANKED CHALLENGE|UNRANKED PRACTICE) /,"")
+    .replace("Unranked · no rewards or ranking changes.","Unranked · no rewards.");
   const key=width+"/"+mode;
   if(before)baseline.set(key,{metrics,receipt});
   else assert.deepEqual({metrics,receipt},baseline.get(key),"Stage geometry and visible receipt must remain exact");

@@ -5,7 +5,7 @@
     apiPost: null, tg: null, dbg: false, busy: false, state: null,
     back: null, body: null, backBtn: null, title: null, escHandler: null,
     view: "gallery", selected: null, sprites: [], previewTimer: null, navOpen: false,
-    reloadNeeded: false, lastFocus: null, onReturn: null
+    reloadNeeded: false, lastFocus: null, detailOpener: null, onReturn: null, retryPurchase: null
   };
   const log = (...a) => S.dbg && console.log("[Adopt]", ...a);
   function el(tag, cls, txt) {
@@ -27,7 +27,40 @@
     return `rid_${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}_${String(key || "").slice(0, 24)}`;
   }
   function petKey(p) { return (p && (p.petType || p.pet_type || p.type || p.key || p.id)) || ""; }
-  function petName(p) { return p?.name || petKey(p) || "Companion"; }
+  // Presentation aliases only. Checkout, ownership and evolution keep the
+  // exact canonical IDs from their current response.
+  const DISPLAY_NAMES = Object.freeze({
+    husky:"Husky Pup", defaultpup:"Default Pup", rustypup:"Rusty Pup", robopup:"Robo Pup",
+    crowpup:"Crow Pup", darkhuskypup:"Dark Husky Pup", icywolf:"Icy Wolf", fennecfox:"Fennec Fox",
+    fracture_sentinel_pup:"Fracture Sentinel Pup", howliday_gecko:"Howliday Gecko",
+    nebulapup:"Nebula Pup", arclynxkit:"Arc Lynx Kit", frostfawn:"Frost Fawn", howlbyte:"Howlbyte",
+    husky_alpha:"Husky Alpha", default_alpha:"Default Alpha", rustfang:"Rustfang", rustypup_alpha:"Rustfang",
+    icywolf_alpha:"Icy Wolf Alpha", robo_alpha:"Robo Alpha", crow_alpha:"Crow Alpha",
+    darkhusky_alpha:"Dark Husky Alpha", fennecfox_alpha:"Fennec Fox Alpha",
+    fracture_sentinel:"Fracture Sentinel", arclynx_stalker:"Arc Lynx Stalker",
+    nebula_warden:"Nebula Warden", glacier_stag:"Glacier Stag"
+  });
+  const LOCAL_PORTRAITS = Object.freeze({
+    defaultpup:"/images/pet_progression/v1/defaultpup.webp",
+    default_alpha:"/images/pet_progression/v1/default_alpha.webp",
+    husky_alpha:"/images/pet_progression/v1/husky_alpha.webp",
+    icywolf_alpha:"/images/pet_progression/v1/icywolf_alpha.webp",
+    rustfang:"/images/pet_progression/v1/rustfang.webp",
+    rustypup_alpha:"/images/pet_progression/v1/rustfang.webp"
+  });
+  function visualKey(p) {
+    const key=petKey(p);
+    return typeof key==="string" ? key.trim().toLowerCase().replace(/_pet$/,"") : "";
+  }
+  function petName(p) {
+    const key=visualKey(p);
+    const raw=typeof p?.name==="string"?p.name.trim():"";
+    const nameKey=raw.toLowerCase();
+    const isKey=nameKey===key || nameKey===String(petKey(p)).trim().toLowerCase() || /^\w+_\w+$/.test(raw);
+    if(key==="husky" && nameKey==="husky")return DISPLAY_NAMES.husky;
+    if(raw && !isKey)return raw;
+    return Object.hasOwn(DISPLAY_NAMES,key)?DISPLAY_NAMES[key]:"Companion";
+  }
   function isExclusive(p) { return !!(p.exclusive || p.isExclusive || String(p.rarity || "").toLowerCase() === "exclusive" || Number(p.price_tokens ?? p.tokens ?? p.tokenCost ?? p.cost?.tokens ?? p.cost?.token ?? 0) > 0); }
   function isOwned(p) { return !!(p.owned || p.isOwned); }
   function isPreviewOnly(p) { return !!(p.previewOnly || p.preview_only || p.isPreviewOnly); }
@@ -38,41 +71,99 @@
     const offerId = p.id ?? p.petId ?? p.pet_id;
     return activeId != null && offerId != null && String(activeId) === String(offerId);
   }
-  function status(p) { return isActive(p, S.state) ? "ACTIVE" : isOwned(p) ? "OWNED" : "AVAILABLE"; }
+  const roles = Object.freeze({feral:"Feral", mystic:"Mystic", trickster:"Trickster"});
+  const matchup = Object.freeze({feral:"trickster", trickster:"mystic", mystic:"feral"});
+  const stats = [["strength","Strength"],["agility","Agility"],["defense","Defense"],
+    ["vitality","Vitality"],["luck","Luck"],["intelligence","Intelligence"]];
+  const fmt = n => new Intl.NumberFormat("en-US").format(n);
+  function amount(n) {
+    if (typeof n !== "number" && (typeof n !== "string" || !/^\d+$/.test(n))) return null;
+    const value = Number(n);
+    return Number.isSafeInteger(value) && value >= 0 ? value : null;
+  }
+  const currency = key => key === "bones" ? "Bones" : "Legacy credits";
+  const quote = p => {
+    const raw = {bones:p?.price ?? p?.price_bones ?? p?.bones ?? p?.boneCost ?? p?.cost?.bones,
+      tokens:p?.price_tokens ?? p?.tokens ?? p?.tokenCost ?? p?.cost?.tokens ?? p?.cost?.token};
+    const parsed = Object.entries(raw).filter(([,n]) => n != null).map(([key,n]) => [key,amount(n)]);
+    return parsed.length && parsed.every(([,n]) => n !== null) ? parsed.filter(([,n]) => n > 0) : null;
+  };
   function priceText(p) {
-    const cost = p?.cost || {};
-    const tok = Number(p?.price_tokens ?? p?.tokens ?? p?.tokenCost ?? cost.tokens ?? cost.token ?? 0);
-    const bon = Number(p?.price ?? p?.price_bones ?? p?.bones ?? p?.boneCost ?? cost.bones ?? 0);
-    if (tok > 0 && bon > 0) return `${bon} Bones + ${tok} Tokens`;
-    if (tok > 0) return `${tok} Tokens`;
-    if (bon > 0) return `${bon} Bones`;
-    return "";
+    return quote(p)?.map(([key,n]) => fmt(n)+" "+currency(key)).join(" + ") || "Price unavailable";
   }
   function balances(state) {
     const r = state?.resources || state?.balances || state || {};
-    return { bones: Number(r.bones ?? 0), tokens: Number(r.tokens ?? r.token ?? 0) };
+    return {bones:amount(r.bones), tokens:amount(r.tokens ?? r.token)};
+  }
+  function offerState(p) {
+    if (isActive(p,S.state)) return "Equipped";
+    if (isOwned(p)) return "Owned";
+    if (p.acquisition === "starter") return "Free starter";
+    if (isPreviewOnly(p)) return "Preview only";
+    if (p.canBuy === false) return "Locked";
+    const cost = quote(p);
+    if (p.canBuy !== true || !cost?.length || !petKey(p)) return "Unverified";
+    // The current checkout only debits one currency; don't advertise a mixed
+    // quote as actionable until a server contract supports both in one receipt.
+    if (cost.length !== 1) return "Check requirements";
+    const [[key,n]] = cost;
+    const balance = balances(S.state)[key];
+    return balance === null ? "Balance unavailable" : balance < n ? (key === "bones" ? "Needs Bones" : "Needs legacy credits") : "Ready to adopt";
   }
   function offers(state) {
     const o = state?.offers || state?.catalog || state?.adopt || {};
-    const preview = o.preview || o.previews || o.animatedPreview || o.animated || [];
-    const token = o.token || o.tokens || o.tokenPets || o.exclusive || o.exclusiveTokens || [];
-    const bones = o.bones || o.bonePets || o.standard || o.free || [];
+    const valid = rows => Array.isArray(rows) ? rows.filter(row => row && typeof row === "object") : [];
     return {
-      preview: Array.isArray(preview) ? preview : [],
-      token: Array.isArray(token) ? token : [],
-      bones: Array.isArray(bones) ? bones : []
+      starter:valid(o.starter), locked:valid(o.locked),
+      preview:valid(o.preview || o.previews || o.animatedPreview || o.animated),
+      token:valid(o.token || o.tokens || o.tokenPets || o.exclusive || o.exclusiveTokens),
+      bones:valid(o.bones || o.bonePets || o.standard || o.free)
     };
   }
-  function humanReason(reason) {
+  function humanReason(reason, p) {
     const R = String(reason || "").toUpperCase();
-    if (R.includes("SENTINEL_SET_REQUIRED")) return "Full Sentinel set required.";
-    if (R.includes("NOT_ENOUGH_TOKENS") || R.includes("NOT_ENOUGH_FUNDS")) return "Not enough tokens.";
-    if (R.includes("NOT_ENOUGH_BONES")) return "Not enough bones.";
-    if (R.includes("ALREADY_OWNED")) return "You already own this pet.";
-    if (R.includes("UNKNOWN_PET") || R.includes("BAD_PET")) return "Unknown pet.";
-    if (R.includes("MISSING")) return "Missing init data. Reopen the WebApp.";
-    if (R.includes("HTTP_401") || R.includes("UNAUTHORIZED")) return "Unauthorized. Reopen the WebApp.";
-    return reason || "Action failed.";
+    if (R.includes("SENTINEL_SET_REQUIRED")) return "Equip the full Fracture Sentinel set to adopt this companion.";
+    if (R.includes("NOT_ENOUGH_TOKENS")) return "Not enough legacy credits.";
+    if (R.includes("NOT_ENOUGH_BONES")) return "Not enough Bones.";
+    if (R.includes("NOT_ENOUGH_FUNDS")) {
+      const cost = quote(p);
+      return cost?.length === 1 ? (cost[0][0] === "bones" ? "Not enough Bones." : "Not enough legacy credits.") : "Not enough funds.";
+    }
+    if (R.includes("ALREADY_OWNED")) return "You already own this companion. Refreshing your pack status.";
+    if (R.includes("CONFLICT")) return "Adoption could not be confirmed. Refresh before trying again.";
+    if (R.includes("NOT_FOR_SALE") || R.includes("UNKNOWN_PET") || R.includes("BAD_PET")) return "This companion is not available for adoption.";
+    if (R.includes("UNAUTHORIZED") || R.includes("HTTP_401")) return "Sign in again to open Adoption Center.";
+    return "Could not confirm the adoption. Check your pack before trying again.";
+  }
+  function roleOf(p) {
+    const raw = p?.adoptionProfile?.archetype ?? p?.archetype;
+    return typeof raw === "string" && Object.hasOwn(roles,raw) ? raw : "";
+  }
+  function roleBadge(role) {
+    const badge = el("span","adopt-role");
+    if (!Object.hasOwn(roles,role)) return badge;
+    const icon = el("img");
+    icon.src = "/images/pet_arena/v1/decision-emblems/"+role+".webp";
+    icon.width = 24; icon.height = 24; icon.alt = ""; icon.decoding = "async"; icon.loading = "lazy";
+    badge.append(icon,el("span","",roles[role]));
+    return badge;
+  }
+  function section(title, cls = "") {
+    const box = el("section","adopt-panel "+cls);
+    box.appendChild(el("h3","",title));
+    return box;
+  }
+  function action(copy, fn, cls = "adopt-preview") {
+    const b = el("button",cls,copy);
+    b.type = "button";
+    b.addEventListener("click",fn);
+    return b;
+  }
+  function goToQuests() {
+    if (S.busy || typeof window.HomeNav?.openQuests !== "function") return;
+    S.onReturn = null; // avoid reopening Den over the chosen destination.
+    close();
+    window.HomeNav.openQuests();
   }
   function clearSprites() {
     if (S.previewTimer) clearTimeout(S.previewTimer);
@@ -81,168 +172,256 @@
     S.sprites = [];
   }
   function art(p, cls, animated) {
-    const wrap = el("div", `adopt-art ${cls}`);
-    const previous = p?.img || p?.icon || p?.pet_img || p?.pet_icon || p?.image || "";
-    const base = window.PetSprite?.baseIcyWolfPortrait?.(p) || "";
-    const url = base || previous;
-    if (!base && animated && window.PetSprite?.hasSprite?.(p)) {
+    const wrap=el("div", `adopt-art ${cls}`);
+    const previous=p?.img || p?.icon || p?.pet_img || p?.pet_icon || p?.image || "";
+    const key=visualKey(p);
+    const base=window.PetSprite?.baseIcyWolfPortrait?.(p) || "";
+    const local=Object.hasOwn(LOCAL_PORTRAITS,key)?LOCAL_PORTRAITS[key]:"";
+    const urls=[...new Set([base,local,previous].filter(Boolean))];
+    const hasSheet=window.PetSprite?.hasSprite?.(p)===true;
+    if(!base && animated && hasSheet) {
       try {
-        const sprite = window.PetSprite.mount(wrap, p, {
-          state: "idle", className: "adopt-pet-sprite", fallbackUrl: url, alt: petName(p)
-        });
-        if (sprite) { S.sprites.push(sprite); return { wrap, sprite }; }
-      } catch (e) { log("sprite fallback", e); }
+        const sprite=window.PetSprite.mount(wrap,p,{state:"idle",className:"adopt-pet-sprite",fallbackUrl:urls[0],alt:petName(p)});
+        if(sprite){S.sprites.push(sprite);return {wrap,sprite};}
+      } catch(e){log("sprite fallback",e);}
     }
-    if (!animated && !url && window.PetSprite?.hasSprite?.(p)) {
-      const meta = p.sprite || p.spriteMeta || p.sprite_meta || p.animatedSprite;
-      const source = p.spriteSheetUrl || p.sprite_sheet_url || p.spritesheetUrl || p.spriteSheet;
-      const frameW = Number(meta?.frameW);
-      const frameH = Number(meta?.frameH);
-      if (source && frameW > 0 && frameH > 0) {
-        const canvas = el("canvas", "adopt-static-sprite");
-        canvas.width = frameW; canvas.height = frameH;
-        canvas.setAttribute("role", "img");
-        canvas.setAttribute("aria-label", petName(p));
-        const spriteImage = new Image();
-        spriteImage.onload = () => {
-          if (!canvas.isConnected) return;
-          const ctx = canvas.getContext("2d");
-          if (!ctx) return;
-          ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(spriteImage, 0, Number(meta.rows.idle || 0) * frameH, frameW, frameH, 0, 0, frameW, frameH);
-        };
-        spriteImage.onerror = () => { canvas.remove(); wrap.appendChild(el("span", "adopt-art-fallback", "🐾")); };
-        spriteImage.src = source;
-        wrap.appendChild(canvas);
-        return { wrap, sprite: null };
-      }
+    function unavailable(){
+      const fallback=el("span","adopt-art-fallback","Portrait unavailable");
+      wrap.replaceChildren(fallback);
     }
-    if (url) {
-      const img = new Image();
-      img.alt = petName(p);
-      img.loading = animated ? "eager" : "lazy";
-      img.decoding = "async";
-      let fallback = base && previous !== base ? previous : "";
-      img.onerror = () => {
-        if (fallback) {
-          const next = fallback; fallback = ""; img.src = next;
-        } else { img.remove(); wrap.appendChild(el("span", "adopt-art-fallback", "🐾")); }
+    function stillFromSheet(){
+      if(!hasSheet)return unavailable();
+      const meta=p.sprite || p.spriteMeta || p.sprite_meta || p.animatedSprite;
+      const source=p.spriteSheetUrl || p.sprite_sheet_url || p.spritesheetUrl || p.spriteSheet;
+      const w=Number(meta?.frameW),h=Number(meta?.frameH),idle=meta?.rows?.idle;
+      const row=typeof idle==="object"?idle.row:idle;
+      if(!source || !Number.isSafeInteger(w)||w<1||w>1024||!Number.isSafeInteger(h)||h<1||h>1024||
+        !Number.isSafeInteger(row)||row<0||row>16)return unavailable();
+      const spriteImage=new Image();
+      spriteImage.decoding="async";
+      spriteImage.onload=()=>{
+        if(!wrap.isConnected)return;
+        if(spriteImage.naturalWidth<w || spriteImage.naturalHeight<h*(row+1))return unavailable();
+        const canvas=el("canvas","adopt-static-sprite");
+        canvas.width=w;canvas.height=h;canvas.setAttribute("role","img");canvas.setAttribute("aria-label",petName(p));
+        const ctx=canvas.getContext("2d");
+        if(!ctx)return unavailable();
+        ctx.drawImage(spriteImage,0,row*h,w,h,0,0,w,h);
+        wrap.replaceChildren(canvas);
       };
-      img.src = url;
-      wrap.appendChild(img);
-    } else {
-      wrap.appendChild(el("span", "adopt-art-fallback", "🐾"));
+      spriteImage.onerror=()=>{if(wrap.isConnected)unavailable();};
+      spriteImage.src=source;
     }
-    return { wrap, sprite: null };
+    if(urls.length){
+      const img=new Image();img.alt=petName(p);img.loading=animated?"eager":"lazy";img.decoding="async";
+      img.onerror=()=>{
+        if(urls.length)img.src=urls.shift();
+        else {img.remove();stillFromSheet();}
+      };
+      img.src=urls.shift();
+      wrap.appendChild(img);
+    }else stillFromSheet();
+    return {wrap,sprite:null};
   }
-  function label(p) { return isExclusive(p) ? "EXCLUSIVE" : "STANDARD"; }
-  function stateTag(p) { return el("span", `adopt-state is-${status(p).toLowerCase()}`, status(p)); }
+  function stateTag(p) {
+    const state = offerState(p);
+    return el("span","adopt-state"+(state==="Equipped"?" is-active":state==="Owned"?" is-owned":""),state);
+  }
   function galleryCard(p) {
     const card = el("button", `adopt-card ${isExclusive(p) ? "is-exclusive" : "is-standard"}`);
     card.type = "button";
-    card.setAttribute("aria-label", `View ${petName(p)}, ${label(p)}, ${status(p)}`);
-    card.appendChild(art(p, "adopt-card-art", false).wrap);
-    const info = el("div", "adopt-card-info");
-    info.appendChild(el("div", "adopt-card-name", petName(p)));
-    const tags = el("div", "adopt-card-tags");
-    tags.appendChild(el("span", "adopt-rarity", label(p)));
+    card.setAttribute("aria-label", `View ${petName(p)} · ${offerState(p)}`);
+    card.appendChild(art(p,"adopt-card-art",false).wrap);
+    const info = el("div","adopt-card-info");
+    info.appendChild(el("div","adopt-card-name",petName(p)));
+    const role = roleOf(p);
+    if (role) info.appendChild(roleBadge(role));
+    const tags = el("div","adopt-card-tags");
+    const rarity = rarityOf(p);
+    if (rarity) tags.appendChild(el("span","adopt-rarity",rarity));
     tags.appendChild(stateTag(p));
     info.appendChild(tags);
-    info.appendChild(el("div", "adopt-card-price", isOwned(p) ? "In your pack" : isPreviewOnly(p) ? "Preview only" : priceText(p) || "View details"));
+    info.appendChild(el("div","adopt-card-price",isOwned(p) ? "In your pack" :
+      p.acquisition === "starter" ? "No cost · Starter companion" : isPreviewOnly(p) ? "Not for adoption" : priceText(p)));
     card.appendChild(info);
-    card.addEventListener("click", () => showDetail(p));
+    card.addEventListener("click", () => showDetail(p,card));
     return card;
   }
-  function gallerySection(title, items, empty) {
-    const section = el("section", "adopt-section");
-    const heading = el("h2", "adopt-section-heading", title);
-    section.appendChild(heading);
-    if (!items.length) section.appendChild(el("p", "adopt-empty", empty));
+  function rarityOf(p) {
+    const rarity = p?.adoptionProfile?.rarity ?? p?.rarity;
+    return typeof rarity === "string" && /^[a-z ]{2,20}$/i.test(rarity) ? rarity : "";
+  }
+  function gallerySection(title, items, empty, about) {
+    const box = el("section","adopt-section");
+    box.appendChild(el("h2","adopt-section-heading",title));
+    if (about) box.appendChild(el("p","adopt-subtle",about));
+    if (!items.length) box.appendChild(el("p","adopt-empty",empty));
     else {
-      const grid = el("div", "adopt-grid");
-      items.forEach(p => grid.appendChild(galleryCard(p)));
-      section.appendChild(grid);
+      const grid = el("div","adopt-grid");
+      items.forEach(p=>grid.appendChild(galleryCard(p)));
+      box.appendChild(grid);
     }
-    return section;
+    return box;
   }
   function renderGallery() {
-    const { preview, token, bones } = offers(S.state);
+    const {starter, preview, token, bones, locked} = offers(S.state);
     const b = balances(S.state);
-    const intro = el("div", "adopt-intro");
-    intro.appendChild(el("div", "adopt-eyebrow", "THE PACK · COMPANIONS"));
-    intro.appendChild(el("p", "adopt-intro-line", "Find the one who runs beside you."));
-    const bal = el("div", "adopt-bal");
-    bal.appendChild(el("span", "adopt-balance", `Bones  ${b.bones}`));
-    bal.appendChild(el("span", "adopt-balance", `Tokens  ${b.tokens}`));
+    const intro = el("div","adopt-intro");
+    intro.appendChild(el("p","adopt-intro-line","Build your pack. Compare the cost and Arena role before adopting."));
+    const bal = el("div","adopt-bal");
+    for (const key of ["bones","tokens"]) if (b[key] !== null || key === "bones" || token.length)
+      bal.appendChild(el("span","adopt-balance",currency(key)+" · "+(b[key] === null ? "Balance unavailable" : fmt(b[key]))));
     intro.appendChild(bal);
     S.body.appendChild(intro);
-
-    const featured = token.find(p => !isOwned(p) && !isPreviewOnly(p)) ||
-      bones.find(p => !isOwned(p) && !isPreviewOnly(p)) || token[0] || bones[0] || preview[0];
-    if (featured) {
-      const hero = el("div", `adopt-featured ${isExclusive(featured) ? "is-exclusive" : "is-standard"}`);
-      hero.appendChild(art(featured, "adopt-hero-art", true).wrap);
-      const content = el("div", "adopt-featured-content");
-      content.appendChild(el("span", "adopt-eyebrow", "FEATURED COMPANION"));
-      content.appendChild(el("h2", "adopt-featured-name", petName(featured)));
-      content.appendChild(el("p", "adopt-featured-line", featured.desc || `${label(featured)} · ${status(featured)}`));
-      const view = el("button", "adopt-view", "VIEW COMPANION  →");
-      view.type = "button";
-      view.addEventListener("click", () => showDetail(featured));
-      content.appendChild(view);
-      hero.appendChild(content);
-      S.body.appendChild(hero);
+    if (starter.length) S.body.appendChild(gallerySection("Starter companion",starter,""));
+    // On older responses the nominal starter offer isn't a purchase path.
+    // The backend's ensure_pets() already creates Husky Pup for empty packs.
+    const standard = bones.filter(p => petKey(p) !== "husky" || (isOwned(p) && !starter.length));
+    if (!starter.length && bones.some(p=>petKey(p)==="husky" && !isOwned(p)))
+      intro.appendChild(el("p","adopt-subtle","Husky Pup is the free starter for an empty pack. It is not a paid offer here."));
+    const ordered = [...standard.filter(p=>offerState(p)==="Ready to adopt"), ...standard.filter(p=>offerState(p)!=="Ready to adopt")];
+    S.body.appendChild(gallerySection("Adopt with Bones",ordered,"No Bones offers are listed right now.","In-game currency. No wallet needed."));
+    if (locked.length) S.body.appendChild(gallerySection("Unlock requirements",locked,""));
+    if (token.length) S.body.appendChild(gallerySection("Legacy credits",token,"","These are existing in-game credits, not $HOWL. A current earning route for new players is not confirmed."));
+    if (preview.length) S.body.appendChild(gallerySection("Preview only",preview,""));
+  }
+  function renderAdoptionBlock(info,p) {
+    const state = offerState(p);
+    const cost = quote(p);
+    const box = section(isOwned(p) ? "Pack status" : p.acquisition==="starter" || isPreviewOnly(p) ? "Availability" : "Adoption cost","adopt-quote");
+    const heading = el("strong","adopt-price-total",isOwned(p) ? state : p.acquisition==="starter" ? "Free starter · No purchase" : isPreviewOnly(p) ? "Preview only" : priceText(p));
+    box.appendChild(heading);
+    if (!isOwned(p) && !isPreviewOnly(p) && p.acquisition !== "starter") {
+      const known = balances(S.state);
+      if (cost?.length) for (const [key,n] of cost) {
+        const have = known[key];
+        box.appendChild(el("p","adopt-subtle",have === null ? currency(key)+": balance unavailable." :
+          fmt(have)+" / "+fmt(n)+" "+currency(key)+(have < n ? " · "+fmt(n-have)+" to go" : "")));
+      }
+      if (cost?.length === 1) {
+        const [key,n] = cost[0];
+        const have = known[key];
+        if (have !== null && p.canBuy === true && key === "bones") {
+          const progress = el("progress","adopt-progress");
+          progress.max = n; progress.value = Math.min(have,n); progress.setAttribute("aria-label","Bones toward adoption");
+          box.appendChild(progress);
+          if (have < n) {
+            const source = el("div","adopt-earn");
+            source.appendChild(el("p","adopt-subtle","No eligible Bones reward is confirmed here."));
+            // Quest Board can record tutorial progress. Never open or fetch
+            // it in the background; exploration is an explicit player action.
+            if (typeof window.HomeNav?.openQuests === "function")
+              source.appendChild(action("Browse Quest Board",goToQuests));
+            box.appendChild(source);
+          }
+        }
+        if (key === "tokens") box.appendChild(el("p","adopt-subtle","Uses existing in-game credits, not $HOWL. No current earning route for new players is confirmed."));
+      }
+      const pieces = amount(p.adoptionProfile?.requiresEquippedPieces);
+      if(p.disabledReason==="SENTINEL_SET_REQUIRED" || (p.canBuy===true && pieces>0)){
+        const count=pieces>0 ? " ("+pieces+" pieces)" : "";
+        box.appendChild(el("p","adopt-subtle","Requires the full Fracture Sentinel set equipped"+count+"."));
+      }
+      if (state !== "Ready to adopt") {
+        const message = p.disabledReason === "SENTINEL_SET_REQUIRED" ? "" :
+          p.disabledReason === "ALREADY_OWNED" ? "You already own this companion line. Review it in Companion Den." :
+          state === "Locked" ? "This offer is not currently available." : state === "Check requirements" ?
+          "The current checkout does not confirm this combined price." : "";
+        if (message) box.appendChild(el("p","adopt-subtle",message));
+      }
+      if (state === "Ready to adopt") {
+        const button = action("Adopt companion", () => {
+          if (S.busy || offerState(p)!=="Ready to adopt") return;
+          const confirm = el("div","adopt-confirm");
+          const start=action("Confirm adoption",()=>buyPet(p),"adopt-buy");
+          confirm.append(el("p","adopt-subtle","Adopt "+petName(p)+" for "+priceText(p)+"?"),start,
+            action("Cancel",()=>{confirm.replaceWith(button);button.focus();}));
+          button.replaceWith(confirm);
+          start.focus();
+        },"adopt-buy");
+        box.appendChild(button);
+      }
     }
-    if (preview.length) S.body.appendChild(gallerySection("Animated Preview", preview, ""));
-    S.body.appendChild(gallerySection("Exclusive · Tokens", token, "No token pets available right now (or you already own them)."));
-    S.body.appendChild(gallerySection("Standard · Bones", bones, "No adoptable pets with Bones (or you own them all)."));
+    info.appendChild(box);
+  }
+  function renderDecision(info,p) {
+    const profile = p.adoptionProfile;
+    const role = roleOf(p);
+    if (role) {
+      const panel = section("Arena matchup");
+      for (const [other,good] of [[matchup[role],true],[Object.keys(matchup).find(key=>matchup[key]===role),false]]) {
+        const row = el("div","adopt-matchup "+(good?"is-good":"is-bad"));
+        row.append(roleBadge(other),el("strong","",(good?"Advantage · +10%":"Disadvantage · −10%")+" attack power"));
+        panel.appendChild(row);
+      }
+      panel.appendChild(el("p","adopt-subtle","Pet Arena only. Not a guaranteed outcome."));
+      info.appendChild(panel);
+    } else if (!isPreviewOnly(p)) {
+      const panel=section("Arena archetype");
+      panel.appendChild(el("p","adopt-subtle","Archetype unavailable in this catalog response."));
+      info.appendChild(panel);
+    }
+    if (isPreviewOnly(p)) return;
+    const statPanel = section("Base stats · before training");
+    if (profile?.baseStats && stats.every(([key])=>amount(profile.baseStats[key])!==null)) {
+      const grid=el("dl","adopt-stats");
+      for (const [key,copy] of stats) {
+        const cell=el("div");cell.append(el("dt","",copy),el("dd","",fmt(amount(profile.baseStats[key]))));grid.appendChild(cell);
+      }
+      statPanel.appendChild(grid);
+    } else statPanel.appendChild(el("p","adopt-subtle","Base stats unavailable."));
+    info.appendChild(statPanel);
+    const passivePanel=section("Arena passives");
+    const pool=Array.isArray(profile?.passives)?profile.passives.filter(row=>row&&typeof row.name==="string").slice(0,6):[];
+    if (pool.length) {
+      passivePanel.appendChild(el("p","adopt-subtle",isOwned(p)?"Companion Den shows actual learned levels.":"Learnable, not active at adoption."));
+      for (const row of pool) {
+        const item=el("div","adopt-passive");
+        item.appendChild(el("strong","",row.name));
+        if (typeof row.description === "string") item.appendChild(el("p","adopt-subtle",row.description));
+        passivePanel.appendChild(item);
+      }
+      const c=profile.firstPassiveCost;
+      if(amount(c?.runeDust)!==null&&amount(c?.moonstoneOrb)!==null) {
+        const parts = [[c.runeDust,"Rune Dust"],[c.moonstoneOrb,"Moonstone Orb"]].filter(([n])=>n>0).map(([n,key])=>fmt(n)+" "+key);
+        if(parts.length) passivePanel.appendChild(el("p","adopt-subtle","First level per passive: "+parts.join(" + ")+"."));
+      }
+    } else passivePanel.appendChild(el("p","adopt-subtle","Learnable passives unavailable in this catalog response."));
+    info.appendChild(passivePanel);
   }
   function renderDetail(p) {
-    const exclusive = isExclusive(p);
-    const surface = el("div", `adopt-detail ${exclusive ? "is-exclusive" : "is-standard"}`);
-    const stage = el("div", "adopt-detail-stage");
-    stage.appendChild(el("span", "adopt-stage-label", `${label(p)} COMPANION`));
-    const artwork = art(p, "adopt-detail-art", true);
-    stage.appendChild(artwork.wrap);
-    stage.appendChild(stateTag(p));
-    surface.appendChild(stage);
-    const info = el("div", "adopt-detail-info");
-    info.appendChild(el("div", "adopt-eyebrow", `${label(p)} · ${status(p)}`));
-    info.appendChild(el("h2", "adopt-detail-name", petName(p)));
-    if (p.desc) info.appendChild(el("p", "adopt-detail-desc", p.desc));
-    const price = el("div", "adopt-detail-price");
-    price.appendChild(el("span", "", isOwned(p) ? "PACK STATUS" : isPreviewOnly(p) ? "ACCESS" : "ADOPTION COST"));
-    price.appendChild(el("strong", "", isOwned(p) ? status(p) : isPreviewOnly(p) ? "PREVIEW ONLY" : priceText(p) || "See availability"));
-    info.appendChild(price);
-    const path = p.evolution;
-    if (!isPreviewOnly(p) && path?.target?.name && Number.isFinite(path.requiredLevel)) {
-      const milestone = el("div", "adopt-evolution");
-      milestone.appendChild(el("div", "adopt-eyebrow", "FORM EVOLUTION"));
-      milestone.appendChild(el("strong", "", path.target.name));
-      milestone.appendChild(el("span", "", `Requires level ${path.requiredLevel} · Review costs and gains in Companion Den`));
-      info.appendChild(milestone);
+    const surface = el("div",`adopt-detail ${isExclusive(p) ? "is-exclusive" : "is-standard"}`);
+    const top = el("div","adopt-detail-stage");
+    const identity = el("div","adopt-detail-identity");
+    const rarity=rarityOf(p);
+    identity.appendChild(el("span","adopt-eyebrow",rarity || (isOwned(p) ? "YOUR PACK" : isPreviewOnly(p) ? "PREVIEW" : p.acquisition === "starter" ? "STARTER" : quote(p)?.some(([key])=>key==="tokens") ? "LEGACY OFFER" : "ADOPTION OFFER")));
+    identity.appendChild(el("h2","adopt-detail-name",petName(p)));
+    if (roleOf(p)) identity.appendChild(roleBadge(roleOf(p)));
+    if(p.desc)identity.appendChild(el("p","adopt-subtle",p.desc));
+    identity.appendChild(stateTag(p));
+    const artwork=art(p,"adopt-detail-art",true);
+    top.append(identity,artwork.wrap);surface.appendChild(top);
+    const info=el("div","adopt-detail-info");
+    renderAdoptionBlock(info,p);
+    renderDecision(info,p);
+    const path=p.evolution;
+    if (!isPreviewOnly(p) && path?.target?.name && Number.isSafeInteger(path.requiredLevel) && path.requiredLevel>0) {
+      const evolution=section("Evolution","adopt-evolve");
+      const target=el("div","adopt-evolve-row");
+      const form=path.target;
+      const desc=el("div");
+      desc.append(el("strong","",petName(form)),el("p","adopt-subtle","Level "+path.requiredLevel+" required. Other requirements in Companion Den."));
+      if (form.img || form.icon || form.image || Object.hasOwn(LOCAL_PORTRAITS,visualKey(form))) target.appendChild(art(form,"adopt-evolve-art",false).wrap);
+      target.appendChild(desc);evolution.appendChild(target);info.appendChild(evolution);
     }
-    if (S.dbg) info.appendChild(el("div", "adopt-debug", `petKey=${petKey(p)} | petName=${p.petName || p.name || ""} | resolvedPetKey=${p.resolvedPetKey || p.petKey || petKey(p)} | hasSpriteMeta=${!!(p.spriteSheetUrl && p.sprite)} | spriteUrl=${p.spriteSheetUrl ? "yes" : "no"} | PetSprite=${window.PetSprite ? "yes" : "no"}`));
-    surface.appendChild(info);
-    S.body.appendChild(surface);
-
-    const actions = el("div", "adopt-detail-actions");
-    if (artwork.sprite && p.sprite?.rows && Object.prototype.hasOwnProperty.call(p.sprite.rows, "walk")) {
-      const preview = el("button", "adopt-preview", "Preview motion");
-      preview.type = "button";
-      preview.addEventListener("click", () => {
+    if(artwork.sprite&&Object.hasOwn(p.sprite?.rows||{},"walk")) {
+      info.appendChild(action("Preview motion",()=>{
         artwork.sprite.play("walk");
-        if (S.previewTimer) clearTimeout(S.previewTimer);
-        S.previewTimer = setTimeout(() => artwork.sprite.play("idle"), 2400);
-      });
-      actions.appendChild(preview);
+        if(S.previewTimer)clearTimeout(S.previewTimer);
+        S.previewTimer=setTimeout(()=>artwork.sprite.play("idle"),2400);
+      }));
     }
-    const buy = el("button", "adopt-buy", isActive(p, S.state) ? "ACTIVE IN YOUR PACK" : isOwned(p) ? "ALREADY IN YOUR PACK" : isPreviewOnly(p) ? "PREVIEW ONLY" : p.canBuy === false ? "UNAVAILABLE" : "ADOPT COMPANION");
-    buy.type = "button";
-    buy.disabled = S.busy || isOwned(p) || isPreviewOnly(p) || p.canBuy === false || !petKey(p);
-    buy.addEventListener("click", () => buyPet(p));
-    actions.appendChild(buy);
-    S.body.appendChild(actions);
+    surface.appendChild(info);S.body.appendChild(surface);
   }
   function renderSuccess(p) {
     const surface = el("div", `adopt-success ${isExclusive(p) ? "is-exclusive" : "is-standard"}`);
@@ -261,13 +440,13 @@
     clearSprites();
     S.body.replaceChildren();
     S.body.scrollTop = 0;
-    S.title.textContent = S.view === "gallery" ? "Adoption Center" : S.view === "success" ? "NEW COMPANION" : "COMPANION";
+    S.title.textContent = S.view === "success" ? "NEW COMPANION" : "Adoption Center";
     S.backBtn.textContent = S.view === "gallery" ? "← Back" : "← Companions";
     if (S.view === "gallery") renderGallery();
     else if (S.view === "detail" && S.selected) renderDetail(S.selected);
     else if (S.view === "success" && S.selected) renderSuccess(S.selected);
   }
-  function showDetail(p) { S.selected = p; S.view = "detail"; render(); S.backBtn?.focus(); }
+  function showDetail(p,opener) { S.detailOpener = opener?.getAttribute("aria-label"); S.selected = p; S.view = "detail"; render(); S.backBtn?.focus(); }
   async function returnToGallery() {
     if (S.busy) return;
     S.view = "gallery";
@@ -277,35 +456,60 @@
       catch (e) { log("reload error", e); toast("Could not refresh companions. Try reopening the center."); }
     }
     render();
+    const next=Array.from(S.body?.querySelectorAll(".adopt-card") || []).find(node=>node.getAttribute("aria-label")?.split(" · ")[0]===S.detailOpener?.split(" · ")[0]);
+    (next || S.backBtn)?.focus();
+    S.detailOpener=null;
   }
   async function loadState() {
     if (!S.apiPost) throw new Error("Adopt not initialized (apiPost missing)");
     const out = await S.apiPost("/webapp/adopt/state", {});
-    if (out && out.ok === false) throw new Error(out.reason || "STATE_FAIL");
-    return out?.data ?? out;
+    const state=out?.data ?? out;
+    if(out?.ok===false || !(state?.offers || state?.catalog || state?.adopt)) throw new Error(out?.reason || "STATE_FAIL");
+    return state;
   }
   async function buyPet(p) {
-    if (S.busy || !petKey(p) || isOwned(p) || isPreviewOnly(p) || p.canBuy === false) return;
-    S.busy = true;
-    const buy = S.body?.querySelector(".adopt-buy");
-    if (buy) { buy.disabled = true; buy.textContent = "ADOPTING…"; }
+    if (S.busy || S.selected !== p || offerState(p) !== "Ready to adopt") return;
+    const actor=window.__ahAlphaAccountSession || S.tg?.initDataUnsafe?.user?.id || null;
+    const key=JSON.stringify([petKey(p),quote(p)]);
+    const previous=S.retryPurchase;
+    const run=actor!==null && previous?.actor===actor && previous.key===key ? previous.run : makeRunId("adopt",petKey(p));
+    S.retryPurchase={actor,key,run};
+    S.busy=true;
+    const buy=S.body?.querySelector(".adopt-buy");
+    if(buy){buy.disabled=true;buy.textContent="Adopting…";}
     try {
-      const out = await S.apiPost("/webapp/adopt/buy", { petType: petKey(p), run_id: makeRunId("adopt", petKey(p)) });
-      if (out && out.ok === false) { toast(humanReason(out.reason || "BUY_FAIL")); return; }
-      const data = out?.data ?? out;
-      const adopted = data?.adopted || data?.pet || {};
-      S.selected = { ...p, name: adopted?.name || petName(p), owned: true };
-      S.reloadNeeded = true;
-      try { S.state = await loadState(); S.reloadNeeded = false; }
-      catch (e) { log("post-adoption refresh error", e); }
-      S.view = "success";
-      render();
-    } catch (e) {
-      log("buyPet error", e);
-      toast(humanReason(e?.data?.reason || e?.message || "Network error."));
+      const out=await S.apiPost("/webapp/adopt/buy",{petType:petKey(p),run_id:run});
+      if(out?.ok===false)throw Object.assign(new Error("rejected"),{data:out});
+      const adopted=(out?.data ?? out)?.adopted;
+      if(out?.ok!==true || !adopted?.petId || adopted.type!==petKey(p)) throw new Error("No confirmed receipt");
+      S.retryPurchase=null;
+      S.selected={...p,name:adopted.name || petName(p),owned:true};
+      S.reloadNeeded=true;
+      try { S.state=await loadState();S.reloadNeeded=false; }
+      catch(e){log("post-adoption refresh error",e);}
+      S.view="success";render();
+    } catch(e) {
+      const reason=e?.data?.reason;
+      toast(humanReason(reason,p));
+      if (["NOT_ENOUGH_FUNDS","NOT_ENOUGH_BONES","NOT_ENOUGH_TOKENS","ALREADY_OWNED",
+        "SENTINEL_SET_REQUIRED","NOT_FOR_SALE","UNKNOWN_PET","UNAUTHORIZED"].includes(reason)) S.retryPurchase=null;
+      // Refresh after refusal or lost confirmation; never infer a successful grant.
+      try {
+        S.state=await loadState();
+        const lists=Object.values(offers(S.state)).flat();
+        const current=lists.find(row=>petKey(row)===petKey(p));
+        S.selected=current || {...p,owned:reason === "ALREADY_OWNED",canBuy:false};
+        if (current?.owned === true) S.retryPurchase=null;
+      } catch (_) {
+        S.selected={...p,canBuy:false};
+        S.reloadNeeded=true;
+      }
     } finally {
-      S.busy = false;
-      if (S.view === "detail") render();
+      S.busy=false;
+      if(S.view==="detail") {
+        render();
+        (S.body?.querySelector(".adopt-buy") || S.backBtn)?.focus();
+      }
     }
   }
   function close() {
@@ -320,6 +524,7 @@
     S.back = S.body = S.backBtn = S.title = null;
     S.view = "gallery";
     S.selected = null;
+    S.detailOpener = null;
     S.lastFocus?.focus?.();
     S.lastFocus = null;
     const onReturn = S.onReturn;
@@ -376,10 +581,17 @@
     }
     document.body.classList.add("adopt-lock");
     S.backBtn.focus();
-    S.body.appendChild(el("p", "adopt-empty", "Loading companions…"));
     const body = S.body;
+    await refreshGallery(body);
+  }
+  async function refreshGallery(body) {
+    body.replaceChildren(el("p","adopt-empty","Loading companions…"));
     try { const state = await loadState(); if (S.body === body) { S.state = state; render(); } }
-    catch (e) { log("open error", e); if (S.body === body) body.replaceChildren(el("p", "adopt-empty", "Failed to load companions.")); }
+    catch(e) {
+      log("open error",e);
+      if (S.body === body) body.replaceChildren(el("p","adopt-empty","Could not load Adoption Center."),
+        action("Retry",()=>refreshGallery(body)));
+    }
   }
   function init({ apiPost, tg, dbg } = {}) {
     if (apiPost) S.apiPost = apiPost;
@@ -410,7 +622,7 @@
       .adopt-featured{margin-top:16px;min-height:250px;display:flex;flex-direction:column;justify-content:flex-end}
       .adopt-featured:after,.adopt-detail-stage:after{content:"";position:absolute;inset:35% 0 0;z-index:-1;background:linear-gradient(transparent,#090f19e8)}
       .adopt-art{display:flex;align-items:center;justify-content:center;overflow:hidden}.adopt-art img,.adopt-static-sprite,.adopt-pet-sprite,.adopt-pet-sprite canvas,.adopt-pet-sprite img{display:block;width:100%;height:100%;object-fit:contain}.adopt-static-sprite,.adopt-pet-sprite canvas,.adopt-pet-sprite img{image-rendering:pixelated}
-      .adopt-hero-art{position:absolute;inset:4px 8px 53px;z-index:-1}.adopt-hero-art img{object-position:center 35%}.adopt-art-fallback{font-size:54px;opacity:.6}
+      .adopt-hero-art{position:absolute;inset:4px 8px 53px;z-index:-1}.adopt-hero-art img{object-position:center 35%}.adopt-art-fallback{font-size:11px;padding:8px;text-align:center;color:#aec1cd}
       .adopt-featured-content{position:relative;padding:70px 16px 16px;background:linear-gradient(transparent,#090f19e5 46%,#090f19f5)}
       .adopt-featured-name{font-size:25px;line-height:1.1;margin:5px 0;letter-spacing:.02em;text-shadow:0 2px 12px #000}
       .adopt-featured-line{font-size:12px;line-height:1.35;color:#d5e3e9;margin:0 0 11px;max-width:32ch;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -433,7 +645,24 @@
       .adopt-detail-actions{position:sticky;bottom:calc(-24px - var(--ah-inset-bottom, env(safe-area-inset-bottom, 0px)));z-index:3;display:flex;gap:8px;flex-wrap:wrap;padding:12px 0 calc(12px + var(--ah-inset-bottom, env(safe-area-inset-bottom, 0px)));background:#0b1018;border-top:1px solid #2d3f4c}
       .adopt-buy,.adopt-preview{min-height:48px;border-radius:6px;padding:10px 12px;font-size:12px;font-weight:900;letter-spacing:.08em;cursor:pointer}.adopt-buy{flex:1;background:#b8e0ea;color:#0b1721!important;border:1px solid #d9f4f9}.adopt-buy:disabled{background:#273944;color:#a8bbc4!important;border-color:#49606c;cursor:default}.adopt-preview{background:#172631;border:1px solid #5e8493;color:#d8eaf0}
       .adopt-success{min-height:calc(100% - 2px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:28px 18px;gap:12px}.adopt-success-art{width:min(100%,320px);height:clamp(180px,38dvh,300px)}.adopt-success h2{font-size:23px;line-height:1.2;margin:0}.adopt-success p{font-size:13px;color:#c1d2da;margin:0 0 12px}.adopt-success .adopt-buy{flex:none;width:100%}
-      .adopt-empty{color:#b6c8d1;font-size:13px}.adopt-debug{font-size:10px;opacity:.75;overflow-wrap:anywhere;margin-top:10px}.adopt-toast{position:fixed;left:50%;bottom:calc(18px + var(--ah-inset-bottom, env(safe-area-inset-bottom, 0px)));z-index:10000;transform:translateX(-50%);max-width:90vw;padding:10px 12px;border:1px solid #67808e;background:#0c1721;border-radius:8px;opacity:0;transition:opacity .18s}.adopt-toast.show{opacity:1}
+      .adopt-empty{color:#b6c8d1;font-size:13px}.adopt-toast{position:fixed;left:50%;bottom:calc(18px + var(--ah-inset-bottom, env(safe-area-inset-bottom, 0px)));z-index:10000;transform:translateX(-50%);max-width:90vw;padding:10px 12px;border:1px solid #67808e;background:#0c1721;border-radius:8px;opacity:0;transition:opacity .18s}.adopt-toast.show{opacity:1}
+
+      .adopt-section{margin-top:15px}.adopt-section-heading{text-transform:none;letter-spacing:.02em;font-size:15px}
+      .adopt-subtle{font-size:12px;line-height:1.42;margin:4px 0;color:#bccdd7;overflow-wrap:anywhere}
+      .adopt-role{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#dbe9f3;margin-top:3px}
+      .adopt-role img{width:24px;height:24px;object-fit:contain;flex:none}.adopt-card .adopt-role img{width:22px;height:22px}
+      .adopt-detail-stage{height:auto;min-height:150px;padding:12px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,42%);gap:6px;background:radial-gradient(ellipse at 78% 42%,#23394a,#111b27 70%)}
+      .adopt-detail-stage:after{display:none}.adopt-detail-name{font-size:clamp(19px,5.6vw,28px);overflow-wrap:anywhere}
+      .adopt-detail-art{height:clamp(110px,39vw,225px);padding:0}.adopt-detail-identity{min-width:0}
+      .adopt-detail-identity>.adopt-state{display:block;margin-top:8px;font-size:10px}.adopt-detail-info{display:grid;gap:9px;padding:9px 0 4px}
+      .adopt-panel{padding:10px 12px;border:1px solid #4b6272;border-radius:8px;background:#15222d;min-width:0}
+      .adopt-panel h3{margin:0 0 6px;font-size:14px}.adopt-price-total{display:block;color:#f0ddb5;font-size:18px;margin-bottom:5px}
+      .adopt-progress{display:block;width:100%;height:9px;accent-color:#b9e4eb;margin:7px 0}
+      .adopt-quote button{width:100%;margin-top:6px}.adopt-earn{margin-top:7px}.adopt-preview:focus-visible,.adopt-buy:focus-visible{outline:2px solid #e7f3ff;outline-offset:2px}
+      .adopt-matchup{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;padding:5px 6px;border-bottom:1px solid #49606c;font-size:12px}.adopt-matchup.is-good strong{color:#abe8d8}.adopt-matchup.is-bad strong{color:#ffc6c4}
+      .adopt-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0}.adopt-stats div{padding:5px 7px;background:#1d303d;border-radius:4px;display:flex;flex-wrap:wrap;gap:3px;justify-content:space-between;font-size:12px}.adopt-stats dd{margin:0;font-weight:800}
+      .adopt-passive+.adopt-passive{border-top:1px solid #3d5261;padding-top:7px}.adopt-passive strong,.adopt-evolve strong{font-size:13px}
+      .adopt-evolve-row{display:flex;align-items:center;gap:9px}.adopt-evolve-art{width:62px;height:62px;flex:none}
       body.adopt-lock{overflow:hidden}
       @media(min-width:720px){.adopt-backdrop{align-items:center}.adopt-modal{height:min(90dvh,850px);border-radius:14px}.adopt-card-art{height:190px}}
       @media(max-width:350px){.adopt-body{padding-left:10px;padding-right:10px}.adopt-grid{gap:7px}.adopt-card-info{padding:7px}.adopt-card-name{font-size:12px}.adopt-card-tags{font-size:8px}}
