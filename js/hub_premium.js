@@ -12,6 +12,8 @@
   let storyObserver = null;
   let syncToken = 0;
   let signalConfirmed = false;
+  let signalActor, signalInFlight;
+  const actor = () => window.__ahAlphaAccountSession || window.Telegram?.WebApp?.initData || null;
   let initialized = false;
   let clickTimer = 0;
   const SIGNAL_WAIT_MS = 3500;
@@ -340,34 +342,44 @@
     if ($("#ahnSignalLoading", root)?.dataset.state !== kind) signalStatus(kind);
   }
 
-  async function syncCanonicalSignal() {
-    if (!root) return false;
-    const seq = ++syncToken;
-    signalConfirmed = false;
-    signalStatus("loading");
-    // Never show the cached story objective before the canonical server refresh.
-    // StoryDelivery handles reentry state, campaign, CTA, FTUE and next moves.
-    let success = false;
-    const deadline = window.setTimeout(() => {
-      if (seq === syncToken && isOpen()) signalStatus("slow");
-    }, SIGNAL_WAIT_MS);
-    try {
-      if (typeof window.StoryDelivery?.refreshReturn === "function") {
-        success = (await window.StoryDelivery.refreshReturn()) === true;
-      } else {
-        // Compatible with bootstrap order: the existing module may init later.
-        success = false;
-      }
-    } catch (err) {
-      console.warn("[HubNetworkV2] signal refresh unavailable", err);
-    } finally {
-      window.clearTimeout(deadline);
+  function syncCanonicalSignal() {
+    if (!root) return Promise.resolve(false);
+    const owner = actor();
+    if (signalActor !== owner || !owner) {
+      signalActor = owner; signalConfirmed = false; signalInFlight = null;
+      ++syncToken;
+      window.StoryDelivery?.hubObjectiveState?.(); // Clear stale account DOM before showing a new objective.
     }
-    if (seq !== syncToken || !isOpen()) return false;
-    signalConfirmed = success;
-    if (!success || !v4()) signalStatus(success ? "ready" : "error");
-    syncStoryPriority();
-    return success;
+    if (signalInFlight) return signalInFlight;
+    const seq = ++syncToken;
+    const warm = !!owner && signalConfirmed;
+    if (!warm) signalStatus("loading");
+    const status = $("#ah-hub-objective-freshness", root) || document.createElement("small");
+    status.id = "ah-hub-objective-freshness";
+    status.setAttribute("role", "status");
+    const content = $(".ahn-signal-content", root);
+    if (content && !status.parentNode) content.before(status);
+    status.hidden = !warm;
+    status.textContent = warm ? "Last confirmed · updating…" : "";
+    const deadline = window.setTimeout(() => {
+      if (!warm && seq === syncToken && actor() === owner && isOpen()) signalStatus("slow");
+    }, SIGNAL_WAIT_MS);
+    signalInFlight = Promise.resolve().then(() => window.StoryDelivery?.refreshReturn?.())
+      .then(value => value === true, () => false)
+      .then(success => {
+        if (seq !== syncToken || actor() !== owner) return false;
+        signalConfirmed = success || warm;
+        if (!isOpen()) return success;
+        status.hidden = success || !warm;
+        status.textContent = success ? "" : "Last confirmed · refresh unavailable";
+        if (!signalConfirmed || !v4()) signalStatus(signalConfirmed ? "ready" : "error");
+        syncStoryPriority();
+        return success;
+      }).finally(() => {
+        window.clearTimeout(deadline);
+        if (seq === syncToken) signalInFlight = null;
+      });
+    return signalInFlight;
   }
 
   function focusNetwork() {
@@ -498,6 +510,7 @@
     window.addEventListener("ah:inventory-viewed", onInventoryViewed);
     window.addEventListener("ah:session-state-changed", () => {
       if (!isOpen()) return;
+      if (actor() !== signalActor) void syncCanonicalSignal();
       paintV4Header();
       paintV4Activity();
       void refreshInventoryAttention();

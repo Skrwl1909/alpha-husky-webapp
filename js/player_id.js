@@ -52,5 +52,5 @@
 
   w.addEventListener("pageshow", refresh);
   document.addEventListener("visibilitychange", refresh);
-  w.AHPlayerId = Object.freeze({authScope, accept, refresh});
+  w.AHPlayerId = Object.freeze({authScope, accept, refresh, currentId:activeId});
 })(window);

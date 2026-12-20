@@ -2743,3 +2743,17 @@ body.ah-perf-lite #mapV2Mount .map-v2-poi[data-map-v2-ftue-target="true"] .map-v
 #mapBack.is-map-v2-active:has(#mapV2Mount[data-map-v3-immersive="true"]) #closeMap{
   width:44px;height:44px;flex:0 0 44px;border-radius:5px;
 }
+
+/* V3 owns the shell. Exploration replaces its visible frame, not its route. */
+.map-native-loading{margin:0;padding:calc(56px + var(--ah-safe-top, 0px)) 20px;color:var(--map-v2-text)}
+.map-native-exploration{
+  position:absolute;inset:0;z-index:2;overflow:auto;overscroll-behavior:contain;
+  box-sizing:border-box;min-width:0;background:#09121b;
+  padding:calc(56px + var(--ah-safe-top, 0px))
+    max(12px,var(--ah-safe-right,0px)) max(12px,var(--ah-safe-bottom,0px))
+    max(12px,var(--ah-safe-left,0px));
+}
+.map-native-exploration-content{max-width:740px;margin:0 auto}
+.map-native-exploration-content .world-exploration-panel-body{max-height:none;overflow:visible}
+.map-native-exploration-content .world-exploration-v2-open,
+.map-native-exploration .world-exploration-v2-back{min-height:44px}

@@ -16,6 +16,21 @@ await test('parallel attempts rejected; native false preserved',async()=>{let re
 await test('late response cannot overwrite newer account snapshot',async()=>{const second=session.refresh();requests[1].resolve(state('New pet'));await second;requests[0].resolve(state('Old pet'));await tick();assert.equal(view.companion.name,'New pet');assert.equal(view.mastery.PET.stage,2);assert.ok(!JSON.stringify(view).includes('private-id'))});
 await test('unknown incomplete Relay booleans never become false unlock',async()=>{relay={valid:true,canOpenRelay7:true};for(const f of listeners)f();await tick();assert.equal(view.locations.dead_relay_exchange.access,'unknown');relay={valid:true,canOpenRelay7:true,relay7Available:true};for(const f of listeners)f();await tick();assert.equal(view.locations.dead_relay_exchange.access,'ready')});
 await test('refresh failure removes stale progression',async()=>{const p=session.refresh();assert.equal(view.companion,null);requests[2].reject(Error('offline'));await p;assert.equal(view.operations,null)});
+await test('native Exploration suspends V3 subscriptions and discards in-flight results',async()=>{
+ const p=session.refresh(), pending=requests.length;
+ session.setSuspended(true);
+ assert.equal(await session.enter('citadel','alpha_den'),false);
+ events.get('ah:profile-updated')();
+ for(const f of listeners)f();
+ await session.refresh();
+ assert.equal(requests.length,pending);
+ requests.at(-1).resolve(state('Captured while hidden'));await p;await tick();
+ assert.equal(view.companion,null);
+ session.setSuspended(false);
+ assert.equal(requests.length,pending+1);
+ requests.at(-1).resolve(state('Current pet'));await tick();
+ assert.equal(view.companion.name,'Current pet');
+});
 await test('account change rejects entry and requests V2 fallback',async()=>{account='B';assert.equal(await session.enter('citadel','alpha_den'),false);assert.equal(fallback,1)});
 await test('dispose removes subscriptions and all further dispatch',async()=>{session.dispose();assert.equal(listeners.size,0);assert.equal(events.size,0);assert.equal(await session.enter('citadel','alpha_den'),false)});
 console.log(`${count} game-session contract groups passed (mocked callbacks; no live account or UI).`);

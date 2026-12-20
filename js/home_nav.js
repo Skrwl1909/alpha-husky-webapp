@@ -284,16 +284,26 @@
     return false;
   }
 
+  let frontierHubScope, frontierHubReady = false, frontierHubRefresh = null;
   function openHub() {
     openBack("hubBack");
     const frontier = document.querySelector('#hubBack [data-action="relay_frontier"]');
     if (frontier) {
-      frontier.hidden = true;
-      const session = window.__ahAlphaAccountSession, post = window.S?.apiPost || window.apiPost;
-      if (post) void Promise.resolve(post("/webapp/world-exploration/frontier/state",{})).then(reply=>{
-        if (session===window.__ahAlphaAccountSession && reply?.ok===true && (reply.data||reply).enabled===true)
-          frontier.hidden = false;
-      }).catch(()=>{});
+      const access = () => window.__ahAlphaAccountSession || window.Telegram?.WebApp?.initData || null;
+      const scope = access(), post = window.S?.apiPost || window.apiPost;
+      if (scope !== frontierHubScope || !scope) {
+        frontierHubScope = scope; frontierHubReady = false; frontierHubRefresh = null;
+      }
+      frontier.hidden = !frontierHubReady;
+      if (post && !frontierHubRefresh) {
+        const job = Promise.resolve().then(() => post("/webapp/world-exploration/frontier/state",{}))
+          .then(reply => {
+            if (scope !== access() || frontierHubRefresh !== job) return;
+            frontierHubReady = reply?.ok===true && (reply.data||reply).enabled===true;
+            frontier.hidden = !frontierHubReady;
+          }, () => {}).finally(() => { if (frontierHubRefresh === job) frontierHubRefresh = null; });
+        frontierHubRefresh = job;
+      }
     }
     try { window.HubPremium?.activate?.(); } catch (_) {}
     try { window.StoryDelivery?.refreshHub?.(); } catch (_) {}

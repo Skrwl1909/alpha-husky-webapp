@@ -1,0 +1,5 @@
+# Source and release tooling. Deliberately do not renormalize the legacy tree.
+*.sh text eol=lf
+*.py text eol=lf
+/tools/verify_first_impression_boot_browser.mjs text eol=lf
+/index.html text eol=lf

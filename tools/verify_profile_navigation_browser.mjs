@@ -48,7 +48,7 @@ async function setup(client, width) {
       if (p==='/mobile/profile/state'||p==='/webapp/player/profile') diary.push({p,body,auth});
       if (p==='/webapp/profile') {
         // Deliberately no uid/id/user_id, matching BE #54's owner response.
-        data={ok:true,profile:{name:'Nav Fixture',nickname:'Nav Fixture',playerId:id,skin:null}};
+        data={ok:true,profile:{name:'Nav Fixture',nickname:'Nav Fixture',playerId:id,level:17,skin:null}};
       }
       if (p==='/webapp/state') data={ok:true,regionsUnlocked:[],keyFragments:0,sigils:{}};
       if (p==='/webapp/tutorial/state') data={ok:true,data:{first_signal:{eligible:false,state:'COMPLETED'}}};

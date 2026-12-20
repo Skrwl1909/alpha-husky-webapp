@@ -207,6 +207,7 @@ if(embedded){sky=installSky({setMode,embedded});setMode(phase)}
 $('world-a').onclick=()=>embedded?hostAPI?.fallback():toggleWorldOriginal(!worldOriginal);$('world-light').onclick=nextLight;
 const worldInitialization=initWorld();
 function urlFor(id){const u=new URL(location.href);if(id)u.searchParams.set('region',id);else u.searchParams.delete('region');history.replaceState(null,'',u.pathname+u.search)}
+let hostSuspended=false;
 function suspend(){if(frame)cancelAnimationFrame(frame);frame=0;last=0}
 function release(){clearInspectTap();lastTouch=null;blockedClick=false;$('entry-status').textContent='';$('enter-place').hidden=true;$('native-entry').hidden=true;suspend();$('stage').classList.remove('gesture');delete $('stage').dataset.firstPaint;$('stage').dataset.motionReady='false';$('stage').dataset.hqLoads='0';$('stage').dataset.interactivePaints='0';$('stage').dataset.skippedPaints='0';observer?.disconnect();observer=null;engine?.dispose();engine=null;measuredEngine=null;canvas?.dispatchEvent(new Event('map:dispose'));canvas=null;meta=null;ready=false;pointers.clear();pinch=null;pinNodes=[];pinProjectionKey='';$('pins').replaceChildren();$('canvas-host').replaceChildren();focus=null;$('focus-note').hidden=true}
 function markError(msg){if(embedded&&hostAPI){hostAPI.fallback();return}toggleOriginal(true);$('hint').textContent=msg}
@@ -254,7 +255,7 @@ function projectPins(){if(!showPins||pinNodes.length===0)return;const key=[metri
  for(let step=0;step<10;step++){for(let i=0;i<pos.length;i++)for(let j=i+1;j<pos.length;j++){let a=pos[i],b=pos[j],dx=b.x-a.x,dy=b.y-a.y,ox=(a.wide+b.wide)/2+4-Math.abs(dx),oy=48-Math.abs(dy);if(ox>0&&oy>0){if(oy<ox||Math.abs(dx)<6){let d=(dy>=0?1:-1)*oy*.55;a.y-=d;b.y+=d}else{let d=(dx>=0?1:-1)*ox*.55;a.x-=d;b.x+=d}}}for(let n of pos){n.x=lo(n.x,n.wide/2+4,w-n.wide/2-4);n.y=lo(n.y,embedded?32:56,h-(embedded?105:54))}}
  for(let n of pos){n.b.style.transform='translate3d('+Math.round(n.x)+'px,'+Math.round(n.y)+'px,0) translate(-50%,-50%)';n.b.classList.toggle('selected',focus===n.id);n.b.setAttribute('aria-pressed',String(focus===n.id));n.b.classList.toggle('occluded',n.q.occluded)}
 }
-function loop(now){if(!ready||document.hidden||isOriginal)return;frame=requestAnimationFrame(loop);const moving=pointers.size>0||Math.abs(target.zoom-current.zoom)>.003||Math.abs(target.yaw-current.yaw)>.5||Math.abs(target.panX-current.panX)>.08||Math.abs(target.panY-current.panY)>.08||Math.abs(target.panZ-current.panZ)>.08;if(last&&now-last<(moving?14:(reduced()?250:66)))return;const dt=last?Math.min(.16,(now-last)/1000):.04;last=now;const k=reduced()||pointers.size>0?1:1-Math.exp(-dt*13);
+function loop(now){if(!ready||hostSuspended||document.hidden||isOriginal)return;frame=requestAnimationFrame(loop);const moving=pointers.size>0||Math.abs(target.zoom-current.zoom)>.003||Math.abs(target.yaw-current.yaw)>.5||Math.abs(target.panX-current.panX)>.08||Math.abs(target.panY-current.panY)>.08||Math.abs(target.panZ-current.panZ)>.08;if(last&&now-last<(moving?14:(reduced()?250:66)))return;const dt=last?Math.min(.16,(now-last)/1000):.04;last=now;const k=reduced()||pointers.size>0?1:1-Math.exp(-dt*13);
  if(cine&&!reduced()&&now-lastInteraction>2600&&now-prevCine>3400){target.yaw+=30;prevCine=now}
  for(let key of Object.keys(current))current[key]=mix(current[key],target[key],k);
  const t=(now-first)/1000,light=worldLight(now);try{engine.render(current,t,light,dt,!reduced(),moving);metrics.frames=(metrics.frames||0)+1;projectPins();const stage=$('stage');
@@ -265,7 +266,7 @@ function loop(now){if(!ready||document.hidden||isOriginal)return;frame=requestAn
   requestAnimationFrame(()=>{if(ready&&gen===drawn&&!isOriginal){stage.dataset.firstPaint='true';$('region-poster').hidden=true}})
  }
  if(stage.classList.contains('gesture')!==moving)stage.classList.toggle('gesture',moving);const mr=String(!!metrics.motionReady),ml=String(metrics.imageLoads||0);if(stage.dataset.motionReady!==mr)stage.dataset.motionReady=mr;if(stage.dataset.hqLoads!==ml)stage.dataset.hqLoads=ml;if(moving){stage.dataset.interactivePaints=String(metrics.interactivePaints||0);stage.dataset.skippedPaints=String(metrics.skippedPaints||0)}const weather=light>.68?'NIGHT':light>.28?'TWILIGHT':'DUSK',angle=(metrics.angle??25)+'° · '+Math.round(current.zoom/fit*100)+'%';if($('weather').textContent!==weather)$('weather').textContent=weather;if($('angle').textContent!==angle)$('angle').textContent=angle}catch(e){markError('Renderer unavailable — original map retained');console.warn(e)}}
-function resume(){if(ready&&!frame&&!document.hidden&&!isOriginal){last=0;frame=requestAnimationFrame(loop)}}
+function resume(){if(ready&&!frame&&!hostSuspended&&!document.hidden&&!isOriginal){last=0;frame=requestAnimationFrame(loop)}}
 async function go(id){
  const data=R.find(x=>x.id===id);if(!data)return;if(data===r&&engine){return}
  const token=++gen;stopWorldAmbient();release();setIntelOpen(false);r=data;$('stage').dataset.regionalContext='baseline';$('angle').textContent='25° · 100%';isOriginal=false;cine=false;showPins=true;$('region').hidden=false;$('overview').hidden=true;$('region').querySelector('.panel').classList.remove('open');$('places').setAttribute('aria-expanded','false');$('region-code').textContent=r.code+' // LIVING REGION';$('region-name').textContent=r.name;$('loading').hidden=false;$('loading').textContent='Preparing '+r.name+'…';const poster=$('region-poster'),startImage=worldLight()>.6?'night-025.webp':'view-025.webp';
@@ -346,7 +347,7 @@ async function openPlace(){
 }
 if(embedded){
  document.documentElement.classList.add('native-world');
- $('world-a').textContent='Map V2';$('world-a').title='Open World Map V2';$('original').textContent='Map V2';$('world').textContent='‹ Frontier';
+ $('world-a').hidden=true;$('world-a').style.display='none';$('original').hidden=true;$('original').style.display='none';$('world').textContent='‹ Frontier';
  $('reset').textContent='↺';$('places').textContent='Places';
  // A quick tap after drag can suppress a WebView's synthesized click.
  // This action is idempotent; only a stationary touch on the reset button
@@ -373,6 +374,6 @@ if(embedded){
  window.addEventListener('pagehide',()=>{unsubscribe();stopWorldAmbient();release()},{once:true});
  await worldInitialization;
  try{await $('world-day').decode()}catch{worldArtFailed=true;hostAPI.fallback()}
- if(worldData&&!worldArtFailed)hostAPI.ready({back(){if(sky?.close())return true;if($('frontier-intel').open){setIntelOpen(false);$('open-frontier-intel').focus();return true}if(!r)return false;if($('region').querySelector('.panel').classList.contains('open')){$('close-places').click();return true}if(focus){resetView();return true}world();return true},snapshot(){return r?{region:r.id,yaw:target.yaw}:null},restore(saved){if(saved?.region&&R.some(x=>x.id===saved.region)){void go(saved.region).then(()=>{if(r?.id===saved.region&&Number.isFinite(saved.yaw)&&ready)target.yaw=saved.yaw})}}});
+ if(worldData&&!worldArtFailed)hostAPI.ready({setSuspended(value){hostSuspended=!!value;if(hostSuspended)suspend();else resume()},back(){if(sky?.close())return true;if($('frontier-intel').open){setIntelOpen(false);$('open-frontier-intel').focus();return true}if(!r)return false;if($('region').querySelector('.panel').classList.contains('open')){$('close-places').click();return true}if(focus){resetView();return true}world();return true},snapshot(){return r?{region:r.id,yaw:target.yaw}:null},restore(saved){if(saved?.region&&R.some(x=>x.id===saved.region)){void go(saved.region).then(()=>{if(r?.id===saved.region&&Number.isFinite(saved.yaw)&&ready)target.yaw=saved.yaw})}}});
  }else{$('world-loading').textContent='Open World Map from Alpha Husky.'}
 }

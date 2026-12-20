@@ -149,7 +149,7 @@
 .ah-boot-screen{
   position:fixed;
   inset:0;
-  z-index:6;
+  z-index:2100000000;
   display:grid;
   place-items:center;
   padding:
@@ -157,14 +157,13 @@
     calc(18px + var(--ah-inset-right))
     calc(28px + var(--ah-inset-bottom))
     calc(18px + var(--ah-inset-left));
-  pointer-events:none;
+  pointer-events:auto;
   background:
     linear-gradient(180deg, rgba(3,8,14,.18), rgba(3,8,14,.84)),
-    var(--ah-visual-boot) center/cover no-repeat;
+    var(--ah-visual-boot) center/cover no-repeat #07101a;
   opacity:1;
   visibility:visible;
   transition: opacity .42s ease, visibility .42s ease;
-  animation: ahBootFallbackHide .001s linear 2600ms forwards;
 }
 .ah-boot-screen::after{
   content:"";
@@ -203,17 +202,11 @@
   text-transform:uppercase;
   color:rgba(200,223,246,.76);
 }
-html.ah-boot-skip .ah-boot-screen{ display:none; }
-html.ah-boot-ready .ah-boot-screen{
-  opacity:0;
-  visibility:hidden;
-}
-@keyframes ahBootFallbackHide{
-  to{
-    opacity:0;
-    visibility:hidden;
-  }
-}
+html:not(.ah-boot-ready) #app{ visibility:hidden; }
+html.ah-boot-ready .ah-boot-screen{ opacity:0; visibility:hidden; pointer-events:none; }
+.ah-boot-retry{ margin-top:16px; min-height:44px; padding:0 20px; color:#f3f8ff;
+  background:#203449; border:1px solid #79a6c5; border-radius:10px; font:inherit; }
+.ah-boot-retry[hidden]{ display:none; }
 
 /* ✅ PATCH 1A: keep HUD inside viewport + safe-area (fix right column overflow) */
 .grid{
@@ -3819,7 +3812,6 @@ html.ah-skins-open #heroFrame{
 
   .ah-boot-screen{
     transition:none;
-    animation: ahBootFallbackHide .01s linear 1400ms forwards;
   }
 
   .node-tap-outline{
@@ -6619,34 +6611,18 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
     <div class="ah-bg-layer ah-bg-noise"></div>
     <div class="ah-bg-vignette"></div>
   </div>
-  <div class="ah-boot-screen" aria-hidden="true">
+  <div class="ah-boot-screen" aria-label="Alpha Husky connection">
     <div class="ah-boot-shell">
       <div class="ah-boot-title">ALPHA SIGNAL</div>
-      <div class="ah-boot-subtitle">BOOTING PACK INTERFACE</div>
+      <div class="ah-boot-subtitle" id="ahBootStatus" role="status">Connecting your character</div>
+      <button id="ahBootRetry" class="ah-boot-retry" type="button" hidden>Retry connection</button>
     </div>
   </div>
-  <script>
-  (function bootVisualGate() {
-    const root = document.documentElement;
-    const seenKey = "ah_boot_visual_v1_seen";
-    try {
-      if (sessionStorage.getItem(seenKey) === "1") {
-        root.classList.add("ah-boot-skip");
-      } else {
-        sessionStorage.setItem(seenKey, "1");
-      }
-    } catch (_) {}
-
-    const dismiss = () => root.classList.add("ah-boot-ready");
-    window.addEventListener("ah:boot-ready", dismiss, { once: true });
-    window.setTimeout(dismiss, 3200);
-  })();
-  </script>
 <div class="app">
   <div class="bg">
     <!-- Mobile-first layered visuals replace the old looping video background for lower Telegram render cost. -->
   </div>
-  <div id="app" class="ui">
+  <div id="app" class="ui" inert>
   <div class="topbar">
     <div id="player">Alpha Husky</div>
     <div id="topbarSignals" class="topbar-signals-slot" hidden></div>
@@ -6694,8 +6670,7 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
       <img
         id="player-skin"
         class="hero-skin"
-        src="/assets/skins/lunarhowl_skin.webp"
-        alt="Alpha Husky skin">
+        alt="Equipped character skin">
     </div>
 
     <!-- ✅ FRAME OVERLAY (ramka na wierzchu) -->
@@ -8228,7 +8203,7 @@ body.bc-open #ahCommunityBtn{
   (function (ver) {
     var q = encodeURIComponent(String(ver || "dev"));
     document.querySelectorAll('link[href*="map_sections_v2.css"]').forEach(function (link) {
-      link.href = "css/map_sections_v2.css?v=" + q + "-ftue-bloodmoon-map-reclamation-v1";
+      link.href = "css/map_sections_v2.css?v=" + q + "-first-impression-v1";
     });
   })(window.WEBAPP_VER);
   </script>
@@ -8270,7 +8245,7 @@ body.bc-open #ahCommunityBtn{
 </script>
 
   <link rel="stylesheet" href="/css/pack_legacy.css?v=heart-v1">
-  <script src="/js/player_id.js?v=own-player-id-v1"></script>
+  <script src="/js/player_id.js?v=own-player-id-v1-first-impression-v1"></script>
   <script src="/js/pack_legacy.js?v=heart-v1-hearthkeeper-hearth-v1"></script>
   <script>document.write('<script src="/js/boot_loaders.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-alpha-skill-tree-art-v1-pet-arena-v1-hub-v3-armory-v1-pet-evolution-duel-stage-confirmed-receipt-pack-signal-v1-pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-icy-shoulder-pilot-1-husky-organic-1-arena-discovery-p0-own-ticket-v1-engagement-v1-player-experience-closure-v1-living-combat-v1-tactical-visual-evolution-v1-dead-relay-art-v2-unified-premium-tactical-v1-physicality-v1-character-factory-v1-rc2-receipt-tactical-director-v1-hound-practice-v1-allies-v3-silent-route-return-v1-factory-v1-special-ops-loop-v1-permanent-honor-v1-astra-presentation-v1-next-battle-v1-last-howl-next-v1-recovery-wheel-rc3-offline-practice-v1-companion-challenges-v2-rustfang-art-arena-v2-composed-review-settled-mastery-experience-v1-mobile-motion-named-v2-unified-hall-v1-frostbound-sanctuary-v1-base-icy-v1-defense-report-v1-rivalry-preview-v1-native-facing-r1-tactical-combat-vfx-v31-coverage-identity-hall-r2-ring-premium-v1-final-r1-hearth-equipped-decision-c1-adoption-d1-portraits') + '"><\/script>');</script>
   <script>document.write('<script src="/js/map_activity_router.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-hub-recovery-v1-world-reclamation"><\/script>');</script>
@@ -9140,13 +9115,20 @@ async function getInitDataSafe(timeoutMs = 800) {
 
 // Bound only read-only state reads used by the first-session Hub and My Pets.
 const FIRST_SESSION_READ_DEADLINES = new Set([
-  "/mobile/profile/state",
+  "/mobile/profile/state", "/webapp/profile",
   "/webapp/pack-signal/presence", "/webapp/tactical-arena/state",
   "/webapp/tutorial/state", "/webapp/campaign/state", "/webapp/cta/state",
   "/webapp/missions/state", "/webapp/tactical-foundation/state",
   "/webapp/stats/state", "/webapp/mystats/state", "/webapp/pets/state", "/webapp/forge/state", "/webapp/pet-arena/state",
   "/webapp/quests/state", "/webapp/skins"
 ]);
+function capturePlayerScope() {
+  const session = window.__ahAlphaAccountSession || null;
+  return [session, String(session?.sessionToken || session?.session_token || ""),
+    String(window.Telegram?.WebApp?.initData || ""), window.Telegram?.WebApp?.initDataUnsafe?.user?.id];
+}
+function samePlayerScope(a, b = capturePlayerScope()) { return !!a && a.every((part, i) => part === b[i]); }
+
 async function apiPostRaw(path, payload){
   // Standalone Android SecureSession: do not attach Telegram initData (prevents BAD_HASH spam).
   const sessionToken = String(window.__ahAlphaAccountSession?.sessionToken || window.__ahAlphaAccountSession?.session_token || "").trim();
@@ -9154,6 +9136,9 @@ async function apiPostRaw(path, payload){
   if (!sessionToken) {
     init_data = await getInitDataSafe();
   }
+  const dispatchScope = capturePlayerScope();
+  if (dispatchScope[1] !== sessionToken || (!sessionToken && dispatchScope[2] !== init_data))
+    throw new Error("Account changed before request");
   const headers = { "Content-Type": "application/json" };
   if (sessionToken) headers.Authorization = `Bearer ${sessionToken}`;
   else if (init_data) headers.Authorization = `Bearer ${init_data}`;
@@ -9175,6 +9160,7 @@ async function apiPostRaw(path, payload){
       if (controller?.signal.aborted) throw error;
       return {};
     });
+    if (!samePlayerScope(dispatchScope)) throw new Error("Account changed during request");
     if (!res.ok) throw Object.assign(new Error(data.reason || res.statusText), { status: res.status, data });
     return data;
   } finally {
@@ -9229,6 +9215,7 @@ async function apiPost(path, payload) {
   const perfT0 = perfNow();
   let ok = false;
   let status = 0;
+  const scope = capturePlayerScope();
   const safePath = normalizeApiPath(path);
   const useInFlightGuard = shouldCoalesceReadOnlyState(safePath);
   const requestBody = payload || {};
@@ -9236,15 +9223,16 @@ async function apiPost(path, payload) {
 
   if (useInFlightGuard) {
     const inFlight = readOnlyStateInFlight.get(key);
-    if (inFlight) {
+    if (inFlight && samePlayerScope(inFlight.scope, scope)) {
       logReadOnlyStateReuse(safePath);
-      return inFlight;
+      return inFlight.promise;
     }
   }
 
   const requestPromise = (async () => {
     try {
       const out = await apiPostRaw(path, requestBody);
+      if ((scope[1] || scope[2]) && !samePlayerScope(scope)) throw new Error("Account changed before response");
       ok = !!(out && out.ok !== false);
       status = ok ? 200 : 0;
       if (ok) try { window.LevelUpMonitorV2?.onActionSuccess?.(safePath); } catch (_) {}
@@ -9262,7 +9250,7 @@ async function apiPost(path, payload) {
   })();
 
   if (useInFlightGuard) {
-    readOnlyStateInFlight.set(key, requestPromise);
+    readOnlyStateInFlight.set(key, { scope, promise:requestPromise });
   }
 
   try {
@@ -9270,7 +9258,7 @@ async function apiPost(path, payload) {
   } finally {
     if (useInFlightGuard) {
       const current = readOnlyStateInFlight.get(key);
-      if (current === requestPromise) {
+      if (current?.promise === requestPromise) {
         readOnlyStateInFlight.delete(key);
       }
     }
@@ -10534,7 +10522,7 @@ document.addEventListener("click", async (e) => {
   const s = PLAYER_STATE && PLAYER_STATE.stats;
   const lvlFromState = (s && typeof s === 'object' && (s.level ?? 1)) || 1;
   const lvl = (PROFILE && typeof PROFILE.level === 'number') ? PROFILE.level : lvlFromState;
-  const bones = s && typeof s === 'object' ? (s.bones ?? 0) : 0;
+  const bones = s && typeof s === 'object' ? s.bones : null;
 
   const tagEl = document.getElementById('factionTag');
   const metaEl = document.getElementById('factionMeta');
@@ -10544,7 +10532,7 @@ document.addEventListener("click", async (e) => {
   /* ✅ B) TAG: zamiast nadpisywać textContent base, użyj tier tagów */
   setTopTag(resolveTopProfileTag(PROFILE), base);
 
-  if (metaEl) metaEl.textContent = `Lv ${lvl} • ${bones}🦴`;
+  if (metaEl) metaEl.textContent = bones == null ? `Lv ${lvl}` : `Lv ${lvl} • ${bones}🦴`;
 
   const heroLevel = document.getElementById('heroLevel');
   if (heroLevel) heroLevel.textContent = `Lv.${lvl}`;
@@ -11102,31 +11090,79 @@ function setTopTag(tagKey, baseText="PACK"){
   try { window.Influence?.setFaction?.(f); } catch(_){}
       }
 
+// A confirmed profile and a ready representation are the only boot completion signal.
+let activeProfileScope = null;
+let playerBoot = null;
+let bootRouteOpened = false;
+
+function displayPlayerBoot(message, retry = false) {
+  document.documentElement.classList.remove("ah-boot-ready");
+  document.getElementById("app")?.setAttribute("inert", "");
+  const shell = document.querySelector(".ah-boot-screen");
+  if (shell) shell.inert = false;
+  const status = document.getElementById("ahBootStatus");
+  if (status) status.textContent = message;
+  const button = document.getElementById("ahBootRetry");
+  if (button) button.hidden = !retry;
+}
+
+function resetPlayerPresentation() {
+  displayPlayerBoot("Connecting your character");
+  if (!activeProfileScope || samePlayerScope(activeProfileScope)) return;
+  activeProfileScope = null;
+  window.__ahBootDefer.ready = false;
+  window.__ahBootDefer.scope = null;
+  PLAYER_STATE = null; PROFILE = null; __lastPlayerStateLoadedAt = 0;
+  regionsUnlocked = new Set(DATA?.defaults?.regionsUnlocked || ["chain"]);
+  fragments = Object.assign({}, DATA?.defaults?.fragments || {});
+  try { localStorage.removeItem("ah_faction"); } catch (_) {}
+  if (mapShellIsVisible()) void closeMapCanonical({ source:"account-change" });
+  window.PROFILE = window.__PROFILE__ = window.lastProfile = window.profileState = window._profile = null;
+  window.__ahLastProfilePayload = window.__AH_PROFILE_SESSION_REF__ = window.__AH_PROFILE_IDENTITY__ = null;
+  document.getElementById("player-skin")?.removeAttribute("src");
+  window.HomeNav?.closeAll?.();
+  window.AlphaNav?.reset?.();
+  window.__ahOnboardingDeferred = false;
+}
+
+function readyImage(img) {
+  if (!img?.getAttribute("src")) return Promise.resolve(false);
+  if (img.complete) return Promise.resolve(img.naturalWidth > 0);
+  return new Promise(resolve => {
+    let timer;
+    const done = () => {
+      clearTimeout(timer);
+      img.removeEventListener("load", done);
+      img.removeEventListener("error", done);
+      resolve(img.complete && img.naturalWidth > 0);
+    };
+    img.addEventListener("load", done, { once:true });
+    img.addEventListener("error", done, { once:true });
+    timer = setTimeout(done, 4500); // may choose neutral art, never a fake profile
+  });
+}
+
 if (!window.__ahBootDefer) {
   window.__ahBootDefer = {
-    ready: false,
-    queue: [],
-    markReady() {
-      if (this.ready) return;
-      this.ready = true;
+    ready: false, scope: null, queue: [],
+    markReady(scope) {
+      if (!samePlayerScope(scope) || (this.ready && samePlayerScope(this.scope, scope))) return;
+      this.ready = true; this.scope = scope;
+      document.getElementById("app")?.removeAttribute("inert");
+      const shell = document.querySelector(".ah-boot-screen");
+      if (shell) shell.inert = true;
       document.documentElement.classList.add("ah-boot-ready");
-      try { window.dispatchEvent(new Event("ah:boot-ready")); } catch (_) {}
-      const pending = Array.isArray(this.queue) ? this.queue.splice(0) : [];
-      pending.forEach(({ fn, delayMs }) => {
-        window.setTimeout(() => {
-          try { fn(); } catch (e) { console.warn("boot defer failed", e); }
-        }, Math.max(0, Number(delayMs || 0)));
-      });
+      window.dispatchEvent(new Event("ah:boot-ready"));
+      for (const { fn, delayMs } of this.queue.splice(0)) this.defer(fn, delayMs);
     },
     defer(fn, delayMs = 0) {
       if (typeof fn !== "function") return;
-      if (this.ready) {
-        window.setTimeout(() => {
-          try { fn(); } catch (e) { console.warn("boot defer failed", e); }
-        }, Math.max(0, Number(delayMs || 0)));
-        return;
-      }
-      this.queue.push({ fn, delayMs });
+      if (!this.ready) { this.queue.push({ fn, delayMs }); return; }
+      const scope = this.scope;
+      window.setTimeout(() => {
+        if (!samePlayerScope(scope)) return;
+        try { fn(); } catch (e) { console.warn("boot defer failed", e); }
+      }, Math.max(0, Number(delayMs || 0)));
     }
   };
 }
@@ -11135,35 +11171,42 @@ window.runAfterFirstProfileRender = function runAfterFirstProfileRender(fn, dela
   window.__ahBootDefer?.defer?.(fn, delayMs);
 };
 
-let __loadProfilePromise = null;
-let __loadPlayerStatePromise = null;
+let __loadProfilePromise = null, __loadProfileScope = null;
+let __loadPlayerStatePromise = null, __loadPlayerStateScope = null;
 let __lastPlayerStateLoadedAt = 0;
 const MAP_PLAYER_STATE_FRESH_MS = 15000;
 
 async function loadProfile(options) {
-  if (__loadProfilePromise && options?.afterCurrent === true) {
+  if (__loadProfilePromise && samePlayerScope(__loadProfileScope) && options?.afterCurrent === true) {
     // An equip may finish while an old profile read is in flight. Wait for it,
     // then request the server's new equipped skin instead of reusing stale data.
     await __loadProfilePromise;
   }
-  if (__loadProfilePromise) return __loadProfilePromise;
+  const scope = capturePlayerScope();
+  if (!scope[1] && !scope[2]) return false;
+  if (__loadProfilePromise && samePlayerScope(__loadProfileScope, scope)) return __loadProfilePromise;
   const run = (async () => {
   const perfT0 = window.__ahPerf?.now?.() || Date.now();
   try {
     const requestPerfT0 = window.__ahPerf?.now?.() || Date.now();
-    const profileSessionAtRequest = window.__ahAlphaAccountSession || null;
-    const profileTelegramAtRequest = window.Telegram?.WebApp?.initDataUnsafe?.user?.id;
+    const [profileSessionAtRequest, , , profileTelegramAtRequest] = scope;
     const playerIdScope = window.AHPlayerId?.authScope();
     const recognitionToken = window.AHPackLegacy?.token();
     const privateVisualScope = window.AHPlayerIdentity?.privateScope();
     const out = await apiPost("/webapp/profile", {});
-    if ((window.__ahAlphaAccountSession || null) !== profileSessionAtRequest ||
-        window.Telegram?.WebApp?.initDataUnsafe?.user?.id !== profileTelegramAtRequest) return;
+    if (!samePlayerScope(scope)) return false;
     window.__ahPerf?.boot?.("loadProfile.request", requestPerfT0);
-    if (!out || out.ok === false) return;
+    if (!out || out.ok !== true) return false;
 
     // ✅ odporny picker na różne wrappery backendu
     const { playerId, recognition, privateVisualSkin, ...p } = out?.profile || out?.data?.profile || out?.data || out || {};
+    const incomingProfileLevel = extractProfileLevel(p);
+    const explicitSkin = Object.hasOwn(p, "skin") && p.skin !== undefined;
+    const explicitActiveSkin = Object.hasOwn(p, "activeSkin") && p.activeSkin !== undefined;
+    if (incomingProfileLevel == null || !(explicitSkin || explicitActiveSkin) ||
+        !String(p.nickname || p.name || "").trim()) return false;
+    if (activeProfileScope && !samePlayerScope(activeProfileScope, scope)) resetPlayerPresentation();
+    activeProfileScope = scope;
     window.AHPlayerId?.accept(playerId, playerIdScope);
     window.__ahLastProfilePayload = p;
     try { window.Callsign?.consumeProfile?.(p); } catch (_) {}
@@ -11171,8 +11214,7 @@ async function loadProfile(options) {
 
     PROFILE = PROFILE || {};
 
-    const incomingProfileLevel = extractProfileLevel(p);
-    if (incomingProfileLevel != null) PROFILE.level = incomingProfileLevel;
+    PROFILE.level = incomingProfileLevel;
 
     if (p.nickname || p.name) {
       PROFILE.nickname = p.nickname || p.name;
@@ -11195,16 +11237,10 @@ async function loadProfile(options) {
     PROFILE.avatar = p?.avatar || PROFILE.avatar || null;
     PROFILE.avatarImg = p?.avatar?.img || PROFILE.avatarImg || "";
     PROFILE.avatarKey = p?.avatar?.key || PROFILE.avatarKey || "";
-    const explicitSkin = Object.hasOwn(p, "skin");
-    const explicitActiveSkin = Object.hasOwn(p, "activeSkin");
     if (explicitSkin || explicitActiveSkin) {
       PROFILE.skin = explicitSkin ? p.skin : p.activeSkin;
       PROFILE.skinKey = PROFILE.skin == null ? "default" : (pickSkinKey(p) || "");
     }
-    if ((explicitSkin || explicitActiveSkin) && PROFILE.skin == null) {
-      applyProfileSkin({key:"default",img:window.AHPlayerAppearance?.DEFAULT_URL || "/assets/skins/lunarhowl_skin.webp",name:"Howler"});
-    } else if (PROFILE.skin) applyProfileSkin(PROFILE.skin);
-
     const renderPerfT0 = window.__ahPerf?.now?.() || Date.now();
     try {
       const heroImg =
@@ -11246,6 +11282,26 @@ async function loadProfile(options) {
       window._profile = sharedProfile;
     } catch (_) {}
 
+    const heroRepresentation = window.AHPlayerIdentity?.resolve(p, { variant:"fullBody", privateSelf:true });
+    const heroImage = document.getElementById("player-skin");
+    const neutralArt = "/assets/player_identity/unavailable.svg";
+    const actualArt = heroRepresentation?.src || neutralArt;
+    const bootPending = !window.__ahBootDefer?.ready;
+    applyProfileSkin({
+      ...(PROFILE.skin && typeof PROFILE.skin === "object" ? PROFILE.skin : {}),
+      key: heroRepresentation?.skinKey || PROFILE.skinKey,
+      img: actualArt,
+      name: actualArt === neutralArt ? "Equipped skin art unavailable" : (PROFILE.skin?.name || "Equipped skin")
+    });
+    if (bootPending) {
+      if (!await readyImage(heroImage)) {
+        if (!samePlayerScope(scope)) return false;
+        if (heroImage) { heroImage.src = neutralArt; heroImage.alt = "Equipped skin art unavailable"; }
+        if (!await readyImage(heroImage)) return false;
+      }
+      if (!samePlayerScope(scope)) return false;
+    }
+
     /* ✅ FRAME — dynamic (z profilu) */
     setHeroFrame(pickFrameUrl(p) || "", pickFrameKey(p) || "", PROFILE.skinKey || "");
     applyHeroAura(p?.weeklyAura || p?.activeAura || null);
@@ -11265,14 +11321,16 @@ async function loadProfile(options) {
     } catch (_) {}
     try { window.LevelUpMonitorV2?.onProfile?.(p); } catch (_) {}
     window.__ahPerf?.boot?.("loadProfile.render", renderPerfT0);
+    return samePlayerScope(scope);
 
   } catch (e) {
     console.warn("profile load failed", e);
+    return false;
   } finally {
-    window.__ahBootDefer?.markReady?.();
     window.__ahPerf?.boot?.("loadProfile.total", perfT0);
   }
   })();
+  __loadProfileScope = scope;
   __loadProfilePromise = run;
   try {
     return await run;
@@ -11418,26 +11476,21 @@ window.goHome = function goHome() {
   }
 };
 
-async function loadPlayerState() {
-  if (__loadPlayerStatePromise) return __loadPlayerStatePromise;
+async function loadPlayerState({ skipProfile = false } = {}) {
+  const scope = capturePlayerScope();
+  if (!window.__ahBootDefer?.ready || !samePlayerScope(window.__ahBootDefer.scope, scope))
+    return startPlayerBoot();
+  if (__loadPlayerStatePromise && samePlayerScope(__loadPlayerStateScope, scope)) return __loadPlayerStatePromise;
   const run = (async () => {
   const perfT0 = window.__ahPerf?.now?.() || Date.now();
   try {
     const statePerfT0 = window.__ahPerf?.now?.() || Date.now();
     const state = await apiPost("/webapp/state");
     window.__ahPerf?.boot?.("loadPlayerState.state", statePerfT0);
+    if (!samePlayerScope(scope) || !state || state.ok === false) return;
     PLAYER_STATE = state;
     __lastPlayerStateLoadedAt = Date.now();
     applyStateToMap();
-
-    if (state && state.profile && state.profile.nickname) {
-      setPlayerLabel(state.profile.nickname);
-    } else if (state && state.user && !state.user.is_bot) {
-      const lbl = state.user.username
-        ? '@' + state.user.username
-        : (state.user.first_name || 'Player');
-      setPlayerLabel(lbl);
-    }
 
     renderTopbar();
     // ✅ KROK 4: jeśli topbar przebudował HUD, odmaluj buffy z buffs.js
@@ -11454,7 +11507,7 @@ async function loadPlayerState() {
 
     // ✅ na koniec doładuj profil (to też ustawi buffy przez setActiveBuffs)
     const profilePerfT0 = window.__ahPerf?.now?.() || Date.now();
-    try { await loadProfile(); } catch (e) { console.warn("loadProfile failed", e); }
+    try { if (!skipProfile) await loadProfile(); } catch (e) { console.warn("loadProfile failed", e); }
     finally { window.__ahPerf?.boot?.("loadPlayerState.profile", profilePerfT0); }
     try { window.renderFactionBadge?.(); } catch (_) {}
 
@@ -11476,6 +11529,7 @@ async function loadPlayerState() {
     window.__ahPerf?.boot?.("loadPlayerState.total", perfT0);
   }
   })();
+  __loadPlayerStateScope = scope;
   __loadPlayerStatePromise = run;
   try {
     return await run;
@@ -12348,12 +12402,11 @@ function openMapShell(source){
   const playerTask = (!PLAYER_STATE || (Date.now() - __lastPlayerStateLoadedAt) > MAP_PLAYER_STATE_FRESH_MS)
     ? loadPlayerState()
     : Promise.resolve(PLAYER_STATE);
-  return Promise.allSettled([mapDataTask, playerTask]).then((results) => {
-    if (useV2Renderer && generation === mapLifecycleGeneration && mapShellIsVisible()) {
-      window.MapSectionsV2?.open?.();
-    }
-    return results;
-  });
+  // The V3 host has already opened. Hydration is background work, not a second
+  // navigation/open step (and must not prolong the originating click action).
+  const hydration = Promise.allSettled([mapDataTask, playerTask]);
+  if (useV2Renderer) { void hydration; return Promise.resolve(true); }
+  return hydration;
 }
 
 // Navigation only: this delegates to the existing Telegram building route.
@@ -12928,16 +12981,48 @@ async function showSection(name){
   }
 }
 
-if (!window.AlphaBrowserGuestV1?.shouldHoldBoot?.()) {
-  loadPlayerState();
+function startPlayerBoot() {
+  const scope = capturePlayerScope();
+  if (window.AlphaBrowserGuestV1?.shouldHoldBoot?.()) return Promise.resolve(false);
+  if (window.__ahBootDefer?.ready && samePlayerScope(window.__ahBootDefer.scope, scope)) return Promise.resolve(true);
+  if (playerBoot && samePlayerScope(playerBoot.scope, scope)) return playerBoot.promise;
+  resetPlayerPresentation();
+  const first = { scope, promise: null };
+  playerBoot = first;
+  first.promise = (async () => {
+    if (!scope[1] && !scope[2]) await getInitDataSafe();
+    if (playerBoot !== first) return false;
+    first.scope = capturePlayerScope();
+    const ok = await loadProfile();
+    if (playerBoot !== first) return false;
+    if (!samePlayerScope(first.scope)) {
+      playerBoot = null;
+      return startPlayerBoot();
+    }
+    if (!ok) {
+      displayPlayerBoot("Could not load your character. Check your connection or reopen Alpha Husky, then retry.", true);
+      return false;
+    }
+    window.__ahBootDefer.markReady(first.scope);
+    if (!bootRouteOpened) {
+      bootRouteOpened = true;
+      if (sectionParam) void showSection(sectionParam);
+      try { window.routeTelegramStartParam?.(); } catch (_) {}
+    }
+    void loadPlayerState({ skipProfile:true });
+    return true;
+  })().catch(() => {
+    if (playerBoot === first) displayPlayerBoot("Connection interrupted. Retry to load your character.", true);
+    return false;
+  }).finally(() => { if (playerBoot === first) playerBoot = null; });
+  return first.promise;
 }
-window.addEventListener("ah:browser-guest-ready", () => {
-  if (window.AlphaBrowserGuestV1?.active && window.AlphaBrowserGuestV1?.hasSession?.()) {
-    void loadPlayerState();
-  }
+document.getElementById("ahBootRetry")?.addEventListener("click", () => { void startPlayerBoot(); });
+window.addEventListener("ah:browser-guest-ready", () => { void startPlayerBoot(); });
+window.addEventListener("pageshow", () => {
+  if (window.__ahBootDefer.ready && !samePlayerScope(window.__ahBootDefer.scope)) void startPlayerBoot();
 });
-if (sectionParam) { setTimeout(() => showSection(sectionParam), 80); }
-try { window.routeTelegramStartParam?.(); } catch (_) {}
+void startPlayerBoot();
 
 if (!window.__ahQuestsLauncherBound) {
   window.__ahQuestsLauncherBound = true;
@@ -13166,12 +13251,12 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 <!-- src="js/map_sections_v2.js?v=WEBAPP_VER" -->
 <script>document.write('<script src="js/map_interaction_geometry.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/lunar_world.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
-<script>document.write('<script src="js/map_sections_v2.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-ftue-bloodmoon-marker-20261012-world-map-v3-reclamation-v1') + '"><\/script>');</script>
+<script>document.write('<script src="js/map_sections_v2.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1') + '"><\/script>');</script>
 <script>document.write('<script src="js/player_profile.js?service=1&rewardguide=hub-p3b1&identity=identity-v1&player-id=1&caption-flow=1&legacy=heart-v1&hearthkeeper=equipped&profile-nav=1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/field_record.js?service=1&profile-nav=1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script src="js/mailbox.js?v=field-defense-report-v1-command-hub-v4-heart-v1"></script>
 <script>document.write('<script src="js/campaign.js?v=' + encodeURIComponent(window.WEBAPP_VER + "-archive-honors-v1") + '"><\/script>');</script>
-<script>document.write('<script src="js/story_delivery.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-session-closure-v1-journey-v1-navfix-command-hub-v4-clear-next-step-b') + '"><\/script>');</script>
+<script>document.write('<script src="js/story_delivery.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1') + '"><\/script>');</script>
 <script src="/js/updates.js?v=WEBAPP_VER"></script>
 <link rel="stylesheet" href="/css/phantom_echo.css?v=pe-p0a-1">
 <script src="js/pet_sprite.js?v=living-frostbound-motion-v6-visible-v2-base-icy-v1"></script>
@@ -13183,7 +13268,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 <script>document.write('<script src="/js/alpha_den.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script src="/js/signal_broker.js?v=signal-broker-relay7-identity-v1"></script>
 <script>document.write('<script src="/js/world_exploration_path.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
-<script>document.write('<script src="/js/world_exploration.js?v=world-reclamation-v1-' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
+<script>document.write('<script src="/js/world_exploration.js?v=first-impression-v1-' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>
 (function initHowlTreasury(){
   function boot(apiPost){
@@ -13214,8 +13299,8 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 </script>
 <script>document.write('<script src="/js/scout_comms.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-scout-portrait-p1') + '"><\/script>');</script>
 <script>document.write('<script src="js/first_signal_v2.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-signal-v2-overlay-fix-pr91') + '"><\/script>');</script>
-<script>document.write('<script src="js/onboarding.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-session-closure-v1') + '"><\/script>');</script>
-<script>document.write('<script src="js/callsign.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-session-closure-v1') + '"><\/script>');</script>
+<script>document.write('<script src="js/onboarding.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1') + '"><\/script>');</script>
+<script>document.write('<script src="js/callsign.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1') + '"><\/script>');</script>
 <script>document.write('<script src="js/awakening.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <link rel="stylesheet" href="/css/faction_chamber.css?v=faction-identity-v1">
 <script>document.write('<script src="/js/faction_identity.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
@@ -13650,16 +13735,16 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 </script>
   
 <script>document.write('<script src="/js/living_world.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
-<script>document.write('<script src="/js/hub_premium.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-first-session-hub-v1-hub-v3-command-hub-v4-s26-polish-v1-identity-v1-hearthkeeper-clear-next-step-b"><\/script>');</script>
+<script>document.write('<script src="/js/hub_premium.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-first-impression-v1"><\/script>');</script>
 <script>document.write('<script src="/js/reward_guide_shell.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-p3c2-loot-authority-v1"><\/script>');</script>
-<script>document.write('<script src="/js/home_nav.js?v=navbar-v3-arena-engagement-v1-pet-entry-v1-' + encodeURIComponent(window.WEBAPP_VER) + '-hub-v3-command-hub-v4-profile-nav-v1-world-reclamation"><\/script>');</script>
-<script>document.write('<script src="/js/discovery_guide.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
+<script>document.write('<script src="/js/home_nav.js?v=navbar-v3-arena-engagement-v1-pet-entry-v1-' + encodeURIComponent(window.WEBAPP_VER) + '-first-impression-v1"><\/script>');</script>
+<script>document.write('<script src="/js/discovery_guide.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1') + '"><\/script>');</script>
 <script>document.write('<script src="/js/scout_guide.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="/js/first_session_spine.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-clear-next-step-b"><\/script>');</script>
 <script>document.write('<script src="/js/ftue_growth_p3.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-ftue-growth-p3') + '"><\/script>');</script>
 <script>document.write('<script src="/js/scout_guidance_p2.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-session-guidance-v1') + '"><\/script>');</script>
 <script>document.write('<script src="/js/active_pursuit.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
-<script>document.write('<script src="/js/guided_navigation.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-ftue-bloodmoon-pr92-hub-v3') + '"><\/script>');</script>
+<script>document.write('<script src="/js/guided_navigation.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1') + '"><\/script>');</script>
 <script>document.write('<script src="/js/contextual_discovery.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-hub-navfix') + '"><\/script>');</script>
 <script>document.write('<script src="/js/core_system_discovery.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="/js/dev_fresh.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '&compact=world-reclamation-v1"><\/script>');</script>

@@ -95,8 +95,12 @@
     for (const key of Object.keys(value)) copy[key] = cloneReadonlySnapshotValue(value[key], seen);
     return Object.freeze(copy);
   }
+  function accountScope() {
+    return window.__ahAlphaAccountSession?.sessionToken || window.__ahAlphaAccountSession?.session_token ||
+      window.Telegram?.WebApp?.initDataUnsafe?.user?.id || window.Telegram?.WebApp?.initData || null;
+  }
   function getSnapshot() {
-    if (!state.valid || !state.projection) return null;
+    if (state.projectionAccount !== accountScope() || !state.valid || !state.projection) return null;
     return cloneReadonlySnapshotValue({ ...state.projection, valid: true });
   }
   function notifySnapshotSubscribers(reason) {
@@ -283,7 +287,7 @@
     const secs = total % 60;
     return hours ? `${hours}h ${String(minutes).padStart(2, "0")}m` : `${minutes}m ${String(secs).padStart(2, "0")}s`;
   }
-  function sectorFor(id) { return state.projection?.sectorCatalog?.find((sector) => String(sector.id) === String(id)) || null; }
+  function sectorFor(id) { return state.projectionAccount === accountScope() ? state.projection?.sectorCatalog?.find((sector) => String(sector.id) === String(id)) || null : null; }
   function sectorFromProjection(projection, id) {
     return projection?.sectorCatalog?.find?.((sector) => String(sector?.id || "") === String(id || "")) || null;
   }
@@ -657,10 +661,10 @@
 
   function renderSurface(snapshot = getSnapshot()) {
     const host = state.surfaceHost;
-    if (!host?.container) return;
+    if (!host?.container || host.container.hidden) return;
     const container = host.container;
     if (!snapshot) {
-      container.innerHTML = '<section class="world-exploration-v2-surface"><p class="world-exploration-v2-empty">World Exploration state is unavailable.</p></section>';
+      container.innerHTML = `<section class="world-exploration-v2-surface"><h3>World Exploration</h3><p class="world-exploration-v2-empty" role="status">${host.loading ? "Checking available sectors…" : "World Exploration is unavailable."}</p>${host.loading ? "" : '<button class="world-exploration-v2-open" type="button" data-we-surface-retry>Try again</button>'}</section>`;
       return;
     }
     const selected = host.view === "detail" ? sectorFor(state.selectedSectorId) : null;
@@ -680,7 +684,7 @@
       const description = typeof sector?.description === "string" && sector.description.trim() ? sector.description.trim() : "No sector description supplied.";
       return `<article class="world-exploration-v2-sector" data-sector-id="${escapeHtml(sector.id)}"><div><p class="world-exploration-v2-state">${escapeHtml(surfaceStateLabel(sector))}</p><h4>${escapeHtml(formatSectorName(sector))}</h4><p>${escapeHtml(description)}</p><p class="world-exploration-v2-meta">${escapeHtml(surfaceRequirementsSummary(sector))}</p></div><button class="world-exploration-v2-open" type="button" data-we-surface-sector="${escapeHtml(sector.id)}">View sector</button></article>`;
     }).join("");
-    container.innerHTML = `<section class="world-exploration-v2-surface"><header class="world-exploration-v2-head"><p>CAMPAIGN SURFACE</p><h3>WORLD EXPLORATION</h3><span>${escapeHtml(`${visibleSectors.length} sector${visibleSectors.length === 1 ? "" : "s"}`)}</span></header><div class="world-exploration-v2-list">${frontierEnabled() ? '<article class="world-exploration-v2-sector"><div><p class="world-exploration-v2-state">REAL-TIME EXPEDITION</p><h4>Relay Frontier</h4><p>Clear three arenas to earn character XP. Starting again replaces an unfinished run.</p></div><button class="world-exploration-v2-open" type="button" data-we-frontier>Start expedition</button></article>' : ""}${sectors}</div></section>`;
+    container.innerHTML = `<section class="world-exploration-v2-surface"><header class="world-exploration-v2-head"><h3>WORLD EXPLORATION</h3><span>${escapeHtml(`${visibleSectors.length} sector${visibleSectors.length === 1 ? "" : "s"}`)}</span></header><div class="world-exploration-v2-list">${frontierEnabled() ? '<article class="world-exploration-v2-sector"><div><p class="world-exploration-v2-state">REAL-TIME EXPEDITION</p><h4>Relay Frontier</h4><p>Clear three arenas to earn character XP. Starting again replaces an unfinished run.</p></div><button class="world-exploration-v2-open" type="button" data-we-frontier>Start expedition</button></article>' : ""}${sectors}</div></section>`;
     pathModule()?.destroyTacticalStage?.("surface_catalog");
   }
 
@@ -689,7 +693,18 @@
     else renderPanel();
   }
 
+  async function refreshMountedSurface(host) {
+    if (!host || host !== state.surfaceHost) return;
+    host.loading = true;
+    if (!getSnapshot()) renderSurface();
+    try { await refreshState(); }
+    finally {
+      host.loading = false;
+      if (host === state.surfaceHost && !getSnapshot()) renderSurface();
+    }
+  }
   function handlePresentationClick(event, content) {
+    if (event.target?.closest?.("[data-we-surface-retry]")) { void refreshMountedSurface(state.surfaceHost); return; }
     if (event.target?.closest?.("[data-we-close]")) { closePanel(); return; }
     const surfaceBack = event.target?.closest?.("[data-we-surface-back]");
     if (surfaceBack) { event.preventDefault(); closePanelView(); return; }
@@ -790,6 +805,12 @@
       } catch (_) {}
     }
   }
+  function backSurface() {
+    if (state.surfaceHost?.view !== "detail") return false;
+    closePanelView();
+    return true;
+  }
+
   function closePanelView() {
     if (hasSurfaceHost()) {
       state.surfaceHost.view = "catalog";
@@ -1108,13 +1129,18 @@
   }
 
   let frontierOpening = false;
-  const frontierEnabled = () => state.projection?.frontierEnabled === true;
+  const frontierEnabled = () => state.projectionAccount === accountScope() && state.projection?.frontierEnabled === true;
   async function openFrontier({opener, fromHub=false, suspend}={}) {
     if ((!fromHub && !frontierEnabled()) || frontierOpening || state.requestBusy || byId(RELAY_ROOM_ROOT_ID)) return false;
     const post=apiPost();
     if (typeof post!=="function") return false;
     frontierOpening=true;
-    const session=window.__ahAlphaAccountSession;
+    const session=accountScope();
+    const sourceHost=state.surfaceHost;
+    const sourceIsCurrent=()=>fromHub
+      ? !opener || (opener.isConnected && opener.getClientRects().length>0)
+      : !!sourceHost && state.surfaceHost===sourceHost && sourceHost.view==="catalog" &&
+        sourceHost.container.isConnected && !sourceHost.container.hidden && frontierEnabled();
     let restore=null;
     const returnToSource=()=>{
       const next=restore;restore=null;
@@ -1123,14 +1149,14 @@
     const oldLabel=opener?.textContent;
     if(opener){opener.disabled=true;opener.textContent="Loading expedition…";}
     try {
-      const current=()=>session===window.__ahAlphaAccountSession;
+      const current=()=>session===accountScope();
       const request=(action,body)=>current()?post(`/webapp/world-exploration/frontier/${action}`,body):Promise.reject(new Error("session_changed"));
       const game=await window.AHBootLoaders?.ensureRelayFrontierLoaded?.(post,window.Telegram?.WebApp);
-      if(!game || !current() || (opener&&(!opener.isConnected||!opener.getClientRects().length)) || byId(RELAY_ROOM_ROOT_ID)) return false;
+      if(!game || !current() || !sourceIsCurrent() || byId(RELAY_ROOM_ROOT_ID)) return false;
       const raw=await request("start",{restart:true});
       const run=(raw?.data||raw)?.run;
       if(raw?.ok!==true||!run)throw new Error("Expedition unavailable");
-      if(!current()||(opener&&(!opener.isConnected||!opener.getClientRects().length))){
+      if(!current()||!sourceIsCurrent()){
         void request("abandon",{runId:run.id}).catch(()=>{});return false;
       }
       restore=fromHub?suspend?.():suspendActivePresentation();
@@ -1238,14 +1264,16 @@
       view: "catalog",
       onClick: null,
       unsubscribe: null,
+      loading: false,
     };
     host.onClick = (event) => handlePresentationClick(event, host.container);
     container.addEventListener("click", host.onClick);
     state.surfaceHost = host;
     host.unsubscribe = subscribe(() => renderSurface(), { emitCurrent: true });
     state.mapActive = true;
+    startTimer();
     hideLegacyPresentation();
-    void refreshState();
+    void refreshMountedSurface(host);
     return true;
   }
 
@@ -1256,6 +1284,7 @@
     try { host.container?.removeEventListener?.("click", host.onClick); } catch (_) {}
     try { host.container?.replaceChildren?.(); } catch (_) {}
     pathModule()?.destroyTacticalStage?.("surface_unmount");
+    stopTimer();
     state.surfaceHost = null;
     state.selectedSectorId = null;
     state.lastMessage = "";
@@ -1266,14 +1295,15 @@
     return true;
   }
 
-  function canOpenDeadRelay() { return !!(state.valid && state.projection?.canOpenRelay7 === true && state.projection?.relay7Available === true); }
+  function canOpenDeadRelay() { return !!(state.projectionAccount === accountScope() && state.valid && state.projection?.canOpenRelay7 === true && state.projection?.relay7Available === true); }
   function showDeadRelayLocked() {
     openSector("relay_fringe_01");
   }
 
   function stopTimer() { if (state.timerId) clearInterval(state.timerId); state.timerId = null; }
+  function startTimer() { if (!state.timerId) state.timerId = window.setInterval(tick, 1000); }
   function tick() {
-    if (!state.valid || !state.mapActive || !mapIsOpen()) return;
+    if (state.surfaceHost?.container?.hidden || !state.valid || !state.mapActive || !mapIsOpen()) return;
     const active = asObject(state.projection?.activeScan);
     if (active) {
       if (hasSurfaceHost()) renderSurface();
@@ -1289,25 +1319,29 @@
     }
   }
   async function refreshState({ force = false } = {}) {
-    if (state.refreshing) return state.refreshing;
+    const account = accountScope();
+    if (state.refreshing && state.refreshAccount === account) return state.refreshing;
+    if (state.refreshing) state.refreshGeneration += 1;
+    state.refreshAccount = account;
     const post = apiPost();
     if (typeof post !== "function") { state.valid = false; syncDeadRelayMarker(); return null; }
     const generation = state.refreshGeneration;
     const task = (async () => {
-      const previousProjection = state.projection;
+      const previousProjection = state.projectionAccount === account ? state.projection : null;
       let acceptedProjection = false;
       try {
         const raw = await post("/webapp/world-exploration/state", {});
-        if (generation !== state.refreshGeneration) return state.projection;
+        if (generation !== state.refreshGeneration || account !== accountScope()) return null;
         const projection = validProjection(raw);
         state.valid = !!projection;
         state.projection = projection;
+        state.projectionAccount = account;
         if (projection) {
           state.serverOffsetMs = projection.serverNow * 1000 - Date.now();
           acceptedProjection = true;
         }
       } catch (_) {
-        if (generation !== state.refreshGeneration) return state.projection;
+        if (generation !== state.refreshGeneration || account !== accountScope()) return null;
         // Keep the last good projection mounted: a transient refresh failure
         // must not turn an already-open world into an empty or unstable shell.
         state.valid = !!previousProjection;
@@ -1334,6 +1368,7 @@
     }
     if (state.mapActive) return state.refreshing || Promise.resolve(state.projection);
     state.mapActive = true;
+    startTimer();
     if (hasSurfaceHost()) {
       hideLegacyPresentation();
       return refreshState();
@@ -1350,6 +1385,7 @@
   function onMapClosed() {
     if (!state.mapActive && !mapIsOpen()) return;
     if (hasSurfaceHost()) unmountSurface();
+    stopTimer();
     state.mapActive = false;
     state.refreshGeneration += 1;
     state.refreshing = null;
@@ -1383,7 +1419,6 @@
     document.addEventListener("visibilitychange", state.visibilityHandler);
     state.mapObserver = new MutationObserver(onMapVisibilityChanged);
     state.mapObserver.observe(byId("mapBack") || document.body, { attributes: true, attributeFilter: ["style"] });
-    stopTimer(); state.timerId = window.setInterval(tick, 1000);
     if (mapIsOpen()) onMapOpened();
     else pathModule()?.setMapVisible?.(false);
   }
@@ -1410,7 +1445,7 @@
     snapshotSubscribers.clear();
   }
 
-  window.WorldExploration = { init, destroy, openFrontier, onMapOpened, onMapClosed, refreshState, getSnapshot, subscribe, mountSurface, unmountSurface, canOpenDeadRelay, canEnterSector, showDeadRelayLocked, syncLockedSectorNodePresentation, syncNetworkBridge, openSector, enterSector, closePanel };
+  window.WorldExploration = { init, destroy, openFrontier, onMapOpened, onMapClosed, refreshState, getSnapshot, subscribe, mountSurface, unmountSurface, backSurface, canOpenDeadRelay, canEnterSector, showDeadRelayLocked, syncLockedSectorNodePresentation, syncNetworkBridge, openSector, enterSector, closePanel };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true });
   else init();
 })();
