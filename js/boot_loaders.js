@@ -461,8 +461,8 @@
   async function ensureRelayFrontierLoaded(apiPost, tg) {
     await ensureRelayFringe02RoomLoaded(apiPost, tg);
     if (!global.AlphaRelayFrontier) await once("relay_frontier_room", async () => {
-      await getLoadScript()("js/relay_frontier_fx.js");
-      await getLoadScript()("js/relay_frontier_room.js"); return true;
+      await getLoadScript()("js/relay_frontier_fx.js?presentation=2");
+      await getLoadScript()("js/relay_frontier_room.js?presentation=2"); return true;
     });
     return global.AlphaRelayFrontier;
   }

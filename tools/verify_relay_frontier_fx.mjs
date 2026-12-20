@@ -1,33 +1,50 @@
-import { readFile } from "node:fs/promises";
-import { runInNewContext } from "node:vm";
-import { EventEmitter } from "node:events";
+import {readFile} from "node:fs/promises";
+import {runInNewContext} from "node:vm";
+import {EventEmitter} from "node:events";
 import assert from "node:assert/strict";
-let reduced=false, paints=0, destroys=0;
-const hooks=new Map();
-const doc={hidden:false,documentElement:{classList:{contains:()=>false}},
-  addEventListener:(k,f)=>hooks.set(k,f),removeEventListener:(k,f)=>{if(hooks.get(k)===f)hooks.delete(k);}};
-const window={document:doc,matchMedia:()=>({matches:reduced})};
+let reduced=false, drawn=0, removed=0;
+const hooks=new Map(), images=[], textures=new Map(), noop=()=>{};
+const canvas=new Proxy({createRadialGradient:()=>({addColorStop:noop})},{get:(target,key)=>target[key]??(()=>{drawn++;})});
+const doc={hidden:false,createElement:()=>({getContext:()=>canvas}),documentElement:{classList:{contains:()=>false}},
+ addEventListener:(k,f)=>hooks.set(k,f),removeEventListener:(k,f)=>{if(hooks.get(k)===f)hooks.delete(k);}};
+const window={document:doc,matchMedia:()=>({get matches(){return reduced;}})};
 runInNewContext(await readFile(new URL("../js/relay_frontier_fx.js",import.meta.url),"utf8"),{window});
-const graphics={destroy(){destroys++;}};
-for(const k of ["clear","setDepth","fillStyle","lineStyle"])graphics[k]=()=>graphics;
-for(const k of ["fillPoints","lineBetween","strokeCircle","strokeEllipse"])graphics[k]=()=>{paints++;return graphics;};
-const scene={rfLite:false,events:new EventEmitter(),add:{graphics:()=>graphics}};
-const fx=window.AlphaRelayFrontierFX.create(scene), p={x:20,y:30}, e={x:40,y:60};
-function frame(n=1){for(let i=0;i<n;i++)scene.events.emit("update",i,16.7);}
-function count(f){const prev=paints;f();return paints-prev;}
-assert.ok(count(()=>{fx.cast("strike",p,1,86);frame();})>0);
-assert.ok(count(()=>{fx.hit("rend",e,p,true);frame();})>0);
+function image(){
+ const v={visible:true,destroy(){removed++;}};
+ for(const k of ["setOrigin","setFlip","setDepth","setPosition","setScale","setAlpha","setTint","clearTint","setDisplaySize","setRotation"])v[k]=()=>v;
+ v.setTexture=k=>{v.key=k;return v;};
+ v.setVisible=b=>{v.visible=b;return v;};
+ images.push(v);return v;
+}
+const scene={rfLite:true,events:new EventEmitter(),add:{image},textures:{
+ exists:k=>textures.has(k),addCanvas:(k,c)=>textures.set(k,c),remove:k=>textures.delete(k)}};
+const pose=()=>({x:40,y:60,active:true,visible:true,frame:{name:1},texture:{key:"actor"},scaleX:1,scaleY:1,alpha:1,
+ setVisible(v){this.visible=v;return this;},body:{x:40,y:60},ah:{type:"chaser"}});
+const fx=window.AlphaRelayFrontierFX.create(scene), p=pose(), e=pose();
+const active=()=>images.filter(v=>v.visible);
+const frames=(n=1)=>{for(let i=0;i<n;i++)scene.events.emit("update",i,16.7);};
+assert.equal(textures.size,6);assert.ok(drawn>0);const baked=drawn;
+assert.ok(fx.isLite());
+for(const [name,range] of [["strike",86],["rend",104],["howl",130]]){
+ fx.cast(name,p,0,range);frames();assert.ok(active().some(v=>v.key==="rf_effect_"+name));
+ assert.equal(active().filter(v=>v.key!=="actor").length,1);
+ fx.clear();assert.equal(active().length,0);
+}
+fx.cast("rend",p,0,104);fx.hit("rend",e,p,false);frames();
+assert.equal(e.visible,false,"Lite retains the hit reaction");
+assert.deepEqual([e.x,e.y,e.body.x,e.body.y],[40,60,40,60]);
+scene.rfLite=false;fx.changeQuality();
+assert.equal(e.visible,true,"Switching restores both actor sprites");
+assert.equal(active().length,0);
+fx.cast("howl",p,0,130);frames();
+assert.ok(active().some(v=>v.key==="rf_effect_runes"));
 for(let i=0;i<100;i++)fx.hit("rend",e,p,true);
-assert.ok(count(()=>frame())<400,"Crowded impact frame should remain bounded");
-fx.clear();
-const full=count(()=>{fx.cast("howl",p,0,120);frame();});
-fx.clear();reduced=true;
-const lite=count(()=>{fx.cast("howl",p,0,120);frame();});
-assert.ok(lite>0&&lite<full,"Reduced Motion uses fewer primitives");
-frame(45);
-assert.equal(count(()=>frame()),0,"Effects expire");
-fx.cast("howl",p,0,120);doc.hidden=true;hooks.get("visibilitychange")();doc.hidden=false;
-assert.equal(count(()=>frame()),0,"Visibility transition clears effects");
+frames();assert.ok(active().length<=40,"Full pool stays bounded during repeated hits");
+frames(60);assert.equal(active().length,0,"All combat FX expire");
+reduced=true;fx.cast("howl",p,0,130);frames();
+assert.ok(fx.isLite());assert.equal(p.visible,true);assert.equal(active().length,1);
+doc.hidden=true;hooks.get("visibilitychange")();assert.equal(active().length,0);
+doc.hidden=false;assert.equal(drawn,baked,"No canvas paths are generated during gameplay");
 scene.events.emit("shutdown");assert.equal(scene.events.listenerCount("update"),0);
-assert.equal(hooks.size,0);fx.dispose();assert.equal(destroys,1);
-console.log("Relay Frontier FX: distinct casts, bounded draw calls, reduced motion, expiration, background and scene cleanup PASS (mock graphics)");
+assert.equal(textures.size,0);assert.equal(removed,images.length);assert.equal(hooks.size,0);
+console.log("PASS Lite/Full/Reduced Motion, capped quads, no frame-time path generation, pose restoration, expiry, shutdown");
