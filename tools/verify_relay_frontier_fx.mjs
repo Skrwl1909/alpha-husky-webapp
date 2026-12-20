@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 let reduced=false, drawn=0, removed=0;
 const hooks=new Map(), images=[], textures=new Map(), noop=()=>{};
 const canvas=new Proxy({createRadialGradient:()=>({addColorStop:noop})},{get:(target,key)=>target[key]??(()=>{drawn++;})});
-const doc={hidden:false,createElement:()=>({getContext:()=>canvas}),documentElement:{classList:{contains:()=>false}},
+const doc={hidden:false,createElement:()=>({getContext:()=>canvas}),documentElement:{classList:{contains:()=>true}},body:{classList:{contains:()=>true}},
  addEventListener:(k,f)=>hooks.set(k,f),removeEventListener:(k,f)=>{if(hooks.get(k)===f)hooks.delete(k);}};
 const window={document:doc,matchMedia:()=>({get matches(){return reduced;}})};
 runInNewContext(await readFile(new URL("../js/relay_frontier_fx.js",import.meta.url),"utf8"),{window});

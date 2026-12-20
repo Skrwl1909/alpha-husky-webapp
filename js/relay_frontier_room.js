@@ -107,7 +107,7 @@
       const label=lite?"FX: Lite":"FX: Full";
       if(fxButton.textContent!==label)fxButton.textContent=label;
       fxButton.setAttribute("aria-pressed",String(!s.rfLite));
-      fxButton.title=lite&&!s.rfLite?"Full selected; system motion or performance setting limits effects.":"Switch combat effects; gameplay unchanged.";
+      fxButton.title=lite&&!s.rfLite?"Full selected; system Reduce Motion keeps effects in Lite.":"Switch combat effects; gameplay unchanged.";
     }
     syncFX();
     motion?.addEventListener?.("change",()=>{s.rfFx?.changeQuality();syncFX();},opts);

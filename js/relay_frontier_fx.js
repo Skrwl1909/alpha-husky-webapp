@@ -97,7 +97,10 @@
     let soundOn=true;
     const motionPreference=w.matchMedia?.("(prefers-reduced-motion: reduce)");
     const reduced=()=>!!motionPreference?.matches;
-    const small=()=>s.rfLite || reduced() || (w.document.documentElement.classList.contains("ah-perf-lite") || w.document.body?.classList.contains("ah-perf-lite"));
+    // Full is an explicit override for this expedition only. The app's
+    // automatic small-screen CSS rule applies even on an S26 and must not
+    // silently block the player from selecting Full in Relay Frontier.
+    const small=()=>s.rfLite || reduced();
     function unlock(){
       if(dead||!soundOn)return;
       if(!audio){
