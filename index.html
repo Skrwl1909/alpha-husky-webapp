@@ -3406,10 +3406,6 @@ html.ah-skins-open #heroFrame{
 }
 .muted { color: var(--tg-theme-hint-color, #9aa4ad); }
 
-/* DEBUG banner (pojedynczy) */
-#dbg{position:fixed; left:8px; bottom:8px; z-index:4; font:600 11px system-ui;
-  background:rgba(0,0,0,.56); color:#fff; padding:6px 8px; border-radius:10px; border:1px solid rgba(255,255,255,.12); display:none; pointer-events:none; max-width:160px; opacity:.72}
-
 /* Avatar/Skins modal */
 .avatar-sheet .sheet-card {
   width: min(92vw, 520px);
@@ -4757,7 +4753,6 @@ body.missions-open{
   pointer-events: none !important;
 }  
 </style>
-  </style>
 
 <!-- MAP CHIP (premium) -->
 <style id="map-chip-css">
@@ -5572,6 +5567,9 @@ body.missions-open{
     --ah-primary-nav-bottom:calc(12px + var(--ah-inset-bottom));
   }
 
+  /* Keep the selected map mounted, but surrender all screen/input ownership to a running sector. */
+  #mapBack.is-action-sector-suspended { visibility:hidden !important; }
+
   /* The open map occupies its own viewport above the primary navigation. */
   #mapBack.is-map-active{
     bottom:calc(var(--ah-primary-nav-height) + var(--ah-primary-nav-bottom) + 14px);
@@ -6297,7 +6295,6 @@ body.missions-open{
     #charBack .ah-character-sub{ font-size: 10.5px; }
   }
 </style>
-</style>
   <style id="inventory-css">
   :root{
     --inv-bg: url("inventory_bg.png"); /* wrzuć plik obok index.html albo zmień ścieżkę */
@@ -6609,7 +6606,6 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
   window.addEventListener("resize", applyPerfLiteMode, { passive: true });
 })();
 </script>
-  <div id="dbg">init…</div>
   
   <!-- ✅ FACTION HQ BACKDROP (WKLEJ TUTAJ) -->
   <div id="factionHQBack" style="display:none;">
@@ -8231,7 +8227,7 @@ body.bc-open #ahCommunityBtn{
   (function (ver) {
     var q = encodeURIComponent(String(ver || "dev"));
     document.querySelectorAll('link[href*="map_sections_v2.css"]').forEach(function (link) {
-      link.href = "css/map_sections_v2.css?v=" + q + "-ftue-bloodmoon-pr92-hub-v3-immersive-v1";
+      link.href = "css/map_sections_v2.css?v=" + q + "-ftue-bloodmoon-map-reclamation-v1";
     });
   })(window.WEBAPP_VER);
   </script>
@@ -8276,19 +8272,14 @@ body.bc-open #ahCommunityBtn{
   <script src="/js/player_id.js?v=own-player-id-v1"></script>
   <script src="/js/pack_legacy.js?v=heart-v1-hearthkeeper-hearth-v1"></script>
   <script>document.write('<script src="/js/boot_loaders.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-alpha-skill-tree-art-v1-pet-arena-v1-hub-v3-armory-v1-pet-evolution-duel-stage-confirmed-receipt-pack-signal-v1-pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-icy-shoulder-pilot-1-husky-organic-1-arena-discovery-p0-own-ticket-v1-engagement-v1-player-experience-closure-v1-living-combat-v1-tactical-visual-evolution-v1-dead-relay-art-v2-unified-premium-tactical-v1-physicality-v1-character-factory-v1-rc2-receipt-tactical-director-v1-hound-practice-v1-allies-v3-silent-route-return-v1-factory-v1-special-ops-loop-v1-permanent-honor-v1-astra-presentation-v1-next-battle-v1-last-howl-next-v1-recovery-wheel-rc3-offline-practice-v1-companion-challenges-v2-rustfang-art-arena-v2-composed-review-settled-mastery-experience-v1-mobile-motion-named-v2-unified-hall-v1-frostbound-sanctuary-v1-base-icy-v1-defense-report-v1-rivalry-preview-v1-native-facing-r1-tactical-combat-vfx-v31-coverage-identity-hall-r2-ring-premium-v1-final-r1-hearth-equipped-decision-c1-adoption-d1-portraits') + '"><\/script>');</script>
-  <script>document.write('<script src="/js/map_activity_router.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-hub-recovery-v1"><\/script>');</script>
+  <script>document.write('<script src="/js/map_activity_router.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-hub-recovery-v1-world-reclamation"><\/script>');</script>
   <script src="/js/level_up_monitor_v2.js?v=levelup-global-v2-20261014"></script>
   <!-- 4) Główny skrypt aplikacji -->
 <script>
-  // Display only: server-authorized DEV FRESH eligibility determines visibility.
-  let __lastDebugLine="";
-  function dbg(msg){try{
-    __lastDebugLine=String(msg??"");
-    const d=document.getElementById("dbg");if(!d)return;
-    if(window.DevFresh?.isEligible?.()!==true){d.style.display="none";return;}
-    d.textContent=__lastDebugLine;d.style.display="block";
-  }catch(_){}}
-  window.addEventListener("ah:dev-fresh-eligibility",()=>dbg(__lastDebugLine));
+  // Boot diagnostics must never render over the player navigation.
+  function dbg(msg){
+    if(window.DevFresh?.isDiagnosticsVisible?.()===true) console.debug("[Alpha Husky]",String(msg??""));
+  }
   function api(path){ const b = (window.API_BASE || ""); return b ? (b + path) : path; }
 
   const start = () => {
@@ -13174,7 +13165,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 <!-- src="js/map_sections_v2.js?v=WEBAPP_VER" -->
 <script>document.write('<script src="js/map_interaction_geometry.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/lunar_world.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
-<script>document.write('<script src="js/map_sections_v2.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-ftue-bloodmoon-marker-20261012-world-map-v3-unified-regions-v2') + '"><\/script>');</script>
+<script>document.write('<script src="js/map_sections_v2.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-ftue-bloodmoon-marker-20261012-world-map-v3-reclamation-v1') + '"><\/script>');</script>
 <script>document.write('<script src="js/player_profile.js?service=1&rewardguide=hub-p3b1&identity=identity-v1&player-id=1&caption-flow=1&legacy=heart-v1&hearthkeeper=equipped&profile-nav=1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/field_record.js?service=1&profile-nav=1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script src="js/mailbox.js?v=field-defense-report-v1-command-hub-v4-heart-v1"></script>
@@ -13191,7 +13182,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 <script>document.write('<script src="/js/alpha_den.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script src="/js/signal_broker.js?v=signal-broker-relay7-identity-v1"></script>
 <script>document.write('<script src="/js/world_exploration_path.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
-<script>document.write('<script src="/js/world_exploration.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
+<script>document.write('<script src="/js/world_exploration.js?v=world-reclamation-v1-' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>
 (function initHowlTreasury(){
   function boot(apiPost){
@@ -13660,7 +13651,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 <script>document.write('<script src="/js/living_world.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="/js/hub_premium.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-first-session-hub-v1-hub-v3-command-hub-v4-s26-polish-v1-identity-v1-hearthkeeper-clear-next-step-b"><\/script>');</script>
 <script>document.write('<script src="/js/reward_guide_shell.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-p3c2-loot-authority-v1"><\/script>');</script>
-<script>document.write('<script src="/js/home_nav.js?v=navbar-v3-arena-engagement-v1-pet-entry-v1-' + encodeURIComponent(window.WEBAPP_VER) + '-hub-v3-command-hub-v4-profile-nav-v1"><\/script>');</script>
+<script>document.write('<script src="/js/home_nav.js?v=navbar-v3-arena-engagement-v1-pet-entry-v1-' + encodeURIComponent(window.WEBAPP_VER) + '-hub-v3-command-hub-v4-profile-nav-v1-world-reclamation"><\/script>');</script>
 <script>document.write('<script src="/js/discovery_guide.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="/js/scout_guide.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="/js/first_session_spine.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-clear-next-step-b"><\/script>');</script>
@@ -13670,7 +13661,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 <script>document.write('<script src="/js/guided_navigation.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-ftue-bloodmoon-pr92-hub-v3') + '"><\/script>');</script>
 <script>document.write('<script src="/js/contextual_discovery.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-hub-navfix') + '"><\/script>');</script>
 <script>document.write('<script src="/js/core_system_discovery.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
-<script>document.write('<script src="/js/dev_fresh.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '&compact=20261014-navbar-v3"><\/script>');</script>
+<script>document.write('<script src="/js/dev_fresh.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '&compact=world-reclamation-v1"><\/script>');</script>
 <!-- sd-post-ftue-discovery-v1-20260918 sd-ftue-scout-guide-v1-20260910 sd-post-ftue-next-move-v1-20260911 sd-contextual-discovery-v1-20260911 sd-ftue-core-tactical-grad-v1-20260916 -->
 
 <!-- SUPPORT (Stars) -->

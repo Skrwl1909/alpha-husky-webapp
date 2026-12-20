@@ -1,10 +1,10 @@
-import {projectFrontier,ACCESS_LABELS,attachFrontierProgression} from './progression.js';
+import {projectFrontier,ACCESS_LABELS,attachFrontierProgression} from './progression.js?v=world-reclamation-v1';
 const embedded=new URLSearchParams(location.search).get('embedded')==='1';
 const QA_PROFILES={}; // QA profiles intentionally excluded from game runtime
 const el=(tag,cls,txt)=>{let x=document.createElement(tag);if(cls)x.className=cls;if(txt!=null)x.textContent=txt;return x};
 const by=id=>document.getElementById(id);
 const stageName={1:'Base',2:'Trained',3:'Signature',4:'Veteran'};
-export function makeIntel(onChange){
+export function makeIntel(onChange,{reviewWarTable}={}){
  let profile=embedded?'game':'neutral',view=projectFrontier(),gameBinding=null;
  const select=by('intel-profile'),summary=by('intel-summary'),consoleBody=by('intel-body'),mode=by('intel-mode');
  for(const [id,p] of Object.entries(QA_PROFILES)){let o=el('option','',p.label);o.value=id;select.append(o)}
@@ -38,6 +38,16 @@ export function makeIntel(onChange){
    for(const m of op.missions){let badge=el('span','mission '+m.state,m.name+' · '+m.state);missions.append(badge)}
    row.append(missions);ops.append(row)
   }else ops.append(el('p','intel-empty',view.operations===null?'Mission history unavailable':'No missions recorded yet'));
+  if(game&&typeof reviewWarTable==='function'&&view.operations?.some(op=>op.missions.some(m=>m.state==='available'))){
+   const review=el('button','button intel-review','Review War Table');
+   const notice=el('p','intel-empty');notice.setAttribute('role','status');
+   review.type='button';
+   review.onclick=async()=>{review.disabled=true;notice.textContent='';
+    try{if(!await reviewWarTable())notice.textContent='War Table unavailable. Try again.'}
+    finally{review.disabled=false}
+   };
+   ops.append(review,notice);
+  }
   grid.append(ops);consoleBody.append(grid);
   onChange(view,profile)
  };

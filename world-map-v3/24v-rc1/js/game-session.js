@@ -1,5 +1,5 @@
 // Read-only projection and single-flight native routing. No credentials leave the host.
-import {projectFrontier,REGION_NODES,NODE_IDS} from './progression.js';
+import {projectFrontier,REGION_NODES,NODE_IDS} from './progression.js?v=world-reclamation-v1';
 const safe=fn=>{try{return fn()}catch{return null}};
 const validFoundation=f=>f&&f.version===1&&Number.isSafeInteger(f.revision)&&f.revision>=0&&['solo-1','solo-2','ally-koda','full-broken-signal','completed'].includes(f.foundationStage);
 export function createGameSession({host,readFoundation,readPets=null,openNode,openSurface,onFallback,readAccount=()=>null}){
@@ -8,11 +8,12 @@ export function createGameSession({host,readFoundation,readPets=null,openNode,op
  function checkAccount(){const next=readAccount();if(next!==account){account=next;foundation=null;petSnapshot=null;generation++;onFallback();return false}return true}
  function publish(){if(disposed||!checkAccount())return;const catalogList=safe(()=>host.MapRuntimeData?.getCatalog?.()?.nodes)||safe(()=>host.DATA?.nodes)||[];
  const catalog=Object.fromEntries((Array.isArray(catalogList)?catalogList:[]).filter(n=>NODE_IDS.includes(n?.id)).map(n=>[n.id,n]));
+ const entryAccess=Object.fromEntries(Object.entries(catalog).map(([id,node])=>[id,safe(()=>host.MapActivityRouter?.entryAccess?.(id,node))]));
  const runtime=Object.fromEntries(NODE_IDS.filter(id=>id!=='world_exploration').map(id=>[id,safe(()=>host.AHMap?.getNodeRuntimeState?.(id))]));
  const w=safe(()=>host.WorldExploration?.getSnapshot?.()), relay=w?.valid===true&&typeof w.canOpenRelay7==='boolean'&&typeof w.relay7Available==='boolean'?w.canOpenRelay7&&w.relay7Available:null;
  const fs=safe(()=>host.Onboarding?.getFirstSignal?.()),story=safe(()=>host.StoryDelivery?.getState?.()), discovery=String(fs?.world_discovery||fs?.worldDiscovery||'').toLowerCase();
  const pet=foundation?.equippedPet;const pets=petSnapshot??(pet&&typeof pet.id==='string'&&typeof pet.name==='string'?{activePet:pet}:null);
- view=projectFrontier({catalog,runtime,objective:safe(()=>host.MapObjectiveResolver?.getCurrent?.()),firstSessionBloodMoon:discovery!=='done'&&fs?.faction_selected===true&&((fs.eligible===true&&fs.state==='COMPLETED'&&discovery==='pending')||story?.id==='S-FS-WORLD'),exploration:w?.valid===true?{valid:true,canOpenDeadRelay:relay}:null,pets,tactical:foundation?{progressionStatus:'ready',progression:foundation}:null});
+ view=projectFrontier({catalog,runtime,entryAccess,objective:safe(()=>host.MapObjectiveResolver?.getCurrent?.()),firstSessionBloodMoon:discovery!=='done'&&fs?.faction_selected===true&&((fs.eligible===true&&fs.state==='COMPLETED'&&discovery==='pending')||story?.id==='S-FS-WORLD'),exploration:w?.valid===true?{valid:true,canOpenDeadRelay:relay}:null,pets,tactical:foundation?{progressionStatus:'ready',progression:foundation}:null});
  // Absence is confirmed only if a valid response explicitly contains null.
  if(!petSnapshot&&foundation&&Object.hasOwn(foundation,'equippedPet')&&pet===null)view.companionKnown=true;
  const key=JSON.stringify(view);if(key!==last){last=key;for(const fn of [...listeners])safe(()=>fn(view))}

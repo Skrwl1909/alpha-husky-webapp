@@ -59,16 +59,23 @@
     const generation = ++v3Generation, root = state.root;
     v3Loading = true;
     try {
-      const module = await import("../world-map-v3/24v-rc1/js/game-host.js?v=living-sky-v1");
+      const module = await import("../world-map-v3/24v-rc1/js/game-host.js?v=world-reclamation-v1");
       if (generation !== v3Generation || !state.active || state.root !== root) return;
       v3Session = module.mountGameWorld({host:global, container:root,
         readAccount:v3Account, readFoundation:readV3Foundation, readPets:readV3Pets,
         restore:v3CameraAccount === v3Account() && v3CameraAccount !== null ? v3Camera : null,
         closeMap: () => global.closeMapCanonical?.({ source: "world-map-v3-back" }),
+        openWarTable: () => global.HomeNav?.openTacticalOps?.({
+          beforeOpen: async () => {
+            if (!state.active || generation !== v3Generation || !v3Session) return false;
+            return global.closeMapCanonical?.({ source: "world-map-frontier-intel" }) ?? false;
+          },
+        }),
         openNode: async (id) => {
           if (!state.active || !v3Session) return false;
           const node = getNode(id);
           if (!node || typeof global.MapActivityRouter?.open !== "function") return false;
+          if (id === "dead_relay_exchange" && global.MapActivityRouter.entryAccess(id, node) !== "ready") return false;
           // Same invocation as the original V2 POI. Native router owns locks and close.
           return global.MapActivityRouter.open(node.id, { node });
         },
@@ -78,8 +85,7 @@
           if (!section) return false;
           stopV3(true); v3Surface = true;
           state.selectedNodeId = null; state.selectedSurfaceId = id;
-          renderSection(section.sectionId); // mounts the real WorldExploration surface
-          return true;
+          return renderSection(section.sectionId); // mounts the real WorldExploration surface
         }, onFallback:fallbackV3});
     } catch (error) {
       if (generation === v3Generation) { console.warn("[MapV3] fallback", error); fallbackV3(); }
@@ -451,6 +457,14 @@
           event?.stopPropagation?.();
           state.selectedSurfaceId = null;
           state.selectedNodeId = node.id;
+          if (node.id === "dead_relay_exchange" && ["locked", "unknown"].includes(access.kind)) {
+            renderSection(sectionId);
+            return;
+          }
+          if (access.kind === "sealed") {
+            renderSection(sectionId);
+            return;
+          }
 
           if (typeof global.MapActivityRouter?.open !== "function") {
             console.error("[MapV2] MapActivityRouter unavailable", { nodeId: node.id });
@@ -542,7 +556,7 @@
         poi.style.top = `${Number(point.y) * 100}%`;
         poi.append(
           element("span", "map-v2-poi-dot"),
-          element("span", "map-v2-poi-copy", "WORLD EXPLORATION"),
+          element("span", "map-v2-poi-name", "World Exploration"),
         );
         poiLayer.append(poi);
       }
@@ -591,6 +605,7 @@
       element("p", "map-v2-dock-kicker", "CAMPAIGN SURFACE"),
       element("h4", "map-v2-dock-title", "World Exploration"),
       button("map-v2-campaign-close", "Close", () => {
+        if (v3Surface) { back(); return; }
         state.selectedSurfaceId = null;
         renderSection(state.sectionId);
       }),
@@ -695,16 +710,11 @@
     if (isFirstSessionBloodMoonTarget(node?.id)) {
       return { kind: "objective", label: "FIND TOWER" };
     }
-    if (asText(node?.action).toLowerCase() === "coming_soon") {
-      return { kind: "sealed", label: "SEALED" };
-    }
-    if (
-      asText(node?.id) === "dead_relay_exchange" &&
-      typeof global.WorldExploration?.canOpenDeadRelay === "function" &&
-      !global.WorldExploration.canOpenDeadRelay()
-    ) {
-      return { kind: "locked", label: "LOCKED" };
-    }
+    const access = global.MapActivityRouter?.entryAccess?.(node?.id, node);
+    if (access === "sealed") return { kind: "sealed", label: "SEALED" };
+    if (access === "locked") return { kind: "locked", label: "LOCKED" };
+    if (access === "requirements") return { kind: "locked", label: "VIEW ACCESS" };
+    if (access === "unknown") return { kind: "unknown", label: "UNVERIFIED" };
     // Available location, not proof that its combat session is off cooldown.
     return { kind: "ready", label: "ENTER" };
   }
@@ -971,12 +981,20 @@
       element("p", "map-v2-dock-status map-v2-runtime-status", runtime.label),
       runtimeDetail,
     );
-    const action = button("map-v2-primary-action", "Open activity", async () => {
+    const relayHelp = node.id === "dead_relay_exchange" && ["locked", "unknown"].includes(access.kind);
+    const action = button("map-v2-primary-action", relayHelp ? "View sectors" :
+      access.label === "VIEW ACCESS" ? "View access" : "Open activity", async () => {
+      if (relayHelp) {
+        state.selectedNodeId = null;
+        state.selectedSurfaceId = "world_exploration";
+        renderSection(state.sectionId);
+        return;
+      }
       if (typeof global.MapActivityRouter?.open !== "function") return;
       action.disabled = true;
       try { await global.MapActivityRouter.open(node.id); } finally { action.disabled = false; }
     });
-    dock.append(action);
+    if (access.kind !== "sealed") dock.append(action);
     return dock;
   }
 
@@ -1051,8 +1069,10 @@
     state.root.replaceChildren(view);
     applyLunarPresentation();
 
-    if (campaignDock?.host) global.WorldExploration?.mountSurface?.(campaignDock.host);
+    const mounted = campaignDock?.host ? global.WorldExploration?.mountSurface?.(campaignDock.host) === true : false;
+    if (campaignDock?.host && !mounted) campaignDock.host.textContent = "World Exploration unavailable. Close and try again.";
     startRuntimeUpdates(nodes.map((node) => node.id));
+    return mounted;
   }
 
   function mount(root) {

@@ -100,6 +100,38 @@
     return true;
   }
 
+  function independentDestination(node) {
+    const id = String(node?.id || "");
+    const buildingId = String(node?.buildingId || id);
+    const action = node?.action;
+    if ([id, buildingId].includes("phantom_nodes")) return "influence";
+    if ([id, buildingId].includes("blood_moon_tower") || action === "open_bloodmoon") return "bloodmoon";
+    if ([id, buildingId].includes("oracle_void_doorway") || action === "open_oracle") return "oracle";
+    if ([id, buildingId].includes("burned_archive") || action === "open_burned_archive") return "archive";
+    if ([id, buildingId].includes("edge_of_chain") || action === "open_siege") return "siege";
+    if ([id, buildingId].includes("dead_relay_exchange") || action === "open_signal_broker") return "relay";
+    if ([id, buildingId].includes("howl_treasury") || action === "open_howl_treasury") return "treasury";
+    if ([id, buildingId].includes("alpha_den") || action === "open_alpha_den") return "den";
+    return null;
+  }
+
+  // A map entry is not permission to start gameplay. Destinations retain all
+  // eligibility, progression, economy and challenge checks.
+  function entryAccess(nodeId, suppliedNode) {
+    const node = resolveNode(nodeId, { ...configuredAdapter, node: suppliedNode });
+    if (!node) return "unknown";
+    const destination = independentDestination(node);
+    if (destination === "relay") {
+      if (global.WorldExploration?.getSnapshot?.()?.valid !== true) return "unknown";
+      const allowed = global.WorldExploration?.canOpenDeadRelay?.();
+      return allowed === true ? "ready" : allowed === false ? "locked" : "unknown";
+    }
+    if (destination) return "ready";
+    if (node.action === "coming_soon") return "sealed";
+    if (typeof configuredAdapter.isNodeUnlocked !== "function" || !node.action) return "unknown";
+    return configuredAdapter.isNodeUnlocked(node) ? "ready" : "requirements";
+  }
+
   async function open(nodeId, options = {}) {
     const context = Object.assign({}, configuredAdapter, options || {});
     const id = String(nodeId || "").trim();
@@ -110,6 +142,7 @@
     }
 
     const buildingId = String(node.buildingId || node.id || "");
+    const destination = independentDestination(node);
     const unlocked = typeof context.unlocked === "boolean"
       ? context.unlocked
       : (typeof context.isNodeUnlocked === "function" ? !!context.isNodeUnlocked(node) : true);
@@ -119,18 +152,14 @@
     }
 
     // These runtime overrides intentionally precede metadata and region-lock handling.
-    if (id === "phantom_nodes" || buildingId === "phantom_nodes") {
+    if (destination === "influence") {
       const title = String(node.name || buildingId).replaceAll("_", " ");
       if (typeof global.Influence?.open === "function") return global.Influence.open(buildingId, title);
       warn("[Influence] module not ready");
       return openBuilding(context, node, buildingId);
     }
 
-    if (
-      id === "blood_moon_tower" ||
-      buildingId === "blood_moon_tower" ||
-      node.action === "open_bloodmoon"
-    ) {
+    if (destination === "bloodmoon") {
       try {
         await ensureRuntime(context, "ensureBloodMoon", "ensureBloodMoonLoaded");
         if (typeof global.BloodMoon?.open === "function") {
@@ -143,11 +172,7 @@
       return openBuilding(context, node, buildingId);
     }
 
-    if (
-      id === "oracle_void_doorway" ||
-      buildingId === "oracle_void_doorway" ||
-      node.action === "open_oracle"
-    ) {
+    if (destination === "oracle") {
       try {
         await ensureRuntime(context, "ensureOracle", "ensureOracleLoaded");
         if (typeof global.Oracle?.open === "function") return global.Oracle.open();
@@ -157,37 +182,21 @@
       return openBuilding(context, node, buildingId);
     }
 
-    if (
-      id === "howl_treasury" ||
-      buildingId === "howl_treasury" ||
-      node.action === "open_howl_treasury"
-    ) {
+    if (destination === "treasury") {
       if (typeof global.HowlTreasury?.open === "function") return global.HowlTreasury.open();
       return openBuilding(context, node, buildingId);
     }
 
-    if (
-      id === "burned_archive" ||
-      buildingId === "burned_archive" ||
-      node.action === "open_burned_archive"
-    ) {
+    if (destination === "archive") {
       if (typeof context.openArchiveNodeSheet === "function") return context.openArchiveNodeSheet(node);
       return openBuilding(context, node, buildingId);
     }
 
-    if (
-      id === "alpha_den" ||
-      buildingId === "alpha_den" ||
-      node.action === "open_alpha_den"
-    ) {
+    if (destination === "den") {
       return await openAlphaDen(context, node, buildingId);
     }
 
-    if (
-      id === "dead_relay_exchange" ||
-      buildingId === "dead_relay_exchange" ||
-      node.action === "open_signal_broker"
-    ) {
+    if (destination === "relay") {
       if (!global.WorldExploration?.canOpenDeadRelay?.()) {
         global.WorldExploration?.showDeadRelayLocked?.();
         return false;
@@ -196,24 +205,21 @@
       return openBuilding(context, node, buildingId);
     }
 
-    if (!unlocked) {
-      if (
-        id === "edge_of_chain" ||
-        buildingId === "edge_of_chain" ||
-        node.action === "open_siege"
-      ) {
-        try {
-          await ensureRuntime(context, "ensureSiege", "ensureSiegeLoaded");
-          if (typeof global.Siege?.open === "function") {
-            requestFullscreen(context);
-            return global.Siege.open();
-          }
-        } catch (error) {
-          warn("[Siege] load/open failed", error);
+    if (destination === "siege") {
+      try {
+        await ensureRuntime(context, "ensureSiege", "ensureSiegeLoaded");
+        if (typeof global.Siege?.open === "function") {
+          requestFullscreen(context);
+          return global.Siege.open();
         }
+      } catch (error) {
+        warn("[Siege] load/open failed", error);
       }
-      return await call(context, "openLocked", node);
+      if (!unlocked) return await call(context, "openLocked", node);
+      return false;
     }
+
+    if (!unlocked) return await call(context, "openLocked", node);
 
     if (
       id === "abandoned_wallets" ||
@@ -301,6 +307,6 @@
     return call(context, "openRegion", node.region);
   }
 
-  const API = Object.freeze({ configure, open, openRecoveryFromHub });
+  const API = Object.freeze({ configure, open, entryAccess, openRecoveryFromHub });
   global.MapActivityRouter = API;
 })(window);

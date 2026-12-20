@@ -18,6 +18,17 @@
   };
   try { S.dock = global.localStorage.getItem(DOCK_KEY) === "top" ? "top" : "bottom"; } catch (_) {}
 
+  // Operator opt-in affects only presentation. The server still controls eligibility.
+  // Retain opt-in for this tab across the reload after switching test profiles.
+  function operatorRequested() {
+    try {
+      var query = new URLSearchParams(global.location.search).get("dev_fresh");
+      if (query === "0") { global.sessionStorage.removeItem("ah.devFreshControls.v1"); return false; }
+      if (query === "1") { global.sessionStorage.setItem("ah.devFreshControls.v1", "1"); return true; }
+      return global.sessionStorage.getItem("ah.devFreshControls.v1") === "1";
+    } catch (_) { return false; }
+  }
+
   function apiPost() {
     return S.apiPost || global.apiPost || global.apiPostRaw || null;
   }
@@ -135,18 +146,15 @@
   function render() {
     ensureStyles();
     var el = rootEl();
-    if (!S.eligible) {
+    document.body.toggleAttribute("data-dev-fresh", S.eligible && S.active);
+    if (S.eligible && S.active) document.body.setAttribute("data-dev-fresh", "1");
+    if (!S.eligible || (!S.active && !operatorRequested())) {
       el.removeAttribute("data-show");
-      try { document.body.removeAttribute("data-dev-fresh"); } catch (_) {}
-      el.innerHTML = "";
+      el.replaceChildren();
       return;
     }
     el.setAttribute("data-show", "1");
     el.setAttribute("data-dock", S.dock);
-    try {
-      if (S.active) document.body.setAttribute("data-dev-fresh", "1");
-      else document.body.removeAttribute("data-dev-fresh");
-    } catch (_) {}
     var note = S.active
       ? "Isolated test profile. Your real account is untouched. Economy writes are blocked."
       : "Real player is active. Use On to switch to a separate test player.";
@@ -256,7 +264,8 @@
     init: init,
     refresh: refresh,
     isActive: function () { return !!S.active; },
-    isEligible: function () { return !!S.eligible; }
+    isEligible: function () { return !!S.eligible; },
+    isDiagnosticsVisible: function () { return S.eligible && operatorRequested(); }
   };
 
   global.DevFresh = API;

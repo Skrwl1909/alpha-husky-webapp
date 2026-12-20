@@ -1,10 +1,10 @@
-import {createGameSession} from './game-session.js';
+import {createGameSession} from './game-session.js?v=world-reclamation-v1';
 // Same-origin, inside the real MapV2 mount; native game owns all authority and navigation.
-export function mountGameWorld({host=window,container,readFoundation,readPets,openNode,openSurface,onFallback,readAccount,restore,closeMap}){
+export function mountGameWorld({host=window,container,readFoundation,readPets,openNode,openSurface,openWarTable,onFallback,readAccount,restore,closeMap}){
  const url=new URL('../index.html',import.meta.url);if(url.origin!==host.location.origin)throw Error('Same-origin renderer required');
  url.searchParams.set('embedded','1');
  if(new URLSearchParams(host.location.search).get('citadel')==='baseline')url.searchParams.set('citadel','baseline');
- url.searchParams.set('release','living-sky-v1');
+ url.searchParams.set('release','world-reclamation-v1');
  if(new URLSearchParams(host.location.search).get('frontier')==='baseline')url.searchParams.set('frontier','baseline');
  if(restore?.region)url.searchParams.set('region',restore.region);
  const session=createGameSession({host,readFoundation,readPets,openNode,openSurface,onFallback,readAccount});
@@ -24,8 +24,12 @@ export function mountGameWorld({host=window,container,readFoundation,readPets,op
  const observer=new host.ResizeObserver(updateSafeArea);
  observer.observe(container);
  host.addEventListener('ah:telegram-viewport-change',updateSafeArea);
- let renderer=null,closed=false,timer=null;
- frame.frontierHost=Object.freeze({subscribe:session.subscribe,enter:session.enter,fallback:session.fallback,back(){if(!closed&&renderer?.back?.()!==true)closeMap?.()},ready(api){if(closed)return;renderer=api;clearTimeout(timer);for(const child of container.children)if(child!==frame)child.hidden=true;frame.hidden=false;frame.style.display='block';container.dataset.mapV3Immersive='true';updateSafeArea();api.restore?.(restore)}});
+ let renderer=null,closed=false,timer=null,reviewPending=false;
+ frame.frontierHost=Object.freeze({subscribe:session.subscribe,enter:session.enter,async reviewWarTable(){
+  if(closed||reviewPending||typeof openWarTable!=='function')return false;
+  reviewPending=true;
+  try{return await openWarTable()===true}catch{return false}finally{reviewPending=false}
+ },fallback:session.fallback,back(){if(!closed&&renderer?.back?.()!==true)closeMap?.()},ready(api){if(closed)return;renderer=api;clearTimeout(timer);for(const child of container.children)if(child!==frame)child.hidden=true;frame.hidden=false;frame.style.display='block';container.dataset.mapV3Immersive='true';updateSafeArea();api.restore?.(restore)}});
  frame.hidden=true;frame.style.display='none';frame.addEventListener('error',session.fallback,{once:true});frame.src=url.href;container.append(frame);timer=setTimeout(session.fallback,12000);
  return {refresh:session.refresh,back(){return renderer?.back?.()===true},snapshot(){return renderer?.snapshot?.()||null},dispose(){if(closed)return;closed=true;clearTimeout(timer);observer.disconnect();host.removeEventListener('ah:telegram-viewport-change',updateSafeArea);session.dispose();delete container.dataset.mapV3Immersive;delete frame.frontierHost;frame.remove();for(const child of container.children)child.hidden=false;renderer=null}};
 }

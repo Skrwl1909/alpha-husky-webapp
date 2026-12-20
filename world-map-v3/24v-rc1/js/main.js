@@ -2,12 +2,12 @@ const embedded=new URLSearchParams(location.search).get('embedded')==='1';
 let hostAPI=null;try{if(embedded)hostAPI=window.frameElement?.frontierHost||null}catch{}
 import {atlasRenderer} from './atlas.js?v=continuous-citadel-v1';
 import {timedFetch} from './resource.js';
-import {makeIntel,statusText,styleLocation} from './frontier-intel.js?v=immersive-v1';
-import {projectFrontier} from './progression.js';
+import {makeIntel,statusText,styleLocation} from './frontier-intel.js?v=world-reclamation-v1';
+import {projectFrontier} from './progression.js?v=world-reclamation-v1';
 
 const R=[
  {id:'citadel',name:'Citadel',code:'CTL',description:'Command, treasury and Pack infrastructure.',count:'7 landmarks',short:'CITADEL',pins:{alpha_network_hq:'HQ',alpha_den:'DEN',vault_forge:'FORGE',howl_treasury:'TREASURY',chain_gate:'GATE',abandoned_wallets:'WALLETS',testnet_wastes_dojo:'DOJO'}},
- {id:'blackglass_reach',name:'Blackglass Reach',code:'BGR',description:'Fractured contracts, archive signals and campaign routes.',count:'3 landmarks · campaign route',short:'BLACKGLASS',pins:{broken_contracts:'CONTRACTS',burned_archive:'ARCHIVE',dead_relay_exchange:'RELAY-7',world_exploration:'EXPLORATION'}},
+ {id:'blackglass_reach',name:'Blackglass Reach',code:'BGR',description:'Fractured contracts, archive signals and campaign routes.',count:'3 landmarks · campaign route',short:'BLACKGLASS',pins:{broken_contracts:'CONTRACTS',burned_archive:'ARCHIVE',dead_relay_exchange:'RELAY-7',world_exploration:'EXPLORE'}},
  {id:'iron_march',name:'Iron March',code:'IRM',description:'Frontline pressure, siege and high-risk operations.',count:'5 landmarks',short:'IRON MARCH',pins:{edge_of_chain:'CHAIN EDGE',phantom_nodes:'PHANTOM',blood_moon_tower:'BLOOD MOON',moon_lab:'MOON LAB',oracle_void_doorway:'ORACLE'}},
  {id:'locked_horizons',name:'Locked Horizons',code:'LKH',description:'Uncharted regions beyond the active network.',count:'Uncharted · no active locations',short:'HORIZONS',pins:{}}
 ];
@@ -56,7 +56,7 @@ const blockEntry=id=>['sealed','locked'].includes(intelView.locations[id]?.acces
 function clearInspectTap(){inspectTap=null}
 function activatePin(id,sequence){
  const now=performance.now();
- if(sequence&&inspectTap?.id===id&&focus===id&&now-inspectTap.time<=TAP_MS&&!blockEntry(id)){
+ if(sequence&&inspectTap?.id===id&&focus===id&&now-inspectTap.time<=TAP_MS&&!blockEntry(id)&&!(id==='dead_relay_exchange'&&intelView.locations[id]?.access==='unknown')){
   clearInspectTap();void openPlace();return
  }
  inspectTap=sequence?{id,time:now}:null;
@@ -92,9 +92,19 @@ function refreshRegionIntel(){
  $('focus-intel').textContent=focus?statusText(intelView.locations[focus]):'';
  $('focus-intel').hidden=!focus||intelProfile==='neutral';
  if(embedded&&focus){
-  $('enter-place').disabled=blockEntry(focus)||entryBusy;
-  if(!entryBusy&&blockEntry(focus))$('entry-status').textContent='Not open yet';
-  else if($('entry-status').textContent==='Not open yet')$('entry-status').textContent='';
+  const relayHelp=focus==='dead_relay_exchange'&&['locked','unknown'].includes(intelView.locations[focus]?.access);
+  $('enter-place').disabled=(blockEntry(focus)&&!relayHelp)||entryBusy;
+  $('enter-place').textContent=focus==='world_exploration'||relayHelp?'View sectors':intelView.locations[focus]?.access==='requirements'?'View access':'Enter';
+  $('enter-place').setAttribute('aria-label',relayHelp?'View World Exploration sectors':'Enter '+cardInfo(focus).name);
+  const status=$('entry-status'), blocked=blockEntry(focus);
+  if(!entryBusy&&(blocked||relayHelp)){
+   status.dataset.accessNotice='true';
+   status.textContent=focus==='dead_relay_exchange'
+    ?'Check Relay Fringe in World Exploration for access requirements.'
+    :intelView.locations[focus]?.access==='locked'?'Check regional access requirements.':'No playable activity is available here.';
+  }else if(status.dataset.accessNotice){
+   delete status.dataset.accessNotice;status.textContent='';
+  }
  }
  engine?.setIntel(intelProfile==='neutral'?null:intelView);
 }
@@ -111,7 +121,7 @@ function applyIntel(view,profile){
  }
  refreshRegionIntel();if(!r&&worldData)placeWorldLabels();
 }
-const intel=makeIntel(applyIntel);
+const intel=makeIntel(applyIntel,{reviewWarTable:hostAPI?.reviewWarTable});
 if(!embedded)window.__frontierIntelQA={select:profile=>intel.choose(profile),get view(){return intel.view},get profile(){return intel.profile}};
 import {utcLight} from './lunar.mjs?v=1';
 import {installSky} from './sky.js?v=1';
@@ -205,10 +215,16 @@ const POI_COPY={
  vault_forge:['Forge','Upgrade and reforge your gear.'],
  world_exploration:['World Exploration','Explore the frontier and follow campaign routes.'],
  moon_lab:['Moon Lab','Fight through the fortress one encounter at a time.'],
- dead_relay_exchange:['Dead Relay Exchange','Discover what passed through the lost relay.'],
+ dead_relay_exchange:['Dead Relay Exchange','Open Relay-7 to review the existing signals and contracts.'],
+ edge_of_chain:['Edge of the Chain','Check the siege status and your faction’s options.'],
+ phantom_nodes:['Phantom Nodes','Review frontline influence and current faction activity.'],
+ blood_moon_tower:['Blood-Moon Tower','Check the current phase and the Tower’s available encounters.'],
+ burned_archive:['Burned Archive','Inspect your faction’s archive signal and open its Campaign activity.'],
  testnet_wastes_dojo:['Training Dojo','Practice your attacks without costs or rewards.'],
- oracle_void_doorway:['Oracle’s Doorway','Beyond the doorway, something is waiting.'],
- alpha_den:['Alpha Den','Visit your personal command room.'],
+ oracle_void_doorway:['Oracle’s Doorway','Review world signals and the current lunar focus.'],
+ chain_gate:['Chain Gate','Compare expedition routes before starting an assignment.'],
+ abandoned_wallets:['Recovery Terminal','Review access and the existing Recovery Wheel.'],
+ alpha_den:['Alpha Den','Review Den projects, upgrades and companion training.'],
  howl_treasury:['HOWL Treasury','Visit the Pack’s public treasury.']
 };
 function cardInfo(id){
@@ -225,8 +241,9 @@ function layout(){if(!engine)return;const stage=$('stage'),width=stage.clientWid
  if(!width||!height||(measuredEngine===engine&&w===width&&h===height))return;
  measuredEngine=engine;const oldFit=fit;w=width;h=height;fit=Math.min(1.02,h/w*1.01);engine.resize(w,h);last=0;pinProjectionKey='';for(let n of pinNodes)n.wide=n.b.offsetWidth||70;if(target.zoom){target.zoom*=fit/oldFit;current.zoom*=fit/oldFit}else {target={yaw:25,pitch:meta.camera.pitch,zoom:fit,panX:0,panY:0,panZ:0};current={...target}}}
 function resetView(){clearInspectTap();$('entry-status').textContent='';$('enter-place').hidden=true;$('native-entry').hidden=true;if(!meta)return;target={yaw:target.yaw??25,pitch:meta.camera.pitch,zoom:fit,panX:0,panY:0,panZ:0};focus=null;$('focus-note').hidden=true;for(let p of $('place-list').children)p.removeAttribute('aria-current');lastInteraction=performance.now();refreshRegionIntel()}
-function choose(id){if(!ready||!meta?.landmarks[id]){if(isOriginal)toggleOriginal(false);if(!ready)return}if(isOriginal)toggleOriginal(false);let l=meta.landmarks[id],d=cardInfo(id);focus=id;pinProjectionKey='';$('entry-status').textContent='';$('entry-title').textContent=d.name;$('entry-description').textContent=d.description;
- $('enter-place').textContent='Enter';$('enter-place').setAttribute('aria-label','Enter '+d.name);
+function choose(id){if(!ready||!meta?.landmarks[id]){if(isOriginal)toggleOriginal(false);if(!ready)return}if(isOriginal)toggleOriginal(false);let l=meta.landmarks[id],d=cardInfo(id);focus=id;pinProjectionKey='';delete $('entry-status').dataset.accessNotice;$('entry-status').textContent='';$('entry-title').textContent=d.name;$('entry-description').textContent=d.description;
+ $('enter-place').textContent=id==='world_exploration'?'View sectors':'Enter';
+ $('enter-place').setAttribute('aria-label','Enter '+d.name);
  $('enter-place').hidden=!hostAPI;$('native-entry').hidden=!hostAPI;
  // Keep the target under the finger for the second tap. The preview still
  // supports cinematic focus in the non-native art viewer.
@@ -319,12 +336,13 @@ document.addEventListener('visibilitychange',()=>{skyTick=-Infinity;if(document.
 // Production renderer exposes only presentation callbacks; all dispatch remains native.
 let entryBusy=false;
 async function openPlace(){
- if(!hostAPI||!r||!focus||entryBusy||blockEntry(focus))return;
+ const relayHelp=focus==='dead_relay_exchange'&&['locked','unknown'].includes(intelView.locations[focus]?.access);
+ if(!hostAPI||!r||!focus||entryBusy||(blockEntry(focus)&&!relayHelp))return;
  const region=r.id,id=focus,token=gen,isCurrent=()=>gen===token&&r?.id===region&&focus===id;
  entryBusy=true;clearInspectTap();$('enter-place').disabled=true;$('entry-status').textContent='Entering…';
- try{const ok=await hostAPI.enter(region,id);if(isCurrent())$('entry-status').textContent=ok?'':'Could not enter. Try again or open Map V2.'}
+ try{const ok=await hostAPI.enter(region,relayHelp?'world_exploration':id);if(isCurrent())$('entry-status').textContent=ok?'':'Could not open this location. Try again.'}
  catch{if(isCurrent())$('entry-status').textContent='Could not enter. Try again.'}
- finally{entryBusy=false;if(focus)$('enter-place').disabled=blockEntry(focus)}
+ finally{entryBusy=false;if(focus)refreshRegionIntel()}
 }
 if(embedded){
  document.documentElement.classList.add('native-world');
