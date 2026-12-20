@@ -1,0 +1,35 @@
+{
+  "fresh": {
+    "version": 1,
+    "maxHp": 50,
+    "meleeDamage": 1,
+    "howlDamage": 1,
+    "damageMitigation": 0.0,
+    "source": {
+      "level": 1,
+      "equipmentApplied": false
+    }
+  },
+  "starter": {
+    "version": 1,
+    "maxHp": 62,
+    "meleeDamage": 1,
+    "howlDamage": 1,
+    "damageMitigation": 0.0,
+    "source": {
+      "level": 1,
+      "equipmentApplied": false
+    }
+  },
+  "equipped": {
+    "version": 1,
+    "maxHp": 206,
+    "meleeDamage": 41,
+    "howlDamage": 41,
+    "damageMitigation": 0.10256410256410256,
+    "source": {
+      "level": 17,
+      "equipmentApplied": true
+    }
+  }
+}

@@ -458,6 +458,15 @@
     global.AlphaRelayFringe02Room.init(deps); return true;
   }
 
+  async function ensureRelayFrontierLoaded(apiPost, tg) {
+    await ensureRelayFringe02RoomLoaded(apiPost, tg);
+    if (!global.AlphaRelayFrontier) await once("relay_frontier_room", async () => {
+      await getLoadScript()("js/relay_frontier_fx.js");
+      await getLoadScript()("js/relay_frontier_room.js"); return true;
+    });
+    return global.AlphaRelayFrontier;
+  }
+
   async function ensureReferralsLoaded(apiPost, tg, dbg) {
     const deps = { apiPost: pickApiPost(apiPost), tg: pickTg(tg), dbg: pickDbg(dbg) };
     if (global.Referrals?.open && global.Referrals?.init) {
@@ -616,6 +625,7 @@
     ensureExplorationRoomLoaded,
     ensureActionSectorRuntimeLoaded,
     ensureRelayFringe02RoomLoaded,
+    ensureRelayFrontierLoaded,
     ensureReferralsLoaded,
     ensureSiegeLoaded,
     ensureOracleLoaded,

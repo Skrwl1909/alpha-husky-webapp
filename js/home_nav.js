@@ -286,6 +286,15 @@
 
   function openHub() {
     openBack("hubBack");
+    const frontier = document.querySelector('#hubBack [data-action="relay_frontier"]');
+    if (frontier) {
+      frontier.hidden = true;
+      const session = window.__ahAlphaAccountSession, post = window.S?.apiPost || window.apiPost;
+      if (post) void Promise.resolve(post("/webapp/world-exploration/frontier/state",{})).then(reply=>{
+        if (session===window.__ahAlphaAccountSession && reply?.ok===true && (reply.data||reply).enabled===true)
+          frontier.hidden = false;
+      }).catch(()=>{});
+    }
     try { window.HubPremium?.activate?.(); } catch (_) {}
     try { window.StoryDelivery?.refreshHub?.(); } catch (_) {}
     try { window.Stats?.refreshHubGoal?.(); } catch (_) {}
@@ -343,6 +352,13 @@
   function routeAction(action, opener) {
     const A = String(action || "").toLowerCase();
 
+    if (A === "relay_frontier") {
+      void window.WorldExploration?.openFrontier({opener,fromHub:true,suspend:()=>{
+        closeBack("hubBack");
+        return () => openHub();
+      }});
+      return;
+    }
     if (A === "share") {
       openShareSheet();
       return;

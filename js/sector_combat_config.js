@@ -216,13 +216,13 @@
     scene.tweens.add({ targets: ring, scaleX: HOWL_BURST.radius / 30, scaleY: HOWL_BURST.radius / 30, alpha: 0, duration: HOWL_BURST.vfxDurationMs, ease: "Quad.Out", onComplete: () => remove(ring) });
     scene.tweens.add({ targets: core, scaleX: 2.2, scaleY: 2.2, alpha: 0, duration: HOWL_BURST.vfxDurationMs, ease: "Quad.Out", onComplete: () => remove(core) });
   }
-  function triggerHowlBurst(scene, time, damageEnemy) {
+  function triggerHowlBurst(scene, time, damageEnemy, options = {}) {
     const player = scene?.ahPlayer;
     if (!player?.active || typeof damageEnemy !== "function" || getHowlCooldownRemaining(scene, time) > 0) return { activated: false, affected: 0, killed: 0 };
-    const howlDamage = Number(scene?.ahRun?.combatSnapshot?.howlDamage);
+    const howlDamage = Number(options.damage ?? scene?.ahRun?.combatSnapshot?.howlDamage);
     if (!Number.isSafeInteger(howlDamage) || howlDamage <= 0) return { activated: false, affected: 0, killed: 0 };
-    scene.ahNextHowlAt = time + HOWL_BURST.cooldownMs;
-    showHowlBurstVfx(scene, player);
+    scene.ahNextHowlAt = time + (options.cooldownMs ?? HOWL_BURST.cooldownMs);
+    if (options.showVfx !== false) showHowlBurstVfx(scene, player);
     const radiusSq = HOWL_BURST.radius * HOWL_BURST.radius;
     let affected = 0, killed = 0;
     for (const enemy of getEnemyChildren(scene)) {
