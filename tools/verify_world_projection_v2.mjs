@@ -20,7 +20,7 @@ for (const [width,height] of [[320,690],[390,844],[430,870],[1120,820]]) {
  }
 }
 console.log('PASS same anchor for terrain and POIs, four viewports, retained range of scales, bounded panning, exact legacy transform');
-import {lunarEventView} from '../world-map-v3/24v-rc1/js/lunar-intel.mjs';
+import {lunarAirView,lunarEventView,lunarFactionWindowView} from '../world-map-v3/24v-rc1/js/lunar-intel.mjs';
 const event={phase:'rising',nextPhase:'convergence',nextTransitionAt:22,primaryFocus:{private:'not surfaced'}};
 assert.deepEqual(lunarEventView(event,21999),{label:'Rising',next:'Convergence',at:22000});
 assert.equal(lunarEventView(event,22000),null);
@@ -52,3 +52,15 @@ testCache.protect(['slow']);assert(testCache.request('slow'));await flush();test
 requests.get('slow').resolve(tile);await flush();assert(!testCache.get('slow'));
 testCache.clear();assert.equal(testCache.stats.bytes,0);assert(!testCache.request('other'));
 console.log('PASS bounded decoded cache, lighting demand, same-pose LOD ramp and composition at standard zoom');
+
+const resolved={resolution:1234};
+assert.deepEqual(lunarFactionWindowView(resolved,1233999),{state:'confirmed',at:1234000});
+assert.deepEqual(lunarFactionWindowView(resolved,1234000),{state:'last-confirmed',at:1234000});
+assert.deepEqual(lunarFactionWindowView({...resolved,syncPending:true},100),{state:'last-confirmed',at:1234000});
+assert.deepEqual(lunarFactionWindowView({...resolved,stale:true},100),{state:'last-confirmed',at:1234000});
+assert.deepEqual(lunarFactionWindowView({resolution:Number.MAX_SAFE_INTEGER},100),{state:'unconfirmed',at:null});
+assert.deepEqual(lunarFactionWindowView(null,100),{state:'unconfirmed',at:null});
+assert.deepEqual(lunarAirView(.5,0),{darkness:0,shine:0,shade:0,twilight:0});
+assert.deepEqual(lunarAirView(.5,.5),{darkness:.5,shine:.25,shade:.25,twilight:1});
+assert.deepEqual(lunarAirView(.25,1),{darkness:1,shine:.25,shade:.75,twilight:0});
+console.log('PASS three independent clocks, expired or pending faction resolutions, and twilight light envelope');

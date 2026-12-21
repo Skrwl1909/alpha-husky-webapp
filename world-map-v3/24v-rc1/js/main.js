@@ -217,7 +217,7 @@ async function inspectFrontierIntelSector(id){
 const intel=makeIntel(applyIntel,{reviewWarTable:hostAPI?.reviewWarTable,inspectSector:inspectFrontierIntelSector});
 if(!embedded)window.__frontierIntelQA={select:profile=>intel.choose(profile),get view(){return intel.view},get profile(){return intel.profile}};
 import {utcLight} from './lunar.mjs?v=1';
-import {installSky} from './sky.js?v=world-continuity-v2';
+import {installSky} from './sky.js?v=world-excellence-v3-lunar';
 let sky,skyTick=-Infinity,sharedLight=0;
 function worldLight(now=performance.now()){
  const tick=now-skyTick>=500||now<skyTick;
@@ -508,6 +508,7 @@ if(embedded){
  $('places').setAttribute('aria-controls','place-list');
  if(hostAPI){const unsubscribe=hostAPI.subscribe(v=>{
   frontView=v.shatteredFront;
+  sky?.updateFrontier(frontView);
   if(frontView&&r?.id==='locked_horizons'&&!frontAtlasTarget){
    const yaw=target.yaw,relative=target.zoom/fit;void go(r.id,true).then(()=>{
     if(r?.id!=='locked_horizons'||!isFront())return;

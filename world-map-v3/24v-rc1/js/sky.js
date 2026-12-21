@@ -1,4 +1,4 @@
-import {lunarEventView} from './lunar-intel.mjs?v=1';
+import {lunarAirView,lunarEventView,lunarFactionWindowView} from './lunar-intel.mjs?v=2';
 import {moon,nextFull} from './lunar.mjs?v=1';
 
 // North up. Project the light vector onto a sphere, with weak earthshine.
@@ -54,6 +54,11 @@ export function installSky({setMode,embedded}){
   <small>IN-GAME BLOOD MOON</small><strong id="moon-game-state"></strong>
   <p id="moon-game-next"></p>
  </section>
+ <section class="moon-faction-cycle" aria-label="Shattered Front resolution">
+  <small>SHATTERED FRONT WINDOW</small><strong id="moon-faction-state"></strong>
+  <p id="moon-faction-time"></p>
+ </section>
+ <p class="moon-clock-note">These clocks are independent. Changing the lighting only changes the view.</p>
  <fieldset><legend>World lighting</legend><div></div></fieldset>
  <p id="moon-help"></p>`;
  document.body.append(panel);
@@ -93,20 +98,25 @@ export function installSky({setMode,embedded}){
   $('moon-count').textContent=Math.floor(minutes/1440)+'d '+Math.floor(minutes/60)%24+'h '+minutes%60+'m';
   $('moon-utc').textContent='≈ '+utc.format(new Date(Math.round(full/60000)*60000))+' UTC';
   $('moon-help').textContent=modes[mode][1];
-  if(panel.open)paintGameCycle();
+  if(panel.open){paintGameCycle();paintFactionWindow(now);}
   for(const b of panel.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
  }
  // Reuse the game's last server snapshot; do not issue requests or use QA previews.
  const lunar=embedded?parent.LunarWorld:null;
- let off=null;
+ let off=null,frontier=null;
  function paintGameCycle(){
   const event=lunarEventView(lunar?.getLiveState?.());
   $('moon-game-state').textContent=event?.label||'Not confirmed';
   $('moon-game-next').textContent=event?.at&&event?.next
    ?event.next+' · '+utc.format(new Date(event.at))+' UTC'
-   :'Separate from the astronomical Moon and the faction window.';
+   :'No upcoming Blood Moon transition confirmed.';
  }
- button.onclick=()=>{refresh(Date.now(),mode);paintGameCycle();panel.showModal();
+ function paintFactionWindow(now){
+  const {state,at}=lunarFactionWindowView(frontier,now);
+  $('moon-faction-state').textContent=state==='confirmed'?'Next resolution':state==='last-confirmed'?'Last confirmed resolution':'Not confirmed';
+  $('moon-faction-time').textContent=at===null?'No Shattered Front resolution received.':utc.format(new Date(at))+' UTC';
+ }
+ button.onclick=()=>{const now=Date.now();refresh(now,mode);paintGameCycle();paintFactionWindow(now);panel.showModal();
   off=lunar?.subscribe?.(paintGameCycle,{emitCurrent:false})||null;
  };
  panel.addEventListener('close',()=>{off?.();off=null;});
@@ -116,16 +126,17 @@ export function installSky({setMode,embedded}){
  let key;
  function update(mode,light,now){
   refresh(now,mode);
-  const k=Math.round(light*40);
-  const next=k+'/'+state.bucket;
+  const air=lunarAirView(state.fraction,light);
+  const next=air.darkness+'/'+state.bucket;
   if(key===next)return;
   key=next;
   for(const layer of layers){
    layer.classList.toggle('still',!!lite);
-   layer.style.setProperty('--dark',k/40);
-   layer.style.setProperty('--shine',state.fraction*k/40);
-   layer.style.setProperty('--shade',(1-state.fraction)*k/40);
+   layer.style.setProperty('--dark',air.darkness);
+   layer.style.setProperty('--shine',air.shine);
+   layer.style.setProperty('--shade',air.shade);
+   layer.style.setProperty('--twilight',air.twilight);
   }
  }
- return {update,close(){if(!panel.open)return false;panel.close();return true}};
+ return {update,updateFrontier(view){frontier=view;if(panel.open)paintFactionWindow(Date.now());},close(){if(!panel.open)return false;panel.close();return true}};
 }

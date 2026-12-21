@@ -42,3 +42,16 @@ html:not(.native-world) #moon-read{display:none}
 .moon-game-cycle{padding:.65rem 0;margin:.55rem 0;border-block:1px solid #385164}
 .moon-game-cycle strong{display:block;margin-top:.2rem}
 .moon-game-cycle p{margin:.2rem 0;color:#c0d4df;font-size:.85em}
+
+/* A horizon-only twilight wash; underlying terrain art and pins stay untouched. */
+.moon-vault:after{content:'';position:absolute;z-index:0;inset:32% 0 0;background:linear-gradient(transparent,rgb(231 157 118 / .38));opacity:var(--twilight,0)}
+.moon-faction-cycle{padding:.3rem 0 .15rem;border-bottom:1px solid #385164}
+.moon-faction-cycle strong{display:block;margin-top:.2rem}
+.moon-faction-cycle p,.moon-clock-note{margin:.2rem 0 .5rem;color:#c0d4df;font-size:.85em}
+.moon-clock-note{margin-top:.55rem}
+@media(prefers-reduced-motion:no-preference){
+ .moon-vault:after{transition:opacity .68s ease-in-out}
+ .moon-air.still .moon-vault:after{transition:none}
+}
+
+.moon-stars,.moon-orb,.moon-wisp{z-index:1}

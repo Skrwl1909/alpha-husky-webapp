@@ -204,6 +204,10 @@ try {
     await lunar.getByText("NEXT ASTRONOMICAL FULL MOON").waitFor();
     assert.equal(await lunar.locator("#moon-game-state").innerText(),"Rising");
     assert.match(await lunar.locator("#moon-game-next").innerText(),/^Convergence /);
+    await lunar.getByText("Next resolution",{exact:true}).waitFor({timeout:7000});
+    assert.match(await lunar.locator("#moon-faction-state").innerText(),/Next resolution/);
+    assert.match(await lunar.locator("#moon-faction-time").innerText(),/18 May 2033.*03:33 UTC/);
+    if(evidence&&spec.width===390)await page.screenshot({path:evidence+"/lunar-intel-three-clocks.png"});
     const detailLighting=process.env.CONTINUITY_DETAIL_MATRIX;
     if(detailLighting)await lunar.getByRole("button",{name:detailLighting==="night"?"Night":"Day",exact:true}).tap();
     else await lunar.getByRole("button",{name:"Close sky"}).tap();
