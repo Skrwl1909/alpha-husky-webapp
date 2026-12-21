@@ -80,6 +80,23 @@ function access(id,node,input){
  // Same V2 access presentation, NOT a statement about cooldowns/permissions/router.
  return str(node.action)?'ready':'unknown';
 }
+export function relayFieldProjection(foundation, nowSeconds){
+ if(foundation?.foundationStage!=="completed"||!Number.isSafeInteger(nowSeconds)||nowSeconds<=0)return null;
+ const f=foundation.fieldOps,b=f?.board,r=f?.lastResult;
+ const available=b?.reportVersion===3&&Number.isSafeInteger(b.nextRotationAt)&&b.nextRotationAt>nowSeconds
+   &&Array.isArray(b.activeMissionIds)&&b.activeMissionIds.includes("field-relay-recovery");
+ const receipt=r?.settlementReceipt;
+ const isValidPressure=x=>Number.isInteger(x)&&x>=0&&x<=100;
+ const sameRun=typeof r?.runId==="string"&&r.runId.length>0&&receipt?.runId===r.runId;
+ const done=r?.missionId==="field-relay-recovery"&&r.victory===true&&r.regionalApplied===true&&sameRun
+   &&receipt?.status==="CONFIRMED"&&receipt.version===1&&receipt.rewardMode==="earned"
+   &&receipt.missionId===r.missionId&&/^tops_settle_[a-f0-9]{64}$/.test(receipt.receiptId??"")
+   &&isValidPressure(r.pressureBefore)&&isValidPressure(r.pressureAfter);
+ if(!available&&!done)return null;
+ return Object.freeze({objective:available?"Recover the relay during a signal window":null,
+    lastRecovery:done?Object.freeze({label:"Your Field Ops pressure",before:r.pressureBefore,after:r.pressureAfter}):null});
+}
+
 export const ACCESS_LABELS=Object.freeze({objective:'Objective',sealed:'Sealed',locked:'Locked',ready:'Entry listed',unknown:'Unverified',requirements:'Requirements'});
 export function projectFrontier(raw={}){
  const input=obj(raw)?raw:{};
@@ -117,7 +134,7 @@ export function projectFrontier(raw={}){
   }
   regions[region]=ids.length?{...highest,objective,known}:{tone:'locked',label:'Uncharted',score:-1,objective:false,known:0};
  }
- return {companion:comp.pet,companionKnown:comp.known,mastery,operations,locations,regions};
+ return {companion:comp.pet,companionKnown:comp.known,mastery,operations,locations,regions,relayField:relayFieldProjection(progression,Math.floor(Date.now()/1000))};
 }
 /** Same-document integration only. Inject *fresh* authenticated state from the
  * existing pet/tactical owners. No implicit fetch, no debug store as authority.

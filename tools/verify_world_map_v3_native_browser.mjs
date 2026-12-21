@@ -27,11 +27,11 @@ try {
  for(const spec of [
   {width:320},{width:390},{width:430},...[320,390,430].map(width=>({width,factionIntel:true})),{width:844,height:390},{width:390,gesture:true},{width:390,safe:true,height:690},
   {width:390, fail:true},{width:390, query:"?map_v3=0"},{width:390, query:"?map_v3=1",kill:true},
-  {width:390, review:true},{width:390, slow:true},{width:390, frontierBaseline:true},{width:390, frontierAssetFail:true},
+  {width:390, review:true},...[320,390,430].map(width=>({width,review:true,relayPersonal:true})),{width:390, slow:true},{width:390, frontierBaseline:true},{width:390, frontierAssetFail:true},
   {width:390,citadelAssetFail:true},{width:390,citadelRollback:true},{width:390,citadelMotionFail:true},{width:390,citadelProjectionMismatch:true},
   ...(scanFixture?[{width:390,scan:true}]:[]),
   ...(process.env.MAP_V3_VIDEO?[{width:390,gesture:true,frontierBaseline:true}]:[]),
- ].filter(s=>!process.env.MAP_V3_CASE||(process.env.MAP_V3_CASE==="faction"&&s.factionIntel)||(process.env.MAP_V3_CASE==="cold"&&s.slow)||(process.env.MAP_V3_CASE==="gesture"&&s.gesture)||(process.env.MAP_V3_CASE==="safe"&&s.safe)||(process.env.MAP_V3_CASE==="landscape"&&s.width===844)||(process.env.MAP_V3_CASE==="rf02"&&s.scan)||(process.env.MAP_V3_CASE==="reclamation"&&(s.review||s.safe||[320,430].includes(s.width))))) {
+ ].filter(s=>!process.env.MAP_V3_CASE||(process.env.MAP_V3_CASE==="personal"&&s.relayPersonal)||(process.env.MAP_V3_CASE==="faction"&&s.factionIntel)||(process.env.MAP_V3_CASE==="cold"&&s.slow)||(process.env.MAP_V3_CASE==="gesture"&&s.gesture)||(process.env.MAP_V3_CASE==="safe"&&s.safe)||(process.env.MAP_V3_CASE==="landscape"&&s.width===844)||(process.env.MAP_V3_CASE==="rf02"&&s.scan)||(process.env.MAP_V3_CASE==="reclamation"&&(s.review||s.safe||[320,430].includes(s.width))))) {
   const page=await browser.newPage({isMobile:true,hasTouch:true,reducedMotion:!spec.gesture&&spec.width===390&&!spec.safe?"no-preference":"reduce",viewport:{width:spec.width,height:spec.height||844},...(process.env.MAP_V3_VIDEO&&spec.gesture?{recordVideo:{dir:process.env.MAP_V3_VIDEO+"/"+(spec.frontierBaseline?"baseline":"expanded"),size:{width:390,height:844}}}:{})});
   await page.addInitScript(({kill,safe})=>{
    if(kill)window.__AH_WORLD_MAP_V3__=false;
@@ -42,7 +42,7 @@ try {
   const pathRoot="/world-map-v3/24v-rc1/";
   let assets=0, citadelCandidateRequests=0, failed=false, forgeReads=0, releaseHost;
   const authorityCalls=[];
-  let scanState="available", frontierCalls=[];
+  let scanState="available", frontierCalls=[], relaySaved=false;
   if(spec.scan)page.on("dialog",dialog=>dialog.accept());
   const unlockHost=new Promise(resolve=>{releaseHost=resolve});
   let releaseState;
@@ -90,8 +90,18 @@ try {
     if(u.pathname==="/webapp/profile")return route.fulfill({headers:{"access-control-allow-origin":"*"},json:{ok:true,profile:{nickname:"Map QA",level:10,skin:null}}});
     if(u.pathname.includes("/forge/"))forgeReads++;
     if(spec.review&&u.pathname.startsWith("/webapp/tactical"))authorityCalls.push(u.pathname);
-    if(spec.review&&u.pathname==="/webapp/tactical-foundation/state")
-     return route.fulfill({headers:{"access-control-allow-origin":"*"},json:deploymentFixture});
+    if(spec.review&&u.pathname==="/webapp/tactical-foundation/state"){
+     const payload=structuredClone(deploymentFixture);
+     if(spec.relayPersonal){
+      const field=payload.data.fieldOps;
+      field.board={...field.board,reportVersion:3,nextRotationAt:Math.floor(Date.now()/1000)+900,
+        activeMissionIds:['field-relay-recovery','field-relay-hold','field-squad-survival']};
+      field.lastResult=relaySaved?{...field.lastResult,runId:'field_recover_v1_'+ '1'.repeat(32),missionId:'field-relay-recovery',victory:true,
+        regionalApplied:true,pressureBefore:2,pressureAfter:1,settlementReceipt:{version:1,status:'CONFIRMED',rewardMode:'earned',
+        missionId:'field-relay-recovery',runId:'field_recover_v1_'+ '1'.repeat(32),receiptId:'tops_settle_'+'a'.repeat(64)}}:null;
+     }
+     return route.fulfill({headers:{"access-control-allow-origin":"*"},json:payload});
+    }
     return route.fulfill({headers:{"access-control-allow-origin":"*"},json:{ok:false}});
    }
    return u.origin===url?route.continue():route.abort();
@@ -279,13 +289,27 @@ try {
    if(spec.review){
     await frame.getByRole("button",{name:"Frontier Intel",exact:true}).tap();
     await frame.getByText("Guardian · available",{exact:true}).waitFor();
+    if(spec.relayPersonal){
+     await frame.getByText(/Available in the current Field Ops rotation/).waitFor();
+     assert.equal(await frame.getByText(/Last confirmed recovery/).count(),0);
+    }
     await frame.getByRole("button",{name:"Review War Table",exact:true}).tap();
     await frameElement.waitFor({state:"detached"});
     await page.locator("#tacticalOpsRoot .t-wtv2-wordmark").waitFor({timeout:20000});
     assert.equal(await page.locator("#mapBack").isHidden(),true);
     assert.ok(authorityCalls.length>0);
     assert.ok(!authorityCalls.some(path=>/\/(start|resolve|claim|settle|action|command)(?:\/|$)/.test(path)),JSON.stringify(authorityCalls));
-    console.log("PASS real Frontier Intel to War Table; existing foundation read; no battle or claim.");
+    if(spec.relayPersonal){
+     relaySaved=true;
+     await page.reload({waitUntil:'domcontentloaded'});
+     await page.waitForFunction(()=>window.HomeNav&&window.MapSectionsV2);
+     await open();
+     await frame.getByRole("button",{name:"Frontier Intel",exact:true}).tap();
+     await frame.getByText(/Your Field Ops pressure: 2 → 1/).waitFor();
+     assert(await frame.getByText(/does not change territory control/).isVisible());
+     assert(!authorityCalls.some(path=>/\/(start|claim|settle|command)(?:\/|$)/.test(path)));
+     console.log("PASS Personal Impact view: map to War Table, confirmed result after reload at "+spec.width+"; controlled receipt, no live battle");
+    }else console.log("PASS real Frontier Intel to War Table; existing foundation read; no battle or claim.");
     continue;
    }
    if([320,430].includes(spec.width)||spec.safe){
