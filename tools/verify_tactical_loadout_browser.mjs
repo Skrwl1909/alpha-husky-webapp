@@ -99,6 +99,46 @@ try {
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/loadout-test`);
     const tabs = page.getByLabel('Mission preparation sections');
     const openLoadout = () => tabs.getByRole('button', { name: /LOADOUT/ }).tap();
+    const openSquad = () => tabs.getByRole('button', { name: /SQUAD/ }).tap();
+    // The first post-Foundation Field Op, with no sidegrades or Atlas points.
+    const draft = await page.evaluate(() => {
+      const { store } = window.fixture;
+      const state = store.getState();
+      const saved = { selectedMissionId: state.selectedMissionId, selectedSquadIds: state.selectedSquadIds, progression: state.progression };
+      store.setState({ selectedMissionId: 'field-relay-recovery', selectedSquadIds: ['alpha','ally-02','ally-03'],
+        progression: { ...state.progression, kodaSidegrade: undefined, shadowSidegrade: undefined } });
+      return saved;
+    });
+    await openSquad();
+    const squad = page.getByRole('region', { name: 'Squad', exact: true });
+    const cnc = squad.getByRole('button', {name: /CNC/});
+    const shadow = squad.getByRole('button', {name: /SHADOW/});
+    const pet = squad.getByRole('button', {name: /QA Pet/});
+    assert(await squad.getByText(/Reach the relay sooner/).isVisible());
+    assert.match(await cnc.innerText(), /Weakens attacks · 3 cells/i);
+    assert.match(await shadow.innerText(), /Heals an ally · 3 cells/i);
+    assert.match(await pet.innerText(), /Moves 4 cells/i);
+    assert(await pet.isDisabled(), "The existing squad cap remains in force");
+    await shadow.tap();
+    assert(await pet.isEnabled());
+    await pet.tap();
+    assert.equal(await pet.getAttribute('aria-pressed'), 'true');
+    assert.deepEqual(await page.evaluate(() => window.calls), [], "Comparison and draft change do not write to the server");
+    assert(await squad.evaluate(element => element.scrollWidth <= element.clientWidth + 1 &&
+      [...element.querySelectorAll('.t-deploy-squad-picker button')].every(button => button.offsetHeight >= 44 && button.scrollWidth <= button.clientWidth + 1)));
+    await page.evaluate(saved => window.fixture.store.setState(saved), draft);
+    await squad.getByText(/Protect your holder/).waitFor();
+    assert.match(await shadow.innerText(), /Heals nearby allies · radius 1/i);
+    if (width === 390) {
+      await page.evaluate(() => {
+        const { store } = window.fixture;
+        const p = store.getState().progression;
+        store.setState({ progression: { ...p, equippedPet: null } });
+      });
+      assert(await squad.getByRole('button', {name: /NO VALID PET EQUIPPED/}).isDisabled());
+      await page.evaluate(saved => window.fixture.store.setState(saved), draft);
+    }
+
     await openLoadout();
 
     const panel = page.getByLabel('Deployed squad and abilities');
@@ -185,6 +225,9 @@ try {
         } } } });
       });
       await page.getByText('Variants locked for this run.').waitFor();
+      await openSquad();
+      assert.equal(await squad.getByText(/Protect your holder/).count(), 0, 'No draft comparison on a saved run');
+      await openLoadout();
       assert.equal(await panel.getByRole('button', { name: /Warden/ }).count(), 0);
       await page.evaluate(() => window.fixture.reload());
       const warden = page.getByRole('button', { name: /Warden/ });

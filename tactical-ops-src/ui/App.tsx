@@ -30,7 +30,7 @@ import { commandPurpose, fieldResultPurpose, nextFieldContract, fieldRendDecisio
 import { battleDecision, objectiveDefeat } from "./battleDecision";
 import { veteranOpportunityView } from "../data/progressionOpportunity";
 import { savedMasteryProof } from "./s3PowerProof";
-import { buildFit } from "./fieldcraft";
+import { buildFit, squadChoiceEffect, squadDecisionPrompt } from "./fieldcraft";
 import { buildIdentity } from "./skillEffectView";
 import { availableAtlasUpgrade, HERO_TITLES } from "./signalAtlas/model";
 import { LOCKDOWN_PLANS, DEPLOYMENT_APPROACHES, pressureLabel, pressureEffect, rotationTime, directiveSetLabel, fieldFailureCopy, type FieldResult } from "../data/fieldOps";
@@ -1243,6 +1243,21 @@ function Brief() {
   const recoverBrief = mission?.objectiveType === "RECOVER";
   const quickRecover = recoverBrief && !selectedCarrierJam && !(mission?.objective?.type === "RECOVER" && mission.objective.squadExtractionRadius != null);
   const buildNotes = mission ? buildFit(mission, allies, previewGrowth, hasIntent) : [];
+  // The picker compares legal draft roles only. No preview on accepted runs,
+  // trials, or specialised challenges that can freeze a different build.
+  const canCompareSquad = briefTab === "squad" && mission && !savedRun && !chapterMode &&
+    selectedTrialLevel === null && !selectedCarrierJam && !selectedMasteryChallenge && !selectedVeteranChallenge;
+  const squadPrompt = canCompareSquad ? squadDecisionPrompt(mission) : null;
+  function compareSquadCandidate(id: string): string | null {
+    if (!squadPrompt || !mission) return null;
+    const other = selectedSquadIds.find(unit => unit !== "alpha" && unit !== id &&
+      (!unit.startsWith("pet:") || unit === `pet:${rosterPet?.id}`)) ?? (id === "ally-02" ? "ally-03" : "ally-02");
+    const draft = missionSpawnsForSquad(mission, twoSlots ? ["alpha", id, other] : ["alpha", id], rosterPet, selectedApproach);
+    if (!draft) return null;
+    const unit = alliedBriefDefs(withTeammateSidegrades(draft, {kodaSidegrade, shadowSidegrade, packMastery: briefMastery}))
+      .find(def => def.defId === id);
+    return unit ? squadChoiceEffect(unit, previewGrowth) : null;
+  }
   const trainingSteps = !mission && onboardingEnabled ? encounter.steps : [];
   const rewardTruth = purpose?.rewardEligibility;
   const missionVisual = mission ? missionPresentation(mission) : { art: PRESENTATION.operationPlate, tone: "assault", label: "TACTICAL OPS" };
@@ -1360,7 +1375,7 @@ function Brief() {
 
           {twoSlots ? (
             <div className="t-deploy-squad-picker">
-              <p>Choose two tactical companions.</p>
+              <p>Choose two teammates. {squadPrompt}</p>
               <div className="t-brief-actions">
                 {[
                   { id: "ally-02", label: "CNC", role: "PRESSURE / DISRUPTION", available: true },
@@ -1368,7 +1383,7 @@ function Brief() {
                   { id: equippedPet ? `pet:${equippedPet.id}` : "pet:unavailable", label: equippedPet ? `PET · ${equippedPet.name}` : "PET", role: equippedPet ? "MOBILITY / CONTROL" : "NO VALID PET EQUIPPED", available: Boolean(equippedPet) },
                 ].map((candidate) => {
                   const selected = selectedSquadIds.includes(candidate.id);
-                  return <button key={candidate.id} type="button" aria-pressed={selected} disabled={busy || Boolean(savedRun?.fieldContext?.lockdownPlan) || savedRun?.fieldContext?.progressionVersion===2 || kodaSavePending || shadowSavePending || !candidate.available || (!selected && selectedSquadIds.length >= 3)} className={`t-btn ${selected ? "t-btn-primary" : "t-btn-ghost"}`} onClick={() => toggleCommanderTeammate(candidate.id)}>{candidate.label}<br /><small>{candidate.role}</small></button>;
+                  return <button key={candidate.id} type="button" aria-pressed={selected} disabled={busy || Boolean(savedRun?.fieldContext?.lockdownPlan) || savedRun?.fieldContext?.progressionVersion===2 || kodaSavePending || shadowSavePending || !candidate.available || (!selected && selectedSquadIds.length >= 3)} className={`t-btn ${selected ? "t-btn-primary" : "t-btn-ghost"}`} onClick={() => toggleCommanderTeammate(candidate.id)}>{candidate.label}<br /><small>{candidate.available ? compareSquadCandidate(candidate.id) ?? candidate.role : candidate.role}</small></button>;
                 })}
               </div>
             </div>
@@ -1376,11 +1391,11 @@ function Brief() {
 
           {mission?.objectiveType === "RECOVER" && !fieldOp && !resumeRecover ? (
             <div className="t-deploy-squad-picker">
-              <p>Choose one teammate for this recovery mission.</p>
+              <p>Choose one teammate. {squadPrompt}</p>
               <div className="t-brief-actions">
-                <button type="button" disabled={busy} className={`t-btn ${selectedSquadIds[1] === "ally-02" ? "t-btn-primary" : "t-btn-ghost"}`} onClick={() => selectRecoverTeammate("ally-02")}>CNC<br /><small>OFFENSE · PRESSURE</small></button>
-                <button type="button" disabled={busy} className={`t-btn ${selectedSquadIds[1] === "ally-03" ? "t-btn-primary" : "t-btn-ghost"}`} onClick={() => selectRecoverTeammate("ally-03")}>SHADOW<br /><small>SUPPORT · SUSTAIN</small></button>
-                <button type="button" disabled={busy || !equippedPet} className={`t-btn ${equippedPet && selectedSquadIds[1] === `pet:${equippedPet.id}` ? "t-btn-primary" : "t-btn-ghost"}`} onClick={() => equippedPet && selectRecoverTeammate(`pet:${equippedPet.id}`)}>PET{equippedPet ? ` · ${equippedPet.name}` : ""}<br /><small>{equippedPet ? "MOBILITY · CONTROL" : "UNAVAILABLE"}</small></button>
+                <button type="button" disabled={busy} className={`t-btn ${selectedSquadIds[1] === "ally-02" ? "t-btn-primary" : "t-btn-ghost"}`} aria-pressed={selectedSquadIds[1] === "ally-02"} onClick={() => selectRecoverTeammate("ally-02")}>CNC<br /><small>{compareSquadCandidate("ally-02") ?? "OFFENSE · PRESSURE"}</small></button>
+                <button type="button" disabled={busy} className={`t-btn ${selectedSquadIds[1] === "ally-03" ? "t-btn-primary" : "t-btn-ghost"}`} aria-pressed={selectedSquadIds[1] === "ally-03"} onClick={() => selectRecoverTeammate("ally-03")}>SHADOW<br /><small>{compareSquadCandidate("ally-03") ?? "SUPPORT · SUSTAIN"}</small></button>
+                <button type="button" disabled={busy || !equippedPet} className={`t-btn ${equippedPet && selectedSquadIds[1] === `pet:${equippedPet.id}` ? "t-btn-primary" : "t-btn-ghost"}`} aria-pressed={Boolean(equippedPet && selectedSquadIds[1] === `pet:${equippedPet.id}`)} onClick={() => equippedPet && selectRecoverTeammate(`pet:${equippedPet.id}`)}>PET{equippedPet ? ` · ${equippedPet.name}` : ""}<br /><small>{equippedPet ? compareSquadCandidate(`pet:${equippedPet.id}`) ?? "MOBILITY · CONTROL" : "UNAVAILABLE"}</small></button>
               </div>
             </div>
           ) : null}

@@ -29,6 +29,36 @@ export function buildFit(mission: MissionDef | null | undefined, units: readonly
   const preferred = mission.objectiveType === "INTERCEPT" ? ["CNC:","PET:"] : mission.objectiveType === "RECOVER" ? ["PET:","SHADOW:"] : ["SHADOW:","ALPHA:"];
   return rows.sort((a,b) => { const score = (s: string) => { const i=preferred.findIndex(prefix=>s.startsWith(prefix));return i<0?2:i; };return score(a)-score(b); });
 }
+/** One actionable trade-off at the existing squad decision; not a build rating. */
+export function squadDecisionPrompt(mission: Pick<MissionDef, "objectiveType">): string | null {
+  switch (mission.objectiveType) {
+    case "RECOVER": return "Reach the relay sooner, or bring cover while you wait for the signal.";
+    case "INTERCEPT": return "Slow the courier or get a teammate ahead of its escape route.";
+    case "HOLD": return "Protect your holder or pressure threats before they enter the relay zone.";
+    case "SURVIVE": return "Keep every teammate standing. Prevent a hit or bring healing.";
+    default: return null;
+  }
+}
+
+/** Derive the picker label from the same draft skills as Loadout. Avoid
+ * claiming a specific pet skill before the server freezes its archetype. */
+export function squadChoiceEffect(unit: UnitDef, growth?: GrowthSnapshot | null): string | null {
+  if (unit.defId.startsWith("pet:")) return `Moves ${unit.move} cells`;
+  const skills = unit.skillIds.map(id => resolveGrowthSkill(getSkill(id), growthHero(growth, unit.defId)));
+  if (unit.defId === "ally-02") {
+    const pressure = skills.find(skill => skill.effects.some(e => e.kind === "status" && e.status === "ATK_DOWN" && e.on === "hits"));
+    const attack = pressure ?? skills.find(skill => skill.effects.some(e => e.kind === "damage") && skill.maxRange > 1);
+    return attack ? `${pressure ? "Weakens attacks" : "Ranged attack"} · ${attack.maxRange} cells` : null;
+  }
+  if (unit.defId === "ally-03") {
+    const mend = skills.find(skill => skill.effects.some(e => e.kind === "heal"));
+    return mend ? mend.targetType === "ALLY_AOE"
+      ? `Heals nearby allies · radius ${mend.radius}`
+      : `Heals an ally · ${mend.maxRange} cells` : null;
+  }
+  return null;
+}
+
 export function recordFieldcraft(current: S3CombatProof | null, events: readonly BattleEvent[]): S3CombatProof | null {
   if (!current) return current;
   const observed = events.flatMap(e => e.buildEvidence ? [e.buildEvidence] : []);
