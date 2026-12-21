@@ -34,3 +34,16 @@ predicted next tile during idle. Run apply_near_matrix.sh on an isolated Git
 checkpoint to verify the full orbit, encode/register 192 tiles atomically per
 manifest, repin and recheck coverage. Missing tiles deliberately fall back to
 the continuous broad atlas rather than showing a misregistered old pose.
+
+Local browser proof (never a physical S26 measurement):
+```sh
+MAP_V3_CASE=continuity CONTINUITY_DETAIL_MATRIX=day node tools/verify_world_map_v3_native_browser.mjs
+MAP_V3_CASE=continuity CONTINUITY_ONLY=390 CONTINUITY_DETAIL_MATRIX=night CONTINUITY_FULL_ORBIT=1 node tools/verify_world_map_v3_native_browser.mjs
+MAP_V3_CASE=shattered-rotations node tools/verify_world_map_v3_native_browser.mjs
+```
+For a full near-orbit visual check specify CONTINUITY_FULL_ORBIT=1 separately for
+both lighting runs once all 192 images are installed. During each step only the matching
+angle may draw detail; pixel continuity is preserved for a single angle even while
+zooming. Cold arbitrary scrubbing is allowed to show the valid broad LOD until decoding
+catches up; do not describe it as sharp at every moment. Physical GPU memory and
+Telegram motion cadence need S26 separately.

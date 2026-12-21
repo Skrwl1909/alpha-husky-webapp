@@ -5,6 +5,10 @@ const sectors = [
  ["recon_outpost","Recon Outpost","Intercept the enemy before it reaches its exit."],
  ["supply_approach","Supply Approach","Survive the rearguard assault and secure the approach."],
 ];
+const missions = Object.freeze({
+ signal_recovery:"field-relay-recovery", defense_line:"field-relay-hold",
+ recon_outpost:"field-relay-intercept", supply_approach:"field-rearguard",
+});
 const factions = {inner_howl:["Inner Howl","#e9b962"],rogue_byte:["Rogue Byte","#ff8eb4"],
  echo_wardens:["Echo Wardens","#75d6ee"],pack_burners:["Pack Burners","#ff9e68"]};
 const known = x => typeof x === "string" && Object.hasOwn(factions,x);
@@ -21,7 +25,8 @@ export function parseFront(data) {
   const s=data.sectors.find(x=>x?.sector===id);
   if(!s||!["neutral","active","controlled","contested"].includes(s.state) ||
      (s.owner!==null&&!known(s.owner))) return null;
-  return {id,name,goal,owner:s.owner,state:s.state,active:s.fieldRotationAvailable===true,
+  return {id,name,goal,owner:s.owner,state:s.state,active:s.fieldRotationAvailable===true && s.missionId===missions[id],
+   missionId:s.missionId===missions[id]?missions[id]:null,
    personal:s.personalObjectiveComplete===true,influence:Object.entries(s.influence??{}).filter(([f,v])=>known(f)&&Number.isInteger(v)&&v>=1&&v<=2)};
  });
  if(list.some(x=>!x))return null;

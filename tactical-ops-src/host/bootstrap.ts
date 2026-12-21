@@ -558,6 +558,27 @@ async function openNextObjective() {
   if (next) openPurposeBrief(next);
 }
 
+async function openFrontierBrief(missionId:string, stillAtMap:()=>boolean, accept:()=>Promise<boolean>):Promise<boolean>{
+  await progressionReady;
+  const store=useBattleStore;
+  const idle=()=>!M.isOpen&&!store.getState().busy&&!store.getState().progressionCommitPending;
+  if(!stillAtMap()||!idle())return false;
+  await store.getState().loadFoundationProgression();
+  if(!stillAtMap()||!idle())return false;
+  const {progression,progressionStatus,progressionError,foundationCompleted}=store.getState();
+  const field=progression?.fieldOps,board=field?.board;
+  // Do not use map availability alone or replace any already accepted run.
+  if(progressionStatus!=="ready"||progressionError||!foundationCompleted||!board||
+    !(board.nextRotationAt*1000>Date.now())||!board.activeMissionIds.includes(missionId)||
+    field?.activeMissionRun||progression?.signalTrials?.activeRun||progression?.chapterActiveMission||
+    Object.values(progression?.operations||{}).some(op=>op.activeMissionRun))return false;
+  store.getState().openOperationBrief(missionId);
+  const brief=store.getState();
+  if(brief.screen!=="brief"||brief.selectedMissionId!==missionId||!await accept())return false;
+  await open();
+  return true;
+}
+
 async function openArenaFromHub(stillAtHub:()=>boolean,onAccepted:()=>void):Promise<"opened"|"stale"|"resume_operation"|"unavailable">{
   await progressionReady;
   const safe=()=>["hub","war-table"].includes(useBattleStore.getState().screen);
@@ -589,7 +610,7 @@ async function openDefenseHistory(id: string, pending: boolean): Promise<void> {
   await open(undefined, {state,id,pending});
 }
 
-export const API = { init, open, close: closeView, refresh: getState, getState, loadServiceRecord, openNextObjective, openDefenseHistory, openArenaFromHub };
+export const API = { init, open, close: closeView, refresh: getState, getState, loadServiceRecord, openNextObjective, openDefenseHistory, openArenaFromHub, openFrontierBrief };
 
 export function attachGlobal(): typeof API {
   (window as unknown as { TacticalOps: typeof API }).TacticalOps = API;

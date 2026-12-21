@@ -31,7 +31,7 @@ const unifiedContext=Object.freeze({
 const citadelProjectionSha='3ea1f6d5b428f60545f0936a88132df4577b4006b301aff7d9e3049d890ab63e';
 const livingTerrain=base('shattered-front-terrain-v1');
 const continuousWorld=base('shared-world-continuity-v2');
-const continuityDigests={"citadel":"67e63b869730d9bf5f71db1c455b319e824050bfb359e2fb913ad55c372310f6","blackglass_reach":"1c774ae7f59fd7c576137308e8978d1578a940a2ca2a4cd1c0fa37834058f453","iron_march":"40a3676ff087866aa10bcdd0ceb7ddbabd8cf091022eff6aa582651f9a27cb92","locked_horizons":"d47dc91ae0b04db8ed36ccb778df4850c9050c5b38b9b4c884a872ca9dbdd8bc"};
+const continuityDigests={"citadel":"fbbb7cbad401533e9e85026ea44672b2db80ab4642f638f54a7092415230181e","blackglass_reach":"20d0a4495de9e6977b91b6117d2c24fc297c417eb84e2d2dd137bb1210128f1e","iron_march":"fa2e383ce4724347b9e3972c0180c99148713695a019927ebbe6df0d5c33ed0a","locked_horizons":"86ee05648432f032da7e21e8f576add4945c97d565d16ac2549521e25b0bb522"};
 const continuityLoads=new Map();
 function loadContinuousViews(id){
  if(!continuityLoads.has(id)){
@@ -159,7 +159,7 @@ function applyIntel(view,profile){
  }
  refreshRegionIntel();if(!r&&worldData)placeWorldLabels();
 }
-import {decorateFrontLabel,territoryPlaces,territoryPins,territoryStatus,territoryInfluence,factionAppearance} from './shattered-front.js?v=3';
+import {decorateFrontLabel,territoryPlaces,territoryPins,territoryStatus,territoryInfluence,factionAppearance} from './shattered-front.js?v=4';
 const territoryCopy=(node,text)=>{if(node.textContent!==text)node.textContent=text;};
 function refreshTerritoryDetail(){
  const view=frontView;
@@ -197,8 +197,8 @@ function refreshTerritoryDetail(){
   $('entry-territory-personal').hidden=false;
   const action=$('enter-place');
   action.disabled=entryBusy||blockEntry(focus);
-  territoryCopy(action,'Review War Table');
-  action.setAttribute('aria-label','Review War Table for '+territoryPlaces[focus].name);
+  territoryCopy(action,'Review Operation');
+  action.setAttribute('aria-label','Review Operation for '+territoryPlaces[focus].name);
   if(!entryBusy&&$('entry-status').dataset.actionError!=='true')territoryCopy($('entry-status'),!sector?'Operation availability unconfirmed.':
    view.stale?'Availability not confirmed.':view.syncPending?'Synchronizing confirmed operations…':sector.active?'':'Not in the current Field Ops rotation.');
  }
@@ -448,7 +448,7 @@ async function openPlace(){
  if(!hostAPI||!r||!focus||entryBusy||(blockEntry(focus)&&!relayHelp))return;
  const region=r.id,id=focus,token=gen,isCurrent=()=>gen===token&&r?.id===region&&focus===id;
  entryBusy=true;delete $('entry-status').dataset.actionError;clearInspectTap();$('enter-place').disabled=true;$('entry-status').textContent='Entering…';
- try{const ok=await (isFront()?hostAPI.reviewWarTable():hostAPI.enter(region,relayHelp?'world_exploration':id));if(isCurrent()){$('entry-status').dataset.actionError=String(!ok);$('entry-status').textContent=ok?'':'Could not open this location. Try again.'}}
+ try{const ok=await (isFront()?hostAPI.reviewFieldOp(id,isCurrent):hostAPI.enter(region,relayHelp?'world_exploration':id));if(isCurrent()){$('entry-status').dataset.actionError=String(!ok);$('entry-status').textContent=ok?'':isFront()?'This operation could not be verified. Check your connection or open War Table to resume an accepted operation.':'Could not open this location. Try again.'}}
  catch{if(isCurrent()){$('entry-status').dataset.actionError='true';$('entry-status').textContent='Could not enter. Try again.'}}
  finally{entryBusy=false;if(focus)refreshRegionIntel()}
 }

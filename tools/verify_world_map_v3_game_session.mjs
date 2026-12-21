@@ -73,7 +73,7 @@ const foundationReads=[],frontReads=[],seen=[];
 let uid='test-A';
 const snapshotP=value=>({...state(),fieldOps:{board:{cycleId:5,nextRotationAt:2_000_000_000},region:{cycleId:5,pressure:value}}});
 const snapshotFront=value=>({schema:'shattered-front.v1',available:true,nextResolutionAt:2_000_000_000,sectors:
- ['signal_recovery','defense_line','recon_outpost','supply_approach'].map(sector=>({sector,state:'active',owner:null,influence:{rogue_byte:value},fieldRotationAvailable:true,personalObjectiveComplete:true}))});
+ ['signal_recovery','defense_line','recon_outpost','supply_approach'].map((sector,i)=>({sector,missionId:["field-relay-recovery","field-relay-hold","field-relay-intercept","field-rearguard"][i],state:'active',owner:null,influence:{rogue_byte:value},fieldRotationAvailable:true,personalObjectiveComplete:true}))});
 const tested=createGameSession({host,readAccount:()=>uid,
  readFoundation:()=>new Promise((ok,reject)=>foundationReads.push({ok,reject})),
  readShatteredFront:()=>new Promise((ok,reject)=>frontReads.push({ok,reject})),
@@ -99,3 +99,33 @@ const uponSwitch=tested.refresh();uid='test-B';
 foundationReads[6].ok(snapshotP(1));frontReads[6].ok(snapshotFront(2));await uponSwitch;assert.equal(stable(),null);
 tested.dispose();
 console.log('PASS confirmed Shattered pressure and public state survive slow requests, overlap and transient failures; auth clears both');
+
+const clicks=[];
+let selection=true, freshRead=true, readPayload=snapshotFront(1), routeUid='QA-A';
+const routed=createGameSession({host,readAccount:()=>routeUid,
+ readFoundation:async()=>null,readShatteredFront:async()=>{
+  if(!freshRead)throw Error("transient");
+  return readPayload;
+ },openFieldBrief:(mission,canOpen)=>{if(!canOpen())return false;clicks.push(mission);return true},
+ openNode:()=>true,openSurface:()=>true,onFallback:()=>{}});
+await tick();
+assert(await routed.reviewFieldOp('signal_recovery',()=>selection));
+assert(await routed.reviewFieldOp('defense_line',()=>selection));
+readPayload.sectors[0].missionId="field-relay-hold";
+assert.equal(await routed.reviewFieldOp('signal_recovery',()=>selection),false);
+readPayload=snapshotFront(1);readPayload.sectors[0].fieldRotationAvailable=false;
+assert.equal(await routed.reviewFieldOp('signal_recovery',()=>selection),false);
+readPayload=snapshotFront(1);readPayload.syncPending=true;
+assert.equal(await routed.reviewFieldOp('signal_recovery',()=>selection),false);
+readPayload=snapshotFront(1);readPayload.nextResolutionAt=1;
+assert.equal(await routed.reviewFieldOp('signal_recovery',()=>selection),false);
+readPayload=snapshotFront(1);freshRead=false;
+assert.equal(await routed.reviewFieldOp('signal_recovery',()=>selection),false);
+freshRead=true;selection=false;
+assert.equal(await routed.reviewFieldOp('signal_recovery',()=>selection),false);
+selection=true;
+const switching=routed.reviewFieldOp('signal_recovery',()=>selection);routeUid="QA-B";
+assert.equal(await switching,false);
+assert.deepEqual(clicks,['field-relay-recovery','field-relay-hold']);
+routed.dispose();
+console.log("PASS native brief binding: two valid sectors; mismatch, inactivity, pending, expiry, connection, navigation and account change fail closed");

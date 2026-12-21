@@ -21,6 +21,18 @@ deploymentFixture.data.operations["dead-relay"].status="active";
 deploymentFixture.data.operations["dead-relay"].missions["dead-relay-guardian"]="available";
 if(evidence)mkdirSync(evidence,{recursive:true});
 const record=process.env.LIVING_CAPTURE;
+// Canonical membership from tactical_field_ops.rotation: the six-mission
+// ordered pool advances by three each UTC cycle. Isolated Hold is not a sector.
+const fieldBoards=[
+ ['field-relay-recovery','field-relay-hold','field-squad-survival'],
+ ['field-relay-intercept','field-isolated-hold','field-rearguard'],
+];
+const sectorCases=[
+ ['signal_recovery','Signal Relay','field-relay-recovery','RELAY RECOVERY'],
+ ['defense_line','Defense Line','field-relay-hold','RELAY HOLD'],
+ ['recon_outpost','Recon Outpost','field-relay-intercept','RELAY INTERCEPT'],
+ ['supply_approach','Supply Approach','field-rearguard','REARGUARD'],
+];
 try {
  await server.listen();
  const url = "http://127.0.0.1:"+server.httpServer.address().port;
@@ -28,11 +40,11 @@ try {
  for(const spec of [
   ...[320,390,430,1120].map(width=>({width,continuity:true,shattered:true,desktop:width===1120,review:true})),{width:320},{width:390},{width:430},...[320,390,430].map(width=>({width,factionIntel:true})),{width:844,height:390},{width:390,gesture:true},{width:390,safe:true,height:690},
   {width:390, fail:true},{width:390, query:"?map_v3=0"},{width:390, query:"?map_v3=1",kill:true},
-  {width:390, review:true},...[320,390,430].map(width=>({width,shattered:true,review:true})),{width:1120,height:840,shattered:true,review:true,desktop:true},{width:390,height:750,shattered:true,review:true,offline:true},{width:390,height:750,shattered:true,review:true,assetFail:true},...[320,390,430].map(width=>({width,review:true,relayPersonal:true})),{width:390, slow:true},{width:390, frontierBaseline:true},{width:390, frontierAssetFail:true},
+  {width:390, review:true},...[320,390,430].map(width=>({width,shattered:true,review:true,...(width===390?{frontBoard:0}:{})})),{width:390,shattered:true,review:true,frontBoard:1},{width:1120,height:840,shattered:true,review:true,desktop:true},{width:390,height:750,shattered:true,review:true,offline:true},{width:390,height:750,shattered:true,review:true,assetFail:true},...[320,390,430].map(width=>({width,review:true,relayPersonal:true})),{width:390, slow:true},{width:390, frontierBaseline:true},{width:390, frontierAssetFail:true},
   {width:390,citadelAssetFail:true},{width:390,citadelRollback:true},{width:390,citadelMotionFail:true},{width:390,citadelProjectionMismatch:true},
   ...(scanFixture?[{width:390,scan:true}]:[]),
   ...(process.env.MAP_V3_VIDEO?[{width:390,gesture:true,frontierBaseline:true}]:[]),
- ].filter(s=>!process.env.MAP_V3_CASE||(process.env.MAP_V3_CASE==="continuity"&&s.continuity)||(process.env.MAP_V3_CASE==="shattered"&&s.shattered&&!s.continuity)||(process.env.MAP_V3_CASE==="personal"&&s.relayPersonal)||(process.env.MAP_V3_CASE==="faction"&&s.factionIntel)||(process.env.MAP_V3_CASE==="cold"&&s.slow)||(process.env.MAP_V3_CASE==="gesture"&&s.gesture)||(process.env.MAP_V3_CASE==="safe"&&s.safe)||(process.env.MAP_V3_CASE==="landscape"&&s.width===844)||(process.env.MAP_V3_CASE==="rf02"&&s.scan)||(process.env.MAP_V3_CASE==="reclamation"&&(s.review||s.safe||[320,430].includes(s.width))))) {
+ ].filter(s=>!process.env.MAP_V3_CASE||(process.env.MAP_V3_CASE==="continuity"&&s.continuity)||(process.env.MAP_V3_CASE==="shattered-rotations"&&s.frontBoard!=null)||(process.env.MAP_V3_CASE==="shattered"&&s.shattered&&!s.continuity)||(process.env.MAP_V3_CASE==="personal"&&s.relayPersonal)||(process.env.MAP_V3_CASE==="faction"&&s.factionIntel)||(process.env.MAP_V3_CASE==="cold"&&s.slow)||(process.env.MAP_V3_CASE==="gesture"&&s.gesture)||(process.env.MAP_V3_CASE==="safe"&&s.safe)||(process.env.MAP_V3_CASE==="landscape"&&s.width===844)||(process.env.MAP_V3_CASE==="rf02"&&s.scan)||(process.env.MAP_V3_CASE==="reclamation"&&(s.review||s.safe||[320,430].includes(s.width))))) {
   if(process.env.CONTINUITY_ONLY&&Number(process.env.CONTINUITY_ONLY)!==spec.width)continue;
   if(record&&(spec.width!==390||spec.offline||spec.assetFail))continue;
   if(process.env.LIVING_FAILURES&&!spec.offline&&!spec.assetFail)continue;
@@ -43,6 +55,7 @@ try {
   },spec);
   page.on("pageerror",e=>console.warn("App:",e.message));
   if(spec.scan)page.on("console",m=>{if(m.type()==="error"&&/RELAY STARTUP|RF02|Texture|Unable/i.test(m.text()))console.log("RF02 browser:",m.text().slice(0,600))});
+  const activeIds=fieldBoards[spec.frontBoard??0];
   const pathRoot="/world-map-v3/24v-rc1/";
   let assets=0, citadelCandidateRequests=0, failed=false, forgeReads=0, releaseHost,frontReads=0;
   const authorityCalls=[],detailPaths=[];
@@ -73,8 +86,8 @@ try {
     frontReads++;
     if(spec.offline&&frontReads>=2)return route.fulfill({headers:{"access-control-allow-origin":"*"},status:503,json:{ok:false}});
     const data={schema:"shattered-front.v1",available:true,dominantFaction:"rogue_byte",nextResolutionAt:2000000000,sectors:
-     ["signal_recovery","defense_line","recon_outpost","supply_approach"].map((sector,i)=>({sector,state:i<3?"controlled":"contested",
-      owner:i<3?"rogue_byte":null,fieldRotationAvailable:i<2,personalObjectiveComplete:i===0,influence:i===3?{rogue_byte:2,inner_howl:2}:{}}))};
+     sectorCases.map(([sector,,missionId],i)=>({sector,state:i<3?"controlled":"contested",
+      owner:i<3?"rogue_byte":null,fieldRotationAvailable:activeIds.includes(missionId),missionId,personalObjectiveComplete:i===0,influence:i===3?{rogue_byte:2,inner_howl:2}:{}}))};
     return route.fulfill({headers:{"access-control-allow-origin":"*"},json:data});
    }
    if(r.method()==="OPTIONS")return route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"POST","access-control-allow-headers":"authorization,content-type"}});
@@ -107,6 +120,15 @@ try {
     if(spec.review&&u.pathname.startsWith("/webapp/tactical"))authorityCalls.push(u.pathname);
     if(spec.review&&u.pathname==="/webapp/tactical-foundation/state"){
      const payload=structuredClone(deploymentFixture);
+     if(spec.shattered){
+      const field=payload.data.fieldOps;
+      const cycleId=88+(spec.frontBoard??0);
+      Object.assign(field.board,{cycleId,nextRotationAt:Math.floor(Date.now()/1000)+900,activeMissionIds:activeIds});
+      field.region.cycleId=cycleId;
+      field.veteranOpportunity.cycleId=cycleId;
+      if(spec.frontBoard===1)field.rotationProgress={cycleId,total:3,securedCount:0,
+       clearedMissionIds:[],challengeMissionIds:[],advancedMissionIds:[],frontSecured:false};
+     }
      if(spec.relayPersonal){
       const field=payload.data.fieldOps;
       field.board={...field.board,reportVersion:3,nextRotationAt:Math.floor(Date.now()/1000)+900,
@@ -122,7 +144,7 @@ try {
    return u.origin===url?route.continue():route.abort();
   });
   try {
-   await page.goto(url+"/__world_map_v3"+(spec.query||((process.env.CONTINUITY_BASELINE&&spec.continuity)?"?continuity=baseline":spec.frontierBaseline?"?frontier=baseline":spec.citadelRollback?"?citadel=baseline":""))+(!spec.continuity?((spec.query||spec.frontierBaseline||spec.citadelRollback)?"&":"?")+"continuity=baseline":""),{waitUntil:"domcontentloaded"});
+   await page.goto(url+"/__world_map_v3"+(spec.query||((process.env.CONTINUITY_BASELINE&&spec.continuity)?"?continuity=baseline":spec.frontierBaseline?"?frontier=baseline":spec.citadelRollback?"?citadel=baseline":""))+(!spec.continuity&&spec.frontBoard==null?((spec.query||spec.frontierBaseline||spec.citadelRollback)?"&":"?")+"continuity=baseline":""),{waitUntil:"domcontentloaded"});
    await page.waitForFunction(()=>window.HomeNav&&window.MapSectionsV2&&window.closeMapCanonical&&window.DevFresh);
    if(spec.safe) {
     await page.evaluate(()=>window.DevFresh.init({apiPost:async()=>({ok:true,eligible:true,active:false})}));
@@ -212,13 +234,51 @@ try {
       assert(!nearNames.some(name=>name.includes(detailLighting==="night"?"view-025":"night-025")));
       const nearTransfer=nearNames.map(pick=>({pick,size:readFileSync("world-map-v3/24v-rc1/assets/shared-world-continuity-v2/"+pick).byteLength}));
       if(evidence&&spec.width===390)await page.screenshot({path:evidence+"/detail-"+detailLighting+"-"+id+".png"});
+      let finalAngle=25;
+      if(process.env.CONTINUITY_DETAIL_ARC){
+        const box=await stage.boundingBox(),sx=box.x+box.width*.54,sy=box.y+Math.min(150,box.height*.24);
+        const raf=stage.evaluate(()=>new Promise(done=>{
+          const samples=[];let start=0,previous=0;
+          const tick=t=>{if(!start)start=t;if(previous)samples.push(t-previous);previous=t;
+            if(t-start<850)requestAnimationFrame(tick);else done(samples);};
+          requestAnimationFrame(tick);
+        }));
+        await page.mouse.move(sx,sy);await page.mouse.down();
+        await page.mouse.move(sx-161,sy,{steps:16});await page.mouse.up();
+        await stage.locator('canvas[data-close-detail="true"]').waitFor({state:"visible",timeout:9000});
+        finalAngle=115;
+        assert.equal((await get()).yaw,finalAngle);
+        assert(detailPaths.includes(id+"-near-v2-"+(detailLighting==="night"?"night":"view")+"-115.webp"));
+        const steps=(await raf).sort((a,b)=>a-b);
+        const detailStats=await stage.evaluate(()=>window.__livingQA.detail);
+        assert(detailStats.bytes+detailStats.reserved<=16*1024*1024);
+        console.log("PASS matched quarter-turn",id,detailLighting,"Chromium RAF samples",steps.length,"p95ms",steps[Math.min(steps.length-1,Math.floor(steps.length*.95))],"detail cache",detailStats);
+      }
+      if(process.env.CONTINUITY_FULL_ORBIT){
+        const box=await stage.boundingBox();
+        const sx=box.x+box.width*.23,sy=box.y+Math.min(148,box.height*.24);
+        for(let n=1;n<=24;n++){
+          const angle=(25+n*15)%360;
+          // Real drag; 27 CSS pixels crosses exactly one authored 15-degree step.
+          await page.mouse.move(sx,sy);await page.mouse.down();
+          await page.mouse.move(sx-27,sy,{steps:4});await page.mouse.up();
+          await stage.locator('canvas[data-close-detail="true"]').waitFor({state:"visible",timeout:9000});
+          const check=await stage.evaluate(()=>window.__livingQA);
+          assert.equal(check.angle,angle);
+          assert(check.detail.bytes>0&&check.detail.bytes+check.detail.reserved<=16*1024*1024);
+          const kind=detailLighting==="night"?"night":"view";
+          const asset=id+"-near-v2-"+kind+"-"+String(angle).padStart(3,"0")+".webp";
+          assert(detailPaths.includes(asset),asset);
+        }
+        console.log("PASS complete near orbit",id,detailLighting);
+      }
       await frame.getByRole("button",{name:"Zoom out",exact:true}).tap();
       await page.waitForTimeout(350);
       const faded=Number(await canvas.getAttribute("data-near-opacity"));
       assert(faded>0&&faded<1,"detail crossfade is continuous through intermediate zoom");
       for(let i=0;i<4;i++)await frame.getByRole("button",{name:"Zoom out",exact:true}).tap();
       await stage.locator('canvas[data-close-detail="true"]').waitFor({state:"hidden"});
-      assert.equal((await get()).yaw,25);
+      assert.equal((await get()).yaw,finalAngle);
       await frame.locator("#world").tap();
       await frame.getByRole("heading",{name:"The Frontier",exact:true}).waitFor();
       console.log("PASS near matrix first pose",spec.width,id,detailLighting,"fractional step",faded,"cache",current.bytes,"transfer",nearTransfer);
@@ -321,12 +381,12 @@ try {
     };
     await openSector("Supply Approach");
     assert(await region.getByText("Contested · Window influence: Rogue Byte 2/2 · Inner Howl 2/2",{exact:true}).isVisible());
-    assert(await region.getByRole("button",{name:"Review War Table for Supply Approach"}).isDisabled());
+    assert.equal(await region.getByRole("button",{name:"Review Operation for Supply Approach"}).isEnabled(),activeIds.includes("field-rearguard"));
     await region.locator("#pins [data-id=signal_recovery]").tap();
     await region.getByRole("heading",{name:"Signal Relay",exact:true}).waitFor({state:"visible"});
     assert(await region.getByText(/Your PvE objective: completed/).isVisible());
-    const chosen=region.getByRole("button",{name:"Review War Table for Signal Relay"});
-    assert(await chosen.isEnabled());
+    const chosen=region.getByRole("button",{name:"Review Operation for Signal Relay"});
+    assert.equal(await chosen.isEnabled(),activeIds.includes("field-relay-recovery"));
     if(evidence&&!spec.offline)await page.screenshot({path:evidence+"/Frontier_Sector_QA_"+spec.width+".png"});
     assert(await region.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
     if(spec.offline){
@@ -338,24 +398,50 @@ try {
      console.log("PASS disconnect: retain same-account result, mark stale, disable operation");
      await page.close();continue;
     }
-    if(record)await page.waitForTimeout(950);
-    await chosen.tap();
-    await frameElement.waitFor({state:"detached"});
-    await page.locator("#tacticalOpsRoot .t-wtv2-wordmark").waitFor({timeout:20000});
-    if(record){
-     await page.waitForTimeout(500);await cdp.send("Page.stopScreencast");
-     writeFileSync(record+"/frames.txt",shots.map(([file,t],i)=>"file "+file+"\nduration "+(i+1<shots.length?Math.max(.033,Math.min(2,shots[i+1][1]-t)):.2)).join("\n")+"\nfile "+shots.at(-1)[0]+"\n");
-    }
-    if(!record){
+    const brief=page.locator("#tacticalOpsRoot [data-operation-plate='briefing']");
+    const available=sectorCases.filter(([,,id])=>activeIds.includes(id));
+    for(const [,name,id,title] of sectorCases){
+     if(record&&!activeIds.includes(id))continue;
+     if(name!=="Signal Relay"||!await region.getByRole("heading",{name,exact:true}).isVisible())await openSector(name);
+     const button=region.getByRole("button",{name:"Review Operation for "+name,exact:true});
+     if(!activeIds.includes(id)){
+      assert(await button.isDisabled(),id+" must not open outside the server rotation");
+      continue;
+     }
+     if(record)await page.waitForTimeout(950);
+     await button.tap();
+     await frameElement.waitFor({state:"detached",timeout:12000}).catch(async error=>{
+      throw Error(id+" did not open: "+await region.locator("#entry-status").textContent().catch(()=>"unavailable"),{cause:error});
+     });
+     await brief.getByRole("heading",{name:title,exact:true}).waitFor({timeout:20000});
+     assert.equal(await brief.locator(".t-kicker").textContent(),"FIELD OPS · BRIEFING");
+     const overview=page.locator("#tacticalOpsRoot [aria-label='Mission overview']");
+     if(id==="field-relay-intercept"){
+      assert.match(await overview.innerText(),/defeat the courier before it reaches the marked exit/i);
+      assert(await overview.getByRole("button",{name:"LOCK SQUAD · REVIEW FORMATION",exact:true}).isVisible());
+     }
+     if(id==="field-rearguard")assert.match(await overview.innerText(),/survive through round 5|through 5 rounds/i);
+     // The brief may request established read-only projections, never start,
+     // mutate, or settle a Tactical Ops operation.
+     assert.deepEqual(authorityCalls.filter(path=>!["/webapp/tactical-foundation/state","/webapp/tactical-foundation/shattered-front",
+      "/webapp/tactical-foundation/campaign/replay/state","/webapp/tactical-foundation/campaign/preview/state"].includes(path)),[]);
+     if(record){
+      await page.waitForTimeout(500);await cdp.send("Page.stopScreencast");
+      writeFileSync(record+"/frames.txt",shots.map(([file,t],i)=>"file "+file+"\nduration "+(i+1<shots.length?Math.max(.033,Math.min(2,shots[i+1][1]-t)):.2)).join("\n")+"\nfile "+shots.at(-1)[0]+"\n");
+      break;
+     }
+     await page.keyboard.press("Escape");
      await page.keyboard.press("Escape");
      await page.locator("#tacticalOpsRoot").waitFor({state:"hidden"});
      await open();
      await frameElement.waitFor({state:"visible"});
-     await frame.getByRole("heading",{name:"Signal Relay",exact:true}).waitFor({timeout:15000});
+     await frame.getByRole("heading",{name,exact:true}).waitFor({timeout:15000});
+    }
+    if(!record){
      await frame.locator("#world").tap();
      await frame.getByRole("heading",{name:"The Frontier",exact:true}).waitFor({state:"visible"});
     }
-    console.log("PASS Living Frontier "+spec.width+": camera yaw "+before[0]+" → "+rotated[0]+", navigation, claims, PvE, War Table; assets requested "+assets);
+    console.log("PASS Living Frontier "+spec.width+" board "+(spec.frontBoard??0)+": "+available.map(x=>x[2]).join(", ")+" exact briefs and sector return without mutation; camera yaw "+before[0]+" → "+rotated[0]+"; assets requested "+assets);
     await page.close();
     continue;
    }
