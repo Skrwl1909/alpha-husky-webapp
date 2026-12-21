@@ -2,7 +2,7 @@ const embedded=new URLSearchParams(location.search).get('embedded')==='1';
 let hostAPI=null;try{if(embedded)hostAPI=window.frameElement?.frontierHost||null}catch{}
 import {atlasRenderer} from './atlas.js?v=world-excellence-v3-landmarks';
 import {timedFetch} from './resource.js';
-import {makeIntel,statusText,styleLocation} from './frontier-intel.js?v=world-reclamation-v1-relay-field-v1';
+import {makeIntel,statusText,styleLocation} from './frontier-intel.js?v=world-excellence-v3-intel';
 import {projectFrontier} from './progression.js?v=world-reclamation-v1-faction-intel-v1-relay-field-v1';
 
 const R=[
@@ -205,7 +205,16 @@ function refreshTerritoryDetail(){
  engine?.setTerritory(view?.list.map(s=>({id:s.id,state:s.state,color:factionAppearance(s.owner)?.color||null}))||[]);
 }
 
-const intel=makeIntel(applyIntel,{reviewWarTable:hostAPI?.reviewWarTable});
+async function inspectFrontierIntelSector(id){
+ if(!hostAPI||!frontView?.list.some(sector=>sector.id===id)||hostSuspended||entryBusy)return false;
+ if(!isFront())await go('locked_horizons');
+ if(!isFront()||!ready||!frontView?.list.some(sector=>sector.id===id))return false;
+ setIntelOpen(false);
+ choose(id);
+ $('enter-place').focus({preventScroll:true});
+ return true;
+}
+const intel=makeIntel(applyIntel,{reviewWarTable:hostAPI?.reviewWarTable,inspectSector:inspectFrontierIntelSector});
 if(!embedded)window.__frontierIntelQA={select:profile=>intel.choose(profile),get view(){return intel.view},get profile(){return intel.profile}};
 import {utcLight} from './lunar.mjs?v=1';
 import {installSky} from './sky.js?v=world-continuity-v2';

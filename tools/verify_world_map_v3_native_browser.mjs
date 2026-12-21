@@ -42,9 +42,10 @@ try {
   {width:390, fail:true},{width:390, query:"?map_v3=0"},{width:390, query:"?map_v3=1",kill:true},
   {width:390, review:true},...[320,390,430].map(width=>({width,shattered:true,review:true,...(width===390?{frontBoard:0}:{})})),{width:390,shattered:true,review:true,frontBoard:1},{width:1120,height:840,shattered:true,review:true,desktop:true},{width:390,height:750,shattered:true,review:true,offline:true},{width:390,height:750,shattered:true,review:true,assetFail:true},...[320,390,430].map(width=>({width,review:true,relayPersonal:true})),{width:390, slow:true},{width:390, frontierBaseline:true},{width:390, frontierAssetFail:true},
   {width:390,citadelAssetFail:true},{width:390,citadelRollback:true},{width:390,citadelMotionFail:true},{width:390,citadelProjectionMismatch:true},
+  ...(process.env.MAP_V3_CASE==="world-intel-layout"?[320,430].map(width=>({width,shattered:true,frontBoard:0,intelOnly:true})):[]),
   ...(scanFixture?[{width:390,scan:true}]:[]),
   ...(process.env.MAP_V3_VIDEO?[{width:390,gesture:true,frontierBaseline:true}]:[]),
- ].filter(s=>!process.env.MAP_V3_CASE||(process.env.MAP_V3_CASE==="continuity"&&s.continuity)||(process.env.MAP_V3_CASE==="shattered-rotations"&&s.frontBoard!=null)||(process.env.MAP_V3_CASE==="shattered"&&s.shattered&&!s.continuity)||(process.env.MAP_V3_CASE==="personal"&&s.relayPersonal)||(process.env.MAP_V3_CASE==="faction"&&s.factionIntel)||(process.env.MAP_V3_CASE==="cold"&&s.slow)||(process.env.MAP_V3_CASE==="gesture"&&s.gesture)||(process.env.MAP_V3_CASE==="safe"&&s.safe)||(process.env.MAP_V3_CASE==="landscape"&&s.width===844)||(process.env.MAP_V3_CASE==="rf02"&&s.scan)||(process.env.MAP_V3_CASE==="reclamation"&&(s.review||s.safe||[320,430].includes(s.width))))) {
+ ].filter(s=>!process.env.MAP_V3_CASE||(process.env.MAP_V3_CASE==="continuity"&&s.continuity)||(process.env.MAP_V3_CASE==="shattered-rotations"&&s.frontBoard!=null)||(process.env.MAP_V3_CASE==="shattered-offline"&&s.offline)||(process.env.MAP_V3_CASE==="world-intel-layout"&&s.intelOnly)||(process.env.MAP_V3_CASE==="shattered"&&s.shattered&&!s.continuity)||(process.env.MAP_V3_CASE==="personal"&&s.relayPersonal)||(process.env.MAP_V3_CASE==="faction"&&s.factionIntel)||(process.env.MAP_V3_CASE==="cold"&&s.slow)||(process.env.MAP_V3_CASE==="gesture"&&s.gesture)||(process.env.MAP_V3_CASE==="safe"&&s.safe)||(process.env.MAP_V3_CASE==="landscape"&&s.width===844)||(process.env.MAP_V3_CASE==="rf02"&&s.scan)||(process.env.MAP_V3_CASE==="reclamation"&&(s.review||s.safe||[320,430].includes(s.width))))) {
   if(process.env.CONTINUITY_ONLY&&Number(process.env.CONTINUITY_ONLY)!==spec.width)continue;
   if(record&&(spec.width!==390||spec.offline||spec.assetFail))continue;
   if(process.env.LIVING_FAILURES&&!spec.offline&&!spec.assetFail)continue;
@@ -378,7 +379,25 @@ try {
      await page.waitForTimeout(700);
     }
     if(evidence&&!spec.offline&&!spec.assetFail)await page.screenshot({path:evidence+"/Frontier_Overview_QA_"+spec.width+".png"});
-    await label.tap();
+    if(process.env.WORLD_INTEL_V3&&spec.frontBoard!=null){
+     await frame.getByRole("button",{name:"Frontier Intel",exact:true}).tap();
+     const situation=frame.locator(".world-intel");
+     assert(await situation.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+     const signal=situation.locator(".world-intel-sector").filter({hasText:"Signal Relay"});
+     const supply=situation.locator(".world-intel-sector").filter({hasText:"Supply Approach"});
+     assert.match(await situation.innerText(),/Next resolution: .* UTC/);
+     assert.match(await signal.innerText(),/Your PvE objective: completed/);
+     assert.match(await supply.innerText(),/Your PvE objective: not yet completed/);
+     assert.match(await supply.innerText(),/Window influence: Rogue Byte 2\/2 · Inner Howl 2\/2/);
+     assert.match(await supply.innerText(),spec.frontBoard===1?/Available now/:/Not in the current Field Ops rotation/);
+     if(evidence)await page.screenshot({path:evidence+"/world-intel-board-"+spec.frontBoard+".png"});
+     await supply.getByRole("button",{name:"Inspect Supply Approach",exact:true}).tap();
+     await frame.locator("#region").getByRole("heading",{name:"Supply Approach",exact:true}).waitFor();
+     assert.equal(await page.locator("#tacticalOpsRoot").isVisible(),false);
+     assert.equal(await situation.isVisible(),false);
+     console.log("PASS World Intel board",spec.frontBoard,"width",spec.width,"separate personal/shared state; inspect exact sector without starting");
+     if(spec.intelOnly){await page.close();continue;}
+    }else await label.tap();
     const region=frame.locator("#region");
     await region.waitFor({state:"visible"});
     const stage=region.locator("#stage");
@@ -389,7 +408,7 @@ try {
      console.log("PASS atlas failure: old orbit; no incorrect entry");
      await page.close();continue;
     }
-    await frame.getByText(/Regional control: Rogue Byte/).waitFor({state:"visible"});
+    await region.locator("#front-cycle").filter({hasText:"Regional control: Rogue Byte"}).waitFor({state:"visible"});
     assert.equal(await region.locator("#pins button").count(),4);
     assert.equal(await region.locator("dialog").count(),0);
     if(evidence&&!spec.offline)await page.screenshot({path:evidence+"/Frontier_Region_QA_"+spec.width+".png"});
@@ -422,11 +441,22 @@ try {
     if(evidence&&!spec.offline)await page.screenshot({path:evidence+"/Frontier_Sector_QA_"+spec.width+".png"});
     assert(await region.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
     if(spec.offline){
+     if(process.env.WORLD_INTEL_V3){
+      await frame.getByRole("button",{name:"Frontier Intel",exact:true}).tap();
+      await frame.locator(".world-intel-sector").first().evaluate(e=>{e.dataset.qaStable="true"});
+     }
      await page.evaluate(()=>window.dispatchEvent(new Event("ah:profile-updated")));
      await region.getByText("Last confirmed view · waiting for connection.",{exact:true}).waitFor({state:"visible"});
      assert(await chosen.isDisabled());
      assert(await region.getByText(/Your PvE objective: completed/).isVisible());
      assert.equal(await region.locator("#pins [data-id=signal_recovery]").count(),1);
+     if(process.env.WORLD_INTEL_V3){
+      const drawer=frame.locator(".world-intel");
+      assert.match(await drawer.innerText(),/Last confirmed view/);
+      assert.match(await drawer.locator('[data-qa-stable="true"]').innerText(),/Your PvE objective: completed/);
+      assert.equal(await drawer.getByText(/Available now/).count(),0);
+      console.log("PASS stale World Intel retains its existing rows and private result");
+     }
      console.log("PASS disconnect: retain same-account result, mark stale, disable operation");
      await page.close();continue;
     }
