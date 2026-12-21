@@ -20,3 +20,17 @@ REGION=world REGIONAL_DETAIL_TARGET=citadel RES=2700 ASPECT=1.29 SAMPLES=26 NIGH
 python /path/to/webapp/tools/world-continuity-v2/pack_detail.py public/assets/world /path/to/webapp/world-map-v3/24v-rc1/assets/shared-world-continuity-v2 citadel
 ```
 Repin only the changed regional JSON. Extend the capture to all region/angle combinations before release; measure loaded detail tiles as well as the broad pair on a physical device. Do not redefine the experimental pilot as P0 production acceptance.
+
+## Full near matrix
+Apply near-matrix.patch **after** near-detail.patch on the authoring renderer.
+Run in a fresh authoring directory with the exact continuous world scene. Set
+`REGION=world REGIONAL_DETAIL_TARGET=all RES=2700 ASPECT=1.29 SAMPLES=26 NIGHT_SAMPLES=22 DENOISE=0`
+and render all 24 original angles with `render.py -- orbit`, recording stdout
+in render.log. The default pose and three cardinal checks may be queued first.
+One union crop per angle and lighting state is rendered and split offline into
+the four regions. Canvas only pulls visible current detail by lighting, blends
+it against the same pose's terrain by zoom and decode age, and may warm one
+predicted next tile during idle. Run apply_near_matrix.sh on an isolated Git
+checkpoint to verify the full orbit, encode/register 192 tiles atomically per
+manifest, repin and recheck coverage. Missing tiles deliberately fall back to
+the continuous broad atlas rather than showing a misregistered old pose.

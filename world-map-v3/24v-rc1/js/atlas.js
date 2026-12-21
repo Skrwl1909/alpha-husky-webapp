@@ -1,6 +1,7 @@
 /* A parameterised version of the accepted V3 bounded-memory atlas. No game API. */
 import {loadImage as image} from './resource.js';
-import {atlasViewport} from './viewport-projection.mjs?v=1';
+import {atlasViewport} from './viewport-projection.mjs?v=2';
+import {cameraComposition,detailCache,lightingTiles,nearWeight} from './near-lod.mjs?v=1';
 import {actorAt,effectAt} from './activities.js';
 import {drawActor} from './actor-visual.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),lerp=(a,b,t)=>a+(b-a)*t,wrap=a=>(a%360+360)%360;
@@ -16,21 +17,15 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
  // Reuse matched HQ/gesture handoff only for packs that share exact projection.
  const coherent=['citadel-continuous-v1','shared-world-continuity-v2'].some(pack=>base.pathname.endsWith('/'+pack+'/'));
  let handoffAt=0,wasInteractive=false,heldIndex=-1,heldQuality=0,previousQuality=1,qualityArt=null,qualityCtx=null;
- let inset=null,insetAt=0;
- function prepareInset(f,index){
-  const d=f.detail;
-  if(!d||inset?.index===index&&(!inset.retry||inset.retry>performance.now()))return;
-  const entry={index};inset=entry;
-  Promise.all([image(url(d.file)),image(url(d.nightFile))]).then(([day,night])=>{
-   if(!active||inset!==entry)return;
-   entry.day=day;entry.night=night;insetAt=performance.now();
-  }).catch(()=>{if(inset===entry)entry.retry=performance.now()+15000;});
- }
- function paintInset(f,light,opacity){
+ const details=detailCache({load:file=>image(url(file))});
+ let heading=0,lastWarm=null;
+ const reducedData=navigator.connection?.saveData===true;
+ const relativeZoom=state=>state.zoom/Math.min(meta.territory?1.15:1.02,h/w*1.01);
+ function paintInset(f,entries,light,opacity){
   const [l,t,r,b]=f.detail.box,ih=scale*f.size[1]/f.size[0],rect=[offx+scale*l,offy+ih*t,scale*(r-l),ih*(b-t)];
-  ctx.save();
-  if(light<.995){ctx.globalAlpha=opacity;ctx.drawImage(inset.day,...rect);}
-  if(light>.005){ctx.globalAlpha=opacity*light;ctx.drawImage(inset.night,...rect);}
+  ctx.save();ctx.globalAlpha=opacity;
+  ctx.drawImage(entries[0].image,...rect);
+  if(entries[1]){ctx.globalAlpha=opacity*light;ctx.drawImage(entries[1].image,...rect);}
   ctx.restore();
  }
  const smooth=v=>{v=clamp(v,0,1);return v*v*(3-2*v)};
@@ -56,7 +51,7 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
   const f=frames[current],a=f.angle*Math.PI/180,e=meta.camera.pitch*Math.PI/180;
   const panRight=state.panX*Math.cos(a)+state.panY*Math.sin(a);
   const panUp=-state.panX*Math.sin(a)*Math.sin(e)+state.panY*Math.cos(a)*Math.sin(e)+state.panZ*Math.cos(e);
-  const rect=atlasViewport({width:w,height:h,zoom:state.zoom,panRight,panUp,ortho:meta.camera.ortho,frame:f});
+  const rect=atlasViewport({width:w,height:h,zoom:state.zoom,panRight,panUp,ortho:meta.camera.ortho,frame:f,center:cameraComposition(f,relativeZoom(state))});
   scale=rect.width;offx=rect.x;offy=rect.y;
  }
  function coord(p){const f=frames[current],r=f.size[1]/f.size[0];return{x:offx+p[0]*scale,y:offy+p[1]*scale*r,z:p[2]}}
@@ -80,7 +75,7 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
   }
  }
  return {kind:'Atlas · '+frames.length+' rendered 3D views',data:meta,setIntel(value){intel=value},setTerritory(value){if(JSON.stringify(value)!==JSON.stringify(territory)){territory=value;territoryRevision++;}},render(state,t,phase,dt,motion,interactive=false){let next=nearest(state);desired=next;
-  if(next!==lastDesired){lastDesired=next;stableAt=performance.now()}
+  if(next!==lastDesired){const delta=(next-lastDesired+frames.length)%frames.length;heading=delta<=frames.length/2?1:-1;lastDesired=next;stableAt=performance.now()}
   if(next!==current){
     if(sheet||cache.has(next)){current=next;artKey='';prune()}
     else if(!loading.size){void acquire(next,phase>.025).catch(()=>{})}
@@ -103,7 +98,21 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
    previousQuality=quality;wasInteractive=interactive;
   }
   metrics.atlasFrames=cache.size;metrics.motionReady=!!sheet;metrics.nightMotionReady=!!sheetNight;metrics.imageLoads=actualLoads;metrics.angle=f.angle;
-  const key=[current,Math.round(offx*2),Math.round(offy*2),Math.round(scale*2),light,coherent?quality:useHQ,!!srcNight,territoryRevision].join(':');
+  const zoom=relativeZoom(state),weight=nearWeight(zoom);
+  const keys=lightingTiles(f.detail,light);
+  details.protect(zoom>=.72?keys:[]);
+  if(zoom>=.77&&keys.length&&(settled||(!interactive&&current===0)))for(const key of keys)details.request(key,{estimated:f.detail?.decodedBytes||6*1024*1024});
+  const entries=weight>0?keys.map(key=>details.get(key)):[];
+  const readyNear=entries.length&&entries.every(Boolean);
+  // No angle ghosting: only blend actual detail authored for this camera pose.
+  const fade=readyNear?Math.round(24*weight*(motion?smooth((performance.now()-Math.max(...entries.map(e=>e.at)))/220):1))/24:0;
+  if(readyNear&&motion&&!reducedData&&heading&&settled&&zoom>=.95&&performance.now()-stableAt>900){
+   const future=frames[(current+heading+frames.length)%frames.length];
+   const warm=lightingTiles(future.detail,light)[0];
+   if(warm&&warm!==lastWarm&&details.request(warm,{warm:true,estimated:future.detail.decodedBytes||6*1024*1024}))lastWarm=warm;
+  }
+  metrics.detail=details.stats;
+  const key=[current,Math.round(offx*2),Math.round(offy*2),Math.round(scale*2),light,coherent?quality:useHQ,!!srcNight,territoryRevision,fade,details.revision].join(':');
   if(coherent&&canvas.dataset.citadelTier!==String(quality))canvas.dataset.citadelTier=String(quality);
   if(interactive&&key===gestureKey){metrics.skippedPaints=(metrics.skippedPaints||0)+1;return}
   gestureKey=interactive?key:'';metrics.paints=(metrics.paints||0)+1;if(interactive)metrics.interactivePaints=(metrics.interactivePaints||0)+1;
@@ -145,13 +154,11 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
    }
   }
   // Gesture path draws only the terrain. No dozens of glow, actor or snow draws.
-  const fit=Math.min(meta.territory?1.15:1.02,h/w*1.01);
-  const near=!interactive&&settled&&state.zoom/fit>=.86&&f.detail;
-  if(near)prepareInset(f,current);
-  if(near&&inset?.index===current&&inset?.day&&inset?.night){
-   paintInset(f,light,motion?clamp((performance.now()-insetAt)/170,0,1):1);
+  if(fade>0){
+   paintInset(f,entries,light,fade);
    if(canvas.dataset.closeDetail!=='true')canvas.dataset.closeDetail='true';
-  }else if(canvas.dataset.closeDetail)delete canvas.dataset.closeDetail;
+   if(canvas.dataset.nearOpacity!==String(fade))canvas.dataset.nearOpacity=String(fade);
+  }else if(canvas.dataset.closeDetail){delete canvas.dataset.closeDetail;delete canvas.dataset.nearOpacity;}
   paintTerritory(f);
   if(interactive&&sheet){metrics.drawCalls=1;return}
   // Projected local lights and ambient signals correspond to geometry positions.
@@ -182,5 +189,5 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
    ctx.strokeStyle=hue;ctx.globalAlpha=.65;ctx.lineWidth=.8;ctx.beginPath();ctx.ellipse(q.x,q.y,clamp(detailScale()*.016,5,11),clamp(detailScale()*.009,3,7),0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;
   }
   ctx.fillStyle='#d9e7ec';for(let i=0;i<positions.length;i++){let p=positions[i];if(motion){p[0]=(p[0]+dt*.014+1)%1;p[1]=(p[1]+dt*p[2])%1}ctx.globalAlpha=.18+p[3]*.24;ctx.fillRect(p[0]*w,p[1]*h,Math.max(.65,p[3]*1.12),Math.max(.65,p[3]*1.12))}ctx.globalAlpha=1;metrics.triangles=0;metrics.drawCalls=1;
- },project(p,id){let f=frames[current];return {...coord(f.pins[id]||[.5,.5,0]),occluded:f.visiblePins?.[id]===false}},resize(x,y){w=x;h=y;pr=Math.min(devicePixelRatio||1,1.12,Math.sqrt(650000/(x*y)));canvas.width=Math.round(x*pr);canvas.height=Math.round(y*pr);art.width=canvas.width;art.height=canvas.height;artKey='';gestureKey=''},dispose(){active=false;cache.clear();loading.clear();retryAfter.clear();inset=null;sheet=sheetNight=null;md=null;if(qualityArt){qualityArt.width=qualityArt.height=1;qualityArt=null;qualityCtx=null;}canvas.width=canvas.height=art.width=art.height=1}}
+ },project(p,id){let f=frames[current];return {...coord(f.pins[id]||[.5,.5,0]),occluded:f.visiblePins?.[id]===false}},resize(x,y){w=x;h=y;pr=Math.min(devicePixelRatio||1,1.12,Math.sqrt(650000/(x*y)));canvas.width=Math.round(x*pr);canvas.height=Math.round(y*pr);art.width=canvas.width;art.height=canvas.height;artKey='';gestureKey=''},dispose(){active=false;cache.clear();loading.clear();retryAfter.clear();details.clear();sheet=sheetNight=null;md=null;if(qualityArt){qualityArt.width=qualityArt.height=1;qualityArt=null;qualityCtx=null;}canvas.width=canvas.height=art.width=art.height=1}}
 }

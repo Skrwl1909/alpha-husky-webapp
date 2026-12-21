@@ -1,6 +1,6 @@
 const embedded=new URLSearchParams(location.search).get('embedded')==='1';
 let hostAPI=null;try{if(embedded)hostAPI=window.frameElement?.frontierHost||null}catch{}
-import {atlasRenderer} from './atlas.js?v=world-continuity-v2';
+import {atlasRenderer} from './atlas.js?v=world-continuity-quality-v2';
 import {timedFetch} from './resource.js';
 import {makeIntel,statusText,styleLocation} from './frontier-intel.js?v=world-reclamation-v1-relay-field-v1';
 import {projectFrontier} from './progression.js?v=world-reclamation-v1-faction-intel-v1-relay-field-v1';
@@ -31,7 +31,7 @@ const unifiedContext=Object.freeze({
 const citadelProjectionSha='3ea1f6d5b428f60545f0936a88132df4577b4006b301aff7d9e3049d890ab63e';
 const livingTerrain=base('shattered-front-terrain-v1');
 const continuousWorld=base('shared-world-continuity-v2');
-const continuityDigests={"citadel":"333712f27af8d37f57178510ec4bfcb197b9d4a4d001ced3dd0974babbb696ae","blackglass_reach":"c1605e0d4c92857bef4cc9a1643971ccc463d725f7b4f5fc0544a1670fd4bd39","iron_march":"76648682054260d8003b516e8e3b5f03be3bea102ef918161203d496520d4ea8","locked_horizons":"e19736af69e71c128e3eb770a36c4a9768e1ebd033bc1535803e08073f246a60"};
+const continuityDigests={"citadel":"67e63b869730d9bf5f71db1c455b319e824050bfb359e2fb913ad55c372310f6","blackglass_reach":"1c774ae7f59fd7c576137308e8978d1578a940a2ca2a4cd1c0fa37834058f453","iron_march":"40a3676ff087866aa10bcdd0ceb7ddbabd8cf091022eff6aa582651f9a27cb92","locked_horizons":"d47dc91ae0b04db8ed36ccb778df4850c9050c5b38b9b4c884a872ca9dbdd8bc"};
 const continuityLoads=new Map();
 function loadContinuousViews(id){
  if(!continuityLoads.has(id)){
@@ -393,7 +393,7 @@ async function go(id,force=false){
   if(token!==gen)return;
   f=await baselinePack();if(token!==gen)return;
   instance=await atlasRenderer(c,m,f,regionBase,metrics);
- };if(token!==gen){instance.dispose();return};meta=m;engine=instance;canvas=c;fit=1;layout();buildPlaces();buildPins();$('label').disabled=Object.keys(pinsFor()).length===0;bindCanvas(c);observer=new ResizeObserver(layout);observer.observe($('stage'));ready=true;refreshRegionIntel();$('loading').hidden=true;$('render-tag').textContent=isFront()?'FACTION THEATER':id==='locked_horizons'?(expanding?'TERRAIN UNAVAILABLE':'UNCHARTED · NO ACTIVITY'):'LIVING ARCHITECTURE';resume();first=performance.now();window.__livingQA={get region(){return r?.id},get frames(){return metrics.frames},get cache(){return metrics.atlasFrames},get angle(){return metrics.angle},get zoom(){return target.zoom/fit},get ready(){return ready},get pins(){return pinNodes.length},get mode(){return isOriginal?'A':'B'},get motionReady(){return metrics.motionReady},get nightMotionReady(){return metrics.nightMotionReady},get imageLoads(){return metrics.imageLoads},get angleCount(){return f.length},get paints(){return metrics.paints||0},get skippedPaints(){return metrics.skippedPaints||0},get interactivePaints(){return metrics.interactivePaints||0}}}
+ };if(token!==gen){instance.dispose();return};meta=m;engine=instance;canvas=c;fit=1;layout();buildPlaces();buildPins();$('label').disabled=Object.keys(pinsFor()).length===0;bindCanvas(c);observer=new ResizeObserver(layout);observer.observe($('stage'));ready=true;refreshRegionIntel();$('loading').hidden=true;$('render-tag').textContent=isFront()?'FACTION THEATER':id==='locked_horizons'?(expanding?'TERRAIN UNAVAILABLE':'UNCHARTED · NO ACTIVITY'):'LIVING ARCHITECTURE';resume();first=performance.now();window.__livingQA={get region(){return r?.id},get frames(){return metrics.frames},get cache(){return metrics.atlasFrames},get detail(){return metrics.detail},get angle(){return metrics.angle},get zoom(){return target.zoom/fit},get ready(){return ready},get pins(){return pinNodes.length},get mode(){return isOriginal?'A':'B'},get motionReady(){return metrics.motionReady},get nightMotionReady(){return metrics.nightMotionReady},get imageLoads(){return metrics.imageLoads},get angleCount(){return f.length},get paints(){return metrics.paints||0},get skippedPaints(){return metrics.skippedPaints||0},get interactivePaints(){return metrics.interactivePaints||0}}}
  catch(e){if(token===gen)markError('Visual atlas unavailable — original map retained');console.warn(e)}
 }
 function toggleOriginal(v){isOriginal=v;$('region-poster').hidden=true;$('reference').hidden=!v;$('pins').hidden=v||!showPins;$('canvas-host').hidden=v;$('original').setAttribute('aria-pressed',String(v));$('living').setAttribute('aria-pressed',String(!v));$('render-tag').textContent=v?'WORLD MAP V2 · REFERENCE':r?.id==='locked_horizons'?'UNCHARTED · NO ACTIVITY':'LIVING ARCHITECTURE';$('hint').textContent=v?'ORIGINAL ART CROP':'DRAG TO ROTATE · PINCH TO ZOOM';$('angle').hidden=v;$('weather').hidden=v;$('loading').hidden=true;for(let n of ['minus','plus','reset','light','cinema','label'])$(n).disabled=v||(n==='label'&&r?.id==='locked_horizons');if(v)suspend();else if(ready)resume();else{const id=r?.id;r=null;if(id)go(id)}}

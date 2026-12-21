@@ -1,6 +1,6 @@
 // Anchored overscan: request more physical world in the art, not more camera zoom.
 // Identical rect for the terrain, landmarks, beacons, interaction hulls and borders.
-export function atlasViewport({width,height,zoom,panRight=0,panUp=0,ortho,frame}) {
+export function atlasViewport({width,height,zoom,panRight=0,panUp=0,ortho,frame,center=frame.center}) {
   const scale=width*zoom;
   const ratio=frame.size[1]/frame.size[0];
   if (!frame.center || !(frame.relativeWidth>0)) {
@@ -8,8 +8,8 @@ export function atlasViewport({width,height,zoom,panRight=0,panUp=0,ortho,frame}
       y:(height-scale*ratio)/2+panUp*scale/ortho};
   }
   const filmWidth=scale*frame.relativeWidth,filmHeight=filmWidth*ratio;
-  const x=width/2-filmWidth*frame.center[0]-panRight*scale/frame.projectionWidth;
-  const y=height/2-filmHeight*frame.center[1]+panUp*scale/frame.projectionWidth;
+  const x=width/2-filmWidth*center[0]-panRight*scale/frame.projectionWidth;
+  const y=height/2-filmHeight*center[1]+panUp*scale/frame.projectionWidth;
   // At the authored outer bounds the viewport stops translating, not zooming.
   const safe=frame.safeBounds||[0,0,1,1];
   const keep=(v,span,clip,from,to)=>{

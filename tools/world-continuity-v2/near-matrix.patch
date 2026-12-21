@@ -1,0 +1,28 @@
+--- a/tools/render.py
++++ b/tools/render.py
+@@ -137,16 +137,18 @@
+     'visibleEffects':[visible(p,.48) for p in r['effects']],
+     'territory':{k:[[project(p)[:2],visible(p,.36)] for p in line] for k,line in r['territory'].items()}}
+   fr={'angle':fr['angle'],'size':fr['size'],'regions':{k:region_frame(r) for k,r in data['regional'].items()}}
+- if data.get('regional') and os.environ.get('REGIONAL_DETAIL_TARGET'):
+-  key=os.environ['REGIONAL_DETAIL_TARGET']
+-  cx,cy=fr['regions'][key]['center']
+-  w,h=fr['size']; sx=.18;sy=.205
+-  l=max(0,int((cx-sx)*w)); r=min(w,math.ceil((cx+sx)*w))
+-  t=max(0,int((cy-sy)*h)); b=min(h,math.ceil((cy+sy)*h))
++ if data.get('regional') and os.environ.get('REGIONAL_DETAIL_TARGET')=='all':
++  w,h=fr['size'];boxes={}
++  for key, regional in fr['regions'].items():
++   cx,cy=regional['center']
++   sx,sy=(.18,.205) if key!='locked_horizons' else (.218,.222)
++   boxes[key]=[max(0,int((cx-sx)*w)),max(0,int((cy-sy)*h)),min(w,math.ceil((cx+sx)*w)),min(h,math.ceil((cy+sy)*h))]
++  l,t,r,b=(min(v[0] for v in boxes.values()),min(v[1] for v in boxes.values()),max(v[2] for v in boxes.values()),max(v[3] for v in boxes.values()))
+   sc.render.use_border=True;sc.render.use_crop_to_border=True
+   sc.render.border_min_x=l/w;sc.render.border_max_x=r/w
+   sc.render.border_min_y=(h-b)/h;sc.render.border_max_y=(h-t)/h
+-  fr['closeCrop']=[l/w,t/h,r/w,b/h]
++  fr['unionPixels']=[l,t,r,b]
++  fr['closePixels']=boxes
+  if mode=='metadata':
+   fr['file']=f'view-{a%360:03d}.webp';fr['nightFile']=f'night-{a%360:03d}.webp';frames.append(fr)
+   print('METADATA SUCCESS',a,flush=True);continue

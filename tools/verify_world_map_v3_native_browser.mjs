@@ -45,7 +45,7 @@ try {
   if(spec.scan)page.on("console",m=>{if(m.type()==="error"&&/RELAY STARTUP|RF02|Texture|Unable/i.test(m.text()))console.log("RF02 browser:",m.text().slice(0,600))});
   const pathRoot="/world-map-v3/24v-rc1/";
   let assets=0, citadelCandidateRequests=0, failed=false, forgeReads=0, releaseHost,frontReads=0;
-  const authorityCalls=[];
+  const authorityCalls=[],detailPaths=[];
   let scanState="available", frontierCalls=[], relaySaved=false;
   if(spec.scan)page.on("dialog",dialog=>dialog.accept());
   const unlockHost=new Promise(resolve=>{releaseHost=resolve});
@@ -54,6 +54,7 @@ try {
   await page.route("**/*", async route=>{
    const r=route.request(), u=new URL(r.url());
    if(u.pathname.startsWith(pathRoot))assets++;
+   if(u.pathname.includes("-near-v2-"))detailPaths.push(u.pathname.split("/").at(-1));
    if(spec.slow&&u.pathname===pathRoot+"js/game-host.js")await unlockHost;
    if(spec.slow&&(u.pathname==="/map.json"||u.pathname==="/webapp/state"))await unlockState;
    if(spec.frontierAssetFail&&["living-night-010.webp","expanded-night-010.webp"].some(n=>u.pathname===pathRoot+"assets/world/"+n)){failed=true;return route.fulfill({status:503,body:"QA forced unavailable"});}
@@ -180,7 +181,9 @@ try {
     await lunar.getByText("NEXT ASTRONOMICAL FULL MOON").waitFor();
     assert.equal(await lunar.locator("#moon-game-state").innerText(),"Rising");
     assert.match(await lunar.locator("#moon-game-next").innerText(),/^Convergence /);
-    await lunar.getByRole("button",{name:"Close sky"}).tap();
+    const detailLighting=process.env.CONTINUITY_DETAIL_MATRIX;
+    if(detailLighting)await lunar.getByRole("button",{name:detailLighting==="night"?"Night":"Day",exact:true}).tap();
+    else await lunar.getByRole("button",{name:"Close sky"}).tap();
     const get=()=>frame.locator("#stage").evaluate(()=>({yaw:window.__livingQA.angle,zoom:window.__livingQA.zoom,motion:window.__livingQA.motionReady,cache:window.__livingQA.cache}));
     for(const id of ["citadel","blackglass_reach","iron_march","locked_horizons"]){
      const openedAt=Date.now();
@@ -198,6 +201,29 @@ try {
      if(!baseline)assert.equal(ctx,"continuous-world",id);
      await page.waitForTimeout(420);
      const state0=await get();assert(Math.abs(state0.zoom-1)<.04);
+     if(detailLighting){
+      const canvas=stage.locator("#canvas-host canvas");
+      await stage.locator('canvas[data-close-detail="true"]').waitFor({state:"visible",timeout:9000});
+      await page.waitForTimeout(350);
+      const current=await stage.evaluate(()=>window.__livingQA.detail);
+      assert(current.bytes>0&&current.bytes+current.reserved<=16*1024*1024);
+      const nearNames=detailPaths.filter(name=>name.startsWith(id+"-near-v2-"));
+      assert(nearNames.some(name=>name.includes(detailLighting==="night"?"night-025":"view-025")),JSON.stringify({detailPaths,nearNames}));
+      assert(!nearNames.some(name=>name.includes(detailLighting==="night"?"view-025":"night-025")));
+      const nearTransfer=nearNames.map(pick=>({pick,size:readFileSync("world-map-v3/24v-rc1/assets/shared-world-continuity-v2/"+pick).byteLength}));
+      if(evidence&&spec.width===390)await page.screenshot({path:evidence+"/detail-"+detailLighting+"-"+id+".png"});
+      await frame.getByRole("button",{name:"Zoom out",exact:true}).tap();
+      await page.waitForTimeout(350);
+      const faded=Number(await canvas.getAttribute("data-near-opacity"));
+      assert(faded>0&&faded<1,"detail crossfade is continuous through intermediate zoom");
+      for(let i=0;i<4;i++)await frame.getByRole("button",{name:"Zoom out",exact:true}).tap();
+      await stage.locator('canvas[data-close-detail="true"]').waitFor({state:"hidden"});
+      assert.equal((await get()).yaw,25);
+      await frame.locator("#world").tap();
+      await frame.getByRole("heading",{name:"The Frontier",exact:true}).waitFor();
+      console.log("PASS near matrix first pose",spec.width,id,detailLighting,"fractional step",faded,"cache",current.bytes,"transfer",nearTransfer);
+      continue;
+     }
      if(process.env.CONTINUITY_DETAIL_PILOT){
       await stage.locator('canvas[data-close-detail="true"]').waitFor({state:"visible",timeout:5000});
       if(evidence)await page.screenshot({path:evidence+"/detail-pilot-"+id+"-default.png"});
