@@ -3,19 +3,16 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark">
 <meta name="description" content="Alpha Husky — living world architecture preview. Four regions. Visual QA, not a live game.">
-<title>ALPHA HUSKY // LIVING REGIONS</title><link rel="stylesheet" href="./style.css?v=world-reclamation-v1">
-<link rel="stylesheet" href="./sky.css?v=1">
+<title>ALPHA HUSKY // LIVING REGIONS</title><link rel="stylesheet" href="./style.css?v=world-excellence-v3-arrival">
+<link rel="stylesheet" href="./sky.css?v=world-excellence-v3-lunar">
 <style>
 .shattered-open{border-color:var(--shattered-tint)!important}.shattered-sigil{width:24px;height:24px;object-fit:contain;vertical-align:middle;margin-right:.25rem}
-.shattered-dialog{box-sizing:border-box;width:min(35rem,calc(100% - 24px));height:calc(100% - 32px - var(--map-safe-top,0px) - var(--map-safe-bottom,0px));max-height:calc(100% - 32px - var(--map-safe-top,0px) - var(--map-safe-bottom,0px));overflow:auto;overscroll-behavior:contain;background:#10212d;color:#ecf5fa;border:1px solid #729da8;border-radius:12px;padding:12px;font:14px/1.45 system-ui,sans-serif}
-.shattered-dialog::backdrop{background:rgba(3,9,15,.82)}.shattered-dialog header{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center}
-.shattered-dialog h2,.shattered-dialog h3{margin:0;color:#ffdf9e}.shattered-dialog p{margin:.3em 0}.shattered-dialog button{min-height:44px;background:#153843;color:#f5fcff;border:1px solid #86c3ce;border-radius:6px;padding:0 8px;font:inherit}
-.shattered-dialog svg{width:100%;max-width:26rem;display:block;margin:auto}.shattered-dialog ol{padding-left:1.5rem;margin:.45rem 0}.shattered-dialog li{padding:8px;border-top:1px solid #42616d}
-.shattered-dialog img{vertical-align:middle;margin-right:.4em}.shattered-dialog [hidden]{display:none!important}
-.shattered-dialog{overflow-anchor:none}
-.shattered-dialog .front-pressure,.shattered-dialog .front-sync{min-height:2lh}
-.shattered-dialog .front-sync{color:#c2d3d9;font-size:.9em}
-.shattered-dialog .front-action-slot{min-height:44px}
+#front-cycle{color:#d7e9ee;margin:.15rem 0 0;font:600 11px/1.32 system-ui,sans-serif;background:#08151de6;border-radius:4px;padding:.22em .46em;max-width:24rem}
+#front-native-status{margin:0;min-height:1.4em;color:#d7e9ee;font:600 11px/1.4 system-ui;text-shadow:0 1px 3px #000}
+.pin[data-sector-state]{border-color:var(--sector-color,#bed5dd);min-height:44px}
+.pin[data-sector-state=contested]{border-style:dashed;border-color:#effaff}
+.pin[data-sector-state=unknown]{border-style:dotted}
+.pin .sector-sigil{width:20px;height:20px;object-fit:contain}
 </style>
 </head>
 <body>
@@ -43,6 +40,7 @@
     <div id="world-labels"></div>
    </div>
    <div class="world-loading" id="world-loading" hidden>Preparing the frontier…</div>
+   <div id="front-arrival" role="status"></div>
    <div class="world-overlay-bottom"><span class="compass">↑ N</span><span>SELECT ANY REGION TO DESCEND</span></div>
   </div>
   <aside class="world-directory"><div class="eyebrow">REGIONAL NETWORK</div><h2>Explore the frontier</h2><p>Tap a location directly on the terrain or use the region directory.</p><div id="cards"></div><div class="world-note"><i></i><span>Locked Horizons is undiscovered. The preview has no effect on player progression.</span></div></aside>
@@ -50,7 +48,7 @@
  <div class="overview-foot">One connected procedural environment · live lighting · visual QA only</div>
  </section>
  <section id="region" hidden>
- <div class="region-head"><button id="world" class="button" aria-label="Return to world overview">WORLD</button><div class="region-title"><div id="region-code" class="eyebrow"></div><h2 id="region-name"></h2></div><div class="ab"><button id="original" aria-pressed="false">A · 2D</button><button id="living" aria-pressed="true">B · V3</button></div></div>
+ <div class="region-head"><button id="world" class="button" aria-label="Return to world overview">WORLD</button><div class="region-title"><div id="region-code" class="eyebrow"></div><h2 id="region-name"></h2><p id="front-cycle" hidden></p><p id="front-native-status" role="status" hidden></p></div><div class="ab"><button id="original" aria-pressed="false">A · 2D</button><button id="living" aria-pressed="true">B · V3</button></div></div>
  <div class="region-grid">
  <div class="stage" id="stage"><div class="backdrop"></div><img id="region-poster" alt="" aria-hidden="true" hidden><div id="canvas-host"></div><div id="pins"></div><img id="reference" alt="Original World Map V2 art crop" hidden><div id="loading" class="loading">Preparing region…</div>
  <div class="stage-top"><span id="render-tag">ARCHITECTURAL SURVEY</span><span id="weather">DUSK</span></div><div id="region-intel-chip" class="region-intel-chip" hidden></div>
@@ -59,13 +57,14 @@
  <aside class="panel">
  <button id="close-places" class="panel-close" aria-label="Close places">×</button>
  <div class="panel-top"><div class="eyebrow" id="place-eyebrow">LANDMARK DIRECTORY</div><b id="place-title">Points of interest</b><p id="region-description"></p></div>
+ <button id="place-pin-toggle" class="button" type="button" hidden>Hide map pins</button>
  <div id="place-list"></div>
  <div id="uncharted" hidden><div><i></i><div><strong>Greyvault Basin</strong><span>Uncharted horizon</span></div></div><div><i></i><div><strong>Nullscar Expanse</strong><span>Uncharted horizon</span></div></div><p>No production activities are assigned to this region.</p></div>
  <div id="focus-note" hidden><div id="focus-info"></div><div id="focus-intel" class="focus-intel"></div><button id="exit-focus" class="button">Reset view</button></div>
  <p class="disclaimer">Visual QA only. Status and progression use selected snapshots; inspect landmarks here, enter activities in the actual game.</p>
  </aside>
  <section id="native-entry" aria-labelledby="entry-title" hidden>
-  <div class="entry-copy"><h3 id="entry-title"></h3><p id="entry-description"></p><p id="entry-faction-intel" hidden></p><span id="entry-status" role="status"></span></div>
+  <div class="entry-copy"><h3 id="entry-title"></h3><p id="entry-description"></p><p id="entry-faction-intel" hidden></p><p id="entry-territory-personal" hidden></p><span id="entry-status" role="status"></span></div>
   <button id="enter-place" class="button" type="button" hidden>Enter</button>
  </section><div class="controls"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="reset" aria-label="Reset view">RESET</button><button id="light">LIGHT</button><button id="cinema" aria-pressed="false">CINE</button><button id="label" aria-pressed="true">PINS</button><button id="places" aria-expanded="false">PLACES</button></div>
  </div>
@@ -74,5 +73,5 @@
  </main>
  <footer>ALPHA HUSKY // WORLD MAP V3 <span>PRIVATE QA · NO LIVE ACCOUNT</span></footer>
 </div>
-<script type="module" src="./js/main.js?v=native-world-runtime-v1-faction-intel-v1-relay-field-v1-shattered-stability-v1"></script>
+<script type="module" src="./js/main.js?v=native-world-runtime-v1-faction-intel-v1-relay-field-v1-world-excellence-v3-arrival"></script>
 </body></html>

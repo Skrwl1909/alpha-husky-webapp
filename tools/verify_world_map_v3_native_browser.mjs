@@ -1,7 +1,6 @@
 /** Existing game entry point in mobile Chromium; offline, controlled API reads. */
 import assert from "node:assert/strict";
-import {execFileSync} from "node:child_process";
-import {readFileSync, mkdirSync} from "node:fs";
+import {readFileSync, mkdirSync, writeFileSync} from "node:fs";
 import {createServer} from "vite";
 import {chromium} from "playwright";
 
@@ -15,46 +14,67 @@ const server = await createServer({configFile:false,server:{host:"127.0.0.1",por
   });},
 }]});
 let browser;
-const baseline=process.env.FLICKER_BASELINE==='1';
 const evidence=process.env.MAP_V3_EVIDENCE;
 const scanFixture=process.env.MAP_V3_RF02_FIXTURE?JSON.parse(readFileSync(process.env.MAP_V3_RF02_FIXTURE,"utf8")):null;
 const deploymentFixture=JSON.parse(readFileSync(new URL("./fixtures/premium-v3/survival-settle.json",import.meta.url),"utf8"));
 deploymentFixture.data.operations["dead-relay"].status="active";
 deploymentFixture.data.operations["dead-relay"].missions["dead-relay-guardian"]="available";
 if(evidence)mkdirSync(evidence,{recursive:true});
+const record=process.env.LIVING_CAPTURE;
+// Canonical membership from tactical_field_ops.rotation: the six-mission
+// ordered pool advances by three each UTC cycle. Isolated Hold is not a sector.
+const fieldBoards=[
+ ['field-relay-recovery','field-relay-hold','field-squad-survival'],
+ ['field-relay-intercept','field-isolated-hold','field-rearguard'],
+];
+const sectorCases=[
+ ['signal_recovery','Signal Relay','field-relay-recovery','RELAY RECOVERY'],
+ ['defense_line','Defense Line','field-relay-hold','RELAY HOLD'],
+ ['recon_outpost','Recon Outpost','field-relay-intercept','RELAY INTERCEPT'],
+ ['supply_approach','Supply Approach','field-rearguard','REARGUARD'],
+];
 try {
  await server.listen();
  const url = "http://127.0.0.1:"+server.httpServer.address().port;
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE,args:["--no-sandbox"]});
  for(const spec of [
-  {width:320},{width:390},{width:430},...[320,390,430].map(width=>({width,factionIntel:true})),{width:844,height:390},{width:390,gesture:true},{width:390,safe:true,height:690},
+  ...[320,390,430,1120].map(width=>({width,continuity:true,shattered:true,desktop:width===1120,review:true})),{width:320},{width:390},{width:430},...[320,390,430].map(width=>({width,factionIntel:true})),{width:844,height:390},{width:390,gesture:true},{width:390,safe:true,height:690},
   {width:390, fail:true},{width:390, query:"?map_v3=0"},{width:390, query:"?map_v3=1",kill:true},
-  {width:390, review:true},...[320,390,430].map(width=>({width,shattered:true,review:true})),...[320,390,430].map(width=>({width,review:true,relayPersonal:true})),{width:390, slow:true},{width:390, frontierBaseline:true},{width:390, frontierAssetFail:true},
+  {width:390, review:true},...[320,390,430].map(width=>({width,shattered:true,review:true,...(width===390?{frontBoard:0}:{})})),{width:390,shattered:true,review:true,frontBoard:1},{width:1120,height:840,shattered:true,review:true,desktop:true},{width:390,height:750,shattered:true,review:true,offline:true},{width:390,height:750,shattered:true,review:true,assetFail:true},...[320,390,430].map(width=>({width,review:true,relayPersonal:true})),{width:390, slow:true},{width:390, frontierBaseline:true},{width:390, frontierAssetFail:true},
   {width:390,citadelAssetFail:true},{width:390,citadelRollback:true},{width:390,citadelMotionFail:true},{width:390,citadelProjectionMismatch:true},
+  ...(process.env.MAP_V3_CASE==="world-intel-layout"?[320,430].map(width=>({width,shattered:true,frontBoard:0,intelOnly:true})):[]),
+  ...(process.env.MAP_V3_CASE==="front-arrival"?["slow","cancel","retry","deny"].map(arrival=>({width:390,shattered:true,frontBoard:0,arrival})):[]),
   ...(scanFixture?[{width:390,scan:true}]:[]),
   ...(process.env.MAP_V3_VIDEO?[{width:390,gesture:true,frontierBaseline:true}]:[]),
- ].filter(s=>!process.env.MAP_V3_CASE||(process.env.MAP_V3_CASE==="shattered"&&s.shattered)||(process.env.MAP_V3_CASE==="personal"&&s.relayPersonal)||(process.env.MAP_V3_CASE==="faction"&&s.factionIntel)||(process.env.MAP_V3_CASE==="cold"&&s.slow)||(process.env.MAP_V3_CASE==="gesture"&&s.gesture)||(process.env.MAP_V3_CASE==="safe"&&s.safe)||(process.env.MAP_V3_CASE==="landscape"&&s.width===844)||(process.env.MAP_V3_CASE==="rf02"&&s.scan)||(process.env.MAP_V3_CASE==="reclamation"&&(s.review||s.safe||[320,430].includes(s.width))))) {
-  const page=await browser.newPage({isMobile:true,hasTouch:true,reducedMotion:!spec.gesture&&spec.width===390&&!spec.safe?"no-preference":"reduce",viewport:{width:spec.width,height:spec.height||844},...(process.env.MAP_V3_VIDEO&&spec.gesture?{recordVideo:{dir:process.env.MAP_V3_VIDEO+"/"+(spec.frontierBaseline?"baseline":"expanded"),size:{width:390,height:844}}}:{})});
+ ].filter(s=>!process.env.MAP_V3_CASE||(process.env.MAP_V3_CASE==="continuity"&&s.continuity)||(process.env.MAP_V3_CASE==="shattered-rotations"&&s.frontBoard!=null)||(process.env.MAP_V3_CASE==="front-arrival"&&s.arrival)||(process.env.MAP_V3_CASE==="shattered-offline"&&s.offline)||(process.env.MAP_V3_CASE==="world-intel-layout"&&s.intelOnly)||(process.env.MAP_V3_CASE==="shattered"&&s.shattered&&!s.continuity)||(process.env.MAP_V3_CASE==="personal"&&s.relayPersonal)||(process.env.MAP_V3_CASE==="faction"&&s.factionIntel)||(process.env.MAP_V3_CASE==="cold"&&s.slow)||(process.env.MAP_V3_CASE==="gesture"&&s.gesture)||(process.env.MAP_V3_CASE==="safe"&&s.safe)||(process.env.MAP_V3_CASE==="landscape"&&s.width===844)||(process.env.MAP_V3_CASE==="rf02"&&s.scan)||(process.env.MAP_V3_CASE==="reclamation"&&(s.review||s.safe||[320,430].includes(s.width))))) {
+  if(process.env.CONTINUITY_ONLY&&Number(process.env.CONTINUITY_ONLY)!==spec.width)continue;
+  if(record&&(spec.width!==390||spec.offline||spec.assetFail))continue;
+  if(process.env.LIVING_FAILURES&&!spec.offline&&!spec.assetFail)continue;
+  const page=await browser.newPage({isMobile:!spec.desktop,hasTouch:true,reducedMotion:!spec.gesture&&spec.width===390&&!spec.safe?"no-preference":"reduce",viewport:{width:spec.width,height:spec.height||844},...(process.env.MAP_V3_VIDEO&&spec.gesture?{recordVideo:{dir:process.env.MAP_V3_VIDEO+"/"+(spec.frontierBaseline?"baseline":"expanded"),size:{width:390,height:844}}}:{})});
   await page.addInitScript(({kill,safe})=>{
    if(kill)window.__AH_WORLD_MAP_V3__=false;
    window.Telegram={WebApp:{...(safe?{isFullscreen:true,safeAreaInset:{top:34,right:5,bottom:24,left:5},contentSafeAreaInset:{top:72,right:8,bottom:20,left:8}}:{}),initData:"fixture",initDataUnsafe:{user:{id:1}},ready(){},expand(){},onEvent(){},offEvent(){},BackButton:{show(){},hide(){},onClick(fn){window.__mapQaTelegramBack=fn}}}};
   },spec);
   page.on("pageerror",e=>console.warn("App:",e.message));
   if(spec.scan)page.on("console",m=>{if(m.type()==="error"&&/RELAY STARTUP|RF02|Texture|Unable/i.test(m.text()))console.log("RF02 browser:",m.text().slice(0,600))});
+  const activeIds=fieldBoards[spec.frontBoard??0];
   const pathRoot="/world-map-v3/24v-rc1/";
-  let assets=0, citadelCandidateRequests=0, failed=false, forgeReads=0, releaseHost;
-  const authorityCalls=[];
-  let scanState="available", frontierCalls=[], relaySaved=false, stageRefresh="steady", shReads=0, foundationReads=0;
+  let assets=0, citadelCandidateRequests=0, failed=false, forgeReads=0, releaseHost,frontReads=0;
+  const authorityCalls=[],detailPaths=[],mapAssetPaths=[];
+  let scanState="available", frontierCalls=[], relaySaved=false;
   if(spec.scan)page.on("dialog",dialog=>dialog.accept());
   const unlockHost=new Promise(resolve=>{releaseHost=resolve});
+  let releaseArrival,arrivalFailure=false;
+  const waitArrival=new Promise(resolve=>{releaseArrival=resolve});
   let releaseState;
   const unlockState=new Promise(resolve=>{releaseState=resolve});
   await page.route("**/*", async route=>{
    const r=route.request(), u=new URL(r.url());
-   if(u.pathname.startsWith(pathRoot))assets++;
+   if(u.pathname.startsWith(pathRoot)){assets++;mapAssetPaths.push(u.pathname)}
+   if(u.pathname.includes("-near-v2-"))detailPaths.push(u.pathname.split("/").at(-1));
    if(spec.slow&&u.pathname===pathRoot+"js/game-host.js")await unlockHost;
    if(spec.slow&&(u.pathname==="/map.json"||u.pathname==="/webapp/state"))await unlockState;
-   if(spec.frontierAssetFail&&u.pathname===pathRoot+"assets/world/expanded-night-010.webp"){failed=true;return route.fulfill({status:503,body:"QA forced unavailable"});}
+   if(spec.frontierAssetFail&&["living-night-010.webp","expanded-night-010.webp"].some(n=>u.pathname===pathRoot+"assets/world/"+n)){failed=true;return route.fulfill({status:503,body:"QA forced unavailable"});}
    if(u.pathname.startsWith(pathRoot+"assets/citadel-continuous-v1/"))citadelCandidateRequests++;
    if(spec.citadelProjectionMismatch&&u.pathname===pathRoot+"assets/citadel-continuous-v1/views.json"){
     const views=JSON.parse(readFileSync("world-map-v3/24v-rc1/assets/citadel-continuous-v1/views.json","utf8"));
@@ -64,26 +84,20 @@ try {
    if(spec.citadelMotionFail&&u.pathname===pathRoot+"assets/citadel-continuous-v1/motion.json"){failed=true;return route.fulfill({status:503,body:"QA motion manifest unavailable"});}
    if((spec.fail||spec.citadelAssetFail)&&u.pathname===pathRoot+"assets/citadel-continuous-v1/view-025.webp"){failed=true;return route.fulfill({status:503,body:"QA forced unavailable"});}
    if(spec.fail&&u.pathname===pathRoot+"assets/citadel/view-025.webp"){failed=true;return route.fulfill({status:503,body:"QA forced unavailable"});}
-   if(spec.shattered&&baseline&&(/\/js\/(game-session|shattered-front)\.js$/.test(u.pathname))){
-    return route.fulfill({contentType:"text/javascript",body:execFileSync("git",["show","39a9a4a2:"+u.pathname.slice(1)],{encoding:"utf8"})});
-   }
+   if(spec.continuity&&process.env.CONTINUITY_FAILURE&&u.pathname.endsWith("/shared-world-continuity-v2/citadel.json"))return route.fulfill({status:503,body:"QA continuity unavailable"});
+   if(spec.assetFail&&u.pathname.endsWith('/shattered-front-terrain-v1/views.json'))return route.fulfill({status:503,body:"QA atlas unavailable"});
    if(spec.shattered && u.pathname.endsWith("/shattered-front") && r.method()==="POST"){
-    shReads++;const scenario=stageRefresh;
-    if(scenario==="slow")await new Promise(r=>setTimeout(r,900));
-    if(scenario==="offline")return route.fulfill({headers:{"access-control-allow-origin":"*"},status:503,json:{ok:false}});
-    const data={schema:"shattered-front.v1",available:true,dominantFaction:"rogue_byte",nextResolutionAt:2_000_000_000,sectors:
-     ["signal_recovery","defense_line","recon_outpost","supply_approach"].map((sector,i)=>({sector,state:i<3?"controlled":"contested",
-      owner:i<3?"rogue_byte":null,fieldRotationAvailable:i<2,personalObjectiveComplete:i===0,influence:i===3?{rogue_byte:2,inner_howl:2}:i===1&&scenario==="changed"?{rogue_byte:1}:{}}))};
+    frontReads++;
+    if(spec.arrival){
+     await waitArrival;
+     if(spec.arrival==="deny")return route.fulfill({headers:{"access-control-allow-origin":"*"},status:401,json:{ok:false,code:"unauthorized"}});
+     if(spec.arrival==="retry"&&!arrivalFailure)return route.fulfill({headers:{"access-control-allow-origin":"*"},status:503,json:{ok:false}});
+    }
+    if(spec.offline&&frontReads>=2)return route.fulfill({headers:{"access-control-allow-origin":"*"},status:503,json:{ok:false}});
+    const data={schema:"shattered-front.v1",available:true,dominantFaction:"rogue_byte",nextResolutionAt:2000000000,sectors:
+     sectorCases.map(([sector,,missionId],i)=>({sector,state:i<3?"controlled":"contested",
+      owner:i<3?"rogue_byte":null,fieldRotationAvailable:activeIds.includes(missionId),missionId,personalObjectiveComplete:i===0,influence:i===3?{rogue_byte:2,inner_howl:2}:{}}))};
     return route.fulfill({headers:{"access-control-allow-origin":"*"},json:data});
-   }
-   if(spec.shattered&&u.pathname.endsWith("/tactical-foundation/state")&&r.method()==="POST"){
-    const scenario=stageRefresh;foundationReads++;
-    if(scenario==="war")return route.fulfill({headers:{"access-control-allow-origin":"*"},json:deploymentFixture});
-    if(scenario==="slow")await new Promise(r=>setTimeout(r,750));
-    if(scenario==="offline")return route.fulfill({headers:{"access-control-allow-origin":"*"},status:503,json:{ok:false}});
-    return route.fulfill({headers:{"access-control-allow-origin":"*"},json:{ok:true,data:{
-     ...deploymentFixture.data,fieldOps:{...deploymentFixture.data.fieldOps,board:{...deploymentFixture.data.fieldOps.board,cycleId:10,nextRotationAt:2_000_000_000},region:{...deploymentFixture.data.fieldOps.region,cycleId:10,pressure:scenario==="changed"?2:3}}
-    }}});
    }
    if(r.method()==="OPTIONS")return route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"POST","access-control-allow-headers":"authorization,content-type"}});
    if(spec.scan&&u.pathname.startsWith("/webapp/world-exploration/")){
@@ -115,6 +129,15 @@ try {
     if(spec.review&&u.pathname.startsWith("/webapp/tactical"))authorityCalls.push(u.pathname);
     if(spec.review&&u.pathname==="/webapp/tactical-foundation/state"){
      const payload=structuredClone(deploymentFixture);
+     if(spec.shattered){
+      const field=payload.data.fieldOps;
+      const cycleId=88+(spec.frontBoard??0);
+      Object.assign(field.board,{cycleId,nextRotationAt:Math.floor(Date.now()/1000)+900,activeMissionIds:activeIds});
+      field.region.cycleId=cycleId;
+      field.veteranOpportunity.cycleId=cycleId;
+      if(spec.frontBoard===1)field.rotationProgress={cycleId,total:3,securedCount:0,
+       clearedMissionIds:[],challengeMissionIds:[],advancedMissionIds:[],frontSecured:false};
+     }
      if(spec.relayPersonal){
       const field=payload.data.fieldOps;
       field.board={...field.board,reportVersion:3,nextRotationAt:Math.floor(Date.now()/1000)+900,
@@ -130,7 +153,7 @@ try {
    return u.origin===url?route.continue():route.abort();
   });
   try {
-   await page.goto(url+"/__world_map_v3"+(spec.query||(spec.frontierBaseline?"?frontier=baseline":spec.citadelRollback?"?citadel=baseline":"")),{waitUntil:"domcontentloaded"});
+   await page.goto(url+"/__world_map_v3"+(spec.query||((process.env.CONTINUITY_BASELINE&&spec.continuity)?"?continuity=baseline":spec.frontierBaseline?"?frontier=baseline":spec.citadelRollback?"?citadel=baseline":""))+(!spec.continuity&&spec.frontBoard==null?((spec.query||spec.frontierBaseline||spec.citadelRollback)?"&":"?")+"continuity=baseline":""),{waitUntil:"domcontentloaded"});
    await page.waitForFunction(()=>window.HomeNav&&window.MapSectionsV2&&window.closeMapCanonical&&window.DevFresh);
    if(spec.safe) {
     await page.evaluate(()=>window.DevFresh.init({apiPost:async()=>({ok:true,eligible:true,active:false})}));
@@ -179,68 +202,368 @@ try {
     continue;
    }
    await frameElement.waitFor({state:"visible",timeout:15000});
+   if(spec.continuity){
+    const baseline=process.env.CONTINUITY_BASELINE==='1';
+    await page.evaluate(()=>window.LunarWorld.ingest({data:{worldLunarState:{
+     phase:"rising",nextPhase:"convergence",nextTransitionAt:Math.floor(Date.now()/1000)+7200
+    }}}));
+    await frame.locator("#moon-read").tap();
+    const lunar=frame.locator("#lunar-intel");
+    await lunar.getByText("NEXT ASTRONOMICAL FULL MOON").waitFor();
+    assert.equal(await lunar.locator("#moon-game-state").innerText(),"Rising");
+    assert.match(await lunar.locator("#moon-game-next").innerText(),/^Convergence /);
+    await lunar.getByText("Next resolution",{exact:true}).waitFor({timeout:7000});
+    assert.match(await lunar.locator("#moon-faction-state").innerText(),/Next resolution/);
+    assert.match(await lunar.locator("#moon-faction-time").innerText(),/18 May 2033.*03:33 UTC/);
+    if(evidence&&spec.width===390)await page.screenshot({path:evidence+"/lunar-intel-three-clocks.png"});
+    const detailLighting=process.env.CONTINUITY_DETAIL_MATRIX;
+    if(detailLighting)await lunar.getByRole("button",{name:detailLighting==="night"?"Night":"Day",exact:true}).tap();
+    else await lunar.getByRole("button",{name:"Close sky"}).tap();
+    const get=()=>frame.locator("#stage").evaluate(()=>({yaw:window.__livingQA.angle,zoom:window.__livingQA.zoom,motion:window.__livingQA.motionReady,cache:window.__livingQA.cache}));
+    for(const id of ["citadel","blackglass_reach","iron_march","locked_horizons"]){
+     const entryAssetIndex=mapAssetPaths.length;
+     const openedAt=Date.now();
+     await frame.locator('#world-labels [data-region="'+id+'"]').tap();
+     const stage=frame.locator("#stage");
+     await stage.locator('#canvas-host canvas').waitFor();
+     await frame.locator("#loading").waitFor({state:"hidden",timeout:18000});
+     const readyMs=Date.now()-openedAt;
+     const ctx=await stage.getAttribute("data-regional-context");
+     if(process.env.CONTINUITY_FAILURE){
+      assert.equal(ctx,"citadel");assert.equal(await frame.locator("#pins > button").count(),7);
+      console.log("PASS unavailable shared atlas: native old Citadel and its seven POIs remain available");
+      break;
+     }
+     if(!baseline)assert.equal(ctx,"continuous-world",id);
+     await page.waitForTimeout(420);
+     const state0=await get();assert(Math.abs(state0.zoom-1)<.04);
+     if(detailLighting){
+      const canvas=stage.locator("#canvas-host canvas");
+      await stage.locator('canvas[data-close-detail="true"]').waitFor({state:"visible",timeout:9000});
+      await page.waitForTimeout(350);
+      if(process.env.CONTINUITY_LANDMARKS){
+        const result=await stage.evaluate(async()=>{
+          const until=performance.now()+4500;
+          while(window.__livingQA.landmarkStrokes===0&&performance.now()<until)await new Promise(r=>setTimeout(r,45));
+          return {strokes:window.__livingQA.landmarkStrokes,pins:window.__livingQA.pins};
+        });
+        assert(result.strokes>0&&result.strokes<=10,JSON.stringify({id,result}));
+        assert(result.pins>=4,id);
+        const places=frame.getByRole("button",{name:"Places",exact:true});
+        await places.tap();
+        await frame.getByRole("button",{name:"Hide map pins",exact:true}).tap();
+        assert.equal(await frame.locator("#pins").isHidden(),true);
+        assert.equal((await get()).yaw,state0.yaw);
+        assert.equal((await get()).zoom,state0.zoom);
+        if(evidence&&spec.width===390)await page.screenshot({path:evidence+"/architecture-"+detailLighting+"-"+id+".png"});
+        await places.tap();
+        await frame.getByRole("button",{name:"Show map pins",exact:true}).tap();
+        assert.equal(await frame.locator("#pins").isVisible(),true);
+        console.log("PASS projected infrastructure and pin toggle",id,detailLighting,spec.width,result);
+      }
+      if(process.env.CONTINUITY_ENTRY){
+       const paths=mapAssetPaths.slice(entryAssetIndex);
+       assert(!paths.some(path=>/\/(citadel-continuous-v1|shattered-front-terrain-v1|iron-march-continuous-v1|blackglass-continuous-v1)\/(view|night)-025\.webp$/.test(path)),paths.join(' '));
+       assert(paths.some(path=>path.includes('/landmark-data/'+id+'.json')),paths.join(' '));
+       if(id==='locked_horizons')assert(!paths.some(path=>path.endsWith('/locked_horizons/scene.json')),paths.join(' '));
+      }
+      const current=await stage.evaluate(()=>window.__livingQA.detail);
+      assert(current.bytes>0&&current.bytes+current.reserved<=16*1024*1024);
+      const nearNames=detailPaths.filter(name=>name.startsWith(id+"-near-v2-"));
+      assert(nearNames.some(name=>name.includes(detailLighting==="night"?"night-025":"view-025")),JSON.stringify({detailPaths,nearNames}));
+      assert(!nearNames.some(name=>name.includes(detailLighting==="night"?"view-025":"night-025")));
+      const nearTransfer=nearNames.map(pick=>({pick,size:readFileSync("world-map-v3/24v-rc1/assets/shared-world-continuity-v2/"+pick).byteLength}));
+      if(evidence&&spec.width===390)await page.screenshot({path:evidence+"/detail-"+detailLighting+"-"+id+".png"});
+      let finalAngle=25;
+      if(process.env.CONTINUITY_DETAIL_ARC){
+        const box=await stage.boundingBox(),sx=box.x+box.width*.54,sy=box.y+Math.min(150,box.height*.24);
+        const raf=stage.evaluate(()=>new Promise(done=>{
+          const samples=[];let start=0,previous=0;
+          const tick=t=>{if(!start)start=t;if(previous)samples.push(t-previous);previous=t;
+            if(t-start<850)requestAnimationFrame(tick);else done(samples);};
+          requestAnimationFrame(tick);
+        }));
+        await page.mouse.move(sx,sy);await page.mouse.down();
+        await page.mouse.move(sx-161,sy,{steps:16});await page.mouse.up();
+        await stage.locator('canvas[data-close-detail="true"]').waitFor({state:"visible",timeout:9000});
+        finalAngle=115;
+        assert.equal((await get()).yaw,finalAngle);
+        assert(detailPaths.includes(id+"-near-v2-"+(detailLighting==="night"?"night":"view")+"-115.webp"));
+        const steps=(await raf).sort((a,b)=>a-b);
+        const detailStats=await stage.evaluate(()=>window.__livingQA.detail);
+        assert(detailStats.bytes+detailStats.reserved<=16*1024*1024);
+        console.log("PASS matched quarter-turn",id,detailLighting,"Chromium RAF samples",steps.length,"p95ms",steps[Math.min(steps.length-1,Math.floor(steps.length*.95))],"detail cache",detailStats);
+      }
+      if(process.env.CONTINUITY_FULL_ORBIT){
+        const orbitStart=performance.now();let peak=0;const settles=[];
+        const box=await stage.boundingBox();
+        const sx=box.x+box.width*.23,sy=box.y+Math.min(148,box.height*.24);
+        for(let n=1;n<=24;n++){
+          const angle=(25+n*15)%360;
+          const started=performance.now();
+          // Real drag; 27 CSS pixels crosses exactly one authored 15-degree step.
+          await page.mouse.move(sx,sy);await page.mouse.down();
+          await page.mouse.move(sx-27,sy,{steps:4});await page.mouse.up();
+          await frame.locator('#stage').evaluate(async(stage,angle)=>{
+            const until=performance.now()+9000;
+            while(performance.now()<until){
+              if(window.__livingQA?.angle===angle&&stage.querySelector('canvas[data-close-detail="true"]'))return;
+              await new Promise(resolve=>setTimeout(resolve,30));
+            }
+            throw Error('Matched detail does not appear at '+angle+' (last angle '+window.__livingQA?.angle+')');
+          },angle);
+          const check=await stage.evaluate(()=>window.__livingQA);
+          assert.equal(check.angle,angle);
+          assert(check.detail.bytes>0&&check.detail.bytes+check.detail.reserved<=16*1024*1024);
+          peak=Math.max(peak,check.detail.bytes+check.detail.reserved);
+          const kind=detailLighting==="night"?"night":"view";
+          const asset=id+"-near-v2-"+kind+"-"+String(angle).padStart(3,"0")+".webp";
+          assert(detailPaths.includes(asset),asset);
+          settles.push(performance.now()-started);
+          if(evidence&&[115,205,295].includes(angle))await page.screenshot({path:evidence+"/detail-"+detailLighting+"-"+id+"-"+angle+".png"});
+        }
+        console.log("PASS complete near orbit",id,detailLighting,"detail cache peak bytes",peak,"scripted seconds",((performance.now()-orbitStart)/1000).toFixed(2),"p95 drag-to-matched-draw ms",Math.round(settles.sort((a,b)=>a-b)[22]));
+      }
+      await frame.getByRole("button",{name:"Zoom out",exact:true}).tap();
+      await page.waitForTimeout(350);
+      const faded=Number(await canvas.getAttribute("data-near-opacity"));
+      assert(faded>0&&faded<1,"detail crossfade is continuous through intermediate zoom");
+      for(let i=0;i<4;i++)await frame.getByRole("button",{name:"Zoom out",exact:true}).tap();
+      await stage.locator('canvas[data-close-detail="true"]').waitFor({state:"hidden"});
+      assert.equal((await get()).yaw,finalAngle);
+      await frame.locator("#world").tap();
+      await frame.getByRole("heading",{name:"The Frontier",exact:true}).waitFor();
+      console.log("PASS near matrix first pose",spec.width,id,detailLighting,"fractional step",faded,"cache",current.bytes,"transfer",nearTransfer);
+      continue;
+     }
+     if(process.env.CONTINUITY_DETAIL_PILOT){
+      await stage.locator('canvas[data-close-detail="true"]').waitFor({state:"visible",timeout:5000});
+      if(evidence)await page.screenshot({path:evidence+"/detail-pilot-"+id+"-default.png"});
+      console.log("PASS on-demand matched near tile "+id);
+      break;
+     }
+     if(evidence&&spec.width===390)await page.screenshot({path:evidence+"/"+(baseline?"before":"after")+"-"+id+"-default.png"});
+     const minus=frame.getByRole("button",{name:"Zoom out",exact:true});
+     for(let i=0;i<6;i++)await minus.tap();
+     const zoomMin=await get();assert(Math.abs(zoomMin.zoom-.68)<.04);
+     await page.waitForTimeout(300);
+     const alphaHoles=await stage.locator('#canvas-host canvas').evaluate(c=>{
+      const d=c.getContext("2d").getImageData(0,0,c.width,c.height).data;let total=0,clear=0;
+      for(let y=3;y<c.height;y+=11)for(let x=3;x<c.width;x+=11){total++;if(d[(y*c.width+x)*4+3]<235)clear++;}
+      return (clear/Math.max(1,total)*100).toFixed(2);
+     });
+     if(!baseline)assert(Number(alphaHoles)<.15,"Uncovered runtime viewport "+id+" "+alphaHoles);
+     if(evidence&&spec.width===390)await page.screenshot({path:evidence+"/"+(baseline?"before":"after")+"-"+id+"-min.png"});
+     const box=await stage.boundingBox();
+     const sx=box.x+box.width*.53,sy=box.y+box.height*.48;
+     await page.mouse.move(sx,sy);await page.mouse.down();
+     await page.mouse.move(sx+90,sy+13,{steps:14});await page.mouse.up();
+     await page.waitForTimeout(210);
+     const turn=await get();assert.notEqual(turn.yaw,zoomMin.yaw);
+     assert(turn.cache<=2);
+     const plus=frame.getByRole("button",{name:"Zoom in",exact:true});
+     for(let i=0;i<15;i++)await plus.tap();
+     const zoomMax=await get();assert(Math.abs(zoomMax.zoom-3.1)<.1);
+     await frame.getByRole("button",{name:"Reset view",exact:true}).tap();
+     await frame.getByRole("button",{name:"Places",exact:true}).tap();
+     assert((await frame.locator('#place-list > button').count())>=4);
+     await frame.getByRole("button",{name:"Close places",exact:true}).tap();
+     await frame.locator("#world").tap();
+     await frame.getByRole("heading",{name:"The Frontier",exact:true}).waitFor();
+     console.log("PASS",baseline?"baseline":"continuous",spec.width,id,"zoom .68→3.1, angle",zoomMin.yaw,"→",turn.yaw,"cache",turn.cache,"region ready ms",readyMs,"clear pixels %",alphaHoles);
+    }
+    await page.close();continue;
+   }
+     if(spec.arrival){
+    const region=frame.locator("#region"), marker=frame.locator('#world-labels button[data-region="locked_horizons"]');
+    const note=frame.locator("#front-arrival");
+    await marker.tap();
+    assert.match(await note.innerText(),/Checking Shattered Front/);
+    assert(await region.isHidden());
+    if(spec.arrival==="cancel"){
+      await page.keyboard.press("Escape");
+      assert.equal(await note.innerText(),"");
+    }
+    releaseArrival();
+    if(spec.arrival==="deny"){
+      await note.filter({hasText:"unavailable for this session"}).waitFor();
+      assert(await region.isHidden());
+    }else{
+      if(spec.arrival==="retry"){
+       await note.filter({hasText:"Tap the region to retry"}).waitFor();
+       assert(await region.isHidden());
+       arrivalFailure=true;await marker.tap();
+      }else if(spec.arrival==="cancel"){
+       await marker.and(frame.locator(".shattered-open")).waitFor();
+       assert(await region.isHidden());
+       await marker.tap();
+      }
+      await region.getByRole("heading",{name:"Shattered Front",exact:true}).waitFor();
+      await region.locator("#stage[data-regional-context='continuous-world']").waitFor();
+      assert.equal(await region.locator("#pins button").count(),4);
+      assert.equal(await region.locator("dialog").count(),0);
+      await frame.locator("#world").tap();
+      await marker.tap();
+      await region.locator("#stage[data-regional-context='continuous-world']").waitFor();
+      assert.equal(await region.locator("#pins button").count(),4);
+    }
+    console.log("PASS authenticated Shattered Front arrival",spec.arrival);
+    await page.close();continue;
+   }
    if(spec.shattered){
     const label=frame.locator('#world-labels button[data-region="locked_horizons"].shattered-open');
+    const overview=frame.locator("#world-stage");
+    assert.equal(await overview.getAttribute("data-frontier-art"),"living");
+    for(const neutral of ["Citadel","Blackglass Reach","Iron March"]){
+     const entry=frame.locator("#world-labels button").filter({hasText:neutral});
+     assert(await entry.isVisible());
+     assert.equal(await entry.locator(".shattered-sigil").count(),0);
+    }
     await label.waitFor({state:"visible"});
     assert.equal(await label.locator("img[alt='Rogue Byte']").count(),1);
-    await label.tap();
-    const dialog=frame.getByRole("dialog",{name:"Shattered Front"});
-    await dialog.waitFor();
-    const row=dialog.getByRole("listitem").nth(1);
-    await dialog.getByText(/Your Field Ops PvE pressure: 3\/3/).waitFor();
-    const visibleAction=row.getByRole("button",{name:/Review War Table/});
-    await visibleAction.evaluate(el=>el.focus());
-    const setup=await dialog.evaluate(el=>{
-     el.scrollTop=Math.min(360,el.scrollHeight-el.clientHeight);
-     const initial=el.querySelector("li:nth-child(2) button");
-     el.__testAnchor={initial,scroll:el.scrollTop,height:el.clientHeight,y:el.getBoundingClientRect().y};
-     return [el.__testAnchor.scroll,el.__testAnchor.height];
-    });
-    assert(setup[0]>30);
-    const readLayout=()=>dialog.evaluate(el=>({
-      scroll:el.scrollTop,height:el.clientHeight,y:el.getBoundingClientRect().y,origY:el.__testAnchor.y,
-      node:el.__testAnchor.initial===el.querySelector("li:nth-child(2) button"),
-      focus:document.activeElement===el.__testAnchor.initial,
-      pressure:el.textContent.includes("Your Field Ops PvE pressure: 3/3")
-    }));
-    const refresh=()=>page.evaluate(()=>window.dispatchEvent(new Event("ah:profile-updated")));
-    stageRefresh="slow";await refresh();await page.waitForTimeout(190);
-    const pending=await readLayout();
-    if(baseline){
-     assert(!pending.pressure&&!pending.node&&pending.scroll<setup[0],JSON.stringify(pending));
-     console.log("REPRODUCED #494 pressure removal, DOM replacement and scroll reset "+JSON.stringify(pending));
+    let cdp=null,shots=[];
+    if(record){
+     cdp=await page.context().newCDPSession(page);
+     cdp.on("Page.screencastFrame", f=>{
+      const n=shots.length;if(n<900){
+       const file=record+"/"+String(n).padStart(4,"0")+".jpg";writeFileSync(file,Buffer.from(f.data,"base64"));shots.push([file,f.metadata.timestamp]);
+      }
+      void cdp.send("Page.screencastFrameAck",{sessionId:f.sessionId}).catch(()=>{});
+     });
+     await cdp.send("Page.startScreencast",{format:"jpeg",quality:80,maxWidth:390,maxHeight:844,everyNthFrame:1});
+     await page.waitForTimeout(700);
+    }
+    if(evidence&&!spec.offline&&!spec.assetFail)await page.screenshot({path:evidence+"/Frontier_Overview_QA_"+spec.width+".png"});
+    if(process.env.WORLD_INTEL_V3&&spec.frontBoard!=null){
+     await frame.getByRole("button",{name:"Frontier Intel",exact:true}).tap();
+     const situation=frame.locator(".world-intel");
+     assert(await situation.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+     const signal=situation.locator(".world-intel-sector").filter({hasText:"Signal Relay"});
+     const supply=situation.locator(".world-intel-sector").filter({hasText:"Supply Approach"});
+     assert.match(await situation.innerText(),/Next resolution: .* UTC/);
+     assert.match(await signal.innerText(),/Your PvE objective: completed/);
+     assert.match(await signal.innerText(),/Communications · restore a usable relay signal/);
+     assert.equal(await supply.getAttribute("data-available"),String(spec.frontBoard===1));
+     assert.match(await supply.innerText(),/Your PvE objective: not yet completed/);
+     assert.match(await supply.innerText(),/Window influence: Rogue Byte 2\/2 · Inner Howl 2\/2/);
+     assert.match(await supply.innerText(),spec.frontBoard===1?/Available now/:/Not in the current Field Ops rotation/);
+     if(evidence)await page.screenshot({path:evidence+"/world-intel-board-"+spec.frontBoard+".png"});
+     const shortcut=situation.getByRole("button",{name:"Inspect available Supply Approach",exact:true});
+     if(spec.frontBoard===1){assert(await shortcut.isVisible());await shortcut.tap()}
+     else{assert(await shortcut.isHidden());await supply.getByRole("button",{name:"Inspect Supply Approach",exact:true}).tap()}
+     await frame.locator("#region").getByRole("heading",{name:"Supply Approach",exact:true}).waitFor();
+     assert.equal(await page.locator("#tacticalOpsRoot").isVisible(),false);
+     assert.equal(await situation.isVisible(),false);
+     console.log("PASS World Intel board",spec.frontBoard,"width",spec.width,"separate personal/shared state; inspect exact sector without starting");
+     if(spec.intelOnly){await page.close();continue;}
+    }else await label.tap();
+    const region=frame.locator("#region");
+    await region.waitFor({state:"visible"});
+    const stage=region.locator("#stage");
+    await stage.locator("#canvas-host canvas").waitFor();
+    if(spec.assetFail){
+     await frame.getByText("Live sector terrain unavailable. Return to the overview and retry.",{exact:true}).waitFor({state:"attached"});
+     assert.equal(await region.locator('#pins button').count(),0);
+     console.log("PASS atlas failure: old orbit; no incorrect entry");
      await page.close();continue;
     }
-    const stable=sample=>{assert.equal(sample.scroll,setup[0]);assert.equal(sample.height,setup[1]);assert.equal(sample.y,sample.origY);assert(sample.node);};
-    stable(pending);assert(pending.pressure&&pending.focus);
-    await refresh();await refresh();await page.waitForTimeout(1020);
-    stable(await readLayout());
-    stageRefresh="offline";await refresh();
-    await dialog.getByText("Last confirmed view · waiting for connection.").waitFor({state:"attached"});
-    const disconnected=await readLayout();stable(disconnected);assert(disconnected.pressure);
-    assert(await visibleAction.isDisabled());
-    stageRefresh="changed";await refresh();
-    await row.getByText("Faction influence: Rogue Byte 1/2").waitFor({state:"attached"});
-    await dialog.getByText(/Your Field Ops PvE pressure: 2\/3/).waitFor({state:"attached"});
-    stable(await readLayout());assert(await visibleAction.isEnabled());
-    assert(shReads>=4&&foundationReads>=4);
-    await dialog.evaluate(el=>{el.scrollTop=el.querySelector("li:nth-child(2)").offsetTop-60});
-    await visibleAction.evaluate(el=>el.addEventListener("click",()=>{
-     window.parent.__qaWarTableScroll=el.closest("li").getBoundingClientRect().top-el.closest("dialog").getBoundingClientRect().top;
-    },{once:true,capture:true}));
-    stageRefresh="war";await visibleAction.tap();
-    const beforeReturn=await page.evaluate(()=>window.__qaWarTableScroll);
-    await frameElement.waitFor({state:"detached"});
-    await page.locator("#tacticalOpsRoot .t-wtv2-wordmark").waitFor({timeout:20000});
-    await page.keyboard.press("Escape");
-    await page.locator("#tacticalOpsRoot").waitFor({state:"hidden"});
-    await open();
-    await frameElement.waitFor({state:"visible"});
-    await dialog.waitFor();
-    const restored=await dialog.evaluate(el=>el.querySelector("li:nth-child(2)").getBoundingClientRect().top-el.getBoundingClientRect().top);
-    assert(Math.abs(restored-beforeReturn)<6,JSON.stringify({restored,beforeReturn}));
-    if(evidence)await page.screenshot({path:evidence+"/V1_Stable_QA_"+spec.width+".png"});
-    console.log("PASS V1 "+spec.width+" px: slow/overlap/outage/recovery, stable node/focus/scroll/height, War Table return");
+    await region.locator("#front-cycle").filter({hasText:"Regional control: Rogue Byte"}).waitFor({state:"visible"});
+    assert.equal(await region.locator("#pins button").count(),4);
+    assert.equal(await region.locator("dialog").count(),0);
+    if(evidence&&!spec.offline)await page.screenshot({path:evidence+"/Frontier_Region_QA_"+spec.width+".png"});
+    const read=()=>frame.locator("#stage").evaluate(()=>[window.__livingQA?.angle,window.__livingQA?.zoom,window.__livingQA?.cache,window.__livingQA?.motionReady]);
+    await page.waitForTimeout(300);
+    const before=await read();
+    if(record)await page.waitForTimeout(800);
+    const box=await stage.boundingBox();
+    await page.mouse.move(box.x+box.width*.5,box.y+box.height*.61);
+    await page.mouse.down();await page.mouse.move(box.x+box.width*.5+95,box.y+box.height*.61,{steps:10});await page.mouse.up();
+    await page.waitForTimeout(460);
+    const rotated=await read();
+    assert.notEqual(rotated[0],before[0],"real canvas yaw updates");
+    await region.getByRole("button",{name:"Zoom in",exact:true}).tap();
+    assert((await read())[1]>rotated[1]);
+    await region.getByRole("button",{name:"Reset view",exact:true}).tap();
+    const openSector=async name=>{
+     await region.getByRole("button",{name:"Places",exact:true}).tap();
+     await region.locator("#place-list").getByRole("button",{name:"Inspect "+name,exact:true}).tap();
+     await region.getByRole("heading",{name,exact:true}).waitFor({state:"visible"});
+    };
+    await openSector("Supply Approach");
+    assert(await region.getByText("Contested · Window influence: Rogue Byte 2/2 · Inner Howl 2/2",{exact:true}).isVisible());
+    assert.equal(await region.getByRole("button",{name:"Review Operation for Supply Approach"}).isEnabled(),activeIds.includes("field-rearguard"));
+    await region.locator("#pins [data-id=signal_recovery]").tap();
+    await region.getByRole("heading",{name:"Signal Relay",exact:true}).waitFor({state:"visible"});
+    assert(await region.getByText(/Your PvE objective: completed/).isVisible());
+    const chosen=region.getByRole("button",{name:"Review Operation for Signal Relay"});
+    assert.equal(await chosen.isEnabled(),activeIds.includes("field-relay-recovery"));
+    if(evidence&&!spec.offline)await page.screenshot({path:evidence+"/Frontier_Sector_QA_"+spec.width+".png"});
+    assert(await region.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+    if(spec.offline){
+     if(process.env.WORLD_INTEL_V3){
+      await frame.getByRole("button",{name:"Frontier Intel",exact:true}).tap();
+      await frame.locator(".world-intel-sector").first().evaluate(e=>{e.dataset.qaStable="true"});
+     }
+     await page.evaluate(()=>window.dispatchEvent(new Event("ah:profile-updated")));
+     await region.getByText("Last confirmed view · waiting for connection.",{exact:true}).waitFor({state:"visible"});
+     assert(await chosen.isDisabled());
+     assert(await region.getByText(/Your PvE objective: completed/).isVisible());
+     assert.equal(await region.locator("#pins [data-id=signal_recovery]").count(),1);
+     if(process.env.WORLD_INTEL_V3){
+      const drawer=frame.locator(".world-intel");
+      assert.match(await drawer.innerText(),/Last confirmed view/);
+      assert.match(await drawer.locator('[data-qa-stable="true"]').innerText(),/Your PvE objective: completed/);
+      assert.equal(await drawer.getByText(/Available now/).count(),0);
+      assert.equal(await drawer.locator(".world-intel-quick:visible").count(),0);
+      console.log("PASS stale World Intel retains its existing rows and private result");
+     }
+     console.log("PASS disconnect: retain same-account result, mark stale, disable operation");
+     await page.close();continue;
+    }
+    const brief=page.locator("#tacticalOpsRoot [data-operation-plate='briefing']");
+    const available=sectorCases.filter(([,,id])=>activeIds.includes(id));
+    for(const [,name,id,title] of sectorCases){
+     if(record&&!activeIds.includes(id))continue;
+     if(name!=="Signal Relay"||!await region.getByRole("heading",{name,exact:true}).isVisible())await openSector(name);
+     const button=region.getByRole("button",{name:"Review Operation for "+name,exact:true});
+     if(!activeIds.includes(id)){
+      assert(await button.isDisabled(),id+" must not open outside the server rotation");
+      continue;
+     }
+     if(record)await page.waitForTimeout(950);
+     await button.tap();
+     await frameElement.waitFor({state:"detached",timeout:12000}).catch(async error=>{
+      throw Error(id+" did not open: "+await region.locator("#entry-status").textContent().catch(()=>"unavailable"),{cause:error});
+     });
+     await brief.getByRole("heading",{name:title,exact:true}).waitFor({timeout:20000});
+     assert.equal(await brief.locator(".t-kicker").textContent(),"FIELD OPS · BRIEFING");
+     const overview=page.locator("#tacticalOpsRoot [aria-label='Mission overview']");
+     if(id==="field-relay-intercept"){
+      assert.match(await overview.innerText(),/defeat the courier before it reaches the marked exit/i);
+      assert(await overview.getByRole("button",{name:"LOCK SQUAD · REVIEW FORMATION",exact:true}).isVisible());
+     }
+     if(id==="field-rearguard")assert.match(await overview.innerText(),/survive through round 5|through 5 rounds/i);
+     // The brief may request established read-only projections, never start,
+     // mutate, or settle a Tactical Ops operation.
+     assert.deepEqual(authorityCalls.filter(path=>!["/webapp/tactical-foundation/state","/webapp/tactical-foundation/shattered-front",
+      "/webapp/tactical-foundation/campaign/replay/state","/webapp/tactical-foundation/campaign/preview/state"].includes(path)),[]);
+     if(record){
+      await page.waitForTimeout(500);await cdp.send("Page.stopScreencast");
+      writeFileSync(record+"/frames.txt",shots.map(([file,t],i)=>"file "+file+"\nduration "+(i+1<shots.length?Math.max(.033,Math.min(2,shots[i+1][1]-t)):.2)).join("\n")+"\nfile "+shots.at(-1)[0]+"\n");
+      break;
+     }
+     await page.keyboard.press("Escape");
+     await page.keyboard.press("Escape");
+     await page.locator("#tacticalOpsRoot").waitFor({state:"hidden"});
+     await open();
+     await frameElement.waitFor({state:"visible"});
+     await frame.getByRole("heading",{name,exact:true}).waitFor({timeout:15000});
+    }
+    if(!record){
+     await frame.locator("#world").tap();
+     await frame.getByRole("heading",{name:"The Frontier",exact:true}).waitFor({state:"visible"});
+    }
+    console.log("PASS Living Frontier "+spec.width+" board "+(spec.frontBoard??0)+": "+available.map(x=>x[2]).join(", ")+" exact briefs and sector return without mutation; camera yaw "+before[0]+" → "+rotated[0]+"; assets requested "+assets);
     await page.close();
     continue;
    }
@@ -281,12 +604,12 @@ try {
     assert.equal(await frame.getByText(label,{exact:true}).isVisible(),false);
    }
    const fallback=spec.frontierBaseline||spec.frontierAssetFail;
-   assert.equal(await frame.locator("#world-stage").getAttribute("data-frontier-art"),fallback?"baseline":"expanded");
+   assert.equal(await frame.locator("#world-stage").getAttribute("data-frontier-art"),fallback?"baseline":"living");
    if(!fallback && spec.width<=430){
     // The terrain framing must leave more than a touch target: each surveyed
     // area's bounded inner scene (including east Blackglass structures) fits.
     const bbox=await frame.locator("#world-plate").evaluate(async plate=>{
-     const [m]=await fetch("./assets/world/expanded-views.json").then(r=>r.json());
+     const [m]=await fetch("./assets/world/living-views.json").then(r=>r.json());
      const clip=plate.parentElement.getBoundingClientRect(), bounds=plate.getBoundingClientRect();
      const visible=p=>{
       const x=bounds.x+p[0]*bounds.width,y=bounds.y+p[1]*bounds.height;

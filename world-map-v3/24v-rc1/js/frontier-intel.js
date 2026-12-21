@@ -1,22 +1,80 @@
 import {projectFrontier,ACCESS_LABELS,attachFrontierProgression} from './progression.js?v=world-reclamation-v1-faction-intel-v1-relay-field-v1';
+import {projectWorldIntel} from './world-intel.mjs?v=1';
 const embedded=new URLSearchParams(location.search).get('embedded')==='1';
 const QA_PROFILES={}; // QA profiles intentionally excluded from game runtime
 const el=(tag,cls,txt)=>{let x=document.createElement(tag);if(cls)x.className=cls;if(txt!=null)x.textContent=txt;return x};
 const by=id=>document.getElementById(id);
 const stageName={1:'Base',2:'Trained',3:'Signature',4:'Veteran'};
-export function makeIntel(onChange,{reviewWarTable}={}){
+export function makeIntel(onChange,{reviewWarTable,inspectSector}={}){
  let profile=embedded?'game':'neutral',view=projectFrontier(),gameBinding=null;
  const select=by('intel-profile'),summary=by('intel-summary'),consoleBody=by('intel-body'),mode=by('intel-mode');
+ const situation=el('section','intel-card world-intel');
+ const head=el('h3','intel-caption','SHATTERED FRONT · WORLD INTEL');
+ const condition=el('p','intel-empty'), clock=el('p','intel-empty');
+ const player=el('p','intel-empty'), availability=el('p','world-intel-availability'), warning=el('p','intel-empty');
+ warning.setAttribute('role','status');
+ const rows=el('div','world-intel-rows'), fast=el('div','world-intel-fast'), cells=new Map();
+ situation.append(head,condition,clock,player,availability,fast,rows,warning);
+ const progress=el('div','intel-grid');
+ consoleBody.append(situation,progress);
+ let progressKey='';
+ const write=(node,text)=>{if(node.textContent!==text)node.textContent=text};
+ function displayWorld(){
+  const model=profile==='game'?projectWorldIntel(view):null;
+  situation.hidden=!model;
+  if(!model){rows.replaceChildren();fast.replaceChildren();cells.clear();warning.textContent='';return}
+  const stale=model.status==='last-confirmed';
+  write(condition,(stale?'Last confirmed view. ':model.status==='syncing'?'Operations syncing. ':'')+
+    'Regional control: '+(model.control??'none'));
+  write(clock,model.resolution===null?'Resolution time unconfirmed.':
+    (stale?'Last reported resolution: ':'Next resolution: ')+new Date(model.resolution*1000).toISOString().slice(0,16).replace('T',' ')+' UTC');
+  write(player,model.pressure===null?'Your Field Ops pressure: unconfirmed':'Your Field Ops pressure: '+model.pressure+'/3');
+  const available=model.sectors.filter(s=>s.isInRotation);
+  write(availability,model.status!=='confirmed'?'Current operation availability unconfirmed.':
+    available.length?'Available objectives':'No confirmed objectives in this rotation.');
+  for(const sector of model.sectors){
+   if(!cells.has(sector.id)){
+    const article=el('article','world-intel-sector'),label=el('b','',sector.name);
+    const objective=el('span','world-intel-objective'),personal=el('span','world-intel-personal'),shared=el('span','');
+    const strategy=el('span','world-intel-strategy',sector.strategy);
+    const open=el('button','button intel-review','Inspect '+sector.name);
+    const shortcut=el('button','button world-intel-quick',sector.name);
+    shortcut.setAttribute('aria-label','Inspect available '+sector.name);
+    shortcut.type=open.type='button';
+    shortcut.onclick=open.onclick=async()=>{
+     shortcut.disabled=open.disabled=true;write(warning,'');
+     try{if(!await inspectSector?.(sector.id))write(warning,'Could not open this sector. Reopen the map and try again.')}
+     catch{write(warning,'Could not open this sector. Try again.')}
+     finally{shortcut.disabled=open.disabled=false}
+    };
+    article.append(label,objective,strategy,personal,shared,open);rows.append(article);fast.append(shortcut);
+    cells.set(sector.id,{article,objective,personal,shared,shortcut});
+   }
+   const parts=cells.get(sector.id);
+   parts.shortcut.hidden=!sector.isInRotation;
+   parts.article.dataset.available=String(sector.isInRotation);
+   parts.personal.dataset.complete=String(sector.personalComplete);
+   write(parts.objective,sector.isInRotation?'Available now · '+sector.goal:stale||model.status==='syncing'?'Current rotation not confirmed.':'Not in the current Field Ops rotation.');
+   write(parts.personal,'Your PvE objective: '+(sector.personalComplete?'completed':'not yet completed'));
+   write(parts.shared,(stale?'Last confirmed window influence: ':'Window influence: ')+sector.windowInfluence+' · '+sector.control);
+  }
+  for(const [id,s] of cells)if(!model.sectors.some(sector=>sector.id===id)){s.article.remove();s.shortcut.remove();cells.delete(id)}
+ }
+ by('frontier-intel').addEventListener('toggle',displayWorld);
  for(const [id,p] of Object.entries(QA_PROFILES)){let o=el('option','',p.label);o.value=id;select.append(o)}
  select.value=profile;
  const display=()=>{
   const game=profile==='game',sample=profile!=='neutral'&&!game;
   mode.textContent=game?'':sample?'QA SNAPSHOT · NOT LIVE':'NO PLAYER DATA';
   mode.classList.toggle('sample',sample);
-  summary.textContent=game?'Your companion, Pack Mastery, and missions':sample?QA_PROFILES[profile].label:'Player progression unavailable';
+  summary.textContent=game?(view.shatteredFront?'Current operations and confirmed impact':'Your companion, Pack Mastery, and missions'):sample?QA_PROFILES[profile].label:'Player progression unavailable';
   by('intel-profile').parentElement.hidden=game;by('intel-profile').parentElement.nextElementSibling.hidden=game;
-  consoleBody.replaceChildren();
-  const grid=el('div','intel-grid');
+  displayWorld();
+  const key=JSON.stringify([profile,view.companion,view.companionKnown,view.mastery,view.operations,view.relayField]);
+  if(progressKey===key){onChange(view,profile);return;}
+  progressKey=key;
+  progress.replaceChildren();
+  const grid=progress;
   const pet=el('section','intel-card companion-card');pet.append(el('span','intel-caption','EQUIPPED COMPANION'));
   const comp=view.companion;
   if(comp){
@@ -59,7 +117,7 @@ export function makeIntel(onChange,{reviewWarTable}={}){
    };
    ops.append(review,notice);
   }
-  grid.append(ops);consoleBody.append(grid);
+  grid.append(ops);
   onChange(view,profile)
  };
  const choose=id=>{if(gameBinding||!Object.hasOwn(QA_PROFILES,id))return;profile=id;select.value=id;view=projectFrontier(QA_PROFILES[id].snapshot);display()};

@@ -1,0 +1,89 @@
+--- a/tools/generate_world.py
++++ b/tools/generate_world.py
+@@ -34,6 +34,18 @@
+  # irregular mountains along outer perimeter; keep central approaches open and readable
+  for cx,cy,rx,ry,h in [(-108,5,16,24,11),(109,8,13,23,17),(-25,151,24,14,14),(35,-147,20,15,18),(-28,-19,12,18,7),(27,20,13,16,8),(-12,91,16,15,13),(4,64,9,17,10),(-16,-87,11,20,9),(15,-115,13,18,11)]:
+   rr=((x-cx)/rx)**2+((y-cy)/ry)**2;base+=h*np.maximum(0,1-rr)**1.6*(1+.17*np.sin(x*.48+y*.35))
++ # Snow fields and additional watershed beyond the authored plates. No new
++ # buildings, roads, POIs or implied traversal outside the canonical four.
++ outside=np.clip((np.maximum(abs(x-24)/150,abs(y+23)/185)-.9)*5,0,1)
++ base+=outside*(.8+3.3*np.sin(x*.019+y*.025)+1.1*np.cos(x*.065-y*.069))
++ # Authored, non-repeating outer ridge groups echo the existing ice formations.
++ for cx,cy,rx,ry,h in [(-168,95,28,64,29),(-210,36,38,72,30),(-179,-102,35,70,36),
++    (23,206,67,30,22),(104,213,42,49,30),(180,159,53,28,29),
++    (219,-7,25,79,29),(202,-102,38,61,37),(156,-228,65,30,34),
++    (76,-241,63,25,19),(-23,-211,53,48,28),(-126,-211,46,45,23),
++    (-285,127,48,103,36),(296,132,49,75,29),(302,-191,51,71,39)]:
++  rr=np.hypot((x-cx)/rx,(y-cy)/ry)
++  base+=outside*h*np.maximum(0,1-rr)**1.18*(1+.26*np.sin(x*.28-y*.46)+.13*np.cos(x*.62+y*.13))
+  col=np.stack([155+19*ns,176+15*ns,189+15*ns],axis=1)
+  icy=np.clip(1-(base+3)/8,0,1)[:,None];col=col*(1-icy*.36)+np.array([64,100,126])*icy*.36
+  wsum=np.zeros(len(x));hsum=np.zeros(len(x));csum=np.zeros((len(x),3))
+@@ -51,10 +63,12 @@
+  a=np.minimum(1,wsum);return base*(1-a)+hsum/np.maximum(wsum,1e-12)*a,col*(1-a[:,None])+csum/np.maximum(wsum[:,None],1e-12)*a[:,None]
+ def H(x,y):return float(terrain([[x,y]])[0][0])
+ # A single eroded outline, curved outer cliffs, high-resolution continuous top.
+-NX,NY=239,295
+-g=np.array([(x,y) for y in np.linspace(-205,159,NY) for x in np.linspace(-126,175,NX)])
++xs=np.unique(np.concatenate([np.linspace(-815,-146,91),np.linspace(-146,190,267),np.linspace(190,855,91)]))
++ys=np.unique(np.concatenate([np.linspace(-825,-225,91),np.linspace(-225,180,321),np.linspace(180,785,91)]))
++NX,NY=len(xs),len(ys)
++g=np.array([(x,y) for y in ys for x in xs])
+ x,y=g.T.copy()
+-f=np.maximum(0,(np.abs(x-24.5)/150.5)**7+(np.abs(y+23)/182)**7-0.74)
++f=np.maximum(0,(np.abs(x-24.5)/835)**7+(np.abs(y+23)/805)**7-0.74)
+ g[:,0]=24.5+(g[:,0]-24.5)*(1-np.minimum(.105,.08*f));g[:,1]=-23+(g[:,1]+23)*(1-np.minimum(.10,.075*f))
+ g[:,0]+=np.sin(y*.13)*np.clip((np.abs(x)-108)/18,0,1)*2.1
+ g[:,1]+=np.cos(x*.19)*np.clip((np.abs(y)-140)/19,0,1)*2.4
+@@ -170,7 +184,17 @@
+ # World landmarks are regional anchors, not new game POIs. Also transform real light positions.
+ meta_landmarks={};beacons=[];smokes=[];effects=[]
+ anchor_offsets={'citadel':(-9,13,48),'blackglass_reach':(4,8,19),'iron_march':(2,0,20),'locked_horizons':(1,-1,19)}
++regional={}
+ for id,t,d,raw,v,c,tree in reg:
++ texture_point=d['camera'].get('target',[0,0,d['camera']['centerZ']])
++ regional[id]={'center':tform(texture_point,t).tolist(),
++  'width': round(d['camera']['ortho']/1.28,3),
++  'pins':{k:tform(val['anchor'],t).tolist() for k,val in d['landmarks'].items()},
++  'beacons':[tform(b['p'],t).tolist() for b in d['beacons']],
++  'routes':[[tform(p,t).tolist() for p in route] for route in d['routes']],
++  'smokes':[tform(p,t).tolist() for p in d['smokes']],
++  'effects':[tform(e['p'],t).tolist() for e in d['effects']],
++  'territory':{k:[tform(p,t).tolist() for p in line] for k,line in d.get('territory',{}).items()}}
+  anchor=tform(anchor_offsets[id],t).tolist()
+  meta_landmarks[id]={'anchor':anchor,'focus':tform([0,0,16],t).tolist(),'radius':55}
+  # Distributed lights: map scale only; sampled from existing visual beacons.
+@@ -187,5 +211,6 @@
+  groups.append(g)
+  while len(binary)%4:binary.append(0)
+ (out/'scene.bin').write_bytes(binary);(out/'scene.bin.gz').write_bytes(gzip.compress(binary,compresslevel=6,mtime=0))
+-d={'name':'Alpha Husky — The Living Frontier','region':'world','materials':{k:{'color':s,'roughness':r,'metalness':m,'emissive':e} for k,(s,r,m,e) in M.items()},'groups':groups,'landmarks':meta_landmarks,'routes':[],'actors':[],'effects':effects,'beacons':beacons,'smokes':smokes,'triangleCount':sum(g['indices']//3 for g in groups),'vertexCount':sum(g['vertices'] for g in groups),'center':[0,0,18],'radius':210,'camera':{'ortho':507,'centerZ':19,'target':[24,-23,19],'pitch':49,'yaw':10,'zoom':1.0,'distance':520},'layout':{k:list(v) for k,v in layout.items()}}
++d={'name':'Alpha Husky — The Living Frontier','region':'world','materials':{k:{'color':s,'roughness':r,'metalness':m,'emissive':e} for k,(s,r,m,e) in M.items()},'groups':groups,'landmarks':meta_landmarks,'routes':[],'actors':[],'effects':effects,'beacons':beacons,'smokes':smokes,'triangleCount':sum(g['indices']//3 for g in groups),'vertexCount':sum(g['vertices'] for g in groups),'center':[0,0,18],'radius':210,'camera':{'ortho':910,'centerZ':19,'target':[24,-23,19],'pitch':39,'yaw':25,'zoom':1.0,'distance':520},'layout':{k:list(v) for k,v in layout.items()}}
++d['regional']=regional
+ (out/'scene.json').write_text(json.dumps(d,separators=(',',':')));print('world geometry',d['triangleCount'],len(binary))
+--- a/tools/render.py
++++ b/tools/render.py
+@@ -120,6 +120,23 @@
+    'locked_horizons':[(-4,3,4),(132,3,5),(168,-24,5),(169,-173,4),(137,-197,4),(-6,-193,2)]}.items()}
+  if data.get('territory'):
+   fr['territory']={k:[[project(p)[:2],visible(p,.22)] for p in ring] for k,ring in data['territory'].items()}
++ if data.get('regional'):
++  def region_frame(r):
++   return {'center':project(r['center'])[:2],
++    'relativeWidth':round(cam.ortho_scale/(sc.render.resolution_y/sc.render.resolution_x)/r['width'],5),
++    'projectionWidth':r['width'],
++    'pins':{k:project(p) for k,p in r['pins'].items()},
++    'visiblePins':{k:visible(p,1.6) for k,p in r['pins'].items()},
++    'beacons':[project(p) for p in r['beacons']],
++    'visibleBeacons':[visible(p,.75) for p in r['beacons']],
++    'routes':[[project(p) for p in line] for line in r['routes']],
++    'visibleRoutes':[[visible(route_point(line,j/64)+Vector((0,0,.9)),.24) for j in range(65)] for line in r['routes']],
++    'smokes':[project(p) for p in r['smokes']],
++    'visibleSmokes':[visible(p,.5) for p in r['smokes']],
++    'effects':[project(p) for p in r['effects']],
++    'visibleEffects':[visible(p,.48) for p in r['effects']],
++    'territory':{k:[[project(p)[:2],visible(p,.36)] for p in line] for k,line in r['territory'].items()}}
++  fr={'angle':fr['angle'],'size':fr['size'],'regions':{k:region_frame(r) for k,r in data['regional'].items()}}
+  if mode=='metadata':
+   fr['file']=f'view-{a%360:03d}.webp';fr['nightFile']=f'night-{a%360:03d}.webp';frames.append(fr)
+   print('METADATA SUCCESS',a,flush=True);continue

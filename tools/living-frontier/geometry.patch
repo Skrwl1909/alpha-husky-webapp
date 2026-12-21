@@ -1,0 +1,188 @@
+--- a/tools/generate.py
++++ b/tools/generate.py
+@@ -1,7 +1,7 @@
+ """Living Regions V3 artist-authored procedural geometry. No external textures/models.
+ Shared mesh primitives derived from the accepted Citadel V3 pipeline."""
+ from primitives import *
+-import sys,gzip
++import sys,gzip,os
+ from pathlib import Path
+ ROOT=Path(__file__).resolve().parents[1]; REGION=sys.argv[1]
+ R.seed({'blackglass_reach':31415,'iron_march':27182,'locked_horizons':16180}[REGION])
+@@ -16,6 +16,11 @@
+ else:
+  title='Locked Horizons';pads=[]
+  ridges=[(-43,38,16,31,26),(-23,49,16,15,35),(26,40,16,24,31),(47,10,12,29,25),(-44,-24,17,22,15),(13,-51,17,10,17),(42,-45,13,15,16)]
++LIVING=REGION=='locked_horizons' and os.environ.get('LIVING_TERRITORY')=='1'
++if LIVING:
++ title='Shattered Front'
++ ridges.extend([(77,6,20,22,29),(95,-36,16,21,22),(50,-71,21,17,25),(95,-91,15,17,17),(-25,-93,22,21,15)])
++ pads.extend([(35,31,13,11,6),(86,-22,13,11,8),(19,-82,13,11,5),(71,-94,16,9,4)])
+ def waterline(y):return 4+10*sin(y*.041)+4*sin(y*.12)
+ def n2(x,y):return .52*sin(x*.16+y*.11)+.28*cos(x*.09-y*.23)+.14*sin(x*.67+y*.44)+.06*cos(x*1.5-y*1.3)
+ def H(x,y):
+@@ -38,12 +43,14 @@
+  return max(-6.5 if REGION!='locked_horizons' else -10.5,base)
+ def rgb(s):return [int(s[i:i+2],16) for i in (1,3,5)]
+ def mix(a,b,t):return [u+(v-u)*t for u,v in zip(a,b)]
+-NX=141;NY=151;pts=[];terrain_colors=[];faces=[]
++NX,NY=(157,161) if LIVING else (141,151);pts=[];terrain_colors=[];faces=[]
+ for j in range(NY):
+- y=-67+134*j/(NY-1)
++ y=(-116+183*j/(NY-1)) if LIVING else (-67+134*j/(NY-1))
+  for i in range(NX):
+-  x=-59+118*i/(NX-1);yy=y;edge=(abs(x)/59)**8+(abs(yy)/67)**8
+-  if edge>.65:x*=1-clamp((edge-.65)*.06,0,.085);yy*=1-clamp((edge-.65)*.06,0,.08)
++  x=-59+(172 if LIVING else 118)*i/(NX-1);yy=y
++  ox,oy=(27,-24.5) if LIVING else (0,0)
++  edge=(abs(x-ox)/(86 if LIVING else 59))**8+(abs(yy-oy)/(91.5 if LIVING else 67))**8
++  if edge>.65:x=ox+(x-ox)*(1-clamp((edge-.65)*.06,0,.085));yy=oy+(yy-oy)*(1-clamp((edge-.65)*.06,0,.08))
+   if i in (0,NX-1):x+=.75*sin(yy*.29)+.36*cos(yy*.83)
+   if j in (0,NY-1):yy+=.52*sin(x*.53)+.34*cos(x*.22)
+   z=H(x,yy);pts.append((x,yy,z))
+@@ -439,6 +446,62 @@
+   if x%3==0:box('window',x,y-.93,-4.2,.34,.12,.10)
+  for z in [-9.5,-11.0]:
+   rod('rust',(-43,-63.9,z),(43,-63.9,z),.18,8)
++if LIVING:
++ # South-east annex. An alternate road follows the eastern shelf; the broken western span stays broken.
++ p=[(20,47),(28,33),(43,21),(58,9),(64,-9),(79,-20),(70,-34),(58,-51),(67,-67),(77,-81),(71,-95)]
++ path([ppoint(x,y) for x,y in p],4.4)
++ path([ppoint(x,y) for x,y in [(58,-51),(38,-57),(26,-63),(21,-73),(19,-82)]],3.1)
++ left=(-31,-50,8.2);right=(20,-53,7.6)
++ path([left,(-19,-58,8.2),(-4,-60,8.1),(10,-56,7.8),right],4.5,True)
++ path([ppoint(20,-53),ppoint(25,-57),ppoint(26,-63)],3.2)
++ # One silhouette per objective: lattice, crenellated hold, rotunda, linear freight.
++ x,y=35,31;z=H(x,y)+.15
++ base(x,y,z,19,15);antenna(x-2,y+1,z+.2,19,'cyan')
++ disc(x+4,y-2,z+.12,5.1) if 'disc' in globals() else cyl('panel',x+4,y-2,z,z+.45,4.1,3.8,16)
++ for j in range(5):rod('steel',(x+4,y-2,z+1.1),(x+4+2*cos(j*tau/5),y-2+2*sin(j*tau/5),z+4.1),.12,5)
++ ring('steel',x+4,y-2,z+4.1,2.14,.16,.09,22)
++ mark('signal_recovery',x-2,y+1,z+15,10)
++ x,y=86,-22;z=H(x,y)+.16
++ base(x,y,z,22,17,'concrete')
++ for ox,oy,w,d in [(-7,-5,5,3),(7,-5,5,3),(-8,3,3,11),(8,3,3,11),(0,6,16,3)]:
++  box('concrete',x+ox,y+oy,z+1.55,w,d,3)
++  box('darksteel',x+ox,y+oy,z+3.1,w+.45,d+.45,.5)
++ for ox in [-7,7]:
++  box('coal',x+ox,y-5,z+2.65,3.6,3.6,5.4);box('rust',x+ox,y-5,z+5.2,4.6,4.6,.55)
++ for ox in [-10,-6,6,10]:box('steel',x+ox,y-10,z+.8,1.6,1.9,1.6)
++ mark('defense_line',x,y,z+7,10)
++ x,y=19,-82;z=H(x,y)+.16
++ base(x,y,z,15,13,'darksteel')
++ for a,b,w in [(0,2.8,5.6),(2.8,5.9,4.6),(5.9,7.0,6.0)]:cyl('steel',x,y,z+a,z+b,w,w*.91,12)
++ for j in range(9):
++  a=j*tau/9;box('glass',x+5.1*cos(a),y+5.1*sin(a),z+5.5,1.45,.45,1.1,a+pi/2)
++ ring('edge',x,y,z+7.1,4.7,.24,.11,24);antenna(x,y+1.2,z+6.9,5.2,'cyan')
++ mark('recon_outpost',x,y,z+10,8)
++ x,y=71,-94;z=H(x,y)+.16
++ base(x,y,z,27,14,'concrete')
++ for yy in [y-3.7,y-.4]:
++  for dy in [-.6,.6]:rod('steel',(x-12,yy+dy,z+.36),(x+13,yy+dy,z+.36),.10,5)
++  for i in range(17):box('darksteel',x-12+i*1.5,yy,z+.24,.30,1.6,.17)
++ for xx in [x-9,x-3,x+3]:
++  box('panel',xx,y+3.2,z+1.55,4.9,2.8,2.6);box('rust',xx,y+3.2,z+2.92,5.05,3.0,.2)
++ xx=x+9
++ for sx in [-1,1]:
++  box('coal',xx+sx*2.9,y-2,z+3.0,.62,.78,5.8)
++ beam('rust',(xx-3.2,y-2,z+5.8),(xx+3.2,y-2,z+5.8),.65,.7)
++ for xx in [x+8,x+11,x+14]:cyl('panel',xx,y+6,z,z+2.2,1.0,.96,10)
++ mark('supply_approach',x,y,z+5,10)
++ coords={
++  'signal_recovery':[(-11,63),(60,62),(82,31),(67,10),(44,-16),(11,-20),(-18,9)],
++  'defense_line':[(82,31),(110,25),(112,-58),(77,-64),(53,-46),(44,-16),(67,10)],
++  'recon_outpost':[(-18,9),(11,-20),(44,-16),(53,-46),(44,-64),(39,-109),(-53,-108),(-45,-53)],
++  'supply_approach':[(53,-46),(77,-64),(112,-58),(109,-111),(39,-109),(44,-64)]}
++ territory={}
++ for k,ring_coords in coords.items():
++  outline=[]
++  for (x,y),(xx,yy) in zip(ring_coords,ring_coords[1:]+ring_coords[:1]):
++   for n in range(13):
++    a=n/13;u=x+(xx-x)*a;v=y+(yy-y)*a;outline.append([round(u,3),round(v,3),round(H(u,v)+.8,3)])
++  territory[k]=outline
+ # pack same scene format as accepted V3.
+ out=ROOT/'public/assets'/REGION;out.mkdir(parents=True,exist_ok=True)
+ binary=bytearray();groups=[]
+@@ -450,4 +513,7 @@
+  while len(binary)%4:binary.append(0)
+ (out/'scene.bin').write_bytes(binary);(out/'scene.bin.gz').write_bytes(gzip.compress(binary,compresslevel=9,mtime=0))
+ d={'name':title+' / Living Regions V3','region':REGION,'materials':{k:{'color':s,'roughness':r,'metalness':m,'emissive':e} for k,(s,r,m,e) in M.items()},'groups':groups,'landmarks':landmarks,'routes':routes,'actors':actors,'effects':activity_fx,'beacons':beacons,'smokes':smokes,'triangleCount':sum(g['indices']//3 for g in groups),'vertexCount':sum(g['vertices'] for g in groups),'center':[0,0,13],'radius':100,'camera':{'ortho':179,'centerZ':14 if REGION!='locked_horizons' else 12,'pitch':39,'yaw':25,'zoom':1.12,'distance':240}}
++if LIVING:
++ d['camera'].update({'ortho':325,'target':[27,-25,11],'centerZ':11,'distance':340})
++ d['territory']=territory
+ (out/'scene.json').write_text(json.dumps(d,separators=(',',':')));print(REGION,d['triangleCount'],d['vertexCount'],len(binary),list(landmarks))
+--- a/tools/generate_world.py
++++ b/tools/generate_world.py
+@@ -42,17 +42,20 @@
+   dist,ind=tree.query(local,k=4);weights=1/np.maximum(.065,dist)**2;weights/=weights.sum(1)[:,None]
+   h=(v[ind,2]*weights).sum(1)*sz+z0;clr=(c[ind]*weights[:,:,None]).sum(1)
+   # At an original edge the original terrain fades over a long strip. No rectangular seam.
+-  margin=np.minimum(59-np.abs(local[:,0]),67-np.abs(local[:,1]))
++  if id=='locked_horizons':
++   margin=np.minimum.reduce([local[:,0]+59,113-local[:,0],local[:,1]+116,67-local[:,1]])
++  else:
++   margin=np.minimum(59-np.abs(local[:,0]),67-np.abs(local[:,1]))
+   weight=np.clip((margin+9)/20,0,1);weight=weight*weight*(3-2*weight)
+   hsum+=h*weight;csum+=clr*weight[:,None];wsum+=weight
+  a=np.minimum(1,wsum);return base*(1-a)+hsum/np.maximum(wsum,1e-12)*a,col*(1-a[:,None])+csum/np.maximum(wsum[:,None],1e-12)*a[:,None]
+ def H(x,y):return float(terrain([[x,y]])[0][0])
+ # A single eroded outline, curved outer cliffs, high-resolution continuous top.
+-NX,NY=207,257
+-g=np.array([(x,y) for y in np.linspace(-159,159,NY) for x in np.linspace(-126,126,NX)])
++NX,NY=239,295
++g=np.array([(x,y) for y in np.linspace(-205,159,NY) for x in np.linspace(-126,175,NX)])
+ x,y=g.T.copy()
+-f=np.maximum(0,(np.abs(x)/126)**7+(np.abs(y)/159)**7-0.74)
+-g[:,0]*=1-np.minimum(.105,.08*f);g[:,1]*=1-np.minimum(.10,.075*f)
++f=np.maximum(0,(np.abs(x-24.5)/150.5)**7+(np.abs(y+23)/182)**7-0.74)
++g[:,0]=24.5+(g[:,0]-24.5)*(1-np.minimum(.105,.08*f));g[:,1]=-23+(g[:,1]+23)*(1-np.minimum(.10,.075*f))
+ g[:,0]+=np.sin(y*.13)*np.clip((np.abs(x)-108)/18,0,1)*2.1
+ g[:,1]+=np.cos(x*.19)*np.clip((np.abs(y)-140)/19,0,1)*2.4
+ z,cl=terrain(g);pts=np.column_stack((g,z));terrain_colors=bytes(np.clip(cl,0,255).astype('uint8').flatten())
+@@ -81,6 +84,8 @@
+  # Remove original plate walls, outer floor and exposed cutaway panels. Preserve
+  # mountain faces (including basalt and strata) inside the original perimeter.
+  edge=(abs(mean[:,0])>50)|(abs(mean[:,1])>57)
++ if id=='locked_horizons':
++  edge=(mean[:,0]<-52)|(mean[:,0]>106)|(mean[:,1]<-109)|(mean[:,1]>57)
+  if name in ('strata','bedrock','basalt'):
+   keep=~(edge & (xyz[:,:,2].min(1)<1.2))
+   keep&=~(xyz[:,:,2].max(1)<-8)
+@@ -134,7 +139,7 @@
+  ([(-38,-58),(-24,-49),(-11,-29),(7,-15),(19,2),(30,17),(49,32)],3.6)]:
+  xy,z=roadway(points,wide,True);roads.append((xy,z))
+ # A dead trail into the frozen escarpment, terminating before Locked Horizons.
+-roadway([(42,-31),(24,-31),(14,-39),(8,-49)],2.5,False)
++roadway([(8,-49),(14,-39),(24,-31),(42,-31),(62,-37),(82,-39)],2.5,False)
+ # Ground details in seam strips: wind-shaped rocks, snow and sparse ice-tolerant vegetation.
+ from primitives import cyl
+ for i in range(125):
+@@ -182,5 +187,5 @@
+  groups.append(g)
+  while len(binary)%4:binary.append(0)
+ (out/'scene.bin').write_bytes(binary);(out/'scene.bin.gz').write_bytes(gzip.compress(binary,compresslevel=6,mtime=0))
+-d={'name':'Alpha Husky — The Living Frontier','region':'world','materials':{k:{'color':s,'roughness':r,'metalness':m,'emissive':e} for k,(s,r,m,e) in M.items()},'groups':groups,'landmarks':meta_landmarks,'routes':[],'actors':[],'effects':effects,'beacons':beacons,'smokes':smokes,'triangleCount':sum(g['indices']//3 for g in groups),'vertexCount':sum(g['vertices'] for g in groups),'center':[0,0,18],'radius':210,'camera':{'ortho':390,'centerZ':19,'pitch':49,'yaw':10,'zoom':1.0,'distance':520},'layout':{k:list(v) for k,v in layout.items()}}
++d={'name':'Alpha Husky — The Living Frontier','region':'world','materials':{k:{'color':s,'roughness':r,'metalness':m,'emissive':e} for k,(s,r,m,e) in M.items()},'groups':groups,'landmarks':meta_landmarks,'routes':[],'actors':[],'effects':effects,'beacons':beacons,'smokes':smokes,'triangleCount':sum(g['indices']//3 for g in groups),'vertexCount':sum(g['vertices'] for g in groups),'center':[0,0,18],'radius':210,'camera':{'ortho':507,'centerZ':19,'target':[24,-23,19],'pitch':49,'yaw':10,'zoom':1.0,'distance':520},'layout':{k:list(v) for k,v in layout.items()}}
+ (out/'scene.json').write_text(json.dumps(d,separators=(',',':')));print('world geometry',d['triangleCount'],len(binary))
+--- a/tools/render.py
++++ b/tools/render.py
+@@ -97,7 +97,7 @@
+  wanted={int(a) for a in os.environ['CITADEL_ANGLES'].split(',')};angles=[a for a in angles if a%360 in wanted]
+ suffix=os.environ.get('CITADEL_SUFFIX','')
+ for a in angles:
+- aa=math.radians(a);target=Vector((0,0,data['camera']['centerZ']));dist=data['camera']['distance'];el=math.radians(data['camera']['pitch'])
++ aa=math.radians(a);target=Vector(data['camera'].get('target',[0,0,data['camera']['centerZ']]));dist=data['camera']['distance'];el=math.radians(data['camera']['pitch'])
+  o.location=target+Vector((dist*math.sin(aa)*math.cos(el),-dist*math.cos(aa)*math.cos(el),dist*math.sin(el)))
+  o.rotation_euler=(target-o.location).to_track_quat('-Z','Y').to_euler();bpy.context.view_layer.update()
+  fr={'angle':a%360,'size':[sc.render.resolution_x,sc.render.resolution_y],'camera':list(o.location),'target':list(target),'ortho':cam.ortho_scale,'pins':{k:project(v['anchor']) for k,v in data['landmarks'].items()},'beacons':[project(x['p']) for x in data['beacons']],'routes':[[project(p) for p in route] for route in data['routes']],'smokes':[project(p) for p in data['smokes']]}
+@@ -117,7 +117,9 @@
+    'citadel':[(-124,148,6),(-4,148,5),(-4,3,4),(-122,7,4)],
+    'blackglass_reach':[(-4,148,5),(124,148,5),(123,3,5),(-4,3,4)],
+    'iron_march':[(-122,7,4),(-4,3,4),(-6,-150,2),(-124,-150,3)],
+-   'locked_horizons':[(-4,3,4),(123,3,5),(123,-150,4),(-6,-150,2)]}.items()}
++   'locked_horizons':[(-4,3,4),(132,3,5),(168,-24,5),(169,-173,4),(137,-197,4),(-6,-193,2)]}.items()}
++ if data.get('territory'):
++  fr['territory']={k:[[project(p)[:2],visible(p,.22)] for p in ring] for k,ring in data['territory'].items()}
+  if mode=='metadata':
+   fr['file']=f'view-{a%360:03d}.webp';fr['nightFile']=f'night-{a%360:03d}.webp';frames.append(fr)
+   print('METADATA SUCCESS',a,flush=True);continue
