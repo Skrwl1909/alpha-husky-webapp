@@ -286,3 +286,8 @@
 .world-intel-sector{display:grid;align-content:start;gap:5px;padding:8px;border:1px solid #2a4352;border-radius:6px;font-size:12px;line-height:1.35;min-width:0}
 .world-intel-sector span{color:#abc9d5;overflow-wrap:anywhere}
 .world-intel-sector .button{width:100%;min-height:44px;white-space:normal}
+
+.world-intel-availability{font-size:12px;font-weight:700;color:#a6e3e7;margin:8px 0;line-height:1.35}
+.world-intel-sector[data-available="true"]{border-inline-start:3px solid #8bdddf;background:#132633}
+.world-intel-sector[data-available="true"] .world-intel-objective{color:#b8eff0;font-weight:700}
+.world-intel-sector .world-intel-personal[data-complete="true"]{color:#dfcb91;font-weight:700}

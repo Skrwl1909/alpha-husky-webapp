@@ -11,10 +11,10 @@ export function makeIntel(onChange,{reviewWarTable,inspectSector}={}){
  const situation=el('section','intel-card world-intel');
  const head=el('h3','intel-caption','SHATTERED FRONT · WORLD INTEL');
  const condition=el('p','intel-empty'), clock=el('p','intel-empty');
- const player=el('p','intel-empty'), warning=el('p','intel-empty');
+ const player=el('p','intel-empty'), availability=el('p','world-intel-availability'), warning=el('p','intel-empty');
  warning.setAttribute('role','status');
  const rows=el('div','world-intel-rows'), cells=new Map();
- situation.append(head,condition,clock,player,rows,warning);
+ situation.append(head,condition,clock,player,availability,rows,warning);
  const progress=el('div','intel-grid');
  consoleBody.append(situation,progress);
  let progressKey='';
@@ -29,10 +29,14 @@ export function makeIntel(onChange,{reviewWarTable,inspectSector}={}){
   write(clock,model.resolution===null?'Resolution time unconfirmed.':
     (stale?'Last reported resolution: ':'Next resolution: ')+new Date(model.resolution*1000).toISOString().slice(0,16).replace('T',' ')+' UTC');
   write(player,model.pressure===null?'Your Field Ops pressure: unconfirmed':'Your Field Ops pressure: '+model.pressure+'/3');
+  const available=model.sectors.filter(s=>s.isInRotation);
+  write(availability,model.status!=='confirmed'?'Current operation availability unconfirmed.':
+    available.length?'Available objectives: '+available.map(s=>s.name).join(' · '):'No confirmed objectives in this rotation.');
   for(const sector of model.sectors){
    if(!cells.has(sector.id)){
     const article=el('article','world-intel-sector'),label=el('b','',sector.name);
-    const objective=el('span',''),personal=el('span',''),shared=el('span','');
+    const objective=el('span','world-intel-objective'),personal=el('span','world-intel-personal'),shared=el('span','');
+    const strategy=el('span','world-intel-strategy',sector.strategy);
     const open=el('button','button intel-review','Inspect '+sector.name);
     open.type='button';
     open.onclick=async()=>{
@@ -41,10 +45,12 @@ export function makeIntel(onChange,{reviewWarTable,inspectSector}={}){
      catch{write(warning,'Could not open this sector. Try again.')}
      finally{open.disabled=false}
     };
-    article.append(label,objective,personal,shared,open);rows.append(article);
+    article.append(label,objective,strategy,personal,shared,open);rows.append(article);
     cells.set(sector.id,{article,objective,personal,shared});
    }
    const parts=cells.get(sector.id);
+   parts.article.dataset.available=String(sector.isInRotation);
+   parts.personal.dataset.complete=String(sector.personalComplete);
    write(parts.objective,sector.isInRotation?'Available now · '+sector.goal:stale||model.status==='syncing'?'Current rotation not confirmed.':'Not in the current Field Ops rotation.');
    write(parts.personal,'Your PvE objective: '+(sector.personalComplete?'completed':'not yet completed'));
    write(parts.shared,(stale?'Last confirmed window influence: ':'Window influence: ')+sector.windowInfluence+' · '+sector.control);

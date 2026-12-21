@@ -59,7 +59,7 @@ try {
   const activeIds=fieldBoards[spec.frontBoard??0];
   const pathRoot="/world-map-v3/24v-rc1/";
   let assets=0, citadelCandidateRequests=0, failed=false, forgeReads=0, releaseHost,frontReads=0;
-  const authorityCalls=[],detailPaths=[];
+  const authorityCalls=[],detailPaths=[],mapAssetPaths=[];
   let scanState="available", frontierCalls=[], relaySaved=false;
   if(spec.scan)page.on("dialog",dialog=>dialog.accept());
   const unlockHost=new Promise(resolve=>{releaseHost=resolve});
@@ -67,7 +67,7 @@ try {
   const unlockState=new Promise(resolve=>{releaseState=resolve});
   await page.route("**/*", async route=>{
    const r=route.request(), u=new URL(r.url());
-   if(u.pathname.startsWith(pathRoot))assets++;
+   if(u.pathname.startsWith(pathRoot)){assets++;mapAssetPaths.push(u.pathname)}
    if(u.pathname.includes("-near-v2-"))detailPaths.push(u.pathname.split("/").at(-1));
    if(spec.slow&&u.pathname===pathRoot+"js/game-host.js")await unlockHost;
    if(spec.slow&&(u.pathname==="/map.json"||u.pathname==="/webapp/state"))await unlockState;
@@ -209,6 +209,7 @@ try {
     else await lunar.getByRole("button",{name:"Close sky"}).tap();
     const get=()=>frame.locator("#stage").evaluate(()=>({yaw:window.__livingQA.angle,zoom:window.__livingQA.zoom,motion:window.__livingQA.motionReady,cache:window.__livingQA.cache}));
     for(const id of ["citadel","blackglass_reach","iron_march","locked_horizons"]){
+     const entryAssetIndex=mapAssetPaths.length;
      const openedAt=Date.now();
      await frame.locator('#world-labels [data-region="'+id+'"]').tap();
      const stage=frame.locator("#stage");
@@ -247,6 +248,12 @@ try {
         await frame.getByRole("button",{name:"Show map pins",exact:true}).tap();
         assert.equal(await frame.locator("#pins").isVisible(),true);
         console.log("PASS projected infrastructure and pin toggle",id,detailLighting,spec.width,result);
+      }
+      if(process.env.CONTINUITY_ENTRY){
+       const paths=mapAssetPaths.slice(entryAssetIndex);
+       assert(!paths.some(path=>/\/(citadel-continuous-v1|shattered-front-terrain-v1|iron-march-continuous-v1|blackglass-continuous-v1)\/(view|night)-025\.webp$/.test(path)),paths.join(' '));
+       assert(paths.some(path=>path.includes('/landmark-data/'+id+'.json')),paths.join(' '));
+       if(id==='locked_horizons')assert(!paths.some(path=>path.endsWith('/locked_horizons/scene.json')),paths.join(' '));
       }
       const current=await stage.evaluate(()=>window.__livingQA.detail);
       assert(current.bytes>0&&current.bytes+current.reserved<=16*1024*1024);
@@ -387,6 +394,8 @@ try {
      const supply=situation.locator(".world-intel-sector").filter({hasText:"Supply Approach"});
      assert.match(await situation.innerText(),/Next resolution: .* UTC/);
      assert.match(await signal.innerText(),/Your PvE objective: completed/);
+     assert.match(await signal.innerText(),/Communications · restore a usable relay signal/);
+     assert.equal(await supply.getAttribute("data-available"),String(spec.frontBoard===1));
      assert.match(await supply.innerText(),/Your PvE objective: not yet completed/);
      assert.match(await supply.innerText(),/Window influence: Rogue Byte 2\/2 · Inner Howl 2\/2/);
      assert.match(await supply.innerText(),spec.frontBoard===1?/Available now/:/Not in the current Field Ops rotation/);

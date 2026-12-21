@@ -6,6 +6,7 @@ import {actorAt,effectAt} from './activities.js';
 import {drawActor} from './actor-visual.js';
 import {paintLandmarkLights} from './landmark-light.mjs?v=1';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),lerp=(a,b,t)=>a+(b-a)*t,wrap=a=>(a%360+360)%360;
+const regionalLighting=new Set(['citadel','blackglass_reach','iron_march','locked_horizons']);
 const colorBy={cyan:'#6ccde2',amber:'#ecac66',violet:'#9286cf',red:'#bd4d40'};
 export async function atlasRenderer(canvas,meta,frames,base,metrics){
  const url=p=>new URL(p,base).href;
@@ -17,12 +18,22 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
  let sheet=null,sheetNight=null,md=null,stableAt=performance.now(),lastDesired=0,actualLoads=0;
  // Reuse matched HQ/gesture handoff only for packs that share exact projection.
  const coherent=['citadel-continuous-v1','shared-world-continuity-v2'].some(pack=>base.pathname.endsWith('/'+pack+'/'));
- let landmarkLights=null;
- if(meta.livingLandmarks){
-  // Decorative data is optional and never delays the first visible map.
-  void import('./landmark-light-data.mjs?v=1').then(({default:data})=>{
-   if(active)landmarkLights=data[meta.livingLandmarks]||null;
-  }).catch(()=>{});
+ let landmarkLights=null,landmarksStarted=false,landmarkTimer=0;
+ const landmarkAbort=new AbortController();
+ function startLandmarks(){
+  if(landmarksStarted||!regionalLighting.has(meta.livingLandmarks))return;
+  landmarksStarted=true;
+  // Draw the map first. Optional decorative projections never compete with the
+  // initial terrain requests, and do not include the other regions' data.
+  landmarkTimer=setTimeout(async()=>{
+   if(!active)return;
+   try{
+    const response=await fetch(new URL('./landmark-data/'+meta.livingLandmarks+'.json?v=1',import.meta.url),{signal:landmarkAbort.signal});
+    const rows=response.ok?await response.json():null;
+    if(active&&Array.isArray(rows)&&rows.length===frames.length&&rows.every(pose=>
+     Array.isArray(pose)&&pose.length===5&&pose.every(line=>Array.isArray(line)&&line.length%4===0&&line.length<400&&line.every(Number.isFinite))))landmarkLights=rows;
+   }catch{}
+  },220);
  }
  let handoffAt=0,wasInteractive=false,heldIndex=-1,heldQuality=0,previousQuality=1,qualityArt=null,qualityCtx=null;
  // Decode before admitting the tile, so the first crossfade paint is not
@@ -173,6 +184,7 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
    if(canvas.dataset.closeDetail!=='true')canvas.dataset.closeDetail='true';
    if(canvas.dataset.nearOpacity!==String(fade))canvas.dataset.nearOpacity=String(fade);
   }else if(canvas.dataset.closeDetail){delete canvas.dataset.closeDetail;delete canvas.dataset.nearOpacity;}
+  startLandmarks();
   metrics.landmarkStrokes=paintLandmarkLights(ctx,landmarkLights?.[current],{
    x:offx,y:offy,width:scale,height:ih,viewportWidth:w,viewportHeight:h
   },{light,zoom,time:t,motion:motion&&!reducedData,interactive});
@@ -206,5 +218,5 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
    ctx.strokeStyle=hue;ctx.globalAlpha=.65;ctx.lineWidth=.8;ctx.beginPath();ctx.ellipse(q.x,q.y,clamp(detailScale()*.016,5,11),clamp(detailScale()*.009,3,7),0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;
   }
   ctx.fillStyle='#d9e7ec';for(let i=0;i<positions.length;i++){let p=positions[i];if(motion){p[0]=(p[0]+dt*.014+1)%1;p[1]=(p[1]+dt*p[2])%1}ctx.globalAlpha=.18+p[3]*.24;ctx.fillRect(p[0]*w,p[1]*h,Math.max(.65,p[3]*1.12),Math.max(.65,p[3]*1.12))}ctx.globalAlpha=1;metrics.triangles=0;metrics.drawCalls=1;
- },project(p,id){let f=frames[current];return {...coord(f.pins[id]||[.5,.5,0]),occluded:f.visiblePins?.[id]===false}},resize(x,y){w=x;h=y;pr=Math.min(devicePixelRatio||1,1.12,Math.sqrt(650000/(x*y)));canvas.width=Math.round(x*pr);canvas.height=Math.round(y*pr);art.width=canvas.width;art.height=canvas.height;artKey='';gestureKey=''},dispose(){active=false;landmarkLights=null;cache.clear();loading.clear();retryAfter.clear();details.clear();sheet=sheetNight=null;md=null;if(qualityArt){qualityArt.width=qualityArt.height=1;qualityArt=null;qualityCtx=null;}canvas.width=canvas.height=art.width=art.height=1}}
+ },project(p,id){let f=frames[current];return {...coord(f.pins[id]||[.5,.5,0]),occluded:f.visiblePins?.[id]===false}},resize(x,y){w=x;h=y;pr=Math.min(devicePixelRatio||1,1.12,Math.sqrt(650000/(x*y)));canvas.width=Math.round(x*pr);canvas.height=Math.round(y*pr);art.width=canvas.width;art.height=canvas.height;artKey='';gestureKey=''},dispose(){active=false;clearTimeout(landmarkTimer);landmarkAbort.abort();landmarkLights=null;cache.clear();loading.clear();retryAfter.clear();details.clear();sheet=sheetNight=null;md=null;if(qualityArt){qualityArt.width=qualityArt.height=1;qualityArt=null;qualityCtx=null;}canvas.width=canvas.height=art.width=art.height=1}}
 }
