@@ -1109,9 +1109,11 @@
       return true;
     },
 
-    async openGuidedItem(key) {
+    async openGuidedItem(key, options) {
       await this.open();
       if (!this._backpackItemByKey(key)) { this._toast("Recovered gear could not be loaded. Try again.", "error"); return false; }
+      const root = document.getElementById("equipped-root");
+      if (root && options?.firstSignalReward === true && key === "rustfang_fangs") root.dataset.firstSignalReward = key;
       this.portraitPane = "backpack";
       this._applyLayout();
       this._selectBackpackItem(key);
@@ -2443,7 +2445,14 @@
           this._requestCharacterImage(true);
           this._loadActivePet().then(() => this._syncPetCompanion());
           if (previouslyEquipped !== itemRefOf(item) && itemRefOf(this._slotState(slot)) === itemRefOf(item)) this._confirmedFeedback(feedbackRoot, slot, before, (itemNameOf(item) || "Item") + " equipped");
-          try { await window.Onboarding?.afterManualEquip(res, key); } catch (_) {}
+          const isCurrent = () => feedbackRoot && feedbackRoot === document.getElementById("equipped-root");
+          if (isCurrent()) {
+            const firstSignalReward = feedbackRoot.dataset.firstSignalReward === key;
+            try {
+              const shown = await window.Onboarding?.afterManualEquip(res, key, { firstSignalReward, isCurrent });
+              if (shown && firstSignalReward) delete feedbackRoot.dataset.firstSignalReward;
+            } catch (_) {}
+          }
         } else {
           hapticNotify("error");
           this.pendingAction = null;
