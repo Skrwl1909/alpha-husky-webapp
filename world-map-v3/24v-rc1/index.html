@@ -10,8 +10,20 @@
 .shattered-dialog{box-sizing:border-box;width:min(35rem,calc(100% - 24px));max-height:calc(100% - 32px - var(--map-safe-top,0px) - var(--map-safe-bottom,0px));overflow:auto;overscroll-behavior:contain;background:#10212d;color:#ecf5fa;border:1px solid #729da8;border-radius:12px;padding:12px;font:14px/1.45 system-ui,sans-serif}
 .shattered-dialog::backdrop{background:rgba(3,9,15,.82)}.shattered-dialog header{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center}
 .shattered-dialog h2,.shattered-dialog h3{margin:0;color:#ffdf9e}.shattered-dialog p{margin:.3em 0}.shattered-dialog button{min-height:44px;background:#153843;color:#f5fcff;border:1px solid #86c3ce;border-radius:6px;padding:0 8px;font:inherit}
-.shattered-dialog svg{width:100%;max-width:26rem;display:block;margin:auto}.shattered-dialog ol{padding-left:1.5rem;margin:.45rem 0}.shattered-dialog li{padding:8px;border-top:1px solid #42616d}
-.shattered-dialog img{vertical-align:middle;margin-right:.4em}
+.shattered-terrain{position:relative;isolation:isolate;width:100%;margin:.65rem auto .2rem;aspect-ratio:326/230;background-color:#091722;background-position:center top;background-size:100% auto;border:1px solid #557582;border-radius:8px;overflow:hidden;box-sizing:border-box}
+.shattered-terrain::before{content:"";position:absolute;inset:0;background:linear-gradient(165deg,#10202a19,#09172562);pointer-events:none}
+.shattered-terrain svg{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.shattered-terrain polygon{fill:var(--sector-ink);fill-opacity:.09;stroke:var(--sector-ink);stroke-width:1.4;vector-effect:non-scaling-stroke}
+.shattered-terrain polygon[data-state=active],.shattered-terrain polygon[data-state=neutral]{fill-opacity:.035;stroke:#899daa;stroke-opacity:.6}
+.shattered-terrain polygon[data-state=contested]{fill:#d8eef9;stroke:#eaf7fd;stroke-dasharray:5 4}
+.shattered-terrain polygon.selected{fill-opacity:.2;stroke-opacity:1;stroke-width:2.3}
+.shattered-dialog .shattered-location{position:absolute;transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:.26em;min-width:44px;justify-content:center;padding:0 .4rem;white-space:nowrap;background:#08141ded;border-color:var(--sector-ink);font-size:12px;font-weight:650}
+.shattered-location[aria-pressed=true]{outline:2px solid #fff;outline-offset:2px}
+.shattered-location:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.shattered-location-mark{color:#edf5fa;font-size:16px;line-height:1}
+.shattered-map-legend{color:#c1d3dd;font-size:12px}
+.shattered-sector-details{margin-top:.55rem;padding:.65rem .75rem;background:#0a1721;border-left:2px solid #8dbdcb;border-radius:0 6px 6px 0}
+.shattered-sector-status{font-weight:650;color:#e0eaf0}
 </style>
 </head>
 <body>
@@ -70,5 +82,5 @@
  </main>
  <footer>ALPHA HUSKY // WORLD MAP V3 <span>PRIVATE QA · NO LIVE ACCOUNT</span></footer>
 </div>
-<script type="module" src="./js/main.js?v=native-world-runtime-v1-faction-intel-v1-relay-field-v1-shattered-v1"></script>
+<script type="module" src="./js/main.js?v=native-world-runtime-v1-faction-intel-v1-relay-field-v1-shattered-v2"></script>
 </body></html>

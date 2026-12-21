@@ -125,7 +125,7 @@ function applyIntel(view,profile){
  }
  refreshRegionIntel();if(!r&&worldData)placeWorldLabels();
 }
-import {createFrontDialog,decorateFrontLabel} from './shattered-front.js?v=1';
+import {createFrontDialog,decorateFrontLabel} from './shattered-front.js?v=2';
 const frontDialog=embedded&&hostAPI?createFrontDialog(document,hostAPI.reviewWarTable):null;
 const intel=makeIntel(applyIntel,{reviewWarTable:hostAPI?.reviewWarTable});
 if(!embedded)window.__frontierIntelQA={select:profile=>intel.choose(profile),get view(){return intel.view},get profile(){return intel.profile}};
