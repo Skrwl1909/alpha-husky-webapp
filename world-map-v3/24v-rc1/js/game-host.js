@@ -1,10 +1,10 @@
-import {createGameSession} from './game-session.js?v=native-world-runtime-v1-faction-intel-v1-relay-field-v1-world-excellence-v3-release';
+import {createGameSession} from './game-session.js?v=native-world-runtime-v1-faction-intel-v1-relay-field-v1-world-excellence-v3-arrival';
 // Same-origin, inside the real MapV2 mount; native game owns all authority and navigation.
 export function mountGameWorld({host=window,container,readFoundation,readPets,readShatteredFront,openNode,openSurface,openWarTable,openFieldBrief,onFallback,readAccount,restore,closeMap}){
  const url=new URL('../index.html',import.meta.url);if(url.origin!==host.location.origin)throw Error('Same-origin renderer required');
  url.searchParams.set('embedded','1');
  if(new URLSearchParams(host.location.search).get('citadel')==='baseline')url.searchParams.set('citadel','baseline');
- url.searchParams.set('release','native-world-runtime-v1-faction-intel-v1-relay-field-v1-world-excellence-v3-release');
+ url.searchParams.set('release','native-world-runtime-v1-faction-intel-v1-relay-field-v1-world-excellence-v3-arrival');
  if(new URLSearchParams(host.location.search).get('frontier')==='baseline')url.searchParams.set('frontier','baseline');
  if(new URLSearchParams(host.location.search).get('continuity')==='baseline')url.searchParams.set('continuity','baseline');
  if(restore?.region)url.searchParams.set('region',restore.region);
@@ -26,7 +26,7 @@ export function mountGameWorld({host=window,container,readFoundation,readPets,re
  observer.observe(container);
  host.addEventListener('ah:telegram-viewport-change',updateSafeArea);
  let renderer=null,closed=false,timer=null,reviewPending=false,suspended=false;
- frame.frontierHost=Object.freeze({subscribe:session.subscribe,enter:session.enter,reviewFieldOp:session.reviewFieldOp,async reviewWarTable(){
+ frame.frontierHost=Object.freeze({subscribe:session.subscribe,refreshFrontier:session.refresh,enter:session.enter,reviewFieldOp:session.reviewFieldOp,async reviewWarTable(){
   if(closed||reviewPending||typeof openWarTable!=='function')return false;
   reviewPending=true;
   try{return await openWarTable()===true}catch{return false}finally{reviewPending=false}

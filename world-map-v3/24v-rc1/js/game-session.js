@@ -7,8 +7,8 @@ const denied=r=>[401,403].includes(r?.status??r?.statusCode)||['unauthorized','f
 const validFoundation=f=>f&&f.version===1&&Number.isSafeInteger(f.revision)&&f.revision>=0&&['solo-1','solo-2','ally-koda','full-broken-signal','completed'].includes(f.foundationStage);
 export function createGameSession({host,readFoundation,readPets=null,readShatteredFront=null,openNode,openSurface,openFieldBrief,onFallback,readAccount=()=>null}){
  if(![readFoundation,openNode,openSurface,onFallback].every(f=>typeof f==='function'))throw Error('Native callbacks required');
- let disposed=false,suspended=false,busy=false,generation=0,foundation=null,petSnapshot=null,front=null,pressure=null,frontStale=false,account=readAccount(),last='',view=null,queued=false,refreshQueued=false;const listeners=new Set(),off=[];
- function checkAccount(){const next=readAccount();if(next!==account){account=next;foundation=null;petSnapshot=null;front=null;pressure=null;frontStale=false;generation++;onFallback();return false}return true}
+ let disposed=false,suspended=false,busy=false,generation=0,foundation=null,petSnapshot=null,front=null,pressure=null,frontStale=false,frontStatus='pending',account=readAccount(),last='',view=null,queued=false,refreshQueued=false;const listeners=new Set(),off=[];
+ function checkAccount(){const next=readAccount();if(next!==account){account=next;foundation=null;petSnapshot=null;front=null;pressure=null;frontStale=false;frontStatus='pending';generation++;onFallback();return false}return true}
  function publish(){if(disposed||suspended||!checkAccount())return;const catalogList=safe(()=>host.MapRuntimeData?.getCatalog?.()?.nodes)||safe(()=>host.DATA?.nodes)||[];
  const catalog=Object.fromEntries((Array.isArray(catalogList)?catalogList:[]).filter(n=>NODE_IDS.includes(n?.id)).map(n=>[n.id,n]));
  const entryAccess=Object.fromEntries(Object.entries(catalog).map(([id,node])=>[id,safe(()=>host.MapActivityRouter?.entryAccess?.(id,node))]));
@@ -20,6 +20,7 @@ export function createGameSession({host,readFoundation,readPets=null,readShatter
  // Absence is confirmed only if a valid response explicitly contains null.
  if(!petSnapshot&&foundation&&Object.hasOwn(foundation,'equippedPet')&&pet===null)view.companionKnown=true;
  const now=Date.now()/1000;
+ view.shatteredFrontStatus=frontStatus;
  view.shatteredFront=front?{...front,stale:frontStale||(front.resolution!==null&&front.resolution<=now),
    personalPvePressure:pressure?.until>now?pressure.value:null}:null;
  const key=JSON.stringify(view);if(key!==last){last=key;for(const fn of [...listeners])safe(()=>fn(view))}
@@ -47,9 +48,10 @@ export function createGameSession({host,readFoundation,readPets=null,readShatter
   function updateFront(x){
    if(!accept())return;
    const next=parseFront(x);
-   if(next){front=next;frontStale=false}
-   else if(denied(x)||(x?.schema==='shattered-front.v1'&&x.available===false)){front=null;pressure=null;frontStale=false}
+   if(next){front=next;frontStale=false;frontStatus='ready'}
+   else if(denied(x)||(x?.schema==='shattered-front.v1'&&x.available===false)){front=null;pressure=null;frontStale=false;frontStatus='unavailable'}
    else if(front){frontStale=true}
+   else frontStatus='error';
    publish();
   }
   const s=readShatteredFront?read(readShatteredFront).then(updateFront,updateFront):null;

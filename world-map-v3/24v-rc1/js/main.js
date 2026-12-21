@@ -76,7 +76,7 @@ const worldClock=performance.now(),worldPlate=$('world-plate'),worldLabels=$('wo
 let worldData=null,worldV2=null,worldArtFailed=false,worldOriginal=false,opening=false,openingTimer=0,lastRegion=null,worldTimer=0,worldFocus=null;
 const worldNames={citadel:'PACK STRONGHOLD',blackglass_reach:'FRACTURED NETWORK',iron_march:'FRONTLINE',locked_horizons:'UNCHARTED'};
 const worldButtons=new Map(),worldPolys=new Map();
-let intelView=projectFrontier(),intelProfile='neutral',frontView=null;
+let intelView=projectFrontier(),intelProfile='neutral',frontView=null,frontStatus='pending',pendingFront=null;
 const TAP_MS=380, TAP_TRAVEL=12;
 let inspectTap=null,lastTouch=null,blockedClick=false;
 const isFront=()=>r?.id==='locked_horizons'&&territoryGeometry();
@@ -283,7 +283,24 @@ async function initWorld(){
  const ro=new ResizeObserver(()=>{if(!r)placeWorldLabels()});ro.observe(worldPlate);
 }
 function usesContinuousWorld(id){return embedded&&qs.get('continuity')!=='baseline'&&(id!=='citadel'||citadelContext)}
+function frontArrival(action){
+ if(!embedded||!hostAPI||frontView)return true;
+ const note=$('front-arrival');
+ if(frontStatus==='unavailable'){
+  note.textContent='Shattered Front is unavailable for this session.';
+  pendingFront=null;return false;
+ }
+ pendingFront=action;note.textContent='Checking Shattered Front availability…';
+ if(frontStatus==='error'){
+  frontStatus='pending';
+  void hostAPI.refreshFrontier?.();
+ }
+ return false;
+}
+function clearFrontArrival(){pendingFront=null;$('front-arrival').textContent='';}
 function enterRegion(id){if(opening||r)return;
+ if(id==='locked_horizons'&&!frontArrival(()=>enterRegion(id)))return;
+ clearFrontArrival();
 const item=R.find(x=>x.id===id);if(!item)return;opening=true;setIntelOpen(false);worldFocus=id;lastRegion=id;placeWorldLabels();
  const f=worldOriginal?worldV2:worldData,at=worldOriginal?f?.[id]?.label:f?.pins[id];worldPlate.style.transformOrigin=at?lo(at[0],.1,.9)*100+'% '+lo(at[1],.1,.9)*100+'%':'50% 50%';
  // The shared path never downloads legacy regional posters during descent.
@@ -481,6 +498,17 @@ async function openPlace(){
  catch{if(isCurrent()){$('entry-status').dataset.actionError='true';$('entry-status').textContent='Could not enter. Try again.'}}
  finally{entryBusy=false;if(focus)refreshRegionIntel()}
 }
+function restoreRegion(saved){
+ if(!saved?.region||!R.some(x=>x.id===saved.region))return;
+ if(saved.region==='locked_horizons'&&!frontArrival(()=>restoreRegion(saved)))return;
+ restoreSector=saved.region==='locked_horizons'?saved.sector:null;
+ void go(saved.region).then(()=>{
+  if(r?.id!==saved.region||!ready)return;
+  if(Number.isFinite(saved.yaw))target.yaw=saved.yaw;
+  if(Number.isFinite(saved.zoom))target.zoom=fit*lo(saved.zoom,.68,3.1);
+  restoreFrontFocus();
+ });
+}
 if(embedded){
  document.documentElement.classList.add('native-world');
  $('world-a').hidden=true;$('world-a').style.display='none';$('original').hidden=true;$('original').style.display='none';$('world').textContent='‹ Frontier';
@@ -507,7 +535,13 @@ if(embedded){
  $('region').querySelector('.panel').setAttribute('role','region');
  $('places').setAttribute('aria-controls','place-list');
  if(hostAPI){const unsubscribe=hostAPI.subscribe(v=>{
-  frontView=v.shatteredFront;
+  frontView=v.shatteredFront;frontStatus=v.shatteredFrontStatus;
+  if(pendingFront&&frontView){
+   const action=pendingFront;clearFrontArrival();queueMicrotask(()=>{if(!hostSuspended)action();});
+  }else if(pendingFront&&frontStatus!=='pending'){
+   pendingFront=null;
+   $('front-arrival').textContent=frontStatus==='unavailable'?'Shattered Front is unavailable for this session.':'Could not confirm Shattered Front. Tap the region to retry.';
+  }
   sky?.updateFrontier(frontView);
   if(frontView&&r?.id==='locked_horizons'&&!frontAtlasTarget){
    const yaw=target.yaw,relative=target.zoom/fit;void go(r.id,true).then(()=>{
@@ -524,15 +558,8 @@ if(embedded){
  window.addEventListener('pagehide',()=>{unsubscribe();stopWorldAmbient();release()},{once:true});
  await worldInitialization;
  try{await $('world-day').decode()}catch{worldArtFailed=true;hostAPI.fallback()}
- if(worldData&&!worldArtFailed)hostAPI.ready({setSuspended(value){hostSuspended=!!value;if(hostSuspended)suspend();else resume()},back(){if(sky?.close())return true;if($('frontier-intel').open){setIntelOpen(false);$('open-frontier-intel').focus();return true}if(!r)return false;if($('region').querySelector('.panel').classList.contains('open')){$('close-places').click();return true}if(focus){resetView();return true}world();return true},snapshot(){return r?{region:r.id,yaw:target.yaw,...(isFront()?{zoom:target.zoom/fit,sector:focus}:null)}:null},
- restore(saved){if(saved?.region&&R.some(x=>x.id===saved.region)){
-  restoreSector=saved.region==='locked_horizons'?saved.sector:null;
-  void go(saved.region).then(()=>{
-   if(r?.id!==saved.region||!ready)return;
-   if(Number.isFinite(saved.yaw))target.yaw=saved.yaw;
-   if(Number.isFinite(saved.zoom))target.zoom=fit*lo(saved.zoom,.68,3.1);
-   restoreFrontFocus();
-  });
- }}});
+ if(worldData&&!worldArtFailed)hostAPI.ready({setSuspended(value){hostSuspended=!!value;if(hostSuspended)suspend();else resume()},back(){if(pendingFront){clearFrontArrival();return true}if(sky?.close())return true;if($('frontier-intel').open){setIntelOpen(false);$('open-frontier-intel').focus();return true}if(!r)return false;if($('region').querySelector('.panel').classList.contains('open')){$('close-places').click();return true}if(focus){resetView();return true}world();return true},snapshot(){return r?{region:r.id,yaw:target.yaw,...(isFront()?{zoom:target.zoom/fit,sector:focus}:null)}:null},
+ restore(saved){restoreRegion(saved)}});
+
  }else{$('world-loading').textContent='Open World Map from Alpha Husky.'}
 }

@@ -294,3 +294,5 @@
 
 .world-intel-fast{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 9px}
 .world-intel-fast .world-intel-quick:not([hidden]){min-height:44px;padding:0 9px;flex:1 1 120px;background:#193946;white-space:normal}
+
+#front-arrival:not(:empty){position:absolute;z-index:6;left:12px;bottom:88px;right:12px;padding:8px 10px;border-radius:6px;background:#0d2028;color:#e4f4f7;font:600 12px/1.4 system-ui;pointer-events:none}

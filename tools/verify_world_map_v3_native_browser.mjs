@@ -43,9 +43,10 @@ try {
   {width:390, review:true},...[320,390,430].map(width=>({width,shattered:true,review:true,...(width===390?{frontBoard:0}:{})})),{width:390,shattered:true,review:true,frontBoard:1},{width:1120,height:840,shattered:true,review:true,desktop:true},{width:390,height:750,shattered:true,review:true,offline:true},{width:390,height:750,shattered:true,review:true,assetFail:true},...[320,390,430].map(width=>({width,review:true,relayPersonal:true})),{width:390, slow:true},{width:390, frontierBaseline:true},{width:390, frontierAssetFail:true},
   {width:390,citadelAssetFail:true},{width:390,citadelRollback:true},{width:390,citadelMotionFail:true},{width:390,citadelProjectionMismatch:true},
   ...(process.env.MAP_V3_CASE==="world-intel-layout"?[320,430].map(width=>({width,shattered:true,frontBoard:0,intelOnly:true})):[]),
+  ...(process.env.MAP_V3_CASE==="front-arrival"?["slow","cancel","retry","deny"].map(arrival=>({width:390,shattered:true,frontBoard:0,arrival})):[]),
   ...(scanFixture?[{width:390,scan:true}]:[]),
   ...(process.env.MAP_V3_VIDEO?[{width:390,gesture:true,frontierBaseline:true}]:[]),
- ].filter(s=>!process.env.MAP_V3_CASE||(process.env.MAP_V3_CASE==="continuity"&&s.continuity)||(process.env.MAP_V3_CASE==="shattered-rotations"&&s.frontBoard!=null)||(process.env.MAP_V3_CASE==="shattered-offline"&&s.offline)||(process.env.MAP_V3_CASE==="world-intel-layout"&&s.intelOnly)||(process.env.MAP_V3_CASE==="shattered"&&s.shattered&&!s.continuity)||(process.env.MAP_V3_CASE==="personal"&&s.relayPersonal)||(process.env.MAP_V3_CASE==="faction"&&s.factionIntel)||(process.env.MAP_V3_CASE==="cold"&&s.slow)||(process.env.MAP_V3_CASE==="gesture"&&s.gesture)||(process.env.MAP_V3_CASE==="safe"&&s.safe)||(process.env.MAP_V3_CASE==="landscape"&&s.width===844)||(process.env.MAP_V3_CASE==="rf02"&&s.scan)||(process.env.MAP_V3_CASE==="reclamation"&&(s.review||s.safe||[320,430].includes(s.width))))) {
+ ].filter(s=>!process.env.MAP_V3_CASE||(process.env.MAP_V3_CASE==="continuity"&&s.continuity)||(process.env.MAP_V3_CASE==="shattered-rotations"&&s.frontBoard!=null)||(process.env.MAP_V3_CASE==="front-arrival"&&s.arrival)||(process.env.MAP_V3_CASE==="shattered-offline"&&s.offline)||(process.env.MAP_V3_CASE==="world-intel-layout"&&s.intelOnly)||(process.env.MAP_V3_CASE==="shattered"&&s.shattered&&!s.continuity)||(process.env.MAP_V3_CASE==="personal"&&s.relayPersonal)||(process.env.MAP_V3_CASE==="faction"&&s.factionIntel)||(process.env.MAP_V3_CASE==="cold"&&s.slow)||(process.env.MAP_V3_CASE==="gesture"&&s.gesture)||(process.env.MAP_V3_CASE==="safe"&&s.safe)||(process.env.MAP_V3_CASE==="landscape"&&s.width===844)||(process.env.MAP_V3_CASE==="rf02"&&s.scan)||(process.env.MAP_V3_CASE==="reclamation"&&(s.review||s.safe||[320,430].includes(s.width))))) {
   if(process.env.CONTINUITY_ONLY&&Number(process.env.CONTINUITY_ONLY)!==spec.width)continue;
   if(record&&(spec.width!==390||spec.offline||spec.assetFail))continue;
   if(process.env.LIVING_FAILURES&&!spec.offline&&!spec.assetFail)continue;
@@ -63,6 +64,8 @@ try {
   let scanState="available", frontierCalls=[], relaySaved=false;
   if(spec.scan)page.on("dialog",dialog=>dialog.accept());
   const unlockHost=new Promise(resolve=>{releaseHost=resolve});
+  let releaseArrival,arrivalFailure=false;
+  const waitArrival=new Promise(resolve=>{releaseArrival=resolve});
   let releaseState;
   const unlockState=new Promise(resolve=>{releaseState=resolve});
   await page.route("**/*", async route=>{
@@ -85,6 +88,11 @@ try {
    if(spec.assetFail&&u.pathname.endsWith('/shattered-front-terrain-v1/views.json'))return route.fulfill({status:503,body:"QA atlas unavailable"});
    if(spec.shattered && u.pathname.endsWith("/shattered-front") && r.method()==="POST"){
     frontReads++;
+    if(spec.arrival){
+     await waitArrival;
+     if(spec.arrival==="deny")return route.fulfill({headers:{"access-control-allow-origin":"*"},status:401,json:{ok:false,code:"unauthorized"}});
+     if(spec.arrival==="retry"&&!arrivalFailure)return route.fulfill({headers:{"access-control-allow-origin":"*"},status:503,json:{ok:false}});
+    }
     if(spec.offline&&frontReads>=2)return route.fulfill({headers:{"access-control-allow-origin":"*"},status:503,json:{ok:false}});
     const data={schema:"shattered-front.v1",available:true,dominantFaction:"rogue_byte",nextResolutionAt:2000000000,sectors:
      sectorCases.map(([sector,,missionId],i)=>({sector,state:i<3?"controlled":"contested",
@@ -364,6 +372,42 @@ try {
      await frame.getByRole("heading",{name:"The Frontier",exact:true}).waitFor();
      console.log("PASS",baseline?"baseline":"continuous",spec.width,id,"zoom .68→3.1, angle",zoomMin.yaw,"→",turn.yaw,"cache",turn.cache,"region ready ms",readyMs,"clear pixels %",alphaHoles);
     }
+    await page.close();continue;
+   }
+     if(spec.arrival){
+    const region=frame.locator("#region"), marker=frame.locator('#world-labels button[data-region="locked_horizons"]');
+    const note=frame.locator("#front-arrival");
+    await marker.tap();
+    assert.match(await note.innerText(),/Checking Shattered Front/);
+    assert(await region.isHidden());
+    if(spec.arrival==="cancel"){
+      await page.keyboard.press("Escape");
+      assert.equal(await note.innerText(),"");
+    }
+    releaseArrival();
+    if(spec.arrival==="deny"){
+      await note.filter({hasText:"unavailable for this session"}).waitFor();
+      assert(await region.isHidden());
+    }else{
+      if(spec.arrival==="retry"){
+       await note.filter({hasText:"Tap the region to retry"}).waitFor();
+       assert(await region.isHidden());
+       arrivalFailure=true;await marker.tap();
+      }else if(spec.arrival==="cancel"){
+       await marker.and(frame.locator(".shattered-open")).waitFor();
+       assert(await region.isHidden());
+       await marker.tap();
+      }
+      await region.getByRole("heading",{name:"Shattered Front",exact:true}).waitFor();
+      await region.locator("#stage[data-regional-context='continuous-world']").waitFor();
+      assert.equal(await region.locator("#pins button").count(),4);
+      assert.equal(await region.locator("dialog").count(),0);
+      await frame.locator("#world").tap();
+      await marker.tap();
+      await region.locator("#stage[data-regional-context='continuous-world']").waitFor();
+      assert.equal(await region.locator("#pins button").count(),4);
+    }
+    console.log("PASS authenticated Shattered Front arrival",spec.arrival);
     await page.close();continue;
    }
    if(spec.shattered){
