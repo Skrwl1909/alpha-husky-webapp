@@ -74,7 +74,7 @@ try {
    if(u.pathname.includes("-near-v2-"))detailPaths.push(u.pathname.split("/").at(-1));
    if(spec.slow&&u.pathname===pathRoot+"js/game-host.js")await unlockHost;
    if(spec.slow&&(u.pathname==="/map.json"||u.pathname==="/webapp/state"))await unlockState;
-   if(spec.frontierAssetFail&&["living-night-010.webp","expanded-night-010.webp"].some(n=>u.pathname===pathRoot+"assets/world/"+n)){failed=true;return route.fulfill({status:503,body:"QA forced unavailable"});}
+   if(spec.frontierAssetFail&&["continent-night-010-v1.webp","living-night-010.webp","expanded-night-010.webp"].some(n=>u.pathname===pathRoot+"assets/world/"+n)){failed=true;return route.fulfill({status:503,body:"QA forced unavailable"});}
    if(u.pathname.startsWith(pathRoot+"assets/citadel-continuous-v1/"))citadelCandidateRequests++;
    if(spec.citadelProjectionMismatch&&u.pathname===pathRoot+"assets/citadel-continuous-v1/views.json"){
     const views=JSON.parse(readFileSync("world-map-v3/24v-rc1/assets/citadel-continuous-v1/views.json","utf8"));
@@ -84,6 +84,7 @@ try {
    if(spec.citadelMotionFail&&u.pathname===pathRoot+"assets/citadel-continuous-v1/motion.json"){failed=true;return route.fulfill({status:503,body:"QA motion manifest unavailable"});}
    if((spec.fail||spec.citadelAssetFail)&&u.pathname===pathRoot+"assets/citadel-continuous-v1/view-025.webp"){failed=true;return route.fulfill({status:503,body:"QA forced unavailable"});}
    if(spec.fail&&u.pathname===pathRoot+"assets/citadel/view-025.webp"){failed=true;return route.fulfill({status:503,body:"QA forced unavailable"});}
+   if(process.env.CONTINUITY_MOTION_TIER==="272"&&u.pathname.endsWith("/rotation-day-v1.webp"))return route.fulfill({status:503,body:"QA varied network failure"});
    if(spec.continuity&&process.env.CONTINUITY_FAILURE&&u.pathname.endsWith("/shared-world-continuity-v2/citadel.json"))return route.fulfill({status:503,body:"QA continuity unavailable"});
    if(spec.assetFail&&u.pathname.endsWith('/shattered-front-terrain-v1/views.json'))return route.fulfill({status:503,body:"QA atlas unavailable"});
    if(spec.shattered && u.pathname.endsWith("/shattered-front") && r.method()==="POST"){
@@ -235,6 +236,18 @@ try {
       break;
      }
      if(!baseline)assert.equal(ctx,"continuous-world",id);
+     if(process.env.CONTINUITY_MOTION_TIER){
+      const canvas=stage.locator("#canvas-host canvas");
+      const expectedWidth=Number(process.env.CONTINUITY_MOTION_TIER);
+      await canvas.evaluate(async(node,expected)=>{
+       const until=performance.now()+8000;
+       while(performance.now()<until){
+        if(window.__livingQA?.motionTileWidth===expected&&window.__livingQA?.nightMotionReady)return;
+        await new Promise(r=>setTimeout(r,35));
+       }
+       throw Error('Expected orbit tile '+expected+', got '+window.__livingQA?.motionTileWidth);
+      },expectedWidth);
+     }
      await page.waitForTimeout(420);
      const state0=await get();assert(Math.abs(state0.zoom-1)<.04);
      if(detailLighting){
@@ -609,7 +622,7 @@ try {
     // The terrain framing must leave more than a touch target: each surveyed
     // area's bounded inner scene (including east Blackglass structures) fits.
     const bbox=await frame.locator("#world-plate").evaluate(async plate=>{
-     const [m]=await fetch("./assets/world/living-views.json").then(r=>r.json());
+     const [m]=await fetch("./assets/world/continent-views-v1.json").then(r=>r.json());
      const clip=plate.parentElement.getBoundingClientRect(), bounds=plate.getBoundingClientRect();
      const visible=p=>{
       const x=bounds.x+p[0]*bounds.width,y=bounds.y+p[1]*bounds.height;
