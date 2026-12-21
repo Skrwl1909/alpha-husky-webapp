@@ -6,6 +6,9 @@ import { resolve, extname } from 'node:path';
 import { chromium } from 'playwright';
 
 const BASELINE = process.argv.includes('--baseline');
+const GUIDED = process.env.ARMORY_GUIDED_HANDOFF === '1';
+const GUIDED_BEFORE = GUIDED && process.argv.includes('--before');
+const GUIDED_BASE = '0c382b70c603c0d0f874fa7b8842826428582cf7';
 const SHOTS = process.env.ARMORY_SCREENSHOTS;
 const VIDS = process.env.ARMORY_VIDEO_DIR;
 const ORIGIN = 'https://app.alphahusky.win';
@@ -17,10 +20,10 @@ const mime = {'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':
 function source(path) {
   if (sourceCache.has(path)) return sourceCache.get(path);
   let bytes;
-  if (!existsSync(path) || BASELINE) {
+  if (!existsSync(path) || BASELINE || GUIDED_BEFORE) {
     // Only baseline-tracked paths are served for the before comparison.
     try {
-      if (BASELINE) bytes = execFileSync('git', ['show', `${BASE}:${path}`], { stdio:['ignore','pipe','ignore'], maxBuffer:32*1024*1024 });
+      if (BASELINE || GUIDED_BEFORE) bytes = execFileSync('git', ['show', `${GUIDED_BEFORE ? GUIDED_BASE : BASE}:${path}`], { stdio:['ignore','pipe','ignore'], maxBuffer:32*1024*1024 });
     } catch {}
   } else bytes = readFileSync(path);
   sourceCache.set(path,bytes);
@@ -40,11 +43,15 @@ const altSkin = {key:'shardglass',img:'/assets/skins/shardglass_skin.webp',name:
 const skin = {key:'frostborn',img:'/assets/skins/frostborn_skin.webp',name:'Frostborn'};
 const cors = { 'Access-Control-Allow-Origin':'*', 'Access-Control-Allow-Headers':'*', 'Access-Control-Allow-Methods':'GET,POST,OPTIONS' };
 
-function fixture(developed, slow) {
-  let fangs = developed ? null : rust, activeSkin = developed ? skin : null;
+function fixture(developed, slow, guided = false) {
+  let fangs = developed || guided ? null : rust, activeSkin = developed ? skin : null;
   let gearLevel = 1, delay = 0, nextProfileGate = null;
   const calls = [];
-  const firstSignal = {eligible:false,state:'COMPLETED'};
+  const firstSignal = () => guided
+    ? {eligible:true, state:fangs?'COMPLETED':'REWARD_RECEIVED', world_discovery:'pending',
+        reward:{displayName:'Rustfang Fangs',itemKey:rust.key},
+        completion:fangs && guided !== "unconfirmed"?{completed:true,statKey:'strength',before:1,after:2,delta:1}:null}
+    : {eligible:false,state:'COMPLETED'};
   function state() {
     const str=1+(fangs ? gearLevel : 0), level=developed ? 18 : 1;
     return {level,stats:{level,hp:100,attack:10+str,defense:4,agility:3,luck:2,strength:str},
@@ -70,8 +77,8 @@ function fixture(developed, slow) {
         if (hold) {hold.started(); await hold.gate;}
       }
       if(p==='/webapp/player/profile') value={ok:true,player:{...profile,name:profile.nickname,stats:equipped.stats,loadout:equipped.slots}};
-      if(p==='/webapp/tutorial/state') value={ok:true,data:{first_signal:firstSignal}};
-      if(p==='/webapp/missions/state') value={ok:true,data:{firstSignal}};
+      if(p==='/webapp/tutorial/state') value={ok:true,data:{first_signal:guided && !fangs ? {eligible:false,state:"NOT_STARTED"} : firstSignal()}};
+      if(p==='/webapp/missions/state') value={ok:true,data:{firstSignal:firstSignal()}};
       if(p==='/webapp/skins') value={ok:true,skins:[skin,altSkin],owned:['default',skin.key,altSkin.key],equipped:{skin:activeSkin?.key||'default'}};
       if(p==='/webapp/skins/equip'){
         assert(['default',skin.key,altSkin.key].includes(body.skin));
@@ -132,6 +139,54 @@ try {
     await page.waitForFunction(()=>document.getElementById('equipped-character-img')?.naturalWidth>0 || document.querySelector('#equipped-root')?.dataset.preview==='failed');
     return page.locator('#equipped-root');
   }
+  if (GUIDED) {
+    for (const [width, guided] of [[320,true],[390,true],[430,true],...(!GUIDED_BEFORE ? [[390,"unconfirmed"]] : [])]) {
+      const scenario = fixture(false,false,guided);
+      const ctx = await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true});
+      await ctx.route('**/*',scenario.route);
+      const page = await openGuest(ctx);
+      // Begin at the authoritative reward screen; other first-session steps are covered separately.
+      assert(await page.evaluate(() => window.FirstSignalV2.open()));
+      await page.getByRole('button',{name:/^EQUIP RUSTFANG$/i}).click();
+      const root = page.locator('#equipped-root');
+      const equip = root.getByRole('button',{name:'Equip selected'});
+      await equip.waitFor();
+      assert.equal(await page.getByRole('button',{name:'Enter Your First Battle'}).isVisible(),false);
+      const originalURL = page.url();
+      await equip.click();
+      const next = page.getByRole('button',{name:'Enter Your First Battle'});
+      if (GUIDED_BEFORE) {
+        await page.waitForFunction(()=>document.querySelector('#eq-armory-receipt')?.textContent.includes('equipped'));
+        assert.equal(await next.isVisible(), false);
+        console.log('REPRODUCED guided equip silently ends in Armory at',width);
+        await ctx.close();
+        continue;
+      }
+      if (guided === 'unconfirmed') {
+        await page.waitForFunction(()=>document.querySelector('#eq-armory-receipt')?.textContent.includes('equipped'));
+        await page.waitForFunction(()=>window.Onboarding.getFirstSignal()?.state === 'COMPLETED');
+        assert.equal(await next.isVisible(),false, 'an equip response alone must not unlock the handoff');
+        console.log('PASS no battle CTA without authoritative completion receipt');
+        await ctx.close();
+        continue;
+      }
+      await next.waitFor({state:'visible'});
+      assert.equal(page.url(),originalURL,'opening the handoff must not reboot the game');
+      assert.equal(scenario.calls.filter(x=>x.p==='/webapp/inventory/equip').length,1);
+      assert(await next.evaluate(btn => btn.getBoundingClientRect().width <= window.innerWidth &&
+        btn.getBoundingClientRect().height >= 36));
+      // Isolate the existing bridge separately from data writes.
+      await page.evaluate(() => { window.Missions.openFirstPlayableBridge = async () => {
+        document.body.dataset.qaBridgeCalled = "yes";
+        return true;
+      }; });
+      await next.click();
+      await page.waitForFunction(()=>document.body.dataset.qaBridgeCalled==='yes');
+      await next.waitFor({state:'hidden'});
+      console.log('PASS guided Rustfang equip → confirmed battle CTA at',width);
+      await ctx.close();
+    }
+  } else {
   const widths = BASELINE ? [[390,844]] : [[320,690],[360,780],[390,844],[430,932],[844,390],[1366,900]];
   for (const [width,height] of widths) {
     const scenario = fixture(false,false);
@@ -272,4 +327,5 @@ try {
     await ctx.close();
   }
 
+  }
 } finally {await browser.close();}

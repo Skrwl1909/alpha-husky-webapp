@@ -802,11 +802,13 @@
     return window.Missions.openGuided();
   }
 
-  async function afterManualEquip(result, key) {
-    if (!result?.ok || key !== "rustfang_fangs" || focusedState().state !== "REWARD_RECEIVED") return false;
+  async function afterManualEquip(result, key, options) {
+    if (!result?.ok || key !== "rustfang_fangs" ||
+        (options?.firstSignalReward !== true && focusedState().state !== "REWARD_RECEIVED")) return false;
     await fetchTutorialState(true);
     await fetchFirstSignalMissionState(true);
-    if (focusedState().state !== "COMPLETED" || focusedState().completion?.completed !== true) return false;
+    if (!firstSignalEnabled() || focusedState().state !== "COMPLETED" || focusedState().completion?.completed !== true ||
+        (options?.isCurrent && !options.isCurrent())) return false;
     ensureCSS(); ensureHTML();
     backEl.hidden = false;
     backEl.style.display = "flex";
