@@ -66,6 +66,7 @@ try {
    if(spec.citadelMotionFail&&u.pathname===pathRoot+"assets/citadel-continuous-v1/motion.json"){failed=true;return route.fulfill({status:503,body:"QA motion manifest unavailable"});}
    if((spec.fail||spec.citadelAssetFail)&&u.pathname===pathRoot+"assets/citadel-continuous-v1/view-025.webp"){failed=true;return route.fulfill({status:503,body:"QA forced unavailable"});}
    if(spec.fail&&u.pathname===pathRoot+"assets/citadel/view-025.webp"){failed=true;return route.fulfill({status:503,body:"QA forced unavailable"});}
+   if(spec.continuity&&process.env.CONTINUITY_FAILURE&&u.pathname.endsWith("/shared-world-continuity-v2/citadel.json"))return route.fulfill({status:503,body:"QA continuity unavailable"});
    if(spec.assetFail&&u.pathname.endsWith('/shattered-front-terrain-v1/views.json'))return route.fulfill({status:503,body:"QA atlas unavailable"});
    if(spec.shattered && u.pathname.endsWith("/shattered-front") && r.method()==="POST"){
     frontReads++;
@@ -189,9 +190,20 @@ try {
      await frame.locator("#loading").waitFor({state:"hidden",timeout:18000});
      const readyMs=Date.now()-openedAt;
      const ctx=await stage.getAttribute("data-regional-context");
+     if(process.env.CONTINUITY_FAILURE){
+      assert.equal(ctx,"citadel");assert.equal(await frame.locator("#pins > button").count(),7);
+      console.log("PASS unavailable shared atlas: native old Citadel and its seven POIs remain available");
+      break;
+     }
      if(!baseline)assert.equal(ctx,"continuous-world",id);
      await page.waitForTimeout(420);
      const state0=await get();assert(Math.abs(state0.zoom-1)<.04);
+     if(process.env.CONTINUITY_DETAIL_PILOT){
+      await stage.locator('canvas[data-close-detail="true"]').waitFor({state:"visible",timeout:5000});
+      if(evidence)await page.screenshot({path:evidence+"/detail-pilot-"+id+"-default.png"});
+      console.log("PASS on-demand matched near tile "+id);
+      break;
+     }
      if(evidence&&spec.width===390)await page.screenshot({path:evidence+"/"+(baseline?"before":"after")+"-"+id+"-default.png"});
      const minus=frame.getByRole("button",{name:"Zoom out",exact:true});
      for(let i=0;i<6;i++)await minus.tap();

@@ -10,3 +10,13 @@ python /path/to/webapp/tools/world-continuity-v2/verify_coverage.py /path/to/web
 ```
 
 Update the JS's per-region digest map using the packer's output. Keep production fallback to the previous verified pack; ?continuity=baseline uses that atlas for comparison. Only JPEG/WebP QA evidence may leave authoring storage; native game receives only WebP and projected JSON. Browser keeps existing WebGL-free draw path. Keep protected release gates independent of local image evidence.
+
+## Matched close detail pilot (Citadel 025°)
+The broad pack resolves the edges but deliberately spends most pixels on context, not one castle. Do not ship the broad pack as a visual quality replacement on its own. The pilot draws the same camera's on-demand inset over its physical coordinates after the camera settles, with a short feather on the detail seam. There is one inset day/night pair in memory per renderer and no asset pull for un-authored angles.
+
+Apply near-detail.patch to the already patched authoring render tool; use a separate directory with the exact same world scene geometry. For the pilot:
+```sh
+REGION=world REGIONAL_DETAIL_TARGET=citadel RES=2700 ASPECT=1.29 SAMPLES=26 NIGHT_SAMPLES=22 DENOISE=0 RENDER_ANGLES=25 blender -b --factory-startup -t 9 --python tools/render.py -- orbit
+python /path/to/webapp/tools/world-continuity-v2/pack_detail.py public/assets/world /path/to/webapp/world-map-v3/24v-rc1/assets/shared-world-continuity-v2 citadel
+```
+Repin only the changed regional JSON. Extend the capture to all region/angle combinations before release; measure loaded detail tiles as well as the broad pair on a physical device. Do not redefine the experimental pilot as P0 production acceptance.
