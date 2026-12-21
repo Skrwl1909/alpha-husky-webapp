@@ -15,6 +15,7 @@
   let _lunarUnsubscribe = null;
   let _activeSheet = "";
   let _viewModel = null;
+  let _warRoom = null, _warGeneration = 0, _warMembership = null;
 
   function log(...a) { if (_dbg) console.log("[FactionHQ]", ...a); }
 
@@ -529,7 +530,7 @@ function _contribSummaryLegacy(c) {
     return `
       <div class="hq-card hq-current-front ${isLive ? "is-live" : "is-calm"}" data-hq-section="front">
         <div class="hq-card-title">
-          <b>CURRENT FRONT</b>
+          <b>PHANTOM FRONTLINE</b>
           <span class="hq-tone-pill" data-tone="${esc(s.momentumTone || (isLive ? "pressure" : "calm"))}">
             ${esc(isLive ? (s.momentumLabel || "ACTION REQUIRED") : (s.momentumLabel || "STABLE"))}
           </span>
@@ -656,19 +657,79 @@ function _contribSummaryLegacy(c) {
     _root.querySelectorAll(".hq-v3-command-nav,.hq-v3-sheet-layer").forEach((el) => el.remove());
     _root.insertAdjacentHTML("beforeend", `<nav class="hq-v3-command-nav" aria-label="Faction HQ sections">
       <button class="${_activeView === "hq" ? "is-active" : ""}" onclick="FactionHQ._switchView('hq')"><span>HQ</span><small>HOME</small></button>
-      <button class="${_activeView === "front" ? "is-active" : ""} ${_viewModel.frontLive ? "has-alert" : ""}" onclick="FactionHQ._switchView('front')"><span>FRONT</span><small>${esc(_viewModel.frontLabel)}</small></button>
+      <button class="${_activeView === "front" ? "is-active" : ""}" onclick="FactionHQ._switchView('front')"><span>FRONT</span><small>WAR ROOM</small></button>
       <button class="${_activeView === "pack" ? "is-active" : ""}" onclick="FactionHQ._switchView('pack')"><span>PACK</span><small>${esc(rankLabel(_viewModel.myPlace.factionRank))}</small></button>
     </nav>${_renderAuxSheet()}`);
   
     try { _root.scrollTop = 0; } catch (_) {}
   }
 
+  function _warScope() {
+    const session = window.__ahAlphaAccountSession;
+    return session?.sessionToken || session?.session_token || window.Telegram?.WebApp?.initDataUnsafe?.user?.id || null;
+  }
+
+  function _disposeWarRoom() {
+    _warGeneration++;
+    _warRoom?.dispose();
+    _warRoom = null;
+    _coverWarRoom(false);
+  }
+
+  function _coverWarRoom(covered) {
+    if(!_back)return;
+    _back.toggleAttribute("data-war-room-covered",covered);
+    _back.inert = covered;
+  }
+
+  async function _mountWarRoom() {
+    const target = _root?.querySelector("[data-living-war-room]");
+    const ticket = _warGeneration, account = _warMembership;
+    const faction = _canonFaction(_viewModel?.fk);
+    const mirrored = () => _canonFaction(window.PROFILE?.faction || window.PLAYER_STATE?.profile?.faction);
+    const profileFaction = mirrored();
+    const current = () => !!account && ticket === _warGeneration && _activeView === "front" &&
+      _back?.classList.contains("is-open") && target?.isConnected && _warScope() === account && mirrored() === profileFaction;
+    if(!target || _warRoom)return;
+    if(!faction || !current()){target.textContent="Faction signal unavailable. Reopen HQ to retry.";return;}
+    try {
+      const module = await import("./living_war_room.mjs?v=1");
+      if(!current() || _warRoom) return;
+      _warRoom = module.mountWarRoom(target,{
+        faction,scope:()=>current()?account:null,onReturn:()=>{if(ticket===_warGeneration)_coverWarRoom(false);},
+        read:()=>_apiPost("/webapp/tactical-foundation/shattered-front",{}),
+        open:async(mission,stillSelected)=>{
+          await window.ensureTacticalOpsLoaded?.(_apiPost,_tg || window.Telegram?.WebApp,false);
+          if(!stillSelected())return false;
+          // Tactical Ops becomes the top AlphaNav entry. Leaving it returns to
+          // the same HQ surface, selection and scroll, with no reload of HQ.
+          try {
+            const opened = await window.TacticalOps?.openFrontierBrief?.(mission,stillSelected,async()=>{
+              if(!stillSelected())return false;
+              _coverWarRoom(true);
+              return true;
+            });
+            if(opened!==true && ticket===_warGeneration)_coverWarRoom(false);
+            return opened===true;
+          }catch(error){
+            if(ticket===_warGeneration)_coverWarRoom(false);
+            throw error;
+          }
+        }
+      });
+    }catch {
+      if(current())target.textContent="Living War Room unavailable. Leave Front and open it again to retry.";
+    }
+  }
+
   function _switchView(view) {
     const next = ["hq", "front", "pack"].includes(view) ? view : "hq";
+    if (_activeView !== next) _disposeWarRoom();
     _activeView = next;
     _activeSheet = "";
     try { _tg?.HapticFeedback?.selectionChanged?.(); } catch (_) {}
     _syncCommandCenter();
+    if(next === "front") void _mountWarRoom();
   }
 
   function _openSheet(kind) {
@@ -2829,6 +2890,8 @@ function _contribSummaryLegacy(c) {
   // ---------------------------
   async function open() {
     ensureModal();
+    _disposeWarRoom();
+    _warMembership = null;
     _feedExpanded = false;
     _supportCustomExpanded = false;
 
@@ -2863,6 +2926,8 @@ function _contribSummaryLegacy(c) {
   }
 
   function closeView() {
+    _disposeWarRoom();
+    _warMembership = null;
     if (_back) _back.classList.remove("is-open");
     _stopHQLunarUpdates();
     document.body.classList.remove("hq-open");
@@ -3183,7 +3248,12 @@ const visibleFeed = _feedExpanded ? feed : feed.slice(0, 3);
   }
 
   async function render() {
+    _disposeWarRoom();
+    _warMembership = null;
+    const warTicket = _warGeneration, warAccount = _warScope();
+    const stillRendering = () => _back?.classList.contains("is-open") && warTicket === _warGeneration && _warScope() === warAccount;
     if (!(await _ensureApiPost(1500))) {
+      if(!stillRendering())return;
       _root.innerHTML = `
         <div class="hq-card">API not ready.</div>
         <button class="hq-btn" onclick="FactionHQ.close()">Close</button>
@@ -3191,6 +3261,7 @@ const visibleFeed = _feedExpanded ? feed : feed.slice(0, 3);
       return;
     }
 
+    if(!stillRendering())return;
     _root.innerHTML = `<div class="hq-card" style="text-align:center;">Loading HQ...</div>`;
 
     let raw;
@@ -3198,6 +3269,7 @@ const visibleFeed = _feedExpanded ? feed : feed.slice(0, 3);
       raw = await _apiPost("/webapp/faction/hq/state", _dbg ? { dbg: true } : {});
       log("state raw:", raw);
     } catch (e) {
+      if(!stillRendering())return;
       _root.innerHTML = `
         <div class="hq-card">HQ load failed.</div>
         <button class="hq-btn" onclick="FactionHQ.close()">Close</button>
@@ -3205,6 +3277,7 @@ const visibleFeed = _feedExpanded ? feed : feed.slice(0, 3);
       return;
     }
 
+    if(!stillRendering())return;
     const res = _normStatePayload(raw);
     const d = res.data || {};
 
@@ -3276,6 +3349,7 @@ const visibleFeed = _feedExpanded ? feed : feed.slice(0, 3);
     const highlight = snapshot.recentHighlight || {};
     const currentStageName = _hqAsset(curLevel)?.name || `Level ${curLevel}`;
     const nextStageName = curLevel >= 6 ? "Maximum HQ" : _nextHQStageName(curLevel);
+    _warMembership = _canonFaction(fk) ? warAccount : null;
     const currentFrontHTML = _renderCurrentFront(snapshot);
     const contributionSupportNote = Number(myContribution.hqDonationCount || 0) > 0
       ? `HQ support sent: ${num(myContribution.hqBonesDonated || 0)} bones and ${num(myContribution.hqScrapDonated || 0)} scrap across ${num(myContribution.hqDonationCount || 0)} drops.`
@@ -3390,7 +3464,13 @@ const visibleFeed = _feedExpanded ? feed : feed.slice(0, 3);
       </section>
 
       <div class="hq-grid">
-        ${currentFrontHTML}
+        <section class="hq-card hq-current-front" data-hq-section="front" aria-label="Faction front">
+          <div class="lwr" data-living-war-room>Reading the current front…</div>
+          <details class="lwr-legacy">
+            <summary>Phantom Frontline · separate theater</summary>
+            ${currentFrontHTML}
+          </details>
+        </section>
       </div>
 
       <div class="hq-grid two">
@@ -3544,6 +3624,7 @@ const visibleFeed = _feedExpanded ? feed : feed.slice(0, 3);
       <button class="hq-btn ghost" onclick="FactionHQ.close()">Close</button>
     `;
     _syncCommandCenter();
+    if(_activeView === "front")void _mountWarRoom();
     try {
       globalThis.dispatchEvent?.(new CustomEvent("ah:faction-hq-rendered", {
         detail: {

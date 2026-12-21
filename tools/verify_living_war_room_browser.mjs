@@ -1,0 +1,140 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createServer} from 'vite';
+import {chromium} from 'playwright';
+import {warRoomView} from '../js/living_war_room.mjs';
+
+const html=readFileSync('index.html','utf8').replace('<base href="https://app.alphahusky.win/"','<base href="/"');
+const fixture=JSON.parse(readFileSync('tools/fixtures/premium-v3/survival-settle.json','utf8'));
+fixture.data.operations["dead-relay"].status="active";
+fixture.data.operations["dead-relay"].missions["dead-relay-guardian"]="available";
+const IDs=['signal_recovery','defense_line','recon_outpost','supply_approach'];
+const names=['Signal Relay','Defense Line','Recon Outpost','Supply Approach'];
+const missions=['field-relay-recovery','field-relay-hold','field-relay-intercept','field-rearguard'];
+const briefs=['RELAY RECOVERY','RELAY HOLD','RELAY INTERCEPT','REARGUARD'];
+const factions=['inner_howl','rogue_byte','echo_wardens','pack_burners'];
+const s=await createServer({configFile:false,server:{host:'127.0.0.1',port:0,hmr:false},plugins:[{name:'hq-fixture',configureServer(v){v.middlewares.use((r,res,next)=>{if(!r.url.startsWith('/__war_room'))return next();res.setHeader('Content-Type','text/html');res.end(html);});}}]});
+await s.listen();
+const origin='http://127.0.0.1:'+s.httpServer.address().port;
+const b=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--no-sandbox']});
+try{
+ for(const [i,width] of [[0,320],[1,390],[2,430],[3,390],[4,320]]){
+  let reads=0,mutation=[],mode='normal',unbound=i===4;
+  const faction=factions[i]||null,board=i%2;
+  const expiry=Math.floor(Date.now()/1000)+1500;
+  const active=board?[missions[2],"field-isolated-hold",missions[3]]:[missions[0],missions[1],"field-squad-survival"];
+  const page=await b.newPage({viewport:{width,height:795},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  page.setDefaultTimeout(9000);
+  await page.addInitScript(()=>{window.Telegram={WebApp:{initData:'fixture',initDataUnsafe:{user:{id:41}},ready(){},expand(){},onEvent(){},offEvent(){},BackButton:{show(){},hide(){},onClick(){}}}};});
+  await page.route('**/*',async r=>{
+   const u=new URL(r.request().url()),p=u.pathname;
+   const headers={'access-control-allow-origin':'*','access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'POST,GET,OPTIONS'};
+   const respond=(json,status=200)=>r.fulfill({json,status,headers});
+   if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers});
+   if(p==='/webapp/faction/hq/state')return respond(unbound?{ok:false,reason:'NO_FACTION'}:{ok:true,data:{faction,level:2,treasury:{bones:40,scrap:12},membersCount:1,nextUpgradeCost:{bones:300,scrap:100},myContribution:{hqDonationCount:0},snapshot:{},social:{}}});
+   if(p==='/webapp/profile')return respond({ok:true,profile:{id:41,faction,level:10,skin:null,nickname:'QA War Room'}});
+   if(p==='/webapp/tactical-foundation/shattered-front'){
+    reads++;
+    if(mode==='slow')await new Promise(r=>setTimeout(r,500));
+    if(mode==='offline')return respond({ok:false},503);
+    if(mode==='deny')return respond({code:'unauthorized'},401);
+    return respond({schema:'shattered-front.v1',available:true,dominantFaction:null,nextResolutionAt:mode==='expired'?1:expiry,
+     sectors:IDs.map((id,n)=>({sector:id,owner:mode!=='quiet'&&n===1?faction:null,state:mode==='quiet'?'neutral':['neutral','controlled','contested','active'][n],influence:mode!=='quiet'&&n===3?{[faction]:1}:{},personalObjectiveComplete:i===0&&n===0,fieldRotationAvailable:mode!=='quiet'&&active.includes(missions[n]),missionId:missions[n]}))});
+   }
+   if(p==='/webapp/tactical-foundation/state'){
+    const data=structuredClone(fixture);
+    const field=data.data.fieldOps;
+    Object.assign(field.board,{cycleId:88+board,nextRotationAt:expiry,activeMissionIds:active});
+    field.region.cycleId=88+board;field.veteranOpportunity.cycleId=88+board;
+    if(board===1)field.rotationProgress={cycleId:88+board,total:3,securedCount:0,clearedMissionIds:[],challengeMissionIds:[],advancedMissionIds:[],frontSecured:false};
+    return respond(data);
+   }
+   if(/\/webapp\/(tactical-foundation\/(start|complete|settle)|faction\/hq\/(donate|upgrade)|faction\/join)/.test(p))mutation.push(p);
+   if(p.startsWith('/webapp/'))return respond({ok:false});
+   return u.origin===origin?r.continue():r.abort();
+  });
+  await page.goto(origin+'/__war_room',{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>window.FactionHQ?.open&&window.FactionHQLivingP0&&window.ensureTacticalOpsLoaded);
+  await page.locator("#ahBootRetry").waitFor({state:"hidden"});
+  await page.evaluate(()=>window.FactionHQ.open());
+  if(unbound){
+   await page.getByText('Your Pack signal is unbound.',{exact:false}).waitFor();
+   assert.equal(reads,0);assert.deepEqual(mutation,[]);await page.close();console.log('PASS UNBOUND does not bind or read faction front');continue;
+  }
+  await page.locator('.lhq-front').click();
+  const room=page.locator('.lwr');
+  await room.getByText('Living War Room',{exact:true}).waitFor();
+  const primary=room.locator('.lwr-primary');
+  const wanted=i===0?1:board?2:0;
+  assert.match(await primary.innerText(),new RegExp(names[wanted]));
+  assert.equal(await room.locator('.lwr-sector').count(),4);
+  assert.equal(await room.getByRole('button',{name:/^Review /}).count(),2);
+  assert.match(await room.innerText(),/No regional control/);
+  assert.match(await room.innerText(),/Window influence: .* 1\/2/);
+  assert.equal(await room.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+  if(i===0)await page.screenshot({path:'/tmp/war-room-hq-320.png'});
+  if(i<2){
+   // Both current rotations are exercised, with each actual briefing covered below.
+   const n=i===0?0:3;
+   await room.getByRole('button',{name:'Review '+names[n],exact:true}).click();
+   const brief=page.locator('#tacticalOpsRoot [data-operation-plate="briefing"]');
+   await brief.getByRole("heading",{name:briefs[n],exact:true}).waitFor().catch(async e=>{console.log(await page.evaluate(()=>({hq:document.querySelector(".lwr-status")?.textContent,tactical:window.TacticalOps?.getState?.(),visible:document.querySelector("#tacticalOpsRoot")?.dataset.open})));throw e;});
+   assert.equal(await page.locator('#factionHQBack').getAttribute('data-war-room-covered'),'');
+   await page.evaluate(()=>window.TacticalOps.close());
+   await room.getByRole('button',{name:'Review '+names[n],exact:true}).waitFor();
+   assert.equal(await page.locator('#factionHQRoot').getAttribute('data-hq-view'),'front');
+   assert.equal(await page.locator('#factionHQBack').getAttribute('data-war-room-covered'),null);
+  }
+  if(i>=2){
+   const n=i===2?1:2;
+   await room.getByRole('button',{name:'Review '+names[n],exact:true}).click();
+   await page.locator('#tacticalOpsRoot [data-operation-plate="briefing"]').getByRole('heading',{name:briefs[n],exact:true}).waitFor();
+   await page.evaluate(()=>window.TacticalOps.close());
+  }
+  if(i===0){
+   mode='expired';
+   const old=room.getByRole('button',{name:'Review Signal Relay',exact:true});
+   await old.waitFor();await old.click();
+   await room.getByText(/Briefing could not be verified/).waitFor();
+   assert.equal(await page.locator('#tacticalOpsRoot').getAttribute('data-open'),'0');
+   mode='normal';await room.getByRole('button',{name:'Refresh situation'}).click();
+   await room.getByRole('button',{name:'Review Signal Relay',exact:true}).waitFor();
+  }
+  const before=await room.locator('.lwr-sector').count();
+  mode='slow';
+  await room.getByRole('button',{name:'Refresh situation'}).click();
+  assert.equal(await room.locator('.lwr-sector').count(),before);
+  await page.waitForTimeout(650);
+  mode='offline';
+  await room.getByRole('button',{name:'Refresh situation'}).click();
+  await room.getByText(/Last confirmed situation/).waitFor();
+  assert.equal(await room.locator('.lwr-sector').count(),4);
+  assert.equal(await room.getByRole('button',{name:/^Review /}).count(),0);
+  mode=i%2?'deny':'expired';
+  await room.getByRole('button',{name:'Refresh situation'}).click();
+  await room.getByText(i%2?/unavailable for this session/:/Last confirmed situation/).waitFor();
+  assert.equal(await room.locator('.lwr-sector').count(),i%2?0:4);
+  if(i===3){
+   mode='quiet';await room.getByRole('button',{name:'Refresh situation'}).click();
+   await room.getByText(/No sector operation is confirmed/).waitFor();
+   assert.equal(await room.getByRole('button',{name:/^Review /}).count(),0);
+  }
+  if(i===2){
+   mode='slow';await room.getByRole('button',{name:'Refresh situation'}).click();
+   await page.evaluate(()=>{
+    window.Telegram.WebApp.initDataUnsafe.user={id:42};
+    window.dispatchEvent(new Event('ah:profile-updated'));
+   });
+   await room.getByText(/Session changed/).waitFor();
+   await page.waitForTimeout(550);
+   assert.equal(await room.locator('.lwr-sector').count(),0);
+  }
+  await page.locator('.hq-v3-command-nav button').filter({hasText:'PACK'}).click();
+  await page.getByText('Weekly Signal',{exact:true}).waitFor();
+  await page.getByText('Faction Circle',{exact:true}).waitFor();
+  assert.deepEqual(mutation,[]);
+  console.log('PASS',faction,width,'front, exact native briefing, return, slow / offline, expiry or auth, Pack intact, no writes');
+  await page.close();
+ }
+ assert.equal(warRoomView(null),null);
+}finally{await b.close();await s.close();}

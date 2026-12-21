@@ -1,4 +1,4 @@
-import {createGameSession} from './game-session.js?v=native-world-runtime-v1-faction-intel-v1-relay-field-v1-world-excellence-v3-arrival';
+import {createGameSession} from './game-session.js?v=native-world-runtime-v1-faction-intel-v1-relay-field-v1-war-room-shared-brief-v1';
 // Same-origin, inside the real MapV2 mount; native game owns all authority and navigation.
 export function mountGameWorld({host=window,container,readFoundation,readPets,readShatteredFront,openNode,openSurface,openWarTable,openFieldBrief,onFallback,readAccount,restore,closeMap}){
  const url=new URL('../index.html',import.meta.url);if(url.origin!==host.location.origin)throw Error('Same-origin renderer required');
