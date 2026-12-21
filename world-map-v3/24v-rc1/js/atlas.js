@@ -17,7 +17,13 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
  // Reuse matched HQ/gesture handoff only for packs that share exact projection.
  const coherent=['citadel-continuous-v1','shared-world-continuity-v2'].some(pack=>base.pathname.endsWith('/'+pack+'/'));
  let handoffAt=0,wasInteractive=false,heldIndex=-1,heldQuality=0,previousQuality=1,qualityArt=null,qualityCtx=null;
- const details=detailCache({load:file=>image(url(file))});
+ // Decode before admitting the tile, so the first crossfade paint is not
+ // also responsible for a cold WebP decode on supported WebViews.
+ const details=detailCache({load:async file=>{
+  const tile=await image(url(file));
+  if(typeof tile.decode==='function')await tile.decode();
+  return tile;
+ }});
  let heading=0,lastWarm=null;
  const reducedData=navigator.connection?.saveData===true;
  const relativeZoom=state=>state.zoom/Math.min(meta.territory?1.15:1.02,h/w*1.01);
