@@ -277,3 +277,5 @@
 .native-world #native-entry:has(#entry-territory-personal:not([hidden])) .entry-copy{flex:1 1 100%}
 .native-world #native-entry:has(#entry-territory-personal:not([hidden])){flex-wrap:wrap}
 .native-world #native-entry #entry-territory-personal,.native-world #native-entry:has(#entry-territory-personal:not([hidden])) #entry-faction-intel{margin:.25em 0;font-size:12px}
+
+.native-world #place-pin-toggle:not([hidden]){min-height:44px;margin:0 0 8px;padding:0 12px;text-align:start}

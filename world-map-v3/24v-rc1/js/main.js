@@ -1,6 +1,6 @@
 const embedded=new URLSearchParams(location.search).get('embedded')==='1';
 let hostAPI=null;try{if(embedded)hostAPI=window.frameElement?.frontierHost||null}catch{}
-import {atlasRenderer} from './atlas.js?v=world-continuity-quality-v2';
+import {atlasRenderer} from './atlas.js?v=world-excellence-v3-landmarks';
 import {timedFetch} from './resource.js';
 import {makeIntel,statusText,styleLocation} from './frontier-intel.js?v=world-reclamation-v1-relay-field-v1';
 import {projectFrontier} from './progression.js?v=world-reclamation-v1-faction-intel-v1-relay-field-v1';
@@ -317,7 +317,14 @@ function cardInfo(id){
  const info=refs[id]||{name:id.replaceAll('_',' '),description:''},copy=embedded&&POI_COPY[id];
  return territoryPlaces[id]|| (copy?{...info,name:copy[0],description:copy[1]}:info)
 }
-function buildPlaces(){const list=$('place-list');list.replaceChildren();$('uncharted').hidden=r.id!=='locked_horizons'||isFront()||!!frontView;$('place-title').textContent=isFront()?'Strategic sectors':r.id==='locked_horizons'?'Beyond mapped network':'Points of interest';$('region-description').textContent=isFront()?'Choose a sector on the terrain or from the list.':r.id==='locked_horizons'&&frontView?'Live sector terrain unavailable. Return to the overview and retry.':r.description;
+function syncPinVisibility(){
+ $('pins').hidden=isOriginal||!showPins;
+ $('label').setAttribute('aria-pressed',String(showPins));
+ const toggle=$('place-pin-toggle');
+ toggle.hidden=!embedded||!r||!Object.keys(pinsFor()).length;
+ toggle.textContent=showPins?'Hide map pins':'Show map pins';
+}
+function buildPlaces(){syncPinVisibility();const list=$('place-list');list.replaceChildren();$('uncharted').hidden=r.id!=='locked_horizons'||isFront()||!!frontView;$('place-title').textContent=isFront()?'Strategic sectors':r.id==='locked_horizons'?'Beyond mapped network':'Points of interest';$('region-description').textContent=isFront()?'Choose a sector on the terrain or from the list.':r.id==='locked_horizons'&&frontView?'Live sector terrain unavailable. Return to the overview and retry.':r.description;
  for(let id of Object.keys(pinsFor())){const d=cardInfo(id),b=mk('button','place-row');b.dataset.id=id;b.setAttribute('aria-label','Inspect '+d.name);if(d.icon){let img=mk('img');img.src=d.icon;img.alt='';b.append(img)}else b.append(mk('span','glyph','◇'));b.append(mk('b','',d.name),mk('small','','VIEW'));b.onclick=()=>{clearInspectTap();choose(id);if(embedded)$('enter-place').focus()};list.append(b)}
  refreshRegionIntel();
 }
@@ -371,7 +378,7 @@ async function go(id,force=false){
    const shared=await loadContinuousViews(id);if(token!==gen)return;
    f=connectedFrames(shared,id,aim,expanding);
    const logicalCamera={...aim.camera,pitch:39,ortho:f[0].projectionWidth};
-   instance=await atlasRenderer(c,{...aim,camera:logicalCamera},f,continuousWorld,metrics);
+   instance=await atlasRenderer(c,{...aim,camera:logicalCamera,livingLandmarks:id!=='locked_horizons'||expanding?id:null},f,continuousWorld,metrics);
    m={...aim,camera:logicalCamera};
    if(token===gen)$('stage').dataset.regionalContext='continuous-world';
   }catch(error){console.warn('Continuous world fallback',error.message)}
@@ -393,7 +400,7 @@ async function go(id,force=false){
   if(token!==gen)return;
   f=await baselinePack();if(token!==gen)return;
   instance=await atlasRenderer(c,m,f,regionBase,metrics);
- };if(token!==gen){instance.dispose();return};meta=m;engine=instance;canvas=c;fit=1;layout();buildPlaces();buildPins();$('label').disabled=Object.keys(pinsFor()).length===0;bindCanvas(c);observer=new ResizeObserver(layout);observer.observe($('stage'));ready=true;refreshRegionIntel();$('loading').hidden=true;$('render-tag').textContent=isFront()?'FACTION THEATER':id==='locked_horizons'?(expanding?'TERRAIN UNAVAILABLE':'UNCHARTED · NO ACTIVITY'):'LIVING ARCHITECTURE';resume();first=performance.now();window.__livingQA={get region(){return r?.id},get frames(){return metrics.frames},get cache(){return metrics.atlasFrames},get detail(){return metrics.detail},get angle(){return metrics.angle},get zoom(){return target.zoom/fit},get ready(){return ready},get pins(){return pinNodes.length},get mode(){return isOriginal?'A':'B'},get motionReady(){return metrics.motionReady},get nightMotionReady(){return metrics.nightMotionReady},get imageLoads(){return metrics.imageLoads},get angleCount(){return f.length},get paints(){return metrics.paints||0},get skippedPaints(){return metrics.skippedPaints||0},get interactivePaints(){return metrics.interactivePaints||0}}}
+ };if(token!==gen){instance.dispose();return};meta=m;engine=instance;canvas=c;fit=1;layout();buildPlaces();buildPins();$('label').disabled=Object.keys(pinsFor()).length===0;bindCanvas(c);observer=new ResizeObserver(layout);observer.observe($('stage'));ready=true;refreshRegionIntel();$('loading').hidden=true;$('render-tag').textContent=isFront()?'FACTION THEATER':id==='locked_horizons'?(expanding?'TERRAIN UNAVAILABLE':'UNCHARTED · NO ACTIVITY'):'LIVING ARCHITECTURE';resume();first=performance.now();window.__livingQA={get region(){return r?.id},get frames(){return metrics.frames},get cache(){return metrics.atlasFrames},get detail(){return metrics.detail},get landmarkStrokes(){return metrics.landmarkStrokes||0},get angle(){return metrics.angle},get zoom(){return target.zoom/fit},get ready(){return ready},get pins(){return pinNodes.length},get mode(){return isOriginal?'A':'B'},get motionReady(){return metrics.motionReady},get nightMotionReady(){return metrics.nightMotionReady},get imageLoads(){return metrics.imageLoads},get angleCount(){return f.length},get paints(){return metrics.paints||0},get skippedPaints(){return metrics.skippedPaints||0},get interactivePaints(){return metrics.interactivePaints||0}}}
  catch(e){if(token===gen)markError('Visual atlas unavailable — original map retained');console.warn(e)}
 }
 function toggleOriginal(v){isOriginal=v;$('region-poster').hidden=true;$('reference').hidden=!v;$('pins').hidden=v||!showPins;$('canvas-host').hidden=v;$('original').setAttribute('aria-pressed',String(v));$('living').setAttribute('aria-pressed',String(!v));$('render-tag').textContent=v?'WORLD MAP V2 · REFERENCE':r?.id==='locked_horizons'?'UNCHARTED · NO ACTIVITY':'LIVING ARCHITECTURE';$('hint').textContent=v?'ORIGINAL ART CROP':'DRAG TO ROTATE · PINCH TO ZOOM';$('angle').hidden=v;$('weather').hidden=v;$('loading').hidden=true;for(let n of ['minus','plus','reset','light','cinema','label'])$(n).disabled=v||(n==='label'&&r?.id==='locked_horizons');if(v)suspend();else if(ready)resume();else{const id=r?.id;r=null;if(id)go(id)}}
@@ -432,7 +439,9 @@ function bindCanvas(c){
 $('world').onclick=world;$('original').onclick=()=>embedded?hostAPI?.fallback():toggleOriginal(true);$('living').onclick=()=>toggleOriginal(false);$('minus').onclick=()=>zoom(.84);$('plus').onclick=()=>zoom(1.19);$('reset').onclick=()=>{resetView();target.yaw=25};$('exit-focus').onclick=resetView;
 $('light').onclick=nextLight;
 $('cinema').onclick=()=>{cine=!cine;$('cinema').setAttribute('aria-pressed',String(cine));lastInteraction=performance.now()-4000;prevCine=0;if(cine){resetView();lastInteraction=performance.now()-4000}};
-$('label').onclick=()=>{showPins=!showPins;$('pins').hidden=!showPins;pinProjectionKey='';$('label').setAttribute('aria-pressed',String(showPins))};
+function toggleMapPins(){if(!ready||isOriginal||!pinNodes.length)return false;showPins=!showPins;pinProjectionKey='';syncPinVisibility();projectPins();return true}
+$('label').onclick=toggleMapPins;
+$('place-pin-toggle').onclick=()=>{if(toggleMapPins())$('close-places').click()};
 $('close-places').onclick=()=>{$('region').querySelector('.panel').classList.remove('open');$('places').setAttribute('aria-expanded','false');$('places').focus()};
 $('places').onclick=()=>{let open=$('region').querySelector('.panel').classList.toggle('open');$('places').setAttribute('aria-expanded',String(open))};
 document.addEventListener('visibilitychange',()=>{skyTick=-Infinity;if(document.hidden){suspend();stopWorldAmbient()}else if(r)resume();else worldAmbient()});document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(embedded&&hostAPI){e.preventDefault();hostAPI.back();return}let panel=$('region').querySelector('.panel');if(panel.classList.contains('open')){$('close-places').click();}else if(focus)resetView();else if(r)world()}});const qs=new URLSearchParams(location.search);const viewport=qs.get('viewport');if(['320','390','430'].includes(viewport)){$('shell').classList.add('qa-viewport');$('shell').style.setProperty('--viewwidth',viewport+'px');$('shell').style.setProperty('--viewheight',({320:680,390:844,430:900})[viewport]+'px')}const requested=qs.get('region');if(!embedded&&R.some(x=>x.id===requested))go(requested);

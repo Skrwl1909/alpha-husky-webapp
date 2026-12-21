@@ -227,6 +227,26 @@ try {
       const canvas=stage.locator("#canvas-host canvas");
       await stage.locator('canvas[data-close-detail="true"]').waitFor({state:"visible",timeout:9000});
       await page.waitForTimeout(350);
+      if(process.env.CONTINUITY_LANDMARKS){
+        const result=await stage.evaluate(async()=>{
+          const until=performance.now()+4500;
+          while(window.__livingQA.landmarkStrokes===0&&performance.now()<until)await new Promise(r=>setTimeout(r,45));
+          return {strokes:window.__livingQA.landmarkStrokes,pins:window.__livingQA.pins};
+        });
+        assert(result.strokes>0&&result.strokes<=10,JSON.stringify({id,result}));
+        assert(result.pins>=4,id);
+        const places=frame.getByRole("button",{name:"Places",exact:true});
+        await places.tap();
+        await frame.getByRole("button",{name:"Hide map pins",exact:true}).tap();
+        assert.equal(await frame.locator("#pins").isHidden(),true);
+        assert.equal((await get()).yaw,state0.yaw);
+        assert.equal((await get()).zoom,state0.zoom);
+        if(evidence&&spec.width===390)await page.screenshot({path:evidence+"/architecture-"+detailLighting+"-"+id+".png"});
+        await places.tap();
+        await frame.getByRole("button",{name:"Show map pins",exact:true}).tap();
+        assert.equal(await frame.locator("#pins").isVisible(),true);
+        console.log("PASS projected infrastructure and pin toggle",id,detailLighting,spec.width,result);
+      }
       const current=await stage.evaluate(()=>window.__livingQA.detail);
       assert(current.bytes>0&&current.bytes+current.reserved<=16*1024*1024);
       const nearNames=detailPaths.filter(name=>name.startsWith(id+"-near-v2-"));
