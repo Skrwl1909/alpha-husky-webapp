@@ -404,7 +404,9 @@ try {
      assert.match(await supply.innerText(),/Window influence: Rogue Byte 2\/2 · Inner Howl 2\/2/);
      assert.match(await supply.innerText(),spec.frontBoard===1?/Available now/:/Not in the current Field Ops rotation/);
      if(evidence)await page.screenshot({path:evidence+"/world-intel-board-"+spec.frontBoard+".png"});
-     await supply.getByRole("button",{name:"Inspect Supply Approach",exact:true}).tap();
+     const shortcut=situation.getByRole("button",{name:"Inspect available Supply Approach",exact:true});
+     if(spec.frontBoard===1){assert(await shortcut.isVisible());await shortcut.tap()}
+     else{assert(await shortcut.isHidden());await supply.getByRole("button",{name:"Inspect Supply Approach",exact:true}).tap()}
      await frame.locator("#region").getByRole("heading",{name:"Supply Approach",exact:true}).waitFor();
      assert.equal(await page.locator("#tacticalOpsRoot").isVisible(),false);
      assert.equal(await situation.isVisible(),false);
@@ -468,6 +470,7 @@ try {
       assert.match(await drawer.innerText(),/Last confirmed view/);
       assert.match(await drawer.locator('[data-qa-stable="true"]').innerText(),/Your PvE objective: completed/);
       assert.equal(await drawer.getByText(/Available now/).count(),0);
+      assert.equal(await drawer.locator(".world-intel-quick:visible").count(),0);
       console.log("PASS stale World Intel retains its existing rows and private result");
      }
      console.log("PASS disconnect: retain same-account result, mark stale, disable operation");

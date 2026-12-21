@@ -13,8 +13,8 @@ export function makeIntel(onChange,{reviewWarTable,inspectSector}={}){
  const condition=el('p','intel-empty'), clock=el('p','intel-empty');
  const player=el('p','intel-empty'), availability=el('p','world-intel-availability'), warning=el('p','intel-empty');
  warning.setAttribute('role','status');
- const rows=el('div','world-intel-rows'), cells=new Map();
- situation.append(head,condition,clock,player,availability,rows,warning);
+ const rows=el('div','world-intel-rows'), fast=el('div','world-intel-fast'), cells=new Map();
+ situation.append(head,condition,clock,player,availability,fast,rows,warning);
  const progress=el('div','intel-grid');
  consoleBody.append(situation,progress);
  let progressKey='';
@@ -22,7 +22,7 @@ export function makeIntel(onChange,{reviewWarTable,inspectSector}={}){
  function displayWorld(){
   const model=profile==='game'?projectWorldIntel(view):null;
   situation.hidden=!model;
-  if(!model){rows.replaceChildren();cells.clear();warning.textContent='';return}
+  if(!model){rows.replaceChildren();fast.replaceChildren();cells.clear();warning.textContent='';return}
   const stale=model.status==='last-confirmed';
   write(condition,(stale?'Last confirmed view. ':model.status==='syncing'?'Operations syncing. ':'')+
     'Regional control: '+(model.control??'none'));
@@ -31,31 +31,34 @@ export function makeIntel(onChange,{reviewWarTable,inspectSector}={}){
   write(player,model.pressure===null?'Your Field Ops pressure: unconfirmed':'Your Field Ops pressure: '+model.pressure+'/3');
   const available=model.sectors.filter(s=>s.isInRotation);
   write(availability,model.status!=='confirmed'?'Current operation availability unconfirmed.':
-    available.length?'Available objectives: '+available.map(s=>s.name).join(' · '):'No confirmed objectives in this rotation.');
+    available.length?'Available objectives':'No confirmed objectives in this rotation.');
   for(const sector of model.sectors){
    if(!cells.has(sector.id)){
     const article=el('article','world-intel-sector'),label=el('b','',sector.name);
     const objective=el('span','world-intel-objective'),personal=el('span','world-intel-personal'),shared=el('span','');
     const strategy=el('span','world-intel-strategy',sector.strategy);
     const open=el('button','button intel-review','Inspect '+sector.name);
-    open.type='button';
-    open.onclick=async()=>{
-     open.disabled=true;write(warning,'');
+    const shortcut=el('button','button world-intel-quick',sector.name);
+    shortcut.setAttribute('aria-label','Inspect available '+sector.name);
+    shortcut.type=open.type='button';
+    shortcut.onclick=open.onclick=async()=>{
+     shortcut.disabled=open.disabled=true;write(warning,'');
      try{if(!await inspectSector?.(sector.id))write(warning,'Could not open this sector. Reopen the map and try again.')}
      catch{write(warning,'Could not open this sector. Try again.')}
-     finally{open.disabled=false}
+     finally{shortcut.disabled=open.disabled=false}
     };
-    article.append(label,objective,strategy,personal,shared,open);rows.append(article);
-    cells.set(sector.id,{article,objective,personal,shared});
+    article.append(label,objective,strategy,personal,shared,open);rows.append(article);fast.append(shortcut);
+    cells.set(sector.id,{article,objective,personal,shared,shortcut});
    }
    const parts=cells.get(sector.id);
+   parts.shortcut.hidden=!sector.isInRotation;
    parts.article.dataset.available=String(sector.isInRotation);
    parts.personal.dataset.complete=String(sector.personalComplete);
    write(parts.objective,sector.isInRotation?'Available now · '+sector.goal:stale||model.status==='syncing'?'Current rotation not confirmed.':'Not in the current Field Ops rotation.');
    write(parts.personal,'Your PvE objective: '+(sector.personalComplete?'completed':'not yet completed'));
    write(parts.shared,(stale?'Last confirmed window influence: ':'Window influence: ')+sector.windowInfluence+' · '+sector.control);
   }
-  for(const [id,s] of cells)if(!model.sectors.some(sector=>sector.id===id)){s.article.remove();cells.delete(id)}
+  for(const [id,s] of cells)if(!model.sectors.some(sector=>sector.id===id)){s.article.remove();s.shortcut.remove();cells.delete(id)}
  }
  by('frontier-intel').addEventListener('toggle',displayWorld);
  for(const [id,p] of Object.entries(QA_PROFILES)){let o=el('option','',p.label);o.value=id;select.append(o)}
