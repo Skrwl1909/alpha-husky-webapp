@@ -49,3 +49,22 @@ assert.equal(intel('edge_of_chain',{owner:'__proto__'}),null);
 assert.equal(intel('phantom_nodes',{ownerFaction:'pack_burners',copyMode:'pack_vs_wasteland',wastelandPressure:0}),'Wasteland pressure (PvE): 0/100');
 assert.equal(intel('phantom_nodes',{isFrontlinePressure:true,wastelandPressure:'unknown'}),'Wasteland threat (PvE)');
 console.log('PASS verified owner, score-only/foreign/conflicting safeguards, and PvE pressure independent of ownership');
+
+import {relayFieldProjection as project} from '../world-map-v3/24v-rc1/js/progression.js';
+let relayFoundation = {foundationStage:"completed",fieldOps:{board:{reportVersion:3,nextRotationAt:900,activeMissionIds:["field-relay-recovery"]}}};
+assert.equal(project(relayFoundation,800).lastRecovery,null); // One participant can start without PvP.
+assert.equal(project(relayFoundation,900),null); // No stale availability at the boundary.
+const result={runId:"run",missionId:"field-relay-recovery",victory:true,regionalApplied:true,pressureBefore:2,pressureAfter:1,
+ settlementReceipt:{status:"CONFIRMED",version:1,rewardMode:"earned",missionId:"field-relay-recovery",runId:"run",receiptId:"tops_settle_"+"1".repeat(64)}};
+let relayView=x=>project({...relayFoundation,fieldOps:{...relayFoundation.fieldOps,lastResult:x}},800);
+const finish=relayView(result);
+assert.deepEqual(finish.lastRecovery,{label:"Your Field Ops pressure",before:2,after:1});
+assert.equal(relayView({...result,settlementReceipt:null}).lastRecovery,null);
+assert.equal(relayView({...result,regionalApplied:false}).lastRecovery,null); // outside-rotation Supply
+assert.equal(relayView({...result,settlementReceipt:{...result.settlementReceipt,runId:"another"}}).lastRecovery,null);
+assert.equal(relayView({...result,settlementReceipt:{...result.settlementReceipt,rewardMode:"practice"}}).lastRecovery,null);
+assert.equal(relayView({...result,victory:false}).lastRecovery,null);
+assert.deepEqual(relayView(result),finish); // same receipt never increments anything
+assert(!JSON.stringify(finish).includes("tops_settle"));
+assert.equal(project(null,800),null); // after switching account, nothing retained
+console.log('PASS Relay Field projection: solo ready, expiry, saved result, pending/foreign/practice/out-of-cycle/defeat rejection, idempotent relayView, account privacy');

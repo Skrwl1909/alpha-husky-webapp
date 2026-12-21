@@ -1,4 +1,4 @@
-import {projectFrontier,ACCESS_LABELS,attachFrontierProgression} from './progression.js?v=world-reclamation-v1';
+import {projectFrontier,ACCESS_LABELS,attachFrontierProgression} from './progression.js?v=world-reclamation-v1-faction-intel-v1-relay-field-v1';
 const embedded=new URLSearchParams(location.search).get('embedded')==='1';
 const QA_PROFILES={}; // QA profiles intentionally excluded from game runtime
 const el=(tag,cls,txt)=>{let x=document.createElement(tag);if(cls)x.className=cls;if(txt!=null)x.textContent=txt;return x};
@@ -38,7 +38,18 @@ export function makeIntel(onChange,{reviewWarTable}={}){
    for(const m of op.missions){let badge=el('span','mission '+m.state,m.name+' · '+m.state);missions.append(badge)}
    row.append(missions);ops.append(row)
   }else ops.append(el('p','intel-empty',view.operations===null?'Mission history unavailable':'No missions recorded yet'));
-  if(game&&typeof reviewWarTable==='function'&&view.operations?.some(op=>op.missions.some(m=>m.state==='available'))){
+  const relay=game?view.relayField:null;
+  if(relay){
+   const field=el('div','op-row');
+   field.append(el('b','','Relay Recovery · Field Ops'));
+   if(relay.objective)field.append(el('p','','Available in the current Field Ops rotation. Recover the relay during a signal window.'));
+   if(relay.lastRecovery){
+    const {before,after}=relay.lastRecovery;
+    field.append(el('p','','Last confirmed recovery. Your Field Ops pressure: '+before+' → '+after+'. This result does not change territory control.'));
+   }
+   ops.append(field);
+  }
+  if(game&&typeof reviewWarTable==='function'&&(relay?.objective||view.operations?.some(op=>op.missions.some(m=>m.state==='available')))){
    const review=el('button','button intel-review','Review War Table');
    const notice=el('p','intel-empty');notice.setAttribute('role','status');
    review.type='button';
