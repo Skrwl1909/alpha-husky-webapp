@@ -1564,6 +1564,7 @@
     mountItemIcon(stage.querySelector("#ah-detail-ico"), selected, "28px");
 
     const costRows = materialRows(cost, materials).filter((row) => row.need > 0);
+    const showScrapSource = !isMaxed && costRows.some((row) => row.asset === "scrap" && !row.ok);
     const costBox = el("div", "ah-cost");
     costBox.innerHTML = `
       <div class="ah-kicker">Upgrade Cost</div>
@@ -1578,6 +1579,7 @@
         </div>
       ` : `<div class="ah-small">${isMaxed ? "No further upgrades." : "No upgrade cost exposed for this piece."}</div>`}
       ${miss.length ? `<div class="ah-missing">Missing: ${esc(miss.join(", "))}</div>` : ""}
+      ${showScrapSource ? `<p class="ah-small ah-scrap-source">Salvage spare gear in Inventory, or check Missions for possible Scrap rewards.</p>` : ""}
     `;
     body.appendChild(costBox);
 

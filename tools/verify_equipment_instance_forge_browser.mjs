@@ -9,7 +9,7 @@ addEventListener("DOMContentLoaded",()=>{
 });
 </script>`;
 const id="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", A={slot:'weapon',key:'rustfang',name:'Rustfang Fangs',stars:1,maxStars:8,canUpgrade:true,rarity:'rare',currentStats:{atk:4,def:2},costNext:{bones:4}};
-let n=0,read=0,upgrades=[],errors=[],armedRecovery=false, recovered=false;
+let n=0,read=0,materialsFixture=null,upgrades=[],errors=[],armedRecovery=false, recovered=false;
 const srv=createServer(async(req,res)=>{
  const p=req.url;
  if(p==='/')return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(html);
@@ -18,11 +18,15 @@ const srv=createServer(async(req,res)=>{
  try{
   if(p==='/webapp/forge/state'){
    read++;assert.equal(JSON.parse(body).equipmentInstancesV1,true);
-   if(armedRecovery&&!recovered) return res.writeHead(409,{'Content-Type':'application/json'}).end(JSON.stringify({
+   if(armedRecovery&&!recovered&&!materialsFixture) return res.writeHead(409,{'Content-Type':'application/json'}).end(JSON.stringify({
      ok:false,reason:'forge_operation_pending',recoverableEquipmentInstanceForge:true
    }));
    const equipped=n===0?[A]:[{...A,instanceId:id,stars:2,currentStats:{atk:6,def:2}}];
    const data={equipped,balances:{bones:300,scrap:100,rune_dust:40},equipmentInstancesV1:{revision:5+n,instances:n?{[id]:{instanceId:id,itemKey:'rustfang',locked:false,data:{level:2}}}:{},worn:n?{weapon:id}:{}}};
+   if(materialsFixture){
+    data.balances={bones:300,scrap:materialsFixture==="short"?0:8,rune_dust:0};
+    data.equipped=[{...A,stars:materialsFixture==="max"?8:1,canUpgrade:materialsFixture==="ready",costNext:{bones:24,scrap:8}}];
+   }
    return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({ok:true,data}));
   }
   if(p==='/webapp/forge/upgrade'){
@@ -65,4 +69,25 @@ try{
  assert.equal(await p.locator('section.ah-forge-field-test').count(),0,'Recovery has no invented before/after.');
  assert(recovered);
  console.log('PASS actual 390px Forge after reload: explicit server-marked recovery, no implicit processing, no duplicate proof');
+ for(const width of [320,390,430]){
+  const q=await browser.newPage({viewport:{width,height:844},isMobile:true,hasTouch:true});
+  await q.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());
+  for(const kind of ["short","ready","max"]){
+   materialsFixture=kind;
+   await q.goto(base);
+   const button=q.locator('button.ah-upgrade-cta');
+   await button.waitFor({state:"visible"});
+   assert.equal(await q.locator('.ah-scrap-source').isVisible(),kind==="short");
+   assert.equal(await button.isEnabled(),kind==="ready");
+   if(kind==="short"){
+    const hint=q.locator('.ah-scrap-source');
+    assert.match(await hint.innerText(),/Salvage spare gear in Inventory.*possible Scrap rewards/);
+    assert(await hint.evaluate(el=>el.scrollWidth<=el.clientWidth));
+   }
+  }
+  await q.close();
+  console.log("PASS Forge Scrap help only for missing Scrap, with no purchase at",width);
+ }
+ assert.equal(upgrades.length,3);
+ assert.deepEqual(errors,[]);
 }finally{await browser.close();await new Promise(ok=>srv.close(ok));}
