@@ -68,6 +68,17 @@ async function setup(client, width) {
         data={ok:true,player:{uid:target,name:target===uid?'Nav Fixture':'Other Fixture',
           origin_label:'unchained',faction:'alpha_den',fieldRecord:{marks:[]},social:{can_howl:true}}};
       }
+      if (/^\/webapp\/(?:skins\/|share\/card\/(?!state$))/.test(p)) diary.push({p,body,auth});
+      if(p==='/webapp/skins') {
+        diary.push({p,body,auth});
+        data={ok:true,skins:[{key:'default',name:'Howler',url:'/assets/skins/lunarhowl_skin.webp'}],
+          owned:['default'],equipped:{skin:'default'}};
+      }
+      if(p==='/webapp/share/card/state') {
+        diary.push({p,body,auth});
+        data={ok:true,player:{uid,name:'Nav Fixture',skin:{key:'lunarhowl',url:'/assets/skins/lunarhowl_skin.webp'}},
+          share:{moments:[]}};
+      }
       return r.fulfill({status,json:data,headers:cors});
     }
     if (u.origin!==origin) return r.abort();
@@ -116,7 +127,34 @@ try {
       assert.equal(await field.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
       assert.equal(diary.filter(c=>c.p==='/mobile/profile/state').length,client==='telegram'?0:1);
       assert.equal(diary.find(c=>c.p==='/webapp/player/profile')?.body.target_uid,uid);
+      const skinsShortcut=field.getByRole('button',{name:'Skins',exact:true});
+      const shareShortcut=field.getByRole('button',{name:'Share Studio',exact:true});
+      for(const shortcut of [skinsShortcut,shareShortcut]) {
+        await shortcut.waitFor();
+        const box=await shortcut.boundingBox();
+        assert(box.height>=44,'profile shortcut target is large enough for touch');
+        assert(box.x>=0&&box.x+box.width<=width,'profile shortcuts fit viewport');
+      }
       if(shots) await page.screenshot({path:shots+'/after-'+client+'-'+width+'.png'});
+      if(width<=430){
+        await skinsShortcut.click();
+        await page.locator('#avatarBack.is-open').waitFor();
+        assert(!await field.isVisible(),'Skins must replace Field Record');
+        if(shots) await page.screenshot({path:shots+'/skins-'+client+'-'+width+'.png'});
+        await page.locator('#closeAvatar').click();
+        await page.evaluate(()=>FieldRecord.openSelf());
+        await shareShortcut.click();
+        await page.locator('#shareBack[data-open="1"]').waitFor();
+        assert(!await field.isVisible(),'Share Studio must replace Field Record');
+        await page.waitForFunction(()=>ShareCard.getDiagnostics().imageReady&&!ShareCard.getDiagnostics().busy);
+        if(shots) await page.screenshot({path:shots+'/share-'+client+'-'+width+'.png'});
+        await page.locator('#shareBack [data-close=shareBack]').click();
+        await page.evaluate(()=>FieldRecord.openSelf());
+        await field.getByRole('textbox',{name:'Player ID'}).waitFor();
+        assert(diary.some(c=>c.p==='/webapp/skins'));
+        assert(diary.some(c=>c.p==='/webapp/share/card/state'));
+        assert(!diary.some(c=>c.p.startsWith('/webapp/skins/') || (c.p.startsWith('/webapp/share/card/')&&c.p!=='/webapp/share/card/state')),'opening must not equip or post');
+      }
       await page.evaluate(()=>PlayerProfile.close());
       await page.evaluate(()=>HomeNav.openHub());
       await page.locator('#hubBack .ah4-identity').click();
@@ -142,6 +180,7 @@ try {
       await page.evaluate(()=>PlayerProfile.open('654',{source:'remote_fixture'}));
       await field.getByText('Other Fixture',{exact:true}).waitFor();
       assert.equal(await field.getByRole('textbox',{name:'Player ID'}).count(),0);
+      assert.equal(await field.locator('[data-pp-shortcut]').count(),0,'remote profile has no own-record shortcuts');
       console.log('PASS',client,width,'Hub footer/header, legacy Profile, Character entry, remote privacy');
       await ctx.close();
     }
