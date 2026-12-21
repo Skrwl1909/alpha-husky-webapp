@@ -62,10 +62,21 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
  // Begin sheet fetch without delaying the first high-quality frame. The compact
  // pack is decoded once and used for all gestures. A missing pack keeps original HQ fallback.
  const initSheet=async()=>{try{
-   let response=await fetch(url('motion.json'));if(!response.ok)return;let info=await response.json();
-   if(info.count!==frames.length||!active)return;md=info;
-   const dayImage=await image(url(info.day));if(!active)return;sheet=dayImage;artKey='';gestureKey='';
-   try{const nightImage=await image(url(info.night));if(active){sheetNight=nightImage;artKey='';gestureKey=''}}catch{}
+   const shared=base.pathname.endsWith('/shared-world-continuity-v2/');
+   const response=await fetch(url('motion.json'+(shared?'?v=rotation-v1':'')));if(!response.ok)return;
+   const info=await response.json();
+   if(info.count!==frames.length||!active)return;
+   const medium=shared&&!reducedData&&(navigator.deviceMemory??4)>2&&info.detail;
+   const variants=medium?[medium,info]:[info];
+   for(const variant of variants){
+    try{
+     const dayImage=await image(url(variant.day));if(!active)return;
+     md={...info,...variant};sheet=dayImage;artKey='';gestureKey='';
+     metrics.motionTileWidth=md.width;
+     try{const nightImage=await image(url(variant.night));if(active){sheetNight=nightImage;artKey='';gestureKey=''}}catch{}
+     return;
+    }catch{if(!active)return;}
+   }
  }catch{}};
  if(coherent){await acquire(0,false);void initSheet();}
  else{void initSheet();await acquire(0,false);}
@@ -115,7 +126,8 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
    if(interactive&&!wasInteractive){heldIndex=current;heldQuality=previousQuality;}
    if(heldIndex!==current)heldQuality=0;
    if(interactive&&!heldQuality)handoffAt=0;
-   if(interactive&&heldQuality){quality=heldQuality;}
+   if(interactive&&im&&(light<=.02||im.night)){quality=1;}
+   else if(interactive&&heldQuality){quality=heldQuality;}
    else if(!sheet){quality=im?1:0;}
    else if(interactive||!settled||!im||((light>.02)&&!im.night)){quality=0;handoffAt=0;}
    else{handoffAt||=performance.now();quality=motion?Math.round(16*smooth((performance.now()-handoffAt)/235))/16:1;}
