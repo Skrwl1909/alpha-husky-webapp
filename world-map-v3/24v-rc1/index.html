@@ -7,11 +7,15 @@
 <link rel="stylesheet" href="./sky.css?v=1">
 <style>
 .shattered-open{border-color:var(--shattered-tint)!important}.shattered-sigil{width:24px;height:24px;object-fit:contain;vertical-align:middle;margin-right:.25rem}
-.shattered-dialog{box-sizing:border-box;width:min(35rem,calc(100% - 24px));max-height:calc(100% - 32px - var(--map-safe-top,0px) - var(--map-safe-bottom,0px));overflow:auto;overscroll-behavior:contain;background:#10212d;color:#ecf5fa;border:1px solid #729da8;border-radius:12px;padding:12px;font:14px/1.45 system-ui,sans-serif}
+.shattered-dialog{box-sizing:border-box;width:min(35rem,calc(100% - 24px));height:calc(100% - 32px - var(--map-safe-top,0px) - var(--map-safe-bottom,0px));max-height:calc(100% - 32px - var(--map-safe-top,0px) - var(--map-safe-bottom,0px));overflow:auto;overscroll-behavior:contain;background:#10212d;color:#ecf5fa;border:1px solid #729da8;border-radius:12px;padding:12px;font:14px/1.45 system-ui,sans-serif}
 .shattered-dialog::backdrop{background:rgba(3,9,15,.82)}.shattered-dialog header{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center}
 .shattered-dialog h2,.shattered-dialog h3{margin:0;color:#ffdf9e}.shattered-dialog p{margin:.3em 0}.shattered-dialog button{min-height:44px;background:#153843;color:#f5fcff;border:1px solid #86c3ce;border-radius:6px;padding:0 8px;font:inherit}
 .shattered-dialog svg{width:100%;max-width:26rem;display:block;margin:auto}.shattered-dialog ol{padding-left:1.5rem;margin:.45rem 0}.shattered-dialog li{padding:8px;border-top:1px solid #42616d}
-.shattered-dialog img{vertical-align:middle;margin-right:.4em}
+.shattered-dialog img{vertical-align:middle;margin-right:.4em}.shattered-dialog [hidden]{display:none!important}
+.shattered-dialog{overflow-anchor:none}
+.shattered-dialog .front-pressure,.shattered-dialog .front-sync{min-height:2lh}
+.shattered-dialog .front-sync{color:#c2d3d9;font-size:.9em}
+.shattered-dialog .front-action-slot{min-height:44px}
 </style>
 </head>
 <body>
@@ -70,5 +74,5 @@
  </main>
  <footer>ALPHA HUSKY // WORLD MAP V3 <span>PRIVATE QA · NO LIVE ACCOUNT</span></footer>
 </div>
-<script type="module" src="./js/main.js?v=native-world-runtime-v1-faction-intel-v1-relay-field-v1-shattered-v1"></script>
+<script type="module" src="./js/main.js?v=native-world-runtime-v1-faction-intel-v1-relay-field-v1-shattered-stability-v1"></script>
 </body></html>
