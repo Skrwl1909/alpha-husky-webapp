@@ -134,7 +134,7 @@ function applyIntel(view,profile){
  }
  refreshRegionIntel();if(!r&&worldData)placeWorldLabels();
 }
-import {decorateFrontLabel,territoryPlaces,territoryPins,territoryStatus,territoryInfluence,factionAppearance} from './shattered-front.js?v=3';
+import {decorateFrontLabel,territoryPlaces,territoryPins,territoryStatus,territoryInfluence,factionAppearance} from './shattered-front.js?v=4';
 const territoryCopy=(node,text)=>{if(node.textContent!==text)node.textContent=text;};
 function refreshTerritoryDetail(){
  const view=frontView;
@@ -172,8 +172,8 @@ function refreshTerritoryDetail(){
   $('entry-territory-personal').hidden=false;
   const action=$('enter-place');
   action.disabled=entryBusy||blockEntry(focus);
-  territoryCopy(action,'Review War Table');
-  action.setAttribute('aria-label','Review War Table for '+territoryPlaces[focus].name);
+  territoryCopy(action,'Review Operation');
+  action.setAttribute('aria-label','Review Operation for '+territoryPlaces[focus].name);
   if(!entryBusy&&$('entry-status').dataset.actionError!=='true')territoryCopy($('entry-status'),!sector?'Operation availability unconfirmed.':
    view.stale?'Availability not confirmed.':view.syncPending?'Synchronizing confirmed operations…':sector.active?'':'Not in the current Field Ops rotation.');
  }
@@ -410,7 +410,7 @@ async function openPlace(){
  if(!hostAPI||!r||!focus||entryBusy||(blockEntry(focus)&&!relayHelp))return;
  const region=r.id,id=focus,token=gen,isCurrent=()=>gen===token&&r?.id===region&&focus===id;
  entryBusy=true;delete $('entry-status').dataset.actionError;clearInspectTap();$('enter-place').disabled=true;$('entry-status').textContent='Entering…';
- try{const ok=await (isFront()?hostAPI.reviewWarTable():hostAPI.enter(region,relayHelp?'world_exploration':id));if(isCurrent()){$('entry-status').dataset.actionError=String(!ok);$('entry-status').textContent=ok?'':'Could not open this location. Try again.'}}
+ try{const ok=await (isFront()?hostAPI.reviewFieldOp(id,isCurrent):hostAPI.enter(region,relayHelp?'world_exploration':id));if(isCurrent()){$('entry-status').dataset.actionError=String(!ok);$('entry-status').textContent=ok?'':isFront()?'This operation could not be verified. Check your connection or open War Table to resume an accepted operation.':'Could not open this location. Try again.'}}
  catch{if(isCurrent()){$('entry-status').dataset.actionError='true';$('entry-status').textContent='Could not enter. Try again.'}}
  finally{entryBusy=false;if(focus)refreshRegionIntel()}
 }

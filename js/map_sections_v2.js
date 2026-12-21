@@ -86,7 +86,7 @@
     const generation = ++v3Generation, root = state.root;
     v3Loading = true;
     try {
-      const module = await import("../world-map-v3/24v-rc1/js/game-host.js?v=native-world-runtime-v1-faction-intel-v1-relay-field-v1-living-frontier-stability-v1");
+      const module = await import("../world-map-v3/24v-rc1/js/game-host.js?v=native-world-runtime-v1-faction-intel-v1-relay-field-v1-living-frontier-brief-v1");
       if (generation !== v3Generation || !state.active || state.root !== root) return;
       v3Session = module.mountGameWorld({host:global, container:root,
         readAccount:v3Account, readFoundation:readV3Foundation, readPets:readV3Pets, readShatteredFront,
@@ -98,6 +98,14 @@
             return global.closeMapCanonical?.({ source: "world-map-frontier-intel" }) ?? false;
           },
         }),
+        openFieldBrief: async (missionId, stillSelected) => {
+          const stillAtMap = () => state.active && generation === v3Generation &&
+            !!v3Session && !v3Surface && stillSelected();
+          await global.ensureTacticalOpsLoaded?.(global.apiPost || global.S?.apiPost, global.Telegram?.WebApp, false);
+          if (!stillAtMap() || typeof global.TacticalOps?.openFrontierBrief !== "function") return false;
+          return global.TacticalOps.openFrontierBrief(missionId, stillAtMap, async () =>
+            await global.closeMapCanonical?.({source:"world-map-frontier-brief"}) === true);
+        },
         openNode: async (id) => {
           if (!state.active || !v3Session) return false;
           const node = getNode(id);

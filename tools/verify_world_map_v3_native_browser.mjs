@@ -71,7 +71,7 @@ try {
     if(spec.offline&&frontReads>=2)return route.fulfill({headers:{"access-control-allow-origin":"*"},status:503,json:{ok:false}});
     const data={schema:"shattered-front.v1",available:true,dominantFaction:"rogue_byte",nextResolutionAt:2000000000,sectors:
      ["signal_recovery","defense_line","recon_outpost","supply_approach"].map((sector,i)=>({sector,state:i<3?"controlled":"contested",
-      owner:i<3?"rogue_byte":null,fieldRotationAvailable:i<2,personalObjectiveComplete:i===0,influence:i===3?{rogue_byte:2,inner_howl:2}:{}}))};
+      owner:i<3?"rogue_byte":null,fieldRotationAvailable:i<2,missionId:["field-relay-recovery","field-relay-hold","field-relay-intercept","field-rearguard"][i],personalObjectiveComplete:i===0,influence:i===3?{rogue_byte:2,inner_howl:2}:{}}))};
     return route.fulfill({headers:{"access-control-allow-origin":"*"},json:data});
    }
    if(r.method()==="OPTIONS")return route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"POST","access-control-allow-headers":"authorization,content-type"}});
@@ -104,6 +104,7 @@ try {
     if(spec.review&&u.pathname.startsWith("/webapp/tactical"))authorityCalls.push(u.pathname);
     if(spec.review&&u.pathname==="/webapp/tactical-foundation/state"){
      const payload=structuredClone(deploymentFixture);
+     if(spec.shattered)payload.data.fieldOps.board.nextRotationAt=Math.floor(Date.now()/1000)+900;
      if(spec.relayPersonal){
       const field=payload.data.fieldOps;
       field.board={...field.board,reportVersion:3,nextRotationAt:Math.floor(Date.now()/1000)+900,
@@ -227,11 +228,11 @@ try {
     };
     await openSector("Supply Approach");
     assert(await region.getByText("Contested · Window influence: Rogue Byte 2/2 · Inner Howl 2/2",{exact:true}).isVisible());
-    assert(await region.getByRole("button",{name:"Review War Table for Supply Approach"}).isDisabled());
+    assert(await region.getByRole("button",{name:"Review Operation for Supply Approach"}).isDisabled());
     await region.locator("#pins [data-id=signal_recovery]").tap();
     await region.getByRole("heading",{name:"Signal Relay",exact:true}).waitFor({state:"visible"});
     assert(await region.getByText(/Your PvE objective: completed/).isVisible());
-    const chosen=region.getByRole("button",{name:"Review War Table for Signal Relay"});
+    const chosen=region.getByRole("button",{name:"Review Operation for Signal Relay"});
     assert(await chosen.isEnabled());
     if(evidence&&!spec.offline)await page.screenshot({path:evidence+"/Frontier_Sector_QA_"+spec.width+".png"});
     assert(await region.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
@@ -247,21 +248,35 @@ try {
     if(record)await page.waitForTimeout(950);
     await chosen.tap();
     await frameElement.waitFor({state:"detached"});
-    await page.locator("#tacticalOpsRoot .t-wtv2-wordmark").waitFor({timeout:20000});
+    const brief=page.locator("#tacticalOpsRoot .t-deployment");
+    await brief.getByText("Relay Recovery",{exact:false}).first().waitFor({timeout:20000});
+    assert(!authorityCalls.some(path=>/start|deploy|continue|settle/.test(path)), "no mission mutation when opening Recovery");
     if(record){
      await page.waitForTimeout(500);await cdp.send("Page.stopScreencast");
      writeFileSync(record+"/frames.txt",shots.map(([file,t],i)=>"file "+file+"\nduration "+(i+1<shots.length?Math.max(.033,Math.min(2,shots[i+1][1]-t)):.2)).join("\n")+"\nfile "+shots.at(-1)[0]+"\n");
     }
     if(!record){
      await page.keyboard.press("Escape");
+     await page.keyboard.press("Escape");
      await page.locator("#tacticalOpsRoot").waitFor({state:"hidden"});
      await open();
      await frameElement.waitFor({state:"visible"});
      await frame.getByRole("heading",{name:"Signal Relay",exact:true}).waitFor({timeout:15000});
+     await openSector("Defense Line");
+     await region.getByRole("button",{name:"Review Operation for Defense Line"}).tap();
+     await frameElement.waitFor({state:"detached"});
+     await brief.getByText("Relay Hold",{exact:false}).first().waitFor({timeout:20000});
+     assert(!authorityCalls.some(path=>/start|deploy|continue|settle/.test(path)), "no mission mutation on either brief");
+     await page.keyboard.press("Escape");
+     await page.keyboard.press("Escape");
+     await page.locator("#tacticalOpsRoot").waitFor({state:"hidden"});
+     await open();
+     await frameElement.waitFor({state:"visible"});
+     await frame.getByRole("heading",{name:"Defense Line",exact:true}).waitFor({timeout:15000});
      await frame.locator("#world").tap();
      await frame.getByRole("heading",{name:"The Frontier",exact:true}).waitFor({state:"visible"});
     }
-    console.log("PASS Living Frontier "+spec.width+": camera yaw "+before[0]+" → "+rotated[0]+", navigation, claims, PvE, War Table; assets requested "+assets);
+    console.log("PASS Living Frontier "+spec.width+": camera yaw "+before[0]+" → "+rotated[0]+", navigation, claims, PvE, two direct briefs without launch; assets requested "+assets);
     await page.close();
     continue;
    }
