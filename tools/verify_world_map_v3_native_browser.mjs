@@ -1,6 +1,6 @@
 /** Existing game entry point in mobile Chromium; offline, controlled API reads. */
 import assert from "node:assert/strict";
-import {readFileSync, mkdirSync} from "node:fs";
+import {readFileSync, mkdirSync, writeFileSync} from "node:fs";
 import {createServer} from "vite";
 import {chromium} from "playwright";
 
@@ -20,6 +20,7 @@ const deploymentFixture=JSON.parse(readFileSync(new URL("./fixtures/premium-v3/s
 deploymentFixture.data.operations["dead-relay"].status="active";
 deploymentFixture.data.operations["dead-relay"].missions["dead-relay-guardian"]="available";
 if(evidence)mkdirSync(evidence,{recursive:true});
+const record=process.env.LIVING_CAPTURE;
 try {
  await server.listen();
  const url = "http://127.0.0.1:"+server.httpServer.address().port;
@@ -27,12 +28,14 @@ try {
  for(const spec of [
   {width:320},{width:390},{width:430},...[320,390,430].map(width=>({width,factionIntel:true})),{width:844,height:390},{width:390,gesture:true},{width:390,safe:true,height:690},
   {width:390, fail:true},{width:390, query:"?map_v3=0"},{width:390, query:"?map_v3=1",kill:true},
-  {width:390, review:true},...[320,390,430].map(width=>({width,review:true,relayPersonal:true})),{width:390, slow:true},{width:390, frontierBaseline:true},{width:390, frontierAssetFail:true},
+  {width:390, review:true},...[320,390,430].map(width=>({width,shattered:true,review:true})),{width:1120,height:840,shattered:true,review:true,desktop:true},{width:390,height:750,shattered:true,review:true,offline:true},{width:390,height:750,shattered:true,review:true,assetFail:true},...[320,390,430].map(width=>({width,review:true,relayPersonal:true})),{width:390, slow:true},{width:390, frontierBaseline:true},{width:390, frontierAssetFail:true},
   {width:390,citadelAssetFail:true},{width:390,citadelRollback:true},{width:390,citadelMotionFail:true},{width:390,citadelProjectionMismatch:true},
   ...(scanFixture?[{width:390,scan:true}]:[]),
   ...(process.env.MAP_V3_VIDEO?[{width:390,gesture:true,frontierBaseline:true}]:[]),
- ].filter(s=>!process.env.MAP_V3_CASE||(process.env.MAP_V3_CASE==="personal"&&s.relayPersonal)||(process.env.MAP_V3_CASE==="faction"&&s.factionIntel)||(process.env.MAP_V3_CASE==="cold"&&s.slow)||(process.env.MAP_V3_CASE==="gesture"&&s.gesture)||(process.env.MAP_V3_CASE==="safe"&&s.safe)||(process.env.MAP_V3_CASE==="landscape"&&s.width===844)||(process.env.MAP_V3_CASE==="rf02"&&s.scan)||(process.env.MAP_V3_CASE==="reclamation"&&(s.review||s.safe||[320,430].includes(s.width))))) {
-  const page=await browser.newPage({isMobile:true,hasTouch:true,reducedMotion:!spec.gesture&&spec.width===390&&!spec.safe?"no-preference":"reduce",viewport:{width:spec.width,height:spec.height||844},...(process.env.MAP_V3_VIDEO&&spec.gesture?{recordVideo:{dir:process.env.MAP_V3_VIDEO+"/"+(spec.frontierBaseline?"baseline":"expanded"),size:{width:390,height:844}}}:{})});
+ ].filter(s=>!process.env.MAP_V3_CASE||(process.env.MAP_V3_CASE==="shattered"&&s.shattered)||(process.env.MAP_V3_CASE==="personal"&&s.relayPersonal)||(process.env.MAP_V3_CASE==="faction"&&s.factionIntel)||(process.env.MAP_V3_CASE==="cold"&&s.slow)||(process.env.MAP_V3_CASE==="gesture"&&s.gesture)||(process.env.MAP_V3_CASE==="safe"&&s.safe)||(process.env.MAP_V3_CASE==="landscape"&&s.width===844)||(process.env.MAP_V3_CASE==="rf02"&&s.scan)||(process.env.MAP_V3_CASE==="reclamation"&&(s.review||s.safe||[320,430].includes(s.width))))) {
+  if(record&&(spec.width!==390||spec.offline||spec.assetFail))continue;
+  if(process.env.LIVING_FAILURES&&!spec.offline&&!spec.assetFail)continue;
+  const page=await browser.newPage({isMobile:!spec.desktop,hasTouch:true,reducedMotion:!spec.gesture&&spec.width===390&&!spec.safe?"no-preference":"reduce",viewport:{width:spec.width,height:spec.height||844},...(process.env.MAP_V3_VIDEO&&spec.gesture?{recordVideo:{dir:process.env.MAP_V3_VIDEO+"/"+(spec.frontierBaseline?"baseline":"expanded"),size:{width:390,height:844}}}:{})});
   await page.addInitScript(({kill,safe})=>{
    if(kill)window.__AH_WORLD_MAP_V3__=false;
    window.Telegram={WebApp:{...(safe?{isFullscreen:true,safeAreaInset:{top:34,right:5,bottom:24,left:5},contentSafeAreaInset:{top:72,right:8,bottom:20,left:8}}:{}),initData:"fixture",initDataUnsafe:{user:{id:1}},ready(){},expand(){},onEvent(){},offEvent(){},BackButton:{show(){},hide(){},onClick(fn){window.__mapQaTelegramBack=fn}}}};
@@ -40,7 +43,7 @@ try {
   page.on("pageerror",e=>console.warn("App:",e.message));
   if(spec.scan)page.on("console",m=>{if(m.type()==="error"&&/RELAY STARTUP|RF02|Texture|Unable/i.test(m.text()))console.log("RF02 browser:",m.text().slice(0,600))});
   const pathRoot="/world-map-v3/24v-rc1/";
-  let assets=0, citadelCandidateRequests=0, failed=false, forgeReads=0, releaseHost;
+  let assets=0, citadelCandidateRequests=0, failed=false, forgeReads=0, releaseHost,frontReads=0;
   const authorityCalls=[];
   let scanState="available", frontierCalls=[], relaySaved=false;
   if(spec.scan)page.on("dialog",dialog=>dialog.accept());
@@ -52,7 +55,7 @@ try {
    if(u.pathname.startsWith(pathRoot))assets++;
    if(spec.slow&&u.pathname===pathRoot+"js/game-host.js")await unlockHost;
    if(spec.slow&&(u.pathname==="/map.json"||u.pathname==="/webapp/state"))await unlockState;
-   if(spec.frontierAssetFail&&u.pathname===pathRoot+"assets/world/expanded-night-010.webp"){failed=true;return route.fulfill({status:503,body:"QA forced unavailable"});}
+   if(spec.frontierAssetFail&&["living-night-010.webp","expanded-night-010.webp"].some(n=>u.pathname===pathRoot+"assets/world/"+n)){failed=true;return route.fulfill({status:503,body:"QA forced unavailable"});}
    if(u.pathname.startsWith(pathRoot+"assets/citadel-continuous-v1/"))citadelCandidateRequests++;
    if(spec.citadelProjectionMismatch&&u.pathname===pathRoot+"assets/citadel-continuous-v1/views.json"){
     const views=JSON.parse(readFileSync("world-map-v3/24v-rc1/assets/citadel-continuous-v1/views.json","utf8"));
@@ -62,6 +65,15 @@ try {
    if(spec.citadelMotionFail&&u.pathname===pathRoot+"assets/citadel-continuous-v1/motion.json"){failed=true;return route.fulfill({status:503,body:"QA motion manifest unavailable"});}
    if((spec.fail||spec.citadelAssetFail)&&u.pathname===pathRoot+"assets/citadel-continuous-v1/view-025.webp"){failed=true;return route.fulfill({status:503,body:"QA forced unavailable"});}
    if(spec.fail&&u.pathname===pathRoot+"assets/citadel/view-025.webp"){failed=true;return route.fulfill({status:503,body:"QA forced unavailable"});}
+   if(spec.assetFail&&u.pathname.endsWith('/shattered-front-terrain-v1/views.json'))return route.fulfill({status:503,body:"QA atlas unavailable"});
+   if(spec.shattered && u.pathname.endsWith("/shattered-front") && r.method()==="POST"){
+    frontReads++;
+    if(spec.offline&&frontReads>=2)return route.fulfill({headers:{"access-control-allow-origin":"*"},status:503,json:{ok:false}});
+    const data={schema:"shattered-front.v1",available:true,dominantFaction:"rogue_byte",nextResolutionAt:2000000000,sectors:
+     ["signal_recovery","defense_line","recon_outpost","supply_approach"].map((sector,i)=>({sector,state:i<3?"controlled":"contested",
+      owner:i<3?"rogue_byte":null,fieldRotationAvailable:i<2,personalObjectiveComplete:i===0,influence:i===3?{rogue_byte:2,inner_howl:2}:{}}))};
+    return route.fulfill({headers:{"access-control-allow-origin":"*"},json:data});
+   }
    if(r.method()==="OPTIONS")return route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"POST","access-control-allow-headers":"authorization,content-type"}});
    if(spec.scan&&u.pathname.startsWith("/webapp/world-exploration/")){
     const reply=json=>route.fulfill({headers:{"access-control-allow-origin":"*"},json});
@@ -156,6 +168,102 @@ try {
     continue;
    }
    await frameElement.waitFor({state:"visible",timeout:15000});
+   if(spec.shattered){
+    const label=frame.locator('#world-labels button[data-region="locked_horizons"].shattered-open');
+    const overview=frame.locator("#world-stage");
+    assert.equal(await overview.getAttribute("data-frontier-art"),"living");
+    for(const neutral of ["Citadel","Blackglass Reach","Iron March"]){
+     const entry=frame.locator("#world-labels button").filter({hasText:neutral});
+     assert(await entry.isVisible());
+     assert.equal(await entry.locator(".shattered-sigil").count(),0);
+    }
+    await label.waitFor({state:"visible"});
+    assert.equal(await label.locator("img[alt='Rogue Byte']").count(),1);
+    let cdp=null,shots=[];
+    if(record){
+     cdp=await page.context().newCDPSession(page);
+     cdp.on("Page.screencastFrame", f=>{
+      const n=shots.length;if(n<900){
+       const file=record+"/"+String(n).padStart(4,"0")+".jpg";writeFileSync(file,Buffer.from(f.data,"base64"));shots.push([file,f.metadata.timestamp]);
+      }
+      void cdp.send("Page.screencastFrameAck",{sessionId:f.sessionId}).catch(()=>{});
+     });
+     await cdp.send("Page.startScreencast",{format:"jpeg",quality:80,maxWidth:390,maxHeight:844,everyNthFrame:1});
+     await page.waitForTimeout(700);
+    }
+    if(evidence&&!spec.offline&&!spec.assetFail)await page.screenshot({path:evidence+"/Frontier_Overview_QA_"+spec.width+".png"});
+    await label.tap();
+    const region=frame.locator("#region");
+    await region.waitFor({state:"visible"});
+    const stage=region.locator("#stage");
+    await stage.locator("#canvas-host canvas").waitFor();
+    if(spec.assetFail){
+     await frame.getByText("Live sector terrain unavailable. Return to the overview and retry.",{exact:true}).waitFor({state:"attached"});
+     assert.equal(await region.locator('#pins button').count(),0);
+     console.log("PASS atlas failure: old orbit; no incorrect entry");
+     await page.close();continue;
+    }
+    await frame.getByText(/Regional control: Rogue Byte/).waitFor({state:"visible"});
+    assert.equal(await region.locator("#pins button").count(),4);
+    assert.equal(await region.locator("dialog").count(),0);
+    if(evidence&&!spec.offline)await page.screenshot({path:evidence+"/Frontier_Region_QA_"+spec.width+".png"});
+    const read=()=>frame.locator("#stage").evaluate(()=>[window.__livingQA?.angle,window.__livingQA?.zoom,window.__livingQA?.cache,window.__livingQA?.motionReady]);
+    await page.waitForTimeout(300);
+    const before=await read();
+    if(record)await page.waitForTimeout(800);
+    const box=await stage.boundingBox();
+    await page.mouse.move(box.x+box.width*.5,box.y+box.height*.61);
+    await page.mouse.down();await page.mouse.move(box.x+box.width*.5+95,box.y+box.height*.61,{steps:10});await page.mouse.up();
+    await page.waitForTimeout(460);
+    const rotated=await read();
+    assert.notEqual(rotated[0],before[0],"real canvas yaw updates");
+    await region.getByRole("button",{name:"Zoom in",exact:true}).tap();
+    assert((await read())[1]>rotated[1]);
+    await region.getByRole("button",{name:"Reset view",exact:true}).tap();
+    const openSector=async name=>{
+     await region.getByRole("button",{name:"Places",exact:true}).tap();
+     await region.locator("#place-list").getByRole("button",{name:"Inspect "+name,exact:true}).tap();
+     await region.getByRole("heading",{name,exact:true}).waitFor({state:"visible"});
+    };
+    await openSector("Supply Approach");
+    assert(await region.getByText("Contested · Window influence: Rogue Byte 2/2 · Inner Howl 2/2",{exact:true}).isVisible());
+    assert(await region.getByRole("button",{name:"Review War Table for Supply Approach"}).isDisabled());
+    await region.locator("#pins [data-id=signal_recovery]").tap();
+    await region.getByRole("heading",{name:"Signal Relay",exact:true}).waitFor({state:"visible"});
+    assert(await region.getByText(/Your PvE objective: completed/).isVisible());
+    const chosen=region.getByRole("button",{name:"Review War Table for Signal Relay"});
+    assert(await chosen.isEnabled());
+    if(evidence&&!spec.offline)await page.screenshot({path:evidence+"/Frontier_Sector_QA_"+spec.width+".png"});
+    assert(await region.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+    if(spec.offline){
+     await page.evaluate(()=>window.dispatchEvent(new Event("ah:profile-updated")));
+     await region.locator("#entry-faction-intel").filter({hasText:"State unavailable"}).waitFor({state:"visible"});
+     assert(await chosen.isDisabled());
+     assert.equal(await region.getByText(/Your PvE objective: completed/).count(),0);
+     console.log("PASS disconnect: clear private result and disable operation");
+     await page.close();continue;
+    }
+    if(record)await page.waitForTimeout(950);
+    await chosen.tap();
+    await frameElement.waitFor({state:"detached"});
+    await page.locator("#tacticalOpsRoot .t-wtv2-wordmark").waitFor({timeout:20000});
+    if(record){
+     await page.waitForTimeout(500);await cdp.send("Page.stopScreencast");
+     writeFileSync(record+"/frames.txt",shots.map(([file,t],i)=>"file "+file+"\nduration "+(i+1<shots.length?Math.max(.033,Math.min(2,shots[i+1][1]-t)):.2)).join("\n")+"\nfile "+shots.at(-1)[0]+"\n");
+    }
+    if(!record){
+     await page.keyboard.press("Escape");
+     await page.locator("#tacticalOpsRoot").waitFor({state:"hidden"});
+     await open();
+     await frameElement.waitFor({state:"visible"});
+     await frame.getByRole("heading",{name:"Signal Relay",exact:true}).waitFor({timeout:15000});
+     await frame.locator("#world").tap();
+     await frame.getByRole("heading",{name:"The Frontier",exact:true}).waitFor({state:"visible"});
+    }
+    console.log("PASS Living Frontier "+spec.width+": camera yaw "+before[0]+" → "+rotated[0]+", navigation, claims, PvE, War Table; assets requested "+assets);
+    await page.close();
+    continue;
+   }
    if(spec.factionIntel){
     await frame.locator('button.world-label[data-region="iron_march"]').tap();
     await frame.locator('#places').tap();
@@ -193,12 +301,12 @@ try {
     assert.equal(await frame.getByText(label,{exact:true}).isVisible(),false);
    }
    const fallback=spec.frontierBaseline||spec.frontierAssetFail;
-   assert.equal(await frame.locator("#world-stage").getAttribute("data-frontier-art"),fallback?"baseline":"expanded");
+   assert.equal(await frame.locator("#world-stage").getAttribute("data-frontier-art"),fallback?"baseline":"living");
    if(!fallback && spec.width<=430){
     // The terrain framing must leave more than a touch target: each surveyed
     // area's bounded inner scene (including east Blackglass structures) fits.
     const bbox=await frame.locator("#world-plate").evaluate(async plate=>{
-     const [m]=await fetch("./assets/world/expanded-views.json").then(r=>r.json());
+     const [m]=await fetch("./assets/world/living-views.json").then(r=>r.json());
      const clip=plate.parentElement.getBoundingClientRect(), bounds=plate.getBoundingClientRect();
      const visible=p=>{
       const x=bounds.x+p[0]*bounds.width,y=bounds.y+p[1]*bounds.height;

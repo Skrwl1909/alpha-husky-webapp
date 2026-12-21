@@ -7,7 +7,7 @@ const colorBy={cyan:'#6ccde2',amber:'#ecac66',violet:'#9286cf',red:'#bd4d40'};
 export async function atlasRenderer(canvas,meta,frames,base,metrics){
  const url=p=>new URL(p,base).href;
  const ctx=canvas.getContext('2d',{alpha:true,desynchronized:true});if(!ctx)throw Error('Canvas2D unavailable');
- const art=document.createElement('canvas'),artCtx=art.getContext('2d',{alpha:true});let artKey='',gestureKey='',intel=null;
+ const art=document.createElement('canvas'),artCtx=art.getContext('2d',{alpha:true});let artKey='',gestureKey='',intel=null,territory=[],territoryRevision=0;
  // 24 physically rendered angles resident in two compact sheets. HQ frames are
  // fetched only after the angle settles; never repeatedly decode during a drag.
  const cache=new Map(),loading=new Map(),retryAfter=new Map();let current=0,desired=0,w=320,h=700,pr=1,scale=1,offx=0,offy=0,active=true;
@@ -39,7 +39,22 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
  function nearest(state){let a=wrap(state.yaw-25);return Math.round(a/(360/frames.length))%frames.length}
  const glowCache=new Map();
  function glow(x,y,size,color,alpha){if(x<-size||x>w+size||y<-size||y>h+size)return;let im=glowCache.get(color);if(!im){im=document.createElement('canvas');im.width=im.height=64;const gx=im.getContext('2d');const g=gx.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,color);g.addColorStop(1,'#0000');gx.fillStyle=g;gx.fillRect(0,0,64,64);glowCache.set(color,im)}ctx.globalAlpha=alpha;ctx.drawImage(im,x-size,y-size,size*2,size*2);ctx.globalAlpha=1}
- return {kind:'Atlas · '+frames.length+' rendered 3D views',data:meta,setIntel(value){intel=value},render(state,t,phase,dt,motion,interactive=false){let next=nearest(state);desired=next;
+ function paintTerritory(f){
+  if(!f.territory||!territory.length)return;
+  for(const s of territory){
+   const ring=f.territory[s.id];if(!Array.isArray(ring))continue;
+   ctx.save();ctx.lineJoin='round';ctx.lineCap='round';ctx.beginPath();
+   for(let i=0;i<ring.length;i++){
+    const [a,va]=ring[i],[b,vb]=ring[(i+1)%ring.length];if(!va||!vb)continue;
+    const p=coord(a),q=coord(b);ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);
+   }
+   ctx.lineWidth=3.5;ctx.strokeStyle='#0a131deb';ctx.stroke();
+   ctx.globalAlpha=s.state==='contested'||s.color?.length?1:.72;
+   ctx.setLineDash(s.state==='contested'?[5,4]:s.state==='neutral'?[1.2,3.2]:[]);
+   ctx.lineWidth=s.state==='contested'?2:1.45;ctx.strokeStyle=s.state==='contested'?'#f3f8fb':s.color||'#aec6d1';ctx.stroke();ctx.restore();
+  }
+ }
+ return {kind:'Atlas · '+frames.length+' rendered 3D views',data:meta,setIntel(value){intel=value},setTerritory(value){if(JSON.stringify(value)!==JSON.stringify(territory)){territory=value;territoryRevision++;}},render(state,t,phase,dt,motion,interactive=false){let next=nearest(state);desired=next;
   if(next!==lastDesired){lastDesired=next;stableAt=performance.now()}
   if(next!==current){
     if(sheet||cache.has(next)){current=next;artKey='';prune()}
@@ -63,7 +78,7 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
    previousQuality=quality;wasInteractive=interactive;
   }
   metrics.atlasFrames=cache.size;metrics.motionReady=!!sheet;metrics.nightMotionReady=!!sheetNight;metrics.imageLoads=actualLoads;metrics.angle=f.angle;
-  const key=[current,Math.round(offx*2),Math.round(offy*2),Math.round(scale*2),light,coherent?quality:useHQ,!!srcNight].join(':');
+  const key=[current,Math.round(offx*2),Math.round(offy*2),Math.round(scale*2),light,coherent?quality:useHQ,!!srcNight,territoryRevision].join(':');
   if(coherent&&canvas.dataset.citadelTier!==String(quality))canvas.dataset.citadelTier=String(quality);
   if(interactive&&key===gestureKey){metrics.skippedPaints=(metrics.skippedPaints||0)+1;return}
   gestureKey=interactive?key:'';metrics.paints=(metrics.paints||0)+1;if(interactive)metrics.interactivePaints=(metrics.interactivePaints||0)+1;
@@ -105,6 +120,7 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
    }
   }
   // Gesture path draws only the terrain. No dozens of glow, actor or snow draws.
+  paintTerritory(f);
   if(interactive&&sheet){metrics.drawCalls=1;return}
   // Projected local lights and ambient signals correspond to geometry positions.
   for(let i=0;i<f.beacons.length;i++){if(f.visibleBeacons&&!f.visibleBeacons[i])continue;let q=coord(f.beacons[i]),b=meta.beacons[i];glow(q.x,q.y,Math.max(2.0,b.size*scale/meta.camera.ortho*3),colorBy[b.color]||colorBy.cyan,clamp(.35+phase*.35+(motion?.12*Math.sin(t*1.3+i):0),.1,.88))}
