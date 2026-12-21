@@ -38,3 +38,14 @@ console.log(`${count} game-session contract groups passed (mocked callbacks; no 
 let v=null;
 const second=createGameSession({host,readFoundation:async()=>null,readPets:async()=>({pets:[{id:'private-pet',type:'rustfang',name:'Rustfang',level:3,is_active:true}]}),openNode:()=>true,openSurface:()=>true,onFallback:()=>{}});
 second.subscribe(x=>v=x);await tick();assert.equal(v.companion.portrait,'rustfang');assert.equal(v.companion.level,3);assert.ok(!JSON.stringify(v).includes('private-pet'));second.dispose();console.log('PASS independent equipped pet read, known local portrait and no raw ID');
+const {projectFrontier}=await import('../world-map-v3/24v-rc1/js/progression.js');
+const intel=(id,leadersMap,extra={})=>projectFrontier({runtime:{[id]:{...extra,sources:{leadersMap}}}}).locations[id].factionIntel;
+assert.equal(intel('edge_of_chain',{ownerFaction:'rogue_byte'}),'Site control: Rogue Byte');
+assert.equal(intel('edge_of_chain',{owner:'echo_wardens'}),'Site control: Echo Wardens');
+assert.equal(intel('edge_of_chain',{ownerFaction:'echo_wardens',owner:'rogue_byte'}),null);
+assert.equal(intel('edge_of_chain',null,{ownerFaction:'rogue_byte',scores:{rogue_byte:900}}),null);
+assert.equal(intel('alpha_den',{ownerFaction:'rogue_byte'}),null);
+assert.equal(intel('edge_of_chain',{owner:'__proto__'}),null);
+assert.equal(intel('phantom_nodes',{ownerFaction:'pack_burners',copyMode:'pack_vs_wasteland',wastelandPressure:0}),'Wasteland pressure (PvE): 0/100');
+assert.equal(intel('phantom_nodes',{isFrontlinePressure:true,wastelandPressure:'unknown'}),'Wasteland threat (PvE)');
+console.log('PASS verified owner, score-only/foreign/conflicting safeguards, and PvE pressure independent of ownership');

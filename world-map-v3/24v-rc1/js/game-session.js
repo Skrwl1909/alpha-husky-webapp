@@ -1,5 +1,5 @@
 // Read-only projection and single-flight native routing. No credentials leave the host.
-import {projectFrontier,REGION_NODES,NODE_IDS} from './progression.js?v=world-reclamation-v1';
+import {projectFrontier,REGION_NODES,NODE_IDS} from './progression.js?v=world-reclamation-v1-faction-intel-v1';
 const safe=fn=>{try{return fn()}catch{return null}};
 const validFoundation=f=>f&&f.version===1&&Number.isSafeInteger(f.revision)&&f.revision>=0&&['solo-1','solo-2','ally-koda','full-broken-signal','completed'].includes(f.foundationStage);
 export function createGameSession({host,readFoundation,readPets=null,openNode,openSurface,onFallback,readAccount=()=>null}){
