@@ -167,7 +167,6 @@
     const needScrap=Math.max(0,Number(detail.needScrap||0)||0);
     const canUpgrade=!!detail.canUpgrade;
     const pct=(v,max)=>max>0?Math.max(0,Math.min(100,Math.round((v/max)*100))):0;
-    const frontState=detail.frontLive?String(detail.frontLabel||"ACTIVE"):"STABLE";
     const first=!visualOnly&&!recognitionSeen(cfg.recognition);
     node.innerHTML=`
       <div class="lhq-scene"></div>
@@ -186,8 +185,8 @@
       <div class="lhq-lunar-host" data-lhq-lunar-host>${lunarMarkup()}</div>
       <div class="lhq-core"><img class="lhq-sigil" src="${cfg.icon}" alt="" aria-hidden="true"></div>
       <div class="lhq-conduit c1"></div><div class="lhq-conduit c2"></div><div class="lhq-conduit c3"></div>
-      <button class="lhq-front" type="button" aria-label="Open Current Front">
-        <span class="lhq-front-copy"><span class="lhq-kicker">CURRENT FRONT</span><strong class="lhq-front-title">${detail.frontLive?cfg.active:cfg.idle}</strong><span class="lhq-front-state">${esc(frontState)} · TAP TO OPEN</span></span>
+      <button class="lhq-front" type="button" aria-label="Open Living War Room">
+        <span class="lhq-front-copy"><span class="lhq-kicker">CURRENT FRONT</span><strong class="lhq-front-title">LIVING WAR ROOM</strong><span class="lhq-front-state">SHATTERED FRONT · TAP TO OPEN</span></span>
       </button>
       <button class="lhq-personal lhq-pack-signal" type="button" data-presence-state="${esc(presence.state)}" aria-label="${visualOnly?"Pack signal visual preview":"Open Pack signal"}" ${visualOnly?'aria-disabled="true" tabindex="-1"':""}>
         <small><i class="lhq-presence-dot" aria-hidden="true"></i>PACK SIGNAL · ${esc(presence.stateLabel)}</small>

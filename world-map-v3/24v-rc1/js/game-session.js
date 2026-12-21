@@ -1,6 +1,7 @@
 // Read-only projection and single-flight native routing. No credentials leave the host.
 import {projectFrontier,REGION_NODES,NODE_IDS} from './progression.js?v=world-reclamation-v1-faction-intel-v1-relay-field-v1';
 import {parseFront} from "./shattered-front.js?v=4";
+import {reviewFrontSector} from "./frontier-command.mjs?v=1";
 const safe=fn=>{try{return fn()}catch{return null}};
 const read=fn=>{try{return Promise.resolve(fn())}catch(error){return Promise.reject(error)}};
 const denied=r=>[401,403].includes(r?.status??r?.statusCode)||['unauthorized','forbidden','http_401','http_403'].includes(String(r?.code??r?.data?.code??r?.message??'').toLowerCase());
@@ -71,11 +72,7 @@ export function createGameSession({host,readFoundation,readPets=null,readShatter
   const current=()=>!disposed&&!suspended&&checkAccount()&&selected();
   busy=true;
   try{
-   // Re-read the region at click time, then recheck its binding before the native view accepts.
-   const status=parseFront(await readShatteredFront());
-   const sector=status?.list.find(s=>s.id===id);
-   if(!current()||!sector?.active||status.syncPending||!(status.resolution>Date.now()/1000))return false;
-   return await openFieldBrief(sector.missionId,()=>current()&&status.resolution>Date.now()/1000);
+   return await reviewFrontSector({read:readShatteredFront,open:openFieldBrief,current,id});
   }catch{return false}finally{busy=false}
  },
  fallback(){if(!disposed)onFallback()},dispose(){if(disposed)return;disposed=true;generation++;foundation=null;petSnapshot=null;front=null;pressure=null;view=null;listeners.clear();for(const fn of off)safe(fn);off.length=0}});

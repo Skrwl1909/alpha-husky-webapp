@@ -1,0 +1,157 @@
+import {factionAppearance,parseFront} from '../world-map-v3/24v-rc1/js/shattered-front.js?v=4';
+import {projectWorldIntel} from '../world-map-v3/24v-rc1/js/world-intel.mjs?v=1';
+import {frontReadDenied,readyFrontSector,reviewFrontSector} from '../world-map-v3/24v-rc1/js/frontier-command.mjs?v=1';
+
+const doctrine=Object.freeze({
+ inner_howl:'Hold the line. Keep the pack together.',
+ rogue_byte:'Break the signal chain. Deny the enemy a clean route.',
+ echo_wardens:'Read the field. Protect what the frontier knows.',
+ pack_burners:'Take the initiative. Keep the pressure on.',
+});
+
+export function warRoomView(front,now=Date.now()/1000){
+ const intel=projectWorldIntel({shatteredFront:front},now);
+ if(!intel)return null;
+ // A known incomplete personal objective is a real reason to choose a sector.
+ // Equal candidates retain server/catalog order and are offered as alternatives.
+ const options=intel.sectors.filter(s=>s.isInRotation).sort((a,b)=>Number(a.personalComplete)-Number(b.personalComplete));
+ return {...intel,options:options.slice(0,3)};
+}
+
+export function mountWarRoom(root,{read,open,scope,faction,onReturn=()=>{}},host=window){
+ const document=root.ownerDocument;
+ const node=(tag,cls,content)=>{
+  const el=document.createElement(tag);
+  if(cls)el.className=cls;
+  if(content!==undefined)el.textContent=content;
+  return el;
+ };
+ const button=(copy,fn)=>{
+  const el=node('button','hq-btn',copy);el.type='button';el.addEventListener('click',fn);return el;
+ };
+ const identity=factionAppearance(faction);
+ if(!identity||!scope()){root.textContent='Faction signal unavailable.';return {dispose(){}};}
+ const originalScope=scope();
+ let front=null,state='loading',busy=false,inTactical=false,dead=false,inflight=null,rendered='',observer=null,timer=null,scopeTimer=null,selected=null,problem='';
+ const alive=()=>!dead&&root.isConnected&&scope()===originalScope;
+ const header=node('header','lwr-heading');
+ const sigil=node('img');sigil.src=identity.sigil;sigil.alt='';sigil.width=36;sigil.height=36;
+ const title=node('div');title.append(node('small','lwr-tag','SHATTERED FRONT · '+identity.name),node('h2',null,'Living War Room'));
+ header.append(sigil,title);
+ const motto=node('p','lwr-motto',doctrine[faction]);
+ const message=node('p','lwr-status');message.setAttribute('role','status');
+ const command=node('div','lwr-command'), grid=node('div','lwr-grid');
+ grid.setAttribute('aria-label','Theater sectors');
+ const note=node('p','lwr-note','Personal PvE is separate from shared influence. Your contribution limit and latest vote are not reported here.');
+ const actions=node('div','lwr-actions');
+ const refreshBtn=button('Refresh situation',()=>void refresh());
+ actions.append(refreshBtn);
+ root.replaceChildren(header,motto,message,command,grid,note,actions);
+ function draw(){
+  if(dead)return;
+  if(!alive()){
+   front=null;state='changed';selected=null;problem='';
+   sigil.hidden=true;title.querySelector('small').textContent='SHATTERED FRONT';motto.hidden=true;
+  }
+  const data=warRoomView(front);
+  const labels={loading:'Reading the current front…',error:'Situation unavailable. Refresh to retry.',
+   unavailable:'Shattered Front is unavailable for this session.',changed:'Session changed. Reopen HQ to see the current front.'};
+  const status=data?(data.status==='confirmed'?'Confirmed situation':data.status==='syncing'?'Synchronizing operations · briefing unavailable':'Last confirmed situation · briefing unavailable')+
+   ' · '+(data.control?'Regional control: '+data.control:'No regional control')+
+   (data.resolution?' · Resolves '+new Date(data.resolution*1000).toISOString().slice(0,16).replace('T',' ')+' UTC':''):labels[state];
+  const next=problem||status||labels.error;
+  if(message.textContent!==next)message.textContent=next;
+  refreshBtn.disabled=busy||inTactical||state==='changed';
+  const key=JSON.stringify([data,busy,inTactical,selected]);
+  if(key===rendered)return;
+  rendered=key;
+  const focused=document.activeElement?.dataset?.lwrSector;
+  const available=data?.options||[];
+  command.replaceChildren(node('small','lwr-tag',available.length?'RECOMMENDED OBJECTIVE':'COMMAND INTENT'));
+  if(available.length){
+   for(const [i,item] of available.entries()){
+    const line=node('div',i===0?'lwr-primary':'lwr-alternative');
+    line.append(node('strong',null,item.name),node('p',null,item.goal+(item.personalComplete?'':' Your personal objective is still open.')));
+    const review=button('Review '+item.name,()=>void reviewSector(item.id));
+    review.classList.add(i===0?'primary':'ghost');review.disabled=busy||inTactical;
+    review.dataset.lwrSector=item.id;
+    line.append(review);command.append(line);
+   }
+  }else command.append(node('p',null,data?.status==='confirmed'?'No sector operation is confirmed in this rotation. Review the situation without committing to an operation.':'No operation can be recommended until the current rotation is verified.'));
+  grid.replaceChildren();
+  for(const item of data?.sectors||[]){
+   const card=node('div','lwr-sector');
+   if(item.id===selected)card.dataset.lwrSelected='true';
+   card.append(node('strong',null,item.name),node('span',null,item.control),node('span',null,'Window influence: '+item.windowInfluence),
+    node('span',null,item.personalComplete?'Your PvE: completed':'Your PvE: not yet completed'),
+    node('span','lwr-availability',item.isInRotation?'In rotation':data.status==='confirmed'?'Not in rotation':'Availability unconfirmed'));
+   grid.append(card);
+  }
+  if(focused)command.querySelector('[data-lwr-sector="'+focused+'"]:not(:disabled)')?.focus({preventScroll:true});
+ }
+ function refresh(){
+  if(!alive()||inTactical){draw();return;}
+  if(inflight)return inflight;
+  problem='';
+  inflight=Promise.resolve().then(read).then(update,update).finally(()=>{inflight=null;draw();});
+  return inflight;
+ }
+ function update(result){
+  if(!alive())return;
+  const next=parseFront(result);
+  if(next){front=next;state='ready';}
+  else if(frontReadDenied(result)||(result?.schema==='shattered-front.v1'&&result.available===false)){front=null;state='unavailable';}
+  else if(front)front={...front,stale:true};
+  else state='error';
+ }
+ function resume(){
+  observer?.disconnect();observer=null;
+  inTactical=false;
+  onReturn();
+  if(!alive())return draw();
+  if(front)front={...front,stale:true};
+  draw();
+  void refresh()?.then(()=>{
+   if(alive()&&selected)command.querySelector('[data-lwr-sector="'+selected+'"]:not(:disabled)')?.focus({preventScroll:true});
+  });
+ }
+ async function reviewSector(id){
+  if(!alive()||busy||inTactical||host.navigator?.onLine===false)return;
+  const sector=readyFrontSector(front,id);
+  if(!sector)return draw();
+  selected=id;busy=true;problem='Checking the current rotation and briefing…';draw();
+  const accepted=await reviewFrontSector({read,id,expectedMission:sector.missionId,current:alive,open});
+  busy=false;
+  if(!alive())return draw();
+  if(accepted){
+   problem='';
+   const tactical=document.getElementById('tacticalOpsRoot');
+   if(tactical?.dataset.open==='1'){
+    inTactical=true;
+    observer=new host.MutationObserver(()=>{if(tactical.dataset.open!=='1')resume();});
+    observer.observe(tactical,{attributes:true,attributeFilter:['data-open']});
+   }else resume();
+  }else{
+   if(front)front={...front,stale:true};
+   await refresh();
+   if(alive())problem='Briefing could not be verified. Check Tactical Ops for requirements or an accepted operation.';
+  }
+  draw();
+ }
+ function visibility(){if(!document.hidden)void refresh();}
+ function offline(){if(front)front={...front,stale:true};draw();}
+ const events=[['online',refresh],['offline',offline],['ah:profile-updated',refresh]];
+ events.forEach(([event,fn])=>host.addEventListener(event,fn));
+ document.addEventListener('visibilitychange',visibility);
+ timer=host.setInterval(()=>{if(!document.hidden)void refresh();},45000);
+ scopeTimer=host.setInterval(()=>{
+  if(!alive())draw();
+  else if(front&&!front.stale&&front.resolution<=Date.now()/1000){front={...front,stale:true};draw();void refresh();}
+ },1000);
+ draw();void refresh();
+ return {dispose(){
+  dead=true;front=null;observer?.disconnect();
+  host.clearInterval(timer);host.clearInterval(scopeTimer);events.forEach(([event,fn])=>host.removeEventListener(event,fn));
+  document.removeEventListener('visibilitychange',visibility);
+ }};
+}

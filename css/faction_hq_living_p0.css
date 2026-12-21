@@ -813,3 +813,26 @@
   #factionHQLivingP0 .lhq-lunar-host{left:12px;right:56px}
   #factionHQLivingP0 .lhq-lunar{width:min(76vw,280px)}
 }
+
+/* Living War Room: reuse the existing FRONT terminal and its faction wash. */
+.lwr{display:grid;gap:10px;color:#eaf1f7;overflow-wrap:anywhere}
+.lwr-heading{display:flex;gap:10px;align-items:center}
+.lwr-heading img{flex:none;object-fit:contain}
+.lwr h2,.lwr p{margin:0}
+.lwr h2{font-size:clamp(19px,5vw,26px)}
+.lwr-tag,.lwr-availability{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#aadce9}
+.lwr-motto,.lwr-status,.lwr-note{font-size:12px;line-height:1.45;color:#c1d0dd}
+.lwr-status{min-height:2.9em}
+.lwr-command{display:grid;gap:7px;background:#08111be8;border:1px solid rgba(var(--ew-gold,125,210,230),.34);padding:12px;border-radius:12px}
+.lwr-command p{font-size:13px;line-height:1.4}
+.lwr-primary,.lwr-alternative{display:grid;gap:5px}
+.lwr-alternative{border-top:1px solid #c3eaff22;padding-top:7px}
+.lwr button{min-height:44px;white-space:normal}
+.lwr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.lwr-sector{display:grid;align-content:start;gap:3px;border:1px solid #c3eaff24;border-radius:9px;background:#0b1520e6;padding:8px;font-size:11px;line-height:1.35}
+.lwr-sector[data-lwr-selected="true"]{border-color:#aadce9}
+.lwr-sector strong{font-size:12px}
+.lwr-legacy{margin-top:12px;color:#c1d0dd;font-size:12px}
+.lwr-legacy summary{cursor:pointer;padding:10px 0}
+@media (prefers-reduced-motion:reduce){.lwr *{transition:none!important;animation:none!important}}
+#factionHQBack[data-war-room-covered]{visibility:hidden!important;pointer-events:none!important}
