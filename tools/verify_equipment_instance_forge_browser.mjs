@@ -25,7 +25,7 @@ const srv=createServer(async(req,res)=>{
    const data={equipped,balances:{bones:300,scrap:100,rune_dust:40},equipmentInstancesV1:{revision:5+n,instances:n?{[id]:{instanceId:id,itemKey:'rustfang',locked:false,data:{level:2}}}:{},worn:n?{weapon:id}:{}}};
    if(materialsFixture){
     data.balances={bones:300,scrap:materialsFixture==="short"?0:8,rune_dust:0};
-    data.equipped=[{...A,stars:materialsFixture==="max"?8:1,canUpgrade:materialsFixture==="ready",costNext:{bones:24,scrap:8}}];
+    data.equipped=[{...A,key:"rustfang_fangs",stars:materialsFixture==="max"?8:1,canUpgrade:materialsFixture==="ready",costNext:{bones:24,scrap:8}}];
    }
    return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({ok:true,data}));
   }
@@ -55,6 +55,9 @@ try{
  await cta.tap(); await p.waitForFunction(()=>document.querySelector('.ah-upgrade-cta')?.textContent.trim()==='Upgrade');
  assert.equal(await p.locator('section.ah-forge-field-test').count(),0);
  await cta.tap(); await p.locator('section.ah-forge-field-test').waitFor().catch(async e=>{console.error({upgrades,read,errors}, await p.locator('body').innerText()); throw e});
+ const impactCard = p.locator('section.ah-forge-field-test');
+ assert(await impactCard.getByText(/new Tactical Ops battle or Relay Frontier expedition/).isVisible());
+ assert(await impactCard.getByText(/Pet Arena uses your companion/).isVisible());
  assert.equal(upgrades.length,2);assert.equal(upgrades[0].gearRevision,5);assert.equal(upgrades[0].instanceId,null);assert.equal(read,2);assert.deepEqual(errors,[]);
  if(process.env.GEAR_FORGE_QA_SCREENSHOT) await p.screenshot({path:process.env.GEAR_FORGE_QA_SCREENSHOT});
  console.log('PASS actual 390px Forge: two network gestures, identical operation id, one versioned success announcement');
@@ -82,6 +85,7 @@ try{
    if(kind==="short"){
     const hint=q.locator('.ah-scrap-source');
     assert.match(await hint.innerText(),/Salvage spare gear in Inventory.*possible Scrap rewards/);
+    assert.match(await hint.innerText(),/War Table for a one-time Supply/);
     assert(await hint.evaluate(el=>el.scrollWidth<=el.clientWidth));
    }
   }

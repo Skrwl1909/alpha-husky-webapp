@@ -1340,7 +1340,7 @@
         <div class="ah-kicker">${changes ? "CONFIRMED ITEM STAT CHANGES" : "UPGRADE LEVEL CONFIRMED"}</div>
         ${changes || '<p class="ah-forge-impact-note">No numeric item-stat change was exposed by the refreshed Forge state.</p>'}
       </div>
-      <p class="ah-forge-impact-note">Start a new battle to try this gear with its updated stats.</p>`;
+      <p class="ah-forge-impact-note">Use the updated gear in a new Tactical Ops battle or Relay Frontier expedition. Saved runs keep their starting build. Pet Arena uses your companion’s own stats.</p>`;
     const updatedItem = _state?.equipped?.find(item => item.slot === proof.slot);
     mountItemIcon(section.querySelector(".ah-forge-impact-icon"), updatedItem, "26px");
     const action = el("button", "ah-btn primary", "FIELD TEST IN TACTICAL OPS");
@@ -1565,6 +1565,7 @@
 
     const costRows = materialRows(cost, materials).filter((row) => row.need > 0);
     const showScrapSource = !isMaxed && costRows.some((row) => row.asset === "scrap" && !row.ok);
+    const firstRustfang = selected.key === "rustfang_fangs" && Number(selected.stars) === 1;
     const costBox = el("div", "ah-cost");
     costBox.innerHTML = `
       <div class="ah-kicker">Upgrade Cost</div>
@@ -1579,7 +1580,7 @@
         </div>
       ` : `<div class="ah-small">${isMaxed ? "No further upgrades." : "No upgrade cost exposed for this piece."}</div>`}
       ${miss.length ? `<div class="ah-missing">Missing: ${esc(miss.join(", "))}</div>` : ""}
-      ${showScrapSource ? `<p class="ah-small ah-scrap-source">Salvage spare gear in Inventory, or check Missions for possible Scrap rewards.</p>` : ""}
+      ${showScrapSource ? `<p class="ah-small ah-scrap-source">Salvage spare gear in Inventory or check Missions for possible Scrap rewards.${firstRustfang ? ' For this first upgrade, check the War Table for a one-time Supply if it’s available.' : ''}</p>` : ""}
     `;
     body.appendChild(costBox);
 
