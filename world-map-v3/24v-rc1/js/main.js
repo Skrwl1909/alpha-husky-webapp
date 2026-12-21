@@ -31,7 +31,7 @@ const unifiedContext=Object.freeze({
 const citadelProjectionSha='3ea1f6d5b428f60545f0936a88132df4577b4006b301aff7d9e3049d890ab63e';
 const livingTerrain=base('shattered-front-terrain-v1');
 const continuousWorld=base('shared-world-continuity-v2');
-const continuityDigests={"citadel":"fbbb7cbad401533e9e85026ea44672b2db80ab4642f638f54a7092415230181e","blackglass_reach":"20d0a4495de9e6977b91b6117d2c24fc297c417eb84e2d2dd137bb1210128f1e","iron_march":"fa2e383ce4724347b9e3972c0180c99148713695a019927ebbe6df0d5c33ed0a","locked_horizons":"86ee05648432f032da7e21e8f576add4945c97d565d16ac2549521e25b0bb522"};
+const continuityDigests={"citadel":"af0423f1f5175bc98c2e39bc149484c761e7d2116e8bc555e6651a78f7c6cbc8","blackglass_reach":"aac25f0903bda1fc3a92c72110b66c6a88d55e185fda00c87d3fa25ba635605a","iron_march":"891f217f779546a400a102a292f929c1064f6efe9ee810ca5435ec0acdafdf57","locked_horizons":"717aa8409cd68ed9ab697e587b88f9a54290c641d8644a69d95fe2e8764fd3dd"};
 const continuityLoads=new Map();
 function loadContinuousViews(id){
  if(!continuityLoads.has(id)){

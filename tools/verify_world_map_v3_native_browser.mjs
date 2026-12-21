@@ -255,22 +255,34 @@ try {
         console.log("PASS matched quarter-turn",id,detailLighting,"Chromium RAF samples",steps.length,"p95ms",steps[Math.min(steps.length-1,Math.floor(steps.length*.95))],"detail cache",detailStats);
       }
       if(process.env.CONTINUITY_FULL_ORBIT){
+        const orbitStart=performance.now();let peak=0;const settles=[];
         const box=await stage.boundingBox();
         const sx=box.x+box.width*.23,sy=box.y+Math.min(148,box.height*.24);
         for(let n=1;n<=24;n++){
           const angle=(25+n*15)%360;
+          const started=performance.now();
           // Real drag; 27 CSS pixels crosses exactly one authored 15-degree step.
           await page.mouse.move(sx,sy);await page.mouse.down();
           await page.mouse.move(sx-27,sy,{steps:4});await page.mouse.up();
-          await stage.locator('canvas[data-close-detail="true"]').waitFor({state:"visible",timeout:9000});
+          await frame.locator('#stage').evaluate(async(stage,angle)=>{
+            const until=performance.now()+9000;
+            while(performance.now()<until){
+              if(window.__livingQA?.angle===angle&&stage.querySelector('canvas[data-close-detail="true"]'))return;
+              await new Promise(resolve=>setTimeout(resolve,30));
+            }
+            throw Error('Matched detail does not appear at '+angle+' (last angle '+window.__livingQA?.angle+')');
+          },angle);
           const check=await stage.evaluate(()=>window.__livingQA);
           assert.equal(check.angle,angle);
           assert(check.detail.bytes>0&&check.detail.bytes+check.detail.reserved<=16*1024*1024);
+          peak=Math.max(peak,check.detail.bytes+check.detail.reserved);
           const kind=detailLighting==="night"?"night":"view";
           const asset=id+"-near-v2-"+kind+"-"+String(angle).padStart(3,"0")+".webp";
           assert(detailPaths.includes(asset),asset);
+          settles.push(performance.now()-started);
+          if(evidence&&[115,205,295].includes(angle))await page.screenshot({path:evidence+"/detail-"+detailLighting+"-"+id+"-"+angle+".png"});
         }
-        console.log("PASS complete near orbit",id,detailLighting);
+        console.log("PASS complete near orbit",id,detailLighting,"detail cache peak bytes",peak,"scripted seconds",((performance.now()-orbitStart)/1000).toFixed(2),"p95 drag-to-matched-draw ms",Math.round(settles.sort((a,b)=>a-b)[22]));
       }
       await frame.getByRole("button",{name:"Zoom out",exact:true}).tap();
       await page.waitForTimeout(350);
