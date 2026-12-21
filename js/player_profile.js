@@ -9,6 +9,8 @@
     profile: null,
     sending: false,
     selfView: false,
+    isCurrentSession: null,
+    shortcutRequest: null,
     requestId: 0,
     syncCodeBusy: false,
   };
@@ -230,6 +232,10 @@
       .pp-close{width:34px;height:34px;border-radius:50%;border:1px solid rgba(125,211,252,.22);background:rgba(0,0,0,.28);color:#f4f8fc;font-size:17px;cursor:pointer;box-shadow:inset 0 0 18px rgba(125,211,252,.035)}
       .pp-notice{display:none;margin:0 0 11px;padding:10px 12px;border:1px solid rgba(125,211,252,.19);border-radius:10px;background:rgba(8,30,43,.84);font-size:12px;line-height:1.35;color:rgba(235,247,255,.94)}
       .pp-hero-shell{position:relative;padding:6px 4px 16px}
+      .pp-profile-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 12px}
+      .pp-profile-actions button{min-width:0;min-height:44px;padding:8px;border:1px solid rgba(125,211,252,.24);border-radius:10px;background:rgba(11,30,45,.78);color:#eaf6ff;font:700 13px/1.2 system-ui,sans-serif;cursor:pointer}
+      .pp-profile-actions button:focus-visible{outline:2px solid #f4d69e;outline-offset:2px}
+      .pp-profile-actions button:disabled{opacity:.65;cursor:wait}
       .pp-hero-shell::after{content:"MORE THAN A GAME · A STRONGER PACK";position:absolute;right:5px;top:0;font-size:8px;font-weight:850;letter-spacing:.17em;color:rgba(151,198,225,.36)}
       .pp-hero{display:grid;grid-template-columns:154px minmax(0,1fr);gap:17px;align-items:center;min-height:226px}
       .pp-portrait-column{display:grid;justify-items:center;align-content:start;gap:9px;min-width:0}
@@ -603,6 +609,35 @@
     });
   }
 
+  async function openOwnShortcut(action, uid, requestId, controls) {
+    const stillOwnView = () => S.requestId === requestId
+      && S.selfView && S.activeUid === uid
+      && (!S.isCurrentSession || S.isCurrentSession());
+    if (!stillOwnView() || S.shortcutRequest === requestId) return;
+    const open = action === "skins" ? global.openSkinsModal : global.ShareCard?.open;
+    const destination = document.getElementById(action === "skins" ? "avatarBack" : "shareBack");
+    if (typeof open !== "function" || !destination) {
+      global.toast?.("This screen is not available yet. Try again.");
+      return;
+    }
+
+    S.shortcutRequest = requestId;
+    controls.forEach(control => { control.disabled = true; });
+    try {
+      // Keep Field Record visible on a failed load. Once the destination is
+      // open, remove Field Record from the existing modal/navigation stack.
+      const pending = open(action === "share" ? "identity" : undefined);
+      if (stillOwnView() && destination.style.display === "flex") close();
+      await pending;
+      if (stillOwnView() && destination.style.display === "flex") close();
+    } catch (_) {
+      if (stillOwnView()) global.toast?.("Could not open this screen. Try again.");
+    } finally {
+      if (S.shortcutRequest === requestId) S.shortcutRequest = null;
+      controls.forEach(control => { control.disabled = false; });
+    }
+  }
+
   function renderProfile(player, { focusService = false } = {}) {
     const back = ensureModal();
     const body = back.querySelector(".pp-body");
@@ -685,6 +720,10 @@
         </div>
       </div>
 
+      ${isPrivateProfile ? `<nav class="pp-profile-actions" aria-label="Your profile shortcuts">
+        <button type="button" data-pp-shortcut="skins">Skins</button>
+        <button type="button" data-pp-shortcut="share">Share Studio</button>
+      </nav>` : ""}
       ${isPrivateProfile ? '<section class="pl-profile" data-pack-legacy="profile" aria-label="Your private Pack recognition" hidden></section>' : ""}
       ${S.selfView ? '<section class="ah-player-id" data-own-player-id hidden></section>' : ""}
       ${S.selfView ? `<section class="pp-section pp-service" aria-labelledby="pp-service-title">
@@ -768,6 +807,12 @@
       </footer>
     `;
 
+    const controls = Array.from(body.querySelectorAll("[data-pp-shortcut]"));
+    const renderedUid = asText(p.uid);
+    const renderedRequest = S.requestId;
+    controls.forEach(control => control.addEventListener("click", () => {
+      void openOwnShortcut(control.dataset.ppShortcut, renderedUid, renderedRequest, controls);
+    }));
     global.AHPlayerId?.refresh();
     global.AHPackLegacy?.refresh();
     const service = body.querySelector(".pp-service");
@@ -875,6 +920,7 @@
     const requestId = ++S.requestId;
     S.activeUid = uid;
     S.profile = null;
+    S.isCurrentSession = typeof opts.isCurrentSession === "function" ? opts.isCurrentSession : null;
     const source = asText(opts?.source).toLowerCase();
     const ownRecord = global.AHPlayerIdentity?.currentRecord?.();
     const knownOwnUid = asText(ownRecord?.uid || ownRecord?.user_id || ownRecord?.id
