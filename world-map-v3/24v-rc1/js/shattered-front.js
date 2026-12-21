@@ -45,49 +45,73 @@ export function decorateFrontLabel(label, entry, view){
 export function createFrontDialog(doc, review){
  const dlg=doc.createElement("dialog");
  dlg.className="shattered-dialog";dlg.setAttribute("aria-label","Shattered Front");doc.body.append(dlg);
- let current=null,trigger=null,working=false;
- const make=(tag,copy,cls)=>{const el=doc.createElement(tag);el.textContent=copy??"";if(cls)el.className=cls;return el;};
- function close(){if(!dlg.open)return false;dlg.close();if(trigger?.isConnected)trigger.focus();trigger=null;return true;}
+ let current=null,trigger=null,working=false,handoff=null;
+ const make=(tag,copy="",cls)=>{const el=doc.createElement(tag);el.textContent=copy;if(cls)el.className=cls;return el;};
+ const copy=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
+ const top=make("header"),h=make("h2","Shattered Front"),back=make("button","Back to World Map");
+ function close(){if(!dlg.open)return false;const from=trigger;trigger=null;dlg.close();if(from?.isConnected)from.focus({preventScroll:true});return true;}
  dlg.addEventListener("cancel",e=>{e.preventDefault();close()});
- function draw(){
-  dlg.replaceChildren();
-  const top=make("header","");const h=make("h2","Shattered Front");const back=make("button","Back to World Map");
-  back.type="button";back.onclick=close;top.append(h,back);dlg.append(top);
-  dlg.append(make("p","Locked Horizons · Tactical field operations"));
-  if(current.faction)dlg.append(make("p","Regional control: "+factions[current.faction][0]));
-  else dlg.append(make("p","No confirmed regional control"));
-  if(current.resolution){
-   const date=new Date(current.resolution*1000);
-   if(Number.isFinite(date.getTime()))dlg.append(make("p","Next resolution: "+date.toISOString().slice(0,16).replace("T"," ")+" UTC"));
-  }
-  if(Number.isInteger(current.personalPvePressure)){
-   dlg.append(make("p","Your Field Ops PvE pressure: "+current.personalPvePressure+"/3 · independent of faction control"));
-  }
-  if(current.syncPending)dlg.append(make("p","A confirmed operation may still be syncing. Reopen the map to refresh."));
-  const svg=doc.createElementNS("http://www.w3.org/2000/svg","svg");
-  svg.setAttribute("viewBox","0 0 326 230");svg.setAttribute("aria-hidden","true");
-  function graphic(tag,attrs,content=""){const x=doc.createElementNS(svg.namespaceURI,tag);for(const [k,v] of Object.entries(attrs))x.setAttribute(k,v);x.textContent=content;svg.append(x);}
-  const list=make("ol");
+ back.type="button";back.onclick=close;top.append(h,back);
+ const control=make("p"),resolution=make("p"),pressure=make("p","","front-pressure"),sync=make("p","","front-sync");
+ const svg=doc.createElementNS("http://www.w3.org/2000/svg","svg");
+ svg.setAttribute("viewBox","0 0 326 230");svg.setAttribute("aria-hidden","true");
+ function graphic(tag,attrs,content=""){const n=doc.createElementNS(svg.namespaceURI,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);n.textContent=content;svg.append(n);return n;}
+ const list=make("ol");
+ const rows=sectors.map(([id,name,goal,shape],i)=>{
+  const terrain=graphic("polygon",{points:shape,"fill-opacity":".24","stroke-width":"2"});
+  graphic("text",{x:[88,213,127,261][i],y:[94,75,181,159][i],fill:"#fff","font-size":"15","text-anchor":"middle"},String(i+1));
+  const row=make("li"),title=make("h3"),icon=make("img"),state=make("p"),influence=make("p"),personal=make("p");
+  icon.alt="";icon.width=24;icon.height=24;icon.hidden=true;title.append(icon,doc.createTextNode(name));
+  const actions=make("div","","front-action-slot"),action=make("button","Review War Table"),note=make("p"),error=make("p","","front-action-error");
+  action.type="button";action.setAttribute("aria-label","Review War Table for "+name);
+  error.setAttribute("role","status");error.hidden=true;
+  action.onclick=async()=>{
+   if(working||current?.stale||!current?.list[i].active)return;
+   handoff=capture(row);working=true;error.hidden=true;paint();
+   try{if(await review?.()!==true){copy(error,"War Table couldn't open. Try again.");error.hidden=false;}}
+   catch{copy(error,"War Table couldn't open. Try again.");error.hidden=false;}
+   finally{working=false;handoff=null;paint();}
+  };
+  actions.append(action,note,error);row.append(title,make("p",goal),state,influence,personal,actions);list.append(row);
+  return {id,row,terrain,icon,state,influence,personal,action,note};
+ });
+ dlg.append(top,make("p","Locked Horizons · Tactical field operations"),control,resolution,pressure,sync,svg,list);
+ function paint(){
+  if(!current)return;
+  copy(control,current.faction?"Regional control: "+factions[current.faction][0]:"No confirmed regional control");
+  const date=new Date(current.resolution*1000);
+  copy(resolution,current.resolution&&Number.isFinite(date.getTime())?
+    "Next resolution: "+date.toISOString().slice(0,16).replace("T"," ")+" UTC":"Next resolution: unconfirmed");
+  copy(pressure,"Your Field Ops PvE pressure: "+(Number.isInteger(current.personalPvePressure)?
+    current.personalPvePressure+"/3 · independent of faction control":"not confirmed"));
+  copy(sync,current.stale?"Last confirmed view · waiting for connection.":current.syncPending?"A confirmed operation is still syncing.":"");
   current.list.forEach((s,i)=>{
+   const {terrain,icon,state,influence,personal,action,note}=rows[i];
    const tint=s.owner?factions[s.owner][1]:"#6ba8b2";
-   graphic("polygon",{points:s.shape,fill:tint,"fill-opacity":s.active?".5":".24",stroke:s.state==="contested"?"#edf6ff":tint,"stroke-width":"2","stroke-dasharray":s.state==="contested"?"5 3":"none"});
-   graphic("text",{x:[88,213,127,261][i],y:[94,75,181,159][i],fill:"#fff","font-size":"15","text-anchor":"middle"},String(i+1));
-   const row=make("li"),title=make("h3",s.name);
-   if(s.owner){const im=make("img","");im.src=sigil(s.owner);im.alt="";im.width=24;im.height=24;title.prepend(im);}
-   row.append(title,make("p",s.goal),make("p",s.state[0].toUpperCase()+s.state.slice(1)+(s.owner?" · "+factions[s.owner][0]:"")));
-   row.append(make("p",s.influence.length?"Faction influence: "+s.influence.map(([f,n])=>factions[f][0]+" "+n+"/2").join(" · "):"No faction influence in this window"));
-   row.append(make("p",s.personal?"Your PvE objective: completed":"Your PvE objective: not yet completed"));
-   if(s.active){
-    const action=make("button","Review War Table");action.type="button";action.setAttribute("aria-label","Review War Table for "+s.name);
-    action.onclick=async()=>{if(working)return;working=true;action.disabled=true;
-     try{if(await review?.()!==true){action.after(make("p","War Table couldn't open. Try again."));}}
-     finally{working=false;action.disabled=false;}};
-    row.append(action);
-   }else row.append(make("p","Not in the current Field Ops rotation"));
-   list.append(row);
+   terrain.setAttribute("fill",tint);terrain.setAttribute("fill-opacity",s.active?".5":".24");
+   terrain.setAttribute("stroke",s.state==="contested"?"#edf6ff":tint);
+   terrain.setAttribute("stroke-dasharray",s.state==="contested"?"5 3":"none");
+   const src=s.owner?sigil(s.owner):null;
+   if(src&&icon.getAttribute("src")!==src)icon.src=src;
+   icon.hidden=!src;
+   copy(state,s.state[0].toUpperCase()+s.state.slice(1)+(s.owner?" · "+factions[s.owner][0]:""));
+   copy(influence,s.influence.length?"Faction influence: "+s.influence.map(([f,n])=>factions[f][0]+" "+n+"/2").join(" · "):"No faction influence in this window");
+   copy(personal,s.personal?"Your PvE objective: completed":"Your PvE objective: not yet completed");
+   action.hidden=!s.active;action.disabled=working||current.stale;
+   note.hidden=s.active;copy(note,"Not in the current Field Ops rotation");
   });
-  dlg.append(svg,list);
  }
- return {close,update(view){if(JSON.stringify(view)===JSON.stringify(current))return;current=view;if(!view){close();return}if(dlg.open){draw();dlg.querySelector("button").focus()}},
- open(from){if(!current)return false;trigger=from;draw();dlg.showModal();dlg.querySelector("button").focus();return true;}};
+ function capture(entry){
+  const item=rows.find(x=>x.row===entry);
+  return {scroll:dlg.scrollTop,sector:item?.id,offset:item?entry.getBoundingClientRect().top-dlg.getBoundingClientRect().top:null};
+ }
+ return {close,snapshot(){return dlg.open?(handoff||capture(null)):null;},
+ update(view){if(JSON.stringify(view)===JSON.stringify(current))return;current=view;if(!view){close();return}if(dlg.open)paint();},
+ open(from,saved=null){if(!current||dlg.open)return false;trigger=from;paint();dlg.showModal();
+  back.focus({preventScroll:true});
+  const anchor=rows.find(x=>x.id===saved?.sector)?.row;
+  dlg.scrollTop=anchor&&Number.isFinite(saved.offset)
+   ?anchor.getBoundingClientRect().top-dlg.getBoundingClientRect().top+dlg.scrollTop-saved.offset
+   :Number.isFinite(saved?.scroll)?Math.max(0,saved.scroll):0;
+  return true;}};
 }

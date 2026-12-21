@@ -15,7 +15,7 @@ await test('foreign region, unknown destination and Locked Horizons rejected',as
 await test('parallel attempts rejected; native false preserved',async()=>{let release;hold=new Promise(r=>release=r);const p=session.enter('citadel','alpha_den');assert.equal(await session.enter('citadel','vault_forge'),false);release(false);assert.equal(await p,false);hold=null});
 await test('late response cannot overwrite newer account snapshot',async()=>{const second=session.refresh();requests[1].resolve(state('New pet'));await second;requests[0].resolve(state('Old pet'));await tick();assert.equal(view.companion.name,'New pet');assert.equal(view.mastery.PET.stage,2);assert.ok(!JSON.stringify(view).includes('private-id'))});
 await test('unknown incomplete Relay booleans never become false unlock',async()=>{relay={valid:true,canOpenRelay7:true};for(const f of listeners)f();await tick();assert.equal(view.locations.dead_relay_exchange.access,'unknown');relay={valid:true,canOpenRelay7:true,relay7Available:true};for(const f of listeners)f();await tick();assert.equal(view.locations.dead_relay_exchange.access,'ready')});
-await test('refresh failure removes stale progression',async()=>{const p=session.refresh();assert.equal(view.companion,null);requests[2].reject(Error('offline'));await p;assert.equal(view.operations,null)});
+await test('refresh failure removes stale progression',async()=>{const p=session.refresh();assert.equal(view.companion.name,'New pet');requests[2].reject(Error('offline'));await p;assert.equal(view.operations,null)});
 await test('native Exploration suspends V3 subscriptions and discards in-flight results',async()=>{
  const p=session.refresh(), pending=requests.length;
  session.setSuspended(true);
@@ -68,3 +68,34 @@ assert.deepEqual(relayView(result),finish); // same receipt never increments any
 assert(!JSON.stringify(finish).includes("tops_settle"));
 assert.equal(project(null,800),null); // after switching account, nothing retained
 console.log('PASS Relay Field projection: solo ready, expiry, saved result, pending/foreign/practice/out-of-cycle/defeat rejection, idempotent relayView, account privacy');
+
+const foundationReads=[],frontReads=[],seen=[];
+let uid='test-A';
+const snapshotP=value=>({...state(),fieldOps:{board:{cycleId:5,nextRotationAt:2_000_000_000},region:{cycleId:5,pressure:value}}});
+const snapshotFront=value=>({schema:'shattered-front.v1',available:true,nextResolutionAt:2_000_000_000,sectors:
+ ['signal_recovery','defense_line','recon_outpost','supply_approach'].map(sector=>({sector,state:'active',owner:null,influence:{rogue_byte:value},fieldRotationAvailable:true,personalObjectiveComplete:true}))});
+const tested=createGameSession({host,readAccount:()=>uid,
+ readFoundation:()=>new Promise((ok,reject)=>foundationReads.push({ok,reject})),
+ readShatteredFront:()=>new Promise((ok,reject)=>frontReads.push({ok,reject})),
+ openNode:()=>true,openSurface:()=>true,onFallback:()=>{}});
+tested.subscribe(x=>seen.push(x.shatteredFront));
+foundationReads[0].ok(snapshotP(3)); frontReads[0].ok(snapshotFront(1)); await tick();
+const stable=()=>seen.at(-1);
+assert.equal(stable().personalPvePressure,3);
+const slow=tested.refresh(),newer=tested.refresh();
+assert.equal(stable().personalPvePressure,3);assert.equal(stable().list[0].influence[0][1],1);
+frontReads[2].ok(snapshotFront(2)); await tick();
+assert.equal(stable().personalPvePressure,3);assert.equal(stable().list[0].influence[0][1],2);
+foundationReads[2].reject(Error('offline'));await newer;
+foundationReads[1].ok(snapshotP(1));frontReads[1].ok(snapshotFront(1));await slow;
+assert.equal(stable().personalPvePressure,3);assert.equal(stable().list[0].influence[0][1],2);
+const failure=tested.refresh();foundationReads[3].reject(Error('offline'));frontReads[3].reject(Error('offline'));await failure;
+assert.equal(stable().stale,true);assert.equal(stable().personalPvePressure,3);
+const recovered=tested.refresh();foundationReads[4].ok(snapshotP(1));frontReads[4].ok(snapshotFront(2));await recovered;
+assert.equal(stable().personalPvePressure,1);assert.equal(stable().stale,false);
+const revoked=tested.refresh();foundationReads[5].reject(Error('http_401'));frontReads[5].ok({code:'unauthorized'});await revoked;
+assert.equal(stable(),null);
+const uponSwitch=tested.refresh();uid='test-B';
+foundationReads[6].ok(snapshotP(1));frontReads[6].ok(snapshotFront(2));await uponSwitch;assert.equal(stable(),null);
+tested.dispose();
+console.log('PASS confirmed Shattered pressure and public state survive slow requests, overlap and transient failures; auth clears both');
