@@ -18,6 +18,21 @@ const call=(fn)=>{try{return fn()}catch{return null}};
 const has=(o,k)=>obj(o)&&Object.hasOwn(o,k);
 const boolean=x=>typeof x==='boolean'?x:null;
 const OP_NAMES={'broken-signal':'Broken Signal','dead-relay':'The Dead Relay'};
+
+const FACTION_LABELS=Object.freeze({inner_howl:'Inner Howl',rogue_byte:'Rogue Byte',echo_wardens:'Echo Wardens',pack_burners:'Pack Burners'});
+const WAR_NODES=new Set(['edge_of_chain','phantom_nodes','blood_moon_tower']);
+function factionIntel(id,runtime){
+ const src=runtime?.sources?.leadersMap;
+ if(!WAR_NODES.has(id)||!obj(src))return null;
+ if(src.isFrontlinePressure===true||src.copyMode==='pack_vs_wasteland'){
+  const pressure=integer(src.wastelandPressure,0,100);
+  return pressure===null?'Wasteland threat (PvE)':`Wasteland pressure (PvE): ${pressure}/100`;
+ }
+ const a=str(src.ownerFaction,28).toLowerCase(),b=str(src.owner,28).toLowerCase();
+ if(a&&b&&a!==b)return null;
+ const owner=a||b;
+ return Object.hasOwn(FACTION_LABELS,owner)?`Site control: ${FACTION_LABELS[owner]}`:null;
+}
 const MISSION_NAMES={'broken-signal-breach':'Breach','broken-signal-recover':'Recover Signal','broken-signal-commander':'Commander','dead-relay-courier':'Courier','dead-relay-hold':'Hold','dead-relay-guardian':'Guardian'};
 export function activePet(payload){
  if(!obj(payload))return {known:false,pet:null,id:null};
@@ -95,7 +110,7 @@ export function projectFrontier(raw={}){
   for(const id of ids){
    const a=access(id,input.catalog?.[id],input),rt=signal(input.runtime?.[id]);
    let archive=id==='burned_archive'&&obj(input.runtime?.[id]?.archive)?str(input.runtime[id].archive.statusLabel,60):'';
-   locations[id]={access:a,...rt,archive};
+   locations[id]={access:a,...rt,archive,factionIntel:factionIntel(id,input.runtime?.[id])};
    if(rt.score>highest.score)highest=rt;
    if(a==='objective')objective=true;
    if(a!=='unknown'||rt.score>=0)known++;

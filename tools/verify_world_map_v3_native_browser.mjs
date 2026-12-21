@@ -25,13 +25,13 @@ try {
  const url = "http://127.0.0.1:"+server.httpServer.address().port;
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE,args:["--no-sandbox"]});
  for(const spec of [
-  {width:320},{width:390},{width:430},{width:844,height:390},{width:390,gesture:true},{width:390,safe:true,height:690},
+  {width:320},{width:390},{width:430},...[320,390,430].map(width=>({width,factionIntel:true})),{width:844,height:390},{width:390,gesture:true},{width:390,safe:true,height:690},
   {width:390, fail:true},{width:390, query:"?map_v3=0"},{width:390, query:"?map_v3=1",kill:true},
   {width:390, review:true},{width:390, slow:true},{width:390, frontierBaseline:true},{width:390, frontierAssetFail:true},
   {width:390,citadelAssetFail:true},{width:390,citadelRollback:true},{width:390,citadelMotionFail:true},{width:390,citadelProjectionMismatch:true},
   ...(scanFixture?[{width:390,scan:true}]:[]),
   ...(process.env.MAP_V3_VIDEO?[{width:390,gesture:true,frontierBaseline:true}]:[]),
- ].filter(s=>!process.env.MAP_V3_CASE||(process.env.MAP_V3_CASE==="cold"&&s.slow)||(process.env.MAP_V3_CASE==="gesture"&&s.gesture)||(process.env.MAP_V3_CASE==="safe"&&s.safe)||(process.env.MAP_V3_CASE==="landscape"&&s.width===844)||(process.env.MAP_V3_CASE==="rf02"&&s.scan)||(process.env.MAP_V3_CASE==="reclamation"&&(s.review||s.safe||[320,430].includes(s.width))))) {
+ ].filter(s=>!process.env.MAP_V3_CASE||(process.env.MAP_V3_CASE==="faction"&&s.factionIntel)||(process.env.MAP_V3_CASE==="cold"&&s.slow)||(process.env.MAP_V3_CASE==="gesture"&&s.gesture)||(process.env.MAP_V3_CASE==="safe"&&s.safe)||(process.env.MAP_V3_CASE==="landscape"&&s.width===844)||(process.env.MAP_V3_CASE==="rf02"&&s.scan)||(process.env.MAP_V3_CASE==="reclamation"&&(s.review||s.safe||[320,430].includes(s.width))))) {
   const page=await browser.newPage({isMobile:true,hasTouch:true,reducedMotion:!spec.gesture&&spec.width===390&&!spec.safe?"no-preference":"reduce",viewport:{width:spec.width,height:spec.height||844},...(process.env.MAP_V3_VIDEO&&spec.gesture?{recordVideo:{dir:process.env.MAP_V3_VIDEO+"/"+(spec.frontierBaseline?"baseline":"expanded"),size:{width:390,height:844}}}:{})});
   await page.addInitScript(({kill,safe})=>{
    if(kill)window.__AH_WORLD_MAP_V3__=false;
@@ -110,6 +110,15 @@ try {
     const getSnapshot=window.WorldExploration.getSnapshot;
     window.WorldExploration.getSnapshot=()=>({...getSnapshot(),valid:true,canOpenRelay7:false,relay7Available:true});
    });
+   if(spec.factionIntel)await page.evaluate(()=>{
+    const read=window.AHMap.getNodeRuntimeState;
+    window.AHMap.getNodeRuntimeState=id=>{
+     if(id==="edge_of_chain")return {display:{displayStatus:"HOT"}, sources:{leadersMap:{ownerFaction:"rogue_byte"}}};
+     if(id==="phantom_nodes")return {display:{displayStatus:"HOT"}, ownerFaction:"inner_howl",
+        sources:{leadersMap:{copyMode:"pack_vs_wasteland",wastelandPressure:83}}};
+     return read(id);
+    };
+   });
    assert.equal(assets,0,"World Map must not load at game startup");
    const open=()=>page.locator("#ahBottomNav").getByRole("button",{name:"Map",exact:true}).tap();
    const native=page.locator("#mapV2Mount");
@@ -137,6 +146,23 @@ try {
     continue;
    }
    await frameElement.waitFor({state:"visible",timeout:15000});
+   if(spec.factionIntel){
+    await frame.locator('button.world-label[data-region="iron_march"]').tap();
+    await frame.locator('#places').tap();
+    await frame.locator('#place-list button[data-id="edge_of_chain"]').tap();
+    const line=frame.locator('#entry-faction-intel');
+    await line.waitFor({state:'visible'});
+    assert.match(await line.innerText(),/Site control: Rogue Byte/i);
+    await frame.locator('#places').tap();
+    await frame.locator('#place-list button[data-id="phantom_nodes"]').tap();
+    assert.match(await line.innerText(),/Wasteland pressure \(PvE\): 83\/100/i);
+    assert.doesNotMatch(await line.innerText(),/Inner Howl/i);
+    const [r,g]=await Promise.all([line.boundingBox(),frameElement.boundingBox()]);
+    assert(r&&g&&r.width<=g.width&&r.x>=g.x&&r.y+r.height<=g.y+g.height,'focused intel fits');
+    await page.close();
+    console.log('PASS verified owner and separate PvE at '+spec.width);
+    continue;
+   }
    const worldMs=Date.now()-started;
    assert.ok((await frameElement.boundingBox()).width<=spec.width);
    const bounds=await page.locator("#ahBottomNav").evaluate(nav=>[...nav.querySelectorAll("button")].every(button=>{

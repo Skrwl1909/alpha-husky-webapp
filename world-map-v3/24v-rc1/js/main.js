@@ -3,7 +3,7 @@ let hostAPI=null;try{if(embedded)hostAPI=window.frameElement?.frontierHost||null
 import {atlasRenderer} from './atlas.js?v=continuous-citadel-v1';
 import {timedFetch} from './resource.js';
 import {makeIntel,statusText,styleLocation} from './frontier-intel.js?v=world-reclamation-v1';
-import {projectFrontier} from './progression.js?v=world-reclamation-v1';
+import {projectFrontier} from './progression.js?v=world-reclamation-v1-faction-intel-v1';
 
 const R=[
  {id:'citadel',name:'Citadel',code:'CTL',description:'Command, treasury and Pack infrastructure.',count:'7 landmarks',short:'CITADEL',pins:{alpha_network_hq:'HQ',alpha_den:'DEN',vault_forge:'FORGE',howl_treasury:'TREASURY',chain_gate:'GATE',abandoned_wallets:'WALLETS',testnet_wastes_dojo:'DOJO'}},
@@ -89,7 +89,11 @@ function refreshRegionIntel(){
   const label=focus?cardInfo(focus).name+' · '+statusText(intelView.locations[focus]):r.id==='citadel'&&comp?'COMPANION · '+comp.name+(comp.level===null?'':' · LV '+comp.level):data.objective?'MAPPED OBJECTIVE'+(data.score>=60?' · '+data.label.toUpperCase():''):data.score>=0?data.label.toUpperCase():'STATUS UNAVAILABLE';
   chip.replaceChildren();if(!focus&&r.id==='citadel'&&comp?.portrait){const image=mk('img');image.src='images/companions/'+comp.portrait+'.webp';image.alt='';chip.append(image)}chip.append(mk('span','',label));
  }
- $('focus-intel').textContent=focus?statusText(intelView.locations[focus]):'';
+ const focusIntel=focus?intelView.locations[focus]:null;
+ $('focus-intel').textContent=focus?statusText(focusIntel):'';
+ const entryIntel=$('entry-faction-intel');
+ entryIntel.textContent=embedded&&focusIntel?.factionIntel||'';
+ entryIntel.hidden=!entryIntel.textContent;
  $('focus-intel').hidden=!focus||intelProfile==='neutral';
  if(embedded&&focus){
   const relayHelp=focus==='dead_relay_exchange'&&['locked','unknown'].includes(intelView.locations[focus]?.access);
