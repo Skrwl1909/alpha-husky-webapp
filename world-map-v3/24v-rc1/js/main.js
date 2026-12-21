@@ -125,6 +125,8 @@ function applyIntel(view,profile){
  }
  refreshRegionIntel();if(!r&&worldData)placeWorldLabels();
 }
+import {createFrontDialog,decorateFrontLabel} from './shattered-front.js?v=1';
+const frontDialog=embedded&&hostAPI?createFrontDialog(document,hostAPI.reviewWarTable):null;
 const intel=makeIntel(applyIntel,{reviewWarTable:hostAPI?.reviewWarTable});
 if(!embedded)window.__frontierIntelQA={select:profile=>intel.choose(profile),get view(){return intel.view},get profile(){return intel.profile}};
 import {utcLight} from './lunar.mjs?v=1';
@@ -193,7 +195,9 @@ async function initWorld(){
  }catch{await v2;$('world-loading').hidden=!!worldV2;showWorldError()}
  const ro=new ResizeObserver(()=>{if(!r)placeWorldLabels()});ro.observe(worldPlate);
 }
-function enterRegion(id){if(opening||r)return;const item=R.find(x=>x.id===id);if(!item)return;opening=true;setIntelOpen(false);worldFocus=id;lastRegion=id;placeWorldLabels();
+function enterRegion(id){if(opening||r)return;
+ if(id==='locked_horizons'&&frontDialog?.open(document.activeElement)){setIntelOpen(false);return;}
+const item=R.find(x=>x.id===id);if(!item)return;opening=true;setIntelOpen(false);worldFocus=id;lastRegion=id;placeWorldLabels();
  const f=worldOriginal?worldV2:worldData,at=worldOriginal?f?.[id]?.label:f?.pins[id];worldPlate.style.transformOrigin=at?lo(at[0],.1,.9)*100+'% '+lo(at[1],.1,.9)*100+'%':'50% 50%';
  // Prime the accepted view during the brief descent. No duplicated renderer.
  const pack=contextFor(id); const poster=new Image();poster.src=pack?new URL(worldLight()>.6?'night-025.webp':'view-025.webp',pack[0]):new URL('view-025.webp',base(id));
@@ -374,10 +378,14 @@ if(embedded){
  $('region').querySelector('.panel').setAttribute('aria-label','Places in this region');
  $('region').querySelector('.panel').setAttribute('role','region');
  $('places').setAttribute('aria-controls','place-list');
- if(hostAPI){const unsubscribe=hostAPI.subscribe(v=>intel.acceptGameView(v));
+ if(hostAPI){const unsubscribe=hostAPI.subscribe(v=>{
+  intel.acceptGameView(v);
+  frontDialog?.update(v.shatteredFront);
+  decorateFrontLabel(worldButtons.get('locked_horizons'),cards.querySelector('[data-region="locked_horizons"]'),v.shatteredFront);
+ });
  window.addEventListener('pagehide',()=>{unsubscribe();stopWorldAmbient();release()},{once:true});
  await worldInitialization;
  try{await $('world-day').decode()}catch{worldArtFailed=true;hostAPI.fallback()}
- if(worldData&&!worldArtFailed)hostAPI.ready({setSuspended(value){hostSuspended=!!value;if(hostSuspended)suspend();else resume()},back(){if(sky?.close())return true;if($('frontier-intel').open){setIntelOpen(false);$('open-frontier-intel').focus();return true}if(!r)return false;if($('region').querySelector('.panel').classList.contains('open')){$('close-places').click();return true}if(focus){resetView();return true}world();return true},snapshot(){return r?{region:r.id,yaw:target.yaw}:null},restore(saved){if(saved?.region&&R.some(x=>x.id===saved.region)){void go(saved.region).then(()=>{if(r?.id===saved.region&&Number.isFinite(saved.yaw)&&ready)target.yaw=saved.yaw})}}});
+ if(worldData&&!worldArtFailed)hostAPI.ready({setSuspended(value){hostSuspended=!!value;if(hostSuspended)suspend();else resume()},back(){if(frontDialog?.close())return true;if(sky?.close())return true;if($('frontier-intel').open){setIntelOpen(false);$('open-frontier-intel').focus();return true}if(!r)return false;if($('region').querySelector('.panel').classList.contains('open')){$('close-places').click();return true}if(focus){resetView();return true}world();return true},snapshot(){return r?{region:r.id,yaw:target.yaw}:null},restore(saved){if(saved?.region&&R.some(x=>x.id===saved.region)){void go(saved.region).then(()=>{if(r?.id===saved.region&&Number.isFinite(saved.yaw)&&ready)target.yaw=saved.yaw})}}});
  }else{$('world-loading').textContent='Open World Map from Alpha Husky.'}
 }
