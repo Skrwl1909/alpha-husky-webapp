@@ -237,10 +237,11 @@ try {
     assert(await region.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
     if(spec.offline){
      await page.evaluate(()=>window.dispatchEvent(new Event("ah:profile-updated")));
-     await region.locator("#entry-faction-intel").filter({hasText:"State unavailable"}).waitFor({state:"visible"});
+     await region.getByText("Last confirmed view · waiting for connection.",{exact:true}).waitFor({state:"visible"});
      assert(await chosen.isDisabled());
-     assert.equal(await region.getByText(/Your PvE objective: completed/).count(),0);
-     console.log("PASS disconnect: clear private result and disable operation");
+     assert(await region.getByText(/Your PvE objective: completed/).isVisible());
+     assert.equal(await region.locator("#pins [data-id=signal_recovery]").count(),1);
+     console.log("PASS disconnect: retain same-account result, mark stale, disable operation");
      await page.close();continue;
     }
     if(record)await page.waitForTimeout(950);
