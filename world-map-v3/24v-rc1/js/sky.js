@@ -1,3 +1,4 @@
+import {lunarEventView} from './lunar-intel.mjs?v=1';
 import {moon,nextFull} from './lunar.mjs?v=1';
 
 // North up. Project the light vector onto a sphere, with weak earthshine.
@@ -48,11 +49,15 @@ export function installSky({setMode,embedded}){
  panel.innerHTML=`<form method="dialog"><button aria-label="Close sky">×</button></form>
  <small>FRONTIER  /  LUNAR INTEL</small>
  <div class="moon-info"><span></span><div><h2 id="moon-name"></h2><div id="moon-percent"></div></div></div>
- <small>NEXT FULL MOON</small><strong id="moon-count"></strong><div id="moon-utc"></div>
+ <small>NEXT ASTRONOMICAL FULL MOON</small><strong id="moon-count"></strong><div id="moon-utc"></div>
+ <section class="moon-game-cycle" aria-label="In-game Blood Moon">
+  <small>IN-GAME BLOOD MOON</small><strong id="moon-game-state"></strong>
+  <p id="moon-game-next"></p>
+ </section>
  <fieldset><legend>World lighting</legend><div></div></fieldset>
  <p id="moon-help"></p>`;
  document.body.append(panel);
- const modes={utc:['UTC','Shared sky · Dawn 05–07 UTC · Dusk 17–19 UTC'],
+ const modes={utc:['UTC','UTC lighting from device clock · Dawn 05–07 UTC · Dusk 17–19 UTC'],
   day:['Day','Fixed daylight · The Moon stays on Earth time.'],night:['Night','Fixed night · The Moon stays on Earth time.'],
   auto:['Auto','Cinematic cycle · 140 seconds. The Moon stays on Earth time.']};
  for(const [mode,[name]] of Object.entries(modes)){
@@ -88,9 +93,24 @@ export function installSky({setMode,embedded}){
   $('moon-count').textContent=Math.floor(minutes/1440)+'d '+Math.floor(minutes/60)%24+'h '+minutes%60+'m';
   $('moon-utc').textContent='≈ '+utc.format(new Date(Math.round(full/60000)*60000))+' UTC';
   $('moon-help').textContent=modes[mode][1];
+  if(panel.open)paintGameCycle();
   for(const b of panel.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
  }
- button.onclick=()=>{refresh(Date.now(),mode);panel.showModal()};
+ // Reuse the game's last server snapshot; do not issue requests or use QA previews.
+ const lunar=embedded?parent.LunarWorld:null;
+ let off=null;
+ function paintGameCycle(){
+  const event=lunarEventView(lunar?.getLiveState?.());
+  $('moon-game-state').textContent=event?.label||'Not confirmed';
+  $('moon-game-next').textContent=event?.at&&event?.next
+   ?event.next+' · '+utc.format(new Date(event.at))+' UTC'
+   :'Separate from the astronomical Moon and the faction window.';
+ }
+ button.onclick=()=>{refresh(Date.now(),mode);paintGameCycle();panel.showModal();
+  off=lunar?.subscribe?.(paintGameCycle,{emitCurrent:false})||null;
+ };
+ panel.addEventListener('close',()=>{off?.();off=null;});
+ window.addEventListener('pagehide',()=>off?.(),{once:true});
  panel.onkeydown=e=>e.stopPropagation();
  const lite=embedded&&[parent.document.documentElement,parent.document.body].some(e=>e?.classList.contains('ah-perf-lite'));
  let key;

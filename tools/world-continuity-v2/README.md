@@ -1,0 +1,12 @@
+# Continuous world V2 experimental art pipeline
+Use the existing World Map V3 source archive and the Living Frontier authoring patch first. Work on a copy, because the expanded orbit writes working files into the authoring scene.
+Apply this directory's geometry.patch from the authoring project root. Generates one shared 3D terrain with the established monuments, roads and region anchors intact; private activity never enters terrain assets. Extra ground is scenery, not a new operation or an expansion of faction territory.
+
+```sh
+python tools/generate_world.py
+REGION=world RES=900 ASPECT=1.29 SAMPLES=10 NIGHT_SAMPLES=8 DENOISE=0 RENDER_ANGLES=25,40,55,70,85,100,115,130,145,160,175,190,205,220,235,250,265,280,295,310,325,340,355,10 blender -b --factory-startup -t 10 --python tools/render.py -- orbit
+python /path/to/webapp/tools/world-continuity-v2/pack.py public/assets/world /path/to/webapp/world-map-v3/24v-rc1/assets/shared-world-continuity-v2
+python /path/to/webapp/tools/world-continuity-v2/verify_coverage.py /path/to/webapp/world-map-v3/24v-rc1/assets/shared-world-continuity-v2
+```
+
+Update the JS's per-region digest map using the packer's output. Keep production fallback to the previous verified pack; ?continuity=baseline uses that atlas for comparison. Only JPEG/WebP QA evidence may leave authoring storage; native game receives only WebP and projected JSON. Browser keeps existing WebGL-free draw path. Keep protected release gates independent of local image evidence.

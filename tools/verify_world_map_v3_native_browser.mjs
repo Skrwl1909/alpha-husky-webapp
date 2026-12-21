@@ -26,13 +26,14 @@ try {
  const url = "http://127.0.0.1:"+server.httpServer.address().port;
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE,args:["--no-sandbox"]});
  for(const spec of [
-  {width:320},{width:390},{width:430},...[320,390,430].map(width=>({width,factionIntel:true})),{width:844,height:390},{width:390,gesture:true},{width:390,safe:true,height:690},
+  ...[320,390,430,1120].map(width=>({width,continuity:true,shattered:true,desktop:width===1120,review:true})),{width:320},{width:390},{width:430},...[320,390,430].map(width=>({width,factionIntel:true})),{width:844,height:390},{width:390,gesture:true},{width:390,safe:true,height:690},
   {width:390, fail:true},{width:390, query:"?map_v3=0"},{width:390, query:"?map_v3=1",kill:true},
   {width:390, review:true},...[320,390,430].map(width=>({width,shattered:true,review:true})),{width:1120,height:840,shattered:true,review:true,desktop:true},{width:390,height:750,shattered:true,review:true,offline:true},{width:390,height:750,shattered:true,review:true,assetFail:true},...[320,390,430].map(width=>({width,review:true,relayPersonal:true})),{width:390, slow:true},{width:390, frontierBaseline:true},{width:390, frontierAssetFail:true},
   {width:390,citadelAssetFail:true},{width:390,citadelRollback:true},{width:390,citadelMotionFail:true},{width:390,citadelProjectionMismatch:true},
   ...(scanFixture?[{width:390,scan:true}]:[]),
   ...(process.env.MAP_V3_VIDEO?[{width:390,gesture:true,frontierBaseline:true}]:[]),
- ].filter(s=>!process.env.MAP_V3_CASE||(process.env.MAP_V3_CASE==="shattered"&&s.shattered)||(process.env.MAP_V3_CASE==="personal"&&s.relayPersonal)||(process.env.MAP_V3_CASE==="faction"&&s.factionIntel)||(process.env.MAP_V3_CASE==="cold"&&s.slow)||(process.env.MAP_V3_CASE==="gesture"&&s.gesture)||(process.env.MAP_V3_CASE==="safe"&&s.safe)||(process.env.MAP_V3_CASE==="landscape"&&s.width===844)||(process.env.MAP_V3_CASE==="rf02"&&s.scan)||(process.env.MAP_V3_CASE==="reclamation"&&(s.review||s.safe||[320,430].includes(s.width))))) {
+ ].filter(s=>!process.env.MAP_V3_CASE||(process.env.MAP_V3_CASE==="continuity"&&s.continuity)||(process.env.MAP_V3_CASE==="shattered"&&s.shattered&&!s.continuity)||(process.env.MAP_V3_CASE==="personal"&&s.relayPersonal)||(process.env.MAP_V3_CASE==="faction"&&s.factionIntel)||(process.env.MAP_V3_CASE==="cold"&&s.slow)||(process.env.MAP_V3_CASE==="gesture"&&s.gesture)||(process.env.MAP_V3_CASE==="safe"&&s.safe)||(process.env.MAP_V3_CASE==="landscape"&&s.width===844)||(process.env.MAP_V3_CASE==="rf02"&&s.scan)||(process.env.MAP_V3_CASE==="reclamation"&&(s.review||s.safe||[320,430].includes(s.width))))) {
+  if(process.env.CONTINUITY_ONLY&&Number(process.env.CONTINUITY_ONLY)!==spec.width)continue;
   if(record&&(spec.width!==390||spec.offline||spec.assetFail))continue;
   if(process.env.LIVING_FAILURES&&!spec.offline&&!spec.assetFail)continue;
   const page=await browser.newPage({isMobile:!spec.desktop,hasTouch:true,reducedMotion:!spec.gesture&&spec.width===390&&!spec.safe?"no-preference":"reduce",viewport:{width:spec.width,height:spec.height||844},...(process.env.MAP_V3_VIDEO&&spec.gesture?{recordVideo:{dir:process.env.MAP_V3_VIDEO+"/"+(spec.frontierBaseline?"baseline":"expanded"),size:{width:390,height:844}}}:{})});
@@ -119,7 +120,7 @@ try {
    return u.origin===url?route.continue():route.abort();
   });
   try {
-   await page.goto(url+"/__world_map_v3"+(spec.query||(spec.frontierBaseline?"?frontier=baseline":spec.citadelRollback?"?citadel=baseline":"")),{waitUntil:"domcontentloaded"});
+   await page.goto(url+"/__world_map_v3"+(spec.query||((process.env.CONTINUITY_BASELINE&&spec.continuity)?"?continuity=baseline":spec.frontierBaseline?"?frontier=baseline":spec.citadelRollback?"?citadel=baseline":""))+(!spec.continuity?((spec.query||spec.frontierBaseline||spec.citadelRollback)?"&":"?")+"continuity=baseline":""),{waitUntil:"domcontentloaded"});
    await page.waitForFunction(()=>window.HomeNav&&window.MapSectionsV2&&window.closeMapCanonical&&window.DevFresh);
    if(spec.safe) {
     await page.evaluate(()=>window.DevFresh.init({apiPost:async()=>({ok:true,eligible:true,active:false})}));
@@ -168,6 +169,61 @@ try {
     continue;
    }
    await frameElement.waitFor({state:"visible",timeout:15000});
+   if(spec.continuity){
+    const baseline=process.env.CONTINUITY_BASELINE==='1';
+    await page.evaluate(()=>window.LunarWorld.ingest({data:{worldLunarState:{
+     phase:"rising",nextPhase:"convergence",nextTransitionAt:Math.floor(Date.now()/1000)+7200
+    }}}));
+    await frame.locator("#moon-read").tap();
+    const lunar=frame.locator("#lunar-intel");
+    await lunar.getByText("NEXT ASTRONOMICAL FULL MOON").waitFor();
+    assert.equal(await lunar.locator("#moon-game-state").innerText(),"Rising");
+    assert.match(await lunar.locator("#moon-game-next").innerText(),/^Convergence /);
+    await lunar.getByRole("button",{name:"Close sky"}).tap();
+    const get=()=>frame.locator("#stage").evaluate(()=>({yaw:window.__livingQA.angle,zoom:window.__livingQA.zoom,motion:window.__livingQA.motionReady,cache:window.__livingQA.cache}));
+    for(const id of ["citadel","blackglass_reach","iron_march","locked_horizons"]){
+     const openedAt=Date.now();
+     await frame.locator('#world-labels [data-region="'+id+'"]').tap();
+     const stage=frame.locator("#stage");
+     await stage.locator('#canvas-host canvas').waitFor();
+     await frame.locator("#loading").waitFor({state:"hidden",timeout:18000});
+     const readyMs=Date.now()-openedAt;
+     const ctx=await stage.getAttribute("data-regional-context");
+     if(!baseline)assert.equal(ctx,"continuous-world",id);
+     await page.waitForTimeout(420);
+     const state0=await get();assert(Math.abs(state0.zoom-1)<.04);
+     if(evidence&&spec.width===390)await page.screenshot({path:evidence+"/"+(baseline?"before":"after")+"-"+id+"-default.png"});
+     const minus=frame.getByRole("button",{name:"Zoom out",exact:true});
+     for(let i=0;i<6;i++)await minus.tap();
+     const zoomMin=await get();assert(Math.abs(zoomMin.zoom-.68)<.04);
+     await page.waitForTimeout(300);
+     const alphaHoles=await stage.locator('#canvas-host canvas').evaluate(c=>{
+      const d=c.getContext("2d").getImageData(0,0,c.width,c.height).data;let total=0,clear=0;
+      for(let y=3;y<c.height;y+=11)for(let x=3;x<c.width;x+=11){total++;if(d[(y*c.width+x)*4+3]<235)clear++;}
+      return (clear/Math.max(1,total)*100).toFixed(2);
+     });
+     if(!baseline)assert(Number(alphaHoles)<.15,"Uncovered runtime viewport "+id+" "+alphaHoles);
+     if(evidence&&spec.width===390)await page.screenshot({path:evidence+"/"+(baseline?"before":"after")+"-"+id+"-min.png"});
+     const box=await stage.boundingBox();
+     const sx=box.x+box.width*.53,sy=box.y+box.height*.48;
+     await page.mouse.move(sx,sy);await page.mouse.down();
+     await page.mouse.move(sx+90,sy+13,{steps:14});await page.mouse.up();
+     await page.waitForTimeout(210);
+     const turn=await get();assert.notEqual(turn.yaw,zoomMin.yaw);
+     assert(turn.cache<=2);
+     const plus=frame.getByRole("button",{name:"Zoom in",exact:true});
+     for(let i=0;i<15;i++)await plus.tap();
+     const zoomMax=await get();assert(Math.abs(zoomMax.zoom-3.1)<.1);
+     await frame.getByRole("button",{name:"Reset view",exact:true}).tap();
+     await frame.getByRole("button",{name:"Places",exact:true}).tap();
+     assert((await frame.locator('#place-list > button').count())>=4);
+     await frame.getByRole("button",{name:"Close places",exact:true}).tap();
+     await frame.locator("#world").tap();
+     await frame.getByRole("heading",{name:"The Frontier",exact:true}).waitFor();
+     console.log("PASS",baseline?"baseline":"continuous",spec.width,id,"zoom .68→3.1, angle",zoomMin.yaw,"→",turn.yaw,"cache",turn.cache,"region ready ms",readyMs,"clear pixels %",alphaHoles);
+    }
+    await page.close();continue;
+   }
    if(spec.shattered){
     const label=frame.locator('#world-labels button[data-region="locked_horizons"].shattered-open');
     const overview=frame.locator("#world-stage");

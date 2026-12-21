@@ -1,5 +1,6 @@
 /* A parameterised version of the accepted V3 bounded-memory atlas. No game API. */
 import {loadImage as image} from './resource.js';
+import {atlasViewport} from './viewport-projection.mjs?v=1';
 import {actorAt,effectAt} from './activities.js';
 import {drawActor} from './actor-visual.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),lerp=(a,b,t)=>a+(b-a)*t,wrap=a=>(a%360+360)%360;
@@ -12,8 +13,8 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
  // fetched only after the angle settles; never repeatedly decode during a drag.
  const cache=new Map(),loading=new Map(),retryAfter=new Map();let current=0,desired=0,w=320,h=700,pr=1,scale=1,offx=0,offy=0,active=true;
  let sheet=null,sheetNight=null,md=null,stableAt=performance.now(),lastDesired=0,actualLoads=0;
- // Citadel's matched projections only; preserve the original renderer for other regions.
- const coherent=base.pathname.endsWith('/citadel-continuous-v1/');
+ // Reuse matched HQ/gesture handoff only for packs that share exact projection.
+ const coherent=['citadel-continuous-v1','shared-world-continuity-v2'].some(pack=>base.pathname.endsWith('/'+pack+'/'));
  let handoffAt=0,wasInteractive=false,heldIndex=-1,heldQuality=0,previousQuality=1,qualityArt=null,qualityCtx=null;
  const smooth=v=>{v=clamp(v,0,1);return v*v*(3-2*v)};
  function prune(){while(cache.size>2){const k=[...cache.keys()].find(k=>k!==current&&k!==desired);if(k===undefined)break;cache.delete(k)}}
@@ -34,8 +35,15 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
  function drawSheet(src,index,ctx,x,y,dw,dh){const sx=(index%md.columns)*md.width,sy=Math.floor(index/md.columns)*md.height;ctx.drawImage(src,sx,sy,md.width,md.height,x,y,dw,dh)}
  let positions=[];let seed=382,rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
  for(let i=0;i<38;i++)positions.push([rand(),rand(),.012+rand()*.025,.5+rand()]);
- function calc(state){let f=frames[current],rw=w*state.zoom,ratio=f.size[1]/f.size[0];scale=rw;let a=f.angle*Math.PI/180,e=meta.camera.pitch*Math.PI/180;let panRight=state.panX*Math.cos(a)+state.panY*Math.sin(a),panUp=-state.panX*Math.sin(a)*Math.sin(e)+state.panY*Math.cos(a)*Math.sin(e)+state.panZ*Math.cos(e);offx=(w-rw)/2-panRight*rw/meta.camera.ortho;offy=(h-rw*ratio)/2+panUp*rw/meta.camera.ortho}
- function coord(p){let f=frames[current],r=f.size[1]/f.size[0];return{x:offx+p[0]*scale,y:offy+p[1]*scale*r,z:p[2]}}
+ function calc(state){
+  const f=frames[current],a=f.angle*Math.PI/180,e=meta.camera.pitch*Math.PI/180;
+  const panRight=state.panX*Math.cos(a)+state.panY*Math.sin(a);
+  const panUp=-state.panX*Math.sin(a)*Math.sin(e)+state.panY*Math.cos(a)*Math.sin(e)+state.panZ*Math.cos(e);
+  const rect=atlasViewport({width:w,height:h,zoom:state.zoom,panRight,panUp,ortho:meta.camera.ortho,frame:f});
+  scale=rect.width;offx=rect.x;offy=rect.y;
+ }
+ function coord(p){const f=frames[current],r=f.size[1]/f.size[0];return{x:offx+p[0]*scale,y:offy+p[1]*scale*r,z:p[2]}}
+ const detailScale=()=>scale/(frames[current].relativeWidth||1);
  function nearest(state){let a=wrap(state.yaw-25);return Math.round(a/(360/frames.length))%frames.length}
  const glowCache=new Map();
  function glow(x,y,size,color,alpha){if(x<-size||x>w+size||y<-size||y>h+size)return;let im=glowCache.get(color);if(!im){im=document.createElement('canvas');im.width=im.height=64;const gx=im.getContext('2d');const g=gx.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,color);g.addColorStop(1,'#0000');gx.fillStyle=g;gx.fillRect(0,0,64,64);glowCache.set(color,im)}ctx.globalAlpha=alpha;ctx.drawImage(im,x-size,y-size,size*2,size*2);ctx.globalAlpha=1}
@@ -123,7 +131,7 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
   paintTerritory(f);
   if(interactive&&sheet){metrics.drawCalls=1;return}
   // Projected local lights and ambient signals correspond to geometry positions.
-  for(let i=0;i<f.beacons.length;i++){if(f.visibleBeacons&&!f.visibleBeacons[i])continue;let q=coord(f.beacons[i]),b=meta.beacons[i];glow(q.x,q.y,Math.max(2.0,b.size*scale/meta.camera.ortho*3),colorBy[b.color]||colorBy.cyan,clamp(.35+phase*.35+(motion?.12*Math.sin(t*1.3+i):0),.1,.88))}
+  for(let i=0;i<f.beacons.length;i++){if(f.visibleBeacons&&!f.visibleBeacons[i])continue;let q=coord(f.beacons[i]),b=meta.beacons[i];glow(q.x,q.y,Math.max(2.0,b.size*detailScale()/meta.camera.ortho*3),colorBy[b.color]||colorBy.cyan,clamp(.35+phase*.35+(motion?.12*Math.sin(t*1.3+i):0),.1,.88))}
   for(let i=0;i<(interactive?0:f.smokes.length);i++){if(f.visibleSmokes&&!f.visibleSmokes[i])continue;let q=coord(f.smokes[i]);for(let n=0;n<4;n++){let k=motion?(t*.09+n*.27)%1:.2;glow(q.x+k*11*state.zoom,q.y-k*27*state.zoom,(3+k*7)*state.zoom,'#79939b',.062*(1-k))}}
   for(let i=0;i<meta.actors.length;i++){let actor=meta.actors[i],route=meta.routes[actor.route];
    const state=intel?.locations[actor.landmark];
@@ -131,9 +139,9 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
    // Purely visual: confirmed mastery makes existing training drills more active.
    const trained=actor.kind==='drill'&&Object.values(intel?.mastery||{}).some(m=>m.stage>=2);
    let a=actorAt(actor,route,t,motion);if(trained)a.gesture*=1.2;let p=f.routes[actor.route],vis=f.visibleRoutes?.[actor.route];if(vis&&!vis[Math.round(a.k*(vis.length-1))])continue;
-   let pp=p[a.i],qq=p[a.i+1],q=coord(pp.map((x,j)=>lerp(x,qq[j],a.segmentK)));drawActor(ctx,q,a,clamp(scale/meta.camera.ortho,1.1,7.0),f.angle,phase,w,h);
+   let pp=p[a.i],qq=p[a.i+1],q=coord(pp.map((x,j)=>lerp(x,qq[j],a.segmentK)));drawActor(ctx,q,a,clamp(detailScale()/meta.camera.ortho,1.1,7.0),f.angle,phase,w,h);
    if(actor.kind==='courier'&&actor.landmark==='alpha_network_hq'&&a.walk&&intel?.operations?.some(o=>o.missions.some(m=>m.state==='available'))){glow(q.x,q.y,4,'#a6cddd',.22)}
-   if(actor.kind==='companion'&&intel?.companion){glow(q.x,q.y-3,clamp(scale/meta.camera.ortho*1.4,3,8),'#a0d6e6',.48)}
+   if(actor.kind==='companion'&&intel?.companion){glow(q.x,q.y-3,clamp(detailScale()/meta.camera.ortho*1.4,3,8),'#a0d6e6',.48)}
   }
   for(let i=0;i<(interactive?0:meta.effects.length);i++){let e=meta.effects[i];if(f.visibleEffects?.[i]===false)continue;let q=coord(f.effects[i]),pulse=effectAt(e.kind,t,i,motion);
    const status=intel?.locations[e.landmark];if(status?.access==='locked')pulse*=.20;
@@ -146,8 +154,8 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
    const q=coord(f.pins[id]);if(q.x<0||q.x>w||q.y<18||q.y>h-18)continue;
    const hue=critical?'#e48976':pressure?'#cdb27e':fortified?'#9fc0af':'#a6dce9';
    const pulse=motion?.5+.5*Math.sin(t*1.8):.5;
-   glow(q.x,q.y,clamp(scale*.024,6,14),hue,.18+pulse*.25);
-   ctx.strokeStyle=hue;ctx.globalAlpha=.65;ctx.lineWidth=.8;ctx.beginPath();ctx.ellipse(q.x,q.y,clamp(scale*.016,5,11),clamp(scale*.009,3,7),0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;
+   glow(q.x,q.y,clamp(detailScale()*.024,6,14),hue,.18+pulse*.25);
+   ctx.strokeStyle=hue;ctx.globalAlpha=.65;ctx.lineWidth=.8;ctx.beginPath();ctx.ellipse(q.x,q.y,clamp(detailScale()*.016,5,11),clamp(detailScale()*.009,3,7),0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;
   }
   ctx.fillStyle='#d9e7ec';for(let i=0;i<positions.length;i++){let p=positions[i];if(motion){p[0]=(p[0]+dt*.014+1)%1;p[1]=(p[1]+dt*p[2])%1}ctx.globalAlpha=.18+p[3]*.24;ctx.fillRect(p[0]*w,p[1]*h,Math.max(.65,p[3]*1.12),Math.max(.65,p[3]*1.12))}ctx.globalAlpha=1;metrics.triangles=0;metrics.drawCalls=1;
  },project(p,id){let f=frames[current];return {...coord(f.pins[id]||[.5,.5,0]),occluded:f.visiblePins?.[id]===false}},resize(x,y){w=x;h=y;pr=Math.min(devicePixelRatio||1,1.12,Math.sqrt(650000/(x*y)));canvas.width=Math.round(x*pr);canvas.height=Math.round(y*pr);art.width=canvas.width;art.height=canvas.height;artKey='';gestureKey=''},dispose(){active=false;cache.clear();loading.clear();retryAfter.clear();sheet=sheetNight=null;md=null;if(qualityArt){qualityArt.width=qualityArt.height=1;qualityArt=null;qualityCtx=null;}canvas.width=canvas.height=art.width=art.height=1}}

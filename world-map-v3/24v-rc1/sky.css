@@ -38,3 +38,7 @@ html:not(.native-world) #moon-read{display:none}
 @media(prefers-reduced-motion:no-preference){
  .moon-air:before,.moon-air:after,.native-world #world-night,.moon-vault:before,.moon-stars,.moon-orb{transition:opacity .68s ease-in-out,box-shadow .68s ease-in-out}
 }
+
+.moon-game-cycle{padding:.65rem 0;margin:.55rem 0;border-block:1px solid #385164}
+.moon-game-cycle strong{display:block;margin-top:.2rem}
+.moon-game-cycle p{margin:.2rem 0;color:#c0d4df;font-size:.85em}
