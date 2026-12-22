@@ -1,5 +1,5 @@
-import {projectFrontier,ACCESS_LABELS,attachFrontierProgression} from './progression.js?v=consequence-v1';
-import {projectWorldIntel,personalConsequence} from './world-intel.mjs?v=4';
+import {projectFrontier,ACCESS_LABELS,attachFrontierProgression} from './progression.js?v=legacy-v1';
+import {projectWorldIntel,personalConsequence} from './world-intel.mjs?v=5';
 const embedded=new URLSearchParams(location.search).get('embedded')==='1';
 const QA_PROFILES={}; // QA profiles intentionally excluded from game runtime
 const el=(tag,cls,txt)=>{let x=document.createElement(tag);if(cls)x.className=cls;if(txt!=null)x.textContent=txt;return x};

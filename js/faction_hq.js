@@ -700,7 +700,7 @@ function _contribSummaryLegacy(c) {
     if(!target || _warRoom)return;
     if(!faction || !current()){target.textContent="Faction signal unavailable. Reopen HQ to retry.";return;}
     try {
-      const module = await import("./living_war_room.mjs?v=5");
+      const module = await import("./living_war_room.mjs?v=6");
       if(!current() || _warRoom) return;
       _warRoom = module.mountWarRoom(target,{
         faction,scope:()=>current()?account:null,onReturn:()=>{if(ticket===_warGeneration)_coverWarRoom(false);},
