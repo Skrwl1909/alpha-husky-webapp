@@ -66,7 +66,8 @@ for(const [width,height,client] of (base?[[390,820,'telegram']]:[[320,580,'teleg
     if(p==='/webapp/tutorial/state')return reply({ok:true,data:{exists:false,started:false,finished:true,completed_steps:[],optional_skips:[],first_signal:adaptiveCase==='onboarding'?{eligible:true,state:'MISSION_STARTED',status:'RUNNING',remainingSec:90}:{eligible:false,state:'COMPLETED'}}});
     if(p==='/webapp/campaign/state')return reply({ok:true,show:false,eligible:false,reason:'fixture'});
     if(p==='/webapp/cta/state'){
-      if(process.env.SLOW) await new Promise(r=>setTimeout(r,1800));
+      if(process.env.CLOSURE_DELAY) await new Promise(r=>setTimeout(r,3000));
+      else if(process.env.SLOW) await new Promise(r=>setTimeout(r,1800));
       if(mode==='offline')return r.abort('internetdisconnected');
       if(mode==='auth')return reply({ok:false,reason:'UNAUTHORIZED'},401);
       if(mode==='invalid')return reply({ok:true,data:{}});
@@ -151,6 +152,50 @@ for(const [width,height,client] of (base?[[390,820,'telegram']]:[[320,580,'teleg
    await page.waitForTimeout(Math.max(0,5500-await page.evaluate(()=>performance.now())));
    if(shots)await page.screenshot({path:shots+'/Comparison-'+measure+'.png'});
    console.log('MEASURE',JSON.stringify({measure,width,artReadyMs,objectiveReadyMs,signalReadyMs,observationMs:await page.evaluate(()=>performance.now()),apiRequests:logs.length,worldReads:logs.filter(p=>p.endsWith('/shattered-front')).length,localRequests:allReads.length,localBytes:allReads.reduce((x,y)=>x+y.bytes,0),paths:allReads,imageBytes:allReads.filter(x=>/\.(webp|png|jpg|jpeg|svg)$/i.test(x.path)).reduce((x,y)=>x+y.bytes,0),assetReads}));
+   await page.close();continue;
+ }
+ if(process.env.CLOSURE){
+   await hub.locator('[data-lh-stage][data-art=ready]').waitFor();
+   await page.waitForFunction(()=>!document.querySelector('[data-lh-wallet]')?.textContent.includes('Checking'));
+   const geom=()=>page.evaluate(()=>{const box=e=>{let r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height]};let s=document.querySelector('[data-lh-stage]'), img=s.querySelector('[data-lh-hero]'), view=s.closest('.lh-first-view');return {stage:box(s),hero:box(img),scene:getComputedStyle(view,'::before').height,scroll:document.querySelector('#ahnHubScroll').clientHeight};});
+   const initialState=await page.locator('#ahnSignalLoading').getAttribute('data-state');
+   const loading=await geom();
+   await page.waitForFunction(()=>['none','ready'].includes(document.querySelector('#ahnSignalLoading')?.dataset.state));
+   await page.waitForTimeout(250);
+   const initial=await geom();
+   if(process.env.CLOSURE_DELAY) {
+     assert(!['none','ready'].includes(initialState),'Fixture did not capture a pending objective');
+     assert.deepEqual(loading,initial,'Actual async objective completion changed hero/scene');
+     console.log('ASYNC LOADING PASS',width,initialState,JSON.stringify(loading));
+   }
+   if(shots)await page.screenshot({path:shots+'/Stable-Home-'+width+'.png'});
+   const sizes=[];
+   // Stress the actual presentation with its signal absent, loading-sized,
+   // ordinary and unusually long content. No server state or gameplay write.
+   for(const h of [0,70,180,420,720]){
+     await page.evaluate(h=>{let e=document.querySelector('#ahnHubScroll #lhNextObjective')||document.querySelector('[data-adaptive-signal]'); e.hidden=false;e.style.setProperty('display',h?'block':'none','important');e.style.setProperty('height',h+'px','important');e.style.setProperty('min-height','0','important');},h);
+     await page.waitForTimeout(70);sizes.push({h,...await geom()});
+   }
+   await page.evaluate(()=>{let e=document.querySelector('#ahnHubScroll #lhNextObjective')||document.querySelector('[data-adaptive-signal]');e.style.removeProperty('display');e.style.removeProperty('height');e.style.removeProperty('min-height');});
+   // Reopen the real sheet, then verify actual hit targets, not locator visibility.
+   await hub.locator('.lh-hero-tap').click();
+   const modal=page.locator('#charBack');await modal.waitFor({state:'visible'});
+   const buttons=modal.locator('.ah-character-actions [data-action]');
+   const rows=[];
+   for(let i=0;i<await buttons.count();i++){
+     let row=buttons.nth(i);await row.scrollIntoViewIfNeeded();
+     rows.push(await row.evaluate(e=>{const b=e.getBoundingClientRect(),q=document.elementFromPoint(b.x+b.width/2,b.y+b.height/2),header=document.querySelector('#charBack .ah-panel-hd').getBoundingClientRect(),panel=document.querySelector('#charBack .ah-panel').getBoundingClientRect();return {action:e.dataset.action,hit:!!q&&e.contains(q),y:b.top,bottom:b.bottom,header:header.bottom,panel:panel.bottom,view:innerHeight};}));
+   }
+   const close=await modal.locator('.ah-x').evaluate(e=>{let b=e.getBoundingClientRect();return {y:b.top,h:b.height,hit:e.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))};});
+   if(shots)await page.screenshot({path:shots+'/Character-bottom-'+width+'.png'});
+   console.log('CLOSURE',JSON.stringify({width,initial,sizes,rows,close,errors}));
+   if(process.env.CLOSURE==='assert'){
+     assert(sizes.every(x=>JSON.stringify(x.stage)===JSON.stringify(sizes[0].stage)&&JSON.stringify(x.hero)===JSON.stringify(sizes[0].hero)&&x.scene===sizes[0].scene),'Hero/scene geometry changed');
+     assert(rows.every(r=>r.hit&&r.y>=r.header-1&&r.bottom<=r.panel+1),'Character row clipped');
+     assert(close.hit&&close.h>=44,'Character close inaccessible');
+     await modal.locator('.ah-x').click();await modal.waitFor({state:'hidden'});
+     assert.deepEqual(writes,[]);assert.deepEqual(errors,[]);
+   }
    await page.close();continue;
  }
  if(base){
