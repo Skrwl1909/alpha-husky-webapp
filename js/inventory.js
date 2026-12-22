@@ -835,6 +835,8 @@ window.Inventory = {
       } catch (_) {}
     }
 
+    if (window.HomeNav?.closeActivityHost?.(this._navId)) { window.HomeNav.returnToContext?.(); return true; }
+
     // restore any hidden UI helpers (best-effort)
     try {
       document
@@ -882,13 +884,14 @@ window.Inventory = {
     this.selectedItemKey = null;
     this._selectedItemModalOptions = null;
     this._setItemModalScrollLock(false);
-    try {
+    const routeHost=window.HomeNav?.activityHost?.(this._navId);
+    if(!routeHost) try {
       document
         .querySelectorAll(".map-back, .q-modal, .sheet-back, .locked-back")
         .forEach((el) => (el.style.display = "none"));
     } catch (_) {}
 
-    const container = document.getElementById("app") || document.body;
+    const container = routeHost || document.getElementById("app") || document.body;
     const previousScroll = this._scrollPane()?.scrollTop || 0;
 
     container.innerHTML = `
@@ -1041,7 +1044,7 @@ window.Inventory = {
   },
 
   _scrollPane() {
-    return document.querySelector("#app > .inv-root > .inv-scroll");
+    return document.querySelector(":is(#app,.ah-activity-host) > .inv-root > .inv-scroll");
   },
 
   _setItemModalScrollLock(locked) {

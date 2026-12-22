@@ -434,6 +434,7 @@
       document.body.style.overflow = document.body.dataset.prevOverflow || "";
       delete document.body.dataset.prevOverflow;
       window.SceneBg?.pop?.();
+      window.HomeNav?.closeActivityHost?.(this._navId);
     },
 
     _closeViaNav(source = "shop-close") {
@@ -458,7 +459,8 @@
       this._closing = false;
       this._mounted = true;
 
-      document.querySelectorAll(".map-back, .q-modal, .sheet-back, .locked-back")
+      const routeHost=window.HomeNav?.activityHost?.(this._navId);
+      if(!routeHost) document.querySelectorAll(".map-back, .q-modal, .sheet-back, .locked-back")
         .forEach(x => x.style.display = "none");
 
       window.SceneBg?.push?.("shop");
@@ -469,7 +471,7 @@
 
       _injectShopStylesOnce();
 
-      const container = el("app") || document.body;
+      const container = routeHost || el("app") || document.body;
       container.innerHTML = `
         <div class="ah-shop-wrap">
           <h2 class="ah-shop-title">Daily Shop</h2>

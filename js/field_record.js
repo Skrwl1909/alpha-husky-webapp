@@ -176,6 +176,10 @@
     } catch (_) {}
   }
 
+  // Closing an in-flight record must release the presentation request; the profile
+  // module already invalidates late responses through its request id.
+  global.addEventListener("ah:field-record-closed",()=>{pendingOpen=null;});
+
   global.FieldRecord = {
     openSelf,
     presentActivation,

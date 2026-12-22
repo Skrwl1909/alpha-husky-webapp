@@ -1045,11 +1045,13 @@
 
   function closeTitlePicker() {
     if (titlePickerBack) titlePickerBack.hidden = true;
+    window.navClose?.("badgeTitlePickerBack");
     setTitlePickerStatus("");
   }
 
   function openTitlePickerShell() {
     if (titlePickerBack) titlePickerBack.hidden = false;
+    window.navOpen?.("badgeTitlePickerBack",{close:closeTitlePicker,isOpen:()=>!!titlePickerBack&&!titlePickerBack.hidden});
   }
 
   function normalizeBadgeTabKey(tab) {
@@ -1079,14 +1081,13 @@
   }
 
   function handleTabSwitchEvent(e) {
+    const button = e.target?.closest?.("[data-badge-tab]");
+    if (!button || !wallBack || !wallBack.contains(button)) return false;
     const now = Date.now();
     if (e.type === "click" && now - _lastTabPointerAt < 450) {
       stopTabEvent(e);
       return true;
     }
-
-    const button = e.target?.closest?.("[data-badge-tab]");
-    if (!button || !wallBack || !wallBack.contains(button)) return false;
 
     if (e.type === "pointerup") {
       if (e.button != null && e.button !== 0) return false;
@@ -1367,7 +1368,7 @@
       setStatus(isAuraUnequip ? "Aura unequipped." : (kind === "aura" ? "Aura" : "Tag") + " equipped.", "");
       try {
         if (typeof window.loadProfile === "function") {
-          const profileRefresh = window.loadProfile();
+          const profileRefresh = window.loadProfile({afterCurrent:true});
           if (kind === "tag" && profileRefresh && typeof profileRefresh.finally === "function") {
             profileRefresh.finally(() => syncTopTagFromIdentityState(kind));
           }
@@ -1456,6 +1457,7 @@
       renderIdentityLoadout();
       closeTitlePicker();
       setStatus("Title equipped.", "");
+      void window.loadProfile?.({afterCurrent:true});
       haptic("light");
     } catch (err) {
       dbg("set title failed", err);
@@ -1862,7 +1864,8 @@
   function close() {
     closeTitlePicker();
     if (wallBack) wallBack.style.display = "none";
-    unbindTgBackButton();
+    window.navClose?.("badgeWallBack");
+    if (_tgBackBound) unbindTgBackButton();
   }
 
   async function open(badgeKey) {
@@ -1877,7 +1880,8 @@
     if (typeof badgeKey === "string") _selectedBadgeKey = toKey(badgeKey);
     setActiveTab("badges");
     if (wallBack) wallBack.style.display = "flex";
-    bindTgBackButton();
+    if (typeof window.navOpen==="function") window.navOpen("badgeWallBack",{close,isOpen:()=>wallBack?.style.display==="flex",fallback:false});
+    else bindTgBackButton();
     haptic("light");
     try {
       await refresh();

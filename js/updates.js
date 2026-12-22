@@ -92,10 +92,12 @@
   function closeModal() {
     if (S.modalBack) S.modalBack.remove();
     S.modalBack = null;
+    window.navClose?.("updatesBack");
   }
 
   function buildModal(st) {
     const back = document.createElement("div");
+    back.id = "updatesBack";
     back.style.cssText =
       "position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.60);display:flex;align-items:center;justify-content:center;padding:16px;";
 
@@ -228,6 +230,7 @@
       closeModal();
       S.modalBack = buildModal(st);
       document.body.appendChild(S.modalBack);
+      window.navOpen?.("updatesBack",{isOpen:()=>!!S.modalBack?.isConnected,close:closeModal,fallback:false});
 
       // UX: opening modal counts as "seen" (you can remove this if you prefer manual mark)
       if (st.hasNew && st.latestId) {

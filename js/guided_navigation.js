@@ -253,7 +253,7 @@
   function postStep(id) {
     const hub = find("#hubBack");
     const closeHub = find('#hubBack [data-close="hubBack"]');
-    const bottomHub = find('#ahBottomNav [data-go="hub"]');
+    const bottomHub = find('#hubBack .lh-primary [data-go="hub"]') || find('#ahBottomNav [data-go="hub"]');
     const bottomMap = find('#ahBottomNav [data-go="map"]');
 
     if (id === "character") {
@@ -269,7 +269,7 @@
     if (["shop", "howlboard", "support", "adopt"].includes(id)) {
       const tile = hub ? find('#hubBack [data-action="' + id + '"]') : null;
       if (tile) return { step: id, target: tile };
-      const directory = hub && find("#hubBack .ahn-directory-trigger");
+      const directory = hub && (find("#hubBack .ahn-directory-trigger") || find("#hubBack .lh-secondary [data-hub-open-systems]"));
       if (directory) return { step: "directory", target: directory };
       return { step: "hub", target: bottomHub };
     }

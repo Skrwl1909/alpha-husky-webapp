@@ -240,7 +240,7 @@
       const prev = global.WEBAPP_VER;
       global.WEBAPP_VER = "tops-3.9.53-tactical-director-v1-hound-practice-v1-allies-v3-silent-route-return-v1-factory-v1-special-ops-loop-v1-permanent-honor-v1-astra-presentation-v1-next-battle-v1-last-howl-next-v1-combat-vfx-v31-coverage-player-identity-v1-combat-readability-a-squad-build-v1-frontier-brief-v1-intercept-approach-brief-v1";
       try {
-        await loadScript("js/tactical_ops.js");
+        await loadScript("js/tactical_ops.js?v=home-parity-sri1");
       } finally {
         global.WEBAPP_VER = prev;
       }
@@ -354,7 +354,7 @@
     return await once("fortress", async () => {
       await ensurePixiCoreLoaded();
       await ensureCombatLoaded();
-      await loadScript("js/fortress.js?v=p3c2-prestige-20261201");
+      await loadScript("js/fortress.js?v=p3c2-prestige-20261201-home-parity-v1");
       try { global.Fortress?.init?.(deps); } catch (_) {}
       return true;
     });
@@ -475,7 +475,7 @@
     }
     const loadScript = getLoadScript();
     return await once("referrals", async () => {
-      await loadScript("js/referrals.js");
+      await loadScript("js/referrals.js?v=home-parity-v1");
       try { global.Referrals?.init?.(deps); } catch (_) {}
       return true;
     });
@@ -492,7 +492,7 @@
     return await once("siege", async () => {
       await ensurePixiCoreLoaded();
       await loadScript("js/siege_pixi.js");
-      await loadScript("js/siege.js");
+      await loadScript("js/siege.js?v=home-parity-v1");
       try { global.Siege?.init?.(deps); } catch (_) {}
       global.__siegeInited = true;
       return true;
@@ -565,7 +565,7 @@
     }
     const loadScript = getLoadScript();
     return await once("slots", async () => {
-      await loadScript("js/slots.js?rc=3");
+      await loadScript("js/slots.js?rc=3&home-parity=1");
       try { global.Slots?.init?.(deps); } catch (_) {}
       return true;
     });

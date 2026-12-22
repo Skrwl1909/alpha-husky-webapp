@@ -1675,6 +1675,7 @@ function renderBattlePanelHTML(raw, node, cur) {
     setInlineResultHint("");
     const back = qs("siegeBack");
     if (back) back.style.display = "flex";
+    window.navOpen?.("siegeBack",{isOpen:()=>back?.style.display==="flex",close,fallback:false});
     loadState();
   }
 
@@ -1683,6 +1684,7 @@ function renderBattlePanelHTML(raw, node, cur) {
     cleanupBattleStage();
     const el = qs("siegeBack");
     if (el) el.style.display = "none";
+    window.navClose?.("siegeBack");
   }
 
   function render(raw) {

@@ -13,7 +13,12 @@
   let syncToken = 0;
   let signalConfirmed = false;
   let signalActor, signalInFlight;
-  const actor = () => window.__ahAlphaAccountSession || window.Telegram?.WebApp?.initData || null;
+  const actor = () => {
+    const session=window.__ahAlphaAccountSession;
+    const token=session?.sessionToken || session?.session_token;
+    const tg=window.Telegram?.WebApp;
+    return token ? "session:"+token : tg?.initData ? "telegram:"+tg.initData+":"+String(tg.initDataUnsafe?.user?.id||"") : session || null;
+  };
   let initialized = false;
   let clickTimer = 0;
   const SIGNAL_WAIT_MS = 3500;
@@ -134,7 +139,7 @@
   }
 
   function resetDeck() {
-    const scroll = $("#ahnHubScroll", root || document);
+    const scroll = $(isCommandOpen() ? "#hubCommandView" : "#ahnHubScroll", root || document);
     if (scroll) scroll.scrollTop = 0;
   }
   function setCard() { resetDeck(); }
@@ -221,13 +226,40 @@
     sigil.hidden = !faction;
     if (faction) sigil.setAttribute("src",faction.icon40); else sigil.removeAttribute("src");
     setText("[data-lh-faction-name]", faction?.name || (factionValue ? "Faction unconfirmed" : "UNBOUND"));
+    setText("[data-lh-faction-route]", faction ? "Faction HQ" : "Factions");
+    const rank = subject && (subject.rankLabel || subject.rankName || (typeof subject.rank === "string" ? subject.rank : typeof subject.rank?.name === "string" ? subject.rank.name : ""));
+    const rankNode = $("[data-lh-rank]",root);
+    if (rankNode) { rankNode.hidden = !rank; rankNode.textContent = rank || ""; }
+    const tag = subject && subject.activeTag ? String(subject.displayTag || subject.activeTag).trim() : "";
+    const title = subject && subject.activeTitle ? String(subject.displayTitle || subject.activeTitle).trim() : "";
+    for (const [selector,value] of [["[data-lh-tag]",tag],["[data-lh-title]",tag?"":title]]) {
+      const label=$(selector,root); if(label){label.hidden=!value;label.textContent=value;label.title=value;}
+    }
+    paintWalletIdentity(subject);
+
     const lunar = window.LunarWorld?.getLiveState?.();
     const stale = lunar?.nextTransitionAt && lunar.nextTransitionAt <= Date.now() / 1000;
     const phase = !stale && lunar?.phaseLabel;
     setText("[data-ah4-phase]", phase || "Open Tower");
     $(".ah4-moon", root).dataset.phase = phase ? lunar.phase : "";
   }
-  let hubVisit = 0;
+  function paintWalletIdentity(subject = window.AHPlayerIdentity?.currentRecord?.()) {
+    const status = subject ? window.Support?.getWalletIdentity?.() : null;
+    const wallet=$("[data-lh-wallet]",root), howl=$("[data-lh-howl]",root);
+    if(!wallet||!howl)return;
+    const states={checking:"Wallet · Checking",connected:"Wallet · Linked",disconnected:"Wallet · Not linked",unavailable:"Wallet · Unavailable"};
+    wallet.textContent=states[status?.status] || (subject?"Wallet · Checking":"Wallet · Unavailable");
+    wallet.dataset.walletState=status?.status || "checking";
+    if(status?.status==="connected") wallet.setAttribute("aria-label","Manage linked Solana wallet");
+    else if(status?.status==="disconnected") wallet.setAttribute("aria-label","Connect Solana wallet");
+    else wallet.setAttribute("aria-label","Open wallet settings");
+    const signal=subject?.howlSignal || subject?.signal;
+    const verified=!!status?.verifiedHowl;
+    const active=signal?.active===true;
+    howl.hidden=!verified&&!active;
+    howl.textContent=verified?"HOWL verified":active?(signal.stripText||signal.title||"SIGNAL VERIFIED - HOWL"):"";
+  }
+  let hubVisit = 0, recoverySerial = 0;
   async function refreshV4Rank(visit) {
     setText("#ahnPetArenaReason", "Companion duels");
     const session = window.__ahAlphaAccountSession;
@@ -293,41 +325,86 @@
     syncStoryPriority();
   }
 
+  const COMMAND_ID = "hubCommandView";
   function drawer() { return root && $(`#${DRAWER_ID}`, root); }
+  function command() { return root && $(`#${COMMAND_ID}`, root); }
   function isSystemsOpen() { return drawer()?.dataset.open === "1"; }
+  function isCommandOpen() { return !!root && root.dataset.homeView !== "hero"; }
   let directoryOpener = null;
-  function paintFooter(view) {
-    if (root?.classList.contains("ah-living-hero-v1")) view = "hub";
-    const tabs = { strengthen: "[data-hub-scroll-pack]", hub: '[data-hub-nav="hub"]', systems: "[data-hub-open-systems]", pack: "[data-hub-open-pack]" };
-    $$(".ahn-footer button", root).forEach(button => {
-      const current = button.matches(tabs[view]);
+  function paintFooter() {
+    const active = isCommandOpen();
+    $$(".ahn-footer [data-go]", root).forEach(button => {
+      const current = active && button.dataset.go === "hub";
       button.classList.toggle("is-current", current);
-      if (current) button.setAttribute("aria-current", view === "hub" ? "page" : "location");
+      if (current) button.setAttribute("aria-current", "page");
       else button.removeAttribute("aria-current");
     });
+  }
+  function paintHomeView(view) {
+    root.dataset.homeView = view;
+    const hero = $("#ahnHubScroll",root), brief = $("#lhCommandIdentityAnchor",root);
+    const homeAnchor = $("#lhHomeIdentityAnchor",root);
+    const identity = $(".ah4-identity",root);
+    const anchor = view === "hero" ? homeAnchor : brief;
+    if (identity && anchor && anchor.nextElementSibling !== identity) anchor.after(identity);
+    // V1 keeps its existing full Next Objective in either surface without
+    // duplicating the authoritative StoryDelivery mount.
+    const objective = $("#lhNextObjective",root);
+    const objectiveAnchor = $(view==="hero"?"#lhHomeObjectiveAnchor":"#lhCommandObjectiveAnchor",root);
+    if (objective && objectiveAnchor && objectiveAnchor.nextElementSibling!==objective) objectiveAnchor.after(objective);
+
+    hero?.toggleAttribute("inert",view !== "hero");
+    command()?.toggleAttribute("inert",view !== "hub");
+    paintFooter();
+  }
+  function openCommand({opener = null} = {}) {
+    if (!command()) return false;
+    if (isSystemsOpen()) closeSystems({restoreFocus:false});
+    if (isCommandOpen()) return true;
+    paintHomeView("hub");
+    command().scrollTop = 0;
+    if (document.body.classList.contains("ah-home-active")) window.navOpen?.(COMMAND_ID,{
+      isOpen:isCommandOpen, close:()=>closeCommand(), fallback:false
+    });
+    $("[data-hub-close-command]",root)?.focus({preventScroll:true});
+    return true;
+  }
+  function closeCommand(opts) {
+    if (!isCommandOpen()) return false;
+    closeSystems({restoreFocus:false});
+    paintHomeView("hero");
+    if (window.AH_NAV?.stack?.includes(COMMAND_ID)) window.navClose?.(COMMAND_ID);
+    if (opts?.restoreFocus !== false)
+      $("[data-hub-nav=hub]",root)?.focus({preventScroll:true});
+    return true;
   }
   function openSystems({ section = "systems", opener = null } = {}) {
     const panel = drawer();
     if (!panel) return false;
+    if (section === "strengthen") {
+      openCommand({opener});
+      $("#ah4Strengthen",root)?.scrollIntoView({block:"start"});
+      return true;
+    }
+    if (!isCommandOpen()) openCommand();
     const scroll = $(".ah-hub-systems-scroll", panel);
-    if (!isSystemsOpen()) directoryOpener = opener || document.activeElement;
+    const wasOpen = isSystemsOpen();
+    if (!wasOpen) directoryOpener = opener || document.activeElement;
     panel.removeAttribute("inert");
     panel.dataset.open = "1";
     panel.setAttribute("aria-hidden", "false");
     root.classList.add("ahp-systems-open");
     $$("[data-hub-open-systems],[data-hub-open-pack]", root).forEach(el => el.setAttribute("aria-expanded", "true"));
+    paintHomeView("systems");
     const target = section === "pack" ? $("[data-hub-pack-section] [data-hub-route]", panel)
       : $("[data-hub-close-systems]", panel);
     target?.focus({preventScroll:true});
-    const body = $("#ahnHubScroll", root);
-    if (body) body.setAttribute("inert", "");
     if (scroll) {
-      scroll.scrollTop = 0;
+      if (!wasOpen) scroll.scrollTop = 0;
       const pack = $("[data-hub-pack-section]", panel);
       if (section === "pack" && pack) scroll.scrollTop = pack.getBoundingClientRect().top - scroll.getBoundingClientRect().top - 8;
     }
-    paintFooter(section);
-    if (document.body.classList.contains("ah-home-active")) window.navOpen?.(DRAWER_ID, {
+    if (!wasOpen && document.body.classList.contains("ah-home-active")) window.navOpen?.(DRAWER_ID, {
       isOpen:isSystemsOpen, close:() => closeSystems(), fallback:false
     });
     return true;
@@ -335,18 +412,16 @@
   function closeSystems(opts) {
     const panel = drawer();
     if (!panel || panel.dataset.open !== "1") return false;
-    const body = $("#ahnHubScroll", root);
-    if (body) body.removeAttribute("inert");
-    if (opts?.restoreFocus !== false) (directoryOpener?.isConnected ? directoryOpener : $("[data-hub-nav=hub]", root))?.focus({preventScroll:true});
-    else if (panel.contains(document.activeElement)) document.activeElement.blur();
-    directoryOpener = null;
     panel.setAttribute("inert", "");
     panel.dataset.open = "0";
     panel.setAttribute("aria-hidden", "true");
     root.classList.remove("ahp-systems-open");
     $$("[data-hub-open-systems],[data-hub-open-pack]", root).forEach(el => el.setAttribute("aria-expanded", "false"));
-    paintFooter("hub");
-    if (document.body.classList.contains("ah-home-active")) window.navClose?.(DRAWER_ID);
+    paintHomeView("hub");
+    if (opts?.restoreFocus !== false) (directoryOpener?.isConnected && directoryOpener.getClientRects().length ? directoryOpener : $(".ahn-directory-trigger",root))?.focus({preventScroll:true});
+    else if (panel.contains(document.activeElement)) document.activeElement.blur();
+    directoryOpener = null;
+    if (window.AH_NAV?.stack?.includes(DRAWER_ID)) window.navClose?.(DRAWER_ID);
     return true;
   }
 
@@ -453,8 +528,22 @@
         if(!member&&typeof window.FactionChamber?.open==="function"){window.FactionChamber.open();return true;}
         return false;
       }
-      case "oracle": open = window.Oracle?.open; break;
-      case "siege": open = window.Siege?.open; break;
+      case "oracle":
+      case "siege": {
+        const visit = hubVisit, view = root.dataset.homeView;
+        const loader = key === "oracle" ? window.ensureOracleLoaded : window.ensureSiegeLoaded;
+        const canOpen = () => isOpen() && !root.inert && hubVisit === visit && root.dataset.homeView === view;
+        void (async () => {
+          await loader?.();
+          if (!canOpen()) return;
+          const owner = key === "oracle" ? window.Oracle : window.Siege;
+          if (typeof owner?.open !== "function") throw new Error("Unavailable");
+          owner.open();
+        })().catch(() => {
+          if (canOpen()) window.toast?.(`${key === "oracle" ? "Oracle" : "Siege"} could not be opened. Try again.`);
+        });
+        return true;
+      }
       case "bloodmoon":
         void (async () => {
           await window.ensureBloodMoonLoaded?.();
@@ -467,8 +556,9 @@
         const router = window.MapActivityRouter;
         if (typeof router?.openRecoveryFromHub !== "function") return false;
         const visit = hubVisit;
-        const canProceed = () => isOpen() && hubVisit === visit;
         if (root.dataset.recoveryOpening === "1") return true;
+        const serial = ++recoverySerial;
+        const canProceed = () => isOpen() && hubVisit === visit && recoverySerial === serial;
         root.dataset.recoveryOpening = "1";
         const unavailable = () => {
           if (canProceed()) {
@@ -481,7 +571,7 @@
           canProceed,
           onNavigate: () => home?.closeAll?.(),
         }).then(opened => { if (!opened) unavailable(); }, unavailable)
-          .finally(() => { delete root.dataset.recoveryOpening; });
+          .finally(() => { if (serial === recoverySerial) delete root.dataset.recoveryOpening; });
         return true;
       }
       default: return false;
@@ -518,9 +608,31 @@
     try { window.Telegram?.WebApp?.HapticFeedback?.impactOccurred?.("light"); } catch (_) {}
   }
 
+  // The legacy dock remains the existing owner of unread/discovery indicators.
+  // Mirror its projection rather than create another count, service or poll.
+  function wireDockBadges() {
+    for (const key of ["hub","quests"]) {
+      const source = document.querySelector(`#ahBottomNav [data-badge="${key}"]`);
+      const target = root.querySelector(`[data-lh-dock-badge="${key}"]`);
+      if (!source || !target) continue;
+      const paint = () => {
+        target.hidden = source.hidden;
+        target.textContent = source.textContent;
+        const description = source.getAttribute("aria-label") || "";
+        if (description) target.setAttribute("aria-label",description);
+        else target.removeAttribute("aria-label");
+      };
+      paint();
+      if (window.MutationObserver) new MutationObserver(paint).observe(source,{
+        attributes:true,attributeFilter:["hidden","aria-label"],childList:true,subtree:true,characterData:true
+      });
+    }
+  }
+
   function wireControls() {
     if (!root || initialized) return;
     initialized = true;
+    wireDockBadges();
     root.addEventListener("pointerdown", touchFeedback, {passive:true});
     root.addEventListener("click", (event) => {
       const retry = event.target.closest("[data-hub-retry]");
@@ -528,15 +640,15 @@
       const opener = event.target.closest("[data-hub-open-systems]");
       if (opener && root.contains(opener)) {
         event.preventDefault();
-        openSystems({opener});
+        openSystems({section:"systems",opener});
         return;
       }
+      if (event.target.closest("[data-hub-close-command]")) { if(isSystemsOpen()) closeSystems(); else closeCommand(); return; }
       const closer = event.target.closest("[data-hub-close-systems]");
       if (closer && root.contains(closer)) { closeSystems(); return; }
       const strengthen = event.target.closest("[data-hub-scroll-pack]");
       if (strengthen && root.contains(strengthen)) {
-        const more = $("#lhMoreActivities",root); if (more) more.open = true;
-        closeSystems({restoreFocus:false});
+        openSystems({section:"strengthen",opener:strengthen});
         const section = $("#ah4Strengthen", root);
         section?.scrollIntoView({block:"start",behavior:"auto"});
         section?.focus({preventScroll:true});
@@ -546,21 +658,21 @@
       const pack = event.target.closest("[data-hub-open-pack]");
       if (pack && root.contains(pack)) { openSystems({section:"pack", opener:pack}); return; }
       if (event.target.closest('[data-hub-nav="hub"]')) {
-        if (document.body.classList.contains("ah-home-active") && !isSystemsOpen()) {
-          openSystems({opener:event.target.closest('[data-hub-nav="hub"]')});
-        } else { closeSystems({restoreFocus:false}); focusNetwork(); paintFooter("hub"); }
+        openCommand({opener:event.target.closest('[data-hub-nav="hub"]')});
         return;
       }
       routeClicked(event);
     });
     root.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && isSystemsOpen()) {
+      if (event.key === "Escape" && isCommandOpen()) {
         event.preventDefault();
         event.stopPropagation();
-        closeSystems();
+        if(isSystemsOpen()) closeSystems(); else closeCommand();
       }
     });
     window.addEventListener("ah:inventory-viewed", onInventoryViewed);
+    window.addEventListener("ah:recovery-closed", () => { ++recoverySerial; delete root.dataset.recoveryOpening; });
+    window.addEventListener("ah:wallet-identity-changed",()=>{if(isOpen())paintWalletIdentity();});
     window.addEventListener("ah:session-state-changed", () => {
       if (!isOpen()) return;
       if (actor() !== signalActor) {
@@ -604,8 +716,6 @@
 
   function activate() {
     if (!init()) return false;
-    closeSystems({restoreFocus:false});
-    resetDeck();
     const n=root.querySelector(".ahn-node--factions");
     if(n){
       const member=!!confirmedFaction();
@@ -618,6 +728,7 @@
       paintFooter("hub");
       paintV4Header();
       paintV4Activity();
+      void window.Support?.refreshIdentity?.();
       void window.LunarWorld?.refresh?.();
       void refreshV4Rank(++hubVisit);
     }
@@ -637,6 +748,6 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, {once:true});
   else init();
   window.HubPremium = Object.freeze({
-    init,activate,resetDeck,openSystems,closeSystems,isSystemsOpen,setCard
+    init,activate,resetDeck,openCommand,closeCommand,isCommandOpen,openSystems,closeSystems,isSystemsOpen,setCard
   });
 })();

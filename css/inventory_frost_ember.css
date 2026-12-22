@@ -1,6 +1,6 @@
 /* Frost & Ember: the inventory and its existing item detail sheet. */
 /* The fixed app shell clips overflow. Keep its behavior; scroll only this view. */
-body:has(#app > .inv-root) {
+body:has(:is(#app,.ah-activity-host) > .inv-root) {
   --inv-safe-top: max(var(--ah-chrome-top, 0px), var(--ah-inset-top, 0px), var(--tg-safe-area-inset-top, 0px), var(--tg-content-safe-area-inset-top, 0px), env(safe-area-inset-top, 0px));
   --inv-safe-bottom: max(var(--ah-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px), var(--tg-content-safe-area-inset-bottom, 0px), env(safe-area-inset-bottom, 0px));
   --inv-safe-left: max(var(--ah-inset-left, 0px), var(--tg-safe-area-inset-left, 0px), var(--tg-content-safe-area-inset-left, 0px), env(safe-area-inset-left, 0px));
@@ -9,11 +9,11 @@ body:has(#app > .inv-root) {
   --inv-dev-panel-height: min(210px, calc(var(--vh, 1vh) * 34));
   --inv-dev-height: 52px;
 }
-body:has(#app > .inv-root):has(#ahDevFreshRoot[data-show="1"] .ah-devfresh-toggle[aria-expanded="true"]) {
+body:has(:is(#app,.ah-activity-host) > .inv-root):has(#ahDevFreshRoot[data-show="1"] .ah-devfresh-toggle[aria-expanded="true"]) {
   --inv-dev-height: calc(58px + var(--inv-dev-panel-height));
 }
 
-#app > .inv-root {
+:is(#app,.ah-activity-host) > .inv-root {
   box-sizing: border-box;
   display: grid;
   grid-template-rows: minmax(0, 1fr);
@@ -30,8 +30,8 @@ body:has(#app > .inv-root):has(#ahDevFreshRoot[data-show="1"] .ah-devfresh-toggl
   font-family: system-ui, sans-serif;
 }
 
-#app .inv-root::before, #app .inv-root::after { content: none; }
-#app .inv-scroll {
+:is(#app,.ah-activity-host) .inv-root::before, :is(#app,.ah-activity-host) .inv-root::after { content: none; }
+:is(#app,.ah-activity-host) .inv-scroll {
   min-width: 0;
   min-height: 0;
   overflow: hidden auto;
@@ -40,40 +40,40 @@ body:has(#app > .inv-root):has(#ahDevFreshRoot[data-show="1"] .ah-devfresh-toggl
   -webkit-overflow-scrolling: touch;
   padding-bottom: 10px;
 }
-#app .inv-scroll[inert] { overflow-y: hidden; }
+:is(#app,.ah-activity-host) .inv-scroll[inert] { overflow-y: hidden; }
 .inv-scroll > * { max-width: 1060px; margin-inline: auto; }
 
-body:has(#app > .inv-root) #ahCommunityBtn {
+body:has(:is(#app,.ah-activity-host) > .inv-root) #ahCommunityBtn {
   bottom: calc(6px + var(--inv-safe-bottom));
   right: max(12px, var(--inv-safe-right));
   width: 52px;
   height: 52px;
 }
-body:has(#app > .inv-root) #quests-launcher.q-launcher {
+body:has(:is(#app,.ah-activity-host) > .inv-root) #quests-launcher.q-launcher {
   bottom: calc(10px + var(--inv-safe-bottom));
   right: auto;
   left: max(12px, var(--inv-safe-left));
 }
-body:has(#app > .inv-root) #ahDevFreshRoot[data-show="1"] {
+body:has(:is(#app,.ah-activity-host) > .inv-root) #ahDevFreshRoot[data-show="1"] {
   right: max(12px, var(--inv-safe-right));
   bottom: calc(var(--inv-float-rail) + var(--inv-safe-bottom));
 }
-body:has(#app > .inv-root) #ahDevFreshRoot[data-show="1"][data-dock="top"] {
+body:has(:is(#app,.ah-activity-host) > .inv-root) #ahDevFreshRoot[data-show="1"][data-dock="top"] {
   top: calc(var(--inv-safe-top) + 6px);
   bottom: auto;
 }
-body:has(#app > .inv-root) #ahDevFreshRoot .ah-devfresh-toggle { height: 44px; }
-body:has(#app > .inv-root) #ahDevFreshRoot .ah-devfresh-panel {
+body:has(:is(#app,.ah-activity-host) > .inv-root) #ahDevFreshRoot .ah-devfresh-toggle { height: 44px; }
+body:has(:is(#app,.ah-activity-host) > .inv-root) #ahDevFreshRoot .ah-devfresh-panel {
   max-height: var(--inv-dev-panel-height);
   width: min(288px, calc(100vw - var(--inv-safe-left) - var(--inv-safe-right) - 24px));
   overflow-y: auto;
   overscroll-behavior-y: contain;
   touch-action: pan-y;
 }
-body:has(#ahDevFreshRoot[data-show="1"][data-dock="top"]) #app > .inv-root {
+body:has(#ahDevFreshRoot[data-show="1"][data-dock="top"]) :is(#app,.ah-activity-host) > .inv-root {
   padding-top: calc(var(--inv-safe-top) + 8px + var(--inv-dev-height));
 }
-body:has(#ahDevFreshRoot[data-show="1"][data-dock="bottom"]) #app > .inv-root {
+body:has(#ahDevFreshRoot[data-show="1"][data-dock="bottom"]) :is(#app,.ah-activity-host) > .inv-root {
   padding-bottom: calc(var(--inv-float-rail) + var(--inv-safe-bottom) + var(--inv-dev-height));
 }
 
@@ -261,7 +261,7 @@ body:has(#ahDevFreshRoot[data-show="1"][data-dock="bottom"]) #app > .inv-root {
   color: #e6edf2;
   font-family: system-ui, sans-serif;
 }
-body:has(#app > .inv-root) #invItemBack {
+body:has(:is(#app,.ah-activity-host) > .inv-root) #invItemBack {
   padding: max(8px, calc(var(--inv-safe-top) + 8px))
     max(8px, var(--inv-safe-right)) max(8px, var(--inv-safe-bottom)) max(8px, var(--inv-safe-left));
 }

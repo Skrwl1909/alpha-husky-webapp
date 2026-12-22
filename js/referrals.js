@@ -303,6 +303,7 @@
     lockScroll(true);
     document.body.classList.add("referral-open");
     const backdrop = el("div", "ah-ref-backdrop");
+    backdrop.id = "referralPanelBack";
     const modal = el("section", "ah-ref");
     modal.setAttribute("role", "dialog");
     modal.setAttribute("aria-modal", "true");
@@ -325,6 +326,16 @@
     document.addEventListener("keydown", _keyHandler);
     _root = backdrop;
     document.body.appendChild(backdrop);
+    window.navOpen?.("referralPanelBack", {
+      isOpen: () => !!_root?.isConnected,
+      close: () => unmount(true),
+      canClose: () => {
+        const preview = _root?.querySelector(".ref-preview-backdrop");
+        if (preview) { preview.remove(); return false; }
+        return true;
+      },
+      fallback: false,
+    });
   }
 
   function unmount(goHomeAfter = false) {
@@ -332,12 +343,11 @@
     _root = null;
     _state = null;
     _loadError = "";
-    try { window.navOpen?.(); } catch (_) {}
-    try { window.navCloseTop?.(); } catch (_) {}
+    try { window.navClose?.("referralPanelBack"); } catch (_) {}
     requestAnimationFrame(() => {
       window.dispatchEvent(new Event("resize"));
       try { window.Telegram?.WebApp?.expand?.(); } catch (_) {}
-      if (goHomeAfter) try { window.goHome?.(); } catch (_) {}
+      if (goHomeAfter) try { if (!window.HomeNav?.returnToContext?.() && !window.AH_NAV?.stack?.length) window.goHome?.(); } catch (_) {}
     });
   }
 

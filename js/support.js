@@ -5,6 +5,37 @@
   let _dbg = false;
   let _state = null;
   let _stateLoadedAt = 0;
+  let _stateScope = null, _identityRequest = null, _identityError = false;
+  const scope = () => {
+    const session=window.__ahAlphaAccountSession || null;
+    const token=String(session?.sessionToken || session?.session_token || "");
+    const signed=String(window.Telegram?.WebApp?.initData || "");
+    return token || signed ? [session,token,signed,window.Telegram?.WebApp?.initDataUnsafe?.user?.id] : null;
+  };
+  const sameScope = (a,b=scope()) => !!a && !!b && a.every((part,i)=>part===b[i]);
+  const emitIdentity = () => window.dispatchEvent(new Event("ah:wallet-identity-changed"));
+  function resetIdentity() {
+    _state=null;_stateLoadedAt=0;_stateScope=null;_identityRequest=null;_identityError=false;
+    emitIdentity();
+  }
+  function syncIdentityScope() {
+    if (_stateScope && !sameScope(_stateScope)) resetIdentity();
+  }
+  function acceptSupportState(value, requestScope=scope()) {
+    if (!sameScope(requestScope)) return false;
+    _state=value;_stateLoadedAt=Date.now();_stateScope=requestScope;_identityError=false;
+    emitIdentity();return true;
+  }
+  function getWalletIdentity() {
+    syncIdentityScope();
+    const token=_state?.token;
+    if (_identityRequest && sameScope(_identityRequest.scope) && !_state) return {status:"checking",verifiedHowl:false};
+    if (!sameScope(_stateScope) || typeof token?.linked !== "boolean") return {status:_identityError?"unavailable":"checking",verifiedHowl:false};
+    const verifiedHowl=token.linked===true && (token.verifiedLinked===true || token.verified===true)
+       && token.howlKnown===true && Number(token.checkedAt)>0 && Number(token.tier)>0
+       && token.configured===true && token.enabled===true && token.requiresRefresh!==true;
+    return {status:token.linked?"connected":"disconnected",verifiedHowl};
+  }
   let _openingPhantom = false;
   let _howlPayBusy = "";
   let _howlPayPollTimer = null;
@@ -562,6 +593,7 @@ It makes your presence visible.</div>
     if (!modal) return;
     modal.dataset.open = "0";
     modal.style.display = "none";
+    try { window.navClose?.("solanaWalletModal"); } catch (_) {}
   }
 
   function getWalletVerificationUrl() {
@@ -641,6 +673,7 @@ It makes your presence visible.</div>
     wireWalletModal();
     modal.style.display = "flex";
     modal.dataset.open = "1";
+    try { window.navOpen?.("solanaWalletModal", {isOpen:()=>modal.dataset.open==="1",close:closeWalletModal,fallback:false}); } catch (_) {}
   }
 
   function wireWalletModal() {
@@ -693,28 +726,35 @@ It makes your presence visible.</div>
   }
 
   async function refreshSupportState(opts = {}) {
+    const requestScope=scope();
+    if (!requestScope) throw new Error("NO_ACCOUNT_SCOPE");
+    syncIdentityScope();
     const perfT0 = window.__ahPerf?.now?.() || Date.now();
-    try {
-      const { force = false, reason = "auto" } = opts || {};
-      if (!force && _state && _stateLoadedAt && (Date.now() - _stateLoadedAt) < SUPPORT_STATE_STALE_MS) {
-        log("skip supporter/state; fresh cache", { reason, ageMs: Math.max(0, Date.now() - _stateLoadedAt) });
-        renderState(_state, opts);
-        return _state;
-      }
-
-      const apiPost = getApiPost();
-      if (!apiPost) throw new Error("NO_API_POST");
-
-      const out = await apiPost("/webapp/supporter/state", {});
-      if (!out || out.ok === false) throw new Error(out?.reason || "SUPPORT_STATE_FAILED");
-
-      _state = out.support || {};
-      _stateLoadedAt = Date.now();
-      renderState(_state, opts);
+    const { force = false, reason = "auto" } = opts || {};
+    if (!force && _state && sameScope(_stateScope) && _stateLoadedAt && (Date.now()-_stateLoadedAt)<SUPPORT_STATE_STALE_MS) {
+      log("skip supporter/state; fresh cache",{reason,ageMs:Date.now()-_stateLoadedAt});
+      renderState(_state,opts);
       return _state;
-    } finally {
-      perfAction("support_state", perfT0);
     }
+    if (_identityRequest && sameScope(_identityRequest.scope,requestScope)) return _identityRequest.promise;
+    const apiPost=getApiPost();
+    if (!apiPost) throw new Error("NO_API_POST");
+    const job={scope:requestScope,promise:null};
+    _identityRequest=job;_identityError=false;emitIdentity();
+    job.promise=Promise.resolve().then(async()=>{
+      const out=await apiPost("/webapp/supporter/state",{});
+      if (out?.ok!==true || typeof out.support?.token?.linked!=="boolean") throw new Error("SUPPORT_STATE_FAILED");
+      if (!acceptSupportState(out.support,requestScope)) throw new Error("ACCOUNT_CHANGED");
+      renderState(_state,opts);
+      return _state;
+    }).catch(error=>{
+      if(sameScope(requestScope)&&_identityRequest===job){_identityError=true;emitIdentity();}
+      throw error;
+    }).finally(()=>{
+      if (_identityRequest===job){_identityRequest=null;emitIdentity();}
+      perfAction("support_state",perfT0);
+    });
+    return job.promise;
   }
 
   function renderStarsState(stars) {
@@ -1119,8 +1159,7 @@ It makes your presence visible.</div>
     if (!res || res.ok === false) throw new Error(res?.reason || "REFRESH_FAILED");
 
     try {
-      _state = res.support || _state || {};
-      _stateLoadedAt = Date.now();
+      acceptSupportState(res.support || _state || {});
       renderState(_state);
       if (!opts.silent) await refreshProfileViews();
       return res;
@@ -1139,8 +1178,7 @@ It makes your presence visible.</div>
     if (!res || res.ok === false) throw new Error(res?.reason || "CLAIM_FAILED");
 
     try {
-      _state = res.support || _state || {};
-      _stateLoadedAt = Date.now();
+      acceptSupportState(res.support || _state || {});
       renderState(_state);
       await refreshProfileViews();
       try { tg?.HapticFeedback?.notificationOccurred?.("success"); } catch (_) {}
@@ -1161,8 +1199,7 @@ It makes your presence visible.</div>
     if (!res || res.ok === false) throw new Error(res?.reason || "UNLINK_FAILED");
 
     try {
-      _state = res.support || _state || {};
-      _stateLoadedAt = Date.now();
+      acceptSupportState(res.support || _state || {});
       renderState(_state);
       await refreshProfileViews();
       try { tg?.HapticFeedback?.notificationOccurred?.("success"); } catch (_) {}
@@ -1655,6 +1692,7 @@ It makes your presence visible.</div>
     _apiPost = apiPost || _apiPost;
     _dbg = !!dbg;
     wireClicks();
+    syncIdentityScope();
     renderTopbarWallet(_state || {});
     if (!_state && getApiPost()) {
       void refreshSupportState({ reason: "init" }).catch((err) => log("initial support state failed:", err));
@@ -1662,7 +1700,7 @@ It makes your presence visible.</div>
     return true;
   }
 
-  async function open() {
+  async function open(options = {}) {
     init({});
 
     const back = el("supportBack");
@@ -1678,8 +1716,17 @@ It makes your presence visible.</div>
     back.dataset.open = "1";
     document.body.classList.add("ah-sheet-open");
     document.body.style.overflow = "hidden";
-    document.body.style.touchAction = "none";
-    try { window.navOpen?.("supportBack"); } catch (_) {}
+    document.body.style.touchAction = "manipulation";
+    try { window.navOpen?.("supportBack", {isOpen:()=>back.style.display==="flex",close:()=>{back.style.display="none";delete back.dataset.open;document.body.classList.remove("ah-sheet-open");document.body.style.overflow="";document.body.style.touchAction="";window.navClose?.("supportBack");}}); } catch (_) {}
+
+    // The Home wallet action opens the existing Solana lane directly; the
+    // normal Support directory action still shows the complete Support sheet.
+    if (options.focusWallet === true) {
+      const lane = back.querySelector(".ah-support-token");
+      if (lane) requestAnimationFrame(() => {
+        if (back.style.display === "flex") lane.scrollIntoView({block:"start", behavior:"auto"});
+      });
+    }
 
     setText("supportStarsStatus", "Checking Stars support status...");
     setText("supportTokenStatus", "Believe holder lane is in preparation.");
@@ -1702,4 +1749,7 @@ It makes your presence visible.</div>
   window.Support = window.Support || {};
   window.Support.init = init;
   window.Support.open = open;
+  window.Support.getWalletIdentity=getWalletIdentity;
+  window.Support.resetIdentity=resetIdentity;
+  window.Support.refreshIdentity=()=>refreshSupportState({reason:"home_identity"}).catch(()=>null);
 })();
