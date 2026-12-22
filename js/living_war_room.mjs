@@ -1,5 +1,5 @@
 import {factionAppearance,parseFront} from '../world-map-v3/24v-rc1/js/shattered-front.js?v=4';
-import {projectWorldIntel} from '../world-map-v3/24v-rc1/js/world-intel.mjs?v=2';
+import {projectWorldIntel,factionDirectiveContext} from '../world-map-v3/24v-rc1/js/world-intel.mjs?v=3';
 import {frontReadDenied,readyFrontSector,reviewFrontSector} from '../world-map-v3/24v-rc1/js/frontier-command.mjs?v=1';
 
 const doctrine=Object.freeze({
@@ -43,7 +43,7 @@ export function mountWarRoom(root,{read,open,scope,faction,onReturn=()=>{}},host
  const command=node('div','lwr-command'), grid=node('div','lwr-grid');
  grid.setAttribute('aria-label','Theater sectors');
  const sectorDetail=node('div','lwr-sector-detail');
- const note=node('p','lwr-note','Personal PvE is separate from shared influence. Your contribution limit and latest vote are not reported here.');
+ const note=node('p','lwr-note','Personal PvE completion persists separately. One account’s qualifying contribution per 48-hour window; your own remaining contribution and latest vote are not exposed by the server.');
  const actions=node('div','lwr-actions');
  const refreshBtn=button('Refresh situation',()=>void refresh());
  actions.append(refreshBtn);
@@ -68,14 +68,17 @@ export function mountWarRoom(root,{read,open,scope,faction,onReturn=()=>{}},host
   rendered=key;
   const focused=document.activeElement?.dataset?.lwrSector;
   const available=data?.options||[];
-  command.replaceChildren(node('small','lwr-tag',available.length?'RECOMMENDED OBJECTIVE':'COMMAND INTENT'));
+  command.replaceChildren(node('small','lwr-tag',data?.personalRecommendation?'PERSONAL RECOMMENDATION':'AVAILABLE OPERATIONS'));
   if(data?.directive){
    const d=data.directive, block=node('div','lwr-directive');
-   block.append(node('small','lwr-tag','SHARED FACTION DIRECTIVE · OPTIONAL'),node('strong',null,d.name),node('p',null,d.reason+' This is a shared focus, not a new reward or requirement.'));
+   block.append(node('small','lwr-tag','SHARED FACTION DIRECTIVE · OPTIONAL'),node('strong',null,d.name),node('p',null,d.reason+' This front-wide focus is shared by all factions, not based on your personal progress.'));
+   const context=factionDirectiveContext(data,faction);
+   if(context)block.append(node('p','lwr-faction-impact',context.name+' · window influence '+context.tally+'/'+context.cap+(context.owner?' · currently holds sector':'')),node('p',null,context.note));
    command.prepend(block);
   }
   if(available.length){
    for(const [i,item] of available.entries()){
+    if(i===1&&data.personalRecommendation)command.append(node('small','lwr-tag','OTHER AVAILABLE OPERATIONS'));
     const line=node('div',i===0?'lwr-primary':'lwr-alternative');
     line.append(node('strong',null,item.name),node('p',null,item.goal+(item.personalComplete?'':' Your personal objective is still open.')));
     const review=button('Review '+item.name,()=>void reviewSector(item.id));
