@@ -130,7 +130,8 @@
         ? await window.Missions.firstSignalState()
         : await getApiPost()("/webapp/missions/state", { run_id: makeRunId("first_signal_state") });
       const payload = missionPayload(out);
-      if (strict && (out?.ok === false || !(payload.firstSignal || payload.first_signal))) throw new Error("First Signal refresh unavailable");
+      if (strict && out?.ok === false) throw Object.assign(new Error("First Signal refresh unavailable"), {code:"unavailable"});
+      if (strict && !(payload.firstSignal || payload.first_signal)) throw Object.assign(new Error("Invalid First Signal state"), {code:"contract"});
       _firstSignalMission = payload.firstSignal || payload.first_signal || null;
     } catch (e) {
       if (strict) throw e;
@@ -163,7 +164,9 @@
       const out = await apiPost("/webapp/tutorial/state", {
         run_id: makeRunId("tutorial_state")
       });
-      if (strict && (!out || out.ok === false)) throw new Error("Tutorial refresh unavailable");
+      if (strict && out?.ok === false) throw Object.assign(new Error("Tutorial refresh unavailable"), {code:"unavailable"});
+      if (strict && (!out?.data || typeof out.data.finished !== "boolean" || !Array.isArray(out.data.completed_steps)))
+        throw Object.assign(new Error("Invalid Tutorial state"), {code:"contract"});
       _tutorial = normalizeTutorialPayload(out);
       log("tutorial state", _tutorial);
       return _tutorial;

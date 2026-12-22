@@ -1438,7 +1438,12 @@
 
     try {
       const raw = await apiPost("/webapp/cta/state", {});
-      if (options.strict && (!raw || raw.ok === false)) throw new Error("CTA refresh unavailable");
+      if (options.strict) {
+        const payload = unwrapPayload(raw);
+        if (raw?.ok === false) throw Object.assign(new Error("CTA refresh unavailable"), {code:"unavailable"});
+        if (!payload || !Object.hasOwn(payload,"primary") || !Array.isArray(payload.highlights) || (payload.primary !== null && !normalizePrimary(payload.primary)))
+          throw Object.assign(new Error("Invalid CTA state"), {code:"contract"});
+      }
       try {
         const fs = window.Onboarding && typeof window.Onboarding.getFirstSignal === "function"
           ? window.Onboarding.getFirstSignal()

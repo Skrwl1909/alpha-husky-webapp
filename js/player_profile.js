@@ -931,7 +931,7 @@
     const body = back.querySelector(".pp-body");
     if (body) body.innerHTML = `<div class="pp-empty">Loading profile...</div>`;
     back.style.display = "flex";
-    try { global.navOpen?.("playerProfileBack"); } catch (_) {}
+    try { global.navOpen?.("playerProfileBack", {close,isOpen:()=>S.backEl?.style.display === "flex",fallback:false}); } catch (_) {}
     try {
       const player = await loadProfile(uid);
       if (requestId !== S.requestId) return false;

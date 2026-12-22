@@ -1171,13 +1171,17 @@
     });
     await loadState({ force: shouldForce, reason: alreadyOpen ? "open_already_visible" : "open" });
     render();
-    if (S.backEl) S.backEl.style.display = "flex";
+    if (S.backEl) {
+      S.backEl.style.display = "flex";
+      window.navOpen?.("mailboxBack", {close,isOpen,fallback:false});
+    }
     markSeenNow();
   }
 
   function close() {
     fieldFocus = null;
     if (S.backEl) S.backEl.style.display = "none";
+    window.navClose?.("mailboxBack");
   }
 
   function clearPolling() {

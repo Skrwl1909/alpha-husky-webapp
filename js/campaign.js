@@ -157,6 +157,7 @@
     ["hubBack", "charBack"].forEach(function hide(id) {
       var el = document.getElementById(id);
       if (!el || el.style.display === "none") return;
+      if (id === "hubBack" && document.body.classList.contains("ah-home-active")) { global.HubPremium?.closeSystems?.({restoreFocus:false}); return; }
       el.style.display = "none";
       delete el.dataset.open;
       try { global.navClose && global.navClose(id); } catch (_) {}
@@ -1819,8 +1820,10 @@
   }
 
   function api(path, body) {
-    if (typeof STATE.apiPost !== "function") return Promise.reject(new Error("apiPost missing"));
-    return STATE.apiPost(path, body || {});
+    // Home may request state immediately after profile, before deferred Campaign.init.
+    const post = STATE.apiPost || global.S?.apiPost || global.apiPost;
+    if (typeof post !== "function") return Promise.reject(Object.assign(new Error("Campaign transport not ready"), {code:"session"}));
+    return post(path, body || {});
   }
 
   async function loadState(options) {
@@ -1840,6 +1843,9 @@
 
     log("load state", { force: force, reason: reason });
     STATE.loadPromise = api("/webapp/campaign/state", {}).then(function onLoaded(out) {
+      if (options?.strict && (out?.ok !== true || typeof out.eligible !== "boolean" ||
+          (out.eligible && (!out.campaign || typeof out.campaign !== "object"))))
+        throw Object.assign(new Error("Invalid Campaign state"), {code:out?.ok === false ? "unavailable" : "contract"});
       STATE.payload = out || { ok: true, eligible: false, show: false, reason: "EMPTY" };
       STATE.lastLoadAt = Date.now();
       notifyAcceptedState();

@@ -257,6 +257,11 @@
     const bottomMap = find('#ahBottomNav [data-go="map"]');
 
     if (id === "character") {
+      if (document.body.classList.contains("ah-home-active")) {
+        const character = find('#hubBack [data-action="character"]');
+        if (character) return { step: "hero", target: character };
+        return { step: "directory", target: find('#hubBack .lh-secondary [data-hub-open-systems]') };
+      }
       if (hub && closeHub) return { step: "close_hub", target: closeHub };
       return { step: "hero", target: find("#heroFrame") };
     }
@@ -280,6 +285,7 @@
         next = find(".map-v2-back");
         if (next) return { step: "sections", target: next };
       }
+      if (document.body.classList.contains("ah-home-active")) return { step: "map", target: find('#hubBack .lh-primary [data-go="map"]') };
       if (hub && closeHub) return { step: "close_hub", target: closeHub };
       return { step: "map", target: bottomMap };
     }

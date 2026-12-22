@@ -327,6 +327,9 @@
       if (section === "pack" && pack) scroll.scrollTop = pack.getBoundingClientRect().top - scroll.getBoundingClientRect().top - 8;
     }
     paintFooter(section);
+    if (document.body.classList.contains("ah-home-active")) window.navOpen?.(DRAWER_ID, {
+      isOpen:isSystemsOpen, close:() => closeSystems(), fallback:false
+    });
     return true;
   }
   function closeSystems(opts) {
@@ -343,6 +346,7 @@
     root.classList.remove("ahp-systems-open");
     $$("[data-hub-open-systems],[data-hub-open-pack]", root).forEach(el => el.setAttribute("aria-expanded", "false"));
     paintFooter("hub");
+    if (document.body.classList.contains("ah-home-active")) window.navClose?.(DRAWER_ID);
     return true;
   }
 
@@ -351,15 +355,19 @@
     const element = $("#ahnSignalLoading", root);
     const btn = root.querySelector("[data-hub-retry]");
     const escape = root.querySelector("[data-hub-signal-systems]");
+    const failed = ["error","network","session","contract","unavailable"].includes(kind);
     if (!element) return;
     root.dataset.signalReady = kind === "ready" ? "1" : "0";
     element.dataset.state = kind;
-    if (btn) btn.hidden = kind !== "error";
+    if (btn) btn.hidden = !failed;
     if (escape) escape.hidden = kind === "ready" || kind === "loading";
     const wave = element.querySelector(".ahn-loading-wave");
     if (wave) wave.hidden = kind !== "loading" && kind !== "slow";
     const message = element.querySelector("span:not(.ahn-loading-wave)");
-    if (message) message.textContent = kind === "error"
+    if (message) message.textContent = kind === "session" ? "Your session could not be verified. Reopen the game or retry."
+      : kind === "contract" ? "Objective response was incomplete. You can still explore."
+      : kind === "network" ? "Connection unavailable. You can still explore."
+      : kind === "unavailable" || kind === "error"
       ? "Could not sync your current objective."
       : kind === "slow" ? "Taking longer than usual. You can still explore."
         : kind === "none" ? "No confirmed objective right now."
@@ -405,7 +413,7 @@
         if (!isOpen()) return success;
         status.hidden = success || !warm;
         status.textContent = success ? "" : "Last confirmed · refresh unavailable";
-        if (!signalConfirmed || !v4()) signalStatus(signalConfirmed ? "ready" : "error");
+        if (!signalConfirmed || !v4()) signalStatus(signalConfirmed ? "ready" : (window.StoryDelivery?.hubObjectiveIssue?.() || "error"));
         syncStoryPriority();
         return success;
       }).finally(() => {
@@ -421,6 +429,12 @@
     if (scroll) scroll.scrollTop = 0;
   }
 
+  function confirmedFaction() {
+    const subject = window.AHPlayerIdentity?.currentRecord?.();
+    if (subject && ["faction","faction_key","factionKey"].some(key => Object.hasOwn(subject,key)))
+      return window.FactionIdentity?.get(subject.faction ?? subject.faction_key ?? subject.factionKey) || null;
+    return window.Factions?.getMyFactionKey?.() || null;
+  }
   function openExistingRoute(key) {
     // Existing open methods often return void on success. Do not report them
     // unavailable merely because they have no boolean return value.
@@ -430,7 +444,7 @@
       case "map": open = home?.openMap; break;
       case "inventory": open = home?.openInventory; break;
       case "factions": {
-        const member=window.Factions?.getMyFactionKey?.();
+        const member=confirmedFaction();
         if(member && typeof window.FactionHQ?.open==="function"){
           void Promise.resolve(window.FactionHQ.open()).catch(err=>console.warn("[HubNetworkV2] Faction HQ failed",err));
           return true;
@@ -531,7 +545,12 @@
       }
       const pack = event.target.closest("[data-hub-open-pack]");
       if (pack && root.contains(pack)) { openSystems({section:"pack", opener:pack}); return; }
-      if (event.target.closest('[data-hub-nav="hub"]')) { closeSystems({restoreFocus:false}); focusNetwork(); paintFooter("hub"); return; }
+      if (event.target.closest('[data-hub-nav="hub"]')) {
+        if (document.body.classList.contains("ah-home-active") && !isSystemsOpen()) {
+          openSystems({opener:event.target.closest('[data-hub-nav="hub"]')});
+        } else { closeSystems({restoreFocus:false}); focusNetwork(); paintFooter("hub"); }
+        return;
+      }
       routeClicked(event);
     });
     root.addEventListener("keydown", (event) => {
@@ -552,6 +571,16 @@
       paintV4Header();
       paintV4Activity();
       void refreshInventoryAttention();
+    });
+    window.addEventListener("ah:hero-return", () => {
+      if (!isOpen()) return;
+      paintV4Header();
+      paintV4Activity();
+      void syncCanonicalSignal();
+    });
+    window.addEventListener("online", () => {
+      // Reconnection is a new connection event, not an automatic retry loop.
+      if (isOpen() && !root.inert) void syncCanonicalSignal();
     });
     window.addEventListener("ah:browser-guest-ready", () => {
       if (isOpen()) void syncCanonicalSignal();
@@ -579,7 +608,7 @@
     resetDeck();
     const n=root.querySelector(".ahn-node--factions");
     if(n){
-      const member=!!window.Factions?.getMyFactionKey?.();
+      const member=!!confirmedFaction();
       const label=n.querySelector(".ahn-node-label");
       const sub=n.querySelector(".ahn-node-sub");
       if(label)label.textContent=member?"Faction HQ":"Factions";
