@@ -2,8 +2,9 @@ const embedded=new URLSearchParams(location.search).get('embedded')==='1';
 let hostAPI=null;try{if(embedded)hostAPI=window.frameElement?.frontierHost||null}catch{}
 import {atlasRenderer} from './atlas.js?v=render-continuity-v2';
 import {timedFetch} from './resource.js';
-import {makeIntel,statusText,styleLocation} from './frontier-intel.js?v=faction-purpose-v3';
-import {projectFrontier} from './progression.js?v=world-reclamation-v1-faction-intel-v1-relay-field-v1';
+import {makeIntel,statusText,styleLocation} from './frontier-intel.js?v=consequence-v1';
+import {projectFrontier} from './progression.js?v=consequence-v1';
+import {projectWorldIntel,personalConsequence} from './world-intel.mjs?v=4';
 
 const R=[
  {id:'citadel',name:'Citadel',code:'CTL',description:'Command, treasury and Pack infrastructure.',count:'7 landmarks',short:'CITADEL',pins:{alpha_network_hq:'HQ',alpha_den:'DEN',vault_forge:'FORGE',howl_treasury:'TREASURY',chain_gate:'GATE',abandoned_wallets:'WALLETS',testnet_wastes_dojo:'DOJO'}},
@@ -193,7 +194,10 @@ function refreshTerritoryDetail(){
   territoryCopy($('entry-faction-intel'),territoryStatus(sector)+(sector?' · Window influence: '+territoryInfluence(sector):''));
   $('entry-faction-intel').hidden=false;
   territoryCopy($('entry-description'),territoryPlaces[focus].description);
-  territoryCopy($('entry-territory-personal'),personal+pressure);
+  const receipt=personalConsequence(projectWorldIntel(intelView));
+  territoryCopy($('entry-territory-personal'),personal+pressure+
+    (receipt?.id===focus?' · '+receipt.own+'. '+receipt.note:''));
+
   $('entry-territory-personal').hidden=false;
   const action=$('enter-place');
   action.disabled=entryBusy||blockEntry(focus);

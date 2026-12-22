@@ -1,5 +1,6 @@
 // Read-only projection and single-flight native routing. No credentials leave the host.
-import {projectFrontier,REGION_NODES,NODE_IDS} from './progression.js?v=world-reclamation-v1-faction-intel-v1-relay-field-v1';
+import {projectFrontier,REGION_NODES,NODE_IDS} from './progression.js?v=consequence-v1';
+import {projectFieldFootprint} from './world-intel.mjs?v=4';
 import {parseFront} from "./shattered-front.js?v=4";
 import {reviewFrontSector} from "./frontier-command.mjs?v=1";
 const safe=fn=>{try{return fn()}catch{return null}};
@@ -8,8 +9,8 @@ const denied=r=>[401,403].includes(r?.status??r?.statusCode)||['unauthorized','f
 const validFoundation=f=>f&&f.version===1&&Number.isSafeInteger(f.revision)&&f.revision>=0&&['solo-1','solo-2','ally-koda','full-broken-signal','completed'].includes(f.foundationStage);
 export function createGameSession({host,readFoundation,readPets=null,readShatteredFront=null,openNode,openSurface,openFieldBrief,onFallback,readAccount=()=>null}){
  if(![readFoundation,openNode,openSurface,onFallback].every(f=>typeof f==='function'))throw Error('Native callbacks required');
- let disposed=false,suspended=false,busy=false,generation=0,foundation=null,petSnapshot=null,front=null,pressure=null,frontStale=false,frontStatus='pending',account=readAccount(),last='',view=null,queued=false,refreshQueued=false;const listeners=new Set(),off=[];
- function checkAccount(){const next=readAccount();if(next!==account){account=next;foundation=null;petSnapshot=null;front=null;pressure=null;frontStale=false;frontStatus='pending';generation++;onFallback();return false}return true}
+ let disposed=false,suspended=false,busy=false,generation=0,foundation=null,petSnapshot=null,front=null,pressure=null,footprint=null,frontStale=false,frontStatus='pending',account=readAccount(),last='',view=null,queued=false,refreshQueued=false;const listeners=new Set(),off=[];
+ function checkAccount(){const next=readAccount();if(next!==account){account=next;foundation=null;petSnapshot=null;front=null;pressure=null;footprint=null;frontStale=false;frontStatus='pending';generation++;onFallback();return false}return true}
  function publish(){if(disposed||suspended||!checkAccount())return;const catalogList=safe(()=>host.MapRuntimeData?.getCatalog?.()?.nodes)||safe(()=>host.DATA?.nodes)||[];
  const catalog=Object.fromEntries((Array.isArray(catalogList)?catalogList:[]).filter(n=>NODE_IDS.includes(n?.id)).map(n=>[n.id,n]));
  const entryAccess=Object.fromEntries(Object.entries(catalog).map(([id,node])=>[id,safe(()=>host.MapActivityRouter?.entryAccess?.(id,node))]));
@@ -21,6 +22,7 @@ export function createGameSession({host,readFoundation,readPets=null,readShatter
  // Absence is confirmed only if a valid response explicitly contains null.
  if(!petSnapshot&&foundation&&Object.hasOwn(foundation,'equippedPet')&&pet===null)view.companionKnown=true;
  const now=Date.now()/1000;
+ view.footprint=footprint;
  view.shatteredFrontStatus=frontStatus;
  view.shatteredFront=front?{...front,stale:frontStale||(front.resolution!==null&&front.resolution<=now),
    personalPvePressure:pressure?.until>now?pressure.value:null}:null;
@@ -32,7 +34,8 @@ export function createGameSession({host,readFoundation,readPets=null,readShatter
  // expires at its own Field Ops rotation, not the faction window.
  function applyFoundation(x){
   foundation=validFoundation(x)?x:null;
-  if(!foundation)return;
+  if(!foundation){footprint=null;return;}
+  footprint=projectFieldFootprint(foundation);
   const field=foundation.fieldOps,until=field?.board?.nextRotationAt,value=field?.region?.pressure;
   pressure=Number.isSafeInteger(value)&&value>=0&&value<=3&&
     Number.isSafeInteger(field?.board?.cycleId)&&field.board.cycleId===field?.region?.cycleId&&
@@ -43,14 +46,14 @@ export function createGameSession({host,readFoundation,readPets=null,readShatter
   const ticket=++generation;
   const accept=()=>!disposed&&!suspended&&ticket===generation&&checkAccount();
   const f=read(readFoundation).then(x=>{if(accept()){applyFoundation(x);publish()}},err=>{
-   if(accept()){foundation=null;if(denied(err))pressure=null;publish()}
+   if(accept()){foundation=null;if(denied(err)){pressure=null;footprint=null;}publish()}
   });
   const p=readPets?read(readPets).then(x=>{if(accept()&&x&&typeof x==='object'&&!Array.isArray(x)){petSnapshot=x;publish()}},()=>{}):null;
   function updateFront(x){
    if(!accept())return;
    const next=parseFront(x);
    if(next){front=next;frontStale=false;frontStatus='ready'}
-   else if(denied(x)||(x?.schema==='shattered-front.v1'&&x.available===false)){front=null;pressure=null;frontStale=false;frontStatus='unavailable'}
+   else if(denied(x)||(x?.schema==='shattered-front.v1'&&x.available===false)){front=null;pressure=null;footprint=null;frontStale=false;frontStatus='unavailable'}
    else if(front){frontStale=true}
    else frontStatus='error';
    publish();
@@ -75,5 +78,5 @@ export function createGameSession({host,readFoundation,readPets=null,readShatter
    return await reviewFrontSector({read:readShatteredFront,open:openFieldBrief,current,id});
   }catch{return false}finally{busy=false}
  },
- fallback(){if(!disposed)onFallback()},dispose(){if(disposed)return;disposed=true;generation++;foundation=null;petSnapshot=null;front=null;pressure=null;view=null;listeners.clear();for(const fn of off)safe(fn);off.length=0}});
+ fallback(){if(!disposed)onFallback()},dispose(){if(disposed)return;disposed=true;generation++;foundation=null;petSnapshot=null;front=null;pressure=null;footprint=null;view=null;listeners.clear();for(const fn of off)safe(fn);off.length=0}});
 }

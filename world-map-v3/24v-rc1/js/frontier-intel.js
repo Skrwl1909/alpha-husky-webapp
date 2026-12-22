@@ -1,5 +1,5 @@
-import {projectFrontier,ACCESS_LABELS,attachFrontierProgression} from './progression.js?v=world-reclamation-v1-faction-intel-v1-relay-field-v1';
-import {projectWorldIntel} from './world-intel.mjs?v=3';
+import {projectFrontier,ACCESS_LABELS,attachFrontierProgression} from './progression.js?v=consequence-v1';
+import {projectWorldIntel,personalConsequence} from './world-intel.mjs?v=4';
 const embedded=new URLSearchParams(location.search).get('embedded')==='1';
 const QA_PROFILES={}; // QA profiles intentionally excluded from game runtime
 const el=(tag,cls,txt)=>{let x=document.createElement(tag);if(cls)x.className=cls;if(txt!=null)x.textContent=txt;return x};
@@ -15,8 +15,11 @@ export function makeIntel(onChange,{reviewWarTable,inspectSector}={}){
  warning.setAttribute('role','status');
  const directive=el('p','world-intel-availability');
  const personalRecommendation=el('p','world-intel-availability');
+ const footprint=el('div','world-intel-consequence');
+ const footprintTitle=el('b','','MY FOOTPRINT · LAST CONFIRMED OPERATION'),footprintOwn=el('p','intel-empty'),footprintShared=el('p','intel-empty'),footprintNote=el('p','intel-empty');
+ footprint.append(footprintTitle,footprintOwn,footprintShared,footprintNote);
  const rows=el('div','world-intel-rows'), fast=el('div','world-intel-fast'), cells=new Map();
- situation.append(head,condition,clock,player,directive,personalRecommendation,availability,fast,rows,warning);
+ situation.append(head,condition,clock,player,footprint,directive,personalRecommendation,availability,fast,rows,warning);
  const progress=el('div','intel-grid');
  consoleBody.append(situation,progress);
  let progressKey='';
@@ -25,6 +28,11 @@ export function makeIntel(onChange,{reviewWarTable,inspectSector}={}){
   const model=profile==='game'?projectWorldIntel(view):null;
   situation.hidden=!model;
   if(!model){rows.replaceChildren();fast.replaceChildren();cells.clear();warning.textContent='';return}
+  const receipt=personalConsequence(model);
+  footprint.hidden=!receipt;
+  write(footprintOwn,receipt?.own??'');
+  write(footprintShared,receipt?.current??'');
+  write(footprintNote,receipt?.note??'');
   const stale=model.status==='last-confirmed';
   write(condition,(stale?'Last confirmed view. ':model.status==='syncing'?'Operations syncing. ':'')+
     'Regional control: '+(model.control??'none'));
@@ -76,7 +84,7 @@ export function makeIntel(onChange,{reviewWarTable,inspectSector}={}){
   summary.textContent=game?(view.shatteredFront?'Current operations and confirmed impact':'Your companion, Pack Mastery, and missions'):sample?QA_PROFILES[profile].label:'Player progression unavailable';
   by('intel-profile').parentElement.hidden=game;by('intel-profile').parentElement.nextElementSibling.hidden=game;
   displayWorld();
-  const key=JSON.stringify([profile,view.companion,view.companionKnown,view.mastery,view.operations,view.relayField]);
+  const key=JSON.stringify([profile,view.companion,view.companionKnown,view.mastery,view.operations,view.relayField,view.footprint,!!view.shatteredFront]);
   if(progressKey===key){onChange(view,profile);return;}
   progressKey=key;
   progress.replaceChildren();
@@ -107,7 +115,7 @@ export function makeIntel(onChange,{reviewWarTable,inspectSector}={}){
    const field=el('div','op-row');
    field.append(el('b','','Relay Recovery · Field Ops'));
    if(relay.objective)field.append(el('p','','Available in the current Field Ops rotation. Recover the relay during a signal window.'));
-   if(relay.lastRecovery){
+   if(relay.lastRecovery&&!personalConsequence(projectWorldIntel(view))){
     const {before,after}=relay.lastRecovery;
     field.append(el('p','','Last confirmed recovery. Your Field Ops pressure: '+before+' → '+after+'. This result does not change territory control.'));
    }

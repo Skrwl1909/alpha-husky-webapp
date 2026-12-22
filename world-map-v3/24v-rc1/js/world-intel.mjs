@@ -7,6 +7,36 @@ const sectorRoles=Object.freeze({
  recon_outpost:'Reconnaissance · intercept the enemy courier before it escapes.',
  supply_approach:'Logistics · survive the assault on the supply approach.'
 });
+// The authenticated Foundation response returns only the latest Field Ops receipt.
+// This is NOT a history index or proof of a Shattered Front vote.
+const footprintMissions=Object.freeze({
+ 'field-relay-recovery':'signal_recovery','field-relay-hold':'defense_line',
+ 'field-relay-intercept':'recon_outpost','field-rearguard':'supply_approach'
+});
+export function projectFieldFootprint(foundation,now=Date.now()/1000){
+ if(foundation?.version!==1||foundation.foundationStage!=='completed')return null;
+ const r=foundation.fieldOps?.lastResult,c=r?.settlementReceipt;
+ if(!r||!Object.hasOwn(footprintMissions,r.missionId)||r.victory!==true||
+    r.regionalApplied!==true||r.firstCycleSecure!==true||
+    typeof r.runId!=='string'||!r.runId||c?.runId!==r.runId||c.missionId!==r.missionId||
+    c.status!=='CONFIRMED'||c.version!==1||c.rewardMode!=='earned'||
+    !/^tops_settle_[a-f0-9]{64}$/.test(c.receiptId??'')||
+    !Number.isSafeInteger(r.recordedAt)||r.recordedAt<=0||r.recordedAt>now+60)return null;
+ const pressure=x=>Number.isSafeInteger(x)&&x>=0&&x<=3;
+ return {id:footprintMissions[r.missionId],recordedAt:r.recordedAt,
+   pressure:pressure(r.pressureBefore)&&pressure(r.pressureAfter)?[r.pressureBefore,r.pressureAfter]:null};
+}
+export function personalConsequence(intel){
+ const r=intel?.footprint,s=intel?.sectors.find(x=>x.id===r?.id);
+ if(!s||!r||!Number.isSafeInteger(r.recordedAt)||r.recordedAt<=0||r.recordedAt>8.64e12)return null;
+ const date=new Date(r.recordedAt*1000).toISOString().slice(0,16).replace('T',' ')+' UTC';
+ const own=s.name+' · Field Ops victory recorded '+date+
+   (r.pressure?' · Your pressure at settlement: '+r.pressure[0]+' → '+r.pressure[1]:'');
+ const current=(intel.status==='confirmed'?'Shared sector now: ':'Last reported shared sector: ')+
+   s.control+' · Window influence: '+s.windowInfluence;
+ const next=intel.status==='confirmed'&&intel.resolution?'Control resolves '+new Date(intel.resolution*1000).toISOString().slice(0,16).replace('T',' ')+' UTC.':'Current resolution and availability need verification.';
+ return {id:s.id,own,current,note:'Your individual faction contribution is not reported by the server. The shared tally does not prove your vote. '+next};
+}
 export function projectWorldIntel(view, now=Date.now()/1000){
  const front=view?.shatteredFront;
  if(!front)return null;
@@ -33,6 +63,7 @@ export function projectWorldIntel(view, now=Date.now()/1000){
   personalRecommendation:personal?{id:personal.id,name:personal.name}:null,
   status:stale?'last-confirmed':pending?'syncing':'confirmed',
   resolution,control,
+  footprint:view.footprint??null,
   pressure:Number.isInteger(front.personalPvePressure)?front.personalPvePressure:null,
   sectors
  };
