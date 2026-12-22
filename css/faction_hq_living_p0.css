@@ -907,3 +907,7 @@
 #factionHQLivingP0[data-hq-stage="2"] .lhq-terminal,#factionHQLivingP0[data-hq-stage="5"] .lhq-reactor{display:block}
 #factionHQLivingP0:has(+ #factionHQRoot:is([data-hq-view="front"],[data-hq-view="pack"])) .lhq-infrastructure{display:none}
 
+.lwr-lunar{border-top:1px solid #7897a94d;padding-top:9px;margin-top:8px}
+.lwr-lunar h3{font-size:13px;margin:0 0 6px;color:#ebf3f8}
+.lwr-lunar-row{display:grid;gap:2px;margin:8px 0}
+.lwr-lunar-row p{margin:0;font-size:12px;line-height:1.4;color:#d7e7f0}

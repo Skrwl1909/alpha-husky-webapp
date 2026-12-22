@@ -85,6 +85,17 @@ try{
   const room=page.locator('.lwr');
   await room.getByText('Living War Room',{exact:true}).waitFor();
   const primary=room.locator('.lwr-primary');
+  await page.evaluate(expiry=>{
+   window.LunarWorld.ingest({worldLunarState:{source:'bloodmoon_lunar_foundation',phase:'rising',nextPhase:'convergence',nextTransitionAt:expiry+3600,syncStatus:'synchronized'}});
+   window.LunarWorld.setPreviewPhase('full_blood_moon');
+  },expiry);
+  const lunar=room.locator('.lwr-lunar');
+  assert.equal(await lunar.locator('.lwr-lunar-row').count(),3);
+  assert.match(await lunar.locator('.lwr-lunar-row').nth(0).innerText(),/illuminated/);
+  assert.match(await lunar.locator('.lwr-lunar-row').nth(1).innerText(),/Rising/);
+  assert.doesNotMatch(await lunar.locator('.lwr-lunar-row').nth(1).innerText(),/Full Blood Moon/);
+  await page.evaluate(()=>window.LunarWorld.clearPreview());
+
   const layout=await page.evaluate(()=>{
    const r=s=>document.querySelector(s).getBoundingClientRect(), head=r('.lhq-top'),scroll=r('.hq-v3-scroll'),nav=r('.hq-v3-command-nav');
    return {top:head.top,headerBottom:head.bottom,scrollTop:scroll.top,scrollBottom:scroll.bottom,navTop:nav.top,navBottom:nav.bottom,height:innerHeight};
@@ -94,6 +105,7 @@ try{
   await page.locator('.lwr-actions button').scrollIntoViewIfNeeded();
   assert(await page.locator('.lwr-actions button').evaluate(el=>el.getBoundingClientRect().bottom<=document.querySelector('.hq-v3-command-nav').getBoundingClientRect().top));
   await room.locator('.lwr-directive').waitFor();
+  assert.match(await lunar.locator('.lwr-lunar-row').nth(2).innerText(),/Next resolution/);
   await room.locator('.lwr-sector').first().click();
   assert.match(await room.locator('.lwr-sector-detail').innerText(),/Signal Relay/);
 
@@ -127,7 +139,8 @@ try{
    mode='expired';
    const old=room.getByRole('button',{name:'Review Signal Relay',exact:true});
    await old.waitFor();await old.click();
-   await room.getByText(/Briefing could not be verified/).waitFor();
+   await room.getByText(/Briefing could not be verified|Last confirmed situation/).waitFor();
+   assert.equal(await room.getByRole('button',{name:/^Review /}).count(),0);
    assert.equal(await page.locator('#tacticalOpsRoot').getAttribute('data-open'),'0');
    mode='normal';await room.getByRole('button',{name:'Refresh situation'}).click();
    await room.getByRole('button',{name:'Review Signal Relay',exact:true}).waitFor();
@@ -160,6 +173,7 @@ try{
    await room.getByText(/Session changed/).waitFor();
    await page.waitForTimeout(550);
    assert.equal(await room.locator('.lwr-sector').count(),0);
+   assert.equal(await lunar.isVisible(),false);
   }
   await page.locator('.hq-v3-command-nav button').filter({hasText:'PACK'}).click();
   await page.getByText('Weekly Signal',{exact:true}).waitFor();

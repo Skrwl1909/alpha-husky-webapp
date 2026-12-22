@@ -42,9 +42,9 @@
     clearFactionClasses(back);
     if(back){ delete back.dataset.hqFaction; delete back.dataset.hqLevel; }
   }
-  function lunarState(){ return global.LunarWorld?.getState?.()||null; }
+  function lunarState(){ const state=global.LunarWorld?.getLiveState?.(); return state&&(!state.nextTransitionAt||state.nextTransitionAt>Date.now()/1000)?state:null; }
   function lunarMarkup(state=lunarState()){
-    if(!state)return '<div class="lhq-lunar is-loading"><span class="lhq-lunar-kicker">LUNAR STATE</span><strong>SYNCING</strong></div>';
+    if(!state)return '<div class="lhq-lunar is-loading"><span class="lhq-lunar-kicker">BLOOD MOON · SERVER</span><strong>NOT CONFIRMED</strong></div>';
     const visuals=global.LunarWorld?.getVisuals?.(state)||{};
     const phase=String(state.phaseLabel||state.phase||"").toUpperCase();
     const countdown=String(global.LunarWorld?.countdownLabel?.(state)||"");
@@ -52,7 +52,7 @@
     const moon=String(visuals.moon||"");
     return '<div class="lhq-lunar" data-phase="'+esc(state.phase||"dormant")+'">'+
       (moon?'<img class="lhq-lunar-moon" src="'+esc(moon)+'" alt="" aria-hidden="true">':'')+
-      '<div class="lhq-lunar-copy"><span class="lhq-lunar-kicker">LUNAR STATE</span><strong>'+esc(phase||"DORMANT")+'</strong><small>'+esc(countdown)+'</small><em>FOCUS · '+esc(focus)+'</em></div></div>';
+      '<div class="lhq-lunar-copy"><span class="lhq-lunar-kicker">BLOOD MOON · SERVER</span><strong>'+esc(phase||"DORMANT")+'</strong><small>'+esc(countdown)+'</small><em>FOCUS · '+esc(focus)+'</em></div></div>';
   }
   function bindLunar(node){
     const host=node?.querySelector?.("[data-lhq-lunar-host]");
@@ -60,7 +60,7 @@
     const paint=(state)=>{ if(!host.isConnected)return; host.innerHTML=lunarMarkup(state); };
     paint(lunarState());
     if(typeof global.LunarWorld?.subscribe==="function"){
-      lunarUnsubscribe=global.LunarWorld.subscribe((state)=>paint(state),{emitCurrent:true});
+      lunarUnsubscribe=global.LunarWorld.subscribe(()=>paint(lunarState()),{emitCurrent:true});
     }
     try{ void global.LunarWorld?.refresh?.({force:false}); }catch(_){}
   }
