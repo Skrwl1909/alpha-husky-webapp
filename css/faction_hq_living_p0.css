@@ -911,3 +911,7 @@
 .lwr-lunar h3{font-size:13px;margin:0 0 6px;color:#ebf3f8}
 .lwr-lunar-row{display:grid;gap:2px;margin:8px 0}
 .lwr-lunar-row p{margin:0;font-size:12px;line-height:1.4;color:#d7e7f0}
+
+/* One historical receipt inside FRONT, not an additional navigation surface. */
+.lwr-footprint{display:grid;gap:4px;padding:8px 10px;border-left:2px solid var(--faction-color,#aadce9);background:#0a1724e0;font-size:12px;line-height:1.4}
+.lwr-footprint[hidden]{display:none}

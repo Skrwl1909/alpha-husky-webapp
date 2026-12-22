@@ -1,3 +1,4 @@
+import {projectFieldFootprint} from './world-intel.mjs?v=4';
 /** Read-only frontier view. No API calls, storage, account identifiers or game writes.
  * Source contract: MapRuntimeData, AHMap, MapObjectiveResolver, WorldExploration,
  * Equipped's active pet contract, and confirmed Tactical Ops progression.
@@ -134,7 +135,7 @@ export function projectFrontier(raw={}){
   }
   regions[region]=ids.length?{...highest,objective,known}:{tone:'locked',label:'Uncharted',score:-1,objective:false,known:0};
  }
- return {companion:comp.pet,companionKnown:comp.known,mastery,operations,locations,regions,relayField:relayFieldProjection(progression,Math.floor(Date.now()/1000))};
+ return {companion:comp.pet,companionKnown:comp.known,mastery,operations,locations,regions,footprint:projectFieldFootprint(progression),relayField:relayFieldProjection(progression,Math.floor(Date.now()/1000))};
 }
 /** Same-document integration only. Inject *fresh* authenticated state from the
  * existing pet/tactical owners. No implicit fetch, no debug store as authority.

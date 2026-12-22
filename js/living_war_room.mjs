@@ -1,6 +1,6 @@
 import {lunarThreeClockView} from '../world-map-v3/24v-rc1/js/lunar-intel.mjs?v=3';
 import {factionAppearance,parseFront} from '../world-map-v3/24v-rc1/js/shattered-front.js?v=4';
-import {projectWorldIntel,factionDirectiveContext} from '../world-map-v3/24v-rc1/js/world-intel.mjs?v=3';
+import {projectWorldIntel,factionDirectiveContext,projectFieldFootprint,personalConsequence} from '../world-map-v3/24v-rc1/js/world-intel.mjs?v=4';
 import {frontReadDenied,readyFrontSector,reviewFrontSector} from '../world-map-v3/24v-rc1/js/frontier-command.mjs?v=1';
 
 const doctrine=Object.freeze({
@@ -10,8 +10,8 @@ const doctrine=Object.freeze({
  pack_burners:'Take the initiative. Keep the pressure on.',
 });
 
-export function warRoomView(front,now=Date.now()/1000){
- const intel=projectWorldIntel({shatteredFront:front},now);
+export function warRoomView(front,now=Date.now()/1000,footprint=null){
+ const intel=projectWorldIntel({shatteredFront:front,footprint},now);
  if(!intel)return null;
  // A known incomplete personal objective is a real reason to choose a sector.
  // Equal candidates retain server/catalog order and are offered as alternatives.
@@ -19,7 +19,7 @@ export function warRoomView(front,now=Date.now()/1000){
  return {...intel,options:options.slice(0,3)};
 }
 
-export function mountWarRoom(root,{read,open,scope,faction,onReturn=()=>{}},host=window){
+export function mountWarRoom(root,{read,readFoundation,open,scope,faction,onReturn=()=>{}},host=window){
  const document=root.ownerDocument;
  const node=(tag,cls,content)=>{
   const el=document.createElement(tag);
@@ -33,6 +33,7 @@ export function mountWarRoom(root,{read,open,scope,faction,onReturn=()=>{}},host
  const identity=factionAppearance(faction);
  if(!identity||!scope()){root.textContent='Faction signal unavailable.';return {dispose(){}};}
  const originalScope=scope();
+ let footprint=null,receiptInflight=null,receiptEpoch=0;
  let front=null,state='loading',busy=false,inTactical=false,dead=false,inflight=null,rendered='',observer=null,timer=null,scopeTimer=null,selected=null,problem='';
  const alive=()=>!dead&&root.isConnected&&scope()===originalScope;
  const header=node('header','lwr-heading');
@@ -43,10 +44,14 @@ export function mountWarRoom(root,{read,open,scope,faction,onReturn=()=>{}},host
  const message=node('p','lwr-status');message.setAttribute('role','status');
  const command=node('div','lwr-command'), grid=node('div','lwr-grid');
  grid.setAttribute('aria-label','Theater sectors');
+ const receiptPanel=node('div','lwr-footprint');
+ const receiptTitle=node('small','lwr-tag','MY FOOTPRINT · LAST CONFIRMED OPERATION');
+ const receiptOwn=node('p'),receiptShared=node('p','lwr-faction-impact'),receiptNote=node('p','lwr-note');
+ receiptPanel.append(receiptTitle,receiptOwn,receiptShared,receiptNote);receiptPanel.hidden=true;
  const sectorDetail=node('div','lwr-sector-detail');
  const note=node('p','lwr-note','Personal PvE completion persists separately. One account’s qualifying contribution per 48-hour window; your own remaining contribution and latest vote are not exposed by the server.');
  const actions=node('div','lwr-actions');
- const refreshBtn=button('Refresh situation',()=>void refresh());
+ const refreshBtn=button('Refresh situation',()=>{void refresh();void refreshReceipt();});
  actions.append(refreshBtn);
  const lunarPanel=node('section','lwr-lunar');lunarPanel.setAttribute('aria-label','Lunar intelligence');
  const lunarRows=['ASTRONOMICAL MOON','IN-GAME BLOOD MOON','FACTION CONFLICT WINDOW'].map(label=>{
@@ -54,7 +59,7 @@ export function mountWarRoom(root,{read,open,scope,faction,onReturn=()=>{}},host
   row.append(node('small','lwr-tag',label),value);return {row,value};
  });
  lunarPanel.append(node('h3',null,'Lunar Intel'),...lunarRows.map(x=>x.row),node('p','lwr-note','Independent clocks. Moon phase does not alter sector control or battle rules.'));
- root.replaceChildren(header,motto,message,command,grid,sectorDetail,note,lunarPanel,actions);
+ root.replaceChildren(header,motto,message,command,receiptPanel,grid,sectorDetail,note,lunarPanel,actions);
  const utc=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'UTC'});
  const at=t=>utc.format(new Date(t))+' UTC';
  let lunarCache='',lunarTimer=null;
@@ -75,11 +80,16 @@ export function mountWarRoom(root,{read,open,scope,faction,onReturn=()=>{}},host
  function draw(){
   if(dead)return;
   if(!alive()){
-   front=null;state='changed';selected=null;problem='';
+   front=null;footprint=null;state='changed';selected=null;problem='';
    sigil.hidden=true;title.querySelector('small').textContent='SHATTERED FRONT';motto.hidden=true;
   }
   paintLunar();
-  const data=warRoomView(front);
+  const data=warRoomView(front,Date.now()/1000,footprint);
+  const consequence=personalConsequence(data);
+  receiptPanel.hidden=!consequence;
+  for(const [el,copy] of [[receiptOwn,consequence?.own],[receiptShared,consequence?.current],[receiptNote,consequence?.note]])
+   if(el.textContent!==(copy??''))el.textContent=copy??'';
+
   const labels={loading:'Reading the current front…',error:'Situation unavailable. Refresh to retry.',
    unavailable:'Shattered Front is unavailable for this session.',changed:'Session changed. Reopen HQ to see the current front.'};
   const status=data?(data.status==='confirmed'?'Confirmed situation':data.status==='syncing'?'Synchronizing operations · briefing unavailable':'Last confirmed situation · briefing unavailable')+
@@ -128,6 +138,22 @@ export function mountWarRoom(root,{read,open,scope,faction,onReturn=()=>{}},host
   sectorDetail.hidden=!active;sectorDetail.textContent=active?active.name+' · '+active.strategy+' '+(active.isInRotation?'Review its briefing above when ready.':'No confirmed operation here right now.'):'';
   if(focused)command.querySelector('[data-lwr-sector="'+focused+'"]:not(:disabled)')?.focus({preventScroll:true});
  }
+ function refreshReceipt(){
+  if(!alive()||inTactical||typeof readFoundation!=='function')return;
+  if(receiptInflight)return receiptInflight;
+  const ticket=++receiptEpoch;
+  const current=()=>alive()&&!inTactical&&ticket===receiptEpoch;
+  const clearIfDenied=r=>{if(frontReadDenied(r))footprint=null;};
+  const pending=Promise.resolve().then(readFoundation).then(result=>{
+   if(!current())return;
+   if(result?.ok===true)footprint=projectFieldFootprint(result.data);
+   else clearIfDenied(result);
+  },err=>{if(current())clearIfDenied(err);}).finally(()=>{
+   if(receiptInflight===pending){receiptInflight=null;draw();}
+  });
+  receiptInflight=pending;
+  return pending;
+ }
  function refresh(){
   if(!alive()||inTactical){draw();return;}
   if(inflight)return inflight;
@@ -139,7 +165,7 @@ export function mountWarRoom(root,{read,open,scope,faction,onReturn=()=>{}},host
   if(!alive())return;
   const next=parseFront(result);
   if(next){front=next;state='ready';}
-  else if(frontReadDenied(result)||(result?.schema==='shattered-front.v1'&&result.available===false)){front=null;state='unavailable';}
+  else if(frontReadDenied(result)||(result?.schema==='shattered-front.v1'&&result.available===false)){receiptEpoch++;receiptInflight=null;front=null;footprint=null;state='unavailable';}
   else if(front)front={...front,stale:true};
   else state='error';
  }
@@ -150,6 +176,7 @@ export function mountWarRoom(root,{read,open,scope,faction,onReturn=()=>{}},host
   if(!alive())return draw();
   if(front)front={...front,stale:true};
   draw();
+  void refreshReceipt();
   void refresh()?.then(()=>{
    if(alive()&&selected)command.querySelector('[data-lwr-sector="'+selected+'"]:not(:disabled)')?.focus({preventScroll:true});
   });
@@ -158,7 +185,7 @@ export function mountWarRoom(root,{read,open,scope,faction,onReturn=()=>{}},host
   if(!alive()||busy||inTactical||host.navigator?.onLine===false)return;
   const sector=readyFrontSector(front,id);
   if(!sector)return draw();
-  selected=id;busy=true;problem='Checking the current rotation and briefing…';draw();
+  selected=id;busy=true;receiptEpoch++;receiptInflight=null;problem='Checking the current rotation and briefing…';draw();
   const accepted=await reviewFrontSector({read,id,expectedMission:sector.missionId,current:alive,open});
   busy=false;
   if(!alive())return draw();
@@ -172,14 +199,15 @@ export function mountWarRoom(root,{read,open,scope,faction,onReturn=()=>{}},host
    }else resume();
   }else{
    if(front)front={...front,stale:true};
-   await refresh();
+   await refresh();void refreshReceipt();
    if(alive())problem='Briefing could not be verified. Check Tactical Ops for requirements or an accepted operation.';
   }
   draw();
  }
  function visibility(){if(!document.hidden)void refresh();}
  function offline(){if(front)front={...front,stale:true};draw();}
- const events=[['online',refresh],['offline',offline],['ah:profile-updated',refresh]];
+ const refreshAll=()=>{void refresh();void refreshReceipt();};
+ const events=[['online',refreshAll],['offline',offline],['ah:profile-updated',refreshAll]];
  events.forEach(([event,fn])=>host.addEventListener(event,fn));
  document.addEventListener('visibilitychange',visibility);
  timer=host.setInterval(()=>{if(!document.hidden)void refresh();},45000);
@@ -187,9 +215,9 @@ export function mountWarRoom(root,{read,open,scope,faction,onReturn=()=>{}},host
   if(!alive())draw();
   else if(front&&!front.stale&&front.resolution<=Date.now()/1000){front={...front,stale:true};draw();void refresh();}
  },1000);
- draw();void refresh();
+ draw();void refresh();void refreshReceipt();
  return {dispose(){
-  dead=true;front=null;observer?.disconnect();
+  dead=true;front=null;footprint=null;observer?.disconnect();
   host.clearInterval(timer);host.clearInterval(scopeTimer);host.clearInterval(lunarTimer);lunarUnsubscribe?.();events.forEach(([event,fn])=>host.removeEventListener(event,fn));
   document.removeEventListener('visibilitychange',visibility);
  }};

@@ -700,11 +700,12 @@ function _contribSummaryLegacy(c) {
     if(!target || _warRoom)return;
     if(!faction || !current()){target.textContent="Faction signal unavailable. Reopen HQ to retry.";return;}
     try {
-      const module = await import("./living_war_room.mjs?v=4");
+      const module = await import("./living_war_room.mjs?v=5");
       if(!current() || _warRoom) return;
       _warRoom = module.mountWarRoom(target,{
         faction,scope:()=>current()?account:null,onReturn:()=>{if(ticket===_warGeneration)_coverWarRoom(false);},
         read:()=>_apiPost("/webapp/tactical-foundation/shattered-front",{}),
+        readFoundation:()=>_apiPost("/webapp/tactical-foundation/state",{}),
         open:async(mission,stillSelected)=>{
           await window.ensureTacticalOpsLoaded?.(_apiPost,_tg || window.Telegram?.WebApp,false);
           if(!stillSelected())return false;
