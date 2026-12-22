@@ -6571,7 +6571,7 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
   <link rel="stylesheet" href="/css/item_prestige.css?v=reward-v1">
   <script src="/js/item_presentation.js?v=frost-ember-v1"></script>
   <script src="/js/player_identity_art.js?v=identity-v1-hearthkeeper"></script>
-  <script src="/js/player_appearance.js?v=identity-v1-hearthkeeper-equipped"></script>
+  <script src="/js/player_appearance.js?v=identity-v1-hearthkeeper-equipped-home-poster-v1"></script>
 </head>
 <body>
 <script>
@@ -6760,28 +6760,30 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
 
 
 <!-- Alpha Husky — Command Hub V4 (presentation only, real systems underneath) -->
-<div id="hubBack" class="ah-back ah-hub-premium ah-hub-network-v2 ah-hub-network-v3 ah-command-v4" style="display:none">
+<div id="hubBack" class="ah-back ah-hub-premium ah-hub-network-v2 ah-hub-network-v3 ah-command-v4 ah-living-hero-v1" style="display:none">
   <div class="ah-panel ah-hub-command-panel" role="dialog" aria-modal="true" aria-label="Alpha Husky command hub">
     <div class="ah-panel-hd ahn-header">
       <div class="ahn-header-brand">
-        <span class="ahn-header-crest" aria-hidden="true"><span class="ahn-glyph ahn-glyph--network-core"></span></span>
-        <div class="ah-hub-head-copy"><div class="ah-title">ALPHA HUSKY</div><div class="ah-hub-head-sub">Command Network</div></div>
+        <button class="ah4-identity" type="button" data-action="profile">
+          <img data-ah4-avatar alt="" width="64" height="64" decoding="async" hidden>
+          <span><strong data-ah4-name>Syncing identity…</strong><span data-pack-legacy="compact" hidden></span><small data-ah4-level hidden></small><small data-ah4-xp hidden></small><progress data-ah4-progress max="1" value="0" aria-label="XP toward next level" hidden></progress><span class="lh-faction" data-lh-faction hidden><img data-lh-sigil alt="" width="20" height="20" hidden><span data-lh-faction-name></span></span></span>
+        </button>
       </div>
       <div class="ah4-tools">
         <button class="ah4-tool" type="button" data-action="mailbox" aria-label="Open Field Mailbox" title="Field Mailbox" data-ah4-mail-entry><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3z M3 7l9 6 9-6"/></svg><span class="ah4-mail-label" aria-hidden="true">Mailbox</span><span data-ah4-mail-count hidden></span></button>
-        <button class="ah4-tool" type="button" data-action="arena_alerts" data-ah4-notifications hidden aria-label="Arena notification preferences" title="Arena notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18h14l-2-3v-4a5 5 0 0 0-10 0v4z M10 21h4"/></svg></button>
-        <button class="ah4-tool" type="button" data-action="quests" aria-label="Open Quest Board" title="Quest Board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4z M4 10h16 M8 3v5 M16 3v5 M8 14h2 M14 14h2"/></svg></button>
+        <button class="ah4-tool" type="button" data-action="stats" aria-label="Open stats and account sync" title="Stats &amp; Account Sync"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4l.7 3 2 .9 2.6-1.5 2 3.4-2.3 2v2.4l2.3 2-2 3.4-2.6-1.5-2 .9-.7 3h-4l-.7-3-2-.9-2.6 1.5-2-3.4 2.3-2v-2.4l-2.3-2 2-3.4 2.6 1.5 2-.9z M15 12a3 3 0 1 0-6 0 3 3 0 1 0 6 0z"/></svg></button>
       </div>
       <button class="ah-x" data-close="hubBack" aria-label="Close Hub" type="button">✕</button>
     </div>
     <main class="ah-panel-scroll ah-hub-command-body" id="ahnHubScroll">
-      <div class="ah4-brief">
-        <button class="ah4-identity" type="button" data-action="profile">
-          <img data-ah4-avatar src="/assets/images/hub_v4/howler-insignia.webp" alt="" width="64" height="64" decoding="async" loading="lazy">
-          <span><strong data-ah4-name>Field Record</strong><span data-pack-legacy="compact" hidden></span><small data-ah4-level hidden></small><small data-ah4-xp hidden></small><progress data-ah4-progress max="1" value="0" aria-label="XP toward next level" hidden></progress></span>
-        </button>
-        <button class="ah4-moon" type="button" data-hub-route="bloodmoon"><i aria-hidden="true"></i><span><strong>Blood Moon</strong><small data-ah4-phase>Open Tower</small></span></button>
-      </div>
+      <div class="lh-first-view">
+        <div class="lh-hero-stage" data-lh-stage data-art="pending">
+          <div class="lh-atmosphere" aria-hidden="true"></div>
+          <button class="lh-hero-tap" type="button" data-action="profile" aria-label="Open your Field Record">
+            <img data-lh-hero hidden alt="" decoding="async">
+            <span class="lh-hero-neutral" data-lh-neutral role="status">Syncing your character…</span>
+          </button>
+        </div>
       <section class="ahn-signal-card" aria-label="Current player objective">
         <div class="ahn-signal-top"><span><i aria-hidden="true"></i><span class="ahn-glyph ahn-glyph--signal" aria-hidden="true"></span> YOUR NEXT OBJECTIVE</span><span class="ahn-signal-identity">COMMAND BRIEF</span></div>
         <div class="ahn-signal-content" id="ahnSignalContent">
@@ -6798,6 +6800,13 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
           </div>
         </div>
       </section>
+      </div>
+      <div class="lh-secondary">
+        <button class="ah4-tool" type="button" data-action="arena_alerts" data-ah4-notifications hidden aria-label="Arena notification preferences" title="Arena notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18h14l-2-3v-4a5 5 0 0 0-10 0v4z M10 21h4"/></svg>Notifications</button>
+        <button type="button" data-hub-open-systems aria-controls="hubSystemsDrawer" aria-expanded="false">All Systems</button>
+        <button type="button" data-hub-scroll-pack>Strengthen Pack</button>
+        <button class="ah4-moon" type="button" data-hub-route="bloodmoon"><i aria-hidden="true"></i><span><strong>Blood Moon</strong><small data-ah4-phase>Open Tower</small></span></button>
+      </div>
       <section class="ah4-activity" aria-label="Living World activity" hidden>
         <h2>Living World</h2>
         <button type="button" data-action="mailbox" data-ah4-recognition hidden>New Pack recognition <span aria-hidden="true">›</span></button>
@@ -6805,17 +6814,18 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
         <button type="button" data-action="arena" data-ah4-live hidden>Live opponent waiting <span aria-hidden="true">›</span></button>
         <button type="button" data-action="quests" data-ah4-daily hidden>Daily objectives available <span aria-hidden="true">›</span></button>
       </section>
+      <details class="lh-more-activities" id="lhMoreActivities"><summary>More activities &amp; progression</summary>
       <div class="ahn-command-network" id="ahnNetworkStage">
         <section class="ahn-command-group" aria-labelledby="ahnDeployTitle">
           <h2 class="ahn-command-heading" id="ahnDeployTitle">Deploy</h2>
           <div class="ahn-command-deploy">
             <button type="button" class="ahn-node ahn-node--arena ah4-flagship" data-action="arena" aria-label="Open Pet Arena" aria-describedby="ahnPetArenaReason">
-              <img src="/assets/images/hub_v4/pet-arena-rivalry.webp" alt="" width="640" height="480" decoding="async">
+              <img src="/assets/images/hub_v4/pet-arena-rivalry.webp" alt="" width="640" height="480" decoding="async" loading="lazy">
               <span class="ahn-arena-waiting" data-pack-signal-status aria-live="polite" hidden>Opponent waiting</span>
               <span class="ah4-flag-copy"><strong>Pet Arena</strong><span id="ahnPetArenaReason">Companion duels</span><em>Enter Arena <b aria-hidden="true">›</b></em></span>
             </button>
             <button type="button" class="ahn-node ahn-node--ops ah4-flagship" data-action="tactical_ops" aria-label="Open Tactical Ops" aria-describedby="ah4OpsContext">
-              <img src="/assets/images/hub_v4/ops-command-room.webp" alt="" width="648" height="365" decoding="async">
+              <img src="/assets/images/hub_v4/ops-command-room.webp" alt="" width="648" height="365" decoding="async" loading="lazy">
               <span class="ah4-flag-copy"><strong>Tactical Ops</strong><span id="ah4OpsContext">Turn-based squad tactics</span><em>Open War Table <b aria-hidden="true">›</b></em></span>
             </button>
           </div>
@@ -6853,6 +6863,7 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
           </div>
         </section>
       </div>
+      </details>
     </main>
     <aside id="hubSystemsDrawer" class="ah-hub-systems-drawer" data-open="0" aria-hidden="true" aria-label="All Systems" inert>
       <div class="ah-hub-systems-head">
@@ -6987,12 +6998,12 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
         </section>
       </div>
     </aside>
-    <nav class="ahn-footer" aria-label="Hub quick navigation">
-      <button type="button" class="ahn-footer-item is-current" data-hub-nav="hub" aria-current="page"><span class="ahn-glyph ahn-glyph--home" aria-hidden="true"></span><small>HUB</small></button>
-      <button type="button" class="ahn-footer-item" data-hub-route="map"><span class="ahn-glyph ahn-glyph--war-map" aria-hidden="true"></span><small>MAP</small></button>
-      <button type="button" class="ahn-footer-item" data-action="arena" aria-label="Open Pet Arena"><span class="ahn-glyph ahn-glyph--pets" aria-hidden="true"></span><small>PET ARENA</small></button>
-      <button type="button" class="ahn-footer-item" data-hub-scroll-pack aria-label="Go to Strengthen Your Pack"><span class="ahn-glyph ahn-glyph--pack-comms" aria-hidden="true"></span><small>PACK</small></button>
-      <button type="button" class="ahn-footer-item" data-action="profile"><span class="ahn-glyph ahn-glyph--profile" aria-hidden="true"></span><small>PROFILE</small></button>
+    <nav class="ahn-footer lh-primary" aria-label="Primary navigation">
+      <button type="button" class="ahn-footer-item ah-navbtn" data-go="map" data-hub-route="map"><span class="ah-ico" aria-hidden="true"></span><small>Map</small></button>
+      <button type="button" class="ahn-footer-item ah-navbtn" data-go="missions" data-action="missions"><span class="ah-ico" aria-hidden="true"></span><small>Missions</small></button>
+      <button type="button" class="ahn-footer-item ah-navbtn" data-go="tactical_ops" data-action="tactical_ops"><span class="ah-ico" aria-hidden="true"></span><small>Tactical</small></button>
+      <button type="button" class="ahn-footer-item ah-navbtn" data-go="quests" data-action="quests"><span class="ah-ico" aria-hidden="true"></span><small>Quests</small></button>
+      <button type="button" class="ahn-footer-item ah-navbtn is-current" data-go="hub" data-hub-nav="hub" aria-current="page"><span class="ah-ico" aria-hidden="true"></span><small>Hub</small></button>
     </nav>
   </div>
 </div>
@@ -8187,7 +8198,7 @@ body.bc-open #ahCommunityBtn{
     var q = encodeURIComponent(String(ver || "dev"));
     var link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "/css/hub_premium.css?v=" + q + "-hub-network-concentric-v1-reward-guide-p3b1-hub-v3-live-core-pack-signal-presence-v1-frostbound-discovery-p0-arena-alerts-v1-command-hub-v4-s26-polish-v1-identity-v1-clear-next-step-b-field-guides-v1";
+    link.href = "/css/hub_premium.css?v=" + q + "-hub-network-concentric-v1-reward-guide-p3b1-hub-v3-live-core-pack-signal-presence-v1-frostbound-discovery-p0-arena-alerts-v1-command-hub-v4-s26-polish-v1-identity-v1-clear-next-step-b-field-guides-v1-living-hero-v1-chamber-v1";
     document.head.appendChild(link);
   })(window.WEBAPP_VER);
   </script>
@@ -11286,7 +11297,7 @@ async function loadProfile(options) {
     const heroRepresentation = window.AHPlayerIdentity?.resolve(p, { variant:"fullBody", privateSelf:true });
     const heroImage = document.getElementById("player-skin");
     const neutralArt = "/assets/player_identity/unavailable.svg";
-    const actualArt = heroRepresentation?.src || neutralArt;
+    const actualArt = window.AHPlayerIdentity?.homePoster(heroRepresentation) || neutralArt;
     const bootPending = !window.__ahBootDefer?.ready;
     applyProfileSkin({
       ...(PROFILE.skin && typeof PROFILE.skin === "object" ? PROFILE.skin : {}),
@@ -13004,11 +13015,22 @@ function startPlayerBoot() {
       displayPlayerBoot("Could not load your character. Check your connection or reopen Alpha Husky, then retry.", true);
       return false;
     }
+    // Keep the existing explicit entry routes ahead of the normal authenticated
+    // home. Deep links are consumed only once; an account change returns home.
     window.__ahBootDefer.markReady(first.scope);
+    let explicitEntry = false;
     if (!bootRouteOpened) {
       bootRouteOpened = true;
-      if (sectionParam) void showSection(sectionParam);
-      try { window.routeTelegramStartParam?.(); } catch (_) {}
+      if (sectionParam) { explicitEntry = true; void showSection(sectionParam); }
+      try { explicitEntry = window.routeTelegramStartParam?.() === true || explicitEntry || !!window.getTelegramStartParam?.(); } catch (_) {}
+    }
+    const openLivingHome = () => {
+      if (!samePlayerScope(first.scope) || !window.__ahBootDefer?.ready) return;
+      window.HomeNav?.openHub?.();
+    };
+    if (!explicitEntry) {
+      if (window.HubPremium?.activate && window.HomeNav?.openTacticalOps && window.HomeNav?.openHub) openLivingHome();
+      else if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", openLivingHome, {once:true});
     }
     void loadPlayerState({ skipProfile:true });
     return true;
@@ -13736,7 +13758,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 </script>
   
 <script>document.write('<script src="/js/living_world.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
-<script>document.write('<script src="/js/hub_premium.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-first-impression-v1-field-guides-v1"><\/script>');</script>
+<script>document.write('<script src="/js/hub_premium.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-first-impression-v1-field-guides-v1-living-hero-v1-chamber-v1"><\/script>');</script>
 <script>document.write('<script src="/js/reward_guide_shell.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-p3c2-loot-authority-v1"><\/script>');</script>
 <script>document.write('<script src="/js/home_nav.js?v=navbar-v3-arena-engagement-v1-pet-entry-v1-' + encodeURIComponent(window.WEBAPP_VER) + '-first-impression-v1"><\/script>');</script>
 <script>document.write('<script src="/js/discovery_guide.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1') + '"><\/script>');</script>
