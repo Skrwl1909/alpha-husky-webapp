@@ -1260,6 +1260,15 @@ function Brief() {
   }
   const trainingSteps = !mission && onboardingEnabled ? encounter.steps : [];
   const rewardTruth = purpose?.rewardEligibility;
+  // Approach selection already lives in Intel. Surface the distinction before
+  // locking a new Intercept, but never predict a frozen revision or saved plan.
+  const showInterceptApproach = mission?.missionId === "field-relay-intercept" &&
+    mission.objective?.type === "INTERCEPT" && !savedRun && !chapterMode &&
+    fieldContext.reportVersion === 3 && rotationLive() &&
+    Boolean(field?.commander?.unlockedApproaches.includes("standard"));
+  const screenedInterceptAvailable = showInterceptApproach &&
+    progression?.vnextStartAvailable === true && field?.interceptRevisionAvailable === 2;
+  const southApproachUnlocked = field?.commander?.unlockedApproaches.includes("south") === true;
   const missionVisual = mission ? missionPresentation(mission) : { art: PRESENTATION.operationPlate, tone: "assault", label: "TACTICAL OPS" };
   const chapterRecovery = chapterMode && chapterActive?.recovery === "abandon_only";
   const deployActions = (
@@ -1314,6 +1323,12 @@ function Brief() {
             </p> : null}
             {deploymentWindow ? <p className="t-brief-purpose-meta" data-g4-brief-window="true">{resuming ? "ACCEPTED TIMING · " : ""}{deploymentWindow.text}</p> : null}
             {purpose && !fieldContext.masteryChallenge && !recoverBrief ? <p className="t-brief-purpose-meta"><b>WATCH FOR:</b> {hold?.copy ?? (mission?.missionId === "dead-relay-guardian" ? missionIntel : purpose.tacticalThreat)}</p> : null}
+            {showInterceptApproach ? <div aria-label="Deployment approach preview">
+              <p className="t-brief-purpose-meta"><b>STANDARD{selectedApproach === "standard" ? " · SELECTED" : ""}:</b> {screenedInterceptAvailable ? "Spread west to chase through north and center. A fast pursuit can expose the squad to the marksman." : DEPLOYMENT_APPROACHES.standard.copy}</p>
+              <p className="t-brief-purpose-meta"><b>SOUTH{selectedApproach === "south" && southApproachUnlocked ? " · SELECTED" : ""}{!southApproachUnlocked ? " · RANK 2 REQUIRED" : ""}:</b> {screenedInterceptAvailable ? "Group south to try blocking the exit; commits a defender and leaves the north exposed." : DEPLOYMENT_APPROACHES.south.copy}</p>
+              {southApproachUnlocked ? <button type="button" className="t-btn t-btn-ghost" onClick={() => setBriefTab("intel")}>COMPARE APPROACHES</button> : null}
+              <small>Choose in Intel before locking the squad. The server confirms your formation on review.</small>
+            </div> : null}
             {mission?.objective?.type==="INTERCEPT" && mission.objective.screenedEscape ? <p className="t-deploy-resume" data-intercept-formation="2"><b>SCREENED COURIER · FORMATION LOCKED</b><br />Rally and pursue for tempo, or use a mobile chase to limit exposure. A southern exit blockade buys time but commits a defender.</p> : mission?.missionId==="field-relay-intercept" && !resuming ? <p className="t-deploy-resume">Lock your squad to review server-confirmed conditions before combat. No turn begins during review.</p> : null}
           </div>
           {deployActions}
