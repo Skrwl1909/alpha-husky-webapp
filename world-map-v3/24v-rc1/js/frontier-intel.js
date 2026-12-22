@@ -1,5 +1,5 @@
 import {projectFrontier,ACCESS_LABELS,attachFrontierProgression} from './progression.js?v=world-reclamation-v1-faction-intel-v1-relay-field-v1';
-import {projectWorldIntel} from './world-intel.mjs?v=2';
+import {projectWorldIntel} from './world-intel.mjs?v=3';
 const embedded=new URLSearchParams(location.search).get('embedded')==='1';
 const QA_PROFILES={}; // QA profiles intentionally excluded from game runtime
 const el=(tag,cls,txt)=>{let x=document.createElement(tag);if(cls)x.className=cls;if(txt!=null)x.textContent=txt;return x};
@@ -14,8 +14,9 @@ export function makeIntel(onChange,{reviewWarTable,inspectSector}={}){
  const player=el('p','intel-empty'), availability=el('p','world-intel-availability'), warning=el('p','intel-empty');
  warning.setAttribute('role','status');
  const directive=el('p','world-intel-availability');
+ const personalRecommendation=el('p','world-intel-availability');
  const rows=el('div','world-intel-rows'), fast=el('div','world-intel-fast'), cells=new Map();
- situation.append(head,condition,clock,player,directive,availability,fast,rows,warning);
+ situation.append(head,condition,clock,player,directive,personalRecommendation,availability,fast,rows,warning);
  const progress=el('div','intel-grid');
  consoleBody.append(situation,progress);
  let progressKey='';
@@ -31,7 +32,9 @@ export function makeIntel(onChange,{reviewWarTable,inspectSector}={}){
     (stale?'Last reported resolution: ':'Next resolution: ')+new Date(model.resolution*1000).toISOString().slice(0,16).replace('T',' ')+' UTC');
   write(player,model.pressure===null?'Your Field Ops pressure: unconfirmed':'Your Field Ops pressure: '+model.pressure+'/3');
   directive.hidden=!model.directive;
-  write(directive,model.directive?'Shared faction directive · '+model.directive.name+' · '+model.directive.reason:'');
+  write(directive,model.directive?'Shared faction directive (front-wide) · '+model.directive.name+' · '+model.directive.reason:'');
+  personalRecommendation.hidden=!model.personalRecommendation;
+  write(personalRecommendation,model.personalRecommendation?'Personal recommendation · '+model.personalRecommendation.name+' · Your PvE objective is still open.':'');
   const available=model.sectors.filter(s=>s.isInRotation);
   write(availability,model.status!=='confirmed'?'Current operation availability unconfirmed.':
     available.length?'Available objectives':'No confirmed objectives in this rotation.');

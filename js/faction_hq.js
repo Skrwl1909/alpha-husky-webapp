@@ -700,7 +700,7 @@ function _contribSummaryLegacy(c) {
     if(!target || _warRoom)return;
     if(!faction || !current()){target.textContent="Faction signal unavailable. Reopen HQ to retry.";return;}
     try {
-      const module = await import("./living_war_room.mjs?v=2");
+      const module = await import("./living_war_room.mjs?v=4");
       if(!current() || _warRoom) return;
       _warRoom = module.mountWarRoom(target,{
         faction,scope:()=>current()?account:null,onReturn:()=>{if(ticket===_warGeneration)_coverWarRoom(false);},
@@ -3694,19 +3694,23 @@ const visibleFeed = _feedExpanded ? feed : feed.slice(0, 3);
   async function _upgrade() {
     if (!_apiPost) return;
     const run_id = _rid("hq:upgrade");
+    const scope=_warScope(),faction=_canonFaction(_viewModel?.fk||""),fromLevel=Number(_viewModel?.curLevel);
+    const sameView=()=>scope===_warScope()&&faction===_canonFaction(_viewModel?.fk||"")&&_back?.classList.contains("is-open");
 
     try {
       const r = await _apiPost("/webapp/faction/hq/upgrade", { run_id });
 
       if (r && r.ok) {
         try { _tg?.HapticFeedback?.notificationOccurred?.("success"); } catch (_) { }
-        const fromLevel = Number(_viewModel?.curLevel || 1);
-        const toLevel = Math.min(6, fromLevel + 1);
+        if(!sameView())return;
+        const toLevel=r.newLevel;
+        const confirmed=Number.isSafeInteger(toLevel)&&toLevel===r.data?.level&&toLevel>fromLevel&&_canonFaction(r.data?.faction)===faction;
+        if(!confirmed){await render();return;}
         const stageName = _hqAsset(toLevel)?.name || ("Level " + toLevel);
         try {
           globalThis.dispatchEvent?.(new CustomEvent("ah:faction-hq-upgrade-confirmed", {
             detail: {
-              faction: _viewModel?.fk || "",
+              faction,
               fromLevel,
               toLevel,
               stageName
@@ -3715,7 +3719,7 @@ const visibleFeed = _feedExpanded ? feed : feed.slice(0, 3);
         } catch (_) {}
         const reduced = !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
         await new Promise((resolve) => setTimeout(resolve, reduced ? 220 : 2300));
-        await render();
+        if(sameView())await render();
         return;
       }
 

@@ -42,9 +42,9 @@
     clearFactionClasses(back);
     if(back){ delete back.dataset.hqFaction; delete back.dataset.hqLevel; }
   }
-  function lunarState(){ return global.LunarWorld?.getState?.()||null; }
+  function lunarState(){ const state=global.LunarWorld?.getLiveState?.(); return state&&(!state.nextTransitionAt||state.nextTransitionAt>Date.now()/1000)?state:null; }
   function lunarMarkup(state=lunarState()){
-    if(!state)return '<div class="lhq-lunar is-loading"><span class="lhq-lunar-kicker">LUNAR STATE</span><strong>SYNCING</strong></div>';
+    if(!state)return '<div class="lhq-lunar is-loading"><span class="lhq-lunar-kicker">BLOOD MOON · SERVER</span><strong>NOT CONFIRMED</strong></div>';
     const visuals=global.LunarWorld?.getVisuals?.(state)||{};
     const phase=String(state.phaseLabel||state.phase||"").toUpperCase();
     const countdown=String(global.LunarWorld?.countdownLabel?.(state)||"");
@@ -52,7 +52,7 @@
     const moon=String(visuals.moon||"");
     return '<div class="lhq-lunar" data-phase="'+esc(state.phase||"dormant")+'">'+
       (moon?'<img class="lhq-lunar-moon" src="'+esc(moon)+'" alt="" aria-hidden="true">':'')+
-      '<div class="lhq-lunar-copy"><span class="lhq-lunar-kicker">LUNAR STATE</span><strong>'+esc(phase||"DORMANT")+'</strong><small>'+esc(countdown)+'</small><em>FOCUS · '+esc(focus)+'</em></div></div>';
+      '<div class="lhq-lunar-copy"><span class="lhq-lunar-kicker">BLOOD MOON · SERVER</span><strong>'+esc(phase||"DORMANT")+'</strong><small>'+esc(countdown)+'</small><em>FOCUS · '+esc(focus)+'</em></div></div>';
   }
   function bindLunar(node){
     const host=node?.querySelector?.("[data-lhq-lunar-host]");
@@ -60,7 +60,7 @@
     const paint=(state)=>{ if(!host.isConnected)return; host.innerHTML=lunarMarkup(state); };
     paint(lunarState());
     if(typeof global.LunarWorld?.subscribe==="function"){
-      lunarUnsubscribe=global.LunarWorld.subscribe((state)=>paint(state),{emitCurrent:true});
+      lunarUnsubscribe=global.LunarWorld.subscribe(()=>paint(lunarState()),{emitCurrent:true});
     }
     try{ void global.LunarWorld?.refresh?.({force:false}); }catch(_){}
   }
@@ -79,7 +79,7 @@
     try {
       const q=new URLSearchParams(global.location.search);
       const raw=Number(q.get("hqpreview")||0);
-      return [1,3,4,6].includes(raw)?raw:0;
+      return [1,2,3,4,5,6].includes(raw)?raw:0;
     } catch(_){ return 0; }
   }
   function previewEnabled(faction=""){ return previewLevel(faction)>0; }
@@ -112,8 +112,7 @@
     return cfg.progression[progressionAnchor(level)]||cfg.scene;
   }
   function previewStageName(faction="",level=1){
-    if(faction==="rogue_byte")return HQ_STAGE_BY_LEVEL[level]||"HQ ONLINE";
-    return "VISUAL STATE";
+    return HQ_STAGE_BY_LEVEL[level]||"HQ ONLINE";
   }
   function mount(detail={}){
     const realKey=factionKey(detail);
@@ -146,6 +145,7 @@
     node.setAttribute("data-hq-real-faction",realKey);
     node.setAttribute("data-hq-level",String(level));
     node.setAttribute("data-hq-visual-level",String(visualLevel));
+    node.dataset.hqStage=String(Math.min(6,level));
     if(cfg.progression) node.setAttribute("data-hq-progress-art","1");
     if(visualOnly) node.setAttribute("data-hq-preview","1");
     if(crossFactionPreview) node.setAttribute("data-hq-cross-faction-preview","1");
@@ -177,6 +177,10 @@
         <div class="lhq-growth-layer lhq-growth-l5"><span class="g-core-pulse"></span><span class="g-link l3"></span><span class="g-link l4"></span></div>
         <div class="lhq-growth-layer lhq-growth-l6"><span class="g-prestige"></span><span class="g-orbit o1"></span><span class="g-orbit o2"></span></div>
       </div>
+      <div class="lhq-infrastructure" aria-hidden="true">
+        <div class="lhq-structure lhq-terminal"><i></i><b></b><span></span><em></em></div>
+        <div class="lhq-structure lhq-reactor"><i></i><b></b><span></span><em></em></div>
+      </div>
       <div class="lhq-scan"></div>
       <div class="lhq-top">
         <div class="lhq-title-zone"><div class="lhq-title">${cfg.name} · HQ LV ${esc(level)}${forcedPreview?" · PREVIEW":""}</div><div class="lhq-creed">${cfg.creed}</div></div>
@@ -201,11 +205,11 @@
         </div>
         <div style="display:flex;gap:4px;align-items:center;justify-content:center;flex-wrap:wrap;">
           <span>LEVEL</span>
-          ${[1,3,4,6].map(v=>`<button type="button" data-hq-preview-level="${v}" aria-pressed="${forcedPreview===v?"true":"false"}">LV${v}</button>`).join("")}
+          ${[1,2,3,4,5,6].map(v=>`<button type="button" data-hq-preview-level="${v}" aria-pressed="${forcedPreview===v?"true":"false"}">LV${v}</button>`).join("")}
           <button type="button" data-hq-preview-level="live" aria-pressed="${!visualOnly?"true":"false"}">LIVE</button>
         </div>
       </div>`:""}
-      ${visualOnly?`<div class="lhq-preview-chip">VISUAL LAB · ${esc(cfg.name)} · LV ${esc(visualLevel)}</div>`:""}
+      ${visualOnly?`<div class="lhq-preview-chip">VISUAL LAB · ${esc(cfg.name)} · LV ${esc(level)} · ${esc(HQ_STAGE_BY_LEVEL[level]||"HQ")}</div>`:""}
       <button class="lhq-build" type="button" aria-label="${visualOnly?"HQ visual preview only":"Open HQ build progression"}" ${visualOnly?'aria-disabled="true" tabindex="-1"':""}>
         <span class="lhq-build-kicker">HQ BUILD</span>
         <span class="lhq-build-level">LV ${esc(level)} <b>→</b> ${level>=6?"MAX":`LV ${esc(nextLevel)}`}</span>
@@ -315,8 +319,9 @@
   function upgradeMoment(detail={}){
     const node=document.getElementById(ROOT_ID);
     if(!node||node.dataset.hqPreview==="1")return;
-    const fromLevel=Math.max(1,Number(detail.fromLevel||node.dataset.hqLevel||1)||1);
-    const toLevel=Math.max(fromLevel,Math.min(6,Number(detail.toLevel||fromLevel+1)||fromLevel+1));
+    const fromLevel=Number(detail.fromLevel),toLevel=Number(detail.toLevel);
+    if(factionKey(detail)!==node.dataset.hqRealFaction||!Number.isSafeInteger(fromLevel)||!Number.isSafeInteger(toLevel)||toLevel<=fromLevel||Number(node.dataset.hqLevel)!==fromLevel)return;
+    const reduced=!!global.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
     node.classList.remove("is-upgrading");
     void node.offsetWidth;
     node.classList.add("is-upgrading");
@@ -327,7 +332,9 @@
     fx.innerHTML='<div class="lhq-upgrade-surge"></div><div class="lhq-upgrade-copy"><small>HQ NETWORK EXPANDING</small><strong>LEVEL '+esc(toLevel)+' — '+esc(detail.stageName||"NEW STAGE")+' ONLINE</strong></div>';
     node.appendChild(fx);
     setTimeout(()=>{
+      if(!node.isConnected||document.getElementById(ROOT_ID)!==node)return;
       node.dataset.hqLevel=String(toLevel);
+      node.dataset.hqStage=String(Math.min(6,toLevel));
       const faction=String(node.dataset.faction||"");
       const cfg=CFG[faction];
       if(cfg?.progression){
@@ -338,7 +345,7 @@
       }
       const back=document.getElementById("factionHQBack");
       if(back)back.dataset.hqLevel=String(toLevel);
-    },850);
+    },reduced?0:850);
     setTimeout(()=>{ node.classList.remove("is-upgrading"); fx.remove(); },2600);
   }
   global.addEventListener("ah:faction-hq-rendered",(event)=>mount(event.detail||{}));

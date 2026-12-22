@@ -1,5 +1,6 @@
+import {lunarThreeClockView} from '../world-map-v3/24v-rc1/js/lunar-intel.mjs?v=3';
 import {factionAppearance,parseFront} from '../world-map-v3/24v-rc1/js/shattered-front.js?v=4';
-import {projectWorldIntel} from '../world-map-v3/24v-rc1/js/world-intel.mjs?v=2';
+import {projectWorldIntel,factionDirectiveContext} from '../world-map-v3/24v-rc1/js/world-intel.mjs?v=3';
 import {frontReadDenied,readyFrontSector,reviewFrontSector} from '../world-map-v3/24v-rc1/js/frontier-command.mjs?v=1';
 
 const doctrine=Object.freeze({
@@ -43,17 +44,41 @@ export function mountWarRoom(root,{read,open,scope,faction,onReturn=()=>{}},host
  const command=node('div','lwr-command'), grid=node('div','lwr-grid');
  grid.setAttribute('aria-label','Theater sectors');
  const sectorDetail=node('div','lwr-sector-detail');
- const note=node('p','lwr-note','Personal PvE is separate from shared influence. Your contribution limit and latest vote are not reported here.');
+ const note=node('p','lwr-note','Personal PvE completion persists separately. One account’s qualifying contribution per 48-hour window; your own remaining contribution and latest vote are not exposed by the server.');
  const actions=node('div','lwr-actions');
  const refreshBtn=button('Refresh situation',()=>void refresh());
  actions.append(refreshBtn);
- root.replaceChildren(header,motto,message,command,grid,sectorDetail,note,actions);
+ const lunarPanel=node('section','lwr-lunar');lunarPanel.setAttribute('aria-label','Lunar intelligence');
+ const lunarRows=['ASTRONOMICAL MOON','IN-GAME BLOOD MOON','FACTION CONFLICT WINDOW'].map(label=>{
+  const row=node('div','lwr-lunar-row'),value=node('p',null,'Reading…');
+  row.append(node('small','lwr-tag',label),value);return {row,value};
+ });
+ lunarPanel.append(node('h3',null,'Lunar Intel'),...lunarRows.map(x=>x.row),node('p','lwr-note','Independent clocks. Moon phase does not alter sector control or battle rules.'));
+ root.replaceChildren(header,motto,message,command,grid,sectorDetail,note,lunarPanel,actions);
+ const utc=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'UTC'});
+ const at=t=>utc.format(new Date(t))+' UTC';
+ let lunarCache='',lunarTimer=null;
+ function paintLunar(){
+  if(dead)return;
+  if(!alive()){lunarPanel.hidden=true;return;}
+  const now=Date.now();
+  const clocks=lunarThreeClockView({bloodMoon:host.LunarWorld?.getLiveState?.(),front},now);
+  const {astronomy:a,bloodMoon:b,conflict:c}=clocks;
+  const lines=[a.name+' · '+a.illumination+'% illuminated · Next full moon ≈ '+at(a.nextFullAt),
+   b?b.label+(b.at&&b.next?' · '+b.next+' '+at(b.at):' · Next transition not confirmed'):'Not confirmed',
+   c.at===null?'Not confirmed':(c.state==='confirmed'?'Next resolution: ':'Last confirmed resolution: ')+at(c.at)];
+  const next=JSON.stringify(lines);
+  if(next!==lunarCache){lunarCache=next;lines.forEach((line,i)=>lunarRows[i].value.textContent=line);}
+ }
+ const lunarUnsubscribe=host.LunarWorld?.subscribe?.(paintLunar,{emitCurrent:false});
+ lunarTimer=host.setInterval(paintLunar,60000);
  function draw(){
   if(dead)return;
   if(!alive()){
    front=null;state='changed';selected=null;problem='';
    sigil.hidden=true;title.querySelector('small').textContent='SHATTERED FRONT';motto.hidden=true;
   }
+  paintLunar();
   const data=warRoomView(front);
   const labels={loading:'Reading the current front…',error:'Situation unavailable. Refresh to retry.',
    unavailable:'Shattered Front is unavailable for this session.',changed:'Session changed. Reopen HQ to see the current front.'};
@@ -68,14 +93,17 @@ export function mountWarRoom(root,{read,open,scope,faction,onReturn=()=>{}},host
   rendered=key;
   const focused=document.activeElement?.dataset?.lwrSector;
   const available=data?.options||[];
-  command.replaceChildren(node('small','lwr-tag',available.length?'RECOMMENDED OBJECTIVE':'COMMAND INTENT'));
+  command.replaceChildren(node('small','lwr-tag',data?.personalRecommendation?'PERSONAL RECOMMENDATION':'AVAILABLE OPERATIONS'));
   if(data?.directive){
    const d=data.directive, block=node('div','lwr-directive');
-   block.append(node('small','lwr-tag','SHARED FACTION DIRECTIVE · OPTIONAL'),node('strong',null,d.name),node('p',null,d.reason+' This is a shared focus, not a new reward or requirement.'));
+   block.append(node('small','lwr-tag','SHARED FACTION DIRECTIVE · OPTIONAL'),node('strong',null,d.name),node('p',null,d.reason+' This front-wide focus is shared by all factions, not based on your personal progress.'));
+   const context=factionDirectiveContext(data,faction);
+   if(context)block.append(node('p','lwr-faction-impact',context.name+' · window influence '+context.tally+'/'+context.cap+(context.owner?' · currently holds sector':'')),node('p',null,context.note));
    command.prepend(block);
   }
   if(available.length){
    for(const [i,item] of available.entries()){
+    if(i===1&&data.personalRecommendation)command.append(node('small','lwr-tag','OTHER AVAILABLE OPERATIONS'));
     const line=node('div',i===0?'lwr-primary':'lwr-alternative');
     line.append(node('strong',null,item.name),node('p',null,item.goal+(item.personalComplete?'':' Your personal objective is still open.')));
     const review=button('Review '+item.name,()=>void reviewSector(item.id));
@@ -162,7 +190,7 @@ export function mountWarRoom(root,{read,open,scope,faction,onReturn=()=>{}},host
  draw();void refresh();
  return {dispose(){
   dead=true;front=null;observer?.disconnect();
-  host.clearInterval(timer);host.clearInterval(scopeTimer);events.forEach(([event,fn])=>host.removeEventListener(event,fn));
+  host.clearInterval(timer);host.clearInterval(scopeTimer);host.clearInterval(lunarTimer);lunarUnsubscribe?.();events.forEach(([event,fn])=>host.removeEventListener(event,fn));
   document.removeEventListener('visibilitychange',visibility);
  }};
 }

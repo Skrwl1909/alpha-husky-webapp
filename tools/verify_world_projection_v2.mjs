@@ -20,7 +20,7 @@ for (const [width,height] of [[320,690],[390,844],[430,870],[1120,820]]) {
  }
 }
 console.log('PASS same anchor for terrain and POIs, four viewports, retained range of scales, bounded panning, exact legacy transform');
-import {lunarAirView,lunarEventView,lunarFactionWindowView} from '../world-map-v3/24v-rc1/js/lunar-intel.mjs';
+import {lunarAirView,lunarEventView,lunarFactionWindowView,lunarThreeClockView} from '../world-map-v3/24v-rc1/js/lunar-intel.mjs';
 const event={phase:'rising',nextPhase:'convergence',nextTransitionAt:22,primaryFocus:{private:'not surfaced'}};
 assert.deepEqual(lunarEventView(event,21999),{label:'Rising',next:'Convergence',at:22000});
 assert.equal(lunarEventView(event,22000),null);
@@ -64,3 +64,14 @@ assert.deepEqual(lunarAirView(.5,0),{darkness:0,shine:0,shade:0,twilight:0});
 assert.deepEqual(lunarAirView(.5,.5),{darkness:.5,shine:.25,shade:.25,twilight:1});
 assert.deepEqual(lunarAirView(.25,1),{darkness:1,shine:.25,shade:.75,twilight:0});
 console.log('PASS three independent clocks, expired or pending faction resolutions, and twilight light envelope');
+
+const instant=Date.UTC(2026,11,22,10,30);
+const sample={phase:'rising',nextPhase:'convergence',nextTransitionAt:instant/1000+3600};
+const clocks=lunarThreeClockView({bloodMoon:sample,front:{resolution:instant/1000+7200}},instant);
+assert.equal(clocks.bloodMoon.at,instant+3600000);
+assert.equal(clocks.conflict.at,instant+7200000);
+assert(clocks.astronomy.nextFullAt>instant);
+assert.deepEqual(lunarThreeClockView({bloodMoon:{...sample,visualOnly:true}},instant).astronomy,clocks.astronomy);
+assert.equal(lunarThreeClockView({bloodMoon:{...sample,visualOnly:true}},instant).bloodMoon,null);
+assert.equal(lunarThreeClockView({},instant).conflict.state,'unconfirmed');
+console.log('PASS shared HQ astronomical source, independent server clocks, missing/preview states');

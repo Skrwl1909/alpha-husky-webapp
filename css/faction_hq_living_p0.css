@@ -891,3 +891,23 @@
   inset:var(--hq-safe-top) var(--hq-safe-right) var(--hq-safe-bottom) var(--hq-safe-left)!important;
 }
 #factionHQBack[class*="hq-living-"] .hq-v3-sheet-panel{max-height:100%!important}
+
+/* Modular physical infrastructure for the two intermediate art stages.
+   Existing faction-authored rooms remain unchanged for levels 1/3/4/6. */
+#factionHQLivingP0 .lhq-infrastructure{position:absolute;inset:0;pointer-events:none}
+#factionHQLivingP0 .lhq-structure{display:none;position:absolute;top:42%;width:clamp(32px,12vw,78px);height:clamp(54px,12vh,112px);background:linear-gradient(110deg,#222c32,#0c1218 68%,#48525a);border:2px solid #59646b;box-shadow:5px 6px 0 #10151b,0 10px 16px #000a;clip-path:polygon(9% 0,91% 0,100% 10%,100% 90%,91% 100%,9% 100%,0 90%,0 10%)}
+#factionHQLivingP0 .lhq-structure i{position:absolute;inset:12% 13% 48%;background:repeating-linear-gradient(0deg,#18242a 0 3px,rgba(var(--ew-gold),.75) 3px 4px);border:2px solid #78818a;box-shadow:inset 0 0 7px #000}
+#factionHQLivingP0 .lhq-structure b{position:absolute;inset:59% 16% 15%;background:repeating-linear-gradient(90deg,#171d22 0 4px,#3c474f 4px 6px);border:1px solid #6a757c}
+#factionHQLivingP0 .lhq-structure span,#factionHQLivingP0 .lhq-structure em{position:absolute;top:6%;width:4px;height:4px;background:#a6b3b8;box-shadow:0 0 3px #000}
+#factionHQLivingP0 .lhq-structure span{left:9%}#factionHQLivingP0 .lhq-structure em{right:9%}
+#factionHQLivingP0 .lhq-terminal{left:3%;transform:perspective(160px) rotateY(20deg) rotate(-2deg)}
+#factionHQLivingP0 .lhq-reactor{right:3%;width:clamp(36px,14vw,92px);height:clamp(67px,16vh,144px);transform:perspective(160px) rotateY(-20deg) rotate(2deg)}
+#factionHQLivingP0 .lhq-reactor i{inset:12% 24% 22%;border:3px solid #77828a;background:repeating-linear-gradient(0deg,#202b31 0 8px,rgba(var(--ew-gold),.75) 8px 12px);border-radius:16px;box-shadow:inset 0 0 8px #000,0 0 8px rgba(var(--ew-gold),.25)}
+#factionHQLivingP0 .lhq-reactor b{inset:auto 7% 7%;height:9%}
+#factionHQLivingP0[data-hq-stage="2"] .lhq-terminal,#factionHQLivingP0[data-hq-stage="5"] .lhq-reactor{display:block}
+#factionHQLivingP0:has(+ #factionHQRoot:is([data-hq-view="front"],[data-hq-view="pack"])) .lhq-infrastructure{display:none}
+
+.lwr-lunar{border-top:1px solid #7897a94d;padding-top:9px;margin-top:8px}
+.lwr-lunar h3{font-size:13px;margin:0 0 6px;color:#ebf3f8}
+.lwr-lunar-row{display:grid;gap:2px;margin:8px 0}
+.lwr-lunar-row p{margin:0;font-size:12px;line-height:1.4;color:#d7e7f0}
