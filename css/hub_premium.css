@@ -2761,3 +2761,42 @@ body.ah-home-active #app > .grid{visibility:hidden;pointer-events:none;}
   font-size:9px;line-height:14px;font-weight:800;text-shadow:none;
 }
 #hubBack.ah-living-hero-v1 .lh-primary [data-lh-dock-badge][hidden]{display:none!important;}
+
+/* Closure: the viewport, not async objective content, owns the scene framing.
+   Long objectives remain scrollable beneath an invariant portrait/camera. */
+#hubBack.ah-living-hero-v1[data-home-view=hero] #ahnHubScroll{
+  container-type:size;
+  overflow-anchor:none;
+}
+#hubBack.ah-living-hero-v1 .lh-first-view{
+  background:#071218;
+}
+#hubBack.ah-living-hero-v1 .lh-first-view::before{
+  bottom:auto;
+  height:max(390px,calc(100dvh - 220px));
+  height:max(390px,100cqh);
+  background:linear-gradient(180deg,#07121833 0%,transparent 17%,transparent 64%,#071218b3 83%,#071218 100%),var(--lh-light,none),var(--lh-world) center 55%/cover no-repeat,#142c39;
+  background-size:cover,cover,cover,auto;
+  background-position:center 55%,center 55%,center 55%,center;
+  background-repeat:no-repeat;
+}
+@media(max-height:650px){
+  #hubBack.ah-living-hero-v1 .lh-first-view::before{background-position:center 95%,center 95%,center 95%,center;}
+}
+/* Native Character sheet: only the actions scroll; header and close stay safe. */
+body.ah-home-active #charBack{box-sizing:border-box;}
+body.ah-home-active #charBack > .ah-character-panel{
+  display:flex;flex-direction:column;min-height:0;max-height:100%;
+}
+#charBack .ah-panel-hd{flex:0 0 auto;}
+#charBack .ah-x{flex:0 0 44px;min-width:44px;min-height:44px;}
+#charBack .ah-character-actions{
+  flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;
+  overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+}
+#charBack .ah-character-actions > *{flex-shrink:0;}
+/* V1 keeps the full objective; reserve its normal footprint at every state. */
+#hubBack.ah-living-hero-v1 .lh-hero-stage{
+  flex:0 0 clamp(190px,calc(100dvh - 380px),600px);
+  flex-basis:clamp(190px,calc(100cqh - 130px),600px);
+}
