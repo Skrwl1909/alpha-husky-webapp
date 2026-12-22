@@ -2522,3 +2522,97 @@ body.ah-hub-open #ahDevFreshRoot {display:none!important;}
 #hubBack.ah-command-v4 .ah4-mail-label {font-size:10px;font-weight:750;line-height:1.1;color:#e6f5ff;}
 #hubBack.ah-command-v4 [data-ah4-mail-count] {top:2px;right:0;}
 #hubBack.ah-command-v4 .ah4-activity [data-ah4-recognition] {color:#ffe19c;font-weight:750;}
+
+/* Living Hero V1 — presentation only, existing Hub routes and objective owners. */
+#hubBack.ah-living-hero-v1 {
+  --lh-ice:#49edf1;
+  --lh-world:url("/assets/images/hub_v2/frontier_command_chamber_941.webp");
+}
+#hubBack.ah-living-hero-v1 .ah-hub-command-panel {background:#071219;}
+#hubBack.ah-living-hero-v1 .ahn-header {
+  background:linear-gradient(180deg,#071218,#0a1820);border:0;gap:2px;
+  padding-inline:max(12px,env(safe-area-inset-left)) max(7px,env(safe-area-inset-right));
+  align-items:flex-start;
+}
+#hubBack.ah-living-hero-v1 .ahn-header-brand {align-self:center;flex:1;min-width:0;}
+#hubBack.ah-living-hero-v1 .ah4-identity {gap:9px;align-items:center;min-height:52px;width:100%}
+#hubBack.ah-living-hero-v1 .ah4-identity > img {width:48px;height:48px;border:1px solid #8199a6;border-radius:50%;clip-path:none;}
+#hubBack.ah-living-hero-v1 .ah4-identity > span {flex:1;min-width:0;}
+#hubBack.ah-living-hero-v1 .ah4-identity strong {font-family:Georgia,serif;font-size:clamp(18px,5.4vw,24px);white-space:normal;overflow-wrap:anywhere;text-overflow:clip;overflow:visible;line-height:1.1;color:#f2f7fa;}
+#hubBack.ah-living-hero-v1 .ah4-identity small {font-size:12px;}
+#hubBack.ah-living-hero-v1 [data-ah4-xp] {font-size:9px;}
+#hubBack.ah-living-hero-v1 .lh-faction {display:flex;gap:5px;align-items:center;font-size:12px;color:#c0ced6;margin-top:4px;overflow-wrap:anywhere;}
+#hubBack.ah-living-hero-v1 .lh-faction img {width:20px;height:20px;border:0;clip-path:none;background:none;box-shadow:none;object-fit:contain;}
+#hubBack.ah-living-hero-v1 .ah4-tools {align-self:flex-start;gap:0;}
+#hubBack.ah-living-hero-v1 .ah4-tool {border:0;color:#cfdae0;}
+#hubBack.ah-living-hero-v1 [data-ah4-mail-entry] .ah4-mail-label {display:none;}
+#hubBack.ah-living-hero-v1 .ah-hub-command-body.ah-panel-scroll {padding:0!important;}
+#hubBack.ah-living-hero-v1 .lh-first-view {
+  min-height:100%;display:flex;flex-direction:column;isolation:isolate;
+  position:relative;overflow:hidden;
+  background:var(--lh-world) center 55%/cover no-repeat,#142c39;
+}
+#hubBack.ah-living-hero-v1 .lh-first-view::before {
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(180deg,#07121833 0%,transparent 17%,transparent 64%,#071218b3 83%,#071218 100%);
+}
+#hubBack.ah-living-hero-v1 .lh-hero-stage {flex:1 0 190px;min-height:190px;position:relative;isolation:isolate;overflow:hidden;}
+#hubBack.ah-living-hero-v1 .lh-atmosphere {position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#08131c22,transparent 30%,transparent 72%,#08131c12);}
+#hubBack.ah-living-hero-v1 .lh-hero-tap {position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;display:flex;align-items:flex-end;justify-content:center;background:none;overflow:hidden;}
+#hubBack.ah-living-hero-v1 .lh-hero-tap img {max-width:90%;width:auto;height:95%;object-fit:contain;object-position:center bottom;display:block;}
+#hubBack.ah-living-hero-v1 [data-body="portrait"] .lh-hero-tap {mask-image:linear-gradient(180deg,#000 0%,#000 96%,transparent 100%);}
+#hubBack.ah-living-hero-v1 [data-body="portrait"] .lh-hero-tap img {height:100%;transform:translateY(11%);}
+#hubBack.ah-living-hero-v1 [data-body="full"] .lh-hero-tap img {height:91%;margin-bottom:2%;position:relative;}
+#hubBack.ah-living-hero-v1 [data-body="full"] .lh-hero-tap::before {content:"";position:absolute;left:25%;right:25%;bottom:1%;height:5%;background:radial-gradient(ellipse,#000a 0%,#0005 42%,transparent 73%);pointer-events:none;}
+#hubBack.ah-living-hero-v1 .lh-hero-neutral {align-self:center;padding:10px 15px;background:#071218b3;border-radius:5px;color:#cbdbe3;font-size:13px;}
+#hubBack.ah-living-hero-v1 .ahn-signal-card {
+  margin:0;padding:6px max(18px,env(safe-area-inset-left)) 10px;
+  border:0;border-radius:0;background:linear-gradient(180deg,#07121800,#071218c9 45%,#071218 100%);box-shadow:none;
+}
+#hubBack.ah-living-hero-v1 .ahn-signal-card::before {content:none;}
+#hubBack.ah-living-hero-v1 .ahn-signal-top {border:0;padding:4px 0;margin:0;font-size:11px;color:#c0ced6;letter-spacing:.12em;}
+#hubBack.ah-living-hero-v1 .ahn-signal-top i {background:var(--lh-ice);height:12px;width:3px;border-radius:0;box-shadow:none;}
+#hubBack.ah-living-hero-v1 .ahn-signal-top .ahn-glyph {display:none;}
+#hubBack.ah-living-hero-v1 #hubStoryRoot .ahs-story-situation,
+#hubBack.ah-living-hero-v1 #hubStoryRoot .ahs-activity-list li:first-child strong {font-family:Georgia,serif;font-size:clamp(22px,6vw,30px);line-height:1.13;font-weight:800;color:#f4f6f9;}
+#hubBack.ah-living-hero-v1 #hubStoryRoot .ahs-activity-list li:first-child small {font-size:13px;color:#c5d3da;}
+#hubBack.ah-living-hero-v1 #hubStoryRoot .ahs-activity-list li:first-child .ahs-activity-go {background:none;border:0;padding:0!important;gap:7px;box-shadow:none;}
+#hubBack.ah-living-hero-v1 #hubStoryRoot .ahs-activity-list li:first-child .ah4-objective-action,
+#hubBack.ah-living-hero-v1 #hubStoryRoot .ahs-story-go:not([data-next-move-dismiss]),
+#hubBack.ah-living-hero-v1 #hubPursuitRoot button.ahp-primary-action,
+#hubBack.ah-living-hero-v1 #hubGoalRoot button.ahp-primary-action {display:flex;align-items:center;justify-content:center;width:100%;box-sizing:border-box;min-height:48px;padding:8px 12px!important;background:#46e8ed!important;border:0!important;box-shadow:none!important;border-radius:10px;color:#06181c!important;text-align:center;font-size:15px!important;letter-spacing:.04em;font-weight:900;white-space:normal;}
+#hubBack.ah-living-hero-v1 #hubStoryRoot .ah4-alternatives {min-height:44px;color:#b9d3da;padding:3px 0;}
+#hubBack.ah-living-hero-v1 .lh-secondary {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;padding:10px 12px;}
+#hubBack.ah-living-hero-v1 .lh-secondary > button {min-height:44px;padding:5px 10px;border:1px solid #38515d;border-radius:6px;background:#0c202a;color:#d5e4e9;font-size:12px;}
+#hubBack.ah-living-hero-v1 :is(.ah4-activity,.ahn-command-network) {margin-inline:12px;}
+#hubBack.ah-living-hero-v1 .ahn-command-network {padding-bottom:14px;}
+#hubBack.ah-living-hero-v1 .lh-primary {background:#071219;border-color:#41515a;gap:0;}
+#hubBack.ah-living-hero-v1 .lh-primary .ah-navbtn {flex:1;min-width:44px;min-height:55px;border:0;border-radius:0;box-shadow:none;background:none;transform:none;color:#bccbd2;}
+#hubBack.ah-living-hero-v1 .lh-primary .ah-navbtn.is-current {color:var(--lh-ice);text-shadow:none;}
+#hubBack.ah-living-hero-v1 .lh-primary .ah-navbtn .ah-ico {width:23px;height:23px;}
+#hubBack.ah-living-hero-v1 .lh-primary .ah-navbtn small {font-size:11px;letter-spacing:0;text-transform:none;}
+@media(max-width:350px) {#hubBack.ah-living-hero-v1 .ah4-identity > img{width:38px;height:38px;}#hubBack.ah-living-hero-v1 .ahn-header-brand{gap:2px;}#hubBack.ah-living-hero-v1 .ah4-identity{gap:5px;}}
+@media(min-width:700px) {#hubBack.ah-living-hero-v1 .lh-first-view {background-size:cover;}#hubBack.ah-living-hero-v1 .lh-hero-stage{max-height:600px;}}
+#hubBack.ah-living-hero-v1.ah-command-v4 #hubStoryRoot .ahs-story-card .ahs-story-go:not([data-next-move-dismiss]) {
+  background:#46e8ed!important;border:0!important;clip-path:none!important;border-radius:10px;color:#06181c!important;font-size:15px!important;
+}
+#hubBack.ah-living-hero-v1 .lh-secondary .ah4-tool {width:auto;height:auto;flex:0 0 auto;padding:5px 10px;white-space:normal;min-height:44px;}
+#hubBack.ah-living-hero-v1 .lh-secondary .ah4-tool svg {width:15px;height:15px;margin-right:5px;}
+#hubBack.ah-living-hero-v1 .lh-primary .ah-ico {display:block;background:var(--ah-nav-icon) center/contain no-repeat;}
+#hubBack.ah-living-hero-v1 .lh-primary [data-go=map] .ah-ico {--ah-nav-icon:url('/assets/icons/navigation_v1/map.svg?v=1');}
+#hubBack.ah-living-hero-v1 .lh-primary [data-go=missions] .ah-ico {--ah-nav-icon:url('/assets/icons/navigation_v1/missions.svg?v=1');}
+#hubBack.ah-living-hero-v1 .lh-primary [data-go=tactical_ops] .ah-ico {--ah-nav-icon:url('/assets/icons/navigation_v1/tactical.svg?v=1');}
+#hubBack.ah-living-hero-v1 .lh-primary [data-go=quests] .ah-ico {--ah-nav-icon:url('/assets/icons/navigation_v1/quests.svg?v=1');}
+#hubBack.ah-living-hero-v1 .lh-primary [data-go=hub] .ah-ico {--ah-nav-icon:url('/assets/icons/navigation_v1/hub.svg?v=1');}
+#hubBack.ah-living-hero-v1 .lh-more-activities {margin:10px 0;}
+#hubBack.ah-living-hero-v1 .lh-more-activities summary {display:flex;align-items:center;min-height:44px;margin:0 12px;padding:8px 12px;cursor:pointer;color:#d9edf3;background:#10212b;border:1px solid #364f5b;border-radius:6px;font-weight:750;}
+#hubBack.ah-living-hero-v1 .lh-more-activities summary::after {content:"+";margin-left:auto;font-size:18px;}
+#hubBack.ah-living-hero-v1 .lh-more-activities[open] summary::after {content:"−";}
+#hubBack.ah-living-hero-v1 .lh-more-activities[open] .ahn-command-network {margin-top:14px;}
+
+/* Demand-select a single sized plate; no all-faction artwork preload. */
+@media (max-width:720px) and (max-resolution:1dppx), (max-width:360px) and (max-resolution:2dppx) {
+ #hubBack.ah-living-hero-v1 {--lh-world:url("/assets/images/hub_v2/frontier_command_chamber_720.webp");}
+}
+
+@media(max-height:650px) {#hubBack.ah-living-hero-v1 .lh-first-view{background-position:center 95%;}}

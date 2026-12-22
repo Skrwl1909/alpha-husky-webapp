@@ -231,7 +231,19 @@
     return value.record;
   }
 
-  window.AHPlayerIdentity = Object.freeze({ resolve: identity, markup, mount, currentRecord, privateScope, samePrivateScope, acceptPrivateVisual, privateHearthArt, ownHearthArt, equippedHonor });
+  // Shared Home-only poster policy: boot and Hub use identical bytes from
+  // the known, equipped identity. Other representations keep their own art.
+  function homePoster(art) {
+    if (!art?.verified || !art.src) return "";
+    const src = art.src;
+    if (!src.startsWith("https://res.cloudinary.com/")) return src;
+    const known = registry()[art.skinKey]?.sources || [];
+    const base = src.split(/[?#]/)[0];
+    if (!known.some(candidate => candidate.split(/[?#]/)[0] === base)) return "";
+    return src.replace("/image/upload/f_auto,q_auto/", "/image/upload/")
+      .replace("/image/upload/", "/image/upload/pg_1,f_webp,q_auto,c_limit,w_768/");
+  }
+  window.AHPlayerIdentity = Object.freeze({ homePoster, resolve: identity, markup, mount, currentRecord, privateScope, samePrivateScope, acceptPrivateVisual, privateHearthArt, ownHearthArt, equippedHonor });
 
   window.AHPlayerAppearance = Object.freeze({ DEFAULT_URL, isLegacyLogo, usable, resolve });
 })();

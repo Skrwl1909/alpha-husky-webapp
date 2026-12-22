@@ -167,30 +167,60 @@
   }
   function paintV4Header() {
     if (!v4() || !isOpen()) return;
-    const signed = window.Telegram?.WebApp?.initDataUnsafe?.user;
-    const p = window.__AH_PROFILE_SESSION_REF__ === (window.__ahAlphaAccountSession || null) ? window.__PROFILE__ : null;
     const identity = window.AHPlayerIdentity;
     const subject = identity?.currentRecord();
+    const p = subject && window.__AH_PROFILE_SESSION_REF__ === (window.__ahAlphaAccountSession || null) ? window.__PROFILE__ : null;
     identity?.mount($("[data-ah4-avatar]", root), subject || {}, {
-      variant: "avatar", privateSelf: true, allowPlaceholder: !!subject,
-      legacyUrl: subject ? "" : "/assets/images/hub_v4/howler-insignia.webp",
+      variant: "avatar", privateSelf: true, allowPlaceholder: false,
     });
-    const name = String(p?.nickname || p?.name || signed?.first_name || "").trim();
-    const progress = window.Stats?.getHubProgress?.();
-    const level = progress?.level ?? p?.level;
-    const isLevel = Number.isInteger(Number(level)) && Number(level) >= 1;
+    const hero = $("[data-lh-hero]", root);
+    const stage = $("[data-lh-stage]", root);
+    const neutral = $("[data-lh-neutral]", root);
+    if (hero && stage && neutral) {
+      const art = subject ? identity.resolve(subject, {variant:"fullBody",privateSelf:true}) : null;
+      const src = identity?.homePoster(art) || "";
+      const old = hero.getAttribute("src");
+      if (old !== (src || null)) {
+        hero.hidden = true;
+        stage.dataset.art = src ? "loading" : "pending";
+        if (src) hero.setAttribute("src",src); else hero.removeAttribute("src");
+      }
+      stage.dataset.body = ["hearthkeeper","token_supporter"].includes(art?.skinKey) ? "full" : "portrait";
+      if (src && hero.complete && hero.naturalWidth > 0) {
+        hero.hidden = false;
+        stage.dataset.art = "ready";
+      } else if (!src || hero.complete) {
+        hero.hidden = true;
+        stage.dataset.art = src ? "unavailable" : "pending";
+      }
+      neutral.hidden = stage.dataset.art === "ready";
+      neutral.textContent = subject ? "Equipped appearance unavailable" : "Syncing your character…";
+      if (stage.dataset.art === "loading") neutral.textContent = "Loading your character…";
+    }
+    const name = String(subject?.nickname || subject?.name || p?.nickname || "").trim();
+    const level = subject ? subject.level ?? p?.level : null;
+    const isLevel = level != null && Number.isInteger(Number(level)) && Number(level) >= 1;
+    const progress = subject ? window.Stats?.getHubProgress?.() : null;
     const xp = progress?.xp;
     const max = progress?.needed;
-    const showXP = Number.isFinite(xp) && xp >= 0 && Number.isFinite(max) && max > 0;
-    setText("[data-ah4-name]", name || "Field Record");
+    // Stats cache is not bound to Telegram initData; leave XP to the dedicated Stats surface.
+    const showXP = !root.classList.contains("ah-living-hero-v1") && !!subject && Number.isFinite(xp) && xp >= 0 && Number.isFinite(max) && max > 0;
+    setText("[data-ah4-name]", name || "Syncing identity…");
     $("[data-ah4-name]", root).title = name;
     $("[data-ah4-level]", root).hidden = !isLevel;
-    setText("[data-ah4-level]", isLevel ? `Level ${level}` : "");
+    setText("[data-ah4-level]", isLevel ? `Lv. ${level}` : "");
     $("[data-ah4-xp]", root).hidden = !showXP;
     setText("[data-ah4-xp]", showXP ? `${xp.toLocaleString("en")} / ${max.toLocaleString("en")} XP` : "");
     const meter = $("[data-ah4-progress]", root);
     meter.hidden = !showXP;
     if (showXP) { meter.max = max; meter.value = Math.min(xp,max); }
+    const factionValue = subject?.faction ?? subject?.faction_key ?? subject?.factionKey;
+    const faction = subject && window.FactionIdentity?.get(factionValue);
+    const row = $("[data-lh-faction]",root), sigil = $("[data-lh-sigil]",root);
+    row.hidden = !subject || (!faction && !["faction","faction_key","factionKey"].some(key => Object.hasOwn(subject,key)));
+    sigil.hidden = !faction;
+    if (faction) sigil.setAttribute("src",faction.icon40); else sigil.removeAttribute("src");
+    setText("[data-lh-faction-name]", faction?.name || (factionValue ? "Faction unconfirmed" : "UNBOUND"));
     const lunar = window.LunarWorld?.getLiveState?.();
     const stale = lunar?.nextTransitionAt && lunar.nextTransitionAt <= Date.now() / 1000;
     const phase = !stale && lunar?.phaseLabel;
@@ -267,6 +297,7 @@
   function isSystemsOpen() { return drawer()?.dataset.open === "1"; }
   let directoryOpener = null;
   function paintFooter(view) {
+    if (root?.classList.contains("ah-living-hero-v1")) view = "hub";
     const tabs = { strengthen: "[data-hub-scroll-pack]", hub: '[data-hub-nav="hub"]', systems: "[data-hub-open-systems]", pack: "[data-hub-open-pack]" };
     $$(".ahn-footer button", root).forEach(button => {
       const current = button.matches(tabs[view]);
@@ -490,6 +521,7 @@
       if (closer && root.contains(closer)) { closeSystems(); return; }
       const strengthen = event.target.closest("[data-hub-scroll-pack]");
       if (strengthen && root.contains(strengthen)) {
+        const more = $("#lhMoreActivities",root); if (more) more.open = true;
         closeSystems({restoreFocus:false});
         const section = $("#ah4Strengthen", root);
         section?.scrollIntoView({block:"start",behavior:"auto"});
@@ -512,7 +544,11 @@
     window.addEventListener("ah:inventory-viewed", onInventoryViewed);
     window.addEventListener("ah:session-state-changed", () => {
       if (!isOpen()) return;
-      if (actor() !== signalActor) void syncCanonicalSignal();
+      if (actor() !== signalActor) {
+        const compact = $("[data-pack-legacy=compact]",root);
+        if (compact) { compact.hidden=true; compact.replaceChildren(); }
+        void syncCanonicalSignal();
+      }
       paintV4Header();
       paintV4Activity();
       void refreshInventoryAttention();
@@ -521,6 +557,9 @@
       if (isOpen()) void syncCanonicalSignal();
     });
     if (v4()) {
+      const hero = $("[data-lh-hero]",root);
+      hero?.addEventListener("load",paintV4Header);
+      hero?.addEventListener("error",paintV4Header);
       ["ah:profile-updated","ah:hub-progress-changed","ah:lunar-state-changed"].forEach(
         event => window.addEventListener(event, paintV4Header));
       window.addEventListener("ah:mailbox-attention-changed",paintV4Activity);
