@@ -1101,6 +1101,7 @@
       try { this._restoreContainer(); } catch (_) {}
       try { window.navClose?.("equipped-root"); } catch (_) {}
       try {
+        if (window.HomeNav?.closeActivityHost?.("equipped-root")) {window.HomeNav.returnToContext?.();return true;}
         if (typeof window.goHome === "function") window.goHome();
         else window.location.reload();
       } catch (_) {
@@ -1131,7 +1132,8 @@
           return;
         }
       } finally { this._openPending = false; }
-      document.querySelectorAll(".map-back, .q-modal, .sheet-back, .locked-back").forEach((el) => {
+      const routeHost=window.HomeNav?.activityHost?.("equipped-root");
+      if(!routeHost) document.querySelectorAll(".map-back, .q-modal, .sheet-back, .locked-back").forEach((el) => {
         el.style.display = "none";
       });
 
@@ -1147,7 +1149,7 @@
       window.__AH_EQUIPPED_PREVIEW_SOURCE__ = PREVIEW_SOURCE.NONE;
       window.__AH_EQUIPPED_PREVIEW_LOG__ = [];
 
-      const container = document.getElementById("app") || document.body;
+      const container = routeHost || document.getElementById("app") || document.body;
       try {
         this._containerEl = container;
         this._containerPrev = {
@@ -2288,6 +2290,7 @@
     openInventory() {
       try { window.navClose?.("equipped-root"); } catch (_) {}
       try { this._restoreContainer(); } catch (_) {}
+      window.HomeNav?.closeActivityHost?.("equipped-root");
       if (typeof window.Inventory?.open === "function") window.Inventory.open();
     },
 

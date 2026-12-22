@@ -1078,8 +1078,7 @@
 }
 
 
-/* ==========================================================================
-   ALPHA HUSKY — LIVING NETWORK HUB V2
+/* ===================================================================   ALPHA HUSKY — LIVING NETWORK HUB V2
    Full-screen command hub; actual game destinations and canonical story roots.
    Styles are fully scoped to V2. Legacy components remain as fallback surfaces.
    ========================================================================== */
@@ -1540,8 +1539,7 @@ body.ah-perf-lite #hubBack.ah-hub-network-v2 .ah-hub-systems-drawer {transition:
 }
 
 
-/* ==========================================================================
-   HUB V2 ART INTEGRATION — 2026-10-13
+/* ===================================================================   HUB V2 ART INTEGRATION — 2026-10-13
    Presentation only. Art manifest and owner decisions: pedestal deferred;
    Cloudinary community glyphs untouched. All rules scoped to this Hub sheet.
    ========================================================================== */
@@ -1698,8 +1696,7 @@ html.ah-perf-lite #hubBack.ah-hub-network-v2 .ahn-core.ahn-tapped .ahn-core-stat
 body.ah-perf-lite #hubBack.ah-hub-network-v2 .ahn-core.ahn-tapped .ahn-core-static{opacity:0;}
 
 
-/* ==========================================================================
-   LIVING NETWORK HUB V2 — MOBILE DEVICE QA POLISH (2026-10-13)
+/* ===================================================================   LIVING NETWORK HUB V2 — MOBILE DEVICE QA POLISH (2026-10-13)
    Presentation-only. Telegram WebView already renders below the Telegram
    chrome; do not reserve an extra mandatory 65-74px. Preserve actual safe
    insets on edge-to-edge Android and iOS WebViews.
@@ -2528,25 +2525,25 @@ body.ah-hub-open #ahDevFreshRoot {display:none!important;}
   --lh-ice:#49edf1;
   --lh-world:url("/assets/images/hub_v2/frontier_command_chamber_941.webp");
 }
-#hubBack.ah-living-hero-v1 .ah-hub-command-panel {background:#071219;}
-#hubBack.ah-living-hero-v1 .ahn-header {
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ah-hub-command-panel {background:#071219;}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ahn-header {
   background:linear-gradient(180deg,#071218,#0a1820);border:0;gap:2px;
   padding-inline:max(12px,env(safe-area-inset-left)) max(7px,env(safe-area-inset-right));
   align-items:flex-start;
 }
-#hubBack.ah-living-hero-v1 .ahn-header-brand {align-self:center;flex:1;min-width:0;}
-#hubBack.ah-living-hero-v1 .ah4-identity {gap:9px;align-items:center;min-height:52px;width:100%}
-#hubBack.ah-living-hero-v1 .ah4-identity > img {width:48px;height:48px;border:1px solid #8199a6;border-radius:50%;clip-path:none;}
-#hubBack.ah-living-hero-v1 .ah4-identity > span {flex:1;min-width:0;}
-#hubBack.ah-living-hero-v1 .ah4-identity strong {font-family:Georgia,serif;font-size:clamp(18px,5.4vw,24px);white-space:normal;overflow-wrap:anywhere;text-overflow:clip;overflow:visible;line-height:1.1;color:#f2f7fa;}
-#hubBack.ah-living-hero-v1 .ah4-identity small {font-size:12px;}
-#hubBack.ah-living-hero-v1 [data-ah4-xp] {font-size:9px;}
-#hubBack.ah-living-hero-v1 .lh-faction {display:flex;gap:5px;align-items:center;font-size:12px;color:#c0ced6;margin-top:4px;overflow-wrap:anywhere;}
-#hubBack.ah-living-hero-v1 .lh-faction img {width:20px;height:20px;border:0;clip-path:none;background:none;box-shadow:none;object-fit:contain;}
-#hubBack.ah-living-hero-v1 .ah4-tools {align-self:flex-start;gap:0;}
-#hubBack.ah-living-hero-v1 .ah4-tool {border:0;color:#cfdae0;}
-#hubBack.ah-living-hero-v1 [data-ah4-mail-entry] .ah4-mail-label {display:none;}
-#hubBack.ah-living-hero-v1 .ah-hub-command-body.ah-panel-scroll {padding:0!important;}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ahn-header-brand {align-self:center;flex:1;min-width:0;}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ah4-identity {gap:9px;align-items:center;min-height:52px;width:100%}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ah4-identity > img {width:48px;height:48px;border:1px solid #8199a6;border-radius:50%;clip-path:none;}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ah4-identity > span {flex:1;min-width:0;}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ah4-identity strong {font-family:Georgia,serif;font-size:clamp(18px,5.4vw,24px);white-space:normal;overflow-wrap:anywhere;text-overflow:clip;overflow:visible;line-height:1.1;color:#f2f7fa;}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ah4-identity small {font-size:12px;}
+#hubBack.ah-living-hero-v1[data-home-view=hero] [data-ah4-xp] {font-size:9px;}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .lh-faction {display:flex;gap:5px;align-items:center;font-size:12px;color:#c0ced6;margin-top:4px;overflow-wrap:anywhere;}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .lh-faction img {width:20px;height:20px;border:0;clip-path:none;background:none;box-shadow:none;object-fit:contain;}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ah4-tools {align-self:flex-start;gap:0;}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ah4-tool {border:0;color:#cfdae0;}
+#hubBack.ah-living-hero-v1[data-home-view=hero] [data-ah4-mail-entry] .ah4-mail-label {display:none;}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ah-hub-command-body.ah-panel-scroll {padding:0!important;}
 #hubBack.ah-living-hero-v1 .lh-first-view {
   min-height:100%;display:flex;flex-direction:column;isolation:isolate;
   position:relative;overflow:hidden;
@@ -2565,23 +2562,23 @@ body.ah-hub-open #ahDevFreshRoot {display:none!important;}
 #hubBack.ah-living-hero-v1 [data-body="full"] .lh-hero-tap img {height:91%;margin-bottom:2%;position:relative;}
 #hubBack.ah-living-hero-v1 [data-body="full"] .lh-hero-tap::before {content:"";position:absolute;left:25%;right:25%;bottom:1%;height:5%;background:radial-gradient(ellipse,#000a 0%,#0005 42%,transparent 73%);pointer-events:none;}
 #hubBack.ah-living-hero-v1 .lh-hero-neutral {align-self:center;padding:10px 15px;background:#071218b3;border-radius:5px;color:#cbdbe3;font-size:13px;}
-#hubBack.ah-living-hero-v1 .ahn-signal-card {
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ahn-signal-card {
   margin:0;padding:6px max(18px,env(safe-area-inset-left)) 10px;
   border:0;border-radius:0;background:linear-gradient(180deg,#07121800,#071218c9 45%,#071218 100%);box-shadow:none;
 }
-#hubBack.ah-living-hero-v1 .ahn-signal-card::before {content:none;}
-#hubBack.ah-living-hero-v1 .ahn-signal-top {border:0;padding:4px 0;margin:0;font-size:11px;color:#c0ced6;letter-spacing:.12em;}
-#hubBack.ah-living-hero-v1 .ahn-signal-top i {background:var(--lh-ice);height:12px;width:3px;border-radius:0;box-shadow:none;}
-#hubBack.ah-living-hero-v1 .ahn-signal-top .ahn-glyph {display:none;}
-#hubBack.ah-living-hero-v1 #hubStoryRoot .ahs-story-situation,
-#hubBack.ah-living-hero-v1 #hubStoryRoot .ahs-activity-list li:first-child strong {font-family:Georgia,serif;font-size:clamp(22px,6vw,30px);line-height:1.13;font-weight:800;color:#f4f6f9;}
-#hubBack.ah-living-hero-v1 #hubStoryRoot .ahs-activity-list li:first-child small {font-size:13px;color:#c5d3da;}
-#hubBack.ah-living-hero-v1 #hubStoryRoot .ahs-activity-list li:first-child .ahs-activity-go {background:none;border:0;padding:0!important;gap:7px;box-shadow:none;}
-#hubBack.ah-living-hero-v1 #hubStoryRoot .ahs-activity-list li:first-child .ah4-objective-action,
-#hubBack.ah-living-hero-v1 #hubStoryRoot .ahs-story-go:not([data-next-move-dismiss]),
-#hubBack.ah-living-hero-v1 #hubPursuitRoot button.ahp-primary-action,
-#hubBack.ah-living-hero-v1 #hubGoalRoot button.ahp-primary-action {display:flex;align-items:center;justify-content:center;width:100%;box-sizing:border-box;min-height:48px;padding:8px 12px!important;background:#46e8ed!important;border:0!important;box-shadow:none!important;border-radius:10px;color:#06181c!important;text-align:center;font-size:15px!important;letter-spacing:.04em;font-weight:900;white-space:normal;}
-#hubBack.ah-living-hero-v1 #hubStoryRoot .ah4-alternatives {min-height:44px;color:#b9d3da;padding:3px 0;}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ahn-signal-card::before {content:none;}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ahn-signal-top {border:0;padding:4px 0;margin:0;font-size:11px;color:#c0ced6;letter-spacing:.12em;}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ahn-signal-top i {background:var(--lh-ice);height:12px;width:3px;border-radius:0;box-shadow:none;}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ahn-signal-top .ahn-glyph {display:none;}
+#hubBack.ah-living-hero-v1[data-home-view=hero] #hubStoryRoot .ahs-story-situation,
+#hubBack.ah-living-hero-v1[data-home-view=hero] #hubStoryRoot .ahs-activity-list li:first-child strong {font-family:Georgia,serif;font-size:clamp(22px,6vw,30px);line-height:1.13;font-weight:800;color:#f4f6f9;}
+#hubBack.ah-living-hero-v1[data-home-view=hero] #hubStoryRoot .ahs-activity-list li:first-child small {font-size:13px;color:#c5d3da;}
+#hubBack.ah-living-hero-v1[data-home-view=hero] #hubStoryRoot .ahs-activity-list li:first-child .ahs-activity-go {background:none;border:0;padding:0!important;gap:7px;box-shadow:none;}
+#hubBack.ah-living-hero-v1[data-home-view=hero] #hubStoryRoot .ahs-activity-list li:first-child .ah4-objective-action,
+#hubBack.ah-living-hero-v1[data-home-view=hero] #hubStoryRoot .ahs-story-go:not([data-next-move-dismiss]),
+#hubBack.ah-living-hero-v1[data-home-view=hero] #hubPursuitRoot button.ahp-primary-action,
+#hubBack.ah-living-hero-v1[data-home-view=hero] #hubGoalRoot button.ahp-primary-action {display:flex;align-items:center;justify-content:center;width:100%;box-sizing:border-box;min-height:48px;padding:8px 12px!important;background:#46e8ed!important;border:0!important;box-shadow:none!important;border-radius:10px;color:#06181c!important;text-align:center;font-size:15px!important;letter-spacing:.04em;font-weight:900;white-space:normal;}
+#hubBack.ah-living-hero-v1[data-home-view=hero] #hubStoryRoot .ah4-alternatives {min-height:44px;color:#b9d3da;padding:3px 0;}
 #hubBack.ah-living-hero-v1 .lh-secondary {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;padding:10px 12px;}
 #hubBack.ah-living-hero-v1 .lh-secondary > button {min-height:44px;padding:5px 10px;border:1px solid #38515d;border-radius:6px;background:#0c202a;color:#d5e4e9;font-size:12px;}
 #hubBack.ah-living-hero-v1 :is(.ah4-activity,.ahn-command-network) {margin-inline:12px;}
@@ -2593,7 +2590,7 @@ body.ah-hub-open #ahDevFreshRoot {display:none!important;}
 #hubBack.ah-living-hero-v1 .lh-primary .ah-navbtn small {font-size:11px;letter-spacing:0;text-transform:none;}
 @media(max-width:350px) {#hubBack.ah-living-hero-v1 .ah4-identity > img{width:38px;height:38px;}#hubBack.ah-living-hero-v1 .ahn-header-brand{gap:2px;}#hubBack.ah-living-hero-v1 .ah4-identity{gap:5px;}}
 @media(min-width:700px) {#hubBack.ah-living-hero-v1 .lh-first-view {background-size:cover;}#hubBack.ah-living-hero-v1 .lh-hero-stage{max-height:600px;}}
-#hubBack.ah-living-hero-v1.ah-command-v4 #hubStoryRoot .ahs-story-card .ahs-story-go:not([data-next-move-dismiss]) {
+#hubBack.ah-living-hero-v1[data-home-view=hero].ah-command-v4 #hubStoryRoot .ahs-story-card .ahs-story-go:not([data-next-move-dismiss]) {
   background:#46e8ed!important;border:0!important;clip-path:none!important;border-radius:10px;color:#06181c!important;font-size:15px!important;
 }
 #hubBack.ah-living-hero-v1 .lh-secondary .ah4-tool {width:auto;height:auto;flex:0 0 auto;padding:5px 10px;white-space:normal;min-height:44px;}
@@ -2637,3 +2634,130 @@ body.ah-home-active :is(#charBack,#statsBack,#supportBack,#shareBack) > .ah-pane
 }
 /* Legacy topbar remains mounted for its existing controllers, never over the authenticated Home. */
 body.ah-home-active #app > .topbar {visibility:hidden;pointer-events:none;}
+/* Two persistent route surfaces share one authenticated shell. Hub has its own
+   route, history and explicit Home return: the dock never toggles Home. */
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ahn-footer [data-go=hub]{color:#bccbd2;}
+#hubBack.ah-living-hero-v1:not([data-home-view=hero]) .lh-identity-row{display:none;}
+#hubBack.ah-living-hero-v1 .ahn-header .ah-x[data-close=hubBack]{display:none;}
+#hubBack.ah-living-hero-v1 .ahn-header-brand{min-width:0;}
+#hubBack.ah-living-hero-v1 .ah4-tools{flex:0 0 auto;}
+#hubBack.ah-living-hero-v1 .lh-identity-row{
+  display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;min-width:0;
+  padding:0 12px 5px;background:#071219;color:#ccd9df;flex:0 0 auto;
+}
+#hubBack.ah-living-hero-v1 .lh-tag,#hubBack.ah-living-hero-v1 .lh-howl{
+  font-size:11px;line-height:1.3;overflow-wrap:anywhere;max-width:100%;
+}
+#hubBack.ah-living-hero-v1 .lh-tag{border:1px solid #49616d;border-radius:4px;padding:3px 6px;color:#e1e9ed;}
+#hubBack.ah-living-hero-v1 .lh-howl{color:#e9cf93;}
+#hubBack.ah-living-hero-v1 .lh-wallet{
+  min-height:44px;padding:4px 9px;background:#10232d;border:1px solid #41515a;color:#d7e4e9;
+  border-radius:5px;font-size:11px;font-weight:700;max-width:100%;
+}
+#hubBack.ah-living-hero-v1 .lh-home-return{
+  min-height:44px;min-width:75px;padding:4px 10px;border:1px solid #547784;border-radius:5px;
+  color:#e5f5fa;background:#0b202b;font-weight:800;
+}
+#hubBack.ah-living-hero-v1 .lh-hub-activities{margin-bottom:16px;}
+#hubBack.ah-living-hero-v1 .lh-hub-activities .ahn-command-network{margin:6px 0 0;}
+#hubBack.ah-living-hero-v1 #lhAllSystemsHeading{margin:12px 0;}
+/* The existing equipped aura nodes are moved into this stage. Original image,
+   alpha, tone and full silhouette are preserved; the static ring is the
+   original no-image fallback. No animation or second hero asset is needed. */
+#hubBack.ah-living-hero-v1 [data-lh-stage] .hero-aura-ring{
+  position:absolute;top:10%;bottom:8%;left:16%;right:16%;border-radius:18px;
+  border:1px solid var(--hero-aura-border,transparent);box-shadow:0 0 18px var(--hero-aura-glow,transparent);
+  pointer-events:none;opacity:0;z-index:0;
+}
+#hubBack.ah-living-hero-v1 [data-lh-stage].has-aura .hero-aura-ring{opacity:1;}
+#hubBack.ah-living-hero-v1 [data-lh-stage] .hero-aura-overlay{
+  position:absolute;inset:0;width:100%;height:100%;object-fit:contain;
+  pointer-events:none;user-select:none;z-index:0;transform:none;
+}
+#hubBack.ah-living-hero-v1 .lh-hero-tap{z-index:1;}
+#hubBack.ah-living-hero-v1 [data-lh-stage][data-aura-key=alpha_signal_core] .hero-aura-ring{
+  background:radial-gradient(circle at 50% 50%,rgba(123,225,255,.12),transparent 62%);
+}
+#hubBack.ah-living-hero-v1 [data-lh-stage][data-aura-key=bloodmoon_aura_v1] .hero-aura-ring{
+  background:radial-gradient(circle at 50% 48%,rgba(157,25,62,.18),rgba(65,8,36,.06) 52%,transparent 74%);
+}
+#hubBack.ah-living-hero-v1 [data-lh-stage][data-art=pending] .hero-aura-overlay,
+#hubBack.ah-living-hero-v1 [data-lh-stage][data-art=unavailable] .hero-aura-overlay{visibility:hidden;}
+@media(max-width:350px){
+ #hubBack.ah-living-hero-v1 .ahn-header{padding-inline:7px;}
+ #hubBack.ah-living-hero-v1 .ah4-identity strong{font-size:17px;}
+ #hubBack.ah-living-hero-v1 .lh-identity-row{padding-inline:7px;}
+}
+/* Keep the fallback ring only when the canonical complete aura art is absent. */
+#hubBack.ah-living-hero-v1 [data-lh-stage]:has(.hero-aura-overlay[src]) .hero-aura-ring{opacity:0;}
+#hubBack.ah-living-hero-v1 .lh-tag{flex:1 1 100px;min-width:0;}
+#hubBack.ah-living-hero-v1 .lh-wallet{flex:0 0 auto;}
+#ahBottomNav [data-go=map].is-current{color:#50dce7;border-color:#50dce7;}
+/* Legacy full-screen activities used to replace #app.innerHTML, destroying the
+   Home/Hub shell and its listeners. Mount the same views in a scoped host. */
+.ah-activity-host{position:fixed;inset:0;width:100%;height:100dvh;overflow:hidden;background:#071219;z-index:9004;}
+/* The legacy dashboard is retained for its controllers/fallbacks, never painted
+   as the active authenticated screen underneath Living Hero. */
+body.ah-home-active #app > .grid{visibility:hidden;pointer-events:none;}
+
+#hubBack.ah-living-hero-v1[data-home-view=hero] .lh-wallet{
+  background:transparent;border-color:#41515a80;color:#b4c3ca;font-weight:550;
+}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .lh-identity-row{
+  padding-bottom:3px;
+}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ahn-header{
+  padding-top:max(12px,var(--ah-chrome-top,0px),var(--ah-safe-top,0px),env(safe-area-inset-top,0px));
+}
+/* Living Hero, original Command Hub V4 and directory share one nav stack. */
+#hubBack.ah-living-hero-v1[data-home-view=hero] .lh-command-only,
+#hubBack.ah-living-hero-v1:not([data-home-view=hero]) .lh-hero-only,
+#hubBack.ah-living-hero-v1[data-home-view=systems] [data-hub-close-command] {display:none!important;}
+#hubBack.ah-living-hero-v1 #hubCommandView[inert]{display:none!important;}
+#hubBack.ah-living-hero-v1 #hubCommandView .lh-faction{display:flex;align-items:center;gap:4px;font-size:11px;}
+#hubBack.ah-living-hero-v1 #hubCommandView .lh-faction[hidden]{display:none!important;}
+#hubBack.ah-living-hero-v1 #hubCommandView .lh-faction img{width:20px;height:20px;object-fit:contain;border:0;background:none;clip-path:none;box-shadow:none;}
+#hubBack.ah-living-hero-v1 [data-hub-close-command]{flex:0 0 auto;min-width:64px;min-height:44px;padding-inline:6px;}
+#hubBack.ah-living-hero-v1:not([data-home-view=hero]) .ahn-header-brand{flex:1;min-width:0;}
+#hubBack.ah-living-hero-v1:not([data-home-view=hero]) .ahn-header .ah4-tools{flex:0 0 auto;}
+
+/* Existing Character and Wallet are discoverable actions, not decorative labels. */
+#hubBack.ah-living-hero-v1 .lh-wallet::after{content:" ›";color:#d5e4eb;font-weight:750;margin-left:2px;}
+#hubBack.ah-living-hero-v1 .lh-wallet:focus-visible,
+#hubBack.ah-living-hero-v1 .lh-hero-tap:focus-visible{outline:2px solid #c5e8f2;outline-offset:-3px;}
+#hubBack.ah-living-hero-v1 .lh-character-hint{
+  position:absolute;right:12px;bottom:10px;z-index:2;pointer-events:none;
+  color:#e0e6e9;font:650 11px/1.3 system-ui,sans-serif;letter-spacing:.025em;
+  padding:5px 8px;border-radius:4px;background:#0a1722ad;
+}
+#hubBack.ah-living-hero-v1 .lh-hero-stage:not([data-art=ready]) .lh-character-hint{display:none;}
+/* The same equipped frame stays visible around the profile avatar, rather than
+   covering the full hero artwork. The original full frame remains in Frames/Profile. */
+#hubBack.ah-living-hero-v1 .ah4-identity{position:relative;}
+#hubBack.ah-living-hero-v1 .ah4-identity > #player-frame{
+  position:absolute;left:-4px;top:50%;transform:translateY(-50%);width:56px;height:56px;
+  border:0;border-radius:0;clip-path:none;background:none;box-shadow:none;
+  object-fit:contain;z-index:2;pointer-events:none;
+}
+#hubBack.ah-living-hero-v1 .ah4-identity:has(>[data-ah4-avatar][hidden]) > #player-frame{visibility:hidden;}
+@media(max-width:350px){#hubBack.ah-living-hero-v1[data-home-view=hero] .ah4-identity > #player-frame{width:46px;height:46px;}}
+/* Existing signal chips, not a new dashboard or a new state owner. */
+#hubCommandView .topbar-signals-slot:not([hidden]){
+  display:flex;flex-wrap:wrap;gap:5px;max-width:100%;margin:5px 8px 7px;
+}
+#hubCommandView .topbar-signals-slot[hidden]{display:none!important;}
+#hubCommandView #buffsLine.buffs-line,#hubCommandView #liveEventLine.ah-live-event-chip{
+  max-width:100%;min-height:36px;flex-wrap:wrap;
+}
+#hubCommandView #buffsLine .ah-buffs-kicker{display:inline;}
+
+#hubCommandView .lh-existing-aura-status{display:flex;justify-content:center;}
+#hubCommandView .lh-existing-aura-status:has(#heroAuraBadge[style*="display: inline-flex"]){margin:5px 8px 2px;}
+#hubCommandView #heroAuraBadge{max-width:100%;overflow-wrap:anywhere;}
+
+#hubBack.ah-living-hero-v1 .lh-primary [data-lh-dock-badge]{
+  position:absolute;top:3px;right:8px;display:inline-flex;align-items:center;justify-content:center;
+  min-width:16px;width:auto;min-height:16px;height:auto;padding:1px 4px;border-radius:999px;
+  font-size:9px;line-height:14px;font-weight:800;text-shadow:none;
+}
+#hubBack.ah-living-hero-v1 .lh-primary [data-lh-dock-badge][hidden]{display:none!important;}

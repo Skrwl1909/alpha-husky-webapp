@@ -357,15 +357,17 @@
   async function redeemGhost(){if(S.redeeming||S.spinning||S.lastState?.ghostLedger?.canRedeem!==true)return false;S.redeeming=true;renderState(S.lastState||{});setStatus('Confirming Ledger completion…');try{const out=await post('/webapp/slots/redeem',{run_id:makeRunId('slots_redeem','ghost_ledger_alpha')});renderState(out);fxClear();setResult('IDENTITY UNLOCKED','GHOST LEDGER ALPHA','legendary');fxReveal(null,'legendary',true);setStatus('Permanent skin ownership secured. Equip it from Skins.');return out;}catch(error){if(error?.data?.state)renderState(error.data);setStatus(String(error?.data?.reason||error?.message||'Unlock failed'));return false;}finally{S.redeeming=false;renderState(S.lastState||{});}}
   function close() {
     const modal = el(MODAL_ID);
+    const wasOpen = modal?.style.display === "flex";
     if (modal) modal.style.display = "none";
     fxClose();
     try { global.navClose?.(MODAL_ID); } catch (_) {}
+    if (wasOpen) global.dispatchEvent(new Event("ah:recovery-closed"));
   }
   async function open(meta) {
     ensureStyles();
     const modal = ensureModal();
     modal.style.display = "flex";
-    try { global.navOpen?.(MODAL_ID); } catch (_) {}
+    try { global.navOpen?.(MODAL_ID,{isOpen:()=>modal.style.display==="flex",close,fallback:false}); } catch (_) {}
     const description = String(meta?.desc || "").trim();
     if (description) { const sub = modal.querySelector?.(".rw-sub"); if (sub) sub.textContent = description; }
     if (S.spinning || S.redeeming) return true;

@@ -157,7 +157,7 @@
     ["hubBack", "charBack"].forEach(function hide(id) {
       var el = document.getElementById(id);
       if (!el || el.style.display === "none") return;
-      if (id === "hubBack" && document.body.classList.contains("ah-home-active")) { global.HubPremium?.closeSystems?.({restoreFocus:false}); return; }
+      if (id === "hubBack" && document.body.classList.contains("ah-home-active")) return;
       el.style.display = "none";
       delete el.dataset.open;
       try { global.navClose && global.navClose(id); } catch (_) {}

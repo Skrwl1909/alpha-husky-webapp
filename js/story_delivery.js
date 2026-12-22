@@ -67,7 +67,10 @@
     return "unavailable";
   }
   function requestActor() {
-    return global.__ahAlphaAccountSession || global.Telegram?.WebApp?.initData || null;
+    const session=global.__ahAlphaAccountSession;
+    const token=session?.sessionToken || session?.session_token;
+    const tg=global.Telegram?.WebApp;
+    return token ? "session:"+token : tg?.initData ? "telegram:"+tg.initData+":"+String(tg.initDataUnsafe?.user?.id||"") : session || null;
   }
   function syncReturnActor() {
     const actor = requestActor();

@@ -953,6 +953,7 @@
     S.requestId++;
     if (S.backEl) S.backEl.style.display = "none";
     try { global.navClose?.("playerProfileBack"); } catch (_) {}
+    global.dispatchEvent(new Event("ah:field-record-closed"));
   }
 
   function init({ apiPost, tg, dbg } = {}) {

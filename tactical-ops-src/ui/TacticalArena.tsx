@@ -55,7 +55,7 @@ export function loadArenaStyle(){
     const link=document.createElement("link");
     link.rel="stylesheet";
     link.href="/css/tactical_arena_v1.css?v="+CACHE_KEY;
-    link.integrity="sha256-o0btn8sKiKsGnV/KX8IR2i1YW2kpScbp3lUvx75Ns9s=";
+    link.integrity="sha256-N4PZUjMbz44FoQJhFDvhBsb2kvczmtZzcCeqQjEbSIo=";
     link.onload=()=>resolve();
     link.onerror=()=>{link.remove();arenaStyle=undefined;reject(new Error("Arena stylesheet unavailable"));};
     document.head.append(link);

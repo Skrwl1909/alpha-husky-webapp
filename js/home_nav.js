@@ -99,7 +99,7 @@
     if (id === "hubBack" && window.__ahBootDefer?.ready) {
       // The authenticated home is the base view, not a dismissible modal.
       document.body.classList.add("ah-home-active", "ah-hub-open");
-      el.inert = !!window.AH_NAV?.stack?.some(id => id !== "hubBack" && id !== "hubSystemsDrawer");
+      el.inert = !!window.AH_NAV?.stack?.some(id => id !== "hubBack" && id !== "hubCommandView" && id !== "hubSystemsDrawer");
       return;
     }
     setBodyLock(true);
@@ -112,8 +112,8 @@
     if (!el) return;
 
     if (id === "hubBack") {
-      try { window.HubPremium?.closeSystems?.({ restoreFocus: false }); } catch (_) {}
       if (document.body.classList.contains("ah-home-active")) return;
+      try { window.HubPremium?.closeSystems?.({ restoreFocus: false }); } catch (_) {}
     }
 
     if (id === "shareBack" && typeof window.ShareCard?.hide === "function" && el.style.display !== "none") {
@@ -151,7 +151,7 @@
         const id = btn.getAttribute("data-close");
         if (id === "hubBack" && document.body.classList.contains("ah-home-active")) {
           if (window.HubPremium?.isSystemsOpen?.()) window.HubPremium.closeSystems();
-          else openHub();
+          else openHome();
         } else if (id) closeBack(id);
       });
     });
@@ -174,6 +174,8 @@
   function openMissions() {
     if (typeof window.openMissions === "function") return window.openMissions();
     if (typeof window.Missions?.open === "function") return window.Missions.open();
+    if (typeof window.ensureMissionsLoaded === "function") return window.ensureMissionsLoaded(window.apiPost || window.S?.apiPost,window.Telegram?.WebApp,false)
+      .then(()=>window.Missions?.open?.()).catch(()=>window.toast?.("Missions could not open. Try again."));
     return clickLegacy(".btn.mission") || clickLegacy("button.btn.mission");
   }
 
@@ -296,7 +298,7 @@
   }
 
   let frontierHubScope, frontierHubReady = false, frontierHubRefresh = null;
-  function openHub() {
+  function openHost() {
     openBack("hubBack");
     const frontier = document.querySelector('#hubBack [data-action="relay_frontier"]');
     if (frontier) {
@@ -322,6 +324,14 @@
     try { window.ActivePursuit?.refreshHub?.("hub_open"); } catch (_) {}
     try { window.LivingWorld?.activate?.(); } catch (_) {}
   }
+  function openHome() {
+    openHost();
+    window.HubPremium?.closeCommand?.({restoreFocus:false});
+  }
+  function openHub() {
+    openHost();
+    window.HubPremium?.openCommand?.();
+  }
   function openCharSheet() { openBack("charBack"); }
   function openShareSheet() {
     closeBack("hubBack");
@@ -336,15 +346,16 @@
     const title = row.querySelector(".ah-character-title");
     const sub = row.querySelector(".ah-character-sub");
 
-    if (title) title.textContent = "Badges & Titles";
-    if (sub) sub.textContent = "Manage prestige badges and active title";
+    if (title) title.textContent = "Badges, Auras & Tags";
+    if (sub) sub.textContent = "Manage prestige badges, titles, equipped auras and tags";
   }
 
   // ---------- Hub/Char actions ----------
-  let arenaOpening = false;
+  let arenaOpening = null;
   async function openHubArena(opener, petId) {
     if (arenaOpening) return;
-    arenaOpening = true;
+    const opening = {};
+    arenaOpening = opening;
     if (opener) opener.disabled = true;
     try {
       await window.ensureArenaLoaded?.();
@@ -354,19 +365,31 @@
       closeAllBacks();
       if (opener) opener.disabled = false;
       const opened = await window.Arena.open({ petId, returnLabel: "Hub", onReturn: () => {
-        openHub();
-        if (fromDirectory) window.HubPremium?.openSystems?.({opener:document.querySelector(".ahn-directory-trigger")});
-        if (opener?.getClientRects().length) opener.focus();
+        // Persistent Hub already remains behind this overlay. Do not reset its
+        // directory or start another host refresh after the player closes Arena.
+        if (!window.HomeNav?.returnToContext?.()) {
+          openHub();
+          if (fromDirectory) window.HubPremium?.openSystems?.({opener:document.querySelector(".ahn-directory-trigger")});
+        }
+        if (arenaOpening === opening) {
+          arenaOpening = null;
+          if (opener) opener.disabled = false;
+        }
+        if (opener?.getClientRects().length) opener.focus({preventScroll:true});
       }});
-      if (opened === false) openHub();
+      if (opened === false && arenaOpening === opening && !window.HomeNav?.returnToContext?.()) openHub();
       return opened !== false;
     } catch (error) {
       console.warn("[HomeNav] Could not open Pet Arena", error);
-      if (document.getElementById("hubBack")?.dataset.open !== "1") openHub();
-      window.toast?.("Pet Arena could not be opened. Try again.");
+      if (arenaOpening === opening) {
+        if (document.getElementById("hubBack")?.dataset.open !== "1") openHub();
+        window.toast?.("Pet Arena could not be opened. Try again.");
+      }
     } finally {
-      arenaOpening = false;
-      if (opener) opener.disabled = false;
+      if (arenaOpening === opening) {
+        arenaOpening = null;
+        if (opener) opener.disabled = false;
+      }
     }
   }
 
@@ -386,7 +409,7 @@
     }
     if (A === "support") {
       closeBack("hubBack");
-      if (typeof window.Support?.open === "function") window.Support.open();
+      if (typeof window.Support?.open === "function") window.Support.open({focusWallet:opener?.matches("[data-lh-wallet]")===true});
       else openBack("supportBack");
       return;
     }
@@ -672,6 +695,25 @@
   // optional helpers
   window.HomeNav = {
     openHub: () => openHub(),
+    openHome: () => openHome(),
+    activityHost: id => {
+      if (!document.body.classList.contains("ah-home-active")) return null;
+      const route=String(id||"");
+      if (!["inventory","equipped-root","shopView"].includes(route)) return null;
+      let host=document.getElementById("ahActivityHost-"+route);
+      if(!host){host=document.createElement("div");host.id="ahActivityHost-"+route;host.className="ah-activity-host";host.dataset.ahActivityHost=route;document.body.appendChild(host);}
+      return host;
+    },
+    closeActivityHost: id => {
+      const host=document.getElementById("ahActivityHost-"+id);
+      if(host){host.remove();return true;}
+      return false;
+    },
+    returnToContext: () => {
+      if (!document.body.classList.contains("ah-home-active")) return false;
+      window.AlphaNav?.syncUi?.();
+      return true;
+    },
     openQuests: () => openQuests(),
     openMissions: () => openMissions(),
     openMap: () => openMap(),
@@ -691,6 +733,11 @@
     },
     closeAll: () => closeAllBacks(),
     closeHomeForAccountChange: () => {
+      window.HubPremium?.closeCommand?.({restoreFocus:false});
+      if(document.getElementById("ahActivityHost-shopView")) window.Shop?._teardownView?.();
+      if(document.getElementById("ahActivityHost-inventory")) window.Inventory?.closeItem?.();
+      if(document.getElementById("ahActivityHost-equipped-root")) {window.Equipped?.closeInspect?.();window.Equipped?._restoreContainer?.();}
+      document.querySelectorAll("[data-ah-activity-host]").forEach(el=>el.remove());
       document.body.classList.remove("ah-home-active");
       closeAllBacks();
     },

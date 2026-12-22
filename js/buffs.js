@@ -831,6 +831,7 @@
       renderModalList();
       window.__AH_BUFFS_MODAL_OPEN__ = true;
       root.classList.add("is-open");
+      try { window.navOpen?.("ahBuffsModal", { isOpen: () => root.classList.contains("is-open"), close: closeModal, fallback: false }); } catch (_) {}
       try { Telegram?.WebApp?.HapticFeedback?.impactOccurred?.("light"); } catch (_) {}
     }
 
@@ -839,6 +840,7 @@
       if (!root) return;
       window.__AH_BUFFS_MODAL_OPEN__ = false;
       root.classList.remove("is-open");
+      try { window.navClose?.("ahBuffsModal"); } catch (_) {}
     }
 
     window.paintBuffs = paintBuffs;

@@ -662,6 +662,7 @@ body.ah-moonlab-active nav.ah-tabbar{display:none!important;pointer-events:none!
     try { globalThis.__FORTRESS_PIXI_CLEANUP__ = null; } catch (_) {}
     const m = document.getElementById("fortress-modal");
     if (m) m.remove();
+    window.navClose?.("fortress-modal");
     setMoonlabActive(false);
     try { S.tg?.MainButton?.show?.(); } catch (_) {}
   }
@@ -932,6 +933,7 @@ body.ah-moonlab-active nav.ah-tabbar{display:none!important;pointer-events:none!
     }
     if (forceBody) wrap.classList.add("is-duel");
     setMoonlabActive(true);
+    if (!forceBody) window.navOpen?.("fortress-modal",{isOpen:()=>wrap.isConnected,close:closeModal,fallback:false});
     return wrap;
   }
 
@@ -1537,6 +1539,7 @@ body.ah-moonlab-active nav.ah-tabbar{display:none!important;pointer-events:none!
       stopBattleTimer();
       closeModal();
     }
+    window.navOpen?.("fortress-modal",{isOpen:()=>wrap.isConnected,close:leaveBattle,fallback:false});
     function returnToLadder() {
       stopBattleTimer();
       closeModal();

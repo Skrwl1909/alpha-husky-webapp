@@ -228,6 +228,9 @@
     const value = window.__AH_PROFILE_IDENTITY__;
     if (!value || value.session !== (window.__ahAlphaAccountSession || null) ||
         value.telegramUser !== window.Telegram?.WebApp?.initDataUnsafe?.user?.id) return null;
+    const token=text(value.session?.sessionToken || value.session?.session_token);
+    const signed=text(window.Telegram?.WebApp?.initData);
+    if (Object.hasOwn(value,"transportToken") && (value.transportToken!==token || value.signed!==signed)) return null;
     return value.record;
   }
 
