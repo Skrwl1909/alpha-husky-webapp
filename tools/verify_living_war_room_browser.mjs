@@ -19,7 +19,7 @@ const origin='http://127.0.0.1:'+s.httpServer.address().port;
 const b=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--no-sandbox']});
 try{
  for(const [i,width] of [[0,320],[1,390],[2,430],[3,390],[4,320]]){
-  let reads=0,mutation=[],mode='normal',unbound=i===4;
+  let reads=0,mutation=[],mode='normal',unbound=i===4,hqLevel=2,upgradeFixture=null;
   const faction=factions[i]||null,board=i%2;
   const expiry=Math.floor(Date.now()/1000)+1500;
   const active=board?[missions[2],"field-isolated-hold",missions[3]]:[missions[0],missions[1],"field-squad-survival"];
@@ -31,7 +31,7 @@ try{
    const headers={'access-control-allow-origin':'*','access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'POST,GET,OPTIONS'};
    const respond=(json,status=200)=>r.fulfill({json,status,headers});
    if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers});
-   if(p==='/webapp/faction/hq/state')return respond(unbound?{ok:false,reason:'NO_FACTION'}:{ok:true,data:{faction,level:2,treasury:{bones:40,scrap:12},membersCount:1,nextUpgradeCost:{bones:300,scrap:100},myContribution:{hqDonationCount:0},snapshot:{},social:{}}});
+   if(p==='/webapp/faction/hq/state')return respond(unbound?{ok:false,reason:'NO_FACTION'}:{ok:true,data:{faction,level:hqLevel,treasury:{bones:40,scrap:12},membersCount:1,nextUpgradeCost:{bones:300,scrap:100},myContribution:{hqDonationCount:0},snapshot:{},social:{}}});
    if(p==='/webapp/profile')return respond({ok:true,profile:{id:41,faction,level:10,skin:null,nickname:'QA War Room'}});
    if(p==='/webapp/tactical-foundation/shattered-front'){
     reads++;
@@ -49,6 +49,7 @@ try{
     if(board===1)field.rotationProgress={cycleId:88+board,total:3,securedCount:0,clearedMissionIds:[],challengeMissionIds:[],advancedMissionIds:[],frontSecured:false};
     return respond(data);
    }
+   if(p==='/webapp/faction/hq/upgrade'&&upgradeFixture){mutation.push(p);if(upgradeFixture.newLevel===upgradeFixture.data?.level)hqLevel=upgradeFixture.newLevel;return respond(upgradeFixture);}
    if(/\/webapp\/(tactical-foundation\/(start|complete|settle)|faction\/hq\/(donate|upgrade)|faction\/join)/.test(p))mutation.push(p);
    if(p.startsWith('/webapp/'))return respond({ok:false});
    return u.origin===origin?r.continue():r.abort();
@@ -65,6 +66,21 @@ try{
    await page.getByText('Your Pack signal is unbound.',{exact:false}).waitFor();
    assert.equal(reads,0);assert.deepEqual(mutation,[]);await page.close();console.log('PASS UNBOUND does not bind or read faction front');continue;
   }
+  const visual=await page.evaluate(async faction=>{
+   const original=location.href,root=()=>document.getElementById('factionHQLivingP0'),states=[];
+   for(let level=1;level<=6;level++){
+    history.replaceState(null,'',original+'?hqpreview='+level);
+    window.FactionHQLivingP0.mount({faction,level:2});
+    const n=root(),a=n.querySelector('.lhq-terminal'),b=n.querySelector('.lhq-reactor');
+    states.push([Number(n.dataset.hqStage),Number(n.dataset.hqVisualLevel),getComputedStyle(a).display!=='none',getComputedStyle(b).display!=='none',n.querySelector('.lhq-build').getAttribute('aria-disabled')]);
+   }
+   history.replaceState(null,'',original);
+   await window.FactionHQ.open();
+   return states;
+  },faction);
+  assert.deepEqual(visual,[[1,1,false,false,'true'],[2,1,true,false,'true'],[3,3,false,false,'true'],[4,4,false,false,'true'],[5,4,false,true,'true'],[6,6,false,false,'true']]);
+  if(i===1)await page.screenshot({path:'/tmp/hq-evolution-level2.png'});
+  console.log('PASS six visual stages, preview isolated',faction);
   await page.locator('.lhq-front').click();
   const room=page.locator('.lwr');
   await room.getByText('Living War Room',{exact:true}).waitFor();
@@ -149,6 +165,20 @@ try{
   await page.getByText('Weekly Signal',{exact:true}).waitFor();
   await page.getByText('Faction Circle',{exact:true}).waitFor();
   assert.deepEqual(mutation,[]);
+  if(i===0){
+   await page.evaluate(()=>{window.__upgradeEvents=[];window.addEventListener('ah:faction-hq-upgrade-confirmed',e=>window.__upgradeEvents.push(e.detail));});
+   // Synthetic responses intercepted in the local QA server, never live.
+   upgradeFixture={ok:true,data:{faction,level:2}};
+   await page.evaluate(()=>window.FactionHQ._upgrade());
+   assert.deepEqual(await page.evaluate(()=>window.__upgradeEvents),[]);
+   upgradeFixture={ok:true,newLevel:4,data:{faction,level:4}};
+   await page.evaluate(()=>window.FactionHQ._upgrade());
+   const events=await page.evaluate(()=>window.__upgradeEvents);
+   assert.equal(events.length,1);assert.equal(events[0].toLevel,4);
+   assert.equal(await page.locator('#factionHQLivingP0').getAttribute('data-hq-level'),'4');
+   assert.deepEqual(mutation,['/webapp/faction/hq/upgrade','/webapp/faction/hq/upgrade']);
+   console.log('PASS genuine-response-only upgrade animation (local synthetic response, no live mutations)');
+  }
   console.log('PASS',faction,width,'front, exact native briefing, return, slow / offline, expiry or auth, Pack intact, no writes');
   await page.close();
  }
