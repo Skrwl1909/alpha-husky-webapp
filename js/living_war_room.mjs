@@ -1,5 +1,5 @@
 import {factionAppearance,parseFront} from '../world-map-v3/24v-rc1/js/shattered-front.js?v=4';
-import {projectWorldIntel} from '../world-map-v3/24v-rc1/js/world-intel.mjs?v=1';
+import {projectWorldIntel} from '../world-map-v3/24v-rc1/js/world-intel.mjs?v=2';
 import {frontReadDenied,readyFrontSector,reviewFrontSector} from '../world-map-v3/24v-rc1/js/frontier-command.mjs?v=1';
 
 const doctrine=Object.freeze({
@@ -42,11 +42,12 @@ export function mountWarRoom(root,{read,open,scope,faction,onReturn=()=>{}},host
  const message=node('p','lwr-status');message.setAttribute('role','status');
  const command=node('div','lwr-command'), grid=node('div','lwr-grid');
  grid.setAttribute('aria-label','Theater sectors');
+ const sectorDetail=node('div','lwr-sector-detail');
  const note=node('p','lwr-note','Personal PvE is separate from shared influence. Your contribution limit and latest vote are not reported here.');
  const actions=node('div','lwr-actions');
  const refreshBtn=button('Refresh situation',()=>void refresh());
  actions.append(refreshBtn);
- root.replaceChildren(header,motto,message,command,grid,note,actions);
+ root.replaceChildren(header,motto,message,command,grid,sectorDetail,note,actions);
  function draw(){
   if(dead)return;
   if(!alive()){
@@ -68,6 +69,11 @@ export function mountWarRoom(root,{read,open,scope,faction,onReturn=()=>{}},host
   const focused=document.activeElement?.dataset?.lwrSector;
   const available=data?.options||[];
   command.replaceChildren(node('small','lwr-tag',available.length?'RECOMMENDED OBJECTIVE':'COMMAND INTENT'));
+  if(data?.directive){
+   const d=data.directive, block=node('div','lwr-directive');
+   block.append(node('small','lwr-tag','SHARED FACTION DIRECTIVE · OPTIONAL'),node('strong',null,d.name),node('p',null,d.reason+' This is a shared focus, not a new reward or requirement.'));
+   command.prepend(block);
+  }
   if(available.length){
    for(const [i,item] of available.entries()){
     const line=node('div',i===0?'lwr-primary':'lwr-alternative');
@@ -80,13 +86,18 @@ export function mountWarRoom(root,{read,open,scope,faction,onReturn=()=>{}},host
   }else command.append(node('p',null,data?.status==='confirmed'?'No sector operation is confirmed in this rotation. Review the situation without committing to an operation.':'No operation can be recommended until the current rotation is verified.'));
   grid.replaceChildren();
   for(const item of data?.sectors||[]){
-   const card=node('div','lwr-sector');
+   const card=node('button','lwr-sector');card.type='button';card.dataset.state=item.state;
+   const owner=factionAppearance(item.owner);if(owner){card.dataset.owner=item.owner;card.style.setProperty('--sector-owner',owner.color);}
+   card.setAttribute('aria-pressed',String(item.id===selected));
+   card.addEventListener('click',()=>{selected=item.id;draw();grid.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});});
    if(item.id===selected)card.dataset.lwrSelected='true';
    card.append(node('strong',null,item.name),node('span',null,item.control),node('span',null,'Window influence: '+item.windowInfluence),
     node('span',null,item.personalComplete?'Your PvE: completed':'Your PvE: not yet completed'),
     node('span','lwr-availability',item.isInRotation?'In rotation':data.status==='confirmed'?'Not in rotation':'Availability unconfirmed'));
    grid.append(card);
   }
+  const active=data?.sectors.find(s=>s.id===selected)||data?.sectors.find(s=>s.id===data?.directive?.id);
+  sectorDetail.hidden=!active;sectorDetail.textContent=active?active.name+' · '+active.strategy+' '+(active.isInRotation?'Review its briefing above when ready.':'No confirmed operation here right now.'):'';
   if(focused)command.querySelector('[data-lwr-sector="'+focused+'"]:not(:disabled)')?.focus({preventScroll:true});
  }
  function refresh(){

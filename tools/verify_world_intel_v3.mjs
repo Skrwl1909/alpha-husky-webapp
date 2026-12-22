@@ -9,6 +9,8 @@ const b=projectWorldIntel({shatteredFront:{...front,list:[{...recon,personal:fal
 assert.equal(a.sectors[0].windowInfluence,b.sectors[0].windowInfluence);
 assert.equal(a.sectors[0].personalComplete,true);
 assert.equal(b.sectors[0].personalComplete,false);
+assert.deepEqual(a.directive,b.directive);
+assert.equal(a.directive.id,'recon_outpost');
 assert.equal(a.pressure,2);
 assert.equal(b.pressure,null);
 assert.equal(a.control,null);
@@ -17,8 +19,13 @@ assert.equal(a.sectors[0].isInRotation,true);
 for(const state of [{stale:true},{syncPending:true},{resolution:now}]){
  const model=projectWorldIntel({shatteredFront:{...front,...state}},now);
  assert.equal(model.sectors[0].isInRotation,false);
+ assert.equal(model.directive,null);
  assert.equal(model.sectors[0].windowInfluence,'Rogue Byte 1/2');
  assert.equal(model.sectors[0].canInspect,true);
 }
 assert.equal(projectWorldIntel({shatteredFront:{...front,list:[{...recon,id:'other'}]}},now).sectors.length,0);
+const defense={...recon,id:'defense_line',state:'contested',personal:false};
+const both={...front,list:[recon,defense]};
+assert.equal(projectWorldIntel({shatteredFront:both},now).directive.id,'defense_line');
+assert.equal(projectWorldIntel({shatteredFront:{...both,list:[{...recon,personal:false},{...defense,personal:true}]}},now).directive.id,'defense_line');
 console.log('PASS World Intel: personal/private vs common impact, rotation validity, time boundary and unavailable source');

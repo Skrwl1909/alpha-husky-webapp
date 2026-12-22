@@ -23,9 +23,9 @@ try{
   const faction=factions[i]||null,board=i%2;
   const expiry=Math.floor(Date.now()/1000)+1500;
   const active=board?[missions[2],"field-isolated-hold",missions[3]]:[missions[0],missions[1],"field-squad-survival"];
-  const page=await b.newPage({viewport:{width,height:795},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  const page=await b.newPage({viewport:{width,height:[560,690,920,795,640][i]},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
   page.setDefaultTimeout(9000);
-  await page.addInitScript(()=>{window.Telegram={WebApp:{initData:'fixture',initDataUnsafe:{user:{id:41}},ready(){},expand(){},onEvent(){},offEvent(){},BackButton:{show(){},hide(){},onClick(){}}}};});
+  await page.addInitScript(()=>{window.Telegram={WebApp:{isFullscreen:true,safeAreaInset:{top:34,bottom:24,left:5,right:5},contentSafeAreaInset:{top:72,bottom:20,left:8,right:8},initData:'fixture',initDataUnsafe:{user:{id:41}},ready(){},expand(){},onEvent(){},offEvent(){},BackButton:{show(){},hide(){},onClick(){}}}};});
   await page.route('**/*',async r=>{
    const u=new URL(r.request().url()),p=u.pathname;
    const headers={'access-control-allow-origin':'*','access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'POST,GET,OPTIONS'};
@@ -56,7 +56,11 @@ try{
   await page.goto(origin+'/__war_room',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.FactionHQ?.open&&window.FactionHQLivingP0&&window.ensureTacticalOpsLoaded);
   await page.locator("#ahBootRetry").waitFor({state:"hidden"});
-  await page.evaluate(()=>window.FactionHQ.open());
+  // The test intercepts Telegram SDK. Model the confirmed shell inset output,
+  // including late fullscreen geometry, rather than relying on native WebView.
+  await page.evaluate(async()=>{await window.FactionHQ.open();const style=document.documentElement.style;
+   for(const [key,value] of Object.entries({'--ah-chrome-top':'106px','--ah-safe-top':'72px','--ah-safe-bottom':'24px','--ah-safe-left':'8px','--ah-safe-right':'8px'}))style.setProperty(key,value);
+  });
   if(unbound){
    await page.getByText('Your Pack signal is unbound.',{exact:false}).waitFor();
    assert.equal(reads,0);assert.deepEqual(mutation,[]);await page.close();console.log('PASS UNBOUND does not bind or read faction front');continue;
@@ -65,6 +69,18 @@ try{
   const room=page.locator('.lwr');
   await room.getByText('Living War Room',{exact:true}).waitFor();
   const primary=room.locator('.lwr-primary');
+  const layout=await page.evaluate(()=>{
+   const r=s=>document.querySelector(s).getBoundingClientRect(), head=r('.lhq-top'),scroll=r('.hq-v3-scroll'),nav=r('.hq-v3-command-nav');
+   return {top:head.top,headerBottom:head.bottom,scrollTop:scroll.top,scrollBottom:scroll.bottom,navTop:nav.top,navBottom:nav.bottom,height:innerHeight};
+  });
+  console.log('SAFE LAYOUT',width,layout);
+  assert(layout.top>=106&&layout.scrollTop>=layout.headerBottom-1&&layout.scrollBottom<=layout.navTop+1&&layout.navBottom<=layout.height-24);
+  await page.locator('.lwr-actions button').scrollIntoViewIfNeeded();
+  assert(await page.locator('.lwr-actions button').evaluate(el=>el.getBoundingClientRect().bottom<=document.querySelector('.hq-v3-command-nav').getBoundingClientRect().top));
+  await room.locator('.lwr-directive').waitFor();
+  await room.locator('.lwr-sector').first().click();
+  assert.match(await room.locator('.lwr-sector-detail').innerText(),/Signal Relay/);
+
   const wanted=i===0?1:board?2:0;
   assert.match(await primary.innerText(),new RegExp(names[wanted]));
   assert.equal(await room.locator('.lwr-sector').count(),4);
