@@ -655,13 +655,20 @@ function _contribSummaryLegacy(c) {
     _root.setAttribute("data-sheet-open", _activeSheet ? "1" : "0");
   
     _root.querySelectorAll(".hq-v3-command-nav,.hq-v3-sheet-layer").forEach((el) => el.remove());
+    // The living scene owns the header; the dock owns its own row, never the scrollport.
+    if (!_root.querySelector(":scope > .hq-v3-scroll")) {
+      const scroll = document.createElement("div");
+      scroll.className = "hq-v3-scroll";
+      while (_root.firstChild) scroll.appendChild(_root.firstChild);
+      _root.appendChild(scroll);
+    }
     _root.insertAdjacentHTML("beforeend", `<nav class="hq-v3-command-nav" aria-label="Faction HQ sections">
       <button class="${_activeView === "hq" ? "is-active" : ""}" onclick="FactionHQ._switchView('hq')"><span>HQ</span><small>HOME</small></button>
       <button class="${_activeView === "front" ? "is-active" : ""}" onclick="FactionHQ._switchView('front')"><span>FRONT</span><small>WAR ROOM</small></button>
       <button class="${_activeView === "pack" ? "is-active" : ""}" onclick="FactionHQ._switchView('pack')"><span>PACK</span><small>${esc(rankLabel(_viewModel.myPlace.factionRank))}</small></button>
     </nav>${_renderAuxSheet()}`);
   
-    try { _root.scrollTop = 0; } catch (_) {}
+    try { _root.scrollTop = 0; const scroll=_root.querySelector(":scope > .hq-v3-scroll"); if(scroll)scroll.scrollTop=0; } catch (_) {}
   }
 
   function _warScope() {
@@ -693,7 +700,7 @@ function _contribSummaryLegacy(c) {
     if(!target || _warRoom)return;
     if(!faction || !current()){target.textContent="Faction signal unavailable. Reopen HQ to retry.";return;}
     try {
-      const module = await import("./living_war_room.mjs?v=1");
+      const module = await import("./living_war_room.mjs?v=2");
       if(!current() || _warRoom) return;
       _warRoom = module.mountWarRoom(target,{
         faction,scope:()=>current()?account:null,onReturn:()=>{if(ticket===_warGeneration)_coverWarRoom(false);},
@@ -809,7 +816,7 @@ function _contribSummaryLegacy(c) {
     const modal = document.getElementById("factionHQModal");
     if (modal) {
       modal.style.setProperty("position", "absolute", "important");
-      modal.style.setProperty("inset", "0", "important");
+      modal.style.removeProperty("inset"); // safe-area ownership belongs to the HQ stylesheet
       modal.style.setProperty("z-index", "2", "important");
       modal.style.setProperty("background", "transparent", "important");
     }

@@ -4,7 +4,7 @@ export function mountGameWorld({host=window,container,readFoundation,readPets,re
  const url=new URL('../index.html',import.meta.url);if(url.origin!==host.location.origin)throw Error('Same-origin renderer required');
  url.searchParams.set('embedded','1');
  if(new URLSearchParams(host.location.search).get('citadel')==='baseline')url.searchParams.set('citadel','baseline');
- url.searchParams.set('release','render-continuity-v1');
+ url.searchParams.set('release','render-continuity-v2');
  if(new URLSearchParams(host.location.search).get('frontier')==='baseline')url.searchParams.set('frontier','baseline');
  if(new URLSearchParams(host.location.search).get('continuity')==='baseline')url.searchParams.set('continuity','baseline');
  if(restore?.region)url.searchParams.set('region',restore.region);

@@ -836,3 +836,58 @@
 .lwr-legacy summary{cursor:pointer;padding:10px 0}
 @media (prefers-reduced-motion:reduce){.lwr *{transition:none!important;animation:none!important}}
 #factionHQBack[data-war-room-covered]{visibility:hidden!important;pointer-events:none!important}
+
+/* One safe viewport for scene, header, scrolling content and non-overlapping dock. */
+#factionHQBack {
+  height:min(100dvh,var(--tg-viewport-height,100dvh));
+  --hq-safe-top:max(var(--ah-chrome-top,0px),var(--ah-safe-top,0px),calc(max(env(safe-area-inset-top,0px),var(--tg-safe-area-inset-top,0px)) + var(--tg-content-safe-area-inset-top,0px)));
+  --hq-safe-bottom:max(var(--ah-safe-bottom,0px),var(--tg-safe-area-inset-bottom,0px),var(--tg-content-safe-area-inset-bottom,0px),env(safe-area-inset-bottom,0px));
+  --hq-safe-left:max(var(--ah-safe-left,0px),var(--tg-safe-area-inset-left,0px),env(safe-area-inset-left,0px));
+  --hq-safe-right:max(var(--ah-safe-right,0px),var(--tg-safe-area-inset-right,0px),env(safe-area-inset-right,0px));
+}
+#factionHQBack[class*="hq-living-"] #factionHQModal {
+  inset:var(--hq-safe-top) var(--hq-safe-right) var(--hq-safe-bottom) var(--hq-safe-left)!important;
+  padding:0!important;
+}
+#factionHQBack[class*="hq-living-"] #factionHQLivingP0 .lhq-top{top:14px!important}
+#factionHQBack[class*="hq-living-"] #factionHQLivingP0 .lhq-lunar-host{top:68px!important}
+#factionHQBack[class*="hq-living-"] #factionHQLivingP0 .lhq-personal,
+#factionHQBack[class*="hq-living-"] #factionHQLivingP0 .lhq-build{bottom:86px!important}
+#factionHQBack[class*="hq-living-"] #factionHQRoot:is([data-hq-view="front"],[data-hq-view="pack"]):has(>.hq-v3-scroll){
+  display:flex!important;flex-direction:column;overflow:hidden!important;box-sizing:border-box;
+  padding:68px 10px 8px!important;scroll-padding:0!important;
+}
+#factionHQBack[class*="hq-living-"] .hq-v3-scroll{
+  flex:1 1 auto;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;
+  overscroll-behavior:contain;padding:0 2px 12px;scroll-padding:8px;
+}
+#factionHQBack[class*="hq-living-"] #factionHQRoot:is([data-hq-view="front"],[data-hq-view="pack"]):has(>.hq-v3-scroll)>.hq-v3-command-nav{
+  position:relative!important;inset:auto!important;flex:0 0 auto;margin:4px 2px 0!important;
+  box-shadow:0 4px 18px #0008!important;
+}
+#factionHQBack[class*="hq-living-"] #factionHQRoot[data-hq-view="hq"]>.hq-v3-command-nav{bottom:10px!important}
+#factionHQBack[class*="hq-living-"] #factionHQRoot[data-hq-view="front"] .hq-current-front{
+  padding:12px!important;background:linear-gradient(180deg,#09121cc9,#071017f2)!important;
+  backdrop-filter:none!important;
+}
+.lwr-command{border-radius:3px 12px 3px 12px;border-left:3px solid var(--faction-color);background:linear-gradient(135deg,#142a36e8,#08111bf5)}
+.lwr-directive{border-bottom:1px solid #a7dce638;padding-bottom:8px;display:grid;gap:4px}
+.lwr-grid{gap:1px;padding:1px;background:#a7dce638;border-radius:8px;overflow:hidden}
+.lwr-sector{border:0;border-radius:0;background:linear-gradient(145deg,#142632,#09141e);text-align:left;padding:9px;color:#eaf1f7}
+.lwr-sector[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--faction-color);background:#1b3442}
+.lwr-sector strong{display:block;color:#fff}
+.lwr-sector span{display:block}
+.lwr-sector[data-owner]{border-left:3px solid var(--sector-owner)}
+.lwr-sector[data-state="contested"]{outline:1px dashed #e6f1f8;outline-offset:-3px}
+.lwr-sector-detail{border-left:2px solid var(--faction-color);padding:6px 9px;font-size:12px;color:#dce9ee}
+/* On short fullscreen viewports the HOME terminal must not sit under the
+   build/support touch targets. The dock is always below both. */
+@media(max-height:720px){
+  #factionHQBack[class*="hq-living-"] #factionHQLivingP0 .lhq-front{
+    top:auto!important;bottom:166px!important;height:76px!important;transform:translateX(-50%)!important;
+  }
+}
+#factionHQBack[class*="hq-living-"] .hq-v3-sheet-layer{
+  inset:var(--hq-safe-top) var(--hq-safe-right) var(--hq-safe-bottom) var(--hq-safe-left)!important;
+}
+#factionHQBack[class*="hq-living-"] .hq-v3-sheet-panel{max-height:100%!important}

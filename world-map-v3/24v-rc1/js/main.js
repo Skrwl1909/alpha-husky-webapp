@@ -1,8 +1,8 @@
 const embedded=new URLSearchParams(location.search).get('embedded')==='1';
 let hostAPI=null;try{if(embedded)hostAPI=window.frameElement?.frontierHost||null}catch{}
-import {atlasRenderer} from './atlas.js?v=render-continuity-v1';
+import {atlasRenderer} from './atlas.js?v=render-continuity-v2';
 import {timedFetch} from './resource.js';
-import {makeIntel,statusText,styleLocation} from './frontier-intel.js?v=world-excellence-v3-release';
+import {makeIntel,statusText,styleLocation} from './frontier-intel.js?v=world-excellence-v3-closure';
 import {projectFrontier} from './progression.js?v=world-reclamation-v1-faction-intel-v1-relay-field-v1';
 
 const R=[

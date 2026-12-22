@@ -43,9 +43,32 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
   if(typeof tile.decode==='function')await tile.decode();
   return tile;
  }});
- let heading=0,lastWarm=null;
+ let heading=0,lastWarm=null,lastMoveLoad=0,lastNearLoad=0;
  const reducedData=navigator.connection?.saveData===true;
+ const regionName=meta.livingLandmarks;
+ const regionalMotion=base.pathname.endsWith('/shared-world-continuity-v2/')&&regionalLighting.has(regionName);
+ const regionSheets=new Map(),regionLoading=new Set(),regionFailed=new Set();
+ const warmAllowed=coherent&&!reducedData&&(navigator.deviceMemory??4)>2&&!/^(slow-2g|2g)$/.test(navigator.connection?.effectiveType||'');
+ const indexAt=i=>(i+frames.length)%frames.length;
  const relativeZoom=state=>state.zoom/Math.min(meta.territory?1.15:1.02,h/w*1.01);
+ function loadRegionSheet(kind){
+  if(!regionalMotion||!warmAllowed||regionSheets.has(kind)||regionLoading.has(kind)||regionFailed.has(kind))return;
+  regionLoading.add(kind);
+  image(url(regionName+'-motion-region-v1-'+kind+'.webp')).then(async im=>{
+   if(typeof im.decode==='function')await im.decode();
+   if(active&&im.naturalWidth===1536&&im.naturalHeight===1152){regionSheets.set(kind,im);gestureKey='';artKey='';}
+  }).catch(()=>regionFailed.add(kind)).finally(()=>regionLoading.delete(kind));
+ }
+ function paintRegional(f,light,opacity){
+  const day=regionSheets.get('day'),night=regionSheets.get('night');
+  if(!f.detail||!opacity||(light<=.025?!day:light>=.975?!night:!day||!night))return false;
+  const [l,t,r,b]=f.detail.box,ih=scale*f.size[1]/f.size[0];
+  const dest=[offx+scale*l,offy+ih*t,scale*(r-l),ih*(b-t)];
+  const draw=im=>ctx.drawImage(im,(current%6)*256,Math.floor(current/6)*288,256,288,...dest);
+  ctx.save();ctx.globalAlpha=opacity;
+  if(light>=.975)draw(night);else{draw(day);if(light>.025){ctx.globalAlpha=opacity*light;draw(night);}}
+  ctx.restore();return true;
+ }
  function paintInset(f,entries,light,opacity){
   const [l,t,r,b]=f.detail.box,ih=scale*f.size[1]/f.size[0],rect=[offx+scale*l,offy+ih*t,scale*(r-l),ih*(b-t)];
   ctx.save();ctx.globalAlpha=opacity;
@@ -54,10 +77,10 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
   ctx.restore();
  }
  const smooth=v=>{v=clamp(v,0,1);return v*v*(3-2*v)};
- function prune(){while(cache.size>2){const k=[...cache.keys()].find(k=>k!==current&&k!==desired);if(k===undefined)break;cache.delete(k)}}
+ function prune(){while(cache.size>2){const k=[...cache.keys()].find(k=>k!==current&&k!==desired&&k!==indexAt(current+heading));if(k===undefined){const other=[...cache.keys()].find(k=>k!==current&&k!==desired);if(other===undefined)break;cache.delete(other)}else cache.delete(k)}}
  function night(index,entry){if(entry.night||entry.loadingNight||(entry.retryNightAt||0)>performance.now())return;entry.loadingNight=true;image(url(frames[index].nightFile)).then(i=>{entry.loadingNight=false;if(active&&cache.get(index)===entry){entry.night=i;artKey=''}}).catch(()=>{entry.loadingNight=false;entry.retryNightAt=performance.now()+15000})}
- async function acquire(index,withNight=false){index=(index+frames.length)%frames.length;if(cache.has(index)){let e=cache.get(index);if(withNight)night(index,e);return e}if(loading.has(index))return loading.get(index);if((retryAfter.get(index)||0)>performance.now())throw Error("Atlas view temporarily unavailable");
-  actualLoads++;const p=image(url(frames[index].file)).then(i=>{loading.delete(index);retryAfter.delete(index);let e={day:i,night:null};if(active&&(!sheet||index===desired||index===current)){cache.set(index,e);prune();if(withNight&&cache.get(index)===e)night(index,e);artKey=''}return e}).catch(e=>{loading.delete(index);retryAfter.set(index,performance.now()+15000);throw e});loading.set(index,p);return p
+ async function acquire(index,withNight=false,warm=false){index=(index+frames.length)%frames.length;if(cache.has(index)){let e=cache.get(index);if(withNight)night(index,e);return e}if(loading.has(index))return loading.get(index);if((retryAfter.get(index)||0)>performance.now())throw Error("Atlas view temporarily unavailable");
+  actualLoads++;const p=image(url(frames[index].file)).then(i=>{loading.delete(index);retryAfter.delete(index);let e={day:i,night:null};if(active&&(!sheet||index===desired||index===current||(warm&&index===indexAt(current+heading)))){cache.set(index,e);prune();if(withNight&&cache.get(index)===e)night(index,e);artKey=''}return e}).catch(e=>{loading.delete(index);retryAfter.set(index,performance.now()+15000);throw e});loading.set(index,p);return p
  }
  // Begin sheet fetch without delaying the first high-quality frame. The compact
  // pack is decoded once and used for all gestures. A missing pack keeps original HQ fallback.
@@ -118,6 +141,17 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
   }
   const settled=!interactive&&performance.now()-stableAt>145;
   if(settled&&(!cache.has(current)||(phase>.025&&!cache.get(current).night)))void acquire(current,phase>.025).catch(()=>{});
+  // At most one moving full-frame request at a time; choose only the next authored
+  // angle (never stretch another angle over the current geometry).
+  if(warmAllowed&&sheet&&relativeZoom(state)>=.9&&!regionSheets.size&&!loading.size){
+   const time=performance.now(),candidate=indexAt(current+(heading||1));
+   if(settled||time-lastMoveLoad>240){
+    if(!cache.has(current)){lastMoveLoad=time;void acquire(current,phase>.025).catch(()=>{});}
+    else if(!cache.has(candidate)||(phase>.025&&!cache.get(candidate)?.night)){
+     lastMoveLoad=time;void acquire(candidate,phase>.025,true).catch(()=>{});
+    }
+   }
+  }
   calc(state);let f=frames[current],im=cache.get(current);
   const light=Math.round(phase*28)/28,ih=scale*f.size[1]/f.size[0];
   const useHQ=!!im&&(!interactive||!sheet);const src=useHQ?im.day:sheet||im?.day;const srcNight=useHQ?(im.night||sheetNight):sheetNight||im?.night;
@@ -136,20 +170,25 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
   }
   metrics.atlasFrames=cache.size;metrics.motionReady=!!sheet;metrics.nightMotionReady=!!sheetNight;metrics.imageLoads=actualLoads;metrics.angle=f.angle;
   const zoom=relativeZoom(state),weight=nearWeight(zoom);
+  if(zoom>=.9&&f.detail&&sheet){if(light<.975)loadRegionSheet('day');if(light>.025)loadRegionSheet('night');}
   const keys=lightingTiles(f.detail,light);
   details.protect(zoom>=.72?keys:[]);
-  if(zoom>=.77&&keys.length&&(settled||(!interactive&&current===0)))for(const key of keys)details.request(key,{estimated:f.detail?.decodedBytes||6*1024*1024});
+  if(zoom>=.77&&keys.length&&(settled||(!interactive&&current===0)||(warmAllowed&&interactive&&performance.now()-stableAt>110&&performance.now()-lastNearLoad>240)))for(const key of keys)if(details.request(key,{estimated:f.detail?.decodedBytes||6*1024*1024}))lastNearLoad=performance.now();
   const entries=weight>0?keys.map(key=>details.get(key)):[];
   const readyNear=entries.length&&entries.every(Boolean);
   // No angle ghosting: only blend actual detail authored for this camera pose.
   const fade=readyNear?Math.round(24*weight*(motion?smooth((performance.now()-Math.max(...entries.map(e=>e.at)))/220):1))/24:0;
-  if(readyNear&&motion&&!reducedData&&heading&&settled&&zoom>=.95&&performance.now()-stableAt>900){
-   const future=frames[(current+heading+frames.length)%frames.length];
+  if(readyNear&&warmAllowed&&settled&&zoom>=.95&&performance.now()-stableAt>350){
+   const future=frames[indexAt(current+(heading||1))];
    const warm=lightingTiles(future.detail,light)[0];
    if(warm&&warm!==lastWarm&&details.request(warm,{warm:true,estimated:future.detail.decodedBytes||6*1024*1024}))lastWarm=warm;
   }
   metrics.detail=details.stats;
-  const key=[current,Math.round(offx*2),Math.round(offy*2),Math.round(scale*2),light,coherent?quality:useHQ,!!srcNight,territoryRevision,fade,details.revision].join(':');
+  canvas.dataset.motionSource=quality===1?"exact":(md?.width?String(md.width):"original");
+  canvas.dataset.motionPolicy=warmAllowed?"directional":"compact";
+  canvas.dataset.regionMotionBytes=String(regionSheets.size*1536*1152*4);
+  canvas.dataset.regionMotion=String(light<=.025?regionSheets.has('day'):light>=.975?regionSheets.has('night'):regionSheets.size===2);
+  const key=[current,Math.round(offx*2),Math.round(offy*2),Math.round(scale*2),light,coherent?quality:useHQ,!!srcNight,territoryRevision,fade,details.revision,regionSheets.size].join(':');
   if(coherent&&canvas.dataset.citadelTier!==String(quality))canvas.dataset.citadelTier=String(quality);
   if(interactive&&key===gestureKey){metrics.skippedPaints=(metrics.skippedPaints||0)+1;return}
   gestureKey=interactive?key:'';metrics.paints=(metrics.paints||0)+1;if(interactive)metrics.interactivePaints=(metrics.interactivePaints||0)+1;
@@ -191,6 +230,7 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
    }
   }
   // Gesture path draws only the terrain. No dozens of glow, actor or snow draws.
+  if(fade<.98&&weight>0)paintRegional(f,light,weight);
   if(fade>0){
    paintInset(f,entries,light,fade);
    if(canvas.dataset.closeDetail!=='true')canvas.dataset.closeDetail='true';
@@ -230,5 +270,5 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
    ctx.strokeStyle=hue;ctx.globalAlpha=.65;ctx.lineWidth=.8;ctx.beginPath();ctx.ellipse(q.x,q.y,clamp(detailScale()*.016,5,11),clamp(detailScale()*.009,3,7),0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;
   }
   ctx.fillStyle='#d9e7ec';for(let i=0;i<positions.length;i++){let p=positions[i];if(motion){p[0]=(p[0]+dt*.014+1)%1;p[1]=(p[1]+dt*p[2])%1}ctx.globalAlpha=.18+p[3]*.24;ctx.fillRect(p[0]*w,p[1]*h,Math.max(.65,p[3]*1.12),Math.max(.65,p[3]*1.12))}ctx.globalAlpha=1;metrics.triangles=0;metrics.drawCalls=1;
- },project(p,id){let f=frames[current];return {...coord(f.pins[id]||[.5,.5,0]),occluded:f.visiblePins?.[id]===false}},resize(x,y){w=x;h=y;pr=Math.min(devicePixelRatio||1,1.12,Math.sqrt(650000/(x*y)));canvas.width=Math.round(x*pr);canvas.height=Math.round(y*pr);art.width=canvas.width;art.height=canvas.height;artKey='';gestureKey=''},dispose(){active=false;clearTimeout(landmarkTimer);landmarkAbort.abort();landmarkLights=null;cache.clear();loading.clear();retryAfter.clear();details.clear();sheet=sheetNight=null;md=null;if(qualityArt){qualityArt.width=qualityArt.height=1;qualityArt=null;qualityCtx=null;}canvas.width=canvas.height=art.width=art.height=1}}
+ },project(p,id){let f=frames[current];return {...coord(f.pins[id]||[.5,.5,0]),occluded:f.visiblePins?.[id]===false}},resize(x,y){w=x;h=y;pr=Math.min(devicePixelRatio||1,1.12,Math.sqrt(650000/(x*y)));canvas.width=Math.round(x*pr);canvas.height=Math.round(y*pr);art.width=canvas.width;art.height=canvas.height;artKey='';gestureKey=''},dispose(){active=false;clearTimeout(landmarkTimer);landmarkAbort.abort();landmarkLights=null;cache.clear();loading.clear();retryAfter.clear();details.clear();regionSheets.clear();regionLoading.clear();regionFailed.clear();sheet=sheetNight=null;md=null;if(qualityArt){qualityArt.width=qualityArt.height=1;qualityArt=null;qualityCtx=null;}canvas.width=canvas.height=art.width=art.height=1}}
 }
