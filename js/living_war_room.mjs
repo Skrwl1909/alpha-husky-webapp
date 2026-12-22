@@ -1,7 +1,7 @@
 import {lunarThreeClockView} from '../world-map-v3/24v-rc1/js/lunar-intel.mjs?v=3';
-import {factionAppearance,parseFront} from '../world-map-v3/24v-rc1/js/shattered-front.js?v=4';
-import {projectWorldIntel,factionDirectiveContext,projectFieldFootprint,personalConsequence} from '../world-map-v3/24v-rc1/js/world-intel.mjs?v=4';
-import {frontReadDenied,readyFrontSector,reviewFrontSector} from '../world-map-v3/24v-rc1/js/frontier-command.mjs?v=1';
+import {factionAppearance,parseFront} from '../world-map-v3/24v-rc1/js/shattered-front.js?v=5';
+import {projectWorldIntel,factionDirectiveContext,projectFieldFootprint,personalConsequence} from '../world-map-v3/24v-rc1/js/world-intel.mjs?v=5';
+import {frontReadDenied,readyFrontSector,reviewFrontSector} from '../world-map-v3/24v-rc1/js/frontier-command.mjs?v=2';
 
 const doctrine=Object.freeze({
  inner_howl:'Hold the line. Keep the pack together.',
@@ -48,6 +48,9 @@ export function mountWarRoom(root,{read,readFoundation,open,scope,faction,onRetu
  const receiptTitle=node('small','lwr-tag','MY FOOTPRINT · LAST CONFIRMED OPERATION');
  const receiptOwn=node('p'),receiptShared=node('p','lwr-faction-impact'),receiptNote=node('p','lwr-note');
  receiptPanel.append(receiptTitle,receiptOwn,receiptShared,receiptNote);receiptPanel.hidden=true;
+ const chronicle=node('section','lwr-footprint');chronicle.hidden=true;
+ const chronicleTitle=node('small','lwr-tag','FACTION CHRONICLE · CONFIRMED RESOLUTIONS');
+ const chronicleBody=node('div');chronicle.append(chronicleTitle,chronicleBody);
  const sectorDetail=node('div','lwr-sector-detail');
  const note=node('p','lwr-note','Personal PvE completion persists separately. One account’s qualifying contribution per 48-hour window; your own remaining contribution and latest vote are not exposed by the server.');
  const actions=node('div','lwr-actions');
@@ -59,7 +62,7 @@ export function mountWarRoom(root,{read,readFoundation,open,scope,faction,onRetu
   row.append(node('small','lwr-tag',label),value);return {row,value};
  });
  lunarPanel.append(node('h3',null,'Lunar Intel'),...lunarRows.map(x=>x.row),node('p','lwr-note','Independent clocks. Moon phase does not alter sector control or battle rules.'));
- root.replaceChildren(header,motto,message,command,receiptPanel,grid,sectorDetail,note,lunarPanel,actions);
+ root.replaceChildren(header,motto,message,command,receiptPanel,grid,sectorDetail,note,chronicle,lunarPanel,actions);
  const utc=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'UTC'});
  const at=t=>utc.format(new Date(t))+' UTC';
  let lunarCache='',lunarTimer=null;
@@ -95,6 +98,20 @@ export function mountWarRoom(root,{read,readFoundation,open,scope,faction,onRetu
   const status=data?(data.status==='confirmed'?'Confirmed situation':data.status==='syncing'?'Synchronizing operations · briefing unavailable':'Last confirmed situation · briefing unavailable')+
    ' · '+(data.control?'Regional control: '+data.control:'No regional control')+
    (data.resolution?' · Resolves '+new Date(data.resolution*1000).toISOString().slice(0,16).replace('T',' ')+' UTC':''):labels[state];
+  const history=data?.legacy;
+  chronicle.hidden=!history;
+  const entries=history?.chronicle??[];
+  const copy=entries.map(e=>{
+   const sector=data.sectors.find(s=>s.id===e.sector)?.name??e.sector;
+   const owner=factionAppearance(e.owner)?.name,prior=factionAppearance(e.previousOwner)?.name;
+   const label=e.outcome==='captured'?owner+' secured the sector'+(prior?' from '+prior:''):e.outcome==='maintained'?owner+' held the sector':e.outcome==='draw'?'Conflict ended in a draw':(prior??'Prior')+' control expired · '+(e.outcome==='expired_no_activity'?'no activity':'threshold not reached');
+   return sector+' · '+label+' · '+at(e.resolvedAt*1000);
+  });
+  if(history&&!copy.length)copy.push(history.sealedThrough<history.firstWindow?'No confirmed historical outcome yet. The chronicle starts with the next complete conflict window after activation.':'No recorded decisive outcome yet.');
+  if(history&&(data.status!=='confirmed'||history.pending))copy.unshift('Last confirmed history · newer resolutions may not yet be available.');
+  const chronicleKey=JSON.stringify(copy);
+  if(chronicleBody.dataset.key!==chronicleKey){chronicleBody.dataset.key=chronicleKey;chronicleBody.replaceChildren(...copy.map(x=>node('p',null,x)));}
+  note.textContent=history?.footprint?'Personal PvE completion and individual recorded contribution are separate from faction control.':'Personal PvE completion persists separately. One account’s qualifying contribution per 48-hour window; your own remaining contribution and latest vote are not exposed by the server.';
   const next=problem||status||labels.error;
   if(message.textContent!==next)message.textContent=next;
   refreshBtn.disabled=busy||inTactical||state==='changed';

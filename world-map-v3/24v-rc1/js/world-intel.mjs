@@ -1,5 +1,5 @@
 // Read-only presentation shared by the map and any future authenticated HQ.
-import {factionAppearance,territoryInfluence,territoryPlaces,territoryStatus} from './shattered-front.js?v=4';
+import {factionAppearance,territoryInfluence,territoryPlaces,territoryStatus} from './shattered-front.js?v=5';
 const sectorOrder=Object.freeze(Object.keys(territoryPlaces));
 const sectorRoles=Object.freeze({
  signal_recovery:'Communications · restore a usable relay signal.',
@@ -27,7 +27,9 @@ export function projectFieldFootprint(foundation,now=Date.now()/1000){
    pressure:pressure(r.pressureBefore)&&pressure(r.pressureAfter)?[r.pressureBefore,r.pressureAfter]:null};
 }
 export function personalConsequence(intel){
- const r=intel?.footprint,s=intel?.sectors.find(x=>x.id===r?.id);
+ const durable=intel?.legacy?.footprint;
+ const matching=durable&&intel?.footprint?.id===durable.id&&intel.footprint.recordedAt===durable.recordedAt;
+ const r=durable?{...durable,pressure:matching?intel.footprint.pressure:null}:intel?.footprint,s=intel?.sectors.find(x=>x.id===r?.id);
  if(!s||!r||!Number.isSafeInteger(r.recordedAt)||r.recordedAt<=0||r.recordedAt>8.64e12)return null;
  const date=new Date(r.recordedAt*1000).toISOString().slice(0,16).replace('T',' ')+' UTC';
  const own=s.name+' · Field Ops victory recorded '+date+
@@ -35,7 +37,8 @@ export function personalConsequence(intel){
  const current=(intel.status==='confirmed'?'Shared sector now: ':'Last reported shared sector: ')+
    s.control+' · Window influence: '+s.windowInfluence;
  const next=intel.status==='confirmed'&&intel.resolution?'Control resolves '+new Date(intel.resolution*1000).toISOString().slice(0,16).replace('T',' ')+' UTC.':'Current resolution and availability need verification.';
- return {id:s.id,own,current,note:'Your individual faction contribution is not reported by the server. The shared tally does not prove your vote. '+next};
+ const vote=durable?(durable.recordedVote?'Your qualifying faction contribution was recorded for '+(factionAppearance(durable.recordedFaction)?.name??'your faction')+'. ':'No faction contribution was recorded for this operation. Your personal outcome is separate. '):'Your individual faction contribution is not reported by the server. The shared tally does not prove your vote. ';
+ return {id:s.id,own,current,note:vote+next};
 }
 export function projectWorldIntel(view, now=Date.now()/1000){
  const front=view?.shatteredFront;
@@ -64,6 +67,7 @@ export function projectWorldIntel(view, now=Date.now()/1000){
   status:stale?'last-confirmed':pending?'syncing':'confirmed',
   resolution,control,
   footprint:view.footprint??null,
+  legacy:front.legacy??null,
   pressure:Number.isInteger(front.personalPvePressure)?front.personalPvePressure:null,
   sectors
  };

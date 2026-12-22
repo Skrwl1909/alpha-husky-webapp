@@ -2,9 +2,9 @@ const embedded=new URLSearchParams(location.search).get('embedded')==='1';
 let hostAPI=null;try{if(embedded)hostAPI=window.frameElement?.frontierHost||null}catch{}
 import {atlasRenderer} from './atlas.js?v=render-continuity-v2';
 import {timedFetch} from './resource.js';
-import {makeIntel,statusText,styleLocation} from './frontier-intel.js?v=consequence-v1';
-import {projectFrontier} from './progression.js?v=consequence-v1';
-import {projectWorldIntel,personalConsequence} from './world-intel.mjs?v=4';
+import {makeIntel,statusText,styleLocation} from './frontier-intel.js?v=legacy-v1';
+import {projectFrontier} from './progression.js?v=legacy-v1';
+import {projectWorldIntel,personalConsequence} from './world-intel.mjs?v=5';
 
 const R=[
  {id:'citadel',name:'Citadel',code:'CTL',description:'Command, treasury and Pack infrastructure.',count:'7 landmarks',short:'CITADEL',pins:{alpha_network_hq:'HQ',alpha_den:'DEN',vault_forge:'FORGE',howl_treasury:'TREASURY',chain_gate:'GATE',abandoned_wallets:'WALLETS',testnet_wastes_dojo:'DOJO'}},
@@ -160,7 +160,7 @@ function applyIntel(view,profile){
  }
  refreshRegionIntel();if(!r&&worldData)placeWorldLabels();
 }
-import {decorateFrontLabel,territoryPlaces,territoryPins,territoryStatus,territoryInfluence,factionAppearance} from './shattered-front.js?v=4';
+import {decorateFrontLabel,territoryPlaces,territoryPins,territoryStatus,territoryInfluence,factionAppearance} from './shattered-front.js?v=5';
 const territoryCopy=(node,text)=>{if(node.textContent!==text)node.textContent=text;};
 function refreshTerritoryDetail(){
  const view=frontView;

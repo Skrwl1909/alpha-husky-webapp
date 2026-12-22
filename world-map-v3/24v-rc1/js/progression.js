@@ -1,4 +1,4 @@
-import {projectFieldFootprint} from './world-intel.mjs?v=4';
+import {projectFieldFootprint} from './world-intel.mjs?v=5';
 /** Read-only frontier view. No API calls, storage, account identifiers or game writes.
  * Source contract: MapRuntimeData, AHMap, MapObjectiveResolver, WorldExploration,
  * Equipped's active pet contract, and confirmed Tactical Ops progression.

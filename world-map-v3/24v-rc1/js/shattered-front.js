@@ -1,4 +1,5 @@
 // Server-projected theater; scope is the new region only.
+import {parseLegacy} from "./faction-legacy.mjs?v=1";
 const sectors = [
  ["signal_recovery","Signal Relay","Recover the relay signal under enemy pressure."],
  ["defense_line","Defense Line","Hold the relay position through enemy reinforcements."],
@@ -30,7 +31,7 @@ export function parseFront(data) {
    personal:s.personalObjectiveComplete===true,influence:Object.entries(s.influence??{}).filter(([f,v])=>known(f)&&Number.isInteger(v)&&v>=1&&v<=2)};
  });
  if(list.some(x=>!x))return null;
- return {list,faction:known(data.dominantFaction)?data.dominantFaction:null,
+ return {list,legacy:parseLegacy(data.legacy),faction:known(data.dominantFaction)?data.dominantFaction:null,
   syncPending:data.syncPending===true,resolution:Number.isSafeInteger(data.nextResolutionAt)?data.nextResolutionAt:null};
 }
 

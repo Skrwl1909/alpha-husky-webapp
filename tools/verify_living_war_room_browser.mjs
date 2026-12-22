@@ -13,6 +13,12 @@ const names=['Signal Relay','Defense Line','Recon Outpost','Supply Approach'];
 const missions=['field-relay-recovery','field-relay-hold','field-relay-intercept','field-rearguard'];
 const briefs=['RELAY RECOVERY','RELAY HOLD','RELAY INTERCEPT','REARGUARD'];
 const factions=['inner_howl','rogue_byte','echo_wardens','pack_burners'];
+function legacyFixture(faction,own){
+ const tick=Math.floor(Date.now()/172800000)-1,at=(tick+1)*172800;
+ return {schema:'faction-legacy.v1',available:true,firstWindow:tick,sealedThrough:tick,pending:false,
+  myFootprint:own?{id:'shattered-personal.v1/'+ 'a'.repeat(64),schema:'shattered-personal.v1',sector:'recon_outpost',settledAt:tick*172800+1,recordedFaction:faction,personalObjectiveComplete:true,factionContributionRecorded:true,contributionWindow:tick}:null,
+  chronicle:[{schema:'faction-legacy.v1',id:'faction-legacy.v1/'+tick+'/recon_outpost',window:tick,sector:'recon_outpost',resolvedAt:at,rule:'shattered-front.v1/threshold2-cap2-grace1',previousOwner:null,owner:faction,displacedFaction:null,outcome:'captured'}]};
+}
 const s=await createServer({configFile:false,server:{host:'127.0.0.1',port:0,hmr:false},plugins:[{name:'hq-fixture',configureServer(v){v.middlewares.use((r,res,next)=>{if(!r.url.startsWith('/__war_room'))return next();res.setHeader('Content-Type','text/html');res.end(html);});}}]});
 await s.listen();
 const origin='http://127.0.0.1:'+s.httpServer.address().port;
@@ -39,7 +45,7 @@ try{
     if(mode==='offline')return respond({ok:false},503);
     if(mode==='deny')return respond({code:'unauthorized'},401);
     return respond({schema:'shattered-front.v1',available:true,dominantFaction:null,nextResolutionAt:mode==='expired'?1:expiry,
-     sectors:IDs.map((id,n)=>({sector:id,owner:mode!=='quiet'&&n===1?faction:null,state:mode==='quiet'?'neutral':['neutral','controlled','contested','active'][n],influence:mode!=='quiet'&&n===3?{[faction]:1}:{},personalObjectiveComplete:i===0&&n===0,fieldRotationAvailable:mode!=='quiet'&&active.includes(missions[n]),missionId:missions[n]}))});
+     sectors:IDs.map((id,n)=>({sector:id,owner:mode!=='quiet'&&n===1?faction:null,state:mode==='quiet'?'neutral':['neutral','controlled','contested','active'][n],influence:mode!=='quiet'&&n===3?{[faction]:1}:{},personalObjectiveComplete:i===0&&n===0,fieldRotationAvailable:mode!=='quiet'&&active.includes(missions[n]),missionId:missions[n]})),...((mode==='legacy'||mode==='legacy-other')?{legacy:legacyFixture(faction,mode==='legacy')}: {})});
    }
    if(p==='/webapp/tactical-foundation/state'){
     const data=structuredClone(fixture);
@@ -145,6 +151,19 @@ try{
    mode='normal';await room.getByRole('button',{name:'Refresh situation'}).click();
    await room.getByRole('button',{name:'Review Signal Relay',exact:true}).waitFor();
   }
+  // Backend #61 had no Legacy property: no synthetic history should be visible.
+  assert.equal(await room.getByText('FACTION CHRONICLE · CONFIRMED RESOLUTIONS',{exact:true}).isVisible(),false);
+  mode='legacy';await room.getByRole('button',{name:'Refresh situation'}).click();
+  const history=room.locator('section.lwr-footprint');
+  await history.getByText(/Recon Outpost · .* secured the sector/).waitFor();
+  await room.getByText(/Your qualifying faction contribution was recorded for/).waitFor();
+  assert.equal(await room.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+  mode='legacy-other';await room.getByRole('button',{name:'Refresh situation'}).click();
+  await room.getByText(/Your qualifying faction contribution was recorded for/).waitFor({state:'hidden'});
+  assert.equal(await history.isVisible(),true);
+  mode='normal';await room.getByRole('button',{name:'Refresh situation'}).click();
+  await history.waitFor({state:'hidden'});
+  console.log('PASS',faction,width,'Legacy receipt/chronicle, same public history with private receipt withheld, BE61 fallback');
   const before=await room.locator('.lwr-sector').count();
   mode='slow';
   await room.getByRole('button',{name:'Refresh situation'}).click();
