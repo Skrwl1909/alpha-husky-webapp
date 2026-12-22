@@ -468,6 +468,7 @@
     avatarBack?.classList.remove("is-img-preview", "is-canvas-preview", "is-animated-preview");
     _setSkinsModalOpen(false);
     if (avatarBack) avatarBack.style.display = "none";
+    window.navClose?.("avatarBack");
   }
 
   function init({ apiPost, tg, dbg } = {}) {
@@ -1463,6 +1464,7 @@
 
       if (avatarBack) avatarBack.style.display = "flex";
       _setSkinsModalOpen(true);
+      window.navOpen?.("avatarBack", {close:_closeSkinsModal,isOpen:() => avatarBack?.style.display === "flex",fallback:false});
       updateFramePreviewToggleUi();
       syncCurrentAuraOverlay();
       syncCurrentFrameOverlay();

@@ -72,11 +72,12 @@
   function setBodyLock(on) {
     document.body.classList.toggle("ah-sheet-open", !!on);
     document.body.style.overflow = on ? "hidden" : "";
-    document.body.style.touchAction = on ? "none" : "";
+    document.body.style.touchAction = on ? "manipulation" : "";
   }
 
   function anyOurSheetOpen() {
     return ["hubBack", "charBack", "shareBack", "supportBack", "statsBack"].some((id) => {
+      if (id === "hubBack" && document.body.classList.contains("ah-home-active")) return false;
       const el = document.getElementById(id);
       return el && el.style.display !== "none" && el.dataset.open === "1";
     });
@@ -95,6 +96,12 @@
 
     el.style.display = "flex";
     el.dataset.open = "1";
+    if (id === "hubBack" && window.__ahBootDefer?.ready) {
+      // The authenticated home is the base view, not a dismissible modal.
+      document.body.classList.add("ah-home-active", "ah-hub-open");
+      el.inert = !!window.AH_NAV?.stack?.some(id => id !== "hubBack" && id !== "hubSystemsDrawer");
+      return;
+    }
     setBodyLock(true);
     if (id === "hubBack") { document.body.style.touchAction = "manipulation"; document.body.classList.add("ah-hub-open"); }
     navOpenId(id);
@@ -106,9 +113,10 @@
 
     if (id === "hubBack") {
       try { window.HubPremium?.closeSystems?.({ restoreFocus: false }); } catch (_) {}
+      if (document.body.classList.contains("ah-home-active")) return;
     }
 
-    if (id === "shareBack" && typeof window.ShareCard?.hide === "function") {
+    if (id === "shareBack" && typeof window.ShareCard?.hide === "function" && el.style.display !== "none") {
       window.ShareCard.hide();
       delete el.dataset.open;
       if (!anyOurSheetOpen()) setBodyLock(false);
@@ -126,7 +134,7 @@
   function closeAllBacks() {
     ["hubBack", "charBack", "shareBack", "supportBack", "statsBack"].forEach(closeBack);
     setBodyLock(false);
-    document.body.classList.remove("ah-hub-open");
+    if (!document.body.classList.contains("ah-home-active")) document.body.classList.remove("ah-hub-open");
   }
 
   function wireBackdropClose(id) {
@@ -141,7 +149,10 @@
     $$("[data-close]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const id = btn.getAttribute("data-close");
-        if (id) closeBack(id);
+        if (id === "hubBack" && document.body.classList.contains("ah-home-active")) {
+          if (window.HubPremium?.isSystemsOpen?.()) window.HubPremium.closeSystems();
+          else openHub();
+        } else if (id) closeBack(id);
       });
     });
   }
@@ -503,16 +514,28 @@
         break;
 
       // Character sheet actions
+      case "character":
+        closeAllBacks();
+        openCharSheet();
+        return;
+
       case "equipped":
         if (typeof window.Equipped?.open === "function") window.Equipped.open();
         else clickLegacy(".btn.equipped") || clickLegacy("button.btn.equipped");
         break;
 
       case "skins":
-        if (typeof window.Skins?.open === "function") window.Skins.open();
+        if (typeof window.openSkinsModal === "function") void window.openSkinsModal();
+        else if (typeof window.Skins?.open === "function") window.Skins.open();
         else clickLegacy(".btn.skins") || clickLegacy("button.btn.skins");
         break;
 
+      case "frames":
+        void window.openFramesModal?.();
+        break;
+      case "badges":
+        void window.openBadgeWallModal?.();
+        break;
       case "avatar":
         clickLegacy(".btn.avatar") || clickLegacy("button.btn.avatar");
         break;
@@ -530,8 +553,10 @@
   }
 
   // ---------- BottomNav routing ----------
-  function routeGo(go) {
+  async function routeGo(go) {
     const G = String(go || "").toLowerCase();
+    if (G !== "map" && document.getElementById("mapBack")?.style.display === "flex")
+      await window.closeMapCanonical?.({source:"primary-navigation"});
     closeAllBacks();
 
     switch (G) {
@@ -598,6 +623,12 @@
     // Hub actions
     const hub = document.getElementById("hubBack");
     hub?.addEventListener("click", (e) => {
+      const dock = e.target.closest(".lh-primary [data-go]");
+      if (dock) {
+        // Map is handled by HubPremium's existing data-hub-route.
+        if (!dock.hasAttribute("data-hub-route") && dock.dataset.go !== "hub") void routeGo(dock.dataset.go);
+        return;
+      }
       const btn = e.target.closest("[data-action]");
       if (!btn) return;
       routeAction(btn.getAttribute("data-action"), btn);
@@ -659,5 +690,9 @@
       return true;
     },
     closeAll: () => closeAllBacks(),
+    closeHomeForAccountChange: () => {
+      document.body.classList.remove("ah-home-active");
+      closeAllBacks();
+    },
   };
 })();

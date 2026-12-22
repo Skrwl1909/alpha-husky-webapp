@@ -6761,7 +6761,7 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
 
 <!-- Alpha Husky — Command Hub V4 (presentation only, real systems underneath) -->
 <div id="hubBack" class="ah-back ah-hub-premium ah-hub-network-v2 ah-hub-network-v3 ah-command-v4 ah-living-hero-v1" style="display:none">
-  <div class="ah-panel ah-hub-command-panel" role="dialog" aria-modal="true" aria-label="Alpha Husky command hub">
+  <div class="ah-panel ah-hub-command-panel" role="region" aria-label="Alpha Husky command hub">
     <div class="ah-panel-hd ahn-header">
       <div class="ahn-header-brand">
         <button class="ah4-identity" type="button" data-action="profile">
@@ -6955,6 +6955,7 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
           <h3 class="ah-system-section-title">Identity</h3>
           <div class="ah-system-grid">
             <button class="ah-tile" data-action="profile" type="button"><span class="ahn-glyph ahn-glyph--profile" aria-hidden="true"></span><b>Field Record</b></button>
+            <button class="ah-tile" data-action="character" type="button"><span class="ahn-glyph ahn-glyph--profile" aria-hidden="true"></span><b>Character</b></button>
             <button class="ah-tile" data-action="share" type="button"><span class="ahn-glyph ahn-glyph--profile" aria-hidden="true"></span><b>Share Studio</b></button>
           </div>
         </section>
@@ -7003,7 +7004,7 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
       <button type="button" class="ahn-footer-item ah-navbtn" data-go="missions" data-action="missions"><span class="ah-ico" aria-hidden="true"></span><small>Missions</small></button>
       <button type="button" class="ahn-footer-item ah-navbtn" data-go="tactical_ops" data-action="tactical_ops"><span class="ah-ico" aria-hidden="true"></span><small>Tactical</small></button>
       <button type="button" class="ahn-footer-item ah-navbtn" data-go="quests" data-action="quests"><span class="ah-ico" aria-hidden="true"></span><small>Quests</small></button>
-      <button type="button" class="ahn-footer-item ah-navbtn is-current" data-go="hub" data-hub-nav="hub" aria-current="page"><span class="ah-ico" aria-hidden="true"></span><small>Hub</small></button>
+      <button type="button" class="ahn-footer-item ah-navbtn is-current" data-go="hub" data-hub-nav="hub" aria-label="Hub and All Systems" aria-current="page"><span class="ah-ico" aria-hidden="true"></span><small>Hub</small></button>
     </nav>
   </div>
 </div>
@@ -8198,7 +8199,7 @@ body.bc-open #ahCommunityBtn{
     var q = encodeURIComponent(String(ver || "dev"));
     var link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "/css/hub_premium.css?v=" + q + "-hub-network-concentric-v1-reward-guide-p3b1-hub-v3-live-core-pack-signal-presence-v1-frostbound-discovery-p0-arena-alerts-v1-command-hub-v4-s26-polish-v1-identity-v1-clear-next-step-b-field-guides-v1-living-hero-v1-chamber-v1";
+    link.href = "/css/hub_premium.css?v=" + q + "-hub-network-concentric-v1-reward-guide-p3b1-hub-v3-live-core-pack-signal-presence-v1-frostbound-discovery-p0-arena-alerts-v1-command-hub-v4-s26-polish-v1-identity-v1-clear-next-step-b-field-guides-v1-living-hero-v1-chamber-v1-p0";
     document.head.appendChild(link);
   })(window.WEBAPP_VER);
   </script>
@@ -8250,7 +8251,7 @@ body.bc-open #ahCommunityBtn{
   <script>
   (function(v){
     var s = document.createElement('script');
-    s.src = 'js/skins.js?v=' + encodeURIComponent((v || 'dev') + '-identity-refresh-v1-hearthkeeper');
+    s.src = 'js/skins.js?v=hero-p0-' + encodeURIComponent((v || 'dev') + '-identity-refresh-v1-hearthkeeper');
     s.async = false;
     document.head.appendChild(s);
   })(window.WEBAPP_VER);
@@ -8411,6 +8412,13 @@ body.bc-open #ahCommunityBtn{
           else tg?.BackButton?.hide?.();
         } catch (_) {}
         document.documentElement.classList.toggle("ah-modal-open", hasStack);
+        const home = document.getElementById("hubBack");
+        if (document.body.classList.contains("ah-home-active") && home) {
+          const covered = AH_NAV.stack.some(id => id !== "hubBack" && id !== "hubSystemsDrawer");
+          const wasCovered = home.inert;
+          home.inert = covered;
+          if (wasCovered && !covered) window.dispatchEvent(new Event("ah:hero-return"));
+        }
       }
 
       function navArmHistory(){
@@ -8644,7 +8652,8 @@ body.bc-open #ahCommunityBtn{
       // ✅ HOME NAV WIRING (BottomNav + Hub/Char/Share)
       // =====================
       (function(){
-        window.__ahLegacyHomeNavBound = true;
+        const legacyRouter = !window.__ahHomeNavBound;
+        if (legacyRouter) window.__ahLegacyHomeNavBound = true;
         const $ = (sel, root=document) => root.querySelector(sel);
 
         const hubBack   = $('#hubBack');
@@ -8673,7 +8682,7 @@ body.bc-open #ahCommunityBtn{
         }
 
         // Close buttons (X)
-        document.addEventListener('click', (e)=>{
+        if (legacyRouter) document.addEventListener('click', (e)=>{
           const c = e.target.closest('[data-close]');
           if(!c) return;
           const id = c.getAttribute('data-close');
@@ -8681,7 +8690,7 @@ body.bc-open #ahCommunityBtn{
         });
 
         // Tap backdrop closes sheet
-        [hubBack,charBack,shareBack].forEach(el=>{
+        if (legacyRouter) [hubBack,charBack,shareBack].forEach(el=>{
           if(!el) return;
           el.addEventListener('click', (e)=>{ if(e.target === el) hide(el); });
         });
@@ -8694,7 +8703,7 @@ async function openSkins() {
   }
 
   const hubBack = document.getElementById("hubBack");
-  if (hubBack && hubBack.style.display !== "none") {
+  if (hubBack && hubBack.style.display !== "none" && !document.body.classList.contains("ah-home-active")) {
     hubBack.style.display = "none";
     try { window.navClose?.(hubBack); } catch (_) {}
   }
@@ -8724,7 +8733,7 @@ async function openFrames() {
   }
 
   const hubBack = document.getElementById("hubBack");
-  if (hubBack && hubBack.style.display !== "none") {
+  if (hubBack && hubBack.style.display !== "none" && !document.body.classList.contains("ah-home-active")) {
     hubBack.style.display = "none";
     try { window.navClose?.(hubBack); } catch (_) {}
   }
@@ -8754,7 +8763,7 @@ async function openBadges(badgeKey) {
   }
 
   const hubBack = document.getElementById("hubBack");
-  if (hubBack && hubBack.style.display !== "none") {
+  if (hubBack && hubBack.style.display !== "none" && !document.body.classList.contains("ah-home-active")) {
     hubBack.style.display = "none";
     try { window.navClose?.(hubBack); } catch (_) {}
   }
@@ -8792,7 +8801,7 @@ window.openBadgeWallModal = openBadges;
 
   // 2) schowaj hub
   const hubBack = document.getElementById("hubBack");
-  if (hubBack && hubBack.style.display !== "none"){
+  if (hubBack && hubBack.style.display !== "none" && !document.body.classList.contains("ah-home-active")){
     hubBack.style.display = "none";
     try { window.navClose?.(hubBack); } catch(_) {}
   }
@@ -8807,11 +8816,13 @@ window.openBadgeWallModal = openBadges;
   m.style.zIndex = "100000";     // nad hub/nav/innymi modalami
 
   document.body.classList.add("ah-modal-open");
+  window.navOpen?.("faqModal", {close:closeFaqModal,isOpen:()=>!m.hidden,fallback:false});
 
   // 4) focus w search (nice UX)
   try { document.getElementById("faqSearch")?.focus?.(); } catch(_) {}
 }
 
+window.openFaqModal = openFaqModal;
 function closeFaqModal(){
   const m = document.getElementById("faqModal");
   if (!m) return;
@@ -8822,6 +8833,7 @@ function closeFaqModal(){
   m.style.zIndex = "";           // wróć do CSS
 
   document.body.classList.remove("ah-modal-open");
+  window.navClose?.("faqModal");
 }
 // close handlers (backdrop + X + ESC)
 (function wireFaqModal(){
@@ -8889,7 +8901,7 @@ function closeFaqModal(){
         };
 
         // BottomNav click
-        $('#ahBottomNav')?.addEventListener('click', async (e)=>{
+        if (legacyRouter) $('#ahBottomNav')?.addEventListener('click', async (e)=>{
           const b = e.target.closest('.ah-navbtn');
           if(!b) return;
           const key = b.getAttribute('data-go');
@@ -8900,7 +8912,7 @@ function closeFaqModal(){
         });
 
         // Hub/Character tile click (delegacja)
-        document.addEventListener('click', (e)=>{
+        if (legacyRouter) document.addEventListener('click', (e)=>{
           const el = e.target.closest('.ah-tile,.ah-action,.ah-hub-quick,#hubBack [data-action="profile"]');
           if(!el) return;
           const a = el.getAttribute('data-action');
@@ -8909,7 +8921,7 @@ function closeFaqModal(){
         });
 
         // Tap hero-frame => Character sheet
-        $('#heroFrame')?.addEventListener('click', ()=>show(charBack));
+        if (legacyRouter) $('#heroFrame')?.addEventListener('click', ()=>show(charBack));
 
         $('#heroProfileBtn')?.addEventListener('click', ()=>window.FieldRecord?.openSelf?.());
         $('#heroShareBtn')?.addEventListener('click', ()=>window.ShareCard?.open?.("hub"));
@@ -8927,6 +8939,12 @@ function closeFaqModal(){
 
       // ✅ ONE global HOME — deterministic return to main menu/map
       window.goHome = function goHome() {
+  if (window.__ahBootDefer?.ready && typeof window.HomeNav?.openHub === "function") {
+    if (typeof window.closeMapCanonical === "function" && document.getElementById("mapBack")?.style.display === "flex")
+      void window.closeMapCanonical({source:"go-home"});
+    window.HomeNav.openHub();
+    return;
+  }
         try { Telegram?.WebApp?.BackButton?.hide?.(); } catch (_) {}
 
         // ✅ Clear nav stack when returning HOME (prevents "ghost" back closes)
@@ -11132,7 +11150,8 @@ function resetPlayerPresentation() {
   window.PROFILE = window.__PROFILE__ = window.lastProfile = window.profileState = window._profile = null;
   window.__ahLastProfilePayload = window.__AH_PROFILE_SESSION_REF__ = window.__AH_PROFILE_IDENTITY__ = null;
   document.getElementById("player-skin")?.removeAttribute("src");
-  window.HomeNav?.closeAll?.();
+  if (window.HomeNav?.closeHomeForAccountChange) window.HomeNav.closeHomeForAccountChange();
+  else window.HomeNav?.closeAll?.();
   window.AlphaNav?.reset?.();
   window.__ahOnboardingDeferred = false;
 }
@@ -11447,6 +11466,12 @@ window.loadProfile = loadProfile;
       
 // ✅ ONE global HOME — deterministic return to main menu/map
 window.goHome = function goHome() {
+  if (window.__ahBootDefer?.ready && typeof window.HomeNav?.openHub === "function") {
+    if (typeof window.closeMapCanonical === "function" && document.getElementById("mapBack")?.style.display === "flex")
+      void window.closeMapCanonical({source:"go-home"});
+    window.HomeNav.openHub();
+    return;
+  }
   try { Telegram?.WebApp?.BackButton?.hide?.(); } catch (_) {}
   try { window.AlphaNav?.reset?.(); } catch (_) {}
 
@@ -13018,20 +13043,17 @@ function startPlayerBoot() {
     // Keep the existing explicit entry routes ahead of the normal authenticated
     // home. Deep links are consumed only once; an account change returns home.
     window.__ahBootDefer.markReady(first.scope);
-    let explicitEntry = false;
     if (!bootRouteOpened) {
       bootRouteOpened = true;
-      if (sectionParam) { explicitEntry = true; void showSection(sectionParam); }
-      try { explicitEntry = window.routeTelegramStartParam?.() === true || explicitEntry || !!window.getTelegramStartParam?.(); } catch (_) {}
+      if (sectionParam) void showSection(sectionParam);
+      try { window.routeTelegramStartParam?.(); } catch (_) {}
     }
     const openLivingHome = () => {
       if (!samePlayerScope(first.scope) || !window.__ahBootDefer?.ready) return;
       window.HomeNav?.openHub?.();
     };
-    if (!explicitEntry) {
-      if (window.HubPremium?.activate && window.HomeNav?.openTacticalOps && window.HomeNav?.openHub) openLivingHome();
-      else if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", openLivingHome, {once:true});
-    }
+    if (window.HubPremium?.activate && window.HomeNav?.openTacticalOps && window.HomeNav?.openHub) openLivingHome();
+    else if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", openLivingHome, {once:true});
     void loadPlayerState({ skipProfile:true });
     return true;
   })().catch(() => {
@@ -13266,7 +13288,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 <script src="js/shop.js?v=equipment-paid-intent-v1"></script>
 <script src="js/forge.js?v=forge-upgrade-impact-v1-20261113-p3c2-20261201-armory-v1-frost-ember-reward-v1-equipment-instances-p0-v3-loot-progress-v1-scrap-source-progression-v1"></script>
 <script>document.write('<script src="js/missions.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-fs-unbound-pr86-fs2-intercept-v1-hub-navfix-encounters2-discovery1-clear-next-step-b') + '"><\/script>');</script>
-<script>document.write('<script src="js/cta.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
+<script>document.write('<script src="js/cta.js?v=hero-p0-' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <!-- src="js/map_section_assignments.js?v=WEBAPP_VER" -->
 <script>document.write('<script src="js/map_section_assignments.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <!-- src="js/map_objective_resolver.js?v=WEBAPP_VER" -->
@@ -13275,11 +13297,11 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 <script>document.write('<script src="js/map_interaction_geometry.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/lunar_world.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/map_sections_v2.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1-faction-intel-v1-relay-field-v1-render-continuity-v2-legacy-v1') + '"><\/script>');</script>
-<script>document.write('<script src="js/player_profile.js?service=1&rewardguide=hub-p3b1&identity=identity-v1&player-id=1&caption-flow=1&legacy=heart-v1&hearthkeeper=equipped&profile-nav=1&profile-shortcuts=2&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
+<script>document.write('<script src="js/player_profile.js?hero-p0=1&service=1&rewardguide=hub-p3b1&identity=identity-v1&player-id=1&caption-flow=1&legacy=heart-v1&hearthkeeper=equipped&profile-nav=1&profile-shortcuts=2&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/field_record.js?service=1&profile-nav=1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
-<script src="js/mailbox.js?v=field-defense-report-v1-command-hub-v4-heart-v1-field-guides-v1"></script>
-<script>document.write('<script src="js/campaign.js?v=' + encodeURIComponent(window.WEBAPP_VER + "-archive-honors-v1") + '"><\/script>');</script>
-<script>document.write('<script src="js/story_delivery.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1') + '"><\/script>');</script>
+<script src="js/mailbox.js?v=hero-p0-field-defense-report-v1-command-hub-v4-heart-v1-field-guides-v1"></script>
+<script>document.write('<script src="js/campaign.js?v=hero-p0-' + encodeURIComponent(window.WEBAPP_VER + "-archive-honors-v1") + '"><\/script>');</script>
+<script>document.write('<script src="js/story_delivery.js?v=hero-p0-' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1') + '"><\/script>');</script>
 <script src="/js/updates.js?v=WEBAPP_VER"></script>
 <link rel="stylesheet" href="/css/phantom_echo.css?v=pe-p0a-1">
 <script src="js/pet_sprite.js?v=living-frostbound-motion-v6-visible-v2-base-icy-v1"></script>
@@ -13322,7 +13344,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 </script>
 <script>document.write('<script src="/js/scout_comms.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-scout-portrait-p1') + '"><\/script>');</script>
 <script>document.write('<script src="js/first_signal_v2.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-signal-v2-armory-handoff-v1') + '"><\/script>');</script>
-<script>document.write('<script src="js/onboarding.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1-equip-handoff-v1') + '"><\/script>');</script>
+<script>document.write('<script src="js/onboarding.js?v=hero-p0-' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1-equip-handoff-v1') + '"><\/script>');</script>
 <script>document.write('<script src="js/callsign.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1') + '"><\/script>');</script>
 <script>document.write('<script src="js/awakening.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <link rel="stylesheet" href="/css/faction_chamber.css?v=faction-identity-v1-field-guides-v1">
@@ -13758,16 +13780,16 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 </script>
   
 <script>document.write('<script src="/js/living_world.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
-<script>document.write('<script src="/js/hub_premium.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-first-impression-v1-field-guides-v1-living-hero-v1-chamber-v1"><\/script>');</script>
+<script>document.write('<script src="/js/hub_premium.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-first-impression-v1-field-guides-v1-living-hero-v1-chamber-v1-p0"><\/script>');</script>
 <script>document.write('<script src="/js/reward_guide_shell.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-p3c2-loot-authority-v1"><\/script>');</script>
-<script>document.write('<script src="/js/home_nav.js?v=navbar-v3-arena-engagement-v1-pet-entry-v1-' + encodeURIComponent(window.WEBAPP_VER) + '-first-impression-v1"><\/script>');</script>
+<script>document.write('<script src="/js/home_nav.js?v=hero-p0-navbar-v3-arena-engagement-v1-pet-entry-v1-' + encodeURIComponent(window.WEBAPP_VER) + '-first-impression-v1"><\/script>');</script>
 <script>document.write('<script src="/js/discovery_guide.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1') + '"><\/script>');</script>
 <script>document.write('<script src="/js/scout_guide.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="/js/first_session_spine.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-clear-next-step-b"><\/script>');</script>
 <script>document.write('<script src="/js/ftue_growth_p3.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-ftue-growth-p3') + '"><\/script>');</script>
 <script>document.write('<script src="/js/scout_guidance_p2.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-session-guidance-v1') + '"><\/script>');</script>
 <script>document.write('<script src="/js/active_pursuit.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
-<script>document.write('<script src="/js/guided_navigation.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1') + '"><\/script>');</script>
+<script>document.write('<script src="/js/guided_navigation.js?v=hero-p0-' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1') + '"><\/script>');</script>
 <script>document.write('<script src="/js/contextual_discovery.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-hub-navfix') + '"><\/script>');</script>
 <script>document.write('<script src="/js/core_system_discovery.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="/js/dev_fresh.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '&compact=world-reclamation-v1"><\/script>');</script>

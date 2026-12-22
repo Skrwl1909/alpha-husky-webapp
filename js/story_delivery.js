@@ -59,7 +59,13 @@
   var returnRequested = false;
   var returnReady = false;
   var returnPromise = null;
-  var returnActor, returnEpoch = 0, returnActivity = false;
+  var returnActor, returnEpoch = 0, returnActivity = false, returnIssue = null;
+  function readIssue(error) {
+    if (error?.code === "contract" || error?.code === "session" || error?.code === "unavailable") return error.code;
+    if (error?.status === 401 || error?.status === 403 || /account changed/i.test(error?.message || "")) return "session";
+    if (error?.name === "AbortError" || error instanceof TypeError || global.navigator?.onLine === false) return "network";
+    return "unavailable";
+  }
   function requestActor() {
     return global.__ahAlphaAccountSession || global.Telegram?.WebApp?.initData || null;
   }
@@ -67,7 +73,7 @@
     const actor = requestActor();
     if (returnActor === actor) return;
     returnActor = actor; ++returnEpoch;
-    returnPromise = null; returnReady = false; returnRequested = false;
+    returnPromise = null; returnReady = false; returnRequested = false; returnIssue = null;
     nextMoveState = { foundation: null, mission: null };
     STATE.lastScf = null;
     var root = document.getElementById("hubStoryRoot");
@@ -129,11 +135,12 @@
     }
     const epoch = returnEpoch, actor = returnActor;
     const current = () => requestActor() === actor && epoch === returnEpoch;
+    returnIssue = null;
     returnActivity = !!activity;
     returnRequested = returnRequested || !!readContinuity();
     if (activity) returnReady = false;
     returnPromise = Promise.resolve().then(async function () {
-      if (!global.Onboarding || !global.Campaign || !global.CTA) return false;
+      if (!global.Onboarding || !global.Campaign || !global.CTA) { returnIssue = "session"; return false; }
       if (activity) {
         nextMoveState.mission = null;
         nextMoveState.foundation = null;
@@ -141,8 +148,11 @@
           global.Onboarding.refreshContinuity(),
           global.Campaign.refresh({ strict: true })
         ]);
-        if (!current() || initialized.some(r => r.status !== "fulfilled")
-            || !initialized[1].value || initialized[1].value.ok === false) return false;
+        if (!current()) return false;
+        const failure = initialized.find(r => r.status === "rejected");
+        if (failure || !initialized[1].value || initialized[1].value.ok === false) {
+          returnIssue = readIssue(failure?.reason); return false;
+        }
         // CTA uses the confirmed Tutorial/Campaign frame; mission and discovery reads
         // now run beside it. Skip ambient Scout reads and unrelated discoveries.
         var refreshed = await Promise.allSettled([
@@ -156,10 +166,13 @@
           global.Onboarding.refreshContinuity(),
           global.Campaign.refresh({ strict: true })
         ]);
-        if (!current() || phase.some(x => x.status !== "fulfilled")
-            || !phase[1].value || phase[1].value.ok === false) return false;
+        if (!current()) return false;
+        const failure = phase.find(r => r.status === "rejected");
+        if (failure || !phase[1].value || phase[1].value.ok === false) {
+          returnIssue = readIssue(failure?.reason); return false;
+        }
         // Only the confirmed Tutorial/Campaign → CTA chain gates the Hub.
-        if (!await global.CTA.refresh({ strict: true })) return false;
+        if (!await global.CTA.refresh({ strict: true })) { if (current()) returnIssue = "contract"; return false; }
         if (!current()) return false;
         // The next-move data affects recommendation choice, but an unavailable optional
         // service must never turn a confirmed Campaign/CTA into an error.
@@ -169,7 +182,7 @@
       if (!current()) return false;
       returnReady = true;
       return true;
-    }).catch(function () { return false; }).finally(function () {
+    }).catch(function (error) { if (current()) returnIssue = readIssue(error); return false; }).finally(function () {
       if (!current()) return;
       returnPromise = null;
       global.ScoutGuide?.setFresh(returnReady);
@@ -1411,6 +1424,7 @@
     observeNextMove: observeNextMove,
     openNextMove: openNextMove,
     validatedHubTacticalEntry: validatedHubTacticalEntry,
+    hubObjectiveIssue: function () { syncReturnActor(); return returnIssue; },
     hubObjectiveState: function () {
       syncReturnActor();
       if (!returnReady || returnPromise) return "unknown";

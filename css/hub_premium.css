@@ -2616,3 +2616,24 @@ body.ah-hub-open #ahDevFreshRoot {display:none!important;}
 }
 
 @media(max-height:650px) {#hubBack.ah-living-hero-v1 .lh-first-view{background-position:center 95%;}}
+
+/* Authenticated Home is below activity/sheet layers, not a modal that can be lost on Back. */
+body.ah-home-active #hubBack.ah-living-hero-v1 {z-index:4;}
+body.ah-home-active:not(:has(#mapBack.is-map-active[style*="display: flex"])) #ahBottomNav,
+body.ah-home-active #quests-launcher,
+body.ah-home-active #ahCommunityBtn {visibility:hidden;pointer-events:none;}
+body.ah-home-active #hubBack.ah-living-hero-v1 .ahn-header {
+  padding-top:calc(max(12px,var(--ah-chrome-top,0px),var(--ah-safe-top,0px),env(safe-area-inset-top,0px)) + 6px);
+}
+
+body.ah-home-active #hubBack [data-close="hubBack"] {visibility:hidden;pointer-events:none;}
+/* Legacy character/settings/share sheets remain reachable; keep their headers clear of Telegram chrome. */
+body.ah-home-active :is(#charBack,#statsBack,#supportBack,#shareBack) {
+  box-sizing:border-box;
+  padding-top:calc(12px + max(var(--ah-chrome-top,0px),var(--ah-safe-top,0px),env(safe-area-inset-top,0px)));
+}
+body.ah-home-active :is(#charBack,#statsBack,#supportBack,#shareBack) > .ah-panel {
+  max-height:100%;
+}
+/* Legacy topbar remains mounted for its existing controllers, never over the authenticated Home. */
+body.ah-home-active #app > .topbar {visibility:hidden;pointer-events:none;}
