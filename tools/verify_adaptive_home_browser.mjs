@@ -10,6 +10,7 @@ const origin='https://app.alphahusky.win';
 const rawAnimated='https://res.cloudinary.com/dnjwvxinh/image/upload/v1767009222/skins/token_supporter.webp';
 const staticAnimated=rawAnimated.replace('/image/upload/','/image/upload/pg_1,f_webp,q_auto,c_limit,w_768/');
 const measure=process.env.MEASURE,base=process.env.BASELINE==='1',adaptiveCase=process.env.ADAPTIVE_CASE,worldCase=process.env.ADAPTIVE_WORLD_CASE;
+const eligibilityCase=process.env.ELIGIBILITY, eligibilityBefore=process.env.ELIGIBILITY_BEFORE==='1';
 const shots=process.env.HERO_SHOTS; if(shots)mkdirSync(shots,{recursive:true});
 const fixture=JSON.parse(readFileSync('tools/fixtures/premium-v3/survival-settle.json','utf8'));
 const MIME={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.json':'application/json'};
@@ -19,7 +20,7 @@ const rewardCatalog=JSON.parse(readFileSync('tools/fixtures/reward_catalog_v1.js
 // The prior QA checkout was sparse. For fair BEFORE measurements, serve the pinned
 // parent blobs for changed public files and the identical assets from this full tree.
 const priorPaths=new Set(['index.html','css/hub_premium.css','js/hub_premium.js','js/story_delivery.js']);
-const get=p=>{if(!cache.has(p))cache.set(p,measure==='before'&&priorPaths.has(p)?execFileSync('git',['show','8538400:'+p],{maxBuffer:16*1024*1024}):readFileSync(p));return cache.get(p)};
+const get=p=>{if(!cache.has(p))cache.set(p,eligibilityBefore&&['index.html','js/cta.js','js/story_delivery.js','js/hub_premium.js'].includes(p)?execFileSync('git',['show','80c957d:'+p],{maxBuffer:16*1024*1024}):measure==='before'&&priorPaths.has(p)?execFileSync('git',['show','8538400:'+p],{maxBuffer:16*1024*1024}):readFileSync(p));return cache.get(p)};
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||'/usr/bin/chromium',args:['--no-sandbox']});
 try{
 for(const [width,height,client] of (base?[[390,820,'telegram']]:[[320,580,'telegram'],[390,820,'telegram'],[430,920,'telegram'],[1280,800,'browser']]).filter(row=>!process.env.ONLY_WIDTH || row[0]===Number(process.env.ONLY_WIDTH))){
@@ -44,10 +45,11 @@ for(const [width,height,client] of (base?[[390,820,'telegram']]:[[320,580,'teleg
 
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(m.text().includes('[AH_NAV]'))console.log(m.text());});
- await page.addInitScript(({client})=>{
+ await page.addInitScript(({client,eligibilityCase})=>{
+  if(eligibilityCase){localStorage.setItem('ah.sd.markHandoffConsumed.v1','red_static');localStorage.setItem('ah.sd.tacticalDiscovery.v1','consumed');}
   if(client==='telegram')window.Telegram={WebApp:{isFullscreen:true,safeAreaInset:{top:34,bottom:24,left:5,right:5},contentSafeAreaInset:{top:72,bottom:20,left:8,right:8},initData:'fixture-A',initDataUnsafe:{user:{id:41}},ready(){},expand(){},onEvent(){},offEvent(){},BackButton:{show(){},hide(){},onClick(fn){window.nativeBack=fn}},sendData(data){(window.qaBotActions ||= []).push(JSON.parse(data));}}};
   else sessionStorage.setItem('ah.browser.guest.v1',JSON.stringify({token:'guest-A',expiresAt:Date.now()+3600000,authMode:'guest'}));
- },{client});
+ },{client,eligibilityCase});
  await page.route('**/*',async r=>{
   const req=r.request(),u=new URL(req.url()),p=u.pathname;
   const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'POST,OPTIONS'};
@@ -64,14 +66,16 @@ for(const [width,height,client] of (base?[[390,820,'telegram']]:[[320,580,'teleg
     if(signalCase&&p==='/webapp/buffs/cancel'){const body=req.postDataJSON();assert.equal(body.key,'fixture_xp_signal');assert.match(body.run_id,/^buff_cancel:fixture_xp_signal:/);writes.push(p);consumables=[];return reply({ok:true,activeBuffs:[],buffsLine:''});}
     if(p==='/webapp/state')return reply({ok:true,regionsUnlocked:['chain'],profile:{faction},keyFragments:0,sigils:{}});
     if(p==='/webapp/tutorial/state')return reply({ok:true,data:{exists:false,started:false,finished:true,completed_steps:[],optional_skips:[],first_signal:adaptiveCase==='onboarding'?{eligible:true,state:'MISSION_STARTED',status:'RUNNING',remainingSec:90}:{eligible:false,state:'COMPLETED'}}});
-    if(p==='/webapp/campaign/state')return reply(process.env.RED_STATIC?{ok:true,show:true,eligible:true,campaign:{playerDirective:'red_static',markLeft:true,introSeen:true,status:'confirmed'}}:{ok:true,show:false,eligible:false,reason:'fixture'});
+    if(p==='/webapp/campaign/state')return reply((process.env.RED_STATIC||eligibilityCase)?{ok:true,show:true,eligible:true,campaign:{playerDirective:'red_static',markLeft:true,introSeen:true,status:'confirmed'}}:{ok:true,show:false,eligible:false,reason:'fixture'});
     if(process.env.RED_STATIC&&p==='/webapp/bloodmoon/state')return reply(process.env.BLOOD_FAIL?{ok:false,reason:'fixture_network'}:{ok:true,data:{status:'INACTIVE',myFaction:'rb',myContribution:{claimableRewards:[]}}});
     if(p==='/webapp/cta/state'){
       if(process.env.CLOSURE_DELAY) await new Promise(r=>setTimeout(r,3000));
       else if(process.env.SLOW) await new Promise(r=>setTimeout(r,1800));
+      if(mode==='timeout')await new Promise(r=>setTimeout(r,9000));
       if(mode==='offline')return r.abort('internetdisconnected');
       if(mode==='auth')return reply({ok:false,reason:'UNAUTHORIZED'},401);
       if(mode==='invalid')return reply({ok:true,data:{}});
+      if(eligibilityCase&&eligibilityCase!=='cleared')return reply({ok:true,data:{primary:{kind:'bloodmoon_live',title:'Blood-Moon is live',subtitle:'Wave 1',target:{type:'bloodmoon'}},highlights:[]}});
       return reply({ok:true,data:{primary:mode==='none'?null:{kind:adaptiveCase==='onboarding'?'first_mission':adaptiveCase==='resume'?'contracts_claim_ready':adaptiveCase==='lunar'?'bloodmoon_live':'mission_ready',title:adaptiveCase==='onboarding'?'First mission':adaptiveCase==='lunar'?'Blood Moon Tower':'Mission ready',subtitle:'Review the route',target:{type:adaptiveCase==='lunar'?'bloodmoon':'missions'}},highlights:[],serverTs:Math.floor(Date.now()/1000)}});
     }
     if(p==='/webapp/missions/state')return reply({ok:true,data:{firstSignal:adaptiveCase==='onboarding'?{eligible:true,state:'MISSION_STARTED',status:'RUNNING',remainingSec:90}:{eligible:false,state:'COMPLETED'},offers:[],active:null}});
@@ -81,6 +85,13 @@ for(const [width,height,client] of (base?[[390,820,'telegram']]:[[320,580,'teleg
     if(extraCase&&p==='/webapp/world-exploration/frontier/state')return reply({ok:true,enabled:true});
     if(extraCase&&p==='/webapp/slots/state')return reply({ok:true,canRecover:false,segments:[]});
     if(extraCase&&p==='/webapp/pet-arena/state')return reply({ok:true,pets:[{id:'ash',name:'Ash',species:'husky_alpha',archetype:'feral',level:10,icon:'/images/pet_progression/v1/husky_alpha.webp'}],selectedPetId:'ash',equippedPetId:'ash',resources:{runeDust:7,moonstoneOrb:2},queue:null,lastBattle:null,freeLeft:2,rank:{name:'Scout',points:11,wins:2,losses:3},passives:[]});
+    if(eligibilityCase&&p==='/webapp/tactical-foundation/state'){
+      if(player===42)return reply({ok:false,reason:'fixture_other_account_no_foundation'});
+      const f=eligibilityCase==='saved'?JSON.parse(readFileSync('tools/fixtures/campaign-resume-rc2/survival-before.json','utf8')):structuredClone(fixture);f.data.fieldOps.board.nextRotationAt=eligibilityCase==='field'?Math.floor(Date.now()/1000)+3600:1;
+      if(eligibilityCase==='commander'){f.data.operations['broken-signal'].status='active';f.data.operations['broken-signal'].missions['broken-signal-commander']='available';}
+      if(eligibilityCase==='unknown')return reply({ok:false,reason:'fixture_unavailable'});
+      return reply(f);
+    }
     if(p==='/webapp/tactical-foundation/state')return reply((mode==='none'||process.env.OBJECTIVE)?{ok:true,data:{foundationStage:'UNAVAILABLE',operations:{}}}:adaptiveCase==='resume'?{...fixture,data:{...fixture.data,activeRunId:'fixture-saved-run'}}:adaptiveCase==='lunar'?{...fixture,data:{...fixture.data,operations:{}}}:fixture);
     if(p==='/webapp/faction/hq/state')return reply({ok:true,data:{faction:'rogue_byte',level:2,treasury:{bones:40,scrap:12},membersCount:1,nextUpgradeCost:{bones:300,scrap:100},myContribution:{hqDonationCount:0},snapshot:{},social:{}}});
     if(p==='/webapp/tactical-foundation/shattered-front'){
@@ -206,9 +217,9 @@ for(const [width,height,client] of (base?[[390,820,'telegram']]:[[320,580,'teleg
    await page.close();continue;
  }
  if(process.env.COLD){
-   const expected={offline:'network',auth:'session',invalid:'contract',none:'none'}[mode];
+   const expected={offline:'network',timeout:'timeout',auth:'session',invalid:'contract',none:'none'}[mode];
    if(mode==='none'){await page.waitForFunction(()=>StoryDelivery.hubObjectiveState()!=='unknown');assert.equal(await page.evaluate(()=>CTA.getState()?.primary),null);}
-   else await page.waitForFunction(expected=>document.querySelector('#ahnSignalLoading')?.dataset.state===expected,expected);
+   else await page.waitForFunction(expected=>document.querySelector('#ahnSignalLoading')?.dataset.state===expected,expected,{timeout:22000});
    console.log('COLD PASS',mode,await report());
    await hub.locator('.lh-primary [data-go=hub]').click();await hub.locator('#hubCommandView').waitFor({state:'visible'});
    assert.equal(await hub.getAttribute('data-home-view'),'hub');
@@ -243,6 +254,65 @@ for(const [width,height,client] of (base?[[390,820,'telegram']]:[[320,580,'teleg
  }
  if(adaptiveCase==='onboarding'){await page.locator('#obBack').waitFor({state:'visible'});await page.locator('#obLater').click();await page.locator('#obBack').waitFor({state:'hidden'});}
  await home('cold boot');
+ if(process.env.FTUE_CHECK){
+   await page.waitForFunction(()=>StoryDelivery.getState()?.firstSession===true);
+   const st=await page.evaluate(()=>StoryDelivery.getState());
+   assert.equal(st.target.action,'first_signal');
+   const go=hub.locator('#hubStoryRoot button.ahs-story-go:visible').first();await go.scrollIntoViewIfNeeded();await go.click();
+   await page.waitForFunction(()=>['missionsBack','obBack'].some(id=>{const el=document.getElementById(id);return el&&el.getClientRects().length>0&&getComputedStyle(el).visibility==='visible'}));
+   assert.deepEqual(writes,[]);assert.deepEqual(errors,[]);console.log('FIRST SIGNAL navigation PASS',width);await page.close();continue;
+ }
+
+ if(eligibilityCase){
+   await page.waitForFunction(()=>StoryDelivery.hubObjectiveState()!=='unknown');
+   await page.waitForTimeout(700);
+   const st=await page.evaluate(()=>({story:StoryDelivery.getState(),primary:CTA.getState()?.primary,tac:CTA.getTacticalMissions(),cue:document.getElementById('ahs-story-return-cue')?.textContent}));
+   console.log('ELIGIBILITY',width,eligibilityCase,JSON.stringify(st));
+   const go=hub.locator('#hubStoryRoot button.ahs-story-go:visible,#hubStoryRoot button[data-activity=canonical]:visible,#hubStoryRoot button[data-activity=resume]:visible').first();
+   if(eligibilityBefore){
+      assert.equal(st.story.ctaKind,'tactical_recover_replay');await go.scrollIntoViewIfNeeded();await go.click();
+      await page.locator('#tacticalOpsRoot').waitFor({state:'visible'});
+      const deploy=page.getByRole('button',{name:'DEPLOY SQUAD',exact:true});await deploy.waitFor({state:'visible'});assert(await deploy.isDisabled());
+      console.log('BASELINE replay brief initially disabled (no squad)',await page.locator('#tacticalOpsRoot').innerText().then(x=>x.slice(0,500)));
+      if(shots)await page.screenshot({path:shots+'/Replay-before.png'});
+      const squad=page.getByRole('button',{name:/^Squad/i}).first();
+      if(await squad.count()&&await squad.isVisible()){await squad.click();const cnc=page.locator('.t-deploy-squad-picker button').filter({hasText:'CNC'}).first();await cnc.click();assert(await deploy.isEnabled());console.log('BASELINE legitimate teammate selection enables deploy (not clicked)');}
+   }else{
+      assert.notEqual(st.story.ctaKind,'tactical_recover_replay');assert.notEqual(st.primary?.kind,'tactical_recover_replay');
+      if(['commander','field','saved'].includes(eligibilityCase)){
+        assert.equal(st.story.ctaKind,'tactical_review');assert.equal(st.story.target.action,'tactical_review');
+        await go.scrollIntoViewIfNeeded();await go.click();
+        await page.locator('#tacticalOpsRoot').waitFor({state:'visible'});
+        assert(!await page.getByRole('button',{name:'DEPLOY SQUAD',exact:true}).isVisible());
+        if(shots)await page.screenshot({path:shots+'/WarTable-'+eligibilityCase+'-'+width+'.png'});
+        await back();await home('War Table / Back');
+        if(eligibilityCase==='saved'&&client==='telegram'){
+          player=42;
+          const cleared=await page.evaluate(()=>{Telegram.WebApp.initData='fixture-B';Telegram.WebApp.initDataUnsafe.user.id=42;const state=CTA.getState();const tac=CTA.getTacticalMissions();dispatchEvent(new Event('pageshow'));return {state,saved:!!tac.saved}});
+          assert.deepEqual(cleared,{state:null,saved:false});
+          await page.waitForFunction(()=>document.querySelector('#hubBack [data-ah4-name]')?.textContent==='Hero 42');
+          const synced=await page.evaluate(()=>StoryDelivery.refreshReturn());
+          console.log('New account refresh',synced,await page.evaluate(()=>({issue:StoryDelivery.hubObjectiveIssue(),tac:CTA.getTacticalMissions(),state:CTA.getState()?.primary})));
+          assert.equal(synced,true);
+          await page.waitForFunction(()=>StoryDelivery.hubObjectiveState()!=='unknown'&&CTA.getTacticalMissions().reviewAvailable===false);
+          assert.notEqual(await page.evaluate(()=>StoryDelivery.getState()?.ctaKind),'tactical_review');
+          console.log('CTA account isolation PASS');
+        }
+      }else if(eligibilityCase==='cleared'){
+        assert.equal(st.story.target.type,'missions');
+        await go.scrollIntoViewIfNeeded();await go.click();
+        await page.locator('#missionsBack').waitFor({state:'visible'});await back();await home('Missions / Back');
+        const old=logs.filter(p=>p==='/webapp/cta/state').length;
+        await page.evaluate(()=>Promise.all([CTA.refresh({strict:true}),CTA.refresh({strict:true}),CTA.refresh({strict:true})]));
+        assert.equal(logs.filter(p=>p==='/webapp/cta/state').length-old,1);
+        mode='offline';assert.equal(await page.evaluate(()=>StoryDelivery.refreshReturn()),false);
+        assert.equal(await page.evaluate(()=>StoryDelivery.hubObjectiveIssue()),'network');
+        mode='ready';assert.equal(await page.evaluate(()=>StoryDelivery.refreshReturn()),true);
+      }else{assert.equal(st.story.target.type,'bloodmoon');assert.equal(st.tac.reviewAvailable,false);}
+   }
+   assert.deepEqual(writes,[]);assert.deepEqual(errors,[]);console.log('ELIGIBILITY PASS',eligibilityCase,width);await page.close();continue;
+ }
+
  if(process.env.RED_STATIC){
    await page.waitForFunction(()=>StoryDelivery.getState()?.id==='S-CAMPAIGN-MARK');
    const before=await page.evaluate(()=>({scf:StoryDelivery.getState()?.id,module:typeof window.BloodMoon?.open}));
@@ -260,6 +330,7 @@ for(const [width,height,client] of (base?[[390,820,'telegram']]:[[320,580,'teleg
    }else{
      await page.waitForFunction(()=>localStorage.getItem('ah.sd.markHandoffConsumed.v1')==='red_static');
      await page.waitForFunction(()=>StoryDelivery.getState()?.id==='S-TO-DISCOVERY');
+     assert.equal(await page.locator('#ahs-story-return-cue:visible').count(),0);
    }
    if(shots)await page.screenshot({path:shots+'/Tower-'+width+'-'+process.env.RED_STATIC+'.png'});
    await back();await tower.waitFor({state:'hidden'});

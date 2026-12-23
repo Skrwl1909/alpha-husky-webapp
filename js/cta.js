@@ -14,6 +14,8 @@
     pollTimer: 0,
     initDone: false,
     lastData: null,
+    owner: null,
+    loadPromise: null,
     lastLoadAt: 0,
     visHandler: null,
     pageShowHandler: null,
@@ -72,7 +74,27 @@
     return Object.freeze(copy);
   }
 
+  function requestOwner() {
+    const session = window.__ahAlphaAccountSession;
+    const token = session?.sessionToken || session?.session_token;
+    const tg = window.Telegram?.WebApp;
+    return token ? "session:" + token : tg?.initData ? "telegram:" + tg.initData + ":" + String(tg.initDataUnsafe?.user?.id || "") : session || null;
+  }
+
+  function syncOwner() {
+    const owner = requestOwner();
+    if (STATE.owner !== owner) {
+      STATE.owner = owner;
+      STATE.lastData = null;
+      STATE.lastLoadAt = 0;
+      STATE.loadPromise = null;
+      STATE.tacticalMissions = { breach: "unknown", recover: "unknown" };
+    }
+    return owner;
+  }
+
   function getState() {
+    syncOwner();
     return STATE.lastData ? cloneReadonlyStateValue(STATE.lastData) : null;
   }
 
@@ -1217,38 +1239,35 @@
     return "unknown";
   }
 
-  async function readBrokenSignalMissions() {
+  async function readBrokenSignalMissions(owner) {
     const apiPost = getApiPost();
-    if (!apiPost) {
-      STATE.tacticalMissions = { breach: "unknown", recover: "unknown" };
-      return STATE.tacticalMissions;
-    }
-    try {
+    let result = { breach: "unknown", recover: "unknown", saved: false, reviewAvailable: false };
+    if (apiPost) try {
       const raw = await apiPost("/webapp/tactical-foundation/state", {});
       const data = unwrapPayload(raw);
-      const ops = data && data.operations && typeof data.operations === "object" ? data.operations : null;
-      const missions = ops && ops["broken-signal"] && ops["broken-signal"].missions;
-      if (!missions || typeof missions !== "object") {
-        STATE.tacticalMissions = { breach: "unknown", recover: "unknown" };
-        return STATE.tacticalMissions;
+      const ops = data && data.operations;
+      const missions = ops?.["broken-signal"]?.missions;
+      if (raw?.ok === true && data?.completed === true && data.foundationStage === "completed" && missions) {
+        const isRun = run => typeof run === "string" ? !!run : typeof run?.runId === "string" && !!run.runId;
+        const saved = [data.activeRunId, data.chapterActiveMission, data.fieldOps?.activeMissionRun,
+          data.signalTrials?.activeRun, data.counterstrike?.activeRunId, data.lastHowl?.status === "ACTIVE" ? data.lastHowl.runId : null,
+          ...Object.values(ops).map(op => op?.activeMissionRun)].some(isRun);
+        const allowed = new Set(data.operationAuthority?.version === 1 && Array.isArray(data.operationAuthority.missionIds) ? data.operationAuthority.missionIds : []);
+        if (data.vnextStartAvailable === true) ["field-relay-recovery","field-relay-intercept","broken-signal-commander"].forEach(id => allowed.add(id));
+        const storyAvailable = Object.values(ops).some(op => Object.entries(op?.missions || {}).some(([id,status]) => status === "available" && allowed.has(id)));
+        const board = data.fieldOps?.board;
+        const fieldAvailable = Number(board?.nextRotationAt) * 1000 > Date.now() && Array.isArray(board.activeMissionIds) && board.activeMissionIds.some(id => allowed.has(id) && !data.fieldOps?.rotationProgress?.clearedMissionIds?.includes(id));
+        result = { breach: allowed.has("broken-signal-breach") ? missionStatusOf(missions, "broken-signal-breach") : "unknown", recover: missionStatusOf(missions, "broken-signal-recover"),
+          saved, reviewAvailable: saved || storyAvailable || !!fieldAvailable };
       }
-      STATE.tacticalMissions = {
-        breach: missionStatusOf(missions, "broken-signal-breach"),
-        recover: missionStatusOf(missions, "broken-signal-recover"),
-      };
-      return STATE.tacticalMissions;
-    } catch (err) {
-      warn("tactical-foundation/state failed", err);
-      STATE.tacticalMissions = { breach: "unknown", recover: "unknown" };
-      return STATE.tacticalMissions;
-    }
+    } catch (err) { warn("tactical-foundation/state failed", err); }
+    if (owner === requestOwner()) STATE.tacticalMissions = result;
+    return result;
   }
 
   function getTacticalMissions() {
-    return {
-      breach: asText(STATE.tacticalMissions && STATE.tacticalMissions.breach) || "unknown",
-      recover: asText(STATE.tacticalMissions && STATE.tacticalMissions.recover) || "unknown",
-    };
+    syncOwner();
+    return { ...STATE.tacticalMissions };
   }
 
   function breachPrimary() {
@@ -1264,30 +1283,13 @@
     };
   }
 
-  function recoverReplayPrimary() {
-    return {
-      kind: "tactical_recover_replay",
-      title: "RECOVER SIGNAL",
-      subtitle: "",
-      badge: "REPLAY",
-      target: { type: "tactical_recover_replay" },
-      meta: {},
-      priority: 100,
-      expiresInSec: 0,
-    };
-  }
-
-  async function applyCampaignOpening(data) {
+  async function applyCampaignOpening(data, owner) {
     const safe = data && typeof data === "object" ? data : { primary: null, highlights: [] };
-    const missions = await readBrokenSignalMissions();
+    const missions = await readBrokenSignalMissions(owner);
+    if (owner !== requestOwner()) throw new Error("Account changed during objective refresh");
     // Availability must wait for the StoryDelivery boundary to be available.
     if (!window.StoryDelivery || typeof window.StoryDelivery.resolve !== "function") return safe;
-    if (missions.breach === "available") {
-      safe.primary = breachPrimary();
-    }
-    else if (missions.recover === "cleared") {
-      safe.primary = recoverReplayPrimary();
-    }
+    if (missions.breach === "available" && !missions.saved) safe.primary = breachPrimary();
     try {
       const SD = window.StoryDelivery;
       if (SD && typeof SD.resolve === "function") {
@@ -1311,7 +1313,7 @@
           safe.primary = SD.markContinuePrimaryFromScf(scf);
         } else if (scf && SD.continuityFrame(SD.gatherInputs(), scf)) {
           safe.primary = SD.markContinuePrimaryFromScf(scf);
-        } else if (scf && (scf.ctaKind === "tactical_discovery"
+        } else if (scf && (scf.ctaKind === "tactical_discovery" || scf.ctaKind === "tactical_review"
             || ((kind === "tactical_breach" || kind === "tactical_recover_replay") && !scf.lockedBrief))) {
           safe.primary = scf.target ? SD.markContinuePrimaryFromScf(scf) : null;
         } else if (typeof SD.shouldReplaceOnboardingPrimary === "function" && SD.shouldReplaceOnboardingPrimary(scf, kind)) {
@@ -1417,60 +1419,52 @@
 
   async function load(options = {}) {
     const { force = false, reason = "auto" } = options || {};
+    const owner = syncOwner();
     if (!mount()) return null;
-
     if (!force && STATE.lastData && isFreshEnough()) {
       logFreshSkip(reason);
-      const next = await applyCampaignOpening({ ...STATE.lastData, highlights: STATE.lastData.highlights || [] });
-      STATE.lastData = next;
-      notifyStateSubscribers("state_cache");
-      render(next);
-      return next;
-    }
-
-    const apiPost = getApiPost();
-    if (!apiPost) {
-      if (options.strict) throw new Error("CTA refresh unavailable");
-      warn("apiPost missing");
-      if (!STATE.lastData) render({ primary: null, highlights: [] });
+      render(STATE.lastData);
       return STATE.lastData;
     }
-
-    try {
-      const raw = await apiPost("/webapp/cta/state", {});
-      if (options.strict) {
+    if (!STATE.loadPromise) {
+      const apiPost = getApiPost();
+      const pending = (async () => {
+        if (!apiPost) throw Object.assign(new Error("CTA refresh unavailable"), {code:"session"});
+        const raw = await apiPost("/webapp/cta/state", {});
         const payload = unwrapPayload(raw);
         if (raw?.ok === false) throw Object.assign(new Error("CTA refresh unavailable"), {code:"unavailable"});
         if (!payload || !Object.hasOwn(payload,"primary") || !Array.isArray(payload.highlights) || (payload.primary !== null && !normalizePrimary(payload.primary)))
           throw Object.assign(new Error("Invalid CTA state"), {code:"contract"});
-      }
-      try {
-        const fs = window.Onboarding && typeof window.Onboarding.getFirstSignal === "function"
-          ? window.Onboarding.getFirstSignal()
-          : null;
-        const fsState = String(fs && fs.state || "").toUpperCase();
-        const world = String(fs && (fs.world_discovery || fs.worldDiscovery) || "").toLowerCase();
-        if (fs && fs.eligible === true && (fsState !== "COMPLETED" || world === "pending")
-          && window.Onboarding && typeof window.Onboarding.refreshContinuity === "function") {
-          await window.Onboarding.refreshContinuity();
-        }
-      } catch (_) {}
-      const data = await applyCampaignOpening(normalize(raw));
-      STATE.lastData = data;
-      STATE.lastLoadAt = Date.now();
-      notifyStateSubscribers("state_load");
-      render(data);
-      return data;
-    } catch (err) {
+        if (owner !== requestOwner()) throw new Error("Account changed during objective refresh");
+        // The confirmed Return coordinator has already refreshed Tutorial/Campaign.
+        // Keep the existing standalone boot refresh for genuine onboarding.
+        if (!options.confirmedContinuity) try {
+          const fs = window.Onboarding?.getFirstSignal?.();
+          if (fs?.eligible === true && (String(fs.state || "").toUpperCase() !== "COMPLETED" || String(fs.world_discovery || fs.worldDiscovery || "").toLowerCase() === "pending"))
+            await window.Onboarding?.refreshContinuity?.();
+        } catch (_) {}
+        const data = await applyCampaignOpening(normalize(raw), owner);
+        if (owner !== requestOwner()) throw new Error("Account changed during objective refresh");
+        STATE.lastData = data;
+        STATE.lastLoadAt = Date.now();
+        notifyStateSubscribers("state_load");
+        render(data);
+        return data;
+      })();
+      STATE.loadPromise = pending;
+      pending.finally(() => { if (STATE.loadPromise === pending) STATE.loadPromise = null; }).catch(() => {});
+    }
+    try { return await STATE.loadPromise; }
+    catch (err) {
       if (options.strict) throw err;
       warn("load failed", err);
-      if (!STATE.lastData) render({ primary: null, highlights: [] });
-      return STATE.lastData;
+      if (owner === requestOwner() && !STATE.lastData) render({ primary: null, highlights: [] });
+      return owner === requestOwner() ? STATE.lastData : null;
     }
   }
 
   function refresh(options = {}) {
-    return load({ force: true, reason: "manual_refresh", strict: !!options.strict });
+    return load({ force: true, reason: "manual_refresh", strict: !!options.strict, confirmedContinuity: !!options.confirmedContinuity });
   }
 
   function clearPolling() {
@@ -1683,6 +1677,9 @@
 
       case "first_playable_bridge":
         return await window.Missions?.openFirstPlayableBridge?.() === true;
+
+      case "tactical_review":
+        return await window.Missions?.openTacticalOps?.() === true;
 
       case "tactical_discovery":
         try {

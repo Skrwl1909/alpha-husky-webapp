@@ -63,7 +63,8 @@
   function readIssue(error) {
     if (error?.code === "contract" || error?.code === "session" || error?.code === "unavailable") return error.code;
     if (error?.status === 401 || error?.status === 403 || /account changed/i.test(error?.message || "")) return "session";
-    if (error?.name === "AbortError" || error instanceof TypeError || global.navigator?.onLine === false) return "network";
+    if (global.navigator?.onLine === false || (error instanceof TypeError && /fetch|network|load failed/i.test(error.message || ""))) return "network";
+    if (error?.name === "AbortError") return "timeout";
     return "unavailable";
   }
   function requestActor() {
@@ -159,7 +160,7 @@
         // CTA uses the confirmed Tutorial/Campaign frame; mission and discovery reads
         // now run beside it. Skip ambient Scout reads and unrelated discoveries.
         var refreshed = await Promise.allSettled([
-          global.CTA.refresh({ strict: true }),
+          global.CTA.refresh({ strict: true, confirmedContinuity: true }),
           refreshNextMoveState(activity)
         ]);
         if (!current() || refreshed.some(r => r.status !== "fulfilled")
@@ -175,7 +176,7 @@
           returnIssue = readIssue(failure?.reason); return false;
         }
         // Only the confirmed Tutorial/Campaign → CTA chain gates the Hub.
-        if (!await global.CTA.refresh({ strict: true })) { if (current()) returnIssue = "contract"; return false; }
+        if (!await global.CTA.refresh({ strict: true, confirmedContinuity: true })) { if (current()) returnIssue = "contract"; return false; }
         if (!current()) return false;
         // The next-move data affects recommendation choice, but an unavailable optional
         // service must never turn a confirmed Campaign/CTA into an error.
@@ -354,7 +355,13 @@
       try { global.localStorage.setItem(TACTICAL_DISCOVERY_KEY, "pending"); } catch (_) {}
     }
     markHandoffConsumed(key);
-    showReturnCue(returnLineFor(key));
+    // Direct Red Static entry completed the handoff; an old map-return hint
+    // is no longer useful and must not cover the next objective.
+    if (key !== "red_static") showReturnCue(returnLineFor(key));
+    else {
+      clearTimeout(STATE.returnCueTimer);
+      if (typeof document !== "undefined") document.getElementById("ahs-story-return-cue")?.remove();
+    }
     try { global.CTA.refresh(); } catch (_) {}
     try { refreshHub("mark_handoff_consumed"); } catch (_) {}
     return true;
@@ -364,7 +371,8 @@
     var t = inputs && inputs.tactical && typeof inputs.tactical === "object" ? inputs.tactical : {};
     return {
       breach: asText(t.breach).toLowerCase() || "unknown",
-      recover: asText(t.recover).toLowerCase() || "unknown"
+      recover: asText(t.recover).toLowerCase() || "unknown",
+      saved: t.saved === true, reviewAvailable: t.reviewAvailable === true
     };
   }
 
@@ -463,6 +471,8 @@
     var tac = tacticalOf(inputs);
     var primary = ctaPrimary(inputs);
     var kind = ctaKindOf(primary);
+    // A historical cleared mission does not establish replay eligibility.
+    if (kind === "tactical_recover_replay" || (kind === "tactical_review" && !tac.reviewAvailable) || (kind === "tactical_breach" && tac.breach !== "available")) { primary = null; kind = ""; }
     var firstSession = isFirstSession(fs, camp);
     var awakening = awakeningOf(inputs);
     var awakeningEligible = false;
@@ -585,6 +595,14 @@
 
     var holdTactical = firstSession || isMarkHandoffPending(camp)
       || (!worldHandoff && fs.eligible && fs.state === "COMPLETED" && !camp.markLeft);
+    var tacticalAccess = !!global.Missions?.tacticalAccess?.(inputs);
+    function tacticalReview(resume) {
+      return frame({ id: "S-TO-REVIEW", situation: resume ? "Resume your saved operation" : "Review available Tactical Ops",
+        why: resume ? "Review the accepted mission and squad at the War Table." : "Choose an eligible operation and prepare your squad at the War Table.",
+        nextLead: "TACTICAL OPS", nextAction: "Open War Table", goLabel: "Open War Table",
+        target: {type:"open_action", action:"tactical_review"}, ctaKind:"tactical_review" });
+    }
+    if (!holdTactical && tacticalAccess && tac.saved) return tacticalReview(true);
     if (!holdTactical && camp.markLeft && camp.directive
         && readMarkHandoffConsumed() === camp.directive && discoveryState() === "pending") {
       return frame({
@@ -615,21 +633,9 @@
       });
     }
 
-    if (!holdTactical && (kind === "tactical_recover_replay" || tac.recover === "cleared")) {
-      return frame({
-        id: "S-TO-RECOVER-CLEARED",
-        situation: "RECOVER SIGNAL",
-        why: "",
-        changed: "",
-        nextLead: "SIGNAL COMMANDER",
-        nextAction: "REPLAY",
-        openQuestion: "",
-        target: { type: "tactical_recover_replay" },
-        ctaKind: "tactical_recover_replay",
-        lockedBrief: true,
-        firstSession: false,
-        hideHubGoal: false
-      });
+    if (!holdTactical && tacticalAccess && tac.reviewAvailable && tac.recover === "cleared"
+        && (!primary || kind === "tactical_review" || kind === "bloodmoon_live" || kind === "fortress_ready")) {
+      return tacticalReview(false);
     }
 
     // Narrow Story Delivery rule: Moon Lab / fortress_ready must not steal
@@ -847,6 +853,9 @@
     inputs = inputs || {};
     global.FirstSessionSpine?.sync(inputs, nextMoveState.foundation);
     var base = resolveBase(inputs);
+    // A newly confirmed accepted run must not be masked by optional, asynchronously
+    // refreshed personal suggestions from the previous snapshot.
+    if (base.id === "S-TO-REVIEW" && tacticalOf(inputs).saved) return base;
     var next = resolveNextMove(inputs, base);
     if (next) return next;
     // A completed attempt or an explicit dismissal must not revive the old discovery prompt.
@@ -1124,7 +1133,7 @@
       title: asText(scf.situation) || "Follow your current lead",
       detail: asText(scf.why) || asText(scf.nextAction),
       label: asText(scf.goLabel) || asText(scf.nextAction) || "CONTINUE" }];
-    if (tactical) options.push({ id: "tactical", title: "Take the Field",
+    if (tactical && scf.ctaKind !== "tactical_review") options.push({ id: "tactical", title: "Take the Field",
       detail: "Review real operations and prepare your squad at the War Table.", label: "OPEN TACTICAL OPS" });
     var facts = global.ContextualDiscovery?.nextMoveFacts?.() || {};
     if (facts.daily && global.Quests?.open && scf.nextMove?.destination !== "quests") options.push({ id: "quests",
