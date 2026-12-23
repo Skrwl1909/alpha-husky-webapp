@@ -267,15 +267,13 @@
 
 .native-world #region:has(#front-cycle:not([hidden])) .place-row small{display:block;grid-column:2;color:#b7cad4;font-size:11px;text-transform:none}
 
-.native-world .world-label.shattered-open:has(.shattered-sigil) .world-label-name{padding-left:30px}
-.native-world .world-label.shattered-open .shattered-sigil{position:absolute;left:4px;top:50%;transform:translateY(-50%);width:20px;height:20px;margin:0}
+.native-world .world-label.shattered-open:has(.shattered-sigil) .world-label-name{display:inline-flex;align-items:center;gap:4px;padding:5px 7px}
+.native-world .world-label.shattered-open .shattered-sigil{position:static;inset:auto;transform:none;flex:none;width:16px;height:16px;margin:0}
 .native-world #pins .pin[data-sector-state]::before{border-color:var(--sector-color,#bed5dd)}
 .native-world #pins .pin[data-sector-state=contested]::before{border:2px dashed #effaff}
 .native-world #pins .pin[data-sector-state=unknown]::before{border:1px dotted #bed5dd}
 .native-world #pins .pin[data-sector-state] .sector-sigil{width:24px;height:24px}
 .native-world #pins .pin[data-sector-state]:has(.sector-sigil) span{display:block;position:absolute;top:37px;padding:2px 3px;background:#101c29ed;border-radius:3px;font-size:8px;line-height:1}
-.native-world #native-entry:has(#entry-territory-personal:not([hidden])) .entry-copy{flex:1 1 100%}
-.native-world #native-entry:has(#entry-territory-personal:not([hidden])){flex-wrap:wrap}
 .native-world #native-entry #entry-territory-personal,.native-world #native-entry:has(#entry-territory-personal:not([hidden])) #entry-faction-intel{margin:.25em 0;font-size:12px}
 
 .native-world #place-pin-toggle:not([hidden]){min-height:44px;margin:0 0 8px;padding:0 12px;text-align:start}
@@ -301,25 +299,46 @@
 .world-intel-consequence[hidden]{display:none}
 .world-intel-consequence b{color:#a6e3e7;font-size:10px;letter-spacing:.06em}
 
-/* Shattered Front: factual, compact sector intelligence on the native orbit.
-   Label anchors still use the same projection and collision pass. */
-#front-legend{font:500 10px/1.3 system-ui,sans-serif;color:#e2ebef;text-shadow:0 1px 2px #000;background:#08151dec;border-radius:4px;margin:3px 0 0;padding:3px 5px}
-.native-world #pins .pin[data-sector-state]{width:96px;min-width:96px;max-width:96px;height:auto;min-height:52px;padding:5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 1px 5px #0008;color:#eef5f7;text-transform:none}
-.native-world #pins .pin[data-sector-state]::before{inset:0;border-radius:5px;background:#091824f5;box-shadow:0 1px 5px #0008;border:1px dashed var(--sector-color,#bed5dd)}
+/* Shattered Front: compact strategic signals on the existing terrain.
+   Tactical details stay in the native sector sheet and Frontier Intel. */
+#front-cycle:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:2px 7px;padding:4px 6px;color:#c8d9df;background:#08151de8;border-radius:4px;font:600 10px/1.25 system-ui,sans-serif}
+#front-clock-text{flex-basis:100%;color:#f1f8fa;font-size:12px;font-weight:700}
+#front-cycle[data-urgent=true] #front-clock-text{color:#eacb8c}
+#front-quota{color:#b9d8df}
+#front-cycle[data-window-state]:not([data-window-state=open]) #front-quota{color:#c7bba7}
+#front-native-status:not([hidden]){padding:2px 4px;background:#08151de8;color:#ead5ab;border-radius:3px}
+#front-legend{font:500 10px/1.3 system-ui,sans-serif;color:#e2ebef;text-shadow:0 1px 2px #000;background:#08151db5;border-radius:4px;margin:3px 0 0;padding:3px 5px;max-width:23rem}
+.native-world #pins .pin[data-sector-state]{width:80px;min-width:80px;max-width:80px;height:auto;min-height:44px;padding:5px 6px;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:2px;box-shadow:none;color:#eef5f7;text-transform:none;letter-spacing:0}
+.native-world #pins .pin[data-sector-state][data-votes="0"]{width:72px;min-width:72px;max-width:72px}
+.native-world #pins .pin[data-sector-state][data-votes="2"],.native-world #pins .pin[data-sector-state][data-votes="3"],.native-world #pins .pin[data-sector-state][data-votes="4"]{width:100px;min-width:100px;max-width:100px}
+.native-world #pins .pin[data-sector-state]::before{inset:1px;border-radius:6px;background:linear-gradient(160deg,#162733ed,#08141de8 72%);box-shadow:0 2px 5px #0009;border:1px dashed var(--sector-color,#8EA6B2)}
 .native-world #pins .pin[data-sector-state][data-owner]:not([data-owner=""])::before{border:2px solid var(--sector-owner)}
-.native-world #pins .pin[data-sector-state=threshold]::before{border-width:2px}
-.native-world #pins .pin[data-sector-state=contested]::before{outline:1px dashed #effaff;outline-offset:-4px}
+.native-world #pins .pin[data-sector-state=contested][data-owner=""]::before{border:1px dashed #d0dce0}
 .native-world #pins .pin[data-sector-state=neutral]::before,.native-world #pins .pin[data-sector-state=unknown]::before{border-style:dotted}
+.native-world #pins .pin[data-sector-state][data-window]:not([data-window=open])::before{background:#111e27ed}
 .native-world #pins .pin[data-sector-state].selected::before{box-shadow:0 0 0 2px #ffe2a5}
-.native-world #pins .pin[data-sector-state] .pin-sector-name{font-size:11px;letter-spacing:.03em;line-height:1.1;pointer-events:none}
-.pin-sector-state{font-size:11px;line-height:1.1;font-weight:600;pointer-events:none}
-.pin-sector-votes{display:flex;align-items:center;justify-content:center;gap:3px;flex-wrap:wrap;pointer-events:none;width:100%;line-height:1}
-.pin-sector-votes:empty{display:none}
-.native-world #pins .pin .pin-sector-votes img{width:18px;height:18px;filter:drop-shadow(0 0 2px #d6edf080)}
-.pin-vote,.pin-owner{display:inline-flex;align-items:center;gap:1px;font-size:9px;letter-spacing:0;line-height:1;white-space:nowrap;border-bottom:1px dashed var(--vote-color,#a6bec8)}
-.pin-owner{border-bottom:2px solid var(--sector-owner);flex-basis:100%;justify-content:center}
-.pin-personal{font-size:9px;color:#ffe1a3;line-height:1;pointer-events:none}
-.native-world .world-label.shattered-open .shattered-summary{font:600 9px/1.2 system-ui,sans-serif;color:#e9f1f3;background:#0a1925e8;padding:3px 5px;border-radius:3px;white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.native-world #pins .pin[data-sector-state]:focus-visible{outline:2px solid #fff;outline-offset:1px;z-index:3}
+.pin-sector-head{display:flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap;pointer-events:none}
+.native-world #pins .pin[data-sector-state] .pin-sector-name{font-size:10px;letter-spacing:.015em;line-height:1.12;pointer-events:none}
+.pin-rotation,.pin-personal{font-style:normal;font-size:11px;line-height:1}
+.pin-rotation{color:#cfebf2;font-weight:800}
+.pin-personal{color:#ffe1a3;pointer-events:none}
+.pin-sector-state{font-size:9px;line-height:1.15;font-weight:600;pointer-events:none;text-align:center;color:#d5e3e9}
+.pin-sector-votes{display:grid;grid-template-columns:1fr;gap:3px;pointer-events:none;width:100%;line-height:1}
+.native-world #pins .pin[data-votes="2"] .pin-sector-votes,.native-world #pins .pin[data-votes="3"] .pin-sector-votes,.native-world #pins .pin[data-votes="4"] .pin-sector-votes{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pin-vote,.pin-owner{display:flex;min-width:0;align-items:center;justify-content:center;gap:2px;font-size:9px;line-height:1.1;white-space:nowrap}
+.pin-vote{flex-direction:column;gap:2px;padding:1px 0}
+.pin-vote-row{display:flex;align-items:center;justify-content:center;gap:2px;min-width:0}
+.native-world #pins .pin[data-sector-state] .pin-vote img,.native-world #pins .pin[data-sector-state] .pin-owner img{width:13px;height:13px;object-fit:contain;filter:none}
+.native-world #pins .pin[data-sector-state][data-votes="1"] .pin-vote img,.native-world #pins .pin[data-sector-state] .pin-owner img{width:16px;height:16px}
+.pin-vote-count{font-variant-numeric:tabular-nums;font-size:10px}
+.pin-vote-short{font-size:9px}
+.pin-vote-pips{display:flex;align-items:center;gap:2px;width:100%;max-width:51px;padding:0 1px}
+.pin-vote-pips i{display:block;height:4px;flex:1;border:1px solid var(--vote-color);border-radius:1px;opacity:.75}
+.pin-vote-pips i.filled{background:var(--vote-color);opacity:1}
+.pin-owner{align-self:center;width:max-content;max-width:100%;padding:0 3px 1px;border-bottom:2px solid var(--sector-owner);color:#e1edf1}
+.native-world .stage.gesture #pins .pin[data-sector-state]::before{box-shadow:none}
+.native-world .world-label.shattered-open .shattered-summary{font:600 9px/1.2 system-ui,sans-serif;color:#e9f1f3;background:#0a1925e8;padding:3px 5px;border-radius:3px;white-space:normal;max-width:145px;overflow-wrap:normal}
 .native-world .world-label.shattered-open .world-label-name{border-color:var(--shattered-tint)}
 
 .world-intel-votes{display:grid;gap:4px;color:#e4f1f6}
@@ -329,3 +348,31 @@
 .world-intel-tokens span{display:flex;align-items:center;border-bottom:1px dashed var(--token-color);gap:2px}
 .world-intel-tokens .world-intel-owner{border-bottom:2px solid var(--token-color)}
 .world-intel-chronicle{margin-top:8px;font-size:12px;border-top:1px solid #425d6c;padding-top:6px}
+
+/* The selected theater sheet is bounded above the native map controls. The
+   footer and close action stay reachable while long intelligence scrolls. */
+.native-world #native-entry:not([data-sector-sheet=true]){grid-template-areas:"title action" "body action";gap:2px 10px}
+.native-world #native-entry:not([data-sector-sheet=true]) .entry-head{grid-area:title}
+.native-world #native-entry:not([data-sector-sheet=true]) .entry-copy{grid-area:body;display:flex;flex-direction:column}
+.native-world #native-entry:not([data-sector-sheet=true]) #entry-details{order:-1}
+.native-world #native-entry:not([data-sector-sheet=true]) .entry-actions{grid-area:action}
+.native-world #native-entry[data-sector-sheet=true]{
+ display:flex;flex-flow:column nowrap;align-items:stretch;
+ gap:3px;padding:4px 8px 7px;min-height:0;max-height:min(40dvh,158px,var(--entry-available,158px));overflow:hidden;
+ max-width:440px;margin:0 auto;
+}
+.native-world #native-entry[data-sector-sheet=true][data-expanded=true]{max-height:min(55dvh,360px,var(--entry-available,360px))}
+.native-world #native-entry[data-sector-sheet=true] .entry-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex:none}
+.native-world #native-entry[data-sector-sheet=true] .entry-head h3{margin:0;min-width:0;overflow-wrap:anywhere}
+.native-world #native-entry[data-sector-sheet=true] .entry-copy{flex:1 1 auto;overflow:auto;min-height:0;scrollbar-width:thin;overscroll-behavior:contain;touch-action:pan-y;padding:0 2px}
+.native-world #native-entry[data-sector-sheet=true] .entry-actions{display:flex;justify-content:flex-end;gap:6px;flex:none}
+.native-world #native-entry[data-sector-sheet=true] .entry-actions button{min-width:44px}
+.native-world #native-entry[data-sector-sheet=true] #enter-place{flex:1;min-width:0;font-size:12px}
+.native-world #native-entry[data-sector-sheet=true] #close-entry{min-width:44px;min-height:44px;padding:0;font-size:23px;flex:none}
+.native-world #native-entry[data-sector-sheet=true] #expand-entry{min-width:86px;font-size:12px;padding:0 8px}
+.native-world #native-entry[data-sector-sheet=true] #entry-faction-intel{font-size:12px;line-height:1.35;margin:0;overflow-wrap:anywhere}
+.native-world #native-entry[data-sector-sheet=true] #entry-details{padding-top:6px;margin-top:6px;border-top:1px solid #355260}
+.native-world #native-entry[data-sector-sheet=true] #entry-status:not(:empty){margin:3px 0 0}
+@media(max-height:500px){.native-world #native-entry[data-sector-sheet=true]{max-height:min(54dvh,158px,var(--entry-available,158px))}.native-world #native-entry[data-sector-sheet=true][data-expanded=true]{max-height:min(68dvh,300px,var(--entry-available,300px))}}
+
+.native-world #entry-summary{margin:0;font:600 11px/1.3 system-ui,sans-serif;white-space:pre-line;color:#d9eaf0;overflow-wrap:anywhere}

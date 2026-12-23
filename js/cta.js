@@ -89,6 +89,7 @@
       STATE.lastLoadAt = 0;
       STATE.loadPromise = null;
       STATE.tacticalMissions = { breach: "unknown", recover: "unknown" };
+      STATE.worldProjection = null;
     }
     return owner;
   }
@@ -1260,6 +1261,7 @@
     const identity = window.AHPlayerIdentity;
     const scope = identity?.privateScope?.();
     const member = confirmedMember();
+    STATE.worldProjection = null;
     const current = () => owner && owner === requestOwner() && identity?.samePrivateScope?.(scope) && member === confirmedMember();
     if (!current() || window.navigator?.onLine === false || !window.Missions?.tacticalAccess?.(window.StoryDelivery?.gatherInputs?.())) return null;
     let timer;
@@ -1267,11 +1269,12 @@
       const [raw, frontModule, intelModule] = await Promise.all([
         Promise.race([getApiPost()("/webapp/tactical-foundation/shattered-front", {}),
           new Promise(resolve => { timer = setTimeout(() => resolve(null), 2500); })]),
-        import("../world-map-v3/24v-rc1/js/shattered-front.js?v=player-impact-v1"),
-        import("../world-map-v3/24v-rc1/js/world-intel.mjs?v=player-impact-v1")
+        import("../world-map-v3/24v-rc1/js/shattered-front.js?v=hybrid-front-v1"),
+        import("../world-map-v3/24v-rc1/js/world-intel.mjs?v=hybrid-front-v1")
       ]);
       if (!current()) return null;
       const front = frontModule.parseFront(raw);
+      if (front && !front.syncPending && front.resolution > Date.now()/1000) STATE.worldProjection={owner,member,at:Date.now(),raw};
       const selection = intelModule.actionableWorldObjective(front, foundation, member);
       return selection ? {...selection, member, expiresAt:Math.min(front.resolution,foundation.fieldOps.board.nextRotationAt)} : null;
     } catch (_) { return null; } finally { clearTimeout(timer); }
@@ -1279,6 +1282,7 @@
 
   async function readBrokenSignalMissions(owner) {
     const apiPost = getApiPost();
+    STATE.worldProjection=null;
     let result = { breach: "unknown", recover: "unknown", saved: false, reviewAvailable: false };
     if (apiPost) try {
       const raw = await apiPost("/webapp/tactical-foundation/state", {});
@@ -1308,6 +1312,11 @@
     } catch (err) { warn("tactical-foundation/state failed", err); }
     if (owner === requestOwner()) STATE.tacticalMissions = result;
     return result;
+  }
+
+  function getWorldProjection() {
+    const owner=syncOwner(), p=STATE.worldProjection;
+    return p && p.owner===owner && p.member===confirmedMember() && Date.now()-p.at<5000 ? cloneReadonlyStateValue(p.raw) : null;
   }
 
   function getTacticalMissions() {
@@ -1468,6 +1477,9 @@
   async function load(options = {}) {
     const { force = false, reason = "auto" } = options || {};
     const owner = syncOwner();
+    // No authoritative objective read until the authenticated profile boot is accepted.
+    // The canonical StoryDelivery startup owns the first read.
+    if (window.__ahBootDefer && !window.__ahBootDefer.ready) return null;
     if (!mount()) return null;
     if (!force && STATE.lastData && isFreshEnough()) {
       logFreshSkip(reason);
@@ -1742,10 +1754,7 @@
 
       case "awakening":
         try {
-          if (window.Awakening && typeof window.Awakening.open === "function") {
-            const opened = window.Awakening.open(window.Awakening.getState && window.Awakening.getState(), { resume: true, force: true });
-            if (opened) return true;
-          }
+          // Revalidate the canonical completion state; a cached objective is not permission to reopen onboarding.
           if (window.Awakening && typeof window.Awakening.checkState === "function") {
             await window.Awakening.checkState({ force: true, resume: true });
             return window.Awakening.isOpen ? !!window.Awakening.isOpen() : true;
@@ -1967,7 +1976,7 @@
     STATE.initDone = false;
   }
 
-  function init({ apiPost, tg, dbg } = {}) {
+  function init({ apiPost, tg, dbg, deferInitialRead=false } = {}) {
     STATE.apiPost = apiPost || STATE.apiPost || null;
     STATE.tg = tg || STATE.tg || null;
     STATE.dbg = dbg ?? STATE.dbg;
@@ -1986,7 +1995,7 @@
     STATE.initDone = true;
     bindLifecycleRefresh();
     startPolling();
-    void load({ reason: "init" });
+    if (!deferInitialRead) void load({ reason: "init" });
     return window.CTA;
   }
 
@@ -2000,6 +2009,7 @@
     openTarget,
     applyStoryPrimary,
     getTacticalMissions,
+    getWorldProjection,
     mount,
     destroy,
   };

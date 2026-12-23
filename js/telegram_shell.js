@@ -65,7 +65,10 @@
     var s=Math.max(0,Number(safe&&safe.top)||0),c=Math.max(0,Number(content&&content.top)||0);
     var f=!!(tg&&tg.isFullscreen===true),top=f?s+c:s;
     root.style.setProperty("--ah-chrome-top",toPx(top));
-    state.chromeInsets={fullscreen:f,safeTop:s,contentTop:c,chromeTop:top};
+    var sb=Math.max(0,Number(safe&&safe.bottom)||0),cb=Math.max(0,Number(content&&content.bottom)||0);
+    var bottom=f?sb+cb:Math.max(sb,cb);
+    root.style.setProperty("--ah-chrome-bottom",toPx(bottom));
+    state.chromeInsets={fullscreen:f,safeTop:s,contentTop:c,chromeTop:top,safeBottom:sb,contentBottom:cb,chromeBottom:bottom};
   }
 
   function applyTelegramSafeArea() {

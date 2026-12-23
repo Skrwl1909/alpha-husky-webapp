@@ -2198,7 +2198,7 @@
 
     if (!STATE.inited) {
       STATE.inited = true;
-      void loadState({ force: true, reason: "init" });
+      if (!opts.deferInitialRead) void loadState({ force: true, reason: "init" });
     } else {
       void loadState({ force: false, reason: "init_reentry" });
     }

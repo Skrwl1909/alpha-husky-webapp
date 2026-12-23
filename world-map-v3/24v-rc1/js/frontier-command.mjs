@@ -1,5 +1,5 @@
 // One interpretation and binding of the existing Shattered Front projection.
-import {parseFront} from './shattered-front.js?v=5';
+import {parseFront} from './shattered-front.js?v=hybrid-front-v1';
 
 export const frontReadDenied = r => [401,403].includes(Number(r?.status??r?.statusCode)) ||
  ['unauthorized','forbidden','http_401','http_403'].includes(String(r?.code??r?.data?.code??r?.message??'').toLowerCase());

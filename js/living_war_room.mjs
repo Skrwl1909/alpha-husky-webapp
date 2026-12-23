@@ -1,7 +1,7 @@
 import {lunarThreeClockView} from '../world-map-v3/24v-rc1/js/lunar-intel.mjs?v=3';
-import {factionAppearance,parseFront} from '../world-map-v3/24v-rc1/js/shattered-front.js?v=player-impact-v1';
-import {projectWorldIntel,factionDirectiveContext,projectFieldFootprint,personalConsequence,contributionText,chronicleLines} from '../world-map-v3/24v-rc1/js/world-intel.mjs?v=player-impact-v1';
-import {frontReadDenied,readyFrontSector,reviewFrontSector} from '../world-map-v3/24v-rc1/js/frontier-command.mjs?v=2';
+import {factionAppearance,parseFront} from '../world-map-v3/24v-rc1/js/shattered-front.js?v=hybrid-front-v1';
+import {projectWorldIntel,factionDirectiveContext,projectFieldFootprint,personalConsequence,contributionText,chronicleLines} from '../world-map-v3/24v-rc1/js/world-intel.mjs?v=hybrid-front-v1';
+import {frontReadDenied,readyFrontSector,reviewFrontSector} from '../world-map-v3/24v-rc1/js/frontier-command.mjs?v=hybrid-front-v1';
 
 const doctrine=Object.freeze({
  inner_howl:'Hold the line. Keep the pack together.',
@@ -203,7 +203,9 @@ export function mountWarRoom(root,{read,readFoundation,open,scope,faction,onRetu
   selected=id;busy=true;receiptEpoch++;receiptInflight=null;problem='Checking the current rotation and briefing…';draw();
   const accepted=await reviewFrontSector({read,id,expectedMission:sector.missionId,current:alive,open});
   busy=false;
-  if(!alive())return draw();
+  // A scope change can arrive immediately after a successful hand-off.
+  // Install the return observer anyway so the cover is always released.
+  if(dead||(!alive()&&!accepted))return draw();
   if(accepted){
    problem='';
    const tactical=document.getElementById('tacticalOpsRoot');

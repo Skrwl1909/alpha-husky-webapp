@@ -283,12 +283,15 @@ for(const [width,height,client] of (base?[[390,820,'telegram']]:[[320,580,'teleg
  }
 
  if(impactCase){
+   assert.equal(await hub.locator('#ahnHubScroll #lhNextObjective').count(),0);
+   assert.equal(await hub.locator('#hubCommandView #lhNextObjective').count(),1);
    const expected=['saved','front-error','front-slow'].includes(impactCase)?'tactical_review':impactCase==='mission'?'mission_ready':['mismatch','cleared'].includes(impactCase)?null:'world_objective';
    const getState=()=>page.evaluate(()=>({story:StoryDelivery.getState(),primary:CTA.getState()?.primary,tac:CTA.getTacticalMissions()}));
    await page.evaluate(()=>StoryDelivery.refreshReturn());await page.waitForTimeout(250);
    let st=await getState();console.log('IMPACT',width,impactCase,JSON.stringify(st));
    if(expected)assert.equal(st.story.ctaKind,expected);else assert.notEqual(st.story.ctaKind,'world_objective');
    if(expected==='world_objective'){
+     await drawer();
      const kind=['used','unknown','cap'].includes(impactCase)||!faction?'personal':'faction';
      assert.equal(st.story.target.kind,kind);
      assert.equal(st.story.target.sector,impactCase==='rotation2'?'recon_outpost':'signal_recovery');
@@ -314,14 +317,14 @@ for(const [width,height,client] of (base?[[390,820,'telegram']]:[[320,580,'teleg
      await page.locator('#tacticalOpsRoot [data-operation-plate="briefing"]').getByRole('heading',{name:impactCase==='rotation2'?'RELAY INTERCEPT':'RELAY RECOVERY',exact:true}).waitFor({timeout:20000});
      assert.deepEqual(writes,[],'brief may display a valid saved formation, but must never deploy');
      if(shots)await page.screenshot({path:shots+'/Brief-'+impactCase+'-'+width+'.png'});
-     await back();await home('World objective / actual brief / Back');
+     await back();await hubReturn('World objective / actual brief / Back');
      if(width===390){
-       await drawer();
        await go().click();
        await page.locator('#mapBack').waitFor({state:'visible'}).catch(async e=>{console.log('COMMAND ROUTE DEBUG',await page.evaluate(()=>({story:StoryDelivery.getState(),tac:CTA.getTacticalMissions(),status:document.querySelector('[data-activity-status]')?.textContent,home:document.getElementById('hubBack').dataset,visible:document.getElementById('hubBack').getClientRects().length,inert:document.getElementById('hubBack').inert,stack:AH_NAV.stack})));throw e;});
        await region.getByRole('heading',{name:dest,exact:true}).waitFor({timeout:20000});
-       await page.evaluate(()=>window.closeMapCanonical());await hubReturn('World objective from Command / Back');await homeFromHub();
+       await page.evaluate(()=>window.closeMapCanonical());await hubReturn('World objective from Command / Back');
      }
+     await homeFromHub();
    }
    // Same physical observation geometry in real Missions DOM.
    await dock('missions');await page.locator('#missionsBack').waitFor({state:'visible'});

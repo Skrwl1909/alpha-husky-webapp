@@ -182,6 +182,16 @@
   }
 
   function refreshAuthoritative(reason) {
+    // Browser/Telegram pageshow and focus can arrive before the authenticated
+    // player profile. The deferred canonical startup owns this first read.
+    var lifecycle = ["visibility","pageshow","focus"].includes(reason);
+    if (lifecycle && global.__ahBootDefer) {
+      if (!global.__ahBootDefer.ready || !global.__storyDeliveryInited) return Promise.resolve(false);
+      if (global.StoryDelivery?.refreshReturn) return global.StoryDelivery.refreshReturn().then(function(ok){
+        if(ok) sync({reason:reason});
+        return ok;
+      });
+    }
     var chain = Promise.resolve();
     try {
       if (global.Onboarding && typeof global.Onboarding.refreshContinuity === "function") {

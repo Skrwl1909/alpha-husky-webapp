@@ -700,7 +700,7 @@ function _contribSummaryLegacy(c) {
     if(!target || _warRoom)return;
     if(!faction || !current()){target.textContent="Faction signal unavailable. Reopen HQ to retry.";return;}
     try {
-      const module = await import("./living_war_room.mjs?v=player-impact-v1");
+      const module = await import("./living_war_room.mjs?v=player-impact-v1-handoff-v2");
       if(!current() || _warRoom) return;
       _warRoom = module.mountWarRoom(target,{
         faction,scope:()=>current()?account:null,onReturn:()=>{if(ticket===_warGeneration)_coverWarRoom(false);},
@@ -712,13 +712,22 @@ function _contribSummaryLegacy(c) {
           // Tactical Ops becomes the top AlphaNav entry. Leaving it returns to
           // the same HQ surface, selection and scroll, with no reload of HQ.
           try {
-            const opened = await window.TacticalOps?.openFrontierBrief?.(mission,stillSelected,async()=>{
-              if(!stillSelected())return false;
-              _coverWarRoom(true);
-              return true;
-            });
-            if(opened!==true && ticket===_warGeneration)_coverWarRoom(false);
-            return opened===true;
+            const opened = await window.TacticalOps?.openFrontierBrief?.(mission,stillSelected,async()=>stillSelected());
+            // Keep HQ recoverable throughout validation. Hand over only after
+            // the destination is actually open, never while still loading.
+            const destination = document.getElementById("tacticalOpsRoot");
+            const handedOver = opened===true && destination?.dataset.open==="1";
+            if(handedOver && !current()){
+              // Never close a newer route or a replacement HQ generation.
+              // Only unwind a still-owned, topmost child of this HQ.
+              const stack = window.AlphaNav?.stack;
+              if(ticket===_warGeneration && stack?.at(-1)==="tacticalOpsRoot" && stack?.at(-2)==="factionHQBack"){
+                window.TacticalOps?.close?.();
+              }
+              return false;
+            }
+            if(ticket===_warGeneration)_coverWarRoom(handedOver);
+            return handedOver;
           }catch(error){
             if(ticket===_warGeneration)_coverWarRoom(false);
             throw error;

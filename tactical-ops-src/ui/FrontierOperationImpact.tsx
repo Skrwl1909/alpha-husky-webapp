@@ -13,47 +13,120 @@ async function readImpact(runId:string):Promise<unknown>{
  return post('/webapp/tactical-foundation/shattered-front',{runId});
 }
 const sameScope=(scope:unknown[]|null)=>!!scope&&identity()?.samePrivateScope?.(scope)===true;
-/** Only mounted with a verified run-matching receipt; never creates a settlement. */
+type View = {kind:'checking'} | {kind:'settled';value:Impact|null};
+type Read = {
+ scope:unknown[]; key:string; view:View; generation:number; inFlight:boolean;
+ listeners:Set<(view:View)=>void>; timer:ReturnType<typeof setTimeout>|null;
+};
+const CHECKING:View={kind:'checking'};
+const UNAVAILABLE:View={kind:'settled',value:null};
+// Only the most recent operation is retained in memory, bound to the exact
+// authenticated session. Never persist a private receipt or a shared snapshot.
+let activeRead:Read|null=null;
+const receiptKey=(r:FieldResult)=>JSON.stringify([r.runId,r.missionId,r.recordedAt,r.victory]);
+const terminal=(view:View)=>view.kind==='settled'&&(view.value?.status==='recorded'||view.value?.status==='not_recorded');
+function publish(entry:Read,view:View){
+ entry.view=view;
+ for(const listener of entry.listeners)listener(view);
+}
+function invalidate(entry:Read){
+ if(activeRead!==entry&&entry.view===UNAVAILABLE)return;
+ if(entry.timer!==null)clearTimeout(entry.timer);
+ entry.timer=null;entry.generation++;entry.inFlight=false;
+ if(activeRead===entry)activeRead=null;
+ publish(entry,UNAVAILABLE);
+}
+function startRead(entry:Read,receipt:FieldResult){
+ if(activeRead!==entry||!sameScope(entry.scope)||entry.inFlight||terminal(entry.view))return;
+ entry.inFlight=true;
+ const generation=++entry.generation;
+ publish(entry,CHECKING);
+ const finish=(value:Impact|null)=>{
+  if(activeRead!==entry||generation!==entry.generation)return;
+  if(!sameScope(entry.scope)){invalidate(entry);return;}
+  if(entry.timer!==null)clearTimeout(entry.timer);
+  entry.timer=null;entry.inFlight=false;
+  // Advance the generation even on deadline: the original host read may
+  // still complete after a retry. It must never update the newer view.
+  entry.generation++;
+  publish(entry,{kind:'settled',value});
+ };
+ // This is a read-only lookup, not a settlement. Keep a hung request
+ // recoverable without issuing another request until the player retries.
+ entry.timer=setTimeout(()=>finish(null),8000);
+ void readImpact(receipt.runId).then(raw=>parseOperationImpact(raw,receipt)).then(finish,()=>finish(null));
+}
+function getRead(receipt:FieldResult,scope:unknown[]):Read{
+ const key=receiptKey(receipt);
+ if(activeRead?.key===key&&sameScope(activeRead.scope))return activeRead;
+ if(activeRead)invalidate(activeRead);
+ return activeRead={scope,key,view:CHECKING,generation:0,inFlight:false,listeners:new Set(),timer:null};
+}
+/** One read-only consequence per exact settled run. No settlement writes. */
 export function FrontierOperationImpact({receipt}:{receipt:FieldResult}){
  const sector=sectorForMission(receipt.missionId);
- const [attempt,setAttempt]=useState(0);
- const [snapshot,setSnapshot]=useState<{scope:unknown[];runId:string;value:Impact|null}|null>(null);
- const [pending,setPending]=useState(false);
+ const key=receiptKey(receipt);
+ const [binding,setBinding]=useState(()=>({key,scope:currentScope()}));
+ const [snapshot,setSnapshot]=useState<{key:string;scope:unknown[]|null;view:View}>(()=>({
+  key,scope:binding.scope,view:binding.scope&&activeRead?.key===key&&sameScope(activeRead.scope)?activeRead.view:binding.scope?CHECKING:UNAVAILABLE
+ }));
  useEffect(()=>{
   if(!sector)return;
-  let alive=true;
-  const scope=currentScope();
-  setSnapshot(null);
-  if(!scope){setPending(false);return;}
-  setPending(true);
-  const invalidate=()=>{if(!sameScope(scope)){alive=false;setSnapshot(null);setPending(false);}};
-  window.addEventListener('ah:profile-updated',invalidate);
-  window.addEventListener('ah:session-state-changed',invalidate);
-  const onVisible=()=>{invalidate();};
-  document.addEventListener('visibilitychange',onVisible);
-  void readImpact(receipt.runId)
-    .then(raw=>parseOperationImpact(raw,receipt))
-    .then(value=>{if(alive&&sameScope(scope))setSnapshot({scope,runId:receipt.runId,value});},()=>{if(alive&&sameScope(scope))setSnapshot({scope,runId:receipt.runId,value:null});})
-    .finally(()=>{if(alive&&sameScope(scope))setPending(false);});
-  return ()=>{alive=false;window.removeEventListener('ah:profile-updated',invalidate);window.removeEventListener('ah:session-state-changed',invalidate);document.removeEventListener('visibilitychange',onVisible);};
- },[receipt.runId,receipt.missionId,receipt.recordedAt,receipt.victory,sector,attempt]);
+  if(binding.key!==key){setBinding({key,scope:currentScope()});return;}
+  const scope=binding.scope;
+  if(!scope){
+   setSnapshot({key,scope,view:UNAVAILABLE});
+   // A settled result can mount before the host exposes its authenticated
+   // identity. The exact run lookup is still server-authorized when ready.
+   const bindWhenReady=()=>{const next=currentScope();if(next)setBinding({key,scope:next});};
+   window.addEventListener('ah:profile-updated',bindWhenReady);
+   window.addEventListener('ah:session-state-changed',bindWhenReady);
+   bindWhenReady();
+   return ()=>{window.removeEventListener('ah:profile-updated',bindWhenReady);window.removeEventListener('ah:session-state-changed',bindWhenReady);};
+  }
+  if(!sameScope(scope)){setSnapshot({key,scope,view:UNAVAILABLE});return;}
+  const entry=getRead(receipt,scope);
+  const update=(view:View)=>setSnapshot({key,scope,view});
+  entry.listeners.add(update);
+  update(entry.view);
+  // Coalesce remounts and duplicate callbacks. A confirmed result is
+  // immutable for its exact run; a non-terminal failure remains retryable.
+  if(entry.view.kind==='checking')startRead(entry,receipt);
+  const checkScope=()=>{if(!sameScope(scope))invalidate(entry);};
+  window.addEventListener('ah:profile-updated',checkScope);
+  window.addEventListener('ah:session-state-changed',checkScope);
+  document.addEventListener('visibilitychange',checkScope);
+  return ()=>{
+   entry.listeners.delete(update);
+   window.removeEventListener('ah:profile-updated',checkScope);
+   window.removeEventListener('ah:session-state-changed',checkScope);
+   document.removeEventListener('visibilitychange',checkScope);
+  };
+ },[key,sector,binding]);
  if(!sector)return null;
- const state=snapshot&&snapshot.runId===receipt.runId&&sameScope(snapshot.scope)?snapshot.value:null;
+ const validBinding=binding.key===key&&sameScope(binding.scope);
+ const view=validBinding?(snapshot.key===key&&snapshot.scope===binding.scope?snapshot.view:CHECKING):UNAVAILABLE;
+ const pending=view.kind==='checking';
+ const state=view.kind==='settled'?view.value:null;
+ const retry=()=>{
+  if(!validBinding||!binding.scope||!sameScope(binding.scope))return;
+  startRead(getRead(receipt,binding.scope),receipt);
+ };
  const open=getHost().openWorldImpact;
  const latest=state?.shared&&state.shared.resolution>Date.now()/1000?state.shared:null;
  const reason=state?.reason==='not_eligible'&&receipt.victory?
    receipt.directiveTier==='advanced'?'Advanced victories do not award Shattered Front influence.':
    receipt.firstCycleSecure===false?'This was not a first clear of the mission in the active Field Ops rotation.':null:null;
  const resolves=latest?new Date(latest.resolution*1000).toISOString().slice(0,16).replace('T',' ')+' UTC':null;
- return <section className="t-fr-consequence t-fr-world-impact" aria-label="Shattered Front impact" data-contribution={state?.status??(pending?'checking':'unknown')}>
+ return <section className="t-fr-consequence t-fr-world-impact" aria-label="Shattered Front impact" aria-busy={pending} data-contribution={state?.status??(pending?'checking':'unknown')}>
    <div className="t-kicker">SHATTERED FRONT · {SECTOR_NAME[sector]}</div>
    <strong>{state?.personal===true?'Personal sector objective secured':receipt.victory?'Operation recorded':'Operation result recorded'}</strong>
-   <p>{pending?'Checking faction impact…':state?reason||contributionCopy(state):'Faction impact could not be confirmed for this operation.'}</p>
-   {latest?<div className="t-fr-world-window"><small>CURRENT SHARED INFLUENCE · NOT A PERSONAL TOTAL</small><b>{FACTION_NAME[latest.faction]} · {latest.value}/2</b><p>{latest.value===2?'Threshold reached. Control is decided at resolution.':latest.value===1?'One more qualifying contribution is needed to reach the threshold.':'No influence recorded here for this faction in the current window.'}</p><small>RESOLVES {resolves}</small></div>:null}
+   <p role="status">{!validBinding?(binding.scope?'Player session changed. Reopen the result after reconnecting.':'Waiting for the authenticated player session.'):pending?'Checking faction impact…':state?reason||contributionCopy(state):'Faction impact could not be confirmed for this operation.'}</p>
+   {latest?<div className="t-fr-world-window"><small>SHARED INFLUENCE AT CHECK · NOT A PERSONAL TOTAL</small><b>{FACTION_NAME[latest.faction]} · {latest.value}/2</b><p>{latest.value===2?'Threshold reached. Control is decided at resolution.':latest.value===1?'One more qualifying contribution is needed to reach the threshold.':'No influence recorded here for this faction in the current window.'}</p><small>RESOLVES {resolves}</small></div>:null}
    {state?.status==='not_recorded'&&state.personal===true?<small>Your personal sector objective is recorded independently.</small>:null}
    <div className="t-fr-world-actions">
-    {open?<button className="t-btn" type="button" onClick={()=>{if(currentScope())open(sector);}}>VIEW WORLD IMPACT</button>:null}
-    {!pending&&(!state||state.status==='pending'||state.status==='unknown')?<button className="t-btn t-btn-ghost" type="button" onClick={()=>setAttempt(v=>v+1)}>CHECK IMPACT AGAIN</button>:null}
+    {open&&validBinding?<button className="t-btn" type="button" onClick={()=>{if(validBinding&&sameScope(binding.scope))open(sector);}}>VIEW WORLD IMPACT</button>:null}
+    {validBinding&&!pending&&(!state||state.status==='pending'||state.status==='unknown')?<button className="t-btn t-btn-ghost" type="button" onClick={retry}>CHECK IMPACT AGAIN</button>:null}
    </div>
  </section>;
 }

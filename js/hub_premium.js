@@ -19,7 +19,7 @@
     const tg=window.Telegram?.WebApp;
     return token ? "session:"+token : tg?.initData ? "telegram:"+tg.initData+":"+String(tg.initDataUnsafe?.user?.id||"") : session || null;
   };
-  let initialized = false;
+  let initialized = false, adaptive = null, adaptiveLoading = null;
   let clickTimer = 0;
   const SIGNAL_WAIT_MS = 3500;
 
@@ -248,7 +248,8 @@
     const wallet=$("[data-lh-wallet]",root), howl=$("[data-lh-howl]",root);
     if(!wallet||!howl)return;
     const states={checking:"Wallet · Checking",connected:"Wallet · Linked",disconnected:"Wallet · Not linked",unavailable:"Wallet · Unavailable"};
-    wallet.textContent=states[status?.status] || (subject?"Wallet · Checking":"Wallet · Unavailable");
+    wallet.textContent=status?.freshness==="stale"?(status.status==="connected"?"Wallet · Last linked":"Wallet · Last not linked"):states[status?.status]||"Wallet · Checking";
+    wallet.dataset.freshness=status?.freshness||"pending";
     wallet.dataset.walletState=status?.status || "checking";
     if(status?.status==="connected") wallet.setAttribute("aria-label","Manage linked Solana wallet");
     else if(status?.status==="disconnected") wallet.setAttribute("aria-label","Connect Solana wallet");
@@ -347,12 +348,6 @@
     const identity = $(".ah4-identity",root);
     const anchor = view === "hero" ? homeAnchor : brief;
     if (identity && anchor && anchor.nextElementSibling !== identity) anchor.after(identity);
-    // V1 keeps its existing full Next Objective in either surface without
-    // duplicating the authoritative StoryDelivery mount.
-    const objective = $("#lhNextObjective",root);
-    const objectiveAnchor = $(view==="hero"?"#lhHomeObjectiveAnchor":"#lhCommandObjectiveAnchor",root);
-    if (objective && objectiveAnchor && objectiveAnchor.nextElementSibling!==objective) objectiveAnchor.after(objective);
-
     hero?.toggleAttribute("inert",view !== "hero");
     command()?.toggleAttribute("inert",view !== "hub");
     paintFooter();
@@ -462,6 +457,12 @@
   function syncCanonicalSignal() {
     if (!root) return Promise.resolve(false);
     const owner = actor();
+    // The authenticated shell may open before deferred CTA/Campaign/Story
+    // initialization. That is pending, not a network or session error.
+    if (!window.__storyDeliveryInited || !owner || !window.__ahBootDefer?.ready) {
+      signalStatus("loading");
+      return Promise.resolve(false);
+    }
     if (signalActor !== owner || !owner) {
       signalActor = owner; signalConfirmed = false; signalInFlight = null;
       ++syncToken;
@@ -491,6 +492,8 @@
         status.textContent = success ? "" : "Last confirmed · refresh unavailable";
         if (!signalConfirmed || !v4()) signalStatus(signalConfirmed ? "ready" : (window.StoryDelivery?.hubObjectiveIssue?.() || "error"));
         syncStoryPriority();
+        if(!adaptiveLoading) adaptiveLoading=import('./adaptive_world_signal.mjs?v=impact-v2-startup1').then(module=>{adaptive=module.mountAdaptiveSignal(root);}).catch(()=>{adaptiveLoading=null;});
+        adaptiveLoading?.then(()=>{void adaptive?.refresh?.();});
         return success;
       }).finally(() => {
         window.clearTimeout(deadline);
@@ -674,6 +677,7 @@
     window.addEventListener("ah:inventory-viewed", onInventoryViewed);
     window.addEventListener("ah:recovery-closed", () => { ++recoverySerial; delete root.dataset.recoveryOpening; });
     window.addEventListener("ah:wallet-identity-changed",()=>{if(isOpen())paintWalletIdentity();});
+    window.addEventListener("ah:objective-runtime-ready",()=>{if(isOpen())void syncCanonicalSignal();});
     window.addEventListener("ah:session-state-changed", () => {
       if (!isOpen()) return;
       if (actor() !== signalActor) {
@@ -729,7 +733,7 @@
       paintFooter("hub");
       paintV4Header();
       paintV4Activity();
-      void window.Support?.refreshIdentity?.();
+      if(window.__supportInited) void window.Support?.refreshIdentity?.();
       void window.LunarWorld?.refresh?.();
       void refreshV4Rank(++hubVisit);
     }

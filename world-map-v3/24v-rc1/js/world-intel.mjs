@@ -1,5 +1,5 @@
 // Read-only presentation shared by the map and any future authenticated HQ.
-import {factionAppearance,territoryInfluence,territoryPlaces,territoryStatus,sectorPresentation} from './shattered-front.js?v=player-impact-v1';
+import {factionAppearance,territoryInfluence,territoryPlaces,territoryStatus,sectorPresentation} from './shattered-front.js?v=hybrid-front-v1';
 const sectorOrder=Object.freeze(Object.keys(territoryPlaces));
 const sectorRoles=Object.freeze({
  signal_recovery:'Communications · restore a usable relay signal.',

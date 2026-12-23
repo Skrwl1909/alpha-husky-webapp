@@ -1,10 +1,10 @@
 const embedded=new URLSearchParams(location.search).get('embedded')==='1';
 let hostAPI=null;try{if(embedded)hostAPI=window.frameElement?.frontierHost||null}catch{}
-import {atlasRenderer} from './atlas.js?v=player-impact-v1';
+import {atlasRenderer} from './atlas.js?v=hybrid-front-v1';
 import {timedFetch} from './resource.js';
-import {makeIntel,statusText,styleLocation} from './frontier-intel.js?v=player-impact-v1';
-import {projectFrontier} from './progression.js?v=player-impact-v1';
-import {projectWorldIntel,personalConsequence} from './world-intel.mjs?v=player-impact-v1';
+import {makeIntel,statusText,styleLocation} from './frontier-intel.js?v=hybrid-front-v1';
+import {projectFrontier} from './progression.js?v=hybrid-front-v1';
+import {projectWorldIntel,personalConsequence} from './world-intel.mjs?v=hybrid-front-v1';
 
 const R=[
  {id:'citadel',name:'Citadel',code:'CTL',description:'Command, treasury and Pack infrastructure.',count:'7 landmarks',short:'CITADEL',pins:{alpha_network_hq:'HQ',alpha_den:'DEN',vault_forge:'FORGE',howl_treasury:'TREASURY',chain_gate:'GATE',abandoned_wallets:'WALLETS',testnet_wastes_dojo:'DOJO'}},
@@ -80,11 +80,12 @@ const worldButtons=new Map(),worldPolys=new Map();
 let intelView=projectFrontier(),intelProfile='neutral',frontView=null,frontStatus='pending',pendingFront=null;
 const TAP_MS=380, TAP_TRAVEL=12;
 let inspectTap=null,lastTouch=null,blockedClick=false;
+let selectionEpoch=0;
 const isFront=()=>r?.id==='locked_horizons'&&territoryGeometry();
 const territoryGeometry=()=>!!meta?.territory;
 const frontSector=id=>frontView?.list.find(s=>s.id===id);
 const pinsFor=()=>r?.id==='locked_horizons'&&territoryGeometry()?territoryPins:r?.pins??{};
-const blockEntry=id=>isFront()?frontView?.syncPending===true||frontView?.stale===true||frontSector(id)?.active!==true:['sealed','locked'].includes(intelView.locations[id]?.access);
+const blockEntry=id=>isFront()?conflictWindow(frontView).state!=='open'||frontSector(id)?.active!==true:['sealed','locked'].includes(intelView.locations[id]?.access);
 function clearInspectTap(){inspectTap=null}
 function activatePin(id,sequence){
  const now=performance.now();
@@ -160,43 +161,71 @@ function applyIntel(view,profile){
  }
  refreshRegionIntel();if(!r&&worldData)placeWorldLabels();
 }
-import {decorateFrontLabel,territoryPlaces,territoryPins,territoryStatus,territoryInfluence,factionAppearance,sectorPresentation} from './shattered-front.js?v=player-impact-v1';
+import {decorateFrontLabel,territoryPlaces,territoryPins,territoryStatus,territoryInfluence,factionAppearance,sectorPresentation,neutralMapTone,conflictWindow} from './shattered-front.js?v=hybrid-front-v1';
 const territoryCopy=(node,text)=>{if(node.textContent!==text)node.textContent=text;};
+let frontMinute=-1,frontWindowState='';
+function paintFrontClock(){
+ const view=frontView,clock=conflictWindow(view);
+ const caption=$('front-cycle'),owner=factionAppearance(view?.faction);
+ caption.hidden=false;
+ caption.dataset.urgent=String(clock.urgent);
+ const regional=!view?'Conflict state unavailable':owner?'Regional control: '+owner.name:'No regional control';
+ territoryCopy($('front-clock-text'),clock.text);
+ $('front-clock-text').title=clock.exact?'Resolution: '+clock.exact:'';
+ territoryCopy($('front-region-status'),regional);
+ const c=clock.state==='open'?view?.myContribution:null;
+ territoryCopy($('front-quota'),c?.used?'✓ Contribution recorded':c?.used===false?'Vote slot unused':'Contribution unconfirmed');
+ $('front-quota').title=c?.used?'Your qualifying contribution is already recorded for this window.':c?.used===false?'One contribution per 48-hour window. A faction and qualifying victory are required.':'Your remaining contribution is not confirmed.';
+ const notice=$('front-native-status');
+ territoryCopy(notice,clock.state==='elapsed'?'':view?.syncPending?'Syncing confirmed operations.':view?.stale?'Last confirmed view · waiting for connection.':'');
+ notice.hidden=!notice.textContent;
+ caption.dataset.windowState=clock.state;
+ frontMinute=Math.floor(Date.now()/60000);pinProjectionKey='';syncEntryBounds();
+ return clock.state;
+}
 function refreshTerritoryDetail(){
  const view=frontView;
- const caption=$('front-cycle');
- caption.hidden=false;
+ const windowState=paintFrontClock();
+ frontWindowState=windowState;
  $('front-legend').hidden=false;
- const date=view?.resolution&&new Date(view.resolution*1000);
- const owner=factionAppearance(view?.faction);
- territoryCopy(caption,!view?'Conflict state unavailable. Reopen the map to refresh.':
-   (owner?'Regional control: '+owner.name:'No regional control')+
-   (date&&Number.isFinite(date.getTime())?' · Resolves '+date.toISOString().slice(0,16).replace('T',' ')+' UTC':''));
- const notice=$('front-native-status');notice.hidden=false;
- territoryCopy(notice,view?.stale?'Last confirmed view · waiting for connection.':
-    view?.syncPending?'Syncing confirmed operations.':'');
  for(const {id,b} of pinNodes){
   const sector=frontSector(id), semantic=sectorPresentation(sector);
   b.dataset.sectorState=semantic.state;
-  b.setAttribute('aria-label','Inspect '+territoryPlaces[id].name+' · '+semantic.control+' · '+semantic.label+(sector?' · Window influence: '+territoryInfluence(sector):''));
-  b.style.setProperty('--sector-color',semantic.tint||'#bed5dd');
+  const active=windowState==='open'&&sector?.active===true;
+  const detail='Inspect '+territoryPlaces[id].name+' · '+semantic.control+' · '+semantic.label+
+   (sector?' · Window influence: '+territoryInfluence(sector)+' · '+(sector.personal?'Your PvE complete':'Your PvE incomplete'):'')+
+   (active?' · In Field Ops rotation':'')+(windowState!=='open'?' · Last confirmed / unconfirmed window':'');
+  b.setAttribute('aria-label',detail);b.title=detail;
+  b.style.setProperty('--sector-color',semantic.tint||neutralMapTone);
   b.dataset.owner=sector?.owner||'';
-  b.style.setProperty('--sector-owner',semantic.owner?.color||'#bed5dd');
-  const key=JSON.stringify([semantic,sector?.personal]);
+  b.dataset.votes=String(semantic.votes.length);
+  b.dataset.window=windowState;
+  b.style.setProperty('--sector-owner',semantic.owner?.mapTone||neutralMapTone);
+  const key=JSON.stringify([semantic,sector?.personal,active,windowState]);
   if(b.dataset.presentation!==key){
    b.dataset.presentation=key;
    const name=mk('b','pin-sector-name',territoryPins[id]);
-   const line=mk('div','pin-sector-state',semantic.label==='Building influence'?'Building':semantic.label);
+   const header=mk('div','pin-sector-head');header.append(name);
+   if(active){const arrow=mk('i','pin-rotation','›');arrow.title='In current Field Ops rotation';header.append(arrow);}
+   if(sector?.personal){const check=mk('i','pin-personal','✓');check.title='Your PvE objective complete';header.append(check);}
    const wrap=mk('div','pin-sector-votes');
-   if(semantic.owner){const own=mk('div','pin-owner');const icon=mk('img');icon.src=semantic.owner.sigil;icon.alt=semantic.owner.name;own.append(icon,mk('b','',semantic.owner.name));wrap.append(own);}
-   for(const vote of semantic.votes){const token=mk('div','pin-vote');token.title=vote.name+' '+vote.count+'/2';
-    token.style.setProperty('--vote-color',vote.color);const icon=mk('img');icon.src=vote.sigil;icon.alt=vote.name;
-    const factionCopy=semantic.votes.length===1?vote.name:({inner_howl:'IH',rogue_byte:'RB',echo_wardens:'EW',pack_burners:'PB'}[vote.id]);
-    token.append(icon,mk('b','',factionCopy+' '+vote.count+'/2'));wrap.append(token);
+   const iconFor=appearance=>{const icon=mk('img');icon.src=appearance.sigil;icon.alt=appearance.name;return icon;};
+   b.replaceChildren(header);
+   if(semantic.owner){const own=mk('div','pin-owner');own.append(iconFor(semantic.owner),mk('b','','Held '+semantic.owner.short));b.append(own);}
+   if(semantic.state==='contested')b.append(mk('div','pin-sector-state',semantic.votes.length>1?semantic.votes.length+'-way conflict':'Contested'));
+   else if(semantic.state==='threshold')b.append(mk('div','pin-sector-state','Awaiting'));
+   else if(semantic.state==='neutral'||semantic.state==='unknown')b.append(mk('div','pin-sector-state',semantic.label));
+   for(const vote of [...semantic.votes].sort((a,b)=>a.short.localeCompare(b.short))){
+    const token=mk('div','pin-vote');token.title=vote.name+' '+vote.count+'/2';
+    token.style.setProperty('--vote-color',vote.mapTone);
+    const row=mk('div','pin-vote-row');
+    row.append(iconFor(vote),mk('b','pin-vote-short',vote.short),mk('b','pin-vote-count',vote.count+'/2'));
+    const pips=mk('div','pin-vote-pips');pips.setAttribute('aria-hidden','true');
+    for(let i=1;i<=2;i++)pips.append(mk('i',i<=vote.count?'filled':''));
+    token.append(row,pips);wrap.append(token);
    }
-   b.replaceChildren(name,line,wrap);
-   if(sector?.personal)b.append(mk('small','pin-personal','✓ PvE'));
-   const item=pinNodes.find(n=>n.id===id);if(item){item.wide=b.offsetWidth||96;item.tall=b.offsetHeight||54;}
+   if(semantic.votes.length)b.append(wrap);
+   const item=pinNodes.find(n=>n.id===id);if(item){item.wide=b.offsetWidth||88;item.tall=b.offsetHeight||44;}
    pinProjectionKey='';
   }
  }
@@ -206,8 +235,16 @@ function refreshTerritoryDetail(){
   const sector=frontSector(focus);
   const personal=sector?(sector.personal?'Your PvE objective: completed':'Your PvE objective: not yet completed'):'Your PvE objective: unavailable';
   const pressure=Number.isInteger(view?.personalPvePressure)?' · Field Ops pressure '+view.personalPvePressure+'/3':'';
-  territoryCopy($('entry-faction-intel'),territoryStatus(sector)+(sector?' · Window influence: '+territoryInfluence(sector)+(sectorPresentation(sector).state==='threshold'?' · Threshold reached — not yet resolved':sector.owner&&sectorPresentation(sector).state==='contested'?' · Current window contested':''):''));
-  $('entry-faction-intel').hidden=false;
+  const presentation=sectorPresentation(sector);
+  territoryCopy($('entry-faction-intel'),territoryStatus(sector)+(sector?' · Window influence: '+territoryInfluence(sector)+(presentation.state==='threshold'?' · Threshold reached — not yet resolved':presentation.state==='building'?' · Building influence':sector.owner&&presentation.state==='contested'?' · Current window contested':''):''));
+  const summary=$('entry-summary');
+  const control=presentation.owner?'Held: '+presentation.owner.name:sector?'No control':'Unconfirmed';
+  const state=presentation.state==='controlled'?'':presentation.state==='threshold'?'Threshold · awaiting resolution':presentation.label;
+  const heading=[control,state].filter(Boolean).join(' · ');
+  const influence=presentation.votes.map(v=>(presentation.votes.length===1?v.name:v.short)+' '+v.count+'/2').join(' · ');
+  territoryCopy(summary,heading+(influence?'\n'+influence:''));
+  summary.title=territoryStatus(sector)+(sector?' · Window influence: '+territoryInfluence(sector):'');
+  syncEntryDisclosure();
   territoryCopy($('entry-description'),territoryPlaces[focus].description);
   const receipt=personalConsequence(projectWorldIntel(intelView));
   territoryCopy($('entry-territory-personal'),personal+pressure+
@@ -219,9 +256,9 @@ function refreshTerritoryDetail(){
   territoryCopy(action,'Review Operation');
   action.setAttribute('aria-label','Review Operation for '+territoryPlaces[focus].name);
   if(!entryBusy&&$('entry-status').dataset.actionError!=='true')territoryCopy($('entry-status'),!sector?'Operation availability unconfirmed.':
-   view.stale?'Availability not confirmed.':view.syncPending?'Synchronizing confirmed operations…':sector.active?'':'Not in the current Field Ops rotation.');
+   windowState==='elapsed'?'Waiting for confirmed window resolution.':view.syncPending?'Synchronizing confirmed operations…':windowState!=='open'?'Availability not confirmed.':sector.active?'':'Not in the current Field Ops rotation.');
  }
- engine?.setTerritory(view?.list.map(s=>{const p=sectorPresentation(s);return {id:s.id,state:p.state,tint:p.tint,ownerColor:p.owner?.color||null};})||[]);
+ engine?.setTerritory(view?.list.map(s=>{const p=sectorPresentation(s);return {id:s.id,state:p.state,ownerColor:p.owner?.mapTone||null,ownerTint:p.owner?.mapTint||null,windowColor:p.votes.length===1?p.votes[0].mapTone:null,windowTint:p.votes.length===1?p.votes[0].mapTint:null,votes:p.votes.length,confirmed:windowState==='open'};})||[]);
 }
 
 async function inspectFrontierIntelSector(id){
@@ -246,7 +283,8 @@ function worldLight(now=performance.now()){
  if(tick)sky?.update(phase,light,utc);
  return light;
 }
-function paintWorldLight(){let light=worldLight();if(!worldOriginal)$('world-night').style.opacity=String(Math.round(light*32)/32);$('world-weather').textContent=worldOriginal?'ORIGINAL V2':light>.68?'NIGHT':light>.28?'TWILIGHT':'DUSK'}
+let overviewFrontResolution=null;
+function paintWorldLight(){if(Number.isSafeInteger(frontView?.resolution)&&frontView.resolution<=Date.now()/1000&&overviewFrontResolution!==frontView.resolution){overviewFrontResolution=frontView.resolution;decorateFrontLabel(worldButtons.get('locked_horizons'),cards.querySelector('[data-region="locked_horizons"]'),frontView);if(!r&&worldData)placeWorldLabels()}let light=worldLight();if(!worldOriginal)$('world-night').style.opacity=String(Math.round(light*32)/32);$('world-weather').textContent=worldOriginal?'ORIGINAL V2':light>.68?'NIGHT':light>.28?'TWILIGHT':'DUSK'}
 function worldAmbient(){if(r||document.hidden||worldTimer)return;paintWorldLight();worldTimer=setInterval(paintWorldLight,650)}
 function stopWorldAmbient(){clearInterval(worldTimer);worldTimer=0}
 function placeWorldLabels(){const f=worldOriginal?worldV2:worldData;if(!f)return;const w=worldPlate.clientWidth,h=worldPlate.clientHeight;
@@ -381,9 +419,47 @@ function layout(){if(!engine)return;const stage=$('stage'),width=stage.clientWid
  // ResizeObserver delivers an initial size after layout(); do not clear a
  // successfully drawn canvas again if the observed viewport did not change.
  if(!width||!height||(measuredEngine===engine&&w===width&&h===height))return;
- measuredEngine=engine;const oldFit=fit;w=width;h=height;fit=Math.min(isFront()?1.15:1.02,h/w*1.01);engine.resize(w,h);last=0;pinProjectionKey='';for(let n of pinNodes){n.wide=n.b.offsetWidth||70;n.tall=n.b.offsetHeight||44;}if(target.zoom){target.zoom*=fit/oldFit;current.zoom*=fit/oldFit}else {target={yaw:25,pitch:meta.camera.pitch,zoom:fit,panX:0,panY:0,panZ:0};current={...target}}}
-function resetView(){clearInspectTap();$('entry-status').textContent='';$('enter-place').hidden=true;$('native-entry').hidden=true;if(!meta)return;target={yaw:target.yaw??25,pitch:meta.camera.pitch,zoom:fit,panX:0,panY:0,panZ:0};focus=null;$('focus-note').hidden=true;for(let p of $('place-list').children)p.removeAttribute('aria-current');lastInteraction=performance.now();refreshRegionIntel()}
-function choose(id){if(!ready||!meta?.landmarks[id]){if(isOriginal)toggleOriginal(false);if(!ready)return}if(isOriginal)toggleOriginal(false);let l=meta.landmarks[id],d=cardInfo(id);focus=id;pinProjectionKey='';delete $('entry-status').dataset.accessNotice;delete $('entry-status').dataset.actionError;$('entry-status').textContent='';$('entry-title').textContent=d.name;$('entry-description').textContent=d.description;
+ measuredEngine=engine;syncEntryBounds();const oldFit=fit;w=width;h=height;fit=Math.min(isFront()?1.15:1.02,h/w*1.01);engine.resize(w,h);last=0;pinProjectionKey='';for(let n of pinNodes){n.wide=n.b.offsetWidth||70;n.tall=n.b.offsetHeight||44;}if(target.zoom){target.zoom*=fit/oldFit;current.zoom*=fit/oldFit}else {target={yaw:25,pitch:meta.camera.pitch,zoom:fit,panX:0,panY:0,panZ:0};current={...target}}}
+function syncEntryBounds(){
+ if(!isFront()||$('native-entry').hidden)return;
+ const head=document.querySelector('.region-head').getBoundingClientRect();
+ const controls=document.querySelector('.controls').getBoundingClientRect();
+ // The parent shell has already reserved its chrome; use actual rendered
+ // edges, including Telegram-injected map insets, not screen height guesses.
+ const available=Math.max(112,Math.floor(controls.top-head.bottom-12));
+ const entry=$('native-entry'),value=available+'px';
+ if(entry.style.getPropertyValue('--entry-available')!==value)entry.style.setProperty('--entry-available',value);
+}
+function syncEntryDisclosure(){
+ const entry=$('native-entry'),sector=isFront();
+ entry.dataset.sectorSheet=String(sector);
+ $('close-entry').hidden=!sector;
+ $('expand-entry').hidden=!sector;
+ const expanded=sector&&entry.dataset.expanded==='true';
+ $('entry-summary').hidden=!sector||expanded;
+ if(sector)$('entry-faction-intel').hidden=!expanded;
+ entry.querySelector('.entry-copy').tabIndex=sector?0:-1;
+ $('entry-details').hidden=sector&&!expanded;
+ $('expand-entry').setAttribute('aria-expanded',String(expanded));
+ $('expand-entry').textContent=expanded?'Less':'Details';
+ syncEntryBounds();
+}
+function setEntryExpanded(value){
+ const entry=$('native-entry');entry.dataset.expanded=String(value);syncEntryDisclosure();
+ entry.querySelector('.entry-copy').scrollTop=0;
+ pinProjectionKey='';
+}
+function dismissEntry(restoreFocus=false){
+ const previous=focus;if(!previous)return;
+ selectionEpoch++;clearInspectTap();focus=null;pinProjectionKey='';
+ $('entry-status').textContent='';delete $('entry-status').dataset.actionError;
+ $('native-entry').hidden=true;$('enter-place').hidden=true;$('focus-note').hidden=true;
+ for(const item of $('place-list').children)item.removeAttribute('aria-current');
+ setEntryExpanded(false);refreshRegionIntel();
+ if(restoreFocus)pinNodes.find(n=>n.id===previous)?.b.focus({preventScroll:true});
+}
+function resetView(){selectionEpoch++;clearInspectTap();$('entry-status').textContent='';$('enter-place').hidden=true;$('native-entry').hidden=true;if(!meta)return;target={yaw:target.yaw??25,pitch:meta.camera.pitch,zoom:fit,panX:0,panY:0,panZ:0};focus=null;$('focus-note').hidden=true;for(let p of $('place-list').children)p.removeAttribute('aria-current');lastInteraction=performance.now();refreshRegionIntel()}
+function choose(id){if(!ready||!meta?.landmarks[id]){if(isOriginal)toggleOriginal(false);if(!ready)return}if(isOriginal)toggleOriginal(false);let l=meta.landmarks[id],d=cardInfo(id);const changed=focus!==id||$('native-entry').hidden;if(changed)selectionEpoch++;focus=id;if(changed)setEntryExpanded(false);else syncEntryDisclosure();pinProjectionKey='';delete $('entry-status').dataset.accessNotice;delete $('entry-status').dataset.actionError;$('entry-status').textContent='';$('entry-title').textContent=d.name;$('entry-description').textContent=d.description;
  $('enter-place').textContent=id==='world_exploration'?'View sectors':'Enter';
  $('enter-place').setAttribute('aria-label','Enter '+d.name);
  $('enter-place').hidden=!hostAPI;$('native-entry').hidden=!hostAPI;
@@ -391,15 +467,79 @@ function choose(id){if(!ready||!meta?.landmarks[id]){if(isOriginal)toggleOrigina
  // supports cinematic focus in the non-native art viewer.
  if(!embedded)target={...target,zoom:fit*1.84,panX:l.focus[0],panY:l.focus[1],panZ:l.focus[2]-meta.camera.centerZ};lastInteraction=performance.now();cine=false;$('cinema').setAttribute('aria-pressed','false');$('focus-note').hidden=false;$('focus-info').textContent=d.name+' · '+d.description;for(let p of $('place-list').children){p.setAttribute('aria-current',String(p.dataset.id===id))}if(embedded||$('shell').clientWidth<=760)$('region').querySelector('.panel').classList.remove('open');$('places').setAttribute('aria-expanded','false');refreshRegionIntel()}
 function buildPins(){pinNodes=[];const host=$('pins');host.replaceChildren();for(let id of Object.keys(pinsFor())){if(!meta.landmarks[id])continue;let info=cardInfo(id),b=mk('button','pin');b.dataset.id=id;b.setAttribute('aria-label','Inspect '+info.name);if(info.icon){const icon=mk('img');icon.src=info.icon;icon.alt='';b.append(icon)}b.append(mk('span','',pinsFor()[id]));b.onclick=event=>inspectPin(event,id);host.append(b);pinNodes.push({id,b,wide:b.offsetWidth||70})}pinProjectionKey='';refreshRegionIntel()}
-function projectPins(){if(!showPins||pinNodes.length===0)return;const key=[metrics.angle,Math.round(current.zoom*150),Math.round(current.panX*8),Math.round(current.panY*8),Math.round(current.panZ*8),focus,w,h].join(':');if(key===pinProjectionKey)return;pinProjectionKey=key;let pos=pinNodes.map(n=>{let q=engine.project(meta.landmarks[n.id].anchor,n.id),wide=n.wide||70,hh=n.tall||44;const hide=(embedded||!!focus)&&n.id!==focus&&(q.x<-wide/2||q.x>w+wide/2||q.y<0||q.y>h);n.b.hidden=hide;return {...n,hide,wide,hh,q,x:lo(q.x,wide/2+4,w-wide/2-4),y:lo(q.y,isFront()?Math.max(embedded?132:56,hh/2+4):embedded?32:56,h-(embedded?Math.max(105,hh/2+75):Math.max(54,hh/2+4)))}}).filter(n=>!n.hide);
- // Deterministic label relaxation; the scene projection is authoritative. No label ever obstructs another.
- for(let step=0;step<10;step++){for(let i=0;i<pos.length;i++)for(let j=i+1;j<pos.length;j++){let a=pos[i],b=pos[j],dx=b.x-a.x,dy=b.y-a.y,ox=(a.wide+b.wide)/2+4-Math.abs(dx),oy=(a.hh+b.hh)/2+5-Math.abs(dy);if(ox>0&&oy>0){if(oy<ox||Math.abs(dx)<6){let d=(dy>=0?1:-1)*oy*.55;a.y-=d;b.y+=d}else{let d=(dx>=0?1:-1)*ox*.55;a.x-=d;b.x+=d}}}for(let n of pos){n.x=lo(n.x,n.wide/2+4,w-n.wide/2-4);n.y=lo(n.y,isFront()?Math.max(embedded?132:56,n.hh/2+4):embedded?32:56,h-(embedded?Math.max(105,n.hh/2+75):Math.max(54,n.hh/2+4)))}}
+function projectPins(){if(!showPins||pinNodes.length===0)return;const key=[metrics.angle,Math.round(current.zoom*150),Math.round(current.panX*8),Math.round(current.panY*8),Math.round(current.panZ*8),focus,w,h].join(':');if(key===pinProjectionKey)return;pinProjectionKey=key;
+ const front=isFront();
+ let left=4,right=w-4,top=embedded?32:56,bottom=h-(embedded?105:54);
+ if(front&&embedded){
+  // The native shell owns actual device insets. The map's compact header and
+  // bottom controls are measured rather than guessed from a fixed 132px band.
+  const stage=$('stage').getBoundingClientRect(),chrome=getComputedStyle(document.documentElement);
+  const safe=side=>Math.max(0,parseFloat(chrome.getPropertyValue('--map-safe-'+side))||0);
+  left+=safe('left');right-=safe('right');
+  top=Math.max(32,document.querySelector('.region-head').getBoundingClientRect().bottom-stage.top+6);
+  bottom=Math.min(h-safe('bottom')-5,document.querySelector('.controls').getBoundingClientRect().top-stage.top-6);
+  const entry=$('native-entry');
+  if(focus&&!entry.hidden){
+   const available=entry.getBoundingClientRect().top-stage.top-5;
+   if(available-top>=Math.max(...pinNodes.map(n=>n.tall||44))*2+10)bottom=Math.min(bottom,available);
+  }
+ }
+ const bounds=n=>front&&embedded?({l:left+n.wide/2,r:right-n.wide/2,t:top+n.hh/2,b:bottom-n.hh/2}):({l:n.wide/2+4,r:w-n.wide/2-4,t:front?Math.max(56,n.hh/2+4):embedded?32:56,b:h-(embedded?Math.max(105,n.hh/2+75):Math.max(54,n.hh/2+4))});
+ const clampAxis=(value,min,max)=>min<=max?lo(value,min,max):(min+max)/2;
+ const contain=n=>{const b=bounds(n);n.x=clampAxis(n.x,b.l,b.r);n.y=clampAxis(n.y,b.t,b.b)};
+ let pos=pinNodes.map(n=>{let q=engine.project(meta.landmarks[n.id].anchor,n.id),wide=n.wide||70,hh=n.tall||44;const hide=(embedded||!!focus)&&n.id!==focus&&(q.x<-wide/2||q.x>w+wide/2||q.y<0||q.y>h);n.b.hidden=hide;const row={...n,hide,wide,hh,q,x:q.x,y:q.y};contain(row);return row;}).filter(n=>!n.hide);
+ // Existing deterministic relaxation, retaining the scene projection. Only
+ // conflict pins use a nearest-free fallback if a constrained edge still overlaps.
+ for(let step=0;step<10;step++){for(let i=0;i<pos.length;i++)for(let j=i+1;j<pos.length;j++){let a=pos[i],b=pos[j],dx=b.x-a.x,dy=b.y-a.y,ox=(a.wide+b.wide)/2+4-Math.abs(dx),oy=(a.hh+b.hh)/2+5-Math.abs(dy);if(ox>0&&oy>0){if(oy<ox||Math.abs(dx)<6){let d=(dy>=0?1:-1)*oy*.55;a.y-=d;b.y+=d}else{let d=(dx>=0?1:-1)*ox*.55;a.x-=d;b.x+=d}}}for(let n of pos)contain(n)}
+ const overlaps=(a,b)=>Math.abs(a.x-b.x)<(a.wide+b.wide)/2+3&&Math.abs(a.y-b.y)<(a.hh+b.hh)/2+3;
+ if(front&&pos.some((a,i)=>pos.slice(i+1).some(b=>overlaps(a,b)))){
+  const ordered=[...pos].sort((a,b)=>Number(b.id===focus)-Number(a.id===focus));
+  const placeOrder=order=>{
+   const placed=[];
+   for(const n of order){
+    const box=bounds(n);let best=null,score=Infinity;
+    const consider=(x,y)=>{const candidate={...n,x,y};if(placed.some(p=>overlaps(candidate,p)))return;
+     const d=(x-n.q.x)**2+(y-n.q.y)**2;if(d<score){score=d;best=candidate;}};
+    consider(n.x,n.y);
+    // Finite candidate axes only: anchor, bounds and already placed edges.
+    const xs=[box.l,box.r,clampAxis(n.q.x,box.l,box.r)],ys=[box.t,box.b,clampAxis(n.q.y,box.t,box.b)];
+    for(const p of placed){const dx=(n.wide+p.wide)/2+5,dy=(n.hh+p.hh)/2+5;
+     xs.push(clampAxis(p.x-dx,box.l,box.r),clampAxis(p.x+dx,box.l,box.r));ys.push(clampAxis(p.y-dy,box.t,box.b),clampAxis(p.y+dy,box.t,box.b));}
+    for(const x of xs)for(const y of ys)consider(x,y);
+    if(!best)return null;
+    placed.push(best);
+   }
+   return placed;
+  };
+  let chosen=placeOrder(ordered);
+  if(!chosen){
+   // Four sectors only. A greedy fixed list can trap the final wide marker
+   // even when a collision-free arrangement exists. Try finite orders only
+   // on failed packing, preserving nearest projected anchors and full targets.
+   let bestCost=Infinity;
+   const explore=(prefix,remaining)=>{
+    if(!remaining.length){
+     const placed=placeOrder(prefix);if(!placed)return;
+     const cost=placed.reduce((sum,n)=>sum+(n.x-n.q.x)**2+(n.y-n.q.y)**2,0);
+     if(cost<bestCost){chosen=placed;bestCost=cost;}return;
+    }
+    for(let i=0;i<remaining.length;i++)explore([...prefix,remaining[i]],remaining.filter((_,j)=>i!==j));
+   };
+   // Prefer larger / selected marker first, reducing constrained placements.
+   const large=[...ordered].sort((a,b)=>Number(b.id===focus)-Number(a.id===focus)||b.wide*b.hh-a.wide*a.hh);
+   chosen=placeOrder(large);
+   if(!chosen)explore([],large);
+  }
+  if(chosen)for(const n of pos){const placed=chosen.find(p=>p.id===n.id);n.x=placed.x;n.y=placed.y;}
+ }
  for(let n of pos){n.b.style.transform='translate3d('+Math.round(n.x)+'px,'+Math.round(n.y)+'px,0) translate(-50%,-50%)';n.b.classList.toggle('selected',focus===n.id);n.b.setAttribute('aria-pressed',String(focus===n.id));n.b.classList.toggle('occluded',n.q.occluded)}
 }
 function loop(now){if(!ready||hostSuspended||document.hidden||isOriginal)return;frame=requestAnimationFrame(loop);const moving=pointers.size>0||Math.abs(target.zoom-current.zoom)>.003||Math.abs(target.yaw-current.yaw)>.5||Math.abs(target.panX-current.panX)>.08||Math.abs(target.panY-current.panY)>.08||Math.abs(target.panZ-current.panZ)>.08;if(last&&now-last<(moving?14:(reduced()||lite?250:66)))return;const dt=last?Math.min(.16,(now-last)/1000):.04;last=now;const k=reduced()||pointers.size>0?1:1-Math.exp(-dt*13);
  if(cine&&!reduced()&&now-lastInteraction>2600&&now-prevCine>3400){target.yaw+=30;prevCine=now}
  for(let key of Object.keys(current))current[key]=mix(current[key],target[key],k);
- const t=(now-first)/1000,light=worldLight(now);try{engine.render(current,t,light,dt,!reduced()&&!lite,moving);metrics.frames=(metrics.frames||0)+1;projectPins();const stage=$('stage');
+ const t=(now-first)/1000,light=worldLight(now);try{
+ if(isFront()&&frontMinute!==Math.floor(Date.now()/60000)){const status=paintFrontClock();if(status!==frontWindowState)refreshTerritoryDetail();}
+ engine.render(current,t,light,dt,!reduced()&&!lite,moving);metrics.frames=(metrics.frames||0)+1;projectPins();const stage=$('stage');
  if(!stage.dataset.firstPaint){
   const drawn=gen;stage.dataset.firstPaint='pending';
   // Canvas2D may submit asynchronously. Keep the approved poster under the
@@ -490,6 +630,7 @@ function bindCanvas(c){
    if(!blockedClick&&!down.moved&&e.type==='pointerup'&&lastTouch.time-down.time<=500&&
       Math.hypot(e.clientX-down.startX,e.clientY-down.startY)<=TAP_TRAVEL)activatePin(down.pin,true)
   }
+  if(embedded&&isFront()&&down.pin==null&&focus&&!blockedClick&&!down.moved&&pointers.size===1&&e.type==='pointerup'&&performance.now()-down.time<=500&&Math.hypot(e.clientX-down.startX,e.clientY-down.startY)<=TAP_TRAVEL)dismissEntry();
   pointers.delete(e.pointerId);pinch=null
  });
  c.addEventListener('wheel',e=>{e.preventDefault();clearInspectTap();zoom(Math.exp(-e.deltaY*.0011))},{passive:false});c.addEventListener('contextmenu',e=>e.preventDefault());
@@ -514,7 +655,7 @@ function restoreFrontFocus(){
 async function openPlace(){
  const relayHelp=focus==='dead_relay_exchange'&&['locked','unknown'].includes(intelView.locations[focus]?.access);
  if(!hostAPI||!r||!focus||entryBusy||(blockEntry(focus)&&!relayHelp))return;
- const region=r.id,id=focus,token=gen,isCurrent=()=>gen===token&&r?.id===region&&focus===id;
+ const region=r.id,id=focus,token=gen,selection=selectionEpoch,isCurrent=()=>gen===token&&r?.id===region&&focus===id&&selectionEpoch===selection;
  entryBusy=true;delete $('entry-status').dataset.actionError;clearInspectTap();$('enter-place').disabled=true;$('entry-status').textContent='Entering…';
  try{const ok=await (isFront()?hostAPI.reviewFieldOp(id,isCurrent):hostAPI.enter(region,relayHelp?'world_exploration':id));if(isCurrent()){$('entry-status').dataset.actionError=String(!ok);$('entry-status').textContent=ok?'':isFront()?'This operation could not be verified. Check your connection or open War Table to resume an accepted operation.':'Could not open this location. Try again.'}}
  catch{if(isCurrent()){$('entry-status').dataset.actionError='true';$('entry-status').textContent='Could not enter. Try again.'}}
@@ -549,6 +690,8 @@ if(embedded){
  $('hint').textContent='Drag to rotate · Pinch to zoom';$('hint').setAttribute('aria-hidden','true');
  document.addEventListener('click',e=>{if(!e.target.closest?.('#pins .pin'))clearInspectTap()},{capture:true});
  $('enter-place').onclick=openPlace;
+ $('close-entry').onclick=()=>dismissEntry(true);
+ $('expand-entry').onclick=()=>setEntryExpanded($('native-entry').dataset.expanded!=='true');
  const intelButton=$('open-frontier-intel'),intelDrawer=$('frontier-intel');
  intelButton.hidden=false;intelButton.textContent='Intel';intelButton.setAttribute('aria-label','Frontier Intel');
  intelButton.onclick=()=>{clearInspectTap();setIntelOpen(!intelDrawer.open);if(intelDrawer.open)intelDrawer.querySelector('summary').focus()};
@@ -576,11 +719,12 @@ if(embedded){
   intel.acceptGameView(v);
   if(isFront())refreshTerritoryDetail();
   decorateFrontLabel(worldButtons.get('locked_horizons'),cards.querySelector('[data-region="locked_horizons"]'),v.shatteredFront);
+  if(!r&&worldData)placeWorldLabels();
  });
  window.addEventListener('pagehide',()=>{unsubscribe();stopWorldAmbient();release()},{once:true});
  await worldInitialization;
  try{await $('world-day').decode()}catch{worldArtFailed=true;hostAPI.fallback()}
- if(worldData&&!worldArtFailed)hostAPI.ready({setSuspended(value){hostSuspended=!!value;if(hostSuspended)suspend();else resume()},back(){if(pendingFront){clearFrontArrival();return true}if(sky?.close())return true;if($('frontier-intel').open){setIntelOpen(false);$('open-frontier-intel').focus();return true}if(!r)return false;if($('region').querySelector('.panel').classList.contains('open')){$('close-places').click();return true}if(focus){resetView();return true}world();return true},snapshot(){return r?{region:r.id,yaw:target.yaw,...(isFront()?{zoom:target.zoom/fit,sector:focus}:null)}:null},
+ if(worldData&&!worldArtFailed)hostAPI.ready({setSuspended(value){hostSuspended=!!value;if(hostSuspended)suspend();else resume()},back(){if(pendingFront){clearFrontArrival();return true}if(sky?.close())return true;if($('frontier-intel').open){setIntelOpen(false);$('open-frontier-intel').focus();return true}if(!r)return false;if($('region').querySelector('.panel').classList.contains('open')){$('close-places').click();return true}if(focus){if(isFront())dismissEntry(true);else resetView();return true}world();return true},snapshot(){return r?{region:r.id,yaw:target.yaw,...(isFront()?{zoom:target.zoom/fit,sector:focus}:null)}:null},
  restore(saved){restoreRegion(saved)}});
 
  }else{$('world-loading').textContent='Open World Map from Alpha Husky.'}

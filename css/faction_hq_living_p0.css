@@ -835,7 +835,10 @@
 .lwr-legacy{margin-top:12px;color:#c1d0dd;font-size:12px}
 .lwr-legacy summary{cursor:pointer;padding:10px 0}
 @media (prefers-reduced-motion:reduce){.lwr *{transition:none!important;animation:none!important}}
-#factionHQBack[data-war-room-covered]{visibility:hidden!important;pointer-events:none!important}
+/* The HQ background explicitly sets visibility:visible. Hide the entire
+   stacking context, not merely inherited visibility, while its child briefing
+   owns navigation. Keep the mounted scroll/selection intact for Back. */
+#factionHQBack[data-war-room-covered]{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
 
 /* One safe viewport for scene, header, scrolling content and non-overlapping dock. */
 #factionHQBack {

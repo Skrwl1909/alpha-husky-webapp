@@ -25,6 +25,7 @@ const origin='http://127.0.0.1:'+s.httpServer.address().port;
 const b=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--no-sandbox']});
 try{
  for(const [i,width] of [[0,320],[1,390],[2,430],[3,390],[4,320]]){
+  if(process.env.HQ_FACTION_ONLY&&!process.env.HQ_FACTION_ONLY.split(',').includes(String(i)))continue;
   let reads=0,mutation=[],mode='normal',unbound=i===4,hqLevel=2,upgradeFixture=null;
   const faction=factions[i]||null,board=i%2;
   const expiry=Math.floor(Date.now()/1000)+1500;
@@ -123,23 +124,35 @@ try{
   assert.match(await room.innerText(),/Window influence: .* 1\/2/);
   assert.equal(await room.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
   if(i===0)await page.screenshot({path:'/tmp/war-room-hq-320.png'});
-  if(i<2){
-   // Both current rotations are exercised, with each actual briefing covered below.
-   const n=i===0?0:3;
+  {
+   // Real rendered destination, not merely presence of a hidden DOM node.
+   // Cover all four faction identities and both current rotations.
+   const n=[0,3,1,2][i], hq=page.locator('#factionHQBack');
+   if(i===2)await page.evaluate(()=>window.AlphaBrowserGuestV1={...window.AlphaBrowserGuestV1,active:true});
    await room.getByRole('button',{name:'Review '+names[n],exact:true}).click();
    const brief=page.locator('#tacticalOpsRoot [data-operation-plate="briefing"]');
-   await brief.getByRole("heading",{name:briefs[n],exact:true}).waitFor().catch(async e=>{console.log(await page.evaluate(()=>({hq:document.querySelector(".lwr-status")?.textContent,tactical:window.TacticalOps?.getState?.(),visible:document.querySelector("#tacticalOpsRoot")?.dataset.open})));throw e;});
-   assert.equal(await page.locator('#factionHQBack').getAttribute('data-war-room-covered'),'');
-   await page.evaluate(()=>window.TacticalOps.close());
+   await brief.getByRole("heading",{name:briefs[n],exact:true}).waitFor();
+   await page.waitForFunction(()=>document.getElementById('factionHQBack').hasAttribute('data-war-room-covered'));
+   const layers=await page.evaluate(()=>{
+    const hq=document.querySelector('#factionHQBack'),bg=hq.querySelector('.hq-bg'),tactical=document.querySelector('#tacticalOpsRoot');
+    const h=getComputedStyle(hq), g=getComputedStyle(bg),t=getComputedStyle(tactical);
+    return {hqVisibility:h.visibility,hqOpacity:h.opacity,bgVisibility:g.visibility,hqZ:h.zIndex,tacticalZ:t.zIndex,top:document.elementFromPoint(innerWidth/2,innerHeight/2)?.closest('#factionHQBack,#tacticalOpsRoot')?.id,inert:hq.inert,route:window.AH_NAV.stack.at(-1)};
+   });
+   console.log('BRIEFING LAYERS',faction,layers);
+   assert(layers.hqOpacity==='0'&&layers.inert,'HQ stacking context must be visually suppressed, not only hidden as inherited visibility');
+   assert.equal(layers.top,'tacticalOpsRoot');
+   assert.equal(layers.route,'tacticalOpsRoot');
+   if(process.env.HQ_EVIDENCE)await page.screenshot({path:process.env.HQ_EVIDENCE+'/hq-brief-'+faction+'.png'});
+   // Actual browser guest Exit, native navigation owner close, and existing
+   // Tactical close API each restore the mounted FRONT surface.
+   if(i===2)await page.getByRole('button',{name:'Exit Tactical Ops'}).click();
+   else if(i===1)await page.evaluate(()=>window.navCloseTop({source:'history'}));
+   else await page.evaluate(()=>window.TacticalOps.close());
    await room.getByRole('button',{name:'Review '+names[n],exact:true}).waitFor();
    assert.equal(await page.locator('#factionHQRoot').getAttribute('data-hq-view'),'front');
-   assert.equal(await page.locator('#factionHQBack').getAttribute('data-war-room-covered'),null);
-  }
-  if(i>=2){
-   const n=i===2?1:2;
-   await room.getByRole('button',{name:'Review '+names[n],exact:true}).click();
-   await page.locator('#tacticalOpsRoot [data-operation-plate="briefing"]').getByRole('heading',{name:briefs[n],exact:true}).waitFor();
-   await page.evaluate(()=>window.TacticalOps.close());
+   assert.equal(await hq.getAttribute('data-war-room-covered'),null);
+   assert.equal(await hq.evaluate(el=>el.inert),false);
+   assert.equal(await page.evaluate(()=>window.AH_NAV.stack.at(-1)),'factionHQBack');
   }
   if(i===0){
    mode='expired';
@@ -150,6 +163,47 @@ try{
    assert.equal(await page.locator('#tacticalOpsRoot').getAttribute('data-open'),'0');
    mode='normal';await room.getByRole('button',{name:'Refresh situation'}).click();
    await room.getByRole('button',{name:'Review Signal Relay',exact:true}).waitFor();
+  }
+  if(i===0){
+   // Close while the fresh strategic read is pending: nothing may open
+   // underneath a newer route, and HQ must remain available on re-entry.
+   mode='slow';
+   await room.getByRole('button',{name:'Review Signal Relay',exact:true}).click();
+   assert.equal(await page.locator('#factionHQBack').getAttribute('data-war-room-covered'),null);
+   await page.evaluate(()=>window.FactionHQ.close());
+   await page.waitForTimeout(700);
+   assert.equal(await page.locator('#tacticalOpsRoot').getAttribute('data-open'),'0');
+   assert.equal(await page.locator('#factionHQBack').getAttribute('data-war-room-covered'),null);
+   mode='normal';
+   await page.evaluate(()=>window.FactionHQ.open());
+   if(await page.locator('#factionHQRoot').getAttribute('data-hq-view')!=='front')await page.locator('.lhq-front').click();
+   await room.getByRole('button',{name:'Review Signal Relay',exact:true}).waitFor();
+   console.log('PASS interrupted verification, no orphaned layer, re-entry');
+   // Force a replacement HQ generation after the real host opened a brief,
+   // but before its original owner receives the asynchronous return value.
+   // The stale callback must not close a destination belonging to new nav.
+   await page.evaluate(()=>{
+    const tactical=window.TacticalOps, original=tactical.openFrontierBrief, close=tactical.close;
+    window.__hqLateCloseCalls=0;
+    tactical.close=(...args)=>{window.__hqLateCloseCalls++;return close(...args);};
+    tactical.openFrontierBrief=async(...args)=>{
+     const opened=await original(...args);
+     if(opened){window.FactionHQ.close();await window.FactionHQ.open();}
+     tactical.openFrontierBrief=original;
+     return opened;
+    };
+    window.__hqRestoreClose=()=>{tactical.close=close;};
+   });
+   await room.getByRole('button',{name:'Review Signal Relay',exact:true}).click();
+   await page.waitForFunction(()=>window.AH_NAV.stack.at(-1)==='factionHQBack'&&document.getElementById('tacticalOpsRoot').dataset.open==='1');
+   await room.getByRole('button',{name:'Review Signal Relay',exact:true}).waitFor();
+   assert.equal(await page.evaluate(()=>window.__hqLateCloseCalls),0);
+   assert.equal(await page.locator('#factionHQBack').getAttribute('data-war-room-covered'),null);
+   await page.evaluate(()=>{window.FactionHQ.close();window.__hqRestoreClose();window.TacticalOps.close();});
+   await page.evaluate(()=>window.FactionHQ.open());
+   if(await page.locator('#factionHQRoot').getAttribute('data-hq-view')!=='front')await page.locator('.lhq-front').click();
+   await room.getByRole('button',{name:'Review Signal Relay',exact:true}).waitFor();
+   console.log('PASS late completion cannot close replacement HQ/destination');
   }
   // Backend #61 had no Legacy property: no synthetic history should be visible.
   assert.equal(await room.getByText('FACTION CHRONICLE · CONFIRMED RESOLUTIONS',{exact:true}).isVisible(),false);

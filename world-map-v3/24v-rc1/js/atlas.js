@@ -118,8 +118,9 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
  function nearest(state){let a=wrap(state.yaw-25);return Math.round(a/(360/frames.length))%frames.length}
  const glowCache=new Map();
  function glow(x,y,size,color,alpha){if(x<-size||x>w+size||y<-size||y>h+size)return;let im=glowCache.get(color);if(!im){im=document.createElement('canvas');im.width=im.height=64;const gx=im.getContext('2d');const g=gx.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,color);g.addColorStop(1,'#0000');gx.fillStyle=g;gx.fillRect(0,0,64,64);glowCache.set(color,im)}ctx.globalAlpha=alpha;ctx.drawImage(im,x-size,y-size,size*2,size*2);ctx.globalAlpha=1}
- function paintTerritory(f){
+ function paintTerritory(f,interactive){
   if(!f.territory||!territory.length)return;
+  const neutral='#8EA6B2';
   for(const s of territory){
    const ring=f.territory[s.id];if(!Array.isArray(ring))continue;
    ctx.save();ctx.lineJoin='round';ctx.lineCap='round';ctx.beginPath();
@@ -127,20 +128,27 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
     const [a,va]=ring[i],[b,vb]=ring[(i+1)%ring.length];if(!va||!vb)continue;
     const p=coord(a),q=coord(b);ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);
    }
-   ctx.lineWidth=3.5;ctx.strokeStyle='#0a131deb';ctx.stroke();
-   // Only fill a completely visible ring; never paint through an occluding
-   // landmark. Owner fill is independent of votes in the open window.
-   if(s.ownerColor&&ring.length>=3&&ring.every(([,visible])=>visible)){
-    ctx.save();ctx.beginPath();for(const [a] of ring){const p=coord(a);ctx.lineTo(p.x,p.y);}ctx.closePath();
-    ctx.globalAlpha=.13;ctx.fillStyle=s.ownerColor;ctx.fill();ctx.restore();
-    ctx.beginPath();for(let i=0;i<ring.length;i++){const p=coord(ring[i][0]),q=coord(ring[(i+1)%ring.length][0]);ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);}
+   // All current atlas rings have occluded edges. Tint visible terrain edges,
+   // never close a polygon across occluding architecture or paint a fake front.
+   const tint=s.ownerTint||(!s.ownerColor?s.windowTint:null);
+   if(tint){ctx.globalAlpha=s.confirmed?(s.ownerColor?.15:.10):.07;ctx.lineWidth=8;ctx.strokeStyle=tint;ctx.stroke();ctx.globalAlpha=1;}
+   ctx.lineWidth=3;ctx.strokeStyle='#08131de0';ctx.stroke();
+   if(s.ownerColor){ctx.globalAlpha=.88;ctx.strokeStyle=s.ownerColor;ctx.lineWidth=2.1;ctx.stroke();ctx.globalAlpha=1;}
+   const disputed=s.state==='contested',hasWindow=s.votes>0||disputed;
+   if(hasWindow||!s.ownerColor){
+    // Multi-faction disputes use one quiet, neutral pattern. Individual
+    // participants and counts are in the marker, never a rainbow perimeter.
+    ctx.globalAlpha=s.confirmed?(hasWindow?.93:.63):.56;
+    ctx.setLineDash(disputed?[3,5]:s.state==='threshold'?[6,3]:hasWindow?[4,4]:[1.2,3.5]);
+    ctx.lineWidth=hasWindow?1.65:1.15;
+    ctx.strokeStyle=disputed?'#d0dce0':s.windowColor||neutral;ctx.stroke();
    }
-   if(s.ownerColor){ctx.globalAlpha=.78;ctx.strokeStyle=s.ownerColor;ctx.lineWidth=2.6;ctx.stroke();ctx.globalAlpha=1;}
-   ctx.globalAlpha=s.state==='neutral'?.72:1;
-   const disputed=s.state==='contested',building=s.state==='building'||s.state==='threshold';
-   ctx.setLineDash(disputed?[6,4]:building?[4,4]:s.state==='neutral'?[1.2,3.2]:[]);
-   ctx.lineWidth=disputed||s.state==='threshold'?2:1.45;
-   ctx.strokeStyle=disputed?'#f3f8fb':s.tint||s.ownerColor||'#aec6d1';ctx.stroke();ctx.restore();
+   ctx.restore();
+   // A tiny, static localized light only for real single-faction activity.
+   // Skip during gestures and when the anchor is occluded, uncertain or neutral.
+   if(!interactive&&s.confirmed&&s.votes===1&&s.windowColor&&f.pins[s.id]&&f.visiblePins?.[s.id]!==false){
+    const q=coord(f.pins[s.id]);glow(q.x,q.y,clamp(detailScale()*.045,12,24),s.windowColor,.10);
+   }
   }
  }
  return {kind:'Atlas · '+frames.length+' rendered 3D views',data:meta,setIntel(value){intel=value},setTerritory(value){if(JSON.stringify(value)!==JSON.stringify(territory)){territory=value;territoryRevision++;}},render(state,t,phase,dt,motion,interactive=false){let next=nearest(state);desired=next;
@@ -250,7 +258,7 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
   metrics.landmarkStrokes=paintLandmarkLights(ctx,landmarkLights?.[current],{
    x:offx,y:offy,width:scale,height:ih,viewportWidth:w,viewportHeight:h
   },{light,zoom,time:t,motion:motion&&!reducedData,interactive});
-  paintTerritory(f);
+  paintTerritory(f,interactive);
   if(interactive&&sheet){metrics.drawCalls=1;return}
   // Projected local lights and ambient signals correspond to geometry positions.
   for(let i=0;i<f.beacons.length;i++){if(f.visibleBeacons&&!f.visibleBeacons[i])continue;let q=coord(f.beacons[i]),b=meta.beacons[i];glow(q.x,q.y,Math.max(2.0,b.size*detailScale()/meta.camera.ortho*3),colorBy[b.color]||colorBy.cyan,clamp(.35+phase*.35+(motion?.12*Math.sin(t*1.3+i):0),.1,.88))}

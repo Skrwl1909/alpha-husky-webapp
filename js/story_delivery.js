@@ -133,6 +133,7 @@
 
   function refreshReturnState(activity) {
     syncReturnActor();
+    if (global.__ahBootDefer && !global.__ahBootDefer.ready) return Promise.resolve(false);
     if (returnPromise) {
       if (activity && !returnActivity) return returnPromise.then(() => refreshReturnState(activity));
       return returnPromise;
@@ -495,6 +496,9 @@
         goLabel: "Continue Awakening"
       });
     }
+    // CTA refresh may still hold an earlier derived Awakening primary. An
+    // ineligible/unknown Awakening cannot be revived by that cached frame.
+    if (kind === "awakening" || primary?.target?.action === "awakening") { primary = null; kind = ""; }
     var worldHandoff = fs.eligible && fs.state === "COMPLETED" && !!fs.worldDiscovery;
     if (worldHandoff && fs.worldDiscovery === "pending") {
       var foundationBridge = nextMoveState.foundation;
@@ -1448,11 +1452,43 @@
     openNextMove: openNextMove,
     validatedHubTacticalEntry: validatedHubTacticalEntry,
     hubObjectiveIssue: function () { syncReturnActor(); return returnIssue; },
+    // Read-only adaptive Home classification; existing CTA owns execution.
+    hubAdaptiveContext: function () {
+      syncReturnActor();
+      if (!returnReady || returnPromise || returnIssue || global.navigator?.onLine===false) return {confirmed:false};
+      var scf = STATE.lastScf, inputs = gatherInputs();
+      if (scf?.target && (scf.firstSession || ONBOARDING_CTA_KINDS[scf.ctaKind] || scf.nextMove?.spine || scf.nextMove?.receiptPending || continuityFrame(inputs,scf)))
+        return {confirmed:true,kind:"onboarding",title:scf.situation,detail:scf.why,label:scf.goLabel||scf.nextAction||"Continue"};
+      if ((tacticalOf(inputs).saved || acceptedTacticalRun()) && global.Missions?.tacticalAccess?.(inputs))
+        return {confirmed:true,kind:"resume",destination:"tactical",title:"Resume your operation",detail:"Your squad and mission are saved.",label:"Review operation"};
+      var mission=global.Missions?.nextMoveObjective?.(nextMoveState.mission);
+      if (mission) return {confirmed:true,kind:"resume",destination:"missions",title:mission.title,detail:mission.reason,label:mission.action};
+      if (scf?.ctaKind==="bloodmoon_live" && scf.target?.type==="bloodmoon")
+        return {confirmed:true,kind:"lunar",title:scf.situation,detail:scf.why,label:scf.goLabel||scf.nextAction||"View Tower"};
+      return {confirmed:true,world:scf?.target?.type==="world_objective"?{sector:scf.target.sector,kind:scf.target.kind}:null};
+    },
     hubObjectiveState: function () {
       syncReturnActor();
       if (!returnReady || returnPromise) return "unknown";
       var scf = STATE.lastScf;
       return scf?.target && scf.id !== "S-FALLBACK" ? "ready" : "none";
+    },
+    openAdaptiveObjective: async function (kind, stillCurrent) {
+      const owner=requestActor();
+      if (!owner || !await refreshReturn() || owner!==requestActor() || !stillCurrent?.()) return false;
+      const inputs=gatherInputs(), scf=resolve(inputs);
+      if (!scf?.target || API.hubAdaptiveContext().kind!==kind) return false;
+      if(scf.nextMove) return openNextMove(scf.nextMove.key);
+      if(continuityFrame(inputs,scf)) return continueConfirmedReturn(inputs,scf);
+      return global.CTA.openTarget(scf.target);
+    },
+    openAdaptiveResume: async function (destination, stillCurrent) {
+      const owner=requestActor();
+      if (!owner || !await refreshReturnState({id:"resume"}) || owner!==requestActor() || !stillCurrent?.()) return false;
+      if (!hubVisible()) return false;
+      if(destination==="missions" && global.Missions?.nextMoveObjective?.(nextMoveState.mission)) return global.CTA.openTarget({type:"missions"});
+      if(destination!=="tactical" || !acceptedTacticalRun() || !global.Missions?.tacticalAccess?.(gatherInputs())) return false;
+      return global.Missions.openTacticalOps({hubActivity:true});
     },
     getHubTacticalContext: function () {
       if (!returnReady || returnPromise) return "";
