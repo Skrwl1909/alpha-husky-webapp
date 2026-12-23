@@ -430,7 +430,7 @@
     const element = $("#ahnSignalLoading", root);
     const btn = root.querySelector("[data-hub-retry]");
     const escape = root.querySelector("[data-hub-signal-systems]");
-    const failed = ["error","network","session","contract","unavailable"].includes(kind);
+    const failed = ["error","network","session","contract","unavailable","timeout"].includes(kind);
     if (!element) return;
     root.dataset.signalReady = kind === "ready" ? "1" : "0";
     element.dataset.state = kind;
@@ -442,6 +442,7 @@
     if (message) message.textContent = kind === "session" ? "Your session could not be verified. Reopen the game or retry."
       : kind === "contract" ? "Objective response was incomplete. You can still explore."
       : kind === "network" ? "Connection unavailable. You can still explore."
+      : kind === "timeout" ? "Objective sync timed out. Retry or explore."
       : kind === "unavailable" || kind === "error"
       ? "Could not sync your current objective."
       : kind === "slow" ? "Taking longer than usual. You can still explore."
