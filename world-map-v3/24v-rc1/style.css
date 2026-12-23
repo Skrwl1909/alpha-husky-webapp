@@ -300,3 +300,32 @@
 .world-intel-consequence{border-left:2px solid #a6e3e7;padding:6px 8px;margin:8px 0;font-size:11px;overflow-wrap:anywhere}
 .world-intel-consequence[hidden]{display:none}
 .world-intel-consequence b{color:#a6e3e7;font-size:10px;letter-spacing:.06em}
+
+/* Shattered Front: factual, compact sector intelligence on the native orbit.
+   Label anchors still use the same projection and collision pass. */
+#front-legend{font:500 10px/1.3 system-ui,sans-serif;color:#e2ebef;text-shadow:0 1px 2px #000;background:#08151dec;border-radius:4px;margin:3px 0 0;padding:3px 5px}
+.native-world #pins .pin[data-sector-state]{width:96px;min-width:96px;max-width:96px;height:auto;min-height:52px;padding:5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 1px 5px #0008;color:#eef5f7;text-transform:none}
+.native-world #pins .pin[data-sector-state]::before{inset:0;border-radius:5px;background:#091824f5;box-shadow:0 1px 5px #0008;border:1px dashed var(--sector-color,#bed5dd)}
+.native-world #pins .pin[data-sector-state][data-owner]:not([data-owner=""])::before{border:2px solid var(--sector-owner)}
+.native-world #pins .pin[data-sector-state=threshold]::before{border-width:2px}
+.native-world #pins .pin[data-sector-state=contested]::before{outline:1px dashed #effaff;outline-offset:-4px}
+.native-world #pins .pin[data-sector-state=neutral]::before,.native-world #pins .pin[data-sector-state=unknown]::before{border-style:dotted}
+.native-world #pins .pin[data-sector-state].selected::before{box-shadow:0 0 0 2px #ffe2a5}
+.native-world #pins .pin[data-sector-state] .pin-sector-name{font-size:11px;letter-spacing:.03em;line-height:1.1;pointer-events:none}
+.pin-sector-state{font-size:11px;line-height:1.1;font-weight:600;pointer-events:none}
+.pin-sector-votes{display:flex;align-items:center;justify-content:center;gap:3px;flex-wrap:wrap;pointer-events:none;width:100%;line-height:1}
+.pin-sector-votes:empty{display:none}
+.native-world #pins .pin .pin-sector-votes img{width:18px;height:18px;filter:drop-shadow(0 0 2px #d6edf080)}
+.pin-vote,.pin-owner{display:inline-flex;align-items:center;gap:1px;font-size:9px;letter-spacing:0;line-height:1;white-space:nowrap;border-bottom:1px dashed var(--vote-color,#a6bec8)}
+.pin-owner{border-bottom:2px solid var(--sector-owner);flex-basis:100%;justify-content:center}
+.pin-personal{font-size:9px;color:#ffe1a3;line-height:1;pointer-events:none}
+.native-world .world-label.shattered-open .shattered-summary{font:600 9px/1.2 system-ui,sans-serif;color:#e9f1f3;background:#0a1925e8;padding:3px 5px;border-radius:3px;white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.native-world .world-label.shattered-open .world-label-name{border-color:var(--shattered-tint)}
+
+.world-intel-votes{display:grid;gap:4px;color:#e4f1f6}
+.world-intel-tokens{display:flex;flex-wrap:wrap;gap:6px}
+.world-intel-tokens:empty{display:none}
+.world-intel-tokens img{width:20px;height:20px;object-fit:contain}
+.world-intel-tokens span{display:flex;align-items:center;border-bottom:1px dashed var(--token-color);gap:2px}
+.world-intel-tokens .world-intel-owner{border-bottom:2px solid var(--token-color)}
+.world-intel-chronicle{margin-top:8px;font-size:12px;border-top:1px solid #425d6c;padding-top:6px}

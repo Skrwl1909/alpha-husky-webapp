@@ -915,3 +915,11 @@
 /* One historical receipt inside FRONT, not an additional navigation surface. */
 .lwr-footprint{display:grid;gap:4px;padding:8px 10px;border-left:2px solid var(--faction-color,#aadce9);background:#0a1724e0;font-size:12px;line-height:1.4}
 .lwr-footprint[hidden]{display:none}
+
+.lwr-sector .lwr-control{display:flex;align-items:center;gap:3px;font-weight:700}
+.lwr-sector .lwr-control img,.lwr-sector .lwr-vote img{width:18px;height:18px;object-fit:contain}
+.lwr-sector .lwr-votes{display:flex;gap:4px;flex-wrap:wrap}
+.lwr-sector .lwr-votes:empty{display:none}
+.lwr-sector .lwr-vote{display:inline-flex;align-items:center;gap:2px;border-bottom:1px dashed var(--vote-color)}
+.lwr-sector[data-state="building"] .lwr-window-label,.lwr-sector[data-state="threshold"] .lwr-window-label{color:#e1c98b;font-weight:700}
+.lwr-sector[data-state="contested"] .lwr-window-label{color:#fff;font-weight:700}

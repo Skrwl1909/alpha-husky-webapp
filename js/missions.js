@@ -2631,6 +2631,10 @@ function resolveMissionDuelBossAssetVisual(payload, last, enemyBlock) {
 
       /* Production candidate visual system — existing AH stack, no remote fonts */
       #missionsBack{
+        --missions-safe-top:max(var(--ah-chrome-top,0px),var(--ah-safe-top,0px),calc(max(env(safe-area-inset-top,0px),var(--tg-safe-area-inset-top,0px)) + var(--tg-content-safe-area-inset-top,0px)));
+        --missions-safe-bottom:max(var(--ah-safe-bottom,0px),calc(max(env(safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px)) + var(--tg-content-safe-area-inset-bottom,0px)));
+        --missions-safe-right:max(var(--ah-safe-right,0px),env(safe-area-inset-right,0px));
+        --missions-safe-left:max(var(--ah-safe-left,0px),env(safe-area-inset-left,0px));
         background:
           radial-gradient(circle at 18% 10%, rgba(56,189,248,.10), transparent 55%),
           radial-gradient(circle at 82% 92%, rgba(8,16,24,.42), transparent 58%),
@@ -2662,8 +2666,8 @@ function resolveMissionDuelBossAssetVisual(payload, last, enemyBlock) {
       }
       #missionsBack.sheet-back > .sheet-card > div:first-of-type{
         position:absolute;
-        top:calc(8px + env(safe-area-inset-top));
-        right:8px;
+        top:calc(8px + var(--missions-safe-top));
+        right:calc(8px + var(--missions-safe-right));
         z-index:6;
         flex:0 0 auto;
         display:flex;
@@ -2690,7 +2694,7 @@ function resolveMissionDuelBossAssetVisual(payload, last, enemyBlock) {
         margin-top:0 !important;
         gap:0 !important;
         overflow-x:hidden !important;
-        padding:calc(8px + env(safe-area-inset-top)) 10px calc(12px + env(safe-area-inset-bottom)) 10px !important;
+        padding:calc(8px + var(--missions-safe-top)) calc(10px + var(--missions-safe-right)) calc(12px + var(--missions-safe-bottom)) calc(10px + var(--missions-safe-left)) !important;
       }
       #missionsRoot .m-kicker{
         font-size:10px;

@@ -372,6 +372,7 @@
     if (kind === "contracts_claim_ready" || kind === "contracts_push") return "Cooperation";
     if (kind === "mission_ready" || type === "missions") return "Progression";
     if (kind === "node_contested" || kind === "node_hot" || type === "map_node") return "World Pressure";
+    if (type === "world_objective") return "Shattered Front";
     if (type === "open_action") return "World Guide";
     return "World Guide";
   }
@@ -392,6 +393,7 @@
     const kind = asText(primary?.kind).toLowerCase();
     const type = asText(primary?.target?.type).toLowerCase();
 
+    if (type === "world_objective") return "Review the current sector and operation requirements. Control is resolved separately.";
     if (kind.startsWith("siege_")) return "Secure territory and siege rewards for your side.";
     if (kind === "bloodmoon_claim_ready" || kind === "bloodmoon_live") return "Gain claimable event rewards and faction momentum.";
     if (kind === "contracts_claim_ready" || kind === "contracts_push") return "Advance faction contracts and shared rewards.";
@@ -408,6 +410,7 @@
     if (type === "fortress") return "Enter fortress";
     if (type === "missions") return "Open missions";
     if (type === "map_node") return "Open node";
+    if (type === "world_objective") return "View sector";
     if (type === "open_action") return "Open guide";
     return "Go now";
   }
@@ -877,6 +880,13 @@
       const nodeId = asText(target.nodeId);
       return nodeId ? { type, nodeId } : null;
     }
+    if (type === "world_objective") {
+      const sectors = {signal_recovery:"field-relay-recovery",defense_line:"field-relay-hold",
+        recon_outpost:"field-relay-intercept",supply_approach:"field-rearguard"};
+      const sector = asText(target.sector), missionId = asText(target.missionId), kind = asText(target.kind);
+      return Object.hasOwn(sectors,sector) && sectors[sector] === missionId && ["faction","personal"].includes(kind)
+        ? {type,sector,missionId,kind} : null;
+    }
     if (type === "open_action") {
       const action = asText(target.action).toLowerCase();
       return action ? { type, action } : null;
@@ -1239,6 +1249,34 @@
     return "unknown";
   }
 
+  function confirmedMember() {
+    const record = window.AHPlayerIdentity?.currentRecord?.();
+    return window.FactionIdentity?.get(record?.faction ?? record?.faction_key ?? record?.factionKey)?.slug || null;
+  }
+
+  // An optional read of the same authenticated projection used by Map and HQ.
+  // No new timer, writes, or membership inferred from sector dominance.
+  async function readWorldObjective(owner, foundation) {
+    const identity = window.AHPlayerIdentity;
+    const scope = identity?.privateScope?.();
+    const member = confirmedMember();
+    const current = () => owner && owner === requestOwner() && identity?.samePrivateScope?.(scope) && member === confirmedMember();
+    if (!current() || window.navigator?.onLine === false || !window.Missions?.tacticalAccess?.(window.StoryDelivery?.gatherInputs?.())) return null;
+    let timer;
+    try {
+      const [raw, frontModule, intelModule] = await Promise.all([
+        Promise.race([getApiPost()("/webapp/tactical-foundation/shattered-front", {}),
+          new Promise(resolve => { timer = setTimeout(() => resolve(null), 2500); })]),
+        import("../world-map-v3/24v-rc1/js/shattered-front.js?v=player-impact-v1"),
+        import("../world-map-v3/24v-rc1/js/world-intel.mjs?v=player-impact-v1")
+      ]);
+      if (!current()) return null;
+      const front = frontModule.parseFront(raw);
+      const selection = intelModule.actionableWorldObjective(front, foundation, member);
+      return selection ? {...selection, member, expiresAt:Math.min(front.resolution,foundation.fieldOps.board.nextRotationAt)} : null;
+    } catch (_) { return null; } finally { clearTimeout(timer); }
+  }
+
   async function readBrokenSignalMissions(owner) {
     const apiPost = getApiPost();
     let result = { breach: "unknown", recover: "unknown", saved: false, reviewAvailable: false };
@@ -1249,16 +1287,23 @@
       const missions = ops?.["broken-signal"]?.missions;
       if (raw?.ok === true && data?.completed === true && data.foundationStage === "completed" && missions) {
         const isRun = run => typeof run === "string" ? !!run : typeof run?.runId === "string" && !!run.runId;
-        const saved = [data.activeRunId, data.chapterActiveMission, data.fieldOps?.activeMissionRun,
+        const saved = [data.activeRunId, data.chapterActiveMission, data.tacticalChapter?.activeRunId, data.fieldOps?.activeMissionRun,
+          data.campaignC1Preview?.activeRunId, data.campaignC11Preview?.activeRunId,
           data.signalTrials?.activeRun, data.counterstrike?.activeRunId, data.lastHowl?.status === "ACTIVE" ? data.lastHowl.runId : null,
           ...Object.values(ops).map(op => op?.activeMissionRun)].some(isRun);
         const allowed = new Set(data.operationAuthority?.version === 1 && Array.isArray(data.operationAuthority.missionIds) ? data.operationAuthority.missionIds : []);
         if (data.vnextStartAvailable === true) ["field-relay-recovery","field-relay-intercept","broken-signal-commander"].forEach(id => allowed.add(id));
         const storyAvailable = Object.values(ops).some(op => Object.entries(op?.missions || {}).some(([id,status]) => status === "available" && allowed.has(id)));
         const board = data.fieldOps?.board;
-        const fieldAvailable = Number(board?.nextRotationAt) * 1000 > Date.now() && Array.isArray(board.activeMissionIds) && board.activeMissionIds.some(id => allowed.has(id) && !data.fieldOps?.rotationProgress?.clearedMissionIds?.includes(id));
+        const rotation = data.fieldOps?.rotationProgress;
+        const fieldAvailable = Number.isSafeInteger(board?.cycleId) && board.reportVersion === 3 &&
+          Number(board.nextRotationAt) * 1000 > Date.now() && rotation?.cycleId === board.cycleId &&
+          Array.isArray(board.activeMissionIds) && Array.isArray(rotation.clearedMissionIds) &&
+          data.fieldOps?.commander?.unlockedDirectiveTiers?.includes("standard") &&
+          board.activeMissionIds.some(id => allowed.has(id) && !rotation.clearedMissionIds.includes(id));
         result = { breach: allowed.has("broken-signal-breach") ? missionStatusOf(missions, "broken-signal-breach") : "unknown", recover: missionStatusOf(missions, "broken-signal-recover"),
-          saved, reviewAvailable: saved || storyAvailable || !!fieldAvailable };
+          saved, reviewAvailable: saved || storyAvailable || !!fieldAvailable,
+          worldObjective: !saved && fieldAvailable ? await readWorldObjective(owner, data) : null };
       }
     } catch (err) { warn("tactical-foundation/state failed", err); }
     if (owner === requestOwner()) STATE.tacticalMissions = result;
@@ -1267,7 +1312,10 @@
 
   function getTacticalMissions() {
     syncOwner();
-    return { ...STATE.tacticalMissions };
+    const result = {...STATE.tacticalMissions};
+    const goal = result.worldObjective;
+    if (goal && (goal.expiresAt <= Date.now()/1000 || goal.member !== confirmedMember())) result.worldObjective = null;
+    return result;
   }
 
   function breachPrimary() {
@@ -1313,7 +1361,7 @@
           safe.primary = SD.markContinuePrimaryFromScf(scf);
         } else if (scf && SD.continuityFrame(SD.gatherInputs(), scf)) {
           safe.primary = SD.markContinuePrimaryFromScf(scf);
-        } else if (scf && (scf.ctaKind === "tactical_discovery" || scf.ctaKind === "tactical_review"
+        } else if (scf && (scf.ctaKind === "tactical_discovery" || scf.ctaKind === "tactical_review" || scf.ctaKind === "world_objective"
             || ((kind === "tactical_breach" || kind === "tactical_recover_replay") && !scf.lockedBrief))) {
           safe.primary = scf.target ? SD.markContinuePrimaryFromScf(scf) : null;
         } else if (typeof SD.shouldReplaceOnboardingPrimary === "function" && SD.shouldReplaceOnboardingPrimary(scf, kind)) {
@@ -1773,7 +1821,29 @@
     } catch (_) {}
   }
 
-  async function openTarget(target) {
+  async function openWorldObjective(target, confirmedStoryTarget) {
+    const owner = requestOwner();
+    const home = document.getElementById("hubBack");
+    const homeView = home?.dataset.homeView;
+    const current = () => owner && owner === requestOwner() && home?.dataset.open === "1" && home.dataset.homeView === homeView && !home.inert;
+    if (!current()) return false;
+    // Revalidate both rotation and private contribution before navigation. Never
+    // start a run, change a squad, or route to a stale completed recommendation.
+    if ((!confirmedStoryTarget && !await window.StoryDelivery?.refreshReturn?.()) || !current()) return false;
+    const fresh = getTacticalMissions().worldObjective;
+    const scf = window.StoryDelivery.resolve(window.StoryDelivery.gatherInputs());
+    if (!fresh || scf?.ctaKind !== "world_objective" || fresh.sector !== target.sector ||
+        fresh.missionId !== target.missionId || fresh.kind !== target.kind) {
+      window.toast?.("The situation changed. Review your current objective.");
+      return false;
+    }
+    if (!window.MapSectionsV2?.prepareImpactSector?.(fresh.sector)) return false;
+    if (typeof window.HomeNav?.openMap !== "function") return false;
+    await window.HomeNav.openMap();
+    return document.getElementById("mapBack")?.style.display === "flex";
+  }
+
+  async function openTarget(target, options = {}) {
     const safeTarget = normalizeTarget(target);
     if (!safeTarget) {
       warn("invalid target", target);
@@ -1783,6 +1853,9 @@
     try { STATE.tg?.HapticFeedback?.impactOccurred?.("light"); } catch (_) {}
 
     switch (safeTarget.type) {
+      case "world_objective":
+        return await openWorldObjective(safeTarget, options.confirmedStoryTarget === true);
+
       case "siege":
         if (safeTarget.nodeId === "edge_of_chain") {
           try {

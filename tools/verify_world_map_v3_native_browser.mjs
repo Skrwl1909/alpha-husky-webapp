@@ -42,11 +42,12 @@ try {
   {width:390, fail:true},{width:390, query:"?map_v3=0"},{width:390, query:"?map_v3=1",kill:true},
   {width:390, review:true},...[320,390,430].map(width=>({width,shattered:true,review:true,...(width===390?{frontBoard:0}:{})})),{width:390,shattered:true,review:true,frontBoard:1},{width:1120,height:840,shattered:true,review:true,desktop:true},{width:390,height:750,shattered:true,review:true,offline:true},{width:390,height:750,shattered:true,review:true,assetFail:true},...[320,390,430].map(width=>({width,review:true,relayPersonal:true})),{width:390, slow:true},{width:390, frontierBaseline:true},{width:390, frontierAssetFail:true},
   {width:390,citadelAssetFail:true},{width:390,citadelRollback:true},{width:390,citadelMotionFail:true},{width:390,citadelProjectionMismatch:true},
+  ...(process.env.MAP_V3_CASE==="impact-states"?[320,390,430,1120].map(width=>({width,desktop:width===1120,shattered:true,review:true,frontBoard:width===430?1:0,impact:true})):[]),
   ...(process.env.MAP_V3_CASE==="world-intel-layout"?[320,430].map(width=>({width,shattered:true,frontBoard:0,intelOnly:true})):[]),
   ...(process.env.MAP_V3_CASE==="front-arrival"?["slow","cancel","retry","deny"].map(arrival=>({width:390,shattered:true,frontBoard:0,arrival})):[]),
   ...(scanFixture?[{width:390,scan:true}]:[]),
   ...(process.env.MAP_V3_VIDEO?[{width:390,gesture:true,frontierBaseline:true}]:[]),
- ].filter(s=>!process.env.MAP_V3_CASE||(process.env.MAP_V3_CASE==="continuity"&&s.continuity)||(process.env.MAP_V3_CASE==="shattered-rotations"&&s.frontBoard!=null)||(process.env.MAP_V3_CASE==="front-arrival"&&s.arrival)||(process.env.MAP_V3_CASE==="shattered-offline"&&s.offline)||(process.env.MAP_V3_CASE==="world-intel-layout"&&s.intelOnly)||(process.env.MAP_V3_CASE==="shattered"&&s.shattered&&!s.continuity)||(process.env.MAP_V3_CASE==="personal"&&s.relayPersonal)||(process.env.MAP_V3_CASE==="faction"&&s.factionIntel)||(process.env.MAP_V3_CASE==="cold"&&s.slow)||(process.env.MAP_V3_CASE==="gesture"&&s.gesture)||(process.env.MAP_V3_CASE==="safe"&&s.safe)||(process.env.MAP_V3_CASE==="landscape"&&s.width===844)||(process.env.MAP_V3_CASE==="rf02"&&s.scan)||(process.env.MAP_V3_CASE==="reclamation"&&(s.review||s.safe||[320,430].includes(s.width))))) {
+ ].filter(s=>!process.env.MAP_V3_CASE||(process.env.MAP_V3_CASE==="impact-states"&&s.impact)||(process.env.MAP_V3_CASE==="continuity"&&s.continuity)||(process.env.MAP_V3_CASE==="shattered-rotations"&&s.frontBoard!=null)||(process.env.MAP_V3_CASE==="front-arrival"&&s.arrival)||(process.env.MAP_V3_CASE==="shattered-offline"&&s.offline)||(process.env.MAP_V3_CASE==="world-intel-layout"&&s.intelOnly)||(process.env.MAP_V3_CASE==="shattered"&&s.shattered&&!s.continuity)||(process.env.MAP_V3_CASE==="personal"&&s.relayPersonal)||(process.env.MAP_V3_CASE==="faction"&&s.factionIntel)||(process.env.MAP_V3_CASE==="cold"&&s.slow)||(process.env.MAP_V3_CASE==="gesture"&&s.gesture)||(process.env.MAP_V3_CASE==="safe"&&s.safe)||(process.env.MAP_V3_CASE==="landscape"&&s.width===844)||(process.env.MAP_V3_CASE==="rf02"&&s.scan)||(process.env.MAP_V3_CASE==="reclamation"&&(s.review||s.safe||[320,430].includes(s.width))))) {
   if(process.env.CONTINUITY_ONLY&&Number(process.env.CONTINUITY_ONLY)!==spec.width)continue;
   if(record&&(spec.width!==390||spec.offline||spec.assetFail))continue;
   if(process.env.LIVING_FAILURES&&!spec.offline&&!spec.assetFail)continue;
@@ -62,6 +63,7 @@ try {
   let assets=0, citadelCandidateRequests=0, failed=false, forgeReads=0, releaseHost,frontReads=0;
   const authorityCalls=[],detailPaths=[],mapAssetPaths=[];
   let scanState="available", frontierCalls=[], relaySaved=false;
+  let resultRouteFixture=null;
   if(spec.scan)page.on("dialog",dialog=>dialog.accept());
   const unlockHost=new Promise(resolve=>{releaseHost=resolve});
   let releaseArrival,arrivalFailure=false;
@@ -98,6 +100,18 @@ try {
     const data={schema:"shattered-front.v1",available:true,dominantFaction:"rogue_byte",nextResolutionAt:2000000000,sectors:
      sectorCases.map(([sector,,missionId],i)=>({sector,state:i<3?"controlled":"contested",
       owner:i<3?"rogue_byte":null,fieldRotationAvailable:activeIds.includes(missionId),missionId,personalObjectiveComplete:i===0,influence:i===3?{rogue_byte:2,inner_howl:2}:{}}))};
+    if(spec.impact){
+      data.dominantFaction=null;
+      data.nextResolutionAt=(Math.floor(Date.now()/172800000)+1)*172800;
+      data.myContribution={window:data.nextResolutionAt/172800-1,limit:1,used:true,sector:'signal_recovery',recordedFaction:'rogue_byte'};
+      data.sectors.forEach((s,i)=>Object.assign(s,{state:['active','active','neutral','contested'][i],owner:i===3?'echo_wardens':null,influence:[{rogue_byte:1},{inner_howl:2},{},{rogue_byte:1,pack_burners:2}][i]}));
+     }
+    if(resultRouteFixture){
+     const tick=Math.floor(Date.now()/172800000);data.nextResolutionAt=(tick+1)*172800;data.syncPending=false;
+     const {sector,missionId,runId}=resultRouteFixture;
+     const affected=data.sectors.find(v=>v.sector===sector);affected.influence={rogue_byte:1};affected.personalObjectiveComplete=true;affected.state=affected.owner?"controlled":"active";
+     if(r.postDataJSON()?.runId===runId)data.operationImpact={schema:'shattered-operation-impact.v1',runId,missionId,sector,personalObjectiveComplete:true,recordedFaction:'rogue_byte',contributionStatus:'recorded',reason:null,window:tick};
+    }
     return route.fulfill({headers:{"access-control-allow-origin":"*"},json:data});
    }
    if(r.method()==="OPTIONS")return route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"POST","access-control-allow-headers":"authorization,content-type"}});
@@ -177,7 +191,13 @@ try {
     };
    });
    assert.equal(assets,0,"World Map must not load at game startup");
-   const open=()=>page.locator("#ahBottomNav").getByRole("button",{name:"Map",exact:true}).tap();
+   const open=async()=>{
+    const dock=page.locator('#hubBack[data-open="1"] [data-hub-route="map"][data-go="map"]');
+    if(await dock.isVisible())await dock.tap();else{
+     try{await dock.waitFor({state:'visible',timeout:3000});await dock.tap();}
+     catch{await page.locator("#ahBottomNav").getByRole("button",{name:"Map",exact:true}).tap();}
+    }
+   };
    const native=page.locator("#mapV2Mount");
    const v2region=native.locator("button.map-v2-region-label[data-map-v2-section-id='citadel']");
    const frameElement=native.locator("iframe");
@@ -433,7 +453,7 @@ try {
      assert.equal(await entry.locator(".shattered-sigil").count(),0);
     }
     await label.waitFor({state:"visible"});
-    assert.equal(await label.locator("img[alt='Rogue Byte']").count(),1);
+    assert.equal(await label.locator("img[alt='Rogue Byte']").count(),spec.impact?0:1);
     let cdp=null,shots=[];
     if(record){
      cdp=await page.context().newCDPSession(page);
@@ -447,7 +467,7 @@ try {
      await page.waitForTimeout(700);
     }
     if(evidence&&!spec.offline&&!spec.assetFail)await page.screenshot({path:evidence+"/Frontier_Overview_QA_"+spec.width+".png"});
-    if(process.env.WORLD_INTEL_V3&&spec.frontBoard!=null){
+    if(process.env.WORLD_INTEL_V3&&spec.frontBoard!=null&&!spec.impact){
      await frame.getByRole("button",{name:"Frontier Intel",exact:true}).tap();
      const situation=frame.locator(".world-intel");
      assert(await situation.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
@@ -480,10 +500,22 @@ try {
      console.log("PASS atlas failure: old orbit; no incorrect entry");
      await page.close();continue;
     }
-    await region.locator("#front-cycle").filter({hasText:"Regional control: Rogue Byte"}).waitFor({state:"visible"});
+    await region.locator("#front-cycle").filter({hasText:spec.impact?"No regional control":"Regional control: Rogue Byte"}).waitFor({state:"visible"});
     assert.equal(await region.locator("#pins button").count(),4);
     assert.equal(await region.locator("dialog").count(),0);
     if(evidence&&!spec.offline)await page.screenshot({path:evidence+"/Frontier_Region_QA_"+spec.width+".png"});
+    if(spec.impact&&!process.env.IMPACT_BASELINE){
+     const pins=region.locator('#pins button');
+     assert.deepEqual(await pins.evaluateAll(nodes=>nodes.map(n=>n.dataset.sectorState)),['building','threshold','neutral','contested']);
+     assert.equal(await pins.nth(0).getByRole('img',{name:'Rogue Byte'}).count(),1);
+     assert.equal(await pins.nth(1).getByRole('img',{name:'Inner Howl'}).count(),1);
+     assert.equal(await pins.nth(3).getByRole('img',{name:'Echo Wardens'}).count(),1);
+     assert.match(await pins.nth(0).innerText(),/Rogue Byte 1\/2/);
+     assert.match(await pins.nth(1).innerText(),/Inner Howl 2\/2/);
+     assert.equal(await pins.nth(1).getAttribute('data-owner'),'');
+     assert.equal(await pins.nth(3).getAttribute('data-owner'),'echo_wardens');
+     if(evidence)await page.screenshot({path:evidence+'/Impact_states_'+spec.width+'.png'});
+    }
     const read=()=>frame.locator("#stage").evaluate(()=>[window.__livingQA?.angle,window.__livingQA?.zoom,window.__livingQA?.cache,window.__livingQA?.motionReady]);
     await page.waitForTimeout(300);
     const before=await read();
@@ -496,6 +528,24 @@ try {
     assert.notEqual(rotated[0],before[0],"real canvas yaw updates");
     await region.getByRole("button",{name:"Zoom in",exact:true}).tap();
     assert((await read())[1]>rotated[1]);
+    if(spec.impact){
+     if(process.env.IMPACT_BASELINE){await page.close();console.log("CAPTURE BASELINE states "+spec.width);continue;}
+     assert.equal(await region.locator('#pins [data-sector-state=threshold]').count(),1);
+     if(evidence)await page.screenshot({path:evidence+'/Impact_rotated_'+spec.width+'.png'});
+     await region.locator('#world').tap();
+     await frame.locator('#moon-read').tap();
+     await frame.locator('#lunar-intel').getByRole('button',{name:'Night',exact:true}).tap();
+     await label.tap();
+     await region.locator('#stage #canvas-host canvas').waitFor();
+     await region.locator('#pins [data-sector-state=threshold]').waitFor();
+     assert.equal(await region.locator('#pins [data-sector-state=threshold]').count(),1);
+     if(evidence)await page.screenshot({path:evidence+'/Impact_night_'+spec.width+'.png'});
+     await region.getByRole('button',{name:'Reset view',exact:true}).tap();
+     await frame.getByRole('button',{name:'Frontier Intel',exact:true}).tap();
+     const situation=frame.locator('.world-intel');assert.match(await situation.innerText(),/Your contribution recorded: Rogue Byte · Signal Relay/);
+     assert.match(await situation.innerText(),/Threshold reached/);
+     await page.close();console.log('PASS Player Impact states '+spec.width+' · building 1/2, threshold 2/2, neutral, contested with prior owner, canonical sigils, camera rotation & zoom and private contract');continue;
+    }
     await region.getByRole("button",{name:"Reset view",exact:true}).tap();
     const openSector=async name=>{
      await region.getByRole("button",{name:"Places",exact:true}).tap();
@@ -559,18 +609,39 @@ try {
      // The brief may request established read-only projections, never start,
      // mutate, or settle a Tactical Ops operation.
      assert.deepEqual(authorityCalls.filter(path=>!["/webapp/tactical-foundation/state","/webapp/tactical-foundation/shattered-front",
-      "/webapp/tactical-foundation/campaign/replay/state","/webapp/tactical-foundation/campaign/preview/state"].includes(path)),[]);
+      "/webapp/tactical-foundation/campaign/replay/state","/webapp/tactical-foundation/campaign/preview/state","/webapp/tactical-arena/state"].includes(path)),[]);
      if(record){
       await page.waitForTimeout(500);await cdp.send("Page.stopScreencast");
       writeFileSync(record+"/frames.txt",shots.map(([file,t],i)=>"file "+file+"\nduration "+(i+1<shots.length?Math.max(.033,Math.min(2,shots[i+1][1]-t)):.2)).join("\n")+"\nfile "+shots.at(-1)[0]+"\n");
       break;
      }
-     await page.keyboard.press("Escape");
-     await page.keyboard.press("Escape");
-     await page.locator("#tacticalOpsRoot").waitFor({state:"hidden"});
-     await open();
+     if(process.env.IMPACT_RESULT_ROUTE==='1'){
+      // The full application, production IIFE and native router are exercised.
+      // The terminal receipt is a controlled fixture, not a played live battle.
+      const sector=sectorCases.find(x=>x[2]===id)[0],runId='field_'+ 'e'.repeat(32);
+      const receipt={...deploymentFixture.fieldResult,missionId:id,runId,recordedAt:Math.floor(Date.now()/1000),masteryChanges:[],settlementReceipt:{...deploymentFixture.fieldResult.settlementReceipt,runId,missionId:id}};
+      resultRouteFixture={sector,missionId:id,runId};
+      await page.evaluate(({receipt})=>{const store=window.__tactical,s=store.getState(),p=s.progression;store.setState({screen:'results',currentRunKey:receipt.runId,selectedMissionId:receipt.missionId,fieldResult:receipt,progressionCommitPending:false,progressionError:null,busy:false,battle:{...s.battle,results:{victory:true,turns:7,hostilesEliminated:3,squadStanding:3,squadDeployed:3,damageTaken:20,bonesRecovered:0}},progression:{...p,fieldOps:{...p.fieldOps,lastResult:receipt,lastCompletedMissionRunId:receipt.runId,activeMissionRun:null}}});},{receipt});
+      const impact=page.getByRole('region',{name:'Shattered Front impact'});await impact.waitFor();
+      await page.waitForFunction(()=>document.querySelector('.t-fr-world-impact')?.dataset.contribution==='recorded');
+      assert.match(await impact.innerText(),/Rogue Byte contribution recorded/);
+      await impact.getByRole('button',{name:'VIEW WORLD IMPACT'}).tap();
+      await page.locator('#tacticalOpsRoot').waitFor({state:'hidden'});
+      console.log('PASS compiled result → View World Impact → native map for '+id);
+     } else {
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+      await page.locator("#tacticalOpsRoot").waitFor({state:"hidden"});
+      await open();
+     }
      await frameElement.waitFor({state:"visible"});
      await frame.getByRole("heading",{name,exact:true}).waitFor({timeout:15000});
+     if(resultRouteFixture){
+      assert.match(await region.locator('#entry-faction-intel').innerText(),/Rogue Byte 1\/2/);
+      assert(await region.getByText(/Your PvE objective: completed/).isVisible());
+      assert.deepEqual(authorityCalls.filter(p=>!["/webapp/tactical-foundation/state","/webapp/tactical-foundation/shattered-front","/webapp/tactical-foundation/campaign/replay/state","/webapp/tactical-foundation/campaign/preview/state","/webapp/tactical-arena/state"].includes(p)),[]);
+      resultRouteFixture=null;
+     }
     }
     if(!record){
      await frame.locator("#world").tap();

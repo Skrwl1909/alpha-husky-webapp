@@ -10,7 +10,7 @@ export function parseLegacy(raw){
  const f=raw.myFootprint;
  const footprint=f?.schema==='shattered-personal.v1'&&/^shattered-personal\.v1\/[a-f0-9]{64}$/.test(f.id??'')&&ids.includes(f.sector)&&validTime(f.settledAt)&&nullableFaction(f.recordedFaction)&&f.personalObjectiveComplete===true&&typeof f.factionContributionRecorded==='boolean'&&
   (f.factionContributionRecorded?f.recordedFaction!==null&&validTick(f.contributionWindow)&&Math.floor(f.settledAt/172800)===f.contributionWindow:f.contributionWindow===null)?
-  {id:f.sector,recordedAt:f.settledAt,recordedFaction:f.recordedFaction,recordedVote:f.factionContributionRecorded}:null;
+  {id:f.sector,recordedAt:f.settledAt,recordedFaction:f.recordedFaction,recordedVote:f.factionContributionRecorded,contributionWindow:f.contributionWindow}:null;
  const seen=new Set();
  const chronicle=raw.chronicle.filter(r=>{
   if(!validTick(r?.window)||r.window<raw.firstWindow||r.window>raw.sealedThrough||!ids.includes(r.sector)||r.schema!=='faction-legacy.v1'||r.id!==`faction-legacy.v1/${r.window}/${r.sector}`||r.resolvedAt!==(r.window+1)*172800||r.rule!=='shattered-front.v1/threshold2-cap2-grace1'||!outcomes.includes(r.outcome)||!nullableFaction(r.owner)||!nullableFaction(r.previousOwner)||!nullableFaction(r.displacedFaction)||seen.has(r.id))return false;

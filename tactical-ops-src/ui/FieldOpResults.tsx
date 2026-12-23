@@ -14,6 +14,8 @@ import { TacticalLootReveal, TacticalHonorsCollection, PermanentHonorReveal, Rew
 import { legacyCurrencyRewards, parseLootHonors } from "../data/lootHonors";
 import { takeRewardBeat } from "./rewardPresentation";
 import { OperationPlate, OperationRecord } from "./OperationPresentation";
+import { FrontierOperationImpact } from "./FrontierOperationImpact";
+import { sectorForMission } from "./frontierOperationImpact";
 
 function LegacyRewardReveal({milestone}:{milestone:FieldLegacyMilestone|null}) {
   if (!milestone || milestone.status==="UNAVAILABLE") return null;
@@ -194,7 +196,9 @@ export function FieldOpResults({ victory, missionName, plate, receipt, milestone
           <span><small>PRESSURE · AFTER</small><strong>{receipt.pressureAfter}</strong></span>
         </div> : null}
       <p>{progressOnly ? "Saved in your mission record." : impact.detail}</p>
+      {impact.kind === "world" ? <small>Your Field Ops PvE pressure · separate from faction influence and territory control.</small> : null}
     </section> : null}
+    {receipt ? sectorForMission(receipt.missionId) ? <FrontierOperationImpact key={receipt.runId} receipt={receipt} /> : <p className="t-fr-eligibility">This Field Op is outside the four Shattered Front sector objectives. Personal mission progression is separate.</p> : null}
     {receipt && !reachReward ? <div className="t-fr-next"><span className="t-kicker">WHAT’S NEXT</span>{nextObjective ? <p>{nextObjective}</p> : null}</div> : null}
     {!reachReward ? primaryAction : null}
     {(payout || (receipt?.victory && enhanced.state === "confirmed" && enhanced.receipt.currencies.some(row => row.amount > 0))) && !pending ? <NextForgeUpgrade key={receipt?.runId} /> : null}

@@ -10,6 +10,7 @@ const origin='https://app.alphahusky.win';
 const rawAnimated='https://res.cloudinary.com/dnjwvxinh/image/upload/v1767009222/skins/token_supporter.webp';
 const staticAnimated=rawAnimated.replace('/image/upload/','/image/upload/pg_1,f_webp,q_auto,c_limit,w_768/');
 const measure=process.env.MEASURE,base=process.env.BASELINE==='1',adaptiveCase=process.env.ADAPTIVE_CASE,worldCase=process.env.ADAPTIVE_WORLD_CASE;
+const impactCase=process.env.IMPACT_OBJECTIVE;
 const eligibilityCase=process.env.ELIGIBILITY, eligibilityBefore=process.env.ELIGIBILITY_BEFORE==='1';
 const shots=process.env.HERO_SHOTS; if(shots)mkdirSync(shots,{recursive:true});
 const fixture=JSON.parse(readFileSync('tools/fixtures/premium-v3/survival-settle.json','utf8'));
@@ -27,7 +28,7 @@ for(const [width,height,client] of (base?[[390,820,'telegram']]:[[320,580,'teleg
  const page=await browser.newPage({viewport:{width,height},isMobile:width<500,hasTouch:width<500,reducedMotion:'reduce'});
  page.setDefaultTimeout(9000);
  const logs=[], writes=[], errors=[];
- let mode=process.env.COLD||'ready', skin='default', player=41;
+ let mode=impactCase==='front-error'?'front-error':impactCase==='front-slow'?'front-slow':process.env.COLD||'ready', skin='default', player=41;
  let faction='rogue_byte',tag='test_signal',tagName=width===320?'A very long earned identity tag from the Pack':'Signal Keeper';
  let aura={key:'alpha_signal_core',label:'Alpha Signal Core'},wallet=true,holder=width===430;
  const parity=process.env.PARITY==='1';
@@ -69,6 +70,8 @@ for(const [width,height,client] of (base?[[390,820,'telegram']]:[[320,580,'teleg
     if(p==='/webapp/campaign/state')return reply((process.env.RED_STATIC||eligibilityCase)?{ok:true,show:true,eligible:true,campaign:{playerDirective:'red_static',markLeft:true,introSeen:true,status:'confirmed'}}:{ok:true,show:false,eligible:false,reason:'fixture'});
     if(process.env.RED_STATIC&&p==='/webapp/bloodmoon/state')return reply(process.env.BLOOD_FAIL?{ok:false,reason:'fixture_network'}:{ok:true,data:{status:'INACTIVE',myFaction:'rb',myContribution:{claimableRewards:[]}}});
     if(p==='/webapp/cta/state'){
+      if(impactCase==='mission')return reply({ok:true,data:{primary:{kind:'mission_ready',title:'Signal ready',subtitle:'Resolve your mission',target:{type:'missions'}},highlights:[]}});
+      if(impactCase)return reply({ok:true,data:{primary:{kind:'bloodmoon_live',title:'Blood-Moon is live',subtitle:'Wave 1',target:{type:'bloodmoon'}},highlights:[]}});
       if(process.env.CLOSURE_DELAY) await new Promise(r=>setTimeout(r,3000));
       else if(process.env.SLOW) await new Promise(r=>setTimeout(r,1800));
       if(mode==='timeout')await new Promise(r=>setTimeout(r,9000));
@@ -85,6 +88,15 @@ for(const [width,height,client] of (base?[[390,820,'telegram']]:[[320,580,'teleg
     if(extraCase&&p==='/webapp/world-exploration/frontier/state')return reply({ok:true,enabled:true});
     if(extraCase&&p==='/webapp/slots/state')return reply({ok:true,canRecover:false,segments:[]});
     if(extraCase&&p==='/webapp/pet-arena/state')return reply({ok:true,pets:[{id:'ash',name:'Ash',species:'husky_alpha',archetype:'feral',level:10,icon:'/images/pet_progression/v1/husky_alpha.webp'}],selectedPetId:'ash',equippedPetId:'ash',resources:{runeDust:7,moonstoneOrb:2},queue:null,lastBattle:null,freeLeft:2,rank:{name:'Scout',points:11,wins:2,losses:3},passives:[]});
+    if(impactCase&&p==='/webapp/tactical-foundation/state'){
+      const f=structuredClone(fixture);
+      if(impactCase==='saved')return reply(JSON.parse(readFileSync('tools/fixtures/campaign-resume-rc2/survival-before.json','utf8')));
+      const b=f.data.fieldOps.board;b.nextRotationAt=Math.floor(Date.now()/1000)+3600;
+      if(impactCase==='rotation2'){b.activeMissionIds=['field-relay-intercept','field-rearguard','field-isolated-hold'];f.data.fieldOps.rotationProgress.clearedMissionIds=[];}
+      if(impactCase==='cleared')f.data.fieldOps.rotationProgress.clearedMissionIds=b.activeMissionIds.slice();
+      if(impactCase==='mismatch')f.data.fieldOps.rotationProgress.cycleId=b.cycleId-1;
+      return reply(f);
+    }
     if(eligibilityCase&&p==='/webapp/tactical-foundation/state'){
       if(player===42)return reply({ok:false,reason:'fixture_other_account_no_foundation'});
       const f=eligibilityCase==='saved'?JSON.parse(readFileSync('tools/fixtures/campaign-resume-rc2/survival-before.json','utf8')):structuredClone(fixture);f.data.fieldOps.board.nextRotationAt=eligibilityCase==='field'?Math.floor(Date.now()/1000)+3600:1;
@@ -97,6 +109,13 @@ for(const [width,height,client] of (base?[[390,820,'telegram']]:[[320,580,'teleg
     if(p==='/webapp/tactical-foundation/shattered-front'){
       const now=Math.floor(Date.now()/1000),tick=Math.floor(now/172800);
       const v={schema:'shattered-front.v1',available:adaptiveCase!=='lunar',dominantFaction:null,nextResolutionAt:(tick+1)*172800,sectors:['signal_recovery','defense_line','recon_outpost','supply_approach'].map((sector,i)=>({sector,state:i===0?'active':'neutral',owner:null,influence:i===0&&faction?{[faction]:1}:{},fieldRotationAvailable:i<2,missionId:['field-relay-recovery','field-relay-hold','field-relay-intercept','field-rearguard'][i],personalObjectiveComplete:false}))};
+      if(impactCase){
+        if(mode==='front-error')return reply({ok:false,reason:'fixture_front_unavailable'},503);
+        if(mode==='front-slow')await new Promise(r=>setTimeout(r,3500));
+        if(impactCase==='rotation2')v.sectors.forEach((s,i)=>{s.fieldRotationAvailable=i>=2});
+        if(impactCase==='cap')v.sectors.slice(0,2).forEach(s=>{s.influence={[faction]:2}});
+        if(impactCase!=='unknown')v.myContribution={window:tick,limit:1,used:['used','mission'].includes(impactCase)||mode==='spent',sector:['used','mission'].includes(impactCase)||mode==='spent'?'recon_outpost':null,recordedFaction:['used','mission'].includes(impactCase)||mode==='spent'?faction:null};
+      }
       if(worldCase==='personal'||worldCase==='legacy'){
         v.legacy={schema:'faction-legacy.v1',available:true,firstWindow:tick-2,sealedThrough:tick-1,myFootprint:null,chronicle:[]};
         if(worldCase==='personal'){v.legacy.myFootprint={schema:'shattered-personal.v1',id:'shattered-personal.v1/'+('a'.repeat(64)),sector:'signal_recovery',settledAt:now,recordedFaction:faction,personalObjectiveComplete:true,factionContributionRecorded:true,contributionWindow:tick};}
@@ -263,6 +282,58 @@ for(const [width,height,client] of (base?[[390,820,'telegram']]:[[320,580,'teleg
    assert.deepEqual(writes,[]);assert.deepEqual(errors,[]);console.log('FIRST SIGNAL navigation PASS',width);await page.close();continue;
  }
 
+ if(impactCase){
+   const expected=['saved','front-error','front-slow'].includes(impactCase)?'tactical_review':impactCase==='mission'?'mission_ready':['mismatch','cleared'].includes(impactCase)?null:'world_objective';
+   const getState=()=>page.evaluate(()=>({story:StoryDelivery.getState(),primary:CTA.getState()?.primary,tac:CTA.getTacticalMissions()}));
+   await page.evaluate(()=>StoryDelivery.refreshReturn());await page.waitForTimeout(250);
+   let st=await getState();console.log('IMPACT',width,impactCase,JSON.stringify(st));
+   if(expected)assert.equal(st.story.ctaKind,expected);else assert.notEqual(st.story.ctaKind,'world_objective');
+   if(expected==='world_objective'){
+     const kind=['used','unknown','cap'].includes(impactCase)||!faction?'personal':'faction';
+     assert.equal(st.story.target.kind,kind);
+     assert.equal(st.story.target.sector,impactCase==='rotation2'?'recon_outpost':'signal_recovery');
+     if(kind==='faction')assert.match(st.story.why,/qualifying Standard victory/);
+     else assert.doesNotMatch(st.story.why,/unused contribution/);
+     const go=()=>hub.locator('#hubStoryRoot button.ahs-story-go:visible,#hubStoryRoot button[data-activity=canonical]:visible').first();
+     if(shots)await page.screenshot({path:shots+'/Objective-'+impactCase+'-'+width+'.png'});
+     if(impactCase==='faction'&&faction&&width===390){
+       // State changes after drawing the objective but before the click.
+       mode='spent';await go().click();
+       await page.waitForFunction(()=>CTA.getTacticalMissions().worldObjective?.kind==='personal');
+       assert(!await page.locator('#mapBack').isVisible());
+       mode='ready';await page.evaluate(()=>StoryDelivery.refreshReturn());
+       await page.waitForFunction(()=>StoryDelivery.getState()?.target?.kind==='faction');
+     }
+     await go().click();
+     await page.locator('#mapBack').waitFor({state:'visible'});
+     const region=page.frameLocator('#mapBack iframe').locator('#region');
+     const dest=impactCase==='rotation2'?'Recon Outpost':'Signal Relay';
+     await region.getByRole('heading',{name:dest,exact:true}).waitFor({timeout:20000});
+     if(shots)await page.screenshot({path:shots+'/Sector-'+impactCase+'-'+width+'.png'});
+     await region.getByRole('button',{name:'Review Operation for '+dest,exact:true}).click();
+     await page.locator('#tacticalOpsRoot [data-operation-plate="briefing"]').getByRole('heading',{name:impactCase==='rotation2'?'RELAY INTERCEPT':'RELAY RECOVERY',exact:true}).waitFor({timeout:20000});
+     assert.deepEqual(writes,[],'brief may display a valid saved formation, but must never deploy');
+     if(shots)await page.screenshot({path:shots+'/Brief-'+impactCase+'-'+width+'.png'});
+     await back();await home('World objective / actual brief / Back');
+     if(width===390){
+       await drawer();
+       await go().click();
+       await page.locator('#mapBack').waitFor({state:'visible'}).catch(async e=>{console.log('COMMAND ROUTE DEBUG',await page.evaluate(()=>({story:StoryDelivery.getState(),tac:CTA.getTacticalMissions(),status:document.querySelector('[data-activity-status]')?.textContent,home:document.getElementById('hubBack').dataset,visible:document.getElementById('hubBack').getClientRects().length,inert:document.getElementById('hubBack').inert,stack:AH_NAV.stack})));throw e;});
+       await region.getByRole('heading',{name:dest,exact:true}).waitFor({timeout:20000});
+       await page.evaluate(()=>window.closeMapCanonical());await hubReturn('World objective from Command / Back');await homeFromHub();
+     }
+   }
+   // Same physical observation geometry in real Missions DOM.
+   await dock('missions');await page.locator('#missionsBack').waitFor({state:'visible'});
+   await page.locator('#missionsRoot .m-shell-top').waitFor({state:'visible'});
+   if(client==='telegram'){
+     const layout=await page.evaluate(()=>{let root=document.documentElement;root.style.setProperty('--ah-chrome-top','106px');root.style.setProperty('--ah-safe-top','72px');root.style.setProperty('--ah-safe-bottom','24px');const close=document.getElementById('closeMissions'),content=document.getElementById('missionsRoot'),r=close.getBoundingClientRect(),title=content.querySelector('.m-shell-top').getBoundingClientRect();return{close:r.top,title:title.top,padding:parseFloat(getComputedStyle(content).paddingTop),onScreen:r.bottom<=innerHeight,target:close.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}});
+     assert(layout.close>=106&&layout.title>=106&&layout.padding>=106&&layout.onScreen&&layout.target,JSON.stringify(layout));
+   }
+   if(shots)await page.screenshot({path:shots+'/Missions-safe-'+width+'.png'});
+   await page.locator('#closeMissions').click();await home('Missions safe area / Close');
+   assert.deepEqual(writes,[]);assert.deepEqual(errors,[]);console.log('IMPACT OBJECTIVE PASS',impactCase,width);await page.close();continue;
+ }
  if(eligibilityCase){
    await page.waitForFunction(()=>StoryDelivery.hubObjectiveState()!=='unknown');
    await page.waitForTimeout(700);

@@ -86,7 +86,7 @@
     const generation = ++v3Generation, root = state.root;
     v3Loading = true;
     try {
-      const module = await import("../world-map-v3/24v-rc1/js/game-host.js?v=legacy-v1");
+      const module = await import("../world-map-v3/24v-rc1/js/game-host.js?v=player-impact-v1");
       if (generation !== v3Generation || !state.active || state.root !== root) return;
       v3Session = module.mountGameWorld({host:global, container:root,
         readAccount:v3Account, readFoundation:readV3Foundation, readPets:readV3Pets, readShatteredFront,
@@ -1181,6 +1181,13 @@
     open,
     close,
     back,
+    prepareImpactSector(sector) {
+      const account=v3Account();
+      if(state.active || account===null || !["signal_recovery","defense_line","recon_outpost","supply_approach"].includes(sector))return false;
+      v3Camera={...(v3CameraAccount===account&&v3Camera?.region==="locked_horizons"?v3Camera:{}),region:"locked_horizons",sector};
+      v3CameraAccount=account;
+      return true;
+    },
     __test: Object.freeze({ nodeRuntimeSignal, regionRuntimePresentation, runtimePresentation, lunarFocusNodeId }),
   });
   global.MapSectionsV2 = API;

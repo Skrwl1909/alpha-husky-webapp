@@ -1,5 +1,5 @@
-import {projectFrontier,ACCESS_LABELS,attachFrontierProgression} from './progression.js?v=legacy-v1';
-import {projectWorldIntel,personalConsequence} from './world-intel.mjs?v=5';
+import {projectFrontier,ACCESS_LABELS,attachFrontierProgression} from './progression.js?v=player-impact-v1';
+import {projectWorldIntel,personalConsequence,contributionText,chronicleLines} from './world-intel.mjs?v=player-impact-v1';
 const embedded=new URLSearchParams(location.search).get('embedded')==='1';
 const QA_PROFILES={}; // QA profiles intentionally excluded from game runtime
 const el=(tag,cls,txt)=>{let x=document.createElement(tag);if(cls)x.className=cls;if(txt!=null)x.textContent=txt;return x};
@@ -14,12 +14,14 @@ export function makeIntel(onChange,{reviewWarTable,inspectSector}={}){
  const player=el('p','intel-empty'), availability=el('p','world-intel-availability'), warning=el('p','intel-empty');
  warning.setAttribute('role','status');
  const directive=el('p','world-intel-availability');
+ const contribution=el('p','intel-empty');
+ const chronicle=el('section','world-intel-chronicle'),chronicleBody=el('div');chronicle.append(el('b','','FACTION CHRONICLE'),chronicleBody);
  const personalRecommendation=el('p','world-intel-availability');
  const footprint=el('div','world-intel-consequence');
  const footprintTitle=el('b','','MY FOOTPRINT · LAST CONFIRMED OPERATION'),footprintOwn=el('p','intel-empty'),footprintShared=el('p','intel-empty'),footprintNote=el('p','intel-empty');
  footprint.append(footprintTitle,footprintOwn,footprintShared,footprintNote);
  const rows=el('div','world-intel-rows'), fast=el('div','world-intel-fast'), cells=new Map();
- situation.append(head,condition,clock,player,footprint,directive,personalRecommendation,availability,fast,rows,warning);
+ situation.append(head,condition,clock,directive,personalRecommendation,availability,fast,contribution,player,rows,footprint,chronicle,warning);
  const progress=el('div','intel-grid');
  consoleBody.append(situation,progress);
  let progressKey='';
@@ -38,6 +40,10 @@ export function makeIntel(onChange,{reviewWarTable,inspectSector}={}){
     'Regional control: '+(model.control??'none'));
   write(clock,model.resolution===null?'Resolution time unconfirmed.':
     (stale?'Last reported resolution: ':'Next resolution: ')+new Date(model.resolution*1000).toISOString().slice(0,16).replace('T',' ')+' UTC');
+  write(contribution,contributionText(model));
+  chronicle.hidden=!model.legacy;
+  const history=chronicleLines(model,t=>new Date(t).toISOString().slice(0,16).replace('T',' ')+' UTC');
+  const historyKey=JSON.stringify(history);if(chronicleBody.dataset.key!==historyKey){chronicleBody.dataset.key=historyKey;chronicleBody.replaceChildren(...history.map(line=>el('p','intel-empty',line)));}
   write(player,model.pressure===null?'Your Field Ops pressure: unconfirmed':'Your Field Ops pressure: '+model.pressure+'/3');
   directive.hidden=!model.directive;
   write(directive,model.directive?'Shared faction directive (front-wide) · '+model.directive.name+' · '+model.directive.reason:'');
@@ -61,13 +67,20 @@ export function makeIntel(onChange,{reviewWarTable,inspectSector}={}){
      catch{write(warning,'Could not open this sector. Try again.')}
      finally{shortcut.disabled=open.disabled=false}
     };
-    article.append(label,objective,strategy,personal,shared,open);rows.append(article);fast.append(shortcut);
-    cells.set(sector.id,{article,objective,personal,shared,shortcut});
+    const visual=el('div','world-intel-votes');article.append(label,visual,objective,strategy,personal,shared,open);rows.append(article);fast.append(shortcut);
+    cells.set(sector.id,{article,objective,personal,shared,shortcut,visual});
    }
    const parts=cells.get(sector.id);
    parts.shortcut.hidden=!sector.isInRotation;
    parts.article.dataset.available=String(sector.isInRotation);
    parts.personal.dataset.complete=String(sector.personalComplete);
+   const model=sector.presentation,key=JSON.stringify(model);
+   if(parts.visual.dataset.key!==key){
+    parts.visual.dataset.key=key;parts.visual.replaceChildren(el('b','',model.label));
+    const group=el('div','world-intel-tokens');
+    for(const v of [...(model.owner?[{...model.owner,owner:true}]:[]),...model.votes]){const token=el('span',v.owner?'world-intel-owner':'world-intel-vote');const icon=el('img');icon.src=v.sigil;icon.alt=v.name;token.style.setProperty('--token-color',v.color);token.append(icon,el('b','',v.owner?'Owner':v.count+'/2'));group.append(token);}
+    parts.visual.append(group);
+   }
    write(parts.objective,sector.isInRotation?'Available now · '+sector.goal:stale||model.status==='syncing'?'Current rotation not confirmed.':'Not in the current Field Ops rotation.');
    write(parts.personal,'Your PvE objective: '+(sector.personalComplete?'completed':'not yet completed'));
    write(parts.shared,(stale?'Last confirmed window influence: ':'Window influence: ')+sector.windowInfluence+' · '+sector.control);
