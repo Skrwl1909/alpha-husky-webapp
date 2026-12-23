@@ -84,8 +84,57 @@
     busy: false,
     completeDone: false,
     originRevealTimer: null,
-    lastState: null
+    lastState: null,
+    stateActor: undefined,
+    stateRevision: 0
   };
+
+  function requestActor() {
+    const session = global.__ahAlphaAccountSession;
+    const token = session?.sessionToken || session?.session_token;
+    const tg = global.Telegram?.WebApp;
+    return token ? "session:" + token : tg?.initData ? "telegram:" + tg.initData + ":" + String(tg.initDataUnsafe?.user?.id || "") : session || null;
+  }
+
+  function publishOrigin(value) {
+    const origin = asText(value);
+    try { if (origin) localStorage.setItem("ah_origin_mark", origin); else localStorage.removeItem("ah_origin_mark"); } catch (_) {}
+    try { global.AH_ORIGIN_MARK = origin; } catch (_) {}
+  }
+
+  function syncActor() {
+    const actor = requestActor();
+    if (S.stateActor !== actor) {
+      S.stateActor = actor;
+      ++S.stateRevision;
+      S.lastState = null;
+      publishOrigin(null);
+      S.checked = false;
+      S.openedOnce = false;
+      S.selectedOrigin = "";
+      if (S.open) { S.completeDone = true; close(); }
+      S.completeDone = false;
+    }
+    return actor;
+  }
+
+  function notifyState() {
+    try { global.StoryDelivery?.refreshHub?.("awakening_state"); } catch (_) {}
+  }
+
+  // Both /awakening/state and /awakening/complete on BE63 explicitly return
+  // completed. Skip is a terminal Awakening record, not an unfinished origin.
+  // Never let an older read restore an already confirmed completion.
+  function acceptState(out, actor) {
+    if (actor !== requestActor() || actor !== S.stateActor || out?.ok !== true ||
+        typeof out.completed !== "boolean") return false;
+    if (S.lastState?.completed === true && !out.completed) return false;
+    S.lastState = Object.assign({}, S.lastState || {}, out, out.completed ? { should_show: false } : {});
+    // An idempotent response may contain a different mark or a prior skip.
+    // The Oath profile must use only the server's persisted origin.
+    publishOrigin(out.completed ? out.origin_mark : null);
+    return true;
+  }
 
   function log(...args) {
     if (S.dbg) {
@@ -895,7 +944,8 @@
   }
 
   async function complete(skipped) {
-    if (S.completeDone || S.busy) return;
+    const actor = syncActor();
+    if (!S.open || S.completeDone || S.busy) return;
     setBusy(true);
     setNotice("");
 
@@ -904,16 +954,19 @@
         ? { skipped: true }
         : { origin_mark: S.selectedOrigin, skipped: false };
       const out = await S.apiPost("/webapp/awakening/complete", payload);
-      if (!out || out.ok === false) throw new Error(out?.reason || "AWAKENING_COMPLETE_FAILED");
-      if (!skipped && S.selectedOrigin) {
-        try { localStorage.setItem("ah_origin_mark", S.selectedOrigin); } catch (_) {}
-        try { global.AH_ORIGIN_MARK = S.selectedOrigin; } catch (_) {}
-      }
+      if (actor !== requestActor() || actor !== S.stateActor) return;
+      if (out?.completed !== true || !acceptState(out, actor)) throw new Error(out?.reason || "AWAKENING_COMPLETE_FAILED");
+      ++S.stateRevision;
       S.completeDone = true;
+      S.checked = true;
       close();
+      notifyState();
+      // Reuse the regular read-only continuity refresh after the successful write.
+      try { void global.FtueContinuity?.onPresentationClosed?.("awakening_complete"); } catch (_) {}
       toast("Awakening recorded.");
       haptic("success");
       setTimeout(() => {
+        if (actor !== requestActor()) return;
         Promise.resolve()
           .then(() => global.Oath?.checkAndOpen?.({ force: true, afterAwakening: true }))
           .then((opened) => {
@@ -924,6 +977,7 @@
           .catch((err) => log("oath check skipped", err));
       }, 220);
     } catch (err) {
+      if (actor !== requestActor() || actor !== S.stateActor) return;
       log("complete failed", err);
       S.completeDone = false;
       setBusy(false);
@@ -941,6 +995,8 @@
 
   function open(state, options) {
     options = options || {};
+    syncActor();
+    if (S.lastState?.completed === true || state?.completed === true) return false;
     if (global.Callsign?.isPending?.() || document.body.classList.contains("ah-callsign-open")) return false;
     if (S.open) return false;
     if (S.openedOnce && !options.resume && !options.force) return false;
@@ -1011,13 +1067,22 @@
 
   async function checkState(options) {
     options = options || {};
+    const actor = syncActor();
     if (!options.force && S.checked) return;
     if (typeof S.apiPost !== "function") return;
+    const revision = ++S.stateRevision;
+    const current = () => actor === requestActor() && actor === S.stateActor && revision === S.stateRevision;
     try {
       const out = await S.apiPost("/webapp/awakening/state", {});
-      if (!out || out.ok === false) return;
-      S.lastState = out;
+      if (!current() || !acceptState(out, actor)) return;
+      notifyState();
+      if (out.completed === true) {
+        S.checked = true;
+        if (S.open && !S.busy) { S.completeDone = true; close(); }
+        return false;
+      }
       const tutorial = await readTutorial();
+      if (!current() || S.lastState?.completed) return;
       const enrollmentKnown = !!(tutorial && tutorial.first_signal && typeof tutorial.first_signal === "object")
         || out.fresh_enrolled === true
         || out.enrolled === true
@@ -1026,13 +1091,13 @@
         || !!out.origin_mark;
       if (!enrollmentKnown && !options.force) {
         if (!options._retried) {
-          setTimeout(() => { void checkState({ _retried: true }); }, 400);
+          setTimeout(() => { if (current()) void checkState({ _retried: true }); }, 400);
         }
         return;
       }
       S.checked = true;
       if (!isFreshEligible(out, tutorial)) return;
-      open(out, { resume: !!options.resume, force: !!options.force });
+      return open(out, { resume: !!options.resume, force: !!options.force });
     } catch (err) {
       log("state skipped", err);
     }
@@ -1058,7 +1123,7 @@
     close,
     checkState,
     isFreshEligible,
-    getState: () => S.lastState,
+    getState: () => { syncActor(); return S.lastState; },
     isOpen: () => !!S.open
   };
   global.Awakening = API;

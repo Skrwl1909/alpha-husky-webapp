@@ -5,7 +5,7 @@
   let _dbg = false;
   let _state = null;
   let _stateLoadedAt = 0;
-  let _stateScope = null, _identityRequest = null, _identityError = false;
+  let _stateScope = null, _identityRequest = null, _identityErrorScope = null;
   const scope = () => {
     const session=window.__ahAlphaAccountSession || null;
     const token=String(session?.sessionToken || session?.session_token || "");
@@ -15,7 +15,7 @@
   const sameScope = (a,b=scope()) => !!a && !!b && a.every((part,i)=>part===b[i]);
   const emitIdentity = () => window.dispatchEvent(new Event("ah:wallet-identity-changed"));
   function resetIdentity() {
-    _state=null;_stateLoadedAt=0;_stateScope=null;_identityRequest=null;_identityError=false;
+    _state=null;_stateLoadedAt=0;_stateScope=null;_identityRequest=null;_identityErrorScope=null;
     emitIdentity();
   }
   function syncIdentityScope() {
@@ -23,18 +23,21 @@
   }
   function acceptSupportState(value, requestScope=scope()) {
     if (!sameScope(requestScope)) return false;
-    _state=value;_stateLoadedAt=Date.now();_stateScope=requestScope;_identityError=false;
+    _state=value;_stateLoadedAt=Date.now();_stateScope=requestScope;_identityErrorScope=null;
     emitIdentity();return true;
   }
   function getWalletIdentity() {
     syncIdentityScope();
     const token=_state?.token;
-    if (_identityRequest && sameScope(_identityRequest.scope) && !_state) return {status:"checking",verifiedHowl:false};
-    if (!sameScope(_stateScope) || typeof token?.linked !== "boolean") return {status:_identityError?"unavailable":"checking",verifiedHowl:false};
+    const pending=!!_identityRequest&&sameScope(_identityRequest.scope)&&!_identityRequest.accepted;
+    const failed=sameScope(_identityErrorScope);
+    if (!sameScope(_stateScope) || typeof token?.linked !== "boolean")
+      return {status:pending||!failed?"checking":"unavailable",freshness:pending||!failed?"pending":"failed",verifiedHowl:false};
+    const freshness=pending||failed||Date.now()-_stateLoadedAt>=SUPPORT_STATE_STALE_MS?"stale":"confirmed";
     const verifiedHowl=token.linked===true && (token.verifiedLinked===true || token.verified===true)
        && token.howlKnown===true && Number(token.checkedAt)>0 && Number(token.tier)>0
        && token.configured===true && token.enabled===true && token.requiresRefresh!==true;
-    return {status:token.linked?"connected":"disconnected",verifiedHowl};
+    return {status:token.linked?"connected":"disconnected",freshness,verifiedHowl:freshness==="confirmed"&&verifiedHowl};
   }
   let _openingPhantom = false;
   let _howlPayBusy = "";
@@ -740,15 +743,17 @@ It makes your presence visible.</div>
     const apiPost=getApiPost();
     if (!apiPost) throw new Error("NO_API_POST");
     const job={scope:requestScope,promise:null};
-    _identityRequest=job;_identityError=false;emitIdentity();
+    _identityRequest=job;_identityErrorScope=null;emitIdentity();
     job.promise=Promise.resolve().then(async()=>{
       const out=await apiPost("/webapp/supporter/state",{});
       if (out?.ok!==true || typeof out.support?.token?.linked!=="boolean") throw new Error("SUPPORT_STATE_FAILED");
+      if (!sameScope(requestScope)) throw new Error("ACCOUNT_CHANGED");
+      job.accepted=true;
       if (!acceptSupportState(out.support,requestScope)) throw new Error("ACCOUNT_CHANGED");
       renderState(_state,opts);
       return _state;
     }).catch(error=>{
-      if(sameScope(requestScope)&&_identityRequest===job){_identityError=true;emitIdentity();}
+      if(sameScope(requestScope)&&_identityRequest===job){_identityErrorScope=requestScope;emitIdentity();}
       throw error;
     }).finally(()=>{
       if (_identityRequest===job){_identityRequest=null;emitIdentity();}

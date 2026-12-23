@@ -117,3 +117,24 @@ for(const member of roles){
  assert.equal(get(front,foundation,member).sector,'defense_line');
 }
 console.log('PASS Command candidate: server rotation, first clear, faction/unused vote, capped/used/unknown/unbound, saved run, expired or unsupported, durable PvE independent (isolated fixture)');
+
+// Hybrid front: map-only tones are sourced from the canonical identity rows,
+// not global rebranding. Countdown is presentation-only; no vote or owner change.
+const {conflictWindow,neutralMapTone}=await import('../world-map-v3/24v-rc1/js/shattered-front.js');
+const mapPalette={inner_howl:'#4CC3F7',echo_wardens:'#E2BD5A',pack_burners:'#E6803A',rogue_byte:'#DC4C58'};
+const oldPalette={inner_howl:'#40c4ff',echo_wardens:'#ffd34d',pack_burners:'#ff7a1a',rogue_byte:'#ff3b3b'};
+for(const [slug,tone] of Object.entries(mapPalette)){
+ const f=factionAppearance(slug);assert.equal(f.mapTone,tone);assert.equal(f.color,oldPalette[slug]);assert.match(f.sigil,new RegExp('/images/factions/'+slug+'_40.webp$'));
+}
+assert.equal(neutralMapTone,'#8EA6B2');
+{const now=1800000000,end=now+3600;
+assert.deepEqual(conflictWindow({resolution:end},now),{state:'open',text:'Resolves in 1h 00m',exact:new Date(end*1000).toISOString().slice(0,16).replace('T',' ')+' UTC',urgent:true});
+assert.equal(conflictWindow({resolution:now+8*3600},now).urgent,false);
+assert.equal(conflictWindow({resolution:now+172800},now).text,'Resolves in 2d 0h');
+assert.equal(conflictWindow({resolution:end,syncPending:true},now).state,'stale');
+assert.equal(conflictWindow({resolution:end,stale:true},now).state,'stale');
+assert.equal(conflictWindow({resolution:now},now).state,'elapsed');
+assert.equal(conflictWindow({resolution:NaN},now).state,'unknown');
+assert.equal(conflictWindow(null,now).state,'unknown');
+}
+console.log('PASS Hybrid: canonical branding unchanged, approved map-only tones, countdown/pending/stale/elapsed/unknown semantics');

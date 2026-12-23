@@ -1,5 +1,5 @@
-import {projectFrontier,ACCESS_LABELS,attachFrontierProgression} from './progression.js?v=player-impact-v1';
-import {projectWorldIntel,personalConsequence,contributionText,chronicleLines} from './world-intel.mjs?v=player-impact-v1';
+import {projectFrontier,ACCESS_LABELS,attachFrontierProgression} from './progression.js?v=hybrid-front-v1';
+import {projectWorldIntel,personalConsequence,contributionText,chronicleLines} from './world-intel.mjs?v=hybrid-front-v1';
 const embedded=new URLSearchParams(location.search).get('embedded')==='1';
 const QA_PROFILES={}; // QA profiles intentionally excluded from game runtime
 const el=(tag,cls,txt)=>{let x=document.createElement(tag);if(cls)x.className=cls;if(txt!=null)x.textContent=txt;return x};
@@ -78,7 +78,7 @@ export function makeIntel(onChange,{reviewWarTable,inspectSector}={}){
    if(parts.visual.dataset.key!==key){
     parts.visual.dataset.key=key;parts.visual.replaceChildren(el('b','',model.label));
     const group=el('div','world-intel-tokens');
-    for(const v of [...(model.owner?[{...model.owner,owner:true}]:[]),...model.votes]){const token=el('span',v.owner?'world-intel-owner':'world-intel-vote');const icon=el('img');icon.src=v.sigil;icon.alt=v.name;token.style.setProperty('--token-color',v.color);token.append(icon,el('b','',v.owner?'Owner':v.count+'/2'));group.append(token);}
+    for(const v of [...(model.owner?[{...model.owner,owner:true}]:[]),...model.votes]){const token=el('span',v.owner?'world-intel-owner':'world-intel-vote');const icon=el('img');icon.src=v.sigil;icon.alt=v.name;token.style.setProperty('--token-color',v.mapTone||v.color);token.append(icon,el('b','',v.owner?'Owner':v.count+'/2'));group.append(token);}
     parts.visual.append(group);
    }
    write(parts.objective,sector.isInRotation?'Available now · '+sector.goal:stale||model.status==='syncing'?'Current rotation not confirmed.':'Not in the current Field Ops rotation.');

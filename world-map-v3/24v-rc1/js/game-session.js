@@ -1,8 +1,8 @@
 // Read-only projection and single-flight native routing. No credentials leave the host.
-import {projectFrontier,REGION_NODES,NODE_IDS} from './progression.js?v=player-impact-v1';
-import {projectFieldFootprint} from './world-intel.mjs?v=player-impact-v1';
-import {parseFront} from "./shattered-front.js?v=player-impact-v1";
-import {reviewFrontSector} from "./frontier-command.mjs?v=2";
+import {projectFrontier,REGION_NODES,NODE_IDS} from './progression.js?v=hybrid-front-v1';
+import {projectFieldFootprint} from './world-intel.mjs?v=hybrid-front-v1';
+import {parseFront} from "./shattered-front.js?v=hybrid-front-v1";
+import {reviewFrontSector} from "./frontier-command.mjs?v=hybrid-front-v1";
 const safe=fn=>{try{return fn()}catch{return null}};
 const read=fn=>{try{return Promise.resolve(fn())}catch(error){return Promise.reject(error)}};
 const denied=r=>[401,403].includes(r?.status??r?.statusCode)||['unauthorized','forbidden','http_401','http_403'].includes(String(r?.code??r?.data?.code??r?.message??'').toLowerCase());
