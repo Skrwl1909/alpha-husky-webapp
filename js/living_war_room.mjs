@@ -1,6 +1,6 @@
 import {lunarThreeClockView} from '../world-map-v3/24v-rc1/js/lunar-intel.mjs?v=3';
-import {factionAppearance,parseFront} from '../world-map-v3/24v-rc1/js/shattered-front.js?v=5';
-import {projectWorldIntel,factionDirectiveContext,projectFieldFootprint,personalConsequence} from '../world-map-v3/24v-rc1/js/world-intel.mjs?v=5';
+import {factionAppearance,parseFront} from '../world-map-v3/24v-rc1/js/shattered-front.js?v=player-impact-v1';
+import {projectWorldIntel,factionDirectiveContext,projectFieldFootprint,personalConsequence,contributionText,chronicleLines} from '../world-map-v3/24v-rc1/js/world-intel.mjs?v=player-impact-v1';
 import {frontReadDenied,readyFrontSector,reviewFrontSector} from '../world-map-v3/24v-rc1/js/frontier-command.mjs?v=2';
 
 const doctrine=Object.freeze({
@@ -52,7 +52,7 @@ export function mountWarRoom(root,{read,readFoundation,open,scope,faction,onRetu
  const chronicleTitle=node('small','lwr-tag','FACTION CHRONICLE · CONFIRMED RESOLUTIONS');
  const chronicleBody=node('div');chronicle.append(chronicleTitle,chronicleBody);
  const sectorDetail=node('div','lwr-sector-detail');
- const note=node('p','lwr-note','Personal PvE completion persists separately. One account’s qualifying contribution per 48-hour window; your own remaining contribution and latest vote are not exposed by the server.');
+ const note=node('p','lwr-note','Your contribution for this window is unconfirmed.');
  const actions=node('div','lwr-actions');
  const refreshBtn=button('Refresh situation',()=>{void refresh();void refreshReceipt();});
  actions.append(refreshBtn);
@@ -62,7 +62,7 @@ export function mountWarRoom(root,{read,readFoundation,open,scope,faction,onRetu
   row.append(node('small','lwr-tag',label),value);return {row,value};
  });
  lunarPanel.append(node('h3',null,'Lunar Intel'),...lunarRows.map(x=>x.row),node('p','lwr-note','Independent clocks. Moon phase does not alter sector control or battle rules.'));
- root.replaceChildren(header,motto,message,command,receiptPanel,grid,sectorDetail,note,chronicle,lunarPanel,actions);
+ root.replaceChildren(header,motto,message,command,note,grid,sectorDetail,receiptPanel,chronicle,lunarPanel,actions);
  const utc=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'UTC'});
  const at=t=>utc.format(new Date(t))+' UTC';
  let lunarCache='',lunarTimer=null;
@@ -100,18 +100,10 @@ export function mountWarRoom(root,{read,readFoundation,open,scope,faction,onRetu
    (data.resolution?' · Resolves '+new Date(data.resolution*1000).toISOString().slice(0,16).replace('T',' ')+' UTC':''):labels[state];
   const history=data?.legacy;
   chronicle.hidden=!history;
-  const entries=history?.chronicle??[];
-  const copy=entries.map(e=>{
-   const sector=data.sectors.find(s=>s.id===e.sector)?.name??e.sector;
-   const owner=factionAppearance(e.owner)?.name,prior=factionAppearance(e.previousOwner)?.name;
-   const label=e.outcome==='captured'?owner+' secured the sector'+(prior?' from '+prior:''):e.outcome==='maintained'?owner+' held the sector':e.outcome==='draw'?'Conflict ended in a draw':(prior??'Prior')+' control expired · '+(e.outcome==='expired_no_activity'?'no activity':'threshold not reached');
-   return sector+' · '+label+' · '+at(e.resolvedAt*1000);
-  });
-  if(history&&!copy.length)copy.push(history.sealedThrough<history.firstWindow?'No confirmed historical outcome yet. The chronicle starts with the next complete conflict window after activation.':'No recorded decisive outcome yet.');
-  if(history&&(data.status!=='confirmed'||history.pending))copy.unshift('Last confirmed history · newer resolutions may not yet be available.');
+  const copy=chronicleLines(data,at);
   const chronicleKey=JSON.stringify(copy);
   if(chronicleBody.dataset.key!==chronicleKey){chronicleBody.dataset.key=chronicleKey;chronicleBody.replaceChildren(...copy.map(x=>node('p',null,x)));}
-  note.textContent=history?.footprint?'Personal PvE completion and individual recorded contribution are separate from faction control.':'Personal PvE completion persists separately. One account’s qualifying contribution per 48-hour window; your own remaining contribution and latest vote are not exposed by the server.';
+  note.textContent=contributionText(data);
   const next=problem||status||labels.error;
   if(message.textContent!==next)message.textContent=next;
   refreshBtn.disabled=busy||inTactical||state==='changed';
@@ -133,6 +125,8 @@ export function mountWarRoom(root,{read,readFoundation,open,scope,faction,onRetu
     if(i===1&&data.personalRecommendation)command.append(node('small','lwr-tag','OTHER AVAILABLE OPERATIONS'));
     const line=node('div',i===0?'lwr-primary':'lwr-alternative');
     line.append(node('strong',null,item.name),node('p',null,item.goal+(item.personalComplete?'':' Your personal objective is still open.')));
+    if(item.factionInfluence[faction]===2)line.append(node('p','lwr-note','Your faction has reached this sector’s threshold; control is not yet resolved.'));
+    else if(data?.contribution?.used&&!item.personalComplete)line.append(node('p','lwr-note','Your window contribution is used; this remains a personal objective.'));
     const review=button('Review '+item.name,()=>void reviewSector(item.id));
     review.classList.add(i===0?'primary':'ghost');review.disabled=busy||inTactical;
     review.dataset.lwrSector=item.id;
@@ -141,12 +135,16 @@ export function mountWarRoom(root,{read,readFoundation,open,scope,faction,onRetu
   }else command.append(node('p',null,data?.status==='confirmed'?'No sector operation is confirmed in this rotation. Review the situation without committing to an operation.':'No operation can be recommended until the current rotation is verified.'));
   grid.replaceChildren();
   for(const item of data?.sectors||[]){
-   const card=node('button','lwr-sector');card.type='button';card.dataset.state=item.state;
+   const card=node('button','lwr-sector');card.type='button';card.dataset.state=item.presentation.state;
    const owner=factionAppearance(item.owner);if(owner){card.dataset.owner=item.owner;card.style.setProperty('--sector-owner',owner.color);}
    card.setAttribute('aria-pressed',String(item.id===selected));
    card.addEventListener('click',()=>{selected=item.id;draw();grid.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});});
    if(item.id===selected)card.dataset.lwrSelected='true';
-   card.append(node('strong',null,item.name),node('span',null,item.control),node('span',null,'Window influence: '+item.windowInfluence),
+   const ownership=node('span','lwr-control',item.control);
+   if(owner){const icon=node('img');icon.src=owner.sigil;icon.alt='';ownership.prepend(icon);}
+   const votes=node('span','lwr-votes');
+   for(const v of item.presentation.votes){const token=node('span','lwr-vote');const image=node('img');image.src=v.sigil;image.alt=v.name;token.style.setProperty('--vote-color',v.color);token.append(image,node('b',null,v.count+'/2'));votes.append(token);}
+   card.append(node('strong',null,item.name),ownership,node('span','lwr-window-label',item.presentation.label),votes,node('span',null,'Window influence: '+item.windowInfluence),
     node('span',null,item.personalComplete?'Your PvE: completed':'Your PvE: not yet completed'),
     node('span','lwr-availability',item.isInRotation?'In rotation':data.status==='confirmed'?'Not in rotation':'Availability unconfirmed'));
    grid.append(card);

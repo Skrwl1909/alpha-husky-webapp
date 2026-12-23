@@ -423,11 +423,12 @@ export async function open(missionId?: string, defense?: {state:ArenaState; id:s
   }
   const el = ensureRoot();
   const hostWindow = window as Window & { Arena?: { open?: (options: { petId?: string; tab: "passives"; onReturn: () => void }) => unknown } };
-  const { FieldRecord: fieldRecord, Forge: forge, HomeNav: homeNav, RewardGuide: rewardGuide, Inventory: inventory, Badges: badges, openFramesModal, ensureArenaLoaded } = window as Window & {
+  const { FieldRecord: fieldRecord, Forge: forge, HomeNav: homeNav, RewardGuide: rewardGuide, Inventory: inventory, Badges: badges, openFramesModal, ensureArenaLoaded, MapSectionsV2: mapSections } = window as Window & {
     FieldRecord?: { openSelf?: (options: { focusService: boolean }) => Promise<boolean> };
     ensureArenaLoaded?: () => Promise<unknown>;
     Inventory?: { open?: (itemId?: string) => Promise<unknown> };
-    HomeNav?: { openInventory?: () => unknown; openForge?: () => unknown; openQuests?: () => unknown; openHub?: () => unknown };
+    HomeNav?: { openInventory?: () => unknown; openForge?: () => unknown; openQuests?: () => unknown; openHub?: () => unknown; openMap?: () => unknown };
+    MapSectionsV2?: {prepareImpactSector?: (sector: string) => boolean};
     RewardGuide?: { openFromHub?: () => boolean };
     Forge?: HostBridge["forge"];
     openFramesModal?: () => unknown;
@@ -435,6 +436,14 @@ export async function open(missionId?: string, defense?: {state:ArenaState; id:s
   };
   setHost({
     requestClose: closeView,
+    openWorldImpact: typeof homeNav?.openMap === "function" && typeof mapSections?.prepareImpactSector === "function" ? sector => {
+      const state=useBattleStore.getState();
+      if(state.screen!=="results"||state.busy||state.progressionCommitPending||state.fieldResult?.runId!==state.currentRunKey)return;
+      closeView();
+      if(M.isOpen)return;
+      mapSections.prepareImpactSector?.(sector);
+      void homeNav.openMap?.();
+    } : undefined,
     openRewardGuide: typeof homeNav?.openHub === "function" && typeof rewardGuide?.openFromHub === "function" ? () => {
       closeView();
       homeNav.openHub?.();

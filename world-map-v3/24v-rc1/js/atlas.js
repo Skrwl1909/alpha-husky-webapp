@@ -128,9 +128,19 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
     const p=coord(a),q=coord(b);ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);
    }
    ctx.lineWidth=3.5;ctx.strokeStyle='#0a131deb';ctx.stroke();
-   ctx.globalAlpha=s.state==='contested'||s.color?.length?1:.72;
-   ctx.setLineDash(s.state==='contested'?[5,4]:s.state==='neutral'?[1.2,3.2]:[]);
-   ctx.lineWidth=s.state==='contested'?2:1.45;ctx.strokeStyle=s.state==='contested'?'#f3f8fb':s.color||'#aec6d1';ctx.stroke();ctx.restore();
+   // Only fill a completely visible ring; never paint through an occluding
+   // landmark. Owner fill is independent of votes in the open window.
+   if(s.ownerColor&&ring.length>=3&&ring.every(([,visible])=>visible)){
+    ctx.save();ctx.beginPath();for(const [a] of ring){const p=coord(a);ctx.lineTo(p.x,p.y);}ctx.closePath();
+    ctx.globalAlpha=.13;ctx.fillStyle=s.ownerColor;ctx.fill();ctx.restore();
+    ctx.beginPath();for(let i=0;i<ring.length;i++){const p=coord(ring[i][0]),q=coord(ring[(i+1)%ring.length][0]);ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);}
+   }
+   if(s.ownerColor){ctx.globalAlpha=.78;ctx.strokeStyle=s.ownerColor;ctx.lineWidth=2.6;ctx.stroke();ctx.globalAlpha=1;}
+   ctx.globalAlpha=s.state==='neutral'?.72:1;
+   const disputed=s.state==='contested',building=s.state==='building'||s.state==='threshold';
+   ctx.setLineDash(disputed?[6,4]:building?[4,4]:s.state==='neutral'?[1.2,3.2]:[]);
+   ctx.lineWidth=disputed||s.state==='threshold'?2:1.45;
+   ctx.strokeStyle=disputed?'#f3f8fb':s.tint||s.ownerColor||'#aec6d1';ctx.stroke();ctx.restore();
   }
  }
  return {kind:'Atlas · '+frames.length+' rendered 3D views',data:meta,setIntel(value){intel=value},setTerritory(value){if(JSON.stringify(value)!==JSON.stringify(territory)){territory=value;territoryRevision++;}},render(state,t,phase,dt,motion,interactive=false){let next=nearest(state);desired=next;

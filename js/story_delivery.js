@@ -315,7 +315,7 @@
     scf = scf || {};
     return {
       kind: asText(scf.ctaKind) || "campaign_mark",
-      title: asText(scf.goLabel) || asText(scf.nextAction) || "Continue",
+      title: scf.ctaKind === "world_objective" ? asText(scf.situation) : asText(scf.goLabel) || asText(scf.nextAction) || "Continue",
       subtitle: asText(scf.why),
       badge: asText(scf.nextLead) || "SIGNAL",
       target: scf.target || null,
@@ -372,7 +372,7 @@
     return {
       breach: asText(t.breach).toLowerCase() || "unknown",
       recover: asText(t.recover).toLowerCase() || "unknown",
-      saved: t.saved === true, reviewAvailable: t.reviewAvailable === true
+      saved: t.saved === true, reviewAvailable: t.reviewAvailable === true, worldObjective: t.worldObjective || null
     };
   }
 
@@ -472,7 +472,7 @@
     var primary = ctaPrimary(inputs);
     var kind = ctaKindOf(primary);
     // A historical cleared mission does not establish replay eligibility.
-    if (kind === "tactical_recover_replay" || (kind === "tactical_review" && !tac.reviewAvailable) || (kind === "tactical_breach" && tac.breach !== "available")) { primary = null; kind = ""; }
+    if (kind === "world_objective" || kind === "tactical_recover_replay" || (kind === "tactical_review" && !tac.reviewAvailable) || (kind === "tactical_breach" && tac.breach !== "available")) { primary = null; kind = ""; }
     var firstSession = isFirstSession(fs, camp);
     var awakening = awakeningOf(inputs);
     var awakeningEligible = false;
@@ -615,6 +615,13 @@
         ctaKind: "tactical_discovery",
         goLabel: "FIND TACTICAL OPS"
       });
+    }
+    var worldGoal = tac.worldObjective;
+    if (!holdTactical && tacticalAccess && worldGoal && worldGoal.expiresAt > Date.now()/1000 &&
+        (worldGoal.kind === "faction" || !primary || ["tactical_review","bloodmoon_live","fortress_ready","node_hot","node_contested"].includes(kind))) {
+      return frame({id:"S-WORLD-OBJECTIVE", situation:worldGoal.title,
+        why:worldGoal.reason, nextLead:"SHATTERED FRONT", nextAction:"View sector", goLabel:"View sector",
+        ctaKind:"world_objective", target:{type:"world_objective",sector:worldGoal.sector,missionId:worldGoal.missionId,kind:worldGoal.kind}});
     }
     if (!holdTactical && (kind === "tactical_breach" || tac.breach === "available")) {
       return frame({
@@ -856,6 +863,7 @@
     // A newly confirmed accepted run must not be masked by optional, asynchronously
     // refreshed personal suggestions from the previous snapshot.
     if (base.id === "S-TO-REVIEW" && tacticalOf(inputs).saved) return base;
+    if (base.id === "S-WORLD-OBJECTIVE" && !global.FirstSessionSpine?.view(inputs)?.active) return base;
     var next = resolveNextMove(inputs, base);
     if (next) return next;
     // A completed attempt or an explicit dismissal must not revive the old discovery prompt.
@@ -1266,7 +1274,10 @@
           buttons.forEach(el => { el.disabled = true; });
           var message = "";
           try {
-            if (!await refreshReturnState(selected)) throw new Error("refresh");
+            // The strategic target is revalidated by the same canonical CTA refresh;
+            // do not wait for unrelated inventory/quest discovery reads.
+            var worldRoute = selected.target?.type === "world_objective";
+            if (!await (worldRoute ? refreshReturn() : refreshReturnState(selected))) throw new Error("refresh");
             if (nav.visit !== hubActivityVisit || !hubVisible()) return;
             var freshInputs = gatherInputs(), fresh = resolve(freshInputs);
             var available = hubActivityChoices(fresh, freshInputs);
@@ -1277,7 +1288,7 @@
               if (fresh.nextMove) result = await openConfirmedNextMove(fresh.nextMove, { fromHub: true });
               else if (fresh.id === "S-CAMPAIGN-MARK" && isMarkHandoffPending(campaignOf(freshInputs)))
                 result = await continueConfirmedReturn(freshInputs, fresh);
-              else result = await global.CTA?.openTarget?.(fresh.target);
+              else result = await global.CTA?.openTarget?.(fresh.target, {confirmedStoryTarget:worldRoute});
             } else if (selected.id === "resume" || selected.id === "tactical") {
               nav.tactical = true;
               result = await global.Missions?.openTacticalOps?.({ hubActivity: true });

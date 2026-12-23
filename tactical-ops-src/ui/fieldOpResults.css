@@ -502,3 +502,13 @@
   #tacticalOpsRoot .t-field-results:not(.t-special-field-results) .t-fr-impact :is(.t-fr-impact-overline,.t-fr-impact-title,p,.t-fr-pressure-change small,.t-fr-pressure-change strong,.t-fr-pressure-change svg){color:CanvasText}
   #tacticalOpsRoot .t-field-results:not(.t-special-field-results) .t-fr-impact .t-fr-pressure-change>span{background:Canvas;border-color:CanvasText;box-shadow:none}
 }
+
+/* Personal battle receipt vs the shared, current conflict snapshot. */
+#tacticalOpsRoot .t-field-results .t-fr-world-impact{border-left-color:#79d4d2;padding-left:10px}
+#tacticalOpsRoot .t-fr-world-impact p,#tacticalOpsRoot .t-fr-world-impact small{overflow-wrap:anywhere;line-height:1.35}
+#tacticalOpsRoot .t-fr-world-impact[data-contribution="recorded"]>strong{color:#b5f3df}
+#tacticalOpsRoot .t-fr-world-window{margin:8px 0;padding:8px 10px;border:1px solid #517c85;background:#112b34}
+#tacticalOpsRoot .t-fr-world-window small,#tacticalOpsRoot .t-fr-world-window b{display:block}
+#tacticalOpsRoot .t-fr-world-window b{color:#dcf7ee;font-size:16px}
+#tacticalOpsRoot .t-fr-world-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+#tacticalOpsRoot .t-fr-world-actions .t-btn{min-height:44px;flex:1 1 130px;white-space:normal}

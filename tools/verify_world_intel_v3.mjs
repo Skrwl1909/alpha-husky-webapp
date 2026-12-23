@@ -43,3 +43,77 @@ for(const faction of ['inner_howl','rogue_byte','echo_wardens','pack_burners']){
 assert.equal(a.personalRecommendation,null);assert.equal(b.personalRecommendation.id,'recon_outpost');
 assert.equal(factionDirectiveContext(projectWorldIntel({shatteredFront:{...front,stale:true}},now),'rogue_byte'),null);
 console.log('PASS shared directive stable regardless of private completion/order; per-faction tally independent, capped / zero / unbound / expired');
+import {parseFront,sectorPresentation,factionAppearance} from '../world-map-v3/24v-rc1/js/shattered-front.js';
+import {contributionText,chronicleLines} from '../world-map-v3/24v-rc1/js/world-intel.mjs';
+const roles=['inner_howl','rogue_byte','echo_wardens','pack_burners'];
+const colors=['#40c4ff','#ff3b3b','#ffd34d','#ff7a1a'];
+for(let i=0;i<4;i++){
+ const f=roles[i];assert.equal(factionAppearance(f).color,colors[i]);
+ for(const n of [1,2]){
+  const p=sectorPresentation({state:'active',owner:null,influence:[[f,n]]});
+  assert.equal(p.owner,null);assert.equal(p.state,n===1?'building':'threshold');assert.equal(p.votes[0].count,n);
+  const occupied=sectorPresentation({state:'controlled',owner:f,influence:[[roles[(i+1)%4],n]]});
+  assert.equal(occupied.owner.name,factionAppearance(f).name);assert.equal(occupied.state,n===1?'building':'threshold');
+ }
+ const disputed=sectorPresentation({state:'contested',owner:f,influence:[[f,1],[roles[(i+1)%4],2]]});
+ assert.equal(disputed.state,'contested');assert.equal(disputed.owner.name,factionAppearance(f).name);
+}
+assert.equal(sectorPresentation({state:'neutral',owner:null,influence:[]}).state,'neutral');
+assert.equal(sectorPresentation({state:'contested',owner:null,influence:[]}).state,'contested');
+const W=10405,resolve=(W+1)*172800;
+const ids=['signal_recovery','defense_line','recon_outpost','supply_approach'];
+const missions=['field-relay-recovery','field-relay-hold','field-relay-intercept','field-rearguard'];
+const raw={schema:'shattered-front.v1',available:true,nextResolutionAt:resolve,dominantFaction:null,sectors:ids.map((sector,i)=>({sector,state:'neutral',owner:null,influence:{},missionId:missions[i],personalObjectiveComplete:false,fieldRotationAvailable:true}))};
+const privateState={window:W,limit:1,used:true,sector:ids[2],recordedFaction:roles[1]};
+for(const [valid,expected] of [[privateState,/recorded: Rogue Byte · Recon Outpost/],[{...privateState,window:W-1},/not confirmed/],[{...privateState,limit:2},/not confirmed/],[{...privateState,used:false},/not confirmed/],[{window:W,limit:1,used:false,sector:null,recordedFaction:null},/unused/],[undefined,/not confirmed/]]){
+ const view=projectWorldIntel({shatteredFront:parseFront({...raw,myContribution:valid})},resolve-1);assert.match(contributionText(view),expected);
+ assert.match(contributionText(projectWorldIntel({shatteredFront:parseFront({...raw,myContribution:valid})},resolve)),/unconfirmed/);
+}
+assert.equal(chronicleLines({legacy:{chronicle:[],firstWindow:W,sealedThrough:W-1},status:'confirmed'},value=>new Date(value).toISOString())[0],'No confirmed historical outcome yet. First complete window resolves '+new Date(resolve*1000).toISOString()+'.');
+console.log('PASS Player Impact: canonical faction colors, 4 factions × 1/2 and 2/2, independent owner/current vote, contested no tally and valid current-window private projection only');
+
+import {actionableWorldObjective} from '../world-map-v3/24v-rc1/js/world-intel.mjs';
+const current=resolve-60;
+const unused={window:W,limit:1,used:false,sector:null,recordedFaction:null};
+const actualFront=(overrides={},changes={})=>parseFront({...raw,...overrides,sectors:raw.sectors.map(s=>({...s,...(changes[s.sector]||{})}))});
+const foundation={version:1,completed:true,foundationStage:'completed',operations:{},operationAuthority:{version:1,missionIds:missions},
+ fieldOps:{board:{reportVersion:3,cycleId:41,nextRotationAt:current+120,activeMissionIds:missions.slice(0,2)},rotationProgress:{cycleId:41,clearedMissionIds:[]},commander:{unlockedDirectiveTiers:['standard']}}};
+const clone=x=>structuredClone(x);
+const get=(f=actualFront({myContribution:unused}),p=foundation,m='rogue_byte',time=current)=>actionableWorldObjective(f,p,m,time);
+assert.equal(get().kind,'faction');
+assert.equal(get().missionId,missions[0]);
+const capped=actualFront({myContribution:unused},{signal_recovery:{influence:{rogue_byte:2}},defense_line:{influence:{rogue_byte:1}}});
+assert.equal(get(capped).sector,'defense_line');
+const cappedAll=actualFront({myContribution:unused},{signal_recovery:{influence:{rogue_byte:2}},defense_line:{influence:{rogue_byte:2}}});
+assert.equal(get(cappedAll).kind,'personal');
+assert.equal(get(actualFront({myContribution:privateState})).kind,'personal');
+assert.match(get(actualFront({myContribution:privateState})).reason,/already recorded/);
+assert.match(get(actualFront()).reason,/unconfirmed/);
+assert.match(get(cappedAll).reason,/threshold/);
+assert.equal(get(actualFront({nextResolutionAt:resolve+1})),null);
+assert.equal(get(actualFront({nextResolutionAt:resolve+172800})),null);
+assert.equal(get(actualFront()).kind,'personal');
+assert.equal(get(actualFront({myContribution:unused}),foundation,'unbound').kind,'personal');
+assert.equal(get(actualFront({myContribution:unused}),foundation,null).kind,'personal');
+const cleared=clone(foundation);cleared.fieldOps.rotationProgress.clearedMissionIds=[missions[0]];
+assert.equal(get(actualFront({myContribution:unused}),cleared).missionId,missions[1]);
+cleared.fieldOps.rotationProgress.clearedMissionIds.push(missions[1]);assert.equal(get(actualFront({myContribution:unused}),cleared),null);
+const stale=clone(foundation);stale.fieldOps.board.nextRotationAt=current;assert.equal(get(undefined,stale),null);
+const mismatch=clone(foundation);mismatch.fieldOps.rotationProgress.cycleId=40;assert.equal(get(undefined,mismatch),null);
+const unknownRotation=clone(foundation);delete unknownRotation.fieldOps.rotationProgress.clearedMissionIds;assert.equal(get(undefined,unknownRotation),null);
+const saved=clone(foundation);saved.fieldOps.activeMissionRun={runId:'accepted_fixture'};assert.equal(get(undefined,saved),null);
+const locked=clone(foundation);locked.completed=false;assert.equal(get(undefined,locked),null);
+const unsupported=clone(foundation);unsupported.operationAuthority.missionIds=[];assert.equal(get(undefined,unsupported),null);
+const noStandard=clone(foundation);noStandard.fieldOps.commander.unlockedDirectiveTiers=[];assert.equal(get(undefined,noStandard),null);
+assert.equal(get(actualFront({myContribution:unused,syncPending:true})),null);
+assert.equal(get(undefined,foundation,'rogue_byte',resolve),null);
+const wrongRotation=actualFront({myContribution:unused},{signal_recovery:{fieldRotationAvailable:false},defense_line:{fieldRotationAvailable:false}});
+assert.equal(get(wrongRotation),null);
+const durable=actualFront({myContribution:unused},{signal_recovery:{personalObjectiveComplete:true}});
+assert.equal(get(durable).kind,'faction','durable PvE is not a current-window vote');
+assert.equal(get(actualFront({myContribution:{...unused,window:W-1}})).kind,'personal','stale quota cannot advertise faction contribution');
+for(const member of roles){
+ const front=actualFront({myContribution:unused},{signal_recovery:{influence:{[member]:2}},defense_line:{influence:{[member]:1}}});
+ assert.equal(get(front,foundation,member).sector,'defense_line');
+}
+console.log('PASS Command candidate: server rotation, first clear, faction/unused vote, capped/used/unknown/unbound, saved run, expired or unsupported, durable PvE independent (isolated fixture)');
