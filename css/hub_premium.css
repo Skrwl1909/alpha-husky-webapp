@@ -2800,3 +2800,11 @@ body.ah-home-active #charBack > .ah-character-panel{
   flex:0 0 clamp(190px,calc(100dvh - 380px),600px);
   flex-basis:clamp(190px,calc(100cqh - 130px),600px);
 }
+
+/* The map owns the screen while open; Home and Command stay mounted only
+   to preserve their navigation context. Do not let their scroll content
+   bleed through the gap above the shared map dock. */
+body.ah-home-active:has(#mapBack.is-map-active[style*="display: flex"]) #hubBack.ah-living-hero-v1 {visibility:hidden;}
+/* A return-to-map hint is redundant while the map is already open. */
+body.ah-home-active:has(#mapBack.is-map-active[style*="display: flex"]) #ahs-story-return-cue {display:none!important;}
+body.ah-home-active #ahs-story-return-cue {bottom:calc(var(--ah-primary-nav-height,74px) + var(--ah-primary-nav-bottom,12px) + 8px);}
