@@ -1803,18 +1803,20 @@
         );
 
       case "bloodmoon":
+        // The Tower is lazy loaded. The native map no longer exposes the
+        // legacy #pins DOM, so opening the overview is not a successful route.
         try {
-          if (typeof window.BloodMoon?.open === "function") {
-            await window.BloodMoon.open();
-            return true;
-          }
+          await window.ensureBloodMoonLoaded?.(getApiPost(), STATE.tg, STATE.dbg);
+          if (typeof window.BloodMoon?.open !== "function") throw new Error("Tower unavailable");
+          const opened = await window.BloodMoon.open();
+          return opened !== false;
         } catch (err) {
           warn("BloodMoon open failed", err);
+          // The Tower owns its inline Retry on a state-read failure.
+          if (!document.getElementById("bloodMoonBack")?.classList.contains("show"))
+            window.toast?.("Blood Moon Tower could not be opened. Try again.");
+          return false;
         }
-        return await openMapPin(
-          { nodeId: "blood_moon_tower", buildingId: "blood_moon_tower" },
-          { activate: true }
-        );
 
       case "fortress":
         try {

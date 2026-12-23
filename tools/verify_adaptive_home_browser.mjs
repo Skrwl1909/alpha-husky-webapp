@@ -64,7 +64,8 @@ for(const [width,height,client] of (base?[[390,820,'telegram']]:[[320,580,'teleg
     if(signalCase&&p==='/webapp/buffs/cancel'){const body=req.postDataJSON();assert.equal(body.key,'fixture_xp_signal');assert.match(body.run_id,/^buff_cancel:fixture_xp_signal:/);writes.push(p);consumables=[];return reply({ok:true,activeBuffs:[],buffsLine:''});}
     if(p==='/webapp/state')return reply({ok:true,regionsUnlocked:['chain'],profile:{faction},keyFragments:0,sigils:{}});
     if(p==='/webapp/tutorial/state')return reply({ok:true,data:{exists:false,started:false,finished:true,completed_steps:[],optional_skips:[],first_signal:adaptiveCase==='onboarding'?{eligible:true,state:'MISSION_STARTED',status:'RUNNING',remainingSec:90}:{eligible:false,state:'COMPLETED'}}});
-    if(p==='/webapp/campaign/state')return reply({ok:true,show:false,eligible:false,reason:'fixture'});
+    if(p==='/webapp/campaign/state')return reply(process.env.RED_STATIC?{ok:true,show:true,eligible:true,campaign:{playerDirective:'red_static',markLeft:true,introSeen:true,status:'confirmed'}}:{ok:true,show:false,eligible:false,reason:'fixture'});
+    if(process.env.RED_STATIC&&p==='/webapp/bloodmoon/state')return reply(process.env.BLOOD_FAIL?{ok:false,reason:'fixture_network'}:{ok:true,data:{status:'INACTIVE',myFaction:'rb',myContribution:{claimableRewards:[]}}});
     if(p==='/webapp/cta/state'){
       if(process.env.CLOSURE_DELAY) await new Promise(r=>setTimeout(r,3000));
       else if(process.env.SLOW) await new Promise(r=>setTimeout(r,1800));
@@ -242,6 +243,45 @@ for(const [width,height,client] of (base?[[390,820,'telegram']]:[[320,580,'teleg
  }
  if(adaptiveCase==='onboarding'){await page.locator('#obBack').waitFor({state:'visible'});await page.locator('#obLater').click();await page.locator('#obBack').waitFor({state:'hidden'});}
  await home('cold boot');
+ if(process.env.RED_STATIC){
+   await page.waitForFunction(()=>StoryDelivery.getState()?.id==='S-CAMPAIGN-MARK');
+   const before=await page.evaluate(()=>({scf:StoryDelivery.getState()?.id,module:typeof window.BloodMoon?.open}));
+   assert.equal(before.module,'undefined','cold lazy runtime');
+   if(process.env.RED_STATIC==='hub')await drawer();
+   const go=hub.locator('#hubStoryRoot button.ahs-story-go:visible,#hubStoryRoot button[data-activity=canonical]:visible').first();
+   await go.scrollIntoViewIfNeeded();await go.click();
+   await page.locator('#bloodMoonBack.show').waitFor({state:'visible'});
+   const tower=page.locator('#bloodMoonBack');
+   await page.waitForTimeout(800);
+   assert(!await page.locator('#mapBack').isVisible(),'must not open generic map');
+   if(process.env.BLOOD_FAIL){
+     await tower.getByRole('button',{name:'Retry',exact:true}).waitFor({state:'visible'});
+     assert.equal(await page.evaluate(()=>localStorage.getItem('ah.sd.markHandoffConsumed.v1')),null);
+   }else{
+     await page.waitForFunction(()=>localStorage.getItem('ah.sd.markHandoffConsumed.v1')==='red_static');
+     await page.waitForFunction(()=>StoryDelivery.getState()?.id==='S-TO-DISCOVERY');
+   }
+   if(shots)await page.screenshot({path:shots+'/Tower-'+width+'-'+process.env.RED_STATIC+'.png'});
+   await back();await tower.waitFor({state:'hidden'});
+   if(process.env.RED_STATIC==='hub'){await hubReturn('Blood Moon / Back to Command');await homeFromHub();}
+   else await home('Blood Moon / Back to Home');
+   await dock('map');
+   await page.waitForFunction(()=>document.querySelector('#mapV2Mount')?.dataset.mapV3Immersive==='true');
+   const overlay=await page.evaluate(()=>{const dock=document.getElementById('ahBottomNav'),r=dock.getBoundingClientRect(),home=document.getElementById('hubBack'),b=home.getBoundingClientRect();return {homeVisibility:getComputedStyle(home).visibility,cueVisibility:getComputedStyle(document.getElementById('ahs-story-return-cue')||home).display,dockY:r.y,mapBottom:document.getElementById('mapBack').getBoundingClientRect().bottom,navHit:[...dock.querySelectorAll('button')].every(e=>{const q=e.getBoundingClientRect();return e.contains(document.elementFromPoint(q.x+q.width/2,q.y+q.height/2))})}});
+   console.log('MAP',JSON.stringify(overlay));assert.equal(overlay.homeVisibility,'hidden');assert(overlay.mapBottom<overlay.dockY);assert(overlay.navHit);
+   if(shots)await page.screenshot({path:shots+'/Map-'+width+'-'+process.env.RED_STATIC+'.png'});
+   await back();await home('Map / Back');
+   if(width===390&&!process.env.BLOOD_FAIL){
+     await page.reload({waitUntil:'domcontentloaded'});await hub.waitFor({state:'visible'});
+     await page.waitForFunction(()=>StoryDelivery.hubObjectiveState()!=='unknown'&&StoryDelivery.getState()?.id==='S-TO-DISCOVERY');
+     assert.equal(await page.evaluate(()=>localStorage.getItem('ah.sd.markHandoffConsumed.v1')),'red_static');
+     await home('Reload retains completed handoff');
+   }
+   assert.deepEqual(writes,[]);assert.deepEqual(errors,[]);
+   console.log('RED STATIC PASS',width,process.env.RED_STATIC,process.env.BLOOD_FAIL?'failure-no-consume':'handoff-then-discovery',logs.filter(p=>p.includes('/bloodmoon/')));
+   await page.close();continue;
+ }
+
  if(serviceCase){
    await drawer();if(extraCase){await hub.locator('#hubCommandView [data-action=relay_frontier]').waitFor({state:'visible'});console.log('FRONTIER ELIGIBILITY ENTRY PASS (not clicked)');}await hub.locator('#hubCommandView .ahn-directory-trigger').click();
    await hub.locator('#hubSystemsDrawer').waitFor({state:'visible'});
@@ -380,7 +420,7 @@ for(const [width,height,client] of (base?[[390,820,'telegram']]:[[320,580,'teleg
    await page.close();continue;
  }
 
- if(process.env.OBJECTIVE){const st=await page.evaluate(()=>StoryDelivery.getState());assert.equal(st.target.type,'missions');await drawer();await hub.locator('#hubStoryRoot button.ahs-story-go:visible,#hubStoryRoot button.ah4-objective-action:visible').first().click();await page.locator('#missionsBack').waitFor({state:'visible'});await back();await hubReturn('Confirmed Next Objective / Back');await homeFromHub();assert.deepEqual(writes,[]);await page.close();continue;}
+ if(process.env.OBJECTIVE){const st=await page.evaluate(()=>StoryDelivery.getState());assert.equal(st.target.type,'missions');await drawer();await hub.locator('#hubStoryRoot button.ahs-story-go:visible,#hubStoryRoot button[data-activity=canonical]:visible').first().click();await page.locator('#missionsBack').waitFor({state:'visible'});await back();await hubReturn('Confirmed Next Objective / Back');await homeFromHub();assert.deepEqual(writes,[]);await page.close();continue;}
  await page.evaluate(()=>{window.DBG=true;});
  await hub.locator('[data-lh-stage][data-art=ready]').waitFor();
  await page.waitForFunction(()=>!document.querySelector('[data-lh-wallet]').textContent.includes('Checking'));
