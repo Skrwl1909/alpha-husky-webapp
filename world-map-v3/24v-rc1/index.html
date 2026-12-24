@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark">
 <meta name="description" content="Alpha Husky — living world architecture preview. Four regions. Visual QA, not a live game.">
-<title>ALPHA HUSKY // LIVING REGIONS</title><link rel="stylesheet" href="./style.css?v=hybrid-sector-sheet-v1-native-targeted-v3-architecture2">
+<title>ALPHA HUSKY // LIVING REGIONS</title><link rel="stylesheet" href="./style.css?v=hybrid-sector-sheet-v1-native-targeted-v3-architecture2-closure1">
 <link rel="stylesheet" href="./sky.css?v=world-excellence-v3-lunar">
 <style>
 .shattered-open{border-color:var(--shattered-tint)!important}.shattered-sigil{width:24px;height:24px;object-fit:contain;vertical-align:middle;margin-right:.25rem}
@@ -52,7 +52,7 @@
  <div class="region-grid">
  <div class="stage" id="stage"><div class="backdrop"></div><img id="region-poster" alt="" aria-hidden="true" hidden><div id="canvas-host"></div><div id="pins"></div><img id="reference" alt="Original World Map V2 art crop" hidden><div id="loading" class="loading">Preparing region…</div>
  <div class="stage-top"><span id="render-tag">ARCHITECTURAL SURVEY</span><span id="weather">DUSK</span></div><div id="region-intel-chip" class="region-intel-chip" hidden></div>
- <div class="stage-bottom"><span id="hint">DRAG TO ROTATE · PINCH TO ZOOM</span><span id="angle"></span></div>
+ <div class="stage-bottom"><span id="hint">DRAG TO ROTATE · PINCH TO ZOOM</span><button id="identify-places" type="button" aria-pressed="false" hidden>Tap lit buildings · Show names</button><span id="angle"></span></div>
  </div>
  <aside class="panel">
  <button id="close-places" class="panel-close" aria-label="Close places">×</button>
@@ -64,7 +64,7 @@
  <p class="disclaimer">Visual QA only. Status and progression use selected snapshots; inspect landmarks here, enter activities in the actual game.</p>
  </aside>
  <section id="native-entry" aria-labelledby="entry-title" hidden>
-  <header class="entry-head"><h3 id="entry-title"></h3><button id="close-entry" class="button" type="button" aria-label="Close sector intelligence" hidden>×</button></header>
+  <header class="entry-head"><h3 id="entry-title"></h3><button id="close-entry" class="button" type="button" aria-label="Close location details" hidden>×</button></header>
   <div class="entry-copy" tabindex="-1"><p id="entry-summary" hidden></p><p id="entry-faction-intel" hidden></p><div id="entry-details"><p id="entry-description"></p><p id="entry-territory-personal" hidden></p></div><span id="entry-status" role="status"></span></div>
   <div class="entry-actions"><button id="expand-entry" class="button" type="button" aria-controls="entry-details" aria-expanded="false" hidden>Details</button><button id="enter-place" class="button" type="button" hidden>Enter</button></div>
  </section><div class="controls"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button><button id="reset" aria-label="Reset view">RESET</button><button id="light">LIGHT</button><button id="cinema" aria-pressed="false">CINE</button><button id="label" aria-pressed="true">PINS</button><button id="places" aria-expanded="false">PLACES</button></div>
@@ -74,5 +74,5 @@
  </main>
  <footer>ALPHA HUSKY // WORLD MAP V3 <span>PRIVATE QA · NO LIVE ACCOUNT</span></footer>
 </div>
-<script type="module" src="./js/main.js?v=hybrid-sector-sheet-v1-native-targeted-v3-active1-architecture2-utc1-light2"></script>
+<script type="module" src="./js/main.js?v=hybrid-sector-sheet-v1-native-targeted-v3-active1-architecture2-utc1-light2-presence1-closure1"></script>
 </body></html>

@@ -380,3 +380,15 @@
 /* Native architecture mode has no persistent labels or hit overlays.
    Legacy flag-off mode retains the original accessibility fallback. */
 .stage.native-hit-active #pins .pin { display:none!important; pointer-events:none; }
+
+/* One non-persistent, opt-in discovery aid in the existing gesture hint area. */
+#identify-places[hidden]{display:none}
+.native-world #identify-places{pointer-events:auto;min-height:44px;max-width:calc(100% - 18px);padding:5px 12px;border:1px solid #718a98;border-radius:5px;background:#0a1720de;color:#e4edf2;font:600 12px/1.3 system-ui,sans-serif;touch-action:manipulation}
+.native-world #identify-places[aria-pressed=true]{border-color:#d4b87f;color:#ffe5ad}
+.native-world #native-entry:not([data-sector-sheet=true]) .entry-head{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.native-world #native-entry:not([data-sector-sheet=true]) #close-entry{min-width:44px;min-height:44px;padding:0;font-size:22px;flex:none}
+.native-world #native-entry:not([data-sector-sheet=true]) .entry-head h3{min-width:0;overflow-wrap:anywhere}
+.native-world #region:has(.panel.open) .stage-bottom{display:none}
+.world-state-legend{font-size:12px;line-height:1.4;color:#cbdbe1;margin:6px 0}
+.world-state-legend summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:#f0e1b8}
+.world-state-legend p{margin:0 0 6px}
