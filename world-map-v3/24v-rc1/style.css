@@ -376,3 +376,43 @@
 @media(max-height:500px){.native-world #native-entry[data-sector-sheet=true]{max-height:min(54dvh,158px,var(--entry-available,158px))}.native-world #native-entry[data-sector-sheet=true][data-expanded=true]{max-height:min(68dvh,300px,var(--entry-available,300px))}}
 
 .native-world #entry-summary{margin:0;font:600 11px/1.3 system-ui,sans-serif;white-space:pre-line;color:#d9eaf0;overflow-wrap:anywhere}
+
+/* Native World Interaction V1 — Region-Flagged Presentation Rules */
+.stage.native-hit-active:not(.native-front-telemetry) #pins .pin {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+.stage.native-hit-active.native-front-telemetry #pins .pin {
+  min-height: 44px;
+  width: 80px;
+  min-width: 80px;
+  max-width: 80px;
+  touch-action: none;
+  height: auto;
+  display: flex; flex-direction: column; align-items: stretch;
+  padding: 3px 5px;
+  font-size: 10px;
+  gap: 4px;
+  background: rgba(8, 21, 29, 0.84);
+  border-width: 1px;
+  backdrop-filter: blur(2px);
+  margin-top: 0;
+  overflow: hidden;
+}
+.stage.native-hit-active.native-front-telemetry #pins .pin[data-votes="0"] {
+  width: 72px; min-width: 72px; max-width: 72px;
+}
+.stage.native-hit-active.native-front-telemetry #pins .pin[data-votes="2"],
+.stage.native-hit-active.native-front-telemetry #pins .pin[data-votes="3"],
+.stage.native-hit-active.native-front-telemetry #pins .pin[data-votes="4"] {
+  width: 100px; min-width: 100px; max-width: 100px;
+}
+.stage.native-hit-active.native-front-telemetry #pins .pin .pin-sector-name {
+  font-size: 9px;
+  letter-spacing: 0.04em;
+}
+.stage.native-hit-active.native-front-telemetry #pins .pin img {
+  width: 14px;
+  height: 14px;
+}

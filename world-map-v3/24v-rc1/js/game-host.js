@@ -4,7 +4,12 @@ export function mountGameWorld({host=window,container,readFoundation,readPets,re
  const url=new URL('../index.html',import.meta.url);if(url.origin!==host.location.origin)throw Error('Same-origin renderer required');
  url.searchParams.set('embedded','1');
  if(new URLSearchParams(host.location.search).get('citadel')==='baseline')url.searchParams.set('citadel','baseline');
- url.searchParams.set('release','render-continuity-v2-hybrid-sector-sheet-v1');
+ url.searchParams.set('release','render-continuity-v2-hybrid-sector-sheet-v1-native-targeted-v3');
+ // Only the documented visual QA switch crosses the same-origin host boundary.
+ // Never forward arbitrary query keys or enable embedded front preview.
+ const nativeHit=new URLSearchParams(host.location.search).get('nativeHit')?.trim().toLowerCase();
+ if(nativeHit&&/^(?:0|1|off|false|none|all|true|on|(?:blackglass_reach|shattered_front|locked_horizons|iron_march|citadel)(?:,(?:blackglass_reach|shattered_front|locked_horizons|iron_march|citadel))*)$/.test(nativeHit))
+  url.searchParams.set('nativeHit',nativeHit);
  if(new URLSearchParams(host.location.search).get('frontier')==='baseline')url.searchParams.set('frontier','baseline');
  if(new URLSearchParams(host.location.search).get('continuity')==='baseline')url.searchParams.set('continuity','baseline');
  if(restore?.region)url.searchParams.set('region',restore.region);
