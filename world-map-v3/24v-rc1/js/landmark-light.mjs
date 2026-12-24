@@ -7,9 +7,27 @@ const materials = [
  ['#7ad6e7','#d6f8fd'], // a local equipment beacon, not faction activity.
 ];
 const unit=1/100000;
-export function paintLandmarkLights(ctx, layers, view, {light, zoom, time, motion, interactive}){
+// Authored segments remain anchored to geometry. Native architecture mode
+// omits closed path projections, so neither a roof light nor a terrain
+// decoration can resemble an interaction ring. Baked atlas art is untouched.
+// Compute once per loaded angle, not on every render.
+export function openArchitecturalLightPaths(rows){
+ return rows.map(pose=>pose.map(layer=>{
+  const result=[];let start=0;
+  for(let i=0;i<layer.length;i+=4){
+   const next=i+4;
+   if(next<layer.length&&layer[i+2]===layer[next]&&layer[i+3]===layer[next+1])continue;
+   const closes=layer[start]===layer[i+2]&&layer[start+1]===layer[i+3];
+   if(!closes)result.push(...layer.slice(start,next));
+   start=next;
+  }
+  return result;
+ }));
+}
+
+export function paintLandmarkLights(ctx, layers, view, {light, zoom, time, motion, interactive, architectureOnly=false}){
  if(!layers||zoom<.77)return 0;
- const strength=Math.min(1,(zoom-.77)/.19)*(.34+.66*light);
+ const strength=Math.min(1,(zoom-.77)/.19)*(architectureOnly ? .86+.14*light : .34+.66*light);
  const {x,y,width,height,viewportWidth,viewportHeight}=view;
  let strokes=0;
  ctx.save();
@@ -28,12 +46,12 @@ export function paintLandmarkLights(ctx, layers, view, {light, zoom, time, motio
   }
   if(!count)continue;
   const pulse=style===4&&motion&&!interactive?.88+.12*Math.sin(time*1.25):.9;
-  if(light>.15&&!interactive&&motion){
+  if(!architectureOnly&&light>.15&&!interactive&&motion){
    ctx.strokeStyle=materials[style][0];ctx.lineWidth=Math.min(5,2.5*zoom);
    ctx.globalAlpha=strength*pulse*.28;ctx.stroke();strokes++;
   }
   ctx.strokeStyle=materials[style][light>.5?1:0];
-  ctx.lineWidth=Math.min(1.8,.95*zoom);ctx.globalAlpha=strength*pulse*(style===3?.64:.91);
+  ctx.lineWidth=Math.min(architectureOnly?1.6:1.8,(architectureOnly ? 1.28-.33*light : .95)*zoom);ctx.globalAlpha=strength*pulse*(style===3?.64:.91);
   ctx.stroke();strokes++;
  }
  ctx.restore();

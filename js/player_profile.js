@@ -240,18 +240,17 @@
       .pp-hero{display:grid;grid-template-columns:154px minmax(0,1fr);gap:17px;align-items:center;min-height:226px}
       .pp-portrait-column{display:grid;justify-items:center;align-content:start;gap:9px;min-width:0}
       .pp-visual{position:relative;width:154px;aspect-ratio:3/4;overflow:visible;filter:drop-shadow(0 18px 28px rgba(0,0,0,.42))}
-      .pp-visual::before{content:"";position:absolute;inset:-5px;border-radius:14px;pointer-events:none;z-index:2}
-      .pp-visual.has-default-frame::before{
+      /* One portrait edge when unframed. The equipped art owns its own edge. */
+      .pp-visual.has-default-frame::before,.pp-visual.has-frame:not(:has(.pp-frame))::before{
+        content:"";position:absolute;inset:0;border-radius:10px;pointer-events:none;z-index:2;
         border:1px solid rgba(var(--pp-accent-rgb,125,211,252),.47);
-        background:linear-gradient(135deg,rgba(var(--pp-accent-rgb,125,211,252),.18),transparent 27%,transparent 72%,rgba(255,255,255,.10));
-        box-shadow:inset 0 0 0 1px rgba(255,255,255,.06),0 0 26px rgba(var(--pp-accent-rgb,125,211,252),.12),0 16px 34px rgba(0,0,0,.40);
       }
-      .pp-visual.has-default-frame::after{content:"";position:absolute;inset:4px;border-radius:11px;border:1px solid rgba(var(--pp-accent-rgb,125,211,252),.14);pointer-events:none;z-index:2}
-      .pp-skin-window{position:absolute;inset:10% 14% 15%;border-radius:10px;overflow:hidden;background:rgba(255,255,255,.035);border:1px solid rgba(var(--pp-accent-rgb,125,211,252),.15)}
-      .pp-default-portrait{position:absolute;inset:0;z-index:1;width:100%;height:100%;object-fit:cover;object-position:center 24%;border-radius:10px}
+      .pp-skin-window{position:absolute;inset:10% 14% 15%;border-radius:0;overflow:hidden;background:transparent;border:0}
+      .pp-visual.has-default-frame .pp-skin-window,.pp-visual.has-frame:not(:has(.pp-frame)) .pp-skin-window{inset:0;border-radius:10px}
+      .pp-default-portrait{position:absolute;inset:0;z-index:1;width:100%;height:100%;object-fit:cover;object-position:center 24%;border-radius:0}
       .pp-skin{position:relative;z-index:3;width:100%;height:100%;object-fit:cover;object-position:center 24%;display:block}
-      .pp-honor-frame .pp-skin-window{inset:33% 35%;border-radius:50%}
-      .pp-honor-frame .pp-identity-portrait{object-fit:cover;object-position:50% 30%}
+      .pp-honor-frame:has(.pp-frame) .pp-skin-window{inset:33% 35%;border-radius:50%}
+      .pp-honor-frame:has(.pp-frame) .pp-identity-portrait{object-fit:cover;object-position:50% 30%}
       .pp-frame{position:absolute;inset:-5px;width:calc(100% + 10px);height:calc(100% + 10px);object-fit:contain;z-index:3;pointer-events:none;filter:drop-shadow(0 12px 21px rgba(0,0,0,.42))}
       .pp-identity-portrait{position:absolute;z-index:2;inset:0;width:100%;height:100%;object-fit:contain;}
       .pp-avatar-fallback{position:relative;z-index:2;width:100%;height:100%;object-fit:cover;border-radius:11px;background:rgba(255,255,255,.04)}

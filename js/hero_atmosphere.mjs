@@ -69,9 +69,12 @@ function mount(){
       last=signature;stage.dataset.atmosphere=state.period;stage.dataset.bloodAtmosphere=String(state.bloodActive);
       stage.style.setProperty('--lh-light',`url("data:image/svg+xml,${encodeURIComponent(lightSvg(state))}")`);
     }
-    // Event scheduling, not polling: next lighting boundary or verified event expiry.
+    // Schedule the next visible lunar frame, lighting boundary or verified event expiry.
     let next=Math.floor(now/60000)*60000+60000;
     while(next<now+86400000 && lightingPeriod(next)===state.period)next+=60000;
+    // Match the map's existing 15-minute astronomical disc refresh. During
+    // daylight the disc is hidden; the existing lighting boundary will wake us.
+    if(state.period!=='day')next=Math.min(next,(Math.floor(now/900000)+1)*900000);
     if(state.bloodUntil)next=Math.min(next,state.bloodUntil);
     timer=setTimeout(update,Math.max(20,next-now+20));
   };

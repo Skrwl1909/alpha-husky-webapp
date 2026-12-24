@@ -4,14 +4,14 @@ import {atlasViewport} from './viewport-projection.mjs?v=2';
 import {cameraComposition,detailCache,lightingTiles,nearWeight} from './near-lod.mjs?v=1';
 import {actorAt,effectAt} from './activities.js';
 import {drawActor} from './actor-visual.js';
-import {paintLandmarkLights} from './landmark-light.mjs?v=1';
+import {paintLandmarkLights,openArchitecturalLightPaths} from './landmark-light.mjs?v=4';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),lerp=(a,b,t)=>a+(b-a)*t,wrap=a=>(a%360+360)%360;
 const regionalLighting=new Set(['citadel','blackglass_reach','iron_march','locked_horizons']);
 const colorBy={cyan:'#6ccde2',amber:'#ecac66',violet:'#9286cf',red:'#bd4d40'};
 export async function atlasRenderer(canvas,meta,frames,base,metrics){
  const url=p=>new URL(p,base).href;
  const ctx=canvas.getContext('2d',{alpha:true,desynchronized:true});if(!ctx)throw Error('Canvas2D unavailable');
- const art=document.createElement('canvas'),artCtx=art.getContext('2d',{alpha:true});let artKey='',gestureKey='',intel=null,territory=[],territoryRevision=0,nativeOverlay=null;
+ const art=document.createElement('canvas'),artCtx=art.getContext('2d',{alpha:true});let artKey='',gestureKey='',intel=null,territory=[],territoryRevision=0,nativeOverlay=null,nativePresentation=false;
  // 24 physically rendered angles resident in two compact sheets. HQ frames are
  // fetched only after the angle settles; never repeatedly decode during a drag.
  const cache=new Map(),loading=new Map(),retryAfter=new Map();let current=0,desired=0,w=320,h=700,pr=1,scale=1,offx=0,offy=0,active=true;
@@ -31,7 +31,7 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
     const response=await fetch(new URL('./landmark-data/'+meta.livingLandmarks+'.json?v=1',import.meta.url),{signal:landmarkAbort.signal});
     const rows=response.ok?await response.json():null;
     if(active&&Array.isArray(rows)&&rows.length===frames.length&&rows.every(pose=>
-     Array.isArray(pose)&&pose.length===5&&pose.every(line=>Array.isArray(line)&&line.length%4===0&&line.length<400&&line.every(Number.isFinite))))landmarkLights=rows;
+     Array.isArray(pose)&&pose.length===5&&pose.every(line=>Array.isArray(line)&&line.length%4===0&&line.length<400&&line.every(Number.isFinite))))landmarkLights=nativePresentation?openArchitecturalLightPaths(rows):rows;
    }catch{}
   },220);
  }
@@ -151,7 +151,7 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
    }
   }
  }
- return {kind:'Atlas · '+frames.length+' rendered 3D views',data:meta,setIntel(value){intel=value},setTerritory(value){if(JSON.stringify(value)!==JSON.stringify(territory)){territory=value;territoryRevision++;}},setNativeOverlay(fn){nativeOverlay=typeof fn==='function'?fn:null;},getFrameState(){const f=frames[current];return f?{frame:f,viewport:{x:offx,y:offy,width:scale,height:scale*f.size[1]/f.size[0],viewportWidth:w,viewportHeight:h},meta}:null},render(state,t,phase,dt,motion,interactive=false){let next=nearest(state);desired=next;
+ return {kind:'Atlas · '+frames.length+' rendered 3D views',data:meta,setIntel(value){intel=value},setTerritory(value){if(JSON.stringify(value)!==JSON.stringify(territory)){territory=value;territoryRevision++;}},setNativeOverlay(fn){nativeOverlay=typeof fn==='function'?fn:null;},setNativePresentation(enabled){nativePresentation=!!enabled;},getFrameState(){const f=frames[current];return f?{frame:f,viewport:{x:offx,y:offy,width:scale,height:scale*f.size[1]/f.size[0],viewportWidth:w,viewportHeight:h},meta}:null},render(state,t,phase,dt,motion,interactive=false){let next=nearest(state);desired=next;
   if(next!==lastDesired){const delta=(next-lastDesired+frames.length)%frames.length;heading=delta<=frames.length/2?1:-1;lastDesired=next;stableAt=performance.now()}
   if(next!==current){
     if(sheet||cache.has(next)){current=next;artKey='';prune()}
@@ -257,8 +257,9 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
   startLandmarks();
   metrics.landmarkStrokes=paintLandmarkLights(ctx,landmarkLights?.[current],{
    x:offx,y:offy,width:scale,height:ih,viewportWidth:w,viewportHeight:h
-  },{light,zoom,time:t,motion:motion&&!reducedData,interactive});
-  paintTerritory(f,interactive);
+  },{light,zoom,time:t,motion:motion&&!reducedData,interactive,architectureOnly:nativePresentation});
+  // Legacy rollback mode alone renders the original interaction perimeters.
+  if(!nativePresentation)paintTerritory(f,interactive);
   if(nativeOverlay)nativeOverlay(ctx,f,{x:offx,y:offy,width:scale,height:ih,viewportWidth:w,viewportHeight:h},{light,zoom,time:t,motion:motion&&!reducedData,interactive,meta,territory});
   if(interactive&&sheet){metrics.drawCalls=1;return}
   // Projected local lights and ambient signals correspond to geometry positions.
