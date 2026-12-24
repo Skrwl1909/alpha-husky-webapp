@@ -15,72 +15,32 @@ const KNOWN_REGIONS = Object.freeze([
   'citadel',
 ]);
 
-const NEUTRAL_TONE = '#8EA6B2';
 const TOUCH_FLOOR_RADIUS = 22; // 44x44 px minimum mobile touch target
 
-// Local architecture wayfinding, not faction color, unlock state or activity.
-// Each sign is a small, grounded architectural plaque drawn in the same pass
-// as the native footprint. No DOM targets, extra assets, or new input paths.
-const PLACE_CUES = Object.freeze({
-  alpha_network_hq: ['#a4deed', '#d6f5ff', 'command'],
-  howl_treasury: ['#dfc391', '#ffe2b1', 'vault'],
-  alpha_den: ['#a9d8c2', '#cef4df', 'home'],
-  testnet_wastes_dojo: ['#e0a784', '#ffd4ab', 'training'],
-  abandoned_wallets: ['#beb5dc', '#e5dbff', 'recovery'],
-  vault_forge: ['#e0a784', '#ffd4ab', 'forge'],
-  chain_gate: ['#a4deed', '#d6f5ff', 'gate'],
-  burned_archive: ['#beb5dc', '#e5dbff', 'archive'],
-  broken_contracts: ['#dfc391', '#ffe2b1', 'contracts'],
-  dead_relay_exchange: ['#a4deed', '#d6f5ff', 'relay'],
-  blood_moon_tower: ['#beb5dc', '#e5dbff', 'moon'],
-  phantom_nodes: ['#a4deed', '#d6f5ff', 'relay'],
-  moon_lab: ['#beb5dc', '#e5dbff', 'flask'],
-  edge_of_chain: ['#e0a784', '#ffd4ab', 'shield'],
-  oracle_void_doorway: ['#a9d8c2', '#cef4df', 'eye'],
+// Illumination colors belong to existing architectural materials, not to
+// faction state or availability. They are reflected light, never map glyphs.
+// Different material temperatures reinforce the existing silhouette/function.
+const ARCHITECTURAL_LIGHT = Object.freeze({
+  alpha_network_hq: [183,215,232,.36], // command glass
+  howl_treasury: [224,193,137,.64], // warm vault frontage
+  alpha_den: [216,182,130,.66], // welcoming room light
+  testnet_wastes_dojo: [211,148,100,.58], // training hall lamps
+  abandoned_wallets: [174,185,209,.55], // terminal screens
+  vault_forge: [229,148,82,.68], // reflected forge warmth
+  chain_gate: [145,203,210,.43], // gate mechanisms
+  burned_archive: [182,173,204,.32], // archive glass
+  broken_contracts: [210,181,131,.58], // contract hall
+  dead_relay_exchange: [148,211,223,.40], // relay hardware
+  blood_moon_tower: [210,161,142,.48], // existing tower's warm material; no event state
+  phantom_nodes: [154,203,219,.36], // machinery
+  moon_lab: [180,183,217,.39], // lab glass
+  edge_of_chain: [214,183,139,.64], // entrance lamps
+  oracle_void_doorway: [166,207,195,.48], // doorway material
+  signal_recovery: [154,205,220,.38],
+  defense_line: [206,182,141,.62],
+  recon_outpost: [178,194,217,.38],
+  supply_approach: [220,184,130,.65],
 });
-
-// Symbols at 10–12 CSS px stay smaller than architecture on initial entry.
-// Shape (not color alone) indicates function. Round caps preserve legibility.
-function paintPlaceSymbol(ctx, role, x, y, scale, tone) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(scale, scale);
-  // compact enamel-like dark backplate; never a floating map pin.
-  ctx.beginPath();
-  ctx.roundRect(-7.5,-7.5,15,15,3);
-  ctx.fillStyle = 'rgba(9,20,28,0.94)';
-  ctx.fill();
-  ctx.strokeStyle = tone;
-  ctx.lineWidth = 0.9;
-  ctx.stroke();
-  ctx.beginPath();
-  const M=(x,y)=>ctx.moveTo(x,y),L=(x,y)=>ctx.lineTo(x,y);
-  const circle=(x,y,r)=>{M(x+r,y);ctx.arc(x,y,r,0,Math.PI*2)};
-  switch(role) {
-    case 'command': M(-4,3);L(0,-1);L(4,3);M(-4,-1);L(0,-5);L(4,-1);break;
-    case 'vault': ctx.rect(-4.5,-3,9,6.5);circle(0,.25,1.7);M(0,-1.5);L(0,2);break;
-    case 'home': M(-4.5,0);L(0,-4.5);L(4.5,0);M(-3,0);L(-3,4);L(3,4);L(3,0);M(0,1);L(0,4);break;
-    case 'training': M(-4,-4);L(4,4);M(-4,4);L(4,-4);M(-4,-4);L(-1,-4);M(4,-4);L(1,-4);M(-4,4);L(-4,1);M(4,4);L(4,1);break;
-    case 'recovery': M(4,-2);ctx.arc(0,0,4.4,-.5,4.4);M(4,-5);L(4,-1);L(0,-1);break;
-    case 'forge': M(-4,-3.5);L(3.5,-3.5);L(4.5,-1);L(1,-1);L(1,2);L(4.5,4);L(-4.5,4);L(-1,2);L(-1,-1);L(-4,-1);ctx.closePath();break;
-    case 'gate': M(-4,4);L(-4,-3);L(4,-3);L(4,4);M(0,-1);L(0,4);M(-1.8,1);L(0,3);L(1.8,1);break;
-    case 'archive': M(0,-2);L(-4,-4);L(-4,3);L(0,5);L(4,3);L(4,-4);L(0,-2);L(0,5);break;
-    case 'contracts': ctx.rect(-3.6,-4.8,7.2,9.6);M(-1.8,-2);L(1.8,-2);M(-1.8,0);L(1.8,0);M(-1.8,2);L(.8,2);break;
-    case 'relay': M(0,4.5);L(0,0);circle(0,-1,1);M(-2.2,-3.2);ctx.arc(0,-1,3.2,Math.PI*1.25,Math.PI*1.75);M(-3.5,-4.5);ctx.arc(0,-1,5,Math.PI*1.25,Math.PI*1.75);break;
-    case 'moon': M(2.5,-4.3);ctx.bezierCurveTo(-5,-5,-6,5,1,4.5);ctx.bezierCurveTo(4,4,5,2,5,0);ctx.bezierCurveTo(1,3,-.5,-2,2.5,-4.3);break;
-    case 'flask': M(-2,-4.5);L(2,-4.5);M(-1.5,-4.5);L(-1.5,-1);L(-4,3.5);L(-3,4.5);L(3,4.5);L(4,3.5);L(1.5,-1);L(1.5,-4.5);M(-2.5,1.4);L(2.5,1.4);break;
-    case 'shield': M(-4,-3.5);L(0,-4.8);L(4,-3.5);L(3,1.6);L(0,4.5);L(-3,1.6);ctx.closePath();break;
-    case 'eye': M(-5,0);ctx.quadraticCurveTo(0,-5,5,0);ctx.quadraticCurveTo(0,5,-5,0);circle(0,0,1.8);break;
-    default: M(-3,0);L(3,0);M(0,-3);L(0,3);
-  }
-  ctx.strokeStyle=tone;
-  ctx.lineWidth=1.18;
-  ctx.lineCap='round';
-  ctx.lineJoin='round';
-  ctx.stroke();
-  ctx.restore();
-}
-
 
 export function normalizeRegionKey(regionId, isFrontMode = false) {
   if (regionId === 'locked_horizons') return isFrontMode ? 'shattered_front' : null;
@@ -341,232 +301,92 @@ export function createNativeWorldInteraction({
     return chosen ? { id: chosen.id, kind: chosen.kind, depth: chosen.depth, method, centroid: chosen.centroid, apex: chosen.apex } : null;
   }
 
-  // --- LAYER 1: Location Discoverability (restrained grounded plinths & waypoint) ---
-  function paintDiscoverabilityLayer(ctx, targets, { light, time, motion, interactive, focusId }) {
-    const dayBoost = light < 0.35 ? 1 : 0;
-    const pulse = (!interactive && motion) ? 0.5 + 0.5 * Math.sin(time * 1.4) : 0.5;
-
-    for (const t of targets) {
-      const isSelected = t.id === focusId;
-      if (t.kind === 'waypoint') {
-        // Grounded non-architectural route waypoint (world_exploration)
-        const [cx, cy] = t.centroid;
-        const r = Math.max(10, Math.min(18, t.radiusPx * 0.72));
-        ctx.save();
-        if (t.plinth.length >= 3) {
-          polyPath(ctx, t.plinth, true);
-          ctx.strokeStyle = dayBoost ? 'rgba(8,19,29,0.55)' : 'rgba(8,19,29,0.40)';
-          ctx.lineWidth = 2.6;
-          ctx.stroke();
-          ctx.setLineDash([4, 4]);
-          ctx.strokeStyle = isSelected ? '#e8f7ff' : '#9ed4e6';
-          ctx.globalAlpha = isSelected ? 0.92 : 0.42 + pulse * 0.14;
-          ctx.lineWidth = isSelected ? 1.8 : 1.2;
-          ctx.stroke();
-          ctx.setLineDash([]);
-        }
-        // Subtle grounded compass diamond at center
-        const d = isSelected ? 6.5 : 5;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy - d);
-        ctx.lineTo(cx + d, cy);
-        ctx.lineTo(cx, cy + d);
-        ctx.lineTo(cx - d, cy);
-        ctx.closePath();
-        ctx.fillStyle = isSelected ? '#b9ebff' : 'rgba(158,212,230,0.68)';
-        ctx.globalAlpha = isSelected ? 0.95 : 0.65;
-        ctx.fill();
-        ctx.strokeStyle = '#08131de0';
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
-        ctx.restore();
-        continue;
-      }
-
-      if (t.plinth.length < 3) continue;
-      ctx.save();
-      polyPath(ctx, t.plinth, true);
-      // Preserve existing strategic layer and terminology on Shattered Front.
-      const cue = dataset.conflictCapable ? null : PLACE_CUES[t.id];
-      const tone = cue ? cue[light < .5 ? 0 : 1] : (dayBoost ? '#d4e8f0' : '#a8cfe0');
-      // Ground-contact backing reads on snow in daytime; a bright, narrow
-      // enamel edge remains legible against the night terrain.
-      ctx.strokeStyle = cue ? 'rgba(6,15,23,0.90)' : (dayBoost ? 'rgba(8,19,29,0.48)' : 'rgba(6,14,22,0.34)');
-      ctx.lineWidth = cue ? 3.0 : 2.4;
-      ctx.stroke();
-      ctx.strokeStyle = tone;
-      ctx.globalAlpha = cue ? (isSelected ? .94 : .72 + light * .10) : (isSelected ? 0.55 : (0.20 + light * 0.10 + pulse * 0.06));
-      ctx.lineWidth = cue ? 1.45 : 1.05;
-      ctx.stroke();
-      ctx.restore();
-    }
+  // Exclude real foreground occluders from a local light. The polygon is used
+  // ONLY as an invisible clip, never stroked or filled with a flat shape.
+  // Drawing occurs on the original terrain, preserving its texture.
+  function clipOutside(ctx, polygon, view) {
+    if (!polygon?.length) return;
+    ctx.beginPath();
+    ctx.rect(-1, -1, view.viewportWidth+2, view.viewportHeight+2);
+    ctx.moveTo(polygon[0][0],polygon[0][1]);
+    for(let i=1;i<polygon.length;i++)ctx.lineTo(polygon[i][0],polygon[i][1]);
+    ctx.closePath();
+    ctx.clip('evenodd');
   }
 
-  // Draw signs last, so the underlying ring colors do not cross the icon.
-  // Only place a sign over visible architecture owned by that same hit polygon:
-  // no ghost signs through occluders and no sign for a different building.
-  // Prefer frontmost first; collision handling removes only redundant signs,
-  // never changes the underlying footprint, hit target, or Places fallback.
-  function paintPlaceCues(ctx, targets, view, { light, focusId }) {
-    if (dataset.conflictCapable) return;
+  function paintArchitectureLight(ctx, targets, view, { light, focusId, territory, interactive }) {
+    const night=Math.max(0,Math.min(1,light));
+    const strength=.70 - .07 * night;
+    // One low-cost feathered material lift per visible landmark. Unlike a
+    // glowing pin it has no center-dot, edge stroke, plaque, or icon; the
+    // underlying roof/face texture and structure remain visible.
     const frontToBack = [...targets].sort((a,b)=>a.depth-b.depth);
-    const placed = [];
-    for (const t of frontToBack) {
-      const cue = PLACE_CUES[t.id];
-      if (!cue || t.occluded || !t.poly?.length) continue;
-      const tone = cue[light < .5 ? 0 : 1];
-      const scale = Math.max(.80,Math.min(1.10,(t.bbox[2]-t.bbox[0])/30));
-      const r = 7.5*scale;
-      const insideOwn = (p) => pointInPoly(p[0],p[1],t.poly) &&
-        !pointInPoly(p[0],p[1],t.occZone) &&
-        frontToBack.find(other=>other.poly?.length && !pointInPoly(p[0],p[1],other.occZone) && pointInPoly(p[0],p[1],other.poly))?.id===t.id;
-      const candidates = [t.centroid,...t.poly.map(p=>[(p[0]+t.centroid[0])/2,(p[1]+t.centroid[1])/2])];
-      const anchor = candidates.find(p=>p[0]>r && p[0]<view.viewportWidth-r &&
-        p[1]>r && p[1]<view.viewportHeight-r && insideOwn(p) &&
-        !placed.some(q=>Math.hypot(p[0]-q.x,p[1]-q.y)<r+q.r+3));
-      if (!anchor) continue;
-      paintPlaceSymbol(ctx,cue[2],anchor[0],anchor[1],scale,t.id===focusId?'#f5faff':tone);
-      placed.push({x:anchor[0],y:anchor[1],r});
-    }
-  }
-
-  // --- LAYER 3 & LAYER 4: Faction Identity + Authoritative Strategic World State ---
-  // Strictly scoped to conflict-capable regions (Shattered Front) with authoritative territory data.
-  // NEVER fabricates faction ownership or control on non-conflict regions!
-  function paintFactionAndStrategicLayers(ctx, targets, territory, { light, time, motion, interactive }) {
-    const list = Array.isArray(territory) ? territory : territory?.sectors;
-    if (!dataset?.conflictCapable || !isFront?.() || !list?.length) return;
-    const byId = new Map(list.map(s => [s.id, s]));
-    const neutral = (!Array.isArray(territory) && territory?.neutral) || NEUTRAL_TONE;
-    const pulse = (!interactive && motion) ? 0.5 + 0.5 * Math.sin(time * 1.9) : 0.5;
-
-    for (const t of targets) {
-      const s = byId.get(t.id);
-      if (!s || t.plinth.length < 3) continue;
-
+    const list = dataset.conflictCapable && isFront?.()
+      ? (Array.isArray(territory) ? territory : territory?.sectors) : null;
+    const confirmedOwners = new Map((list || []).filter(s=>s.confirmed && s.ownerColor).map(s=>[s.id,s.ownerColor]));
+    for(const [index,t] of frontToBack.entries()) {
+      const material=ARCHITECTURAL_LIGHT[t.id];
+      if(!material||t.occluded||t.poly?.length<3)continue;
+      const [left,top,right,bottom]=t.bbox;
+      const w=right-left,h=bottom-top;
+      if(w<4||h<4||right<0||left>view.viewportWidth||bottom<0||top>view.viewportHeight)continue;
+      const [red,green,blue,face]=material;
+      // Tall archive and relay silhouettes include adjoining snowy ledges;
+      // in daylight keep the response on their lower visible equipment faces.
+      // Supply's roof lights are higher than the ground contact. At night
+      // the accepted original placement remains exactly the same.
+      const dayFace=t.id==='dead_relay_exchange' ? .68 : t.id==='burned_archive' ? .62 : t.id==='supply_approach' ? .48 : t.id==='blood_moon_tower' ? .62 : face;
+      const daySpread=dayFace===face ? .43 : .30;
+      const cx=t.centroid[0],cy=top+h*(dayFace+(face-dayFace)*night);
+      const sx=Math.max(2,w*.47),sy=Math.max(3,h*(daySpread+(.43-daySpread)*night));
       ctx.save();
-      polyPath(ctx, t.plinth, true);
-
-      // Layer 3: Grounded Faction Identity tint (only when authoritative owner or single-faction influence exists)
-      const factionTint = s.state === 'contested' ? null : (s.ownerTint || s.windowTint || null);
-      if (factionTint) {
-        ctx.fillStyle = factionTint;
-        ctx.globalAlpha = s.ownerColor ? (0.14 + light * 0.06) : (0.09 + light * 0.04);
-        ctx.fill();
+      polyPath(ctx,t.poly);ctx.clip();
+      clipOutside(ctx,t.occZone,view);
+      // Overlapping architecture must not be illuminated through the front
+      // building. No new hit geometry or selection priority is involved.
+      for(let n=0;n<index;n++){
+        const other=frontToBack[n];
+        if(other.poly?.length&&other.bbox[0]<right&&other.bbox[2]>left&&other.bbox[1]<bottom&&other.bbox[3]>top)
+          clipOutside(ctx,other.poly,view);
       }
-
-      // Contrast backing stroke for both Day snow and Night terrain
-      ctx.globalAlpha = 0.85;
-      ctx.strokeStyle = '#08131de8';
-      ctx.lineWidth = 3.4;
-      ctx.stroke();
-
-      // Layer 4: Authoritative Strategic World State (Neutral / Influence Building / Threshold / Contested / Controlled)
-      if (s.state === 'controlled' && s.ownerColor) {
-        // Solid controlled faction ring
-        ctx.globalAlpha = 0.92;
-        ctx.strokeStyle = s.ownerColor;
-        ctx.lineWidth = 2.1;
-        ctx.setLineDash([]);
-        ctx.stroke();
-      } else if (s.state === 'contested') {
-        // Quiet neutral high-contrast dispute perimeter (no rainbow clutter)
-        if (s.ownerColor) {
-          ctx.globalAlpha = 0.55;
-          ctx.strokeStyle = s.ownerColor;
-          ctx.lineWidth = 1.8;
-          ctx.setLineDash([]);
-          ctx.stroke();
+      ctx.translate(cx,cy);ctx.scale(sx,sy);
+      const g=ctx.createRadialGradient(0,0,0,0,0,1);
+      const tone='rgba('+red+','+green+','+blue+',';
+      // Broad plateau and gentle feather; the existing structure supplies
+      // the shape. No white-hot center or halo outside the architecture.
+      g.addColorStop(0,tone+(strength+(focusId===t.id ? .06 : 0))+')');
+      g.addColorStop(.40,tone+strength*.92+')');
+      g.addColorStop(.75,tone+strength*.26+')');
+      g.addColorStop(1,tone+'0)');
+      ctx.globalCompositeOperation='soft-light';
+      ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);
+      // Daylight washes out the existing roof and entrance highlights. A
+      // restrained material response amplifies only the original lit texture:
+      // overlay preserves black and white endpoints, unlike screen/bloom.
+      // The same clip and feather prohibit an exterior halo or marker.
+      const daylight=1-night;
+      if(daylight>.025){
+        const response=ctx.createRadialGradient(0,0,0,0,0,1);
+        const materialRGB=[red,green,blue].join(',');
+        const alpha=daylight*(t.id==='blood_moon_tower' ? .58 : .68);
+        response.addColorStop(0,'rgba('+materialRGB+','+alpha+')');
+        response.addColorStop(.4,'rgba('+materialRGB+','+alpha*.90+')');
+        response.addColorStop(.75,'rgba('+materialRGB+','+alpha*.26+')');
+        response.addColorStop(1,'rgba('+materialRGB+',0)');
+        ctx.globalCompositeOperation='overlay';
+        if(ctx.globalCompositeOperation==='overlay'){
+          ctx.fillStyle=response;ctx.fillRect(-1,-1,2,2);
         }
-        ctx.globalAlpha = 0.95;
-        ctx.strokeStyle = '#effaff';
-        ctx.lineWidth = 1.85;
-        ctx.setLineDash([4, 4]);
-        ctx.stroke();
-      } else if (s.state === 'threshold') {
-        // Bold dense dashed ring signaling 2/2 threshold reached
-        ctx.globalAlpha = 0.94;
-        ctx.strokeStyle = s.windowColor || s.ownerColor || neutral;
-        ctx.lineWidth = 2.0;
-        ctx.setLineDash([7, 3]);
-        ctx.stroke();
-      } else if (s.state === 'building') {
-        // Measured dashed ring signaling active influence building
-        ctx.globalAlpha = 0.80 + pulse * 0.14;
-        ctx.strokeStyle = s.windowColor || s.ownerColor || neutral;
-        ctx.lineWidth = 1.7;
-        ctx.setLineDash([4, 5]);
-        ctx.stroke();
-      } else {
-        // Neutral / Unconfirmed: quiet dotted slate ring
-        ctx.globalAlpha = 0.62;
-        ctx.strokeStyle = neutral;
-        ctx.lineWidth = 1.2;
-        ctx.setLineDash([1.5, 3.8]);
-        ctx.stroke();
+        ctx.globalCompositeOperation='soft-light';
       }
-      ctx.restore();
-    }
-  }
-
-  // --- LAYER 2: Active Player Selection & Hover (1.5-2 px crisp architectural silhouette highlight) ---
-  function paintSelectionLayer(ctx, targets, territory, { light, focusId, hoverTargetId }) {
-    const activeIds = [];
-    if (hoverTargetId && hoverTargetId !== focusId) activeIds.push({ id: hoverTargetId, selected: false });
-    if (focusId) activeIds.push({ id: focusId, selected: true });
-    if (!activeIds.length) return;
-
-    const tList = Array.isArray(territory) ? territory : territory?.sectors;
-    const sectorById = (dataset?.conflictCapable && tList?.length)
-      ? new Map(tList.map(s => [s.id, s]))
-      : null;
-
-    for (const item of activeIds) {
-      const t = targets.find(x => x.id === item.id);
-      if (!t || !t.poly || t.poly.length < 3) continue;
-
-      const s = sectorById?.get(t.id);
-      const accent = s
-        ? (s.state === 'contested' ? '#effaff' : (s.ownerColor || s.windowColor || '#cfe9f5'))
-        : '#d6f0fb';
-
-      ctx.save();
-      // Clip out occluded foreground rock ridge if present
-      if (t.occZone && t.occZone.length >= 3) {
-        ctx.beginPath();
-        ctx.rect(-20, -20, ctx.canvas.width + 40, ctx.canvas.height + 40);
-        ctx.moveTo(t.occZone[0][0], t.occZone[0][1]);
-        for (let i = 1; i < t.occZone.length; i++) ctx.lineTo(t.occZone[i][0], t.occZone[i][1]);
-        ctx.closePath();
-        ctx.clip('evenodd');
-      }
-
-      polyPath(ctx, t.poly, true);
-      // Restrained architectural luminance lift
-      ctx.fillStyle = accent;
-      ctx.globalAlpha = item.selected ? (0.09 + light * 0.05) : 0.05;
-      ctx.fill();
-
-      // Dark backing contour so silhouette reads cleanly against daylight snow
-      ctx.strokeStyle = 'rgba(7,16,24,0.82)';
-      ctx.globalAlpha = item.selected ? 0.85 : 0.50;
-      ctx.lineWidth = item.selected ? 3.4 : 2.4;
-      ctx.lineJoin = 'round';
-      ctx.stroke();
-
-      // Crisp 1.5-2 px silhouette highlight
-      ctx.strokeStyle = accent;
-      ctx.globalAlpha = item.selected ? 0.96 : 0.62;
-      ctx.lineWidth = item.selected ? 1.85 : 1.25;
-      ctx.stroke();
-
-      // Subtle grounded plinth accent on selection
-      if (item.selected && t.plinth.length >= 3) {
-        polyPath(ctx, t.plinth, true);
-        ctx.strokeStyle = accent;
-        ctx.globalAlpha = 0.72;
-        ctx.lineWidth = 1.6;
-        ctx.stroke();
+      // Ownership is never inferred from the current influence window. An
+      // existing confirmed owner can tint only a reflected interior light,
+      // not the whole territory; counts/control remain explicit in Places.
+      const owner=confirmedOwners.get(t.id);
+      if(owner&&/^#[0-9a-f]{6}$/i.test(owner)&&!interactive){
+        const g2=ctx.createRadialGradient(0,0,0,0,0,.80);
+        g2.addColorStop(0,owner+'25');g2.addColorStop(.45,owner+'1b');g2.addColorStop(1,owner+'00');
+        ctx.fillStyle=g2;ctx.fillRect(-1,-1,2,2);
       }
       ctx.restore();
     }
@@ -577,12 +397,7 @@ export function createNativeWorldInteraction({
     const t0 = performance.now();
     const targets = projectTargets(frame, view, opts.meta);
     const focusId = getFocus?.() || null;
-    const hoverTargetId = getHover?.() ?? hoverId;
-
-    paintDiscoverabilityLayer(ctx, targets, { ...opts, focusId });
-    paintFactionAndStrategicLayers(ctx, targets, opts.territory, opts);
-    paintSelectionLayer(ctx, targets, opts.territory, { ...opts, focusId, hoverTargetId });
-    paintPlaceCues(ctx, targets, view, { ...opts, focusId });
+    paintArchitectureLight(ctx, targets, view, { ...opts, focusId });
 
     lastRenderMs = performance.now() - t0;
   }

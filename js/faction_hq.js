@@ -1648,7 +1648,7 @@ function _contribSummaryLegacy(c) {
         position:relative;
         width:42px;
         height:42px;
-        border-radius:12px;
+        border-radius:2px;
         overflow:visible;
         background:rgba(0,0,0,.24);
       }
@@ -1658,7 +1658,7 @@ function _contribSummaryLegacy(c) {
         inset:0;
         display:grid;
         place-items:center;
-        border-radius:12px;
+        border-radius:2px;
         background:linear-gradient(150deg,rgba(71,128,155,.25),rgba(4,12,19,.88));
         color:rgba(233,247,255,.9);
         font-size:13px;
@@ -1673,7 +1673,7 @@ function _contribSummaryLegacy(c) {
         height:100%;
         display:block;
         object-fit:cover;
-        border-radius:12px;
+        border-radius:2px;
       }
 
       #factionHQRoot .hq-member-frame{
@@ -1684,6 +1684,18 @@ function _contribSummaryLegacy(c) {
         height:calc(100% + 10px);
         object-fit:contain;
         pointer-events:none;
+      }
+
+      /* Compact roster entries use the equipped art as the sole frame. */
+      #factionHQRoot .hq-member-visual:has(.hq-member-frame){
+        border-radius:0;
+        background:transparent;
+      }
+      #factionHQRoot .hq-member-visual:has(.hq-member-frame) :is(.hq-member-img,.hq-member-fallback){
+        inset:5px;
+        width:calc(100% - 10px);
+        height:calc(100% - 10px);
+        border-radius:0;
       }
 
       #factionHQRoot .hq-member-main{

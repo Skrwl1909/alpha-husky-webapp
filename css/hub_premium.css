@@ -2533,7 +2533,7 @@ body.ah-hub-open #ahDevFreshRoot {display:none!important;}
 }
 #hubBack.ah-living-hero-v1[data-home-view=hero] .ahn-header-brand {align-self:center;flex:1;min-width:0;}
 #hubBack.ah-living-hero-v1[data-home-view=hero] .ah4-identity {gap:9px;align-items:center;min-height:52px;width:100%}
-#hubBack.ah-living-hero-v1[data-home-view=hero] .ah4-identity > img {width:48px;height:48px;border:1px solid #8199a6;border-radius:50%;clip-path:none;}
+#hubBack.ah-living-hero-v1 .ah4-identity > [data-ah4-avatar] {width:48px;height:48px;border:1px solid #8199a6;border-radius:2px;clip-path:none;box-shadow:none;background:#142a38;}
 #hubBack.ah-living-hero-v1[data-home-view=hero] .ah4-identity > span {flex:1;min-width:0;}
 #hubBack.ah-living-hero-v1[data-home-view=hero] .ah4-identity strong {font-family:Georgia,serif;font-size:clamp(18px,5.4vw,24px);white-space:normal;overflow-wrap:anywhere;text-overflow:clip;overflow:visible;line-height:1.1;color:#f2f7fa;}
 #hubBack.ah-living-hero-v1[data-home-view=hero] .ah4-identity small {font-size:12px;}
@@ -2588,7 +2588,7 @@ body.ah-hub-open #ahDevFreshRoot {display:none!important;}
 #hubBack.ah-living-hero-v1 .lh-primary .ah-navbtn.is-current {color:var(--lh-ice);text-shadow:none;}
 #hubBack.ah-living-hero-v1 .lh-primary .ah-navbtn .ah-ico {width:23px;height:23px;}
 #hubBack.ah-living-hero-v1 .lh-primary .ah-navbtn small {font-size:11px;letter-spacing:0;text-transform:none;}
-@media(max-width:350px) {#hubBack.ah-living-hero-v1 .ah4-identity > img{width:38px;height:38px;}#hubBack.ah-living-hero-v1 .ahn-header-brand{gap:2px;}#hubBack.ah-living-hero-v1 .ah4-identity{gap:5px;}}
+@media(max-width:350px) {#hubBack.ah-living-hero-v1 .ah4-identity > [data-ah4-avatar]{width:38px;height:38px;}#hubBack.ah-living-hero-v1 .ahn-header-brand{gap:2px;}#hubBack.ah-living-hero-v1 .ah4-identity{gap:5px;}}
 @media(min-width:700px) {#hubBack.ah-living-hero-v1 .lh-first-view {background-size:cover;}#hubBack.ah-living-hero-v1 .lh-hero-stage{max-height:600px;}}
 #hubBack.ah-living-hero-v1[data-home-view=hero].ah-command-v4 #hubStoryRoot .ahs-story-card .ahs-story-go:not([data-next-move-dismiss]) {
   background:#46e8ed!important;border:0!important;clip-path:none!important;border-radius:10px;color:#06181c!important;font-size:15px!important;
@@ -2840,7 +2840,7 @@ body.ah-home-active #charBack > .ah-character-panel{
 #hubBack.ah-living-hero-v1 .ah4-identity:has(> #player-frame[src]) > [data-ah4-avatar]{
   box-sizing:border-box;
   width:var(--lh-framed-avatar);height:var(--lh-framed-avatar);
-  padding:9px;border:0;border-radius:0;clip-path:none;background:transparent;
+  padding:9px;border:0;border-radius:0;clip-path:none;background:transparent;box-shadow:none;
   object-fit:cover;
 }
 #hubBack.ah-living-hero-v1 .ah4-identity > #player-frame{
