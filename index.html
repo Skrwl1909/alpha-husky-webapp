@@ -14,6 +14,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Alpha Husky Dashboard</title>
   <meta name="color-scheme" content="dark light" />
+  <!-- Public OAuth client ID only; unset keeps Google Account Protection OFF. -->
+  <meta name="ah-account-protection-google-client-id" content="1084003434433-slbdephd9i9qha04pc7khg7b6cc24b4l.apps.googleusercontent.com" />
 
   <!-- Lightweight Cloudinary visual stack -->
   <link rel="preconnect" href="https://res.cloudinary.com" crossorigin>
@@ -8262,7 +8264,15 @@ body.bc-open #ahCommunityBtn{
   <script src="/js/pack_signal.js?v=pack-signal-progress-invites-v1"></script>
   <script src="/js/start_router.js?v=pet-arena-entry-v1-defense-report-v1"></script>
   <!-- Isolated, opt-in browser guest. Never runs in packaged/native or authenticated Telegram runtime. -->
-  <script src="/js/browser_guest_entry_v1.js?v=browser-public-entry-20261109"></script>
+  <script>
+    if (location.origin === "https://app.alphahusky.win" && window.isSecureContext && window.top === window &&
+        document.querySelector('meta[name="ah-account-protection-google-client-id"]')?.content &&
+        !window.Telegram?.WebApp?.initData && !window.Capacitor?.isNativePlatform?.() &&
+        !window.AlphaHuskyCapp?.isPackagedRuntime?.()) {
+      document.write('<script src="/js/account_protection_browser.js?v=account-protection-v1-policy1"><\/script>');
+    }
+  </script>
+  <script src="/js/browser_guest_entry_v1.js?v=browser-public-entry-20261109-account-continuity-v1-consent1"></script>
   
 
   <!-- 3) Moduły JS ładowane w ustalonej kolejności -->
@@ -9227,7 +9237,14 @@ async function apiPostRaw(path, payload){
       return {};
     });
     if (!samePlayerScope(dispatchScope)) throw new Error("Account changed during request");
-    if (!res.ok) throw Object.assign(new Error(data.reason || res.statusText), { status: res.status, data });
+    if (!res.ok) {
+      // Authenticated browser session only, scoped to the exact dispatched bearer.
+      // Never replay gameplay requests after 401; independent return proof is
+      // resolved by the browser-entry lifecycle.
+      if (res.status === 401 && sessionToken && samePlayerScope(dispatchScope))
+        window.AlphaBrowserGuestV1?.onUnauthorized?.(sessionToken, normalizeApiPath(path));
+      throw Object.assign(new Error(data.reason || res.statusText), { status: res.status, data });
+    }
     return data;
   } finally {
     if (timeout !== null) window.clearTimeout(timeout);
@@ -11203,6 +11220,14 @@ function resetPlayerPresentation() {
   window.AlphaNav?.reset?.();
   window.__ahOnboardingDeferred = false;
 }
+window.__ahBrowserClearPresentation = function () {
+  // Clear previous private account before accepting any returning session.
+  // The browser module has already discarded its old authenticated bearer.
+  playerBoot = null;
+  resetPlayerPresentation();
+  if (window.__ahBootDefer) window.__ahBootDefer.queue = [];
+  window.dispatchEvent(new CustomEvent("ah:session-state-changed",{detail:{source:"browser-return-session-ended"}}));
+};
 
 function readyImage(img) {
   if (!img?.getAttribute("src")) return Promise.resolve(false);
@@ -13345,7 +13370,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 <script>document.write('<script src="js/map_interaction_geometry.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/lunar_world.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/map_sections_v2.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1-faction-intel-v1-relay-field-v1-render-continuity-v2-hybrid-sector-sheet-v1-native-targeted-v3-active1-architecture2-utc1-light2') + '"><\/script>');</script>
-<script>document.write('<script src="js/player_profile.js?hero-final=1&service=1&rewardguide=hub-p3b1&identity=identity-v1&player-id=1&caption-flow=1&legacy=heart-v1&hearthkeeper=equipped&profile-nav=1&profile-shortcuts=2&frame-consistency=1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
+<script>document.write('<script src="js/player_profile.js?hero-final=1&service=1&rewardguide=hub-p3b1&identity=identity-v1&player-id=1&caption-flow=1&legacy=heart-v1&hearthkeeper=equipped&profile-nav=1&profile-shortcuts=2&frame-consistency=1&account-continuity=1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/field_record.js?hero-final=1&service=1&profile-nav=1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script src="js/mailbox.js?v=hero-p0-field-defense-report-v1-command-hub-v4-heart-v1-field-guides-v1"></script>
 <script>document.write('<script src="js/campaign.js?v=hero-identity-final-startup-' + encodeURIComponent(window.WEBAPP_VER + "-archive-honors-v1") + '"><\/script>');</script>
@@ -13586,7 +13611,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 
   const v = window.WEBAPP_VER || "dev";
   const s = document.createElement("script");
-  s.src = "/js/stats.js?v=" + encodeURIComponent(v) + "-stats3-telegram-safe1-command-hub-v4-clear-next-step-b";
+  s.src = "/js/stats.js?v=" + encodeURIComponent(v) + "-stats3-telegram-safe1-command-hub-v4-clear-next-step-b-account-continuity1";
 
   s.onload = () => {
     console.log("[Stats] script loaded:", s.src);
