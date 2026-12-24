@@ -512,3 +512,10 @@
 #tacticalOpsRoot .t-fr-world-window b{color:#dcf7ee;font-size:16px}
 #tacticalOpsRoot .t-fr-world-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
 #tacticalOpsRoot .t-fr-world-actions .t-btn{min-height:44px;flex:1 1 130px;white-space:normal}
+
+/* Keep the one consequence section anchored while the exact-run lookup settles.
+   No second copy, no premature world-impact action. */
+#tacticalOpsRoot .t-fr-world-status{min-block-size:4.05em}
+#tacticalOpsRoot .t-fr-world-window{min-block-size:108px;box-sizing:border-box}
+#tacticalOpsRoot .t-fr-world-personal{display:block;min-block-size:2.7em}
+#tacticalOpsRoot .t-fr-world-actions{min-block-size:44px}

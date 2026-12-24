@@ -59,7 +59,7 @@ const PROFILE={
     "eol": "CRLF"
   },
   "tactical-ops-src/ui/fieldOpResults.css": {
-    "sha256": "df21aff7a13b345098cd8f21a918d5ecb1bb257700c12632f31ccabc444c7f07",
+    "sha256": "2537ef5964f2645f32997065be5bcfa335976194b8959b8485a09a2fbae8d148",
     "eol": "CRLF"
   },
   "tactical-ops-src/ui/commandDeck.css": {
