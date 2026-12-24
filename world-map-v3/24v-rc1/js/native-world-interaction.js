@@ -18,6 +18,70 @@ const KNOWN_REGIONS = Object.freeze([
 const NEUTRAL_TONE = '#8EA6B2';
 const TOUCH_FLOOR_RADIUS = 22; // 44x44 px minimum mobile touch target
 
+// Local architecture wayfinding, not faction color, unlock state or activity.
+// Each sign is a small, grounded architectural plaque drawn in the same pass
+// as the native footprint. No DOM targets, extra assets, or new input paths.
+const PLACE_CUES = Object.freeze({
+  alpha_network_hq: ['#a4deed', '#d6f5ff', 'command'],
+  howl_treasury: ['#dfc391', '#ffe2b1', 'vault'],
+  alpha_den: ['#a9d8c2', '#cef4df', 'home'],
+  testnet_wastes_dojo: ['#e0a784', '#ffd4ab', 'training'],
+  abandoned_wallets: ['#beb5dc', '#e5dbff', 'recovery'],
+  vault_forge: ['#e0a784', '#ffd4ab', 'forge'],
+  chain_gate: ['#a4deed', '#d6f5ff', 'gate'],
+  burned_archive: ['#beb5dc', '#e5dbff', 'archive'],
+  broken_contracts: ['#dfc391', '#ffe2b1', 'contracts'],
+  dead_relay_exchange: ['#a4deed', '#d6f5ff', 'relay'],
+  blood_moon_tower: ['#beb5dc', '#e5dbff', 'moon'],
+  phantom_nodes: ['#a4deed', '#d6f5ff', 'relay'],
+  moon_lab: ['#beb5dc', '#e5dbff', 'flask'],
+  edge_of_chain: ['#e0a784', '#ffd4ab', 'shield'],
+  oracle_void_doorway: ['#a9d8c2', '#cef4df', 'eye'],
+});
+
+// Symbols at 10–12 CSS px stay smaller than architecture on initial entry.
+// Shape (not color alone) indicates function. Round caps preserve legibility.
+function paintPlaceSymbol(ctx, role, x, y, scale, tone) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  // compact enamel-like dark backplate; never a floating map pin.
+  ctx.beginPath();
+  ctx.roundRect(-7.5,-7.5,15,15,3);
+  ctx.fillStyle = 'rgba(9,20,28,0.94)';
+  ctx.fill();
+  ctx.strokeStyle = tone;
+  ctx.lineWidth = 0.9;
+  ctx.stroke();
+  ctx.beginPath();
+  const M=(x,y)=>ctx.moveTo(x,y),L=(x,y)=>ctx.lineTo(x,y);
+  const circle=(x,y,r)=>{M(x+r,y);ctx.arc(x,y,r,0,Math.PI*2)};
+  switch(role) {
+    case 'command': M(-4,3);L(0,-1);L(4,3);M(-4,-1);L(0,-5);L(4,-1);break;
+    case 'vault': ctx.rect(-4.5,-3,9,6.5);circle(0,.25,1.7);M(0,-1.5);L(0,2);break;
+    case 'home': M(-4.5,0);L(0,-4.5);L(4.5,0);M(-3,0);L(-3,4);L(3,4);L(3,0);M(0,1);L(0,4);break;
+    case 'training': M(-4,-4);L(4,4);M(-4,4);L(4,-4);M(-4,-4);L(-1,-4);M(4,-4);L(1,-4);M(-4,4);L(-4,1);M(4,4);L(4,1);break;
+    case 'recovery': M(4,-2);ctx.arc(0,0,4.4,-.5,4.4);M(4,-5);L(4,-1);L(0,-1);break;
+    case 'forge': M(-4,-3.5);L(3.5,-3.5);L(4.5,-1);L(1,-1);L(1,2);L(4.5,4);L(-4.5,4);L(-1,2);L(-1,-1);L(-4,-1);ctx.closePath();break;
+    case 'gate': M(-4,4);L(-4,-3);L(4,-3);L(4,4);M(0,-1);L(0,4);M(-1.8,1);L(0,3);L(1.8,1);break;
+    case 'archive': M(0,-2);L(-4,-4);L(-4,3);L(0,5);L(4,3);L(4,-4);L(0,-2);L(0,5);break;
+    case 'contracts': ctx.rect(-3.6,-4.8,7.2,9.6);M(-1.8,-2);L(1.8,-2);M(-1.8,0);L(1.8,0);M(-1.8,2);L(.8,2);break;
+    case 'relay': M(0,4.5);L(0,0);circle(0,-1,1);M(-2.2,-3.2);ctx.arc(0,-1,3.2,Math.PI*1.25,Math.PI*1.75);M(-3.5,-4.5);ctx.arc(0,-1,5,Math.PI*1.25,Math.PI*1.75);break;
+    case 'moon': M(2.5,-4.3);ctx.bezierCurveTo(-5,-5,-6,5,1,4.5);ctx.bezierCurveTo(4,4,5,2,5,0);ctx.bezierCurveTo(1,3,-.5,-2,2.5,-4.3);break;
+    case 'flask': M(-2,-4.5);L(2,-4.5);M(-1.5,-4.5);L(-1.5,-1);L(-4,3.5);L(-3,4.5);L(3,4.5);L(4,3.5);L(1.5,-1);L(1.5,-4.5);M(-2.5,1.4);L(2.5,1.4);break;
+    case 'shield': M(-4,-3.5);L(0,-4.8);L(4,-3.5);L(3,1.6);L(0,4.5);L(-3,1.6);ctx.closePath();break;
+    case 'eye': M(-5,0);ctx.quadraticCurveTo(0,-5,5,0);ctx.quadraticCurveTo(0,5,-5,0);circle(0,0,1.8);break;
+    default: M(-3,0);L(3,0);M(0,-3);L(0,3);
+  }
+  ctx.strokeStyle=tone;
+  ctx.lineWidth=1.18;
+  ctx.lineCap='round';
+  ctx.lineJoin='round';
+  ctx.stroke();
+  ctx.restore();
+}
+
+
 export function normalizeRegionKey(regionId, isFrontMode = false) {
   if (regionId === 'locked_horizons') return isFrontMode ? 'shattered_front' : null;
   if (KNOWN_REGIONS.includes(regionId)) return regionId;
@@ -322,16 +386,47 @@ export function createNativeWorldInteraction({
       if (t.plinth.length < 3) continue;
       ctx.save();
       polyPath(ctx, t.plinth, true);
-      // Dark ground-contact backing for daylight snow legibility
-      ctx.strokeStyle = dayBoost ? 'rgba(8,19,29,0.48)' : 'rgba(6,14,22,0.34)';
-      ctx.lineWidth = 2.4;
+      // Preserve existing strategic layer and terminology on Shattered Front.
+      const cue = dataset.conflictCapable ? null : PLACE_CUES[t.id];
+      const tone = cue ? cue[light < .5 ? 0 : 1] : (dayBoost ? '#d4e8f0' : '#a8cfe0');
+      // Ground-contact backing reads on snow in daytime; a bright, narrow
+      // enamel edge remains legible against the night terrain.
+      ctx.strokeStyle = cue ? 'rgba(6,15,23,0.90)' : (dayBoost ? 'rgba(8,19,29,0.48)' : 'rgba(6,14,22,0.34)');
+      ctx.lineWidth = cue ? 3.0 : 2.4;
       ctx.stroke();
-      // Subtle grounded slate/ice discoverability ring
-      ctx.strokeStyle = dayBoost ? '#d4e8f0' : '#a8cfe0';
-      ctx.globalAlpha = isSelected ? 0.55 : (0.20 + light * 0.10 + pulse * 0.06);
-      ctx.lineWidth = 1.05;
+      ctx.strokeStyle = tone;
+      ctx.globalAlpha = cue ? (isSelected ? .94 : .72 + light * .10) : (isSelected ? 0.55 : (0.20 + light * 0.10 + pulse * 0.06));
+      ctx.lineWidth = cue ? 1.45 : 1.05;
       ctx.stroke();
       ctx.restore();
+    }
+  }
+
+  // Draw signs last, so the underlying ring colors do not cross the icon.
+  // Only place a sign over visible architecture owned by that same hit polygon:
+  // no ghost signs through occluders and no sign for a different building.
+  // Prefer frontmost first; collision handling removes only redundant signs,
+  // never changes the underlying footprint, hit target, or Places fallback.
+  function paintPlaceCues(ctx, targets, view, { light, focusId }) {
+    if (dataset.conflictCapable) return;
+    const frontToBack = [...targets].sort((a,b)=>a.depth-b.depth);
+    const placed = [];
+    for (const t of frontToBack) {
+      const cue = PLACE_CUES[t.id];
+      if (!cue || t.occluded || !t.poly?.length) continue;
+      const tone = cue[light < .5 ? 0 : 1];
+      const scale = Math.max(.80,Math.min(1.10,(t.bbox[2]-t.bbox[0])/30));
+      const r = 7.5*scale;
+      const insideOwn = (p) => pointInPoly(p[0],p[1],t.poly) &&
+        !pointInPoly(p[0],p[1],t.occZone) &&
+        frontToBack.find(other=>other.poly?.length && !pointInPoly(p[0],p[1],other.occZone) && pointInPoly(p[0],p[1],other.poly))?.id===t.id;
+      const candidates = [t.centroid,...t.poly.map(p=>[(p[0]+t.centroid[0])/2,(p[1]+t.centroid[1])/2])];
+      const anchor = candidates.find(p=>p[0]>r && p[0]<view.viewportWidth-r &&
+        p[1]>r && p[1]<view.viewportHeight-r && insideOwn(p) &&
+        !placed.some(q=>Math.hypot(p[0]-q.x,p[1]-q.y)<r+q.r+3));
+      if (!anchor) continue;
+      paintPlaceSymbol(ctx,cue[2],anchor[0],anchor[1],scale,t.id===focusId?'#f5faff':tone);
+      placed.push({x:anchor[0],y:anchor[1],r});
     }
   }
 
@@ -487,6 +582,7 @@ export function createNativeWorldInteraction({
     paintDiscoverabilityLayer(ctx, targets, { ...opts, focusId });
     paintFactionAndStrategicLayers(ctx, targets, opts.territory, opts);
     paintSelectionLayer(ctx, targets, opts.territory, { ...opts, focusId, hoverTargetId });
+    paintPlaceCues(ctx, targets, view, { ...opts, focusId });
 
     lastRenderMs = performance.now() - t0;
   }

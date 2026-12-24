@@ -29,6 +29,7 @@ if(scenario==='mismatch')op.runId='other-run';
 if(scenario==='unbound')op.recordedFaction=null;
 const shared={schema:'shattered-front.v1',available:true,syncPending:false,nextResolutionAt:(tick+1)*172800,sectors:[{sector,influence:scenario==='zero'?{}:{[f]:scenario==='threshold'?2:1}}],operationImpact:op};
 if(scenario.startsWith('legacy')){delete shared.operationImpact;const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(scenario==='legacy-wrong'?'other':r.runId))),b=>b.toString(16).padStart(2,'0')).join('');shared.legacy={schema:'faction-legacy.v1',available:true,myFootprint:{schema:'shattered-personal.v1',id:'shattered-personal.v1/'+hash,sector,settledAt:now,personalObjectiveComplete:true,recordedFaction:f,factionContributionRecorded:true,contributionWindow:tick}};}
+window.fixture.repeatReceipt=()=>{const result=store.getState().fieldResult;for(let i=0;i<3;i++)store.setState({fieldResult:{...result}});};
 window.fixture.nextRun=(runId='next-purpose-run')=>{const receipt={...r,runId};store.setState({currentRunKey:runId,fieldResult:receipt});};
 window.apiPost=async(path,body)=>{fixture.calls.push([path,body]);if(path!=='/webapp/tactical-foundation/shattered-front')throw Error('unexpected read');if(scenario==='lifecycle')return new Promise((resolve,reject)=>fixture.responses.push({resolve:()=>resolve({...shared,operationImpact:{...op,runId:body.runId}}),limited:()=>resolve({...shared,operationImpact:{...op,runId:body.runId,contributionStatus:'not_recorded',reason:'window_limit_used'}}),reject:()=>reject(Error('offline'))}));if(scenario==='offline')throw Error('offline');if(scenario==='switch')await new Promise(r=>setTimeout(r,800));return shared;};
 const ss=store.getState();store.setState({selectedMissionId:mission,fieldResult:scenario==='unsettled'?null:r,progressionCommitPending:scenario==='unsettled',battle:{...ss.battle,results:{...ss.battle.results,victory:r.victory}}});
@@ -48,7 +49,7 @@ try{
  for(const [width,height] of widths){const p=await b.newPage({viewport:{width,height},reducedMotion:'reduce'});const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.stack)});p.on('console',m=>{if(m.type()==='error')console.error('CONSOLE',m.text().slice(0,250))});
  await p.addInitScript(()=>{window.impactTrace=[];window.impactCardId=0;const ids=new WeakMap();new MutationObserver(()=>{
   const cards=[...document.querySelectorAll('.t-fr-world-impact')];if(!cards.length)return;
-  const view=cards.map(card=>{if(!ids.has(card))ids.set(card,++window.impactCardId);return {id:ids.get(card),status:card.dataset.contribution,text:card.querySelector('p')?.textContent};});
+  const view=cards.map(card=>{if(!ids.has(card))ids.set(card,++window.impactCardId);return {id:ids.get(card),status:card.dataset.contribution,text:card.querySelector('p')?.textContent,actions:[...card.querySelectorAll('button')].map(b=>b.textContent),heading:card.querySelector('strong')?.textContent,height:Math.round(card.getBoundingClientRect().height)};});
   if(JSON.stringify(view)!==JSON.stringify(window.impactTrace.at(-1)))window.impactTrace.push(view);
  }).observe(document,{subtree:true,childList:true,attributes:true,characterData:true});});
  await p.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
@@ -64,6 +65,8 @@ try{
  await p.waitForFunction(s=>document.querySelector('.t-fr-world-impact')?.dataset.contribution===s,status);
  const trace=await p.evaluate(()=>impactTrace);
  assert(trace.length>0);assert(trace.every(frame=>frame.length===1),'exactly one consequence at every observed mutation');
+ assert(trace.every(([card])=>card.heading==='Faction consequence'&&card.actions.filter(x=>x==='VIEW WORLD IMPACT').length<=1));
+ assert(trace.every(([card])=>['recorded','not_recorded'].includes(card.status)||!card.actions.includes('VIEW WORLD IMPACT')),'no world CTA before an authoritative outcome');
  assert.equal(trace[0][0].status,'checking','never render an error before an authenticated request completes');
  if(status==='recorded')assert.match(await impact.innerText(),/contribution recorded/);
  else assert.doesNotMatch(await impact.innerText(),/contribution recorded for that conflict window/);
@@ -85,6 +88,10 @@ try{
   const waitReads=n=>p.waitForFunction(n=>fixture.calls.length===n,n);
   const respond=(i,action)=>p.evaluate(({i,action})=>fixture.responses[i][action](),{i,action});
   await waitStatus('checking');await waitReads(1);
+  const initialHeight=await impact.evaluate(el=>el.getBoundingClientRect().height);
+  await p.evaluate(()=>fixture.repeatReceipt());
+  await waitReads(1);
+  assert.equal(await impact.getByRole('button',{name:'VIEW WORLD IMPACT'}).count(),0);
   assert.equal(await impact.getByRole('button',{name:'CHECK IMPACT AGAIN'}).count(),0);
   // Physical remount before return: the original read remains coalesced.
   const remount=async()=>{await p.evaluate(()=>fixture.unmount());await impact.waitFor({state:'detached'});await p.evaluate(()=>fixture.mount());await impact.waitFor();};
@@ -102,6 +109,11 @@ try{
    await respond(1,'reject');await p.waitForTimeout(100);await waitStatus('recorded');
   }else{await respond(1,'resolve');await waitStatus('recorded');}
   const confirmedReads=width===390?3:2;
+  const finalHeight=await impact.evaluate(el=>el.getBoundingClientRect().height);
+  assert(Math.abs(initialHeight-finalHeight)<=32,'bounded receipt movement '+initialHeight+' → '+finalHeight);
+  await p.evaluate(()=>fixture.repeatReceipt());
+  await waitReads(confirmedReads);
+  assert.equal(await impact.getByRole('button',{name:'VIEW WORLD IMPACT'}).count(),1);
   assert.match(await impact.innerText(),/Echo Wardens contribution recorded/);
   assert.equal(await impact.getByRole('button',{name:'CHECK IMPACT AGAIN'}).count(),0);
   await p.evaluate(()=>{for(let i=0;i<3;i++)window.dispatchEvent(new Event('ah:profile-updated'));});
@@ -119,6 +131,8 @@ try{
   assert.equal(await impact.getByRole('button',{name:'VIEW WORLD IMPACT'}).count(),0);
   const trace=await p.evaluate(()=>impactTrace);
   assert(trace.every(frame=>frame.length===1),'no duplicate receipts during callbacks, retries, remounts, session change');
+  assert(trace.every(([card])=>card.heading==='Faction consequence'&&card.actions.filter(x=>x==='VIEW WORLD IMPACT').length<=1));
+  assert(trace.every(([card])=>['recorded','not_recorded'].includes(card.status)||!card.actions.includes('VIEW WORLD IMPACT')));
   assert.equal(trace[0][0].status,'checking');
   // Stable node identity across each uninterrupted render: only deliberate
   // remounts or a new run key may replace it.
@@ -137,7 +151,7 @@ try{
    const authTrace=await p.evaluate(()=>impactTrace);assert(authTrace.every(frame=>frame.length===1&&!frame[0].text.includes('could not be confirmed')));
    writeFileSync(out+'/late-auth.json',JSON.stringify(authTrace,null,2));
   }
-  cases.push({width,scenario:'lifecycle',status:'PASS',reads:calls.length,observedFrames:trace.length,nodeCount:ids.length,deadline:width===390});console.log('PASS',width,'lifecycle',trace.length,'frames',calls.length,'reads');
+  cases.push({width,scenario:'lifecycle',status:'PASS',reads:calls.length,initialHeight,finalHeight,observedFrames:trace.length,nodeCount:ids.length,deadline:width===390});console.log('PASS',width,'lifecycle',trace.length,'frames',calls.length,'reads');
  }
  assert.deepEqual(errors,[]);await p.close();}
 }finally{await b.close();await server.close();writeFileSync(out+(before?'/before.json':'/qa.json'),JSON.stringify(cases,null,2));}

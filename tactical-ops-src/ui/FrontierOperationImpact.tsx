@@ -107,6 +107,7 @@ export function FrontierOperationImpact({receipt}:{receipt:FieldResult}){
  const validBinding=binding.key===key&&sameScope(binding.scope);
  const view=validBinding?(snapshot.key===key&&snapshot.scope===binding.scope?snapshot.view:CHECKING):UNAVAILABLE;
  const pending=view.kind==='checking';
+ const confirmed=validBinding&&terminal(view);
  const state=view.kind==='settled'?view.value:null;
  const retry=()=>{
   if(!validBinding||!binding.scope||!sameScope(binding.scope))return;
@@ -120,12 +121,14 @@ export function FrontierOperationImpact({receipt}:{receipt:FieldResult}){
  const resolves=latest?new Date(latest.resolution*1000).toISOString().slice(0,16).replace('T',' ')+' UTC':null;
  return <section className="t-fr-consequence t-fr-world-impact" aria-label="Shattered Front impact" aria-busy={pending} data-contribution={state?.status??(pending?'checking':'unknown')}>
    <div className="t-kicker">SHATTERED FRONT · {SECTOR_NAME[sector]}</div>
-   <strong>{state?.personal===true?'Personal sector objective secured':receipt.victory?'Operation recorded':'Operation result recorded'}</strong>
-   <p role="status">{!validBinding?(binding.scope?'Player session changed. Reopen the result after reconnecting.':'Waiting for the authenticated player session.'):pending?'Checking faction impact…':state?reason||contributionCopy(state):'Faction impact could not be confirmed for this operation.'}</p>
-   {latest?<div className="t-fr-world-window"><small>SHARED INFLUENCE AT CHECK · NOT A PERSONAL TOTAL</small><b>{FACTION_NAME[latest.faction]} · {latest.value}/2</b><p>{latest.value===2?'Threshold reached. Control is decided at resolution.':latest.value===1?'One more qualifying contribution is needed to reach the threshold.':'No influence recorded here for this faction in the current window.'}</p><small>RESOLVES {resolves}</small></div>:null}
-   {state?.status==='not_recorded'&&state.personal===true?<small>Your personal sector objective is recorded independently.</small>:null}
+   <strong>Faction consequence</strong>
+   <p className="t-fr-world-status" role="status" aria-atomic="true">{!validBinding?(binding.scope?'Player session changed. Reopen the result after reconnecting.':'Waiting for the authenticated player session.'):pending?'Checking faction impact…':state?reason||contributionCopy(state):'Faction impact could not be confirmed for this operation.'}</p>
+   {validBinding?<div className="t-fr-world-window"><small>SHARED INFLUENCE AT CHECK · NOT A PERSONAL TOTAL</small>
+     {latest?<><b>{FACTION_NAME[latest.faction]} · {latest.value}/2</b><p>{latest.value===2?'Threshold reached. Control is decided at resolution.':latest.value===1?'One more qualifying contribution is needed to reach the threshold.':'No influence recorded here for this faction in the current window.'}</p><small>RESOLVES {resolves}</small></>:<b>{pending?'Checking…':'Not confirmed'}</b>}
+   </div>:null}
+   <small className="t-fr-world-personal">{state?.personal===true?'Your personal sector objective is recorded independently.':null}</small>
    <div className="t-fr-world-actions">
-    {open&&validBinding?<button className="t-btn" type="button" onClick={()=>{if(validBinding&&sameScope(binding.scope))open(sector);}}>VIEW WORLD IMPACT</button>:null}
+    {open&&confirmed?<button className="t-btn" type="button" onClick={()=>{if(validBinding&&sameScope(binding.scope))open(sector);}}>VIEW WORLD IMPACT</button>:null}
     {validBinding&&!pending&&(!state||state.status==='pending'||state.status==='unknown')?<button className="t-btn t-btn-ghost" type="button" onClick={retry}>CHECK IMPACT AGAIN</button>:null}
    </div>
  </section>;
