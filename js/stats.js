@@ -2069,6 +2069,9 @@
   }
 
   function renderMobileAppSyncCard(){
+    if (window.AlphaBrowserGuestV1?.active && window.AlphaBrowserGuestV1?.secureContext?.()) {
+      return '<div class="ahs-card ahs-mobile-sync-card"><div class="ahs-pad"><div class="ahs-section-title">Account &amp; Security</div><p class="ahs-mobile-sync-copy">Manage how you return to your existing character.</p><button type="button" class="ahs-mobile-sync-btn" data-action="open-account-security">Open Account &amp; Security</button></div></div>';
+    }
     const busy = _mobileSyncLoading ? " disabled" : "";
     return `
       <div class="ahs-card ahs-mobile-sync-card" id="ahs-mobile-sync-card">
@@ -2547,6 +2550,12 @@
     const el = eventEl(e);
     if (!el || typeof el.closest !== "function") return;
 
+    if(el.closest('[data-action="open-account-security"]') && window.AlphaBrowserGuestV1?.secureContext?.()) {
+      e.preventDefault(); e.stopPropagation();
+      Stats.close();
+      void window.FieldRecord?.openSelf?.();
+      return;
+    }
     if(STATS3_ENABLED && window.AlphaStats3 && el.closest("#statsRoot") && window.AlphaStats3.handle(e,_lastStats,stats3Context(_lastStats,_lastMystats,_progressionExtras)))return;
 
     const claimBtn = el.closest('[data-action="claim-signal-milestone"]');

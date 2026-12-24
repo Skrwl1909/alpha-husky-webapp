@@ -723,6 +723,7 @@
         <button type="button" data-pp-shortcut="skins">Skins</button>
         <button type="button" data-pp-shortcut="share">Share Studio</button>
       </nav>` : ""}
+      ${isPrivateProfile ? '<section class="pp-section" data-account-security hidden aria-label="Account and Security"></section>' : ""}
       ${isPrivateProfile ? '<section class="pl-profile" data-pack-legacy="profile" aria-label="Your private Pack recognition" hidden></section>' : ""}
       ${S.selfView ? '<section class="ah-player-id" data-own-player-id hidden></section>' : ""}
       ${S.selfView ? `<section class="pp-section pp-service" aria-labelledby="pp-service-title">
@@ -814,6 +815,11 @@
     }));
     global.AHPlayerId?.refresh();
     global.AHPackLegacy?.refresh();
+    if (isPrivateProfile) {
+      const security=body.querySelector("[data-account-security]");
+      if (global.AlphaBrowserGuestV1?.secureContext?.()) global.AlphaBrowserGuestV1.mountSecurity(security);
+      else void global.AHAccountProtectionBrowser?.mount(security,"enroll");
+    }
     const service = body.querySelector(".pp-service");
     if (service) {
       if (focusService) service.querySelector("h2")?.focus();
