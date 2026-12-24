@@ -1,9 +1,9 @@
 const embedded=new URLSearchParams(location.search).get('embedded')==='1';
 let hostAPI=null;try{if(embedded)hostAPI=window.frameElement?.frontierHost||null}catch{}
-import {atlasRenderer} from './atlas.js?v=hybrid-front-v1-native-overlay-architecture2-light2';
-import {NATIVE_WORLD_FLAGS,normalizeRegionKey,resolveNativeRegionFlags,isNativeRegionEnabled,loadRegionNativeData,createNativeWorldInteraction} from './native-world-interaction.js?v=native-world-targeted-v3-active1-architecture2-light2';
+import {atlasRenderer} from './atlas.js?v=hybrid-front-v1-native-overlay-architecture2-light2-presence1-closure1';
+import {NATIVE_WORLD_FLAGS,normalizeRegionKey,resolveNativeRegionFlags,isNativeRegionEnabled,loadRegionNativeData,createNativeWorldInteraction} from './native-world-interaction.js?v=native-world-targeted-v3-active1-architecture2-light2-presence1-closure1';
 import {timedFetch} from './resource.js';
-import {makeIntel,statusText,styleLocation} from './frontier-intel.js?v=hybrid-front-v1';
+import {makeIntel,statusText,styleLocation} from './frontier-intel.js?v=hybrid-front-v1-closure1';
 import {projectFrontier} from './progression.js?v=hybrid-front-v1';
 import {projectWorldIntel,personalConsequence} from './world-intel.mjs?v=hybrid-front-v1';
 
@@ -81,7 +81,10 @@ const worldButtons=new Map(),worldPolys=new Map();
 let intelView=projectFrontier(),intelProfile='neutral',frontView=null,frontStatus='pending',pendingFront=null;
 const TAP_MS=380, TAP_TRAVEL=12;
 let inspectTap=null,lastTouch=null,blockedClick=false;
-let selectionEpoch=0;
+let selectionEpoch=0,identifyPlaces=false;
+function setIdentify(value){identifyPlaces=!!value;const b=$('identify-places');b.setAttribute('aria-pressed',String(identifyPlaces));b.textContent=identifyPlaces?'Tap a building · Hide names':'Tap lit buildings · Show names';}
+function syncIdentify(){const active=embedded&&!!nativeInteraction&&!isOriginal;$('identify-places').hidden=!active;$('hint').hidden=active;if(!active)setIdentify(false);}
+
 const isFront=()=>r?.id==='locked_horizons'&&territoryGeometry();
 const territoryGeometry=()=>!!meta?.territory;
 const frontSector=id=>frontView?.list.find(s=>s.id===id);
@@ -262,7 +265,7 @@ function refreshTerritoryDetail(){
   if(!entryBusy&&$('entry-status').dataset.actionError!=='true')territoryCopy($('entry-status'),!sector?'Operation availability unconfirmed.':
    windowState==='elapsed'?'Waiting for confirmed window resolution.':view.syncPending?'Synchronizing confirmed operations…':windowState!=='open'?'Availability not confirmed.':sector.active?'':'Not in the current Field Ops rotation.');
  }
- engine?.setTerritory(view?.list.map(s=>{const p=sectorPresentation(s);return {id:s.id,state:p.state,ownerColor:p.owner?.mapTone||null,ownerTint:p.owner?.mapTint||null,windowColor:p.votes.length===1?p.votes[0].mapTone:null,windowTint:p.votes.length===1?p.votes[0].mapTint:null,votes:p.votes.length,confirmed:windowState==='open'};})||[]);
+ engine?.setTerritory(view?.list.map(s=>{const p=sectorPresentation(s);return {id:s.id,state:p.state,ownerColor:p.owner?.mapTone||null,ownerTint:p.owner?.mapTint||null,windowColor:p.votes.length===1?p.votes[0].mapTone:null,windowTint:p.votes.length===1?p.votes[0].mapTint:null,votes:p.votes.length,ownerId:s.owner,participants:p.votes.map(v=>({id:v.id,color:v.mapTone,count:v.count})),confirmed:windowState==='open'};})||[]);
 }
 
 async function inspectFrontierIntelSector(id){
@@ -388,7 +391,7 @@ const nativeFlags=resolveNativeRegionFlags(location.search);
 const architectureOnly=()=>!!r&&isNativeRegionEnabled(r.id, r.id==='locked_horizons'&&(isFront()||!!frontView),nativeFlags);
 let nativeInteraction=null;
 function suspend(){if(frame)cancelAnimationFrame(frame);frame=0;last=0}
-function release(){clearInspectTap();lastTouch=null;blockedClick=false;$('entry-status').textContent='';$('enter-place').hidden=true;$('native-entry').hidden=true;suspend();$('stage').classList.remove('gesture');delete $('stage').dataset.firstPaint;$('stage').dataset.motionReady='false';$('stage').dataset.hqLoads='0';$('stage').dataset.interactivePaints='0';$('stage').dataset.skippedPaints='0';observer?.disconnect();observer=null;nativeInteraction=null;$('stage').classList.remove('native-hit-active','native-front-telemetry');engine?.dispose();engine=null;measuredEngine=null;canvas?.dispatchEvent(new Event('map:dispose'));canvas=null;meta=null;ready=false;pointers.clear();pinch=null;pinNodes=[];pinProjectionKey='';$('pins').replaceChildren();$('canvas-host').replaceChildren();focus=null;$('focus-note').hidden=true}
+function release(){setIdentify(false);$('identify-places').hidden=true;$('hint').hidden=false;clearInspectTap();lastTouch=null;blockedClick=false;$('entry-status').textContent='';$('enter-place').hidden=true;$('native-entry').hidden=true;suspend();$('stage').classList.remove('gesture');delete $('stage').dataset.firstPaint;$('stage').dataset.motionReady='false';$('stage').dataset.hqLoads='0';$('stage').dataset.interactivePaints='0';$('stage').dataset.skippedPaints='0';observer?.disconnect();observer=null;nativeInteraction=null;$('stage').classList.remove('native-hit-active','native-front-telemetry');engine?.dispose();engine=null;measuredEngine=null;canvas?.dispatchEvent(new Event('map:dispose'));canvas=null;meta=null;ready=false;pointers.clear();pinch=null;pinNodes=[];pinProjectionKey='';$('pins').replaceChildren();$('canvas-host').replaceChildren();focus=null;$('focus-note').hidden=true}
 function markError(msg){if(embedded&&hostAPI){hostAPI.fallback();return}toggleOriginal(true);$('hint').textContent=msg}
 function world(){gen++;clearTimeout(openingTimer);opening=false;openingTimer=0;worldPlate.classList.remove('entering');if(r)lastRegion=r.id;release();r=null;$('region').hidden=true;$('overview').hidden=false;$('region').querySelector('.panel').classList.remove('open');$('places').setAttribute('aria-expanded','false');urlFor(null);placeWorldLabels();worldAmbient()}
 const POI_COPY={
@@ -442,7 +445,7 @@ function syncEntryBounds(){
 function syncEntryDisclosure(){
  const entry=$('native-entry'),sector=isFront();
  entry.dataset.sectorSheet=String(sector);
- $('close-entry').hidden=!sector;
+ $('close-entry').hidden=!embedded;
  $('expand-entry').hidden=!sector;
  const expanded=sector&&entry.dataset.expanded==='true';
  $('entry-summary').hidden=!sector||expanded;
@@ -467,8 +470,8 @@ function dismissEntry(restoreFocus=false){
  setEntryExpanded(false);refreshRegionIntel();
  if(restoreFocus)pinNodes.find(n=>n.id===previous)?.b.focus({preventScroll:true});
 }
-function resetView(){selectionEpoch++;clearInspectTap();$('entry-status').textContent='';$('enter-place').hidden=true;$('native-entry').hidden=true;if(!meta)return;target={yaw:target.yaw??25,pitch:meta.camera.pitch,zoom:fit,panX:0,panY:0,panZ:0};focus=null;$('focus-note').hidden=true;for(let p of $('place-list').children)p.removeAttribute('aria-current');lastInteraction=performance.now();refreshRegionIntel()}
-function choose(id){if(!ready||!meta?.landmarks[id]){if(isOriginal)toggleOriginal(false);if(!ready)return}if(isOriginal)toggleOriginal(false);let l=meta.landmarks[id],d=cardInfo(id);const changed=focus!==id||$('native-entry').hidden;if(changed)selectionEpoch++;focus=id;if(changed)setEntryExpanded(false);else syncEntryDisclosure();pinProjectionKey='';delete $('entry-status').dataset.accessNotice;delete $('entry-status').dataset.actionError;$('entry-status').textContent='';$('entry-title').textContent=d.name;$('entry-description').textContent=d.description;
+function resetView(){setIdentify(false);selectionEpoch++;clearInspectTap();$('entry-status').textContent='';$('enter-place').hidden=true;$('native-entry').hidden=true;if(!meta)return;target={yaw:target.yaw??25,pitch:meta.camera.pitch,zoom:fit,panX:0,panY:0,panZ:0};focus=null;$('focus-note').hidden=true;for(let p of $('place-list').children)p.removeAttribute('aria-current');lastInteraction=performance.now();refreshRegionIntel()}
+function choose(id){setIdentify(false);if(!ready||!meta?.landmarks[id]){if(isOriginal)toggleOriginal(false);if(!ready)return}if(isOriginal)toggleOriginal(false);let l=meta.landmarks[id],d=cardInfo(id);const changed=focus!==id||$('native-entry').hidden;if(changed)selectionEpoch++;focus=id;if(changed)setEntryExpanded(false);else syncEntryDisclosure();pinProjectionKey='';delete $('entry-status').dataset.accessNotice;delete $('entry-status').dataset.actionError;$('entry-status').textContent='';$('entry-title').textContent=d.name;$('entry-description').textContent=d.description;
  $('enter-place').textContent=id==='world_exploration'?'View sectors':'Enter';
  $('enter-place').setAttribute('aria-label','Enter '+d.name);
  $('enter-place').hidden=!hostAPI;$('native-entry').hidden=!hostAPI;
@@ -575,7 +578,7 @@ async function go(id,force=false){
  const readRegion=()=>regionMeta??=timedFetch(new URL('scene.json',regionBase)).then(x=>x.json());
  const readExpanded=()=>timedFetch(new URL('scene.json',livingTerrain),3000).then(x=>x.json());
  let m;
- let c=mk('canvas');c.tabIndex=0;c.setAttribute('aria-label','Rotate and zoom '+(expanding?'Shattered Front':data.name));$('canvas-host').append(c);let instance,f;
+ let c=mk('canvas');c.tabIndex=0;c.setAttribute('aria-label','Tap illuminated buildings, rotate and zoom '+(expanding?'Shattered Front':data.name));$('canvas-host').append(c);let instance,f;
  if(useContinuity){
   try{
    const [aim,shared]=await Promise.all([expanding?readExpanded():readRegion(),loadContinuousViews(id)]);if(token!==gen)return;
@@ -616,12 +619,13 @@ async function go(id,force=false){
    nativeInteraction=createNativeWorldInteraction({
     regionKey:nativeKey,dataset:ds,
     getFocus:()=>focus,getHover:()=>null,getIntel:()=>intelView,
+    getNames:()=>identifyPlaces?Object.fromEntries(Object.keys(pinsFor()).map(id=>[id,cardInfo(id).name])):null,
     getTerritory:()=>frontView,getFrameState:()=>engine?.getFrameState?.(),
     isFront:()=>isFront(),
    });
    engine.setNativeOverlay(nativeInteraction.render);
    $('stage').classList.add('native-hit-active');
-   $('stage').dataset.nativeHit='active';
+   $('stage').dataset.nativeHit='active';syncIdentify();
    for(const n of pinNodes){n.wide=n.b.offsetWidth||80;n.tall=n.b.offsetHeight||44;}
    pinProjectionKey='';projectPins();
   }).catch(err=>{console.warn('Native geometry unavailable; Places remains available',err?.message||err);});
@@ -675,7 +679,7 @@ function bindCanvas(c){
     id=nativeInteraction.hitTest(e.clientX-rect.left,e.clientY-rect.top)?.id||null;validSurface=true;
    }
    if(id){choose(id);if(embedded&&hostAPI&&focus===id){$('enter-place')?.focus?.({preventScroll:true})}}
-   else if(validSurface&&focus){if(embedded&&isFront())dismissEntry();else resetView();}
+   else if(validSurface&&focus){if(embedded)dismissEntry();else resetView();}
   }else if(embedded&&isFront()&&down.pin==null&&focus&&isCleanTap)dismissEntry();
   pointers.delete(e.pointerId);pinch=null
  });
@@ -743,6 +747,7 @@ if(embedded){
  document.querySelector('.world-heading h1').textContent='The Frontier';
  $('hint').textContent='Drag to rotate · Pinch to zoom';$('hint').setAttribute('aria-hidden','true');
  document.addEventListener('click',e=>{if(!e.target.closest?.('#pins .pin'))clearInspectTap()},{capture:true});
+ $('identify-places').onclick=()=>{clearInspectTap();if(nativeInteraction&&!focus)setIdentify(!identifyPlaces)};
  $('enter-place').onclick=openPlace;
  $('close-entry').onclick=()=>dismissEntry(true);
  $('expand-entry').onclick=()=>setEntryExpanded($('native-entry').dataset.expanded!=='true');
@@ -778,7 +783,7 @@ if(embedded){
  window.addEventListener('pagehide',()=>{unsubscribe();stopWorldAmbient();release()},{once:true});
  await worldInitialization;
  try{await $('world-day').decode()}catch{worldArtFailed=true;hostAPI.fallback()}
- if(worldData&&!worldArtFailed)hostAPI.ready({setSuspended(value){hostSuspended=!!value;if(hostSuspended)suspend();else resume()},back(){if(pendingFront){clearFrontArrival();return true}if(sky?.close())return true;if($('frontier-intel').open){setIntelOpen(false);$('open-frontier-intel').focus();return true}if(!r)return false;if($('region').querySelector('.panel').classList.contains('open')){$('close-places').click();return true}if(focus){if(isFront())dismissEntry(true);else resetView();return true}world();return true},snapshot(){return r?{region:r.id,yaw:target.yaw,...(isFront()?{zoom:target.zoom/fit,sector:focus}:null)}:null},
+ if(worldData&&!worldArtFailed)hostAPI.ready({setSuspended(value){hostSuspended=!!value;if(hostSuspended)suspend();else resume()},back(){if(pendingFront){clearFrontArrival();return true}if(sky?.close())return true;if($('frontier-intel').open){setIntelOpen(false);$('open-frontier-intel').focus();return true}if(!r)return false;if($('region').querySelector('.panel').classList.contains('open')){$('close-places').click();return true}if(focus){dismissEntry(true);return true}if(identifyPlaces){setIdentify(false);return true}world();return true},snapshot(){return r?{region:r.id,yaw:target.yaw,...(isFront()?{zoom:target.zoom/fit,sector:focus}:null)}:null},
  restore(saved){restoreRegion(saved)}});
 
  }else{$('world-loading').textContent='Open World Map from Alpha Husky.'}

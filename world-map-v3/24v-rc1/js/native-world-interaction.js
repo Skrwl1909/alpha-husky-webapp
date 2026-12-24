@@ -1,5 +1,6 @@
 // Native World Interaction V1 — Unified Data-Driven Canvas2D Architecture (All 4 Regions)
 // Zero runtime 3D, zero terrain rebuilds, lazy-loaded per-region datasets, per-region feature flags.
+import {paintFactionPresence} from "./faction-presence.mjs?v=1";
 
 export const NATIVE_WORLD_FLAGS = Object.freeze({
   blackglass_reach: true,
@@ -156,6 +157,7 @@ export function createNativeWorldInteraction({
   getFocus,
   getHover,
   getIntel,
+  getNames,
   getTerritory,
   getFrameState,
   isFront,
@@ -163,7 +165,8 @@ export function createNativeWorldInteraction({
   let lastRenderMs = 0;
   let lastHitMs = 0;
   let hitCount = 0;
-  let hoverId = null;
+  let hoverId = null, nameCount=0;
+  let factionPresence={sectors:0,hardware:0,decals:0};
 
   // Project all landmarks for a given frame & viewport rect with 0.00 px drift
   function projectTargets(frame, view, meta) {
@@ -314,7 +317,7 @@ export function createNativeWorldInteraction({
     ctx.clip('evenodd');
   }
 
-  function paintArchitectureLight(ctx, targets, view, { light, focusId, territory, interactive }) {
+  function paintArchitectureLight(ctx, targets, view, { light, focusId, territory, interactive, presenceLights }) {
     const night=Math.max(0,Math.min(1,light));
     const strength=.70 - .07 * night;
     // One low-cost feathered material lift per visible landmark. Unlike a
@@ -354,7 +357,7 @@ export function createNativeWorldInteraction({
       const tone='rgba('+red+','+green+','+blue+',';
       // Broad plateau and gentle feather; the existing structure supplies
       // the shape. No white-hot center or halo outside the architecture.
-      g.addColorStop(0,tone+(strength+(focusId===t.id ? .06 : 0))+')');
+      g.addColorStop(0,tone+(strength+(focusId===t.id ? .22 : 0))+')');
       g.addColorStop(.40,tone+strength*.92+')');
       g.addColorStop(.75,tone+strength*.26+')');
       g.addColorStop(1,tone+'0)');
@@ -383,7 +386,7 @@ export function createNativeWorldInteraction({
       // existing confirmed owner can tint only a reflected interior light,
       // not the whole territory; counts/control remain explicit in Places.
       const owner=confirmedOwners.get(t.id);
-      if(owner&&/^#[0-9a-f]{6}$/i.test(owner)&&!interactive){
+      if(owner&&/^#[0-9a-f]{6}$/i.test(owner)&&!interactive&&!presenceLights){
         const g2=ctx.createRadialGradient(0,0,0,0,0,.80);
         g2.addColorStop(0,owner+'25');g2.addColorStop(.45,owner+'1b');g2.addColorStop(1,owner+'00');
         ctx.fillStyle=g2;ctx.fillRect(-1,-1,2,2);
@@ -392,13 +395,55 @@ export function createNativeWorldInteraction({
     }
   }
 
+  // Optional survey captions: only while explicitly requested. Canvas text
+  // cannot intercept touches; no pins, backplates, lines or gesture handlers.
+  function paintNames(ctx,targets,view,names) {
+    if(!names)return 0;
+    const placed=[], intel=getIntel?.()?.locations||{};
+    ctx.save();ctx.font='600 11px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    const short={alpha_network_hq:'Faction HQ',howl_treasury:'Treasury',alpha_den:'Alpha Den',testnet_wastes_dojo:'Dojo',abandoned_wallets:'Recovery',vault_forge:'Forge',chain_gate:'Chain Gate',burned_archive:'Archive',broken_contracts:'Contracts',dead_relay_exchange:'Relay-7',world_exploration:'Exploration',blood_moon_tower:'Blood Moon',phantom_nodes:'Phantom Nodes',moon_lab:'Moon Lab',edge_of_chain:'Chain Edge',oracle_void_doorway:'Oracle',signal_recovery:'Signal Relay',defense_line:'Defense Line',recon_outpost:'Recon Outpost',supply_approach:'Supply Approach'};
+    for(const t of [...targets].sort((a,b)=>Number(intel[b.id]?.access==='objective')-Number(intel[a.id]?.access==='objective')||a.depth-b.depth)){
+      if(!names[t.id])continue;
+      const [l,top,r,bot]=t.bbox;
+      // An occluded anchor can still have a real exposed facade. Only name
+      // that facade if the already projected polygons leave visible material.
+      let anchor=t.centroid;
+      if(t.occluded){
+        const exposed=p=>pointInPoly(p[0],p[1],t.poly)&&!pointInPoly(p[0],p[1],t.occZone)&&!targets.some(o=>o.depth<t.depth&&pointInPoly(p[0],p[1],o.poly));
+        const pts=[t.centroid,...(t.poly||[]).map(p=>[p[0]*.72+t.centroid[0]*.28,p[1]*.72+t.centroid[1]*.28])];
+        anchor=pts.find(exposed);
+        if(!anchor)continue;
+      }
+      const x=anchor[0];
+      if(x<5||x>view.viewportWidth-5||bot<55||top>view.viewportHeight-115)continue;
+      const objective=intel[t.id]?.access==='objective';
+      const text=(short[t.id]||names[t.id])+(objective?' · Goal':''),w=ctx.measureText(text).width+8,h=16;
+      const choices=t.occluded?[anchor[1],anchor[1]-10,anchor[1]+10]:[top-8,bot+9,anchor[1]];
+      const y=choices.find(y=>x-w/2>=4&&x+w/2<=view.viewportWidth-4&&y-h/2>=56&&y+h/2<=view.viewportHeight-117&&!placed.some(q=>Math.abs(q.x-x)<(q.w+w)/2&&Math.abs(q.y-y)<(q.h+h)/2));
+      if(y==null)continue;
+      ctx.lineWidth=3;ctx.lineJoin='round';ctx.strokeStyle='#07121b';ctx.strokeText(text,x,y);
+      ctx.fillStyle=objective?'#ffe2a5':'#f4f8fc';ctx.fillText(text,x,y);
+      placed.push({x,y,w,h});
+    }
+    ctx.restore();return placed.length;
+  }
   // Main render entry called inside atlas.js Canvas2D pass
   function render(ctx, frame, view, opts) {
     const t0 = performance.now();
     const targets = projectTargets(frame, view, opts.meta);
     const focusId = getFocus?.() || null;
     paintArchitectureLight(ctx, targets, view, { ...opts, focusId });
+    if(dataset.conflictCapable&&isFront?.()&&opts.presenceLights){
+      factionPresence=paintFactionPresence(ctx,targets,frame,view,{...opts,clipLandmark(context,target){
+        polyPath(context,target.poly);context.clip();
+        clipOutside(context,target.occZone,view);
+        const [left,top,right,bottom]=target.bbox;
+        for(const other of targets)if(other.depth<target.depth&&other.poly?.length&&other.bbox[0]<right&&other.bbox[2]>left&&other.bbox[1]<bottom&&other.bbox[3]>top)
+          clipOutside(context,other.poly,view);
+      }});
+    }else factionPresence={sectors:0,hardware:0,decals:0};
 
+    nameCount=opts.interactive?0:paintNames(ctx,targets,view,getNames?.());
     lastRenderMs = performance.now() - t0;
   }
 
@@ -420,8 +465,9 @@ export function createNativeWorldInteraction({
         datasetBytes: dataset?.rawBytes || 0,
         lastRenderMs: Number(lastRenderMs.toFixed(4)),
         lastHitMs: Number(lastHitMs.toFixed(4)),
-        hitCount,
+        hitCount, nameCount,
         conflictCapable: !!dataset?.conflictCapable,
+        factionPresence:{...factionPresence},
       };
     },
   };

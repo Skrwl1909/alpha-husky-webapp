@@ -21,7 +21,8 @@ export function makeIntel(onChange,{reviewWarTable,inspectSector}={}){
  const footprintTitle=el('b','','MY FOOTPRINT · LAST CONFIRMED OPERATION'),footprintOwn=el('p','intel-empty'),footprintShared=el('p','intel-empty'),footprintNote=el('p','intel-empty');
  footprint.append(footprintTitle,footprintOwn,footprintShared,footprintNote);
  const rows=el('div','world-intel-rows'), fast=el('div','world-intel-fast'), cells=new Map();
- situation.append(head,condition,clock,directive,personalRecommendation,availability,fast,contribution,player,rows,footprint,chronicle,warning);
+ const legend=el('details','world-state-legend');legend.append(el('summary','','How to read the battlefield'),el('p','','Neutral: no confirmed influence. One lit section: influence forming. Two lit sections: threshold reached, awaiting resolution. Split faction colours: contested. Painted faction insignia: resolved control. Current influence and held territory can coexist. Select a sector for exact values.'));
+ situation.append(head,condition,clock,legend,directive,personalRecommendation,availability,fast,contribution,player,rows,footprint,chronicle,warning);
  const progress=el('div','intel-grid');
  consoleBody.append(situation,progress);
  let progressKey='';
