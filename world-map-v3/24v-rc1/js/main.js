@@ -1,7 +1,7 @@
 const embedded=new URLSearchParams(location.search).get('embedded')==='1';
 let hostAPI=null;try{if(embedded)hostAPI=window.frameElement?.frontierHost||null}catch{}
 import {atlasRenderer} from './atlas.js?v=hybrid-front-v1-native-overlay-v1';
-import {NATIVE_WORLD_FLAGS,normalizeRegionKey,resolveNativeRegionFlags,isNativeRegionEnabled,loadRegionNativeData,createNativeWorldInteraction} from './native-world-interaction.js?v=native-world-targeted-v3';
+import {NATIVE_WORLD_FLAGS,normalizeRegionKey,resolveNativeRegionFlags,isNativeRegionEnabled,loadRegionNativeData,createNativeWorldInteraction} from './native-world-interaction.js?v=native-world-targeted-v3-active1';
 import {timedFetch} from './resource.js';
 import {makeIntel,statusText,styleLocation} from './frontier-intel.js?v=hybrid-front-v1';
 import {projectFrontier} from './progression.js?v=hybrid-front-v1';

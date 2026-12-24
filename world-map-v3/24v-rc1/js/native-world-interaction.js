@@ -2,10 +2,10 @@
 // Zero runtime 3D, zero terrain rebuilds, lazy-loaded per-region datasets, per-region feature flags.
 
 export const NATIVE_WORLD_FLAGS = Object.freeze({
-  blackglass_reach: false,
-  shattered_front: false,
-  iron_march: false,
-  citadel: false,
+  blackglass_reach: true,
+  shattered_front: true,
+  iron_march: true,
+  citadel: true,
 });
 
 const KNOWN_REGIONS = Object.freeze([
