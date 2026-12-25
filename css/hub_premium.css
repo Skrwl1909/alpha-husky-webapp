@@ -2858,3 +2858,82 @@ body.ah-home-active:has(#mapBack.is-map-active[style*="display: flex"]) #hubBack
 /* A return-to-map hint is redundant while the map is already open. */
 body.ah-home-active:has(#mapBack.is-map-active[style*="display: flex"]) #ahs-story-return-cue {display:none!important;}
 body.ah-home-active #ahs-story-return-cue {bottom:calc(var(--ah-primary-nav-height,74px) + var(--ah-primary-nav-bottom,12px) + 8px);}
+
+/* Living Hero compact identity: mobile WebView only. Keep native Telegram inset,
+   real 44px controls and the original plate, art and lunar model. */
+@media (max-width:699px) {
+  #hubBack.ah-living-hero-v1[data-home-view=hero] .ahn-header {
+    padding-bottom:2px;
+    background:linear-gradient(180deg,#071218 70%,#10202a);
+    align-items:center;
+  }
+  #hubBack.ah-living-hero-v1[data-home-view=hero] .ah4-identity {
+    gap:6px;min-height:44px;
+  }
+  #hubBack.ah-living-hero-v1[data-home-view=hero] .ah4-identity > span {
+    display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px;
+  }
+  #hubBack.ah-living-hero-v1[data-home-view=hero] .ah4-identity strong {
+    flex:0 0 100%;font-size:clamp(16px,4.8vw,20px);line-height:1.12;
+  }
+  #hubBack.ah-living-hero-v1[data-home-view=hero] .ah4-identity small {
+    margin:0;line-height:1.15;font-size:11px;
+  }
+  #hubBack.ah-living-hero-v1[data-home-view=hero] .lh-faction {
+    margin:0;gap:3px;line-height:1.15;font-size:11px;
+  }
+  #hubBack.ah-living-hero-v1[data-home-view=hero] .lh-faction img {width:16px;height:16px;}
+  #hubBack.ah-living-hero-v1[data-home-view=hero] .ah4-tools {align-self:center;}
+  #hubBack.ah-living-hero-v1[data-home-view=hero] .ah4-tool[data-ah4-mail-entry] {
+    width:44px;min-width:44px;flex-basis:44px;
+  }
+  #hubBack.ah-living-hero-v1[data-home-view=hero] .lh-identity-row {
+    display:grid;grid-template-columns:minmax(0,1fr) auto;
+    padding-bottom:0;gap:2px 6px;align-content:center;
+    background:linear-gradient(180deg,#10202a,#132532);
+  }
+  #hubBack.ah-living-hero-v1[data-home-view=hero] .lh-tag {
+    grid-column:1;grid-row:1;min-width:0;border:0;padding:2px 3px;
+    font-size:11px;line-height:1.24;color:#d9e5eb;
+  }
+  #hubBack.ah-living-hero-v1[data-home-view=hero] .lh-wallet {
+    grid-column:2;grid-row:1;inline-size:142px;min-width:142px;
+    min-height:44px;padding-inline:7px;border-color:transparent;
+    background:transparent;color:#c3d4dc;
+  }
+  #hubBack.ah-living-hero-v1[data-home-view=hero] .lh-identity-row:has(.lh-howl:not([hidden])) .lh-wallet {grid-row:1 / span 2;}
+  #hubBack.ah-living-hero-v1[data-home-view=hero] .lh-wallet:focus-visible {outline-offset:-3px;}
+  #hubBack.ah-living-hero-v1[data-home-view=hero] .lh-howl {
+    grid-column:1;grid-row:2;align-self:start;margin-inline:3px;
+    font-size:10px;line-height:1.2;
+  }
+  /* Reclaimed header space becomes upper scene, not a larger portrait. */
+  #hubBack.ah-living-hero-v1[data-home-view=hero] .lh-first-view {
+    --lh-compact-sky:22px;
+    padding-block-start:var(--lh-compact-sky);
+    box-sizing:border-box;
+  }
+  @media(min-width:410px) {
+    #hubBack.ah-living-hero-v1[data-home-view=hero] .lh-first-view {--lh-compact-sky:24px;}
+  }
+  #hubBack.ah-living-hero-v1[data-home-view=hero]:has(.ah4-identity > #player-frame[src]) .lh-first-view {--lh-compact-sky:15px;}
+  #hubBack.ah-living-hero-v1[data-home-view=hero] .lh-hero-stage {
+    flex-basis:clamp(190px,calc(100cqh - 76px - var(--lh-compact-sky)),600px);
+  }
+  /* Keep the original screen-width/height cover scale and 55% camera where
+     possible; on short viewports move only enough to keep the authored moon
+     coordinate (469,230; radius 21 on the 720×1279 plate) inside the scene.
+     The light mask and world plate always have identical camera placement. */
+  #hubBack.ah-living-hero-v1[data-home-view=hero] .lh-first-view::before {
+    --lh-plate-height:calc(100cqw * 1279 / 720);
+    --lh-camera-offset:calc((max(390px,100cqh) - var(--lh-plate-height)) * .55);
+    --lh-moon-limit:calc(8px - 100cqw * 209 / 720);
+    --lh-camera-y:min(0px,max(var(--lh-camera-offset),var(--lh-moon-limit)));
+    background-position:center var(--lh-camera-y),center var(--lh-camera-y),center var(--lh-camera-y),center;
+  }
+  @media(max-height:650px) {
+    #hubBack.ah-living-hero-v1[data-home-view=hero] .lh-first-view::before {
+      --lh-camera-offset:calc((max(390px,100cqh) - var(--lh-plate-height)) * .95);
+    }
+  }
+}

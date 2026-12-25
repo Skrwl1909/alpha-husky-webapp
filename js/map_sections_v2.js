@@ -86,7 +86,7 @@
     const generation = ++v3Generation, root = state.root;
     v3Loading = true;
     try {
-      const module = await import("../world-map-v3/24v-rc1/js/game-host.js?v=hybrid-sector-sheet-v1-native-targeted-v3-active1-architecture2-utc1-light2-presence1-closure1");
+      const module = await import("../world-map-v3/24v-rc1/js/game-host.js?v=hybrid-sector-sheet-v1-native-targeted-v3-active1-architecture2-utc1-light2-presence1-closure1-strategy1");
       if (generation !== v3Generation || !state.active || state.root !== root) return;
       v3Session = module.mountGameWorld({host:global, container:root,
         readAccount:v3Account, readFoundation:readV3Foundation, readPets:readV3Pets, readShatteredFront,

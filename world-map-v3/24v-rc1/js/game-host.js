@@ -4,7 +4,7 @@ export function mountGameWorld({host=window,container,readFoundation,readPets,re
  const url=new URL('../index.html',import.meta.url);if(url.origin!==host.location.origin)throw Error('Same-origin renderer required');
  url.searchParams.set('embedded','1');
  if(new URLSearchParams(host.location.search).get('citadel')==='baseline')url.searchParams.set('citadel','baseline');
- url.searchParams.set('release','render-continuity-v2-hybrid-sector-sheet-v1-native-targeted-v3-active1-architecture2-utc1-light2-presence1-closure1');
+ url.searchParams.set('release','render-continuity-v2-hybrid-sector-sheet-v1-native-targeted-v3-active1-architecture2-utc1-light2-presence1-closure1-strategy1');
  // Only the documented visual QA switch crosses the same-origin host boundary.
  // Never forward arbitrary query keys or enable embedded front preview.
  const nativeHit=new URLSearchParams(host.location.search).get('nativeHit')?.trim().toLowerCase();

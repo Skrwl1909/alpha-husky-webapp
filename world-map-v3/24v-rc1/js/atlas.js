@@ -11,7 +11,7 @@ const colorBy={cyan:'#6ccde2',amber:'#ecac66',violet:'#9286cf',red:'#bd4d40'};
 export async function atlasRenderer(canvas,meta,frames,base,metrics){
  const url=p=>new URL(p,base).href;
  const ctx=canvas.getContext('2d',{alpha:true,desynchronized:true});if(!ctx)throw Error('Canvas2D unavailable');
- const art=document.createElement('canvas'),artCtx=art.getContext('2d',{alpha:true});let artKey='',gestureKey='',intel=null,territory=[],territoryRevision=0,nativeOverlay=null,nativePresentation=false;
+ const art=document.createElement('canvas'),artCtx=art.getContext('2d',{alpha:true});let artKey='',gestureKey='',intel=null,territory=[],territoryRevision=0,nativeOverlay=null,nativePresentation=false,strategicPresentation=false;
  // 24 physically rendered angles resident in two compact sheets. HQ frames are
  // fetched only after the angle settles; never repeatedly decode during a drag.
  const cache=new Map(),loading=new Map(),retryAfter=new Map();let current=0,desired=0,w=320,h=700,pr=1,scale=1,offx=0,offy=0,active=true;
@@ -154,7 +154,7 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
    }
   }
  }
- return {kind:'Atlas · '+frames.length+' rendered 3D views',data:meta,setIntel(value){intel=value},setTerritory(value){if(JSON.stringify(value)!==JSON.stringify(territory)){territory=value;territoryRevision++;}},setNativeOverlay(fn){nativeOverlay=typeof fn==='function'?fn:null;},setNativePresentation(enabled){nativePresentation=!!enabled;},getFrameState(){const f=frames[current];return f?{frame:f,viewport:{x:offx,y:offy,width:scale,height:scale*f.size[1]/f.size[0],viewportWidth:w,viewportHeight:h},meta}:null},render(state,t,phase,dt,motion,interactive=false){let next=nearest(state);desired=next;
+ return {kind:'Atlas · '+frames.length+' rendered 3D views',data:meta,setIntel(value){intel=value},setTerritory(value){if(JSON.stringify(value)!==JSON.stringify(territory)){territory=value;territoryRevision++;}},setNativeOverlay(fn){nativeOverlay=typeof fn==='function'?fn:null;},setNativePresentation(enabled){nativePresentation=!!enabled;},setStrategicPresentation(enabled){strategicPresentation=!!enabled;},getFrameState(){const f=frames[current];return f?{frame:f,viewport:{x:offx,y:offy,width:scale,height:scale*f.size[1]/f.size[0],viewportWidth:w,viewportHeight:h},meta}:null},render(state,t,phase,dt,motion,interactive=false){let next=nearest(state);desired=next;
   if(next!==lastDesired){const delta=(next-lastDesired+frames.length)%frames.length;heading=delta<=frames.length/2?1:-1;lastDesired=next;stableAt=performance.now()}
   if(next!==current){
     if(sheet||cache.has(next)){current=next;artKey='';prune()}
@@ -261,8 +261,8 @@ export async function atlasRenderer(canvas,meta,frames,base,metrics){
   metrics.landmarkStrokes=paintLandmarkLights(ctx,landmarkLights?.[current],{
    x:offx,y:offy,width:scale,height:ih,viewportWidth:w,viewportHeight:h
   },{light,zoom,time:t,motion:motion&&!reducedData,interactive,architectureOnly:nativePresentation});
-  // Legacy rollback mode alone renders the original interaction perimeters.
-  if(!nativePresentation)paintTerritory(f,interactive);
+  // Shattered Front alone restores the approved strategic territory layer.
+  if(!nativePresentation||strategicPresentation)paintTerritory(f,interactive);
   if(nativeOverlay)nativeOverlay(ctx,f,{x:offx,y:offy,width:scale,height:ih,viewportWidth:w,viewportHeight:h},{light,zoom,time:t,motion:motion&&!reducedData,interactive,meta,territory,presenceLights:presenceLights?.[current]});
   if(interactive&&sheet){metrics.drawCalls=1;return}
   // Projected local lights and ambient signals correspond to geometry positions.
