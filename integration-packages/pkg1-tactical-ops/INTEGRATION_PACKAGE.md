@@ -132,7 +132,7 @@ Independent 1-step paths:
 
 1. **Kill switch only:** `window.__AH_TACTICAL_FX_V2_API__.disable()` or set the flag `false`. No redeploy required if the candidate bundle is already loaded.
 2. **Git revert:** `git revert <pkg1-commit>`
-3. **Patch reverse:** `git apply -R integration-packages/pkg1-tactical-ops/pkg1_tactical_ops_gsap.patch`  
+3. **Patch reverse:** `git apply -R integration-packages/pkg1-tactical-ops/pkg1_tactical_ops_gsap.patch`
    or `git apply -R /opt/cursor/artifacts/pkg1_tactical_ops_gsap.patch`
 
 Then rebuild only if the reverted tree is what Rook intends to ship: `npm run build:tactical-ops`.
