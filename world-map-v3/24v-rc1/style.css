@@ -379,7 +379,12 @@
 
 /* Native architecture mode has no persistent labels or hit overlays.
    Legacy flag-off mode retains the original accessibility fallback. */
-.stage.native-hit-active #pins .pin { display:none!important; pointer-events:none; }
+.stage.native-hit-active:not(.strategic-front) #pins .pin { display:none!important; pointer-events:none; }
+/* Strategic theater only: historical anchored sector signals, not generic POI pins. */
+.native-world .stage.strategic-front #pins .pin[data-sector-state] .pin-sector-name{white-space:normal;text-align:center;overflow-wrap:anywhere}
+.native-world .stage.strategic-front #pins .pin[data-sector-state] .pin-sector-head{white-space:normal;min-width:0}
+.native-world .stage.strategic-front #pins .pin[data-sector-state][data-window]:not([data-window=open]) .pin-sector-state::after{content:" · Last confirmed";color:#d9c9aa;}
+@media(max-width:350px){.native-world #front-legend{font-size:9px;line-height:1.13;padding:2px 4px}.native-world .stage.strategic-front #pins .pin[data-sector-state]{padding:3px 5px;gap:1px}.native-world .stage.strategic-front .pin-sector-votes{gap:2px}.native-world .stage.strategic-front .pin-vote{gap:1px;padding:1px 0}}
 
 /* One non-persistent, opt-in discovery aid in the existing gesture hint area. */
 #identify-places[hidden]{display:none}

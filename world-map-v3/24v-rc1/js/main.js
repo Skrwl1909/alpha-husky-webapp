@@ -1,6 +1,6 @@
 const embedded=new URLSearchParams(location.search).get('embedded')==='1';
 let hostAPI=null;try{if(embedded)hostAPI=window.frameElement?.frontierHost||null}catch{}
-import {atlasRenderer} from './atlas.js?v=hybrid-front-v1-native-overlay-architecture2-light2-presence1-closure1';
+import {atlasRenderer} from './atlas.js?v=hybrid-front-v1-native-overlay-architecture2-light2-presence1-closure1-strategy1';
 import {NATIVE_WORLD_FLAGS,normalizeRegionKey,resolveNativeRegionFlags,isNativeRegionEnabled,loadRegionNativeData,createNativeWorldInteraction} from './native-world-interaction.js?v=native-world-targeted-v3-active1-architecture2-light2-presence1-closure1';
 import {timedFetch} from './resource.js';
 import {makeIntel,statusText,styleLocation} from './frontier-intel.js?v=hybrid-front-v1-closure1';
@@ -82,8 +82,8 @@ let intelView=projectFrontier(),intelProfile='neutral',frontView=null,frontStatu
 const TAP_MS=380, TAP_TRAVEL=12;
 let inspectTap=null,lastTouch=null,blockedClick=false;
 let selectionEpoch=0,identifyPlaces=false;
-function setIdentify(value){identifyPlaces=!!value;const b=$('identify-places');b.setAttribute('aria-pressed',String(identifyPlaces));b.textContent=identifyPlaces?'Tap a building · Hide names':'Tap lit buildings · Show names';}
-function syncIdentify(){const active=embedded&&!!nativeInteraction&&!isOriginal;$('identify-places').hidden=!active;$('hint').hidden=active;if(!active)setIdentify(false);}
+function setIdentify(value){identifyPlaces=!!value;const b=$('identify-places');b.setAttribute('aria-pressed',String(identifyPlaces));b.textContent=isFront()?(identifyPlaces?'Tap a sector · Hide names':'Tap sectors · Show names'):(identifyPlaces?'Tap a building · Hide names':'Tap lit buildings · Show names');}
+function syncIdentify(){const active=embedded&&!!nativeInteraction&&!isOriginal;$('identify-places').hidden=!active;$('hint').hidden=active;if(!active)setIdentify(false);else setIdentify(identifyPlaces);}
 
 const isFront=()=>r?.id==='locked_horizons'&&territoryGeometry();
 const territoryGeometry=()=>!!meta?.territory;
@@ -102,7 +102,7 @@ function activatePin(id,sequence){
 function inspectPin(event,id){
  // Native pointer gestures are owned by the stage dispatcher, not a second
  // synthesized button click. Keyboard/assistive activation still selects.
- if(nativeInteraction){if(event.detail===0)choose(id);return}
+ if(nativeInteraction||(architectureOnly()&&isFront())){if(event.detail===0)choose(id);return}
  if(!embedded){choose(id);return}
  // Touch is completed on pointerup, independent of WebView synthetic click
  // timing. Keep click for mouse and keyboard, and ignore the touch duplicate.
@@ -194,7 +194,7 @@ function refreshTerritoryDetail(){
  const view=frontView;
  const windowState=paintFrontClock();
  frontWindowState=windowState;
- $('front-legend').hidden=architectureOnly();
+ $('front-legend').hidden=!showPins;
  for(const {id,b} of pinNodes){
   const sector=frontSector(id), semantic=sectorPresentation(sector);
   b.dataset.sectorState=semantic.state;
@@ -208,10 +208,10 @@ function refreshTerritoryDetail(){
   b.dataset.votes=String(semantic.votes.length);
   b.dataset.window=windowState;
   b.style.setProperty('--sector-owner',semantic.owner?.mapTone||neutralMapTone);
-  const key=JSON.stringify([semantic,sector?.personal,active,windowState]);
+  const key=JSON.stringify([semantic,sector?.personal,active,windowState,identifyPlaces]);
   if(b.dataset.presentation!==key){
    b.dataset.presentation=key;
-   const name=mk('b','pin-sector-name',territoryPins[id]);
+   const name=mk('b','pin-sector-name',identifyPlaces?territoryPlaces[id].name:territoryPins[id]);
    const header=mk('div','pin-sector-head');header.append(name);
    if(active){const arrow=mk('i','pin-rotation','›');arrow.title='In current Field Ops rotation';header.append(arrow);}
    if(sector?.personal){const check=mk('i','pin-personal','✓');check.title='Your PvE objective complete';header.append(check);}
@@ -391,7 +391,7 @@ const nativeFlags=resolveNativeRegionFlags(location.search);
 const architectureOnly=()=>!!r&&isNativeRegionEnabled(r.id, r.id==='locked_horizons'&&(isFront()||!!frontView),nativeFlags);
 let nativeInteraction=null;
 function suspend(){if(frame)cancelAnimationFrame(frame);frame=0;last=0}
-function release(){setIdentify(false);$('identify-places').hidden=true;$('hint').hidden=false;clearInspectTap();lastTouch=null;blockedClick=false;$('entry-status').textContent='';$('enter-place').hidden=true;$('native-entry').hidden=true;suspend();$('stage').classList.remove('gesture');delete $('stage').dataset.firstPaint;$('stage').dataset.motionReady='false';$('stage').dataset.hqLoads='0';$('stage').dataset.interactivePaints='0';$('stage').dataset.skippedPaints='0';observer?.disconnect();observer=null;nativeInteraction=null;$('stage').classList.remove('native-hit-active','native-front-telemetry');engine?.dispose();engine=null;measuredEngine=null;canvas?.dispatchEvent(new Event('map:dispose'));canvas=null;meta=null;ready=false;pointers.clear();pinch=null;pinNodes=[];pinProjectionKey='';$('pins').replaceChildren();$('canvas-host').replaceChildren();focus=null;$('focus-note').hidden=true}
+function release(){setIdentify(false);$('identify-places').hidden=true;$('hint').hidden=false;clearInspectTap();lastTouch=null;blockedClick=false;$('entry-status').textContent='';$('enter-place').hidden=true;$('native-entry').hidden=true;suspend();$('stage').classList.remove('gesture');delete $('stage').dataset.firstPaint;$('stage').dataset.motionReady='false';$('stage').dataset.hqLoads='0';$('stage').dataset.interactivePaints='0';$('stage').dataset.skippedPaints='0';observer?.disconnect();observer=null;nativeInteraction=null;$('stage').classList.remove('native-hit-active','native-front-telemetry','strategic-front');engine?.dispose();engine=null;measuredEngine=null;canvas?.dispatchEvent(new Event('map:dispose'));canvas=null;meta=null;ready=false;pointers.clear();pinch=null;pinNodes=[];pinProjectionKey='';$('pins').replaceChildren();$('canvas-host').replaceChildren();focus=null;$('focus-note').hidden=true}
 function markError(msg){if(embedded&&hostAPI){hostAPI.fallback();return}toggleOriginal(true);$('hint').textContent=msg}
 function world(){gen++;clearTimeout(openingTimer);opening=false;openingTimer=0;worldPlate.classList.remove('entering');if(r)lastRegion=r.id;release();r=null;$('region').hidden=true;$('overview').hidden=false;$('region').querySelector('.panel').classList.remove('open');$('places').setAttribute('aria-expanded','false');urlFor(null);placeWorldLabels();worldAmbient()}
 const POI_COPY={
@@ -415,13 +415,16 @@ function cardInfo(id){
  return territoryPlaces[id]|| (copy?{...info,name:copy[0],description:copy[1]}:info)
 }
 function syncPinVisibility(){
- const native=architectureOnly();
- $('pins').hidden=isOriginal||!showPins||native;
+ const native=architectureOnly(),strategic=isFront();
+ $('stage').classList.toggle('strategic-front',strategic);
+ $('pins').hidden=isOriginal||!showPins||(native&&!strategic);
+ engine?.setStrategicPresentation?.(strategic&&showPins);
  $('label').hidden=native;
- $('label').setAttribute('aria-pressed',String(showPins&&!native));
+ $('label').setAttribute('aria-pressed',String(showPins&&(!native||strategic)));
  const toggle=$('place-pin-toggle');
- toggle.hidden=native||!embedded||!r||!Object.keys(pinsFor()).length;
- toggle.textContent=showPins?'Hide map pins':'Show map pins';
+ toggle.hidden=(native&&!strategic)||!embedded||!r||!Object.keys(pinsFor()).length;
+ toggle.textContent=showPins?(strategic?'Hide sector signals':'Hide map pins'):(strategic?'Show sector signals':'Show map pins');
+ if(strategic) for(const n of pinNodes){n.wide=n.b.offsetWidth||n.wide||80;n.tall=n.b.offsetHeight||n.tall||44;}
 }
 function buildPlaces(){syncPinVisibility();const list=$('place-list');list.replaceChildren();$('uncharted').hidden=r.id!=='locked_horizons'||isFront()||!!frontView;$('place-title').textContent=isFront()?'Strategic sectors':r.id==='locked_horizons'?'Beyond mapped network':'Points of interest';$('region-description').textContent=isFront()?'Choose a sector on the terrain or from the list.':r.id==='locked_horizons'&&frontView?'Live sector terrain unavailable. Return to the overview and retry.':r.description;
  for(let id of Object.keys(pinsFor())){const d=cardInfo(id),b=mk('button','place-row');b.dataset.id=id;b.setAttribute('aria-label','Inspect '+d.name);if(d.icon){let img=mk('img');img.src=d.icon;img.alt='';b.append(img)}else b.append(mk('span','glyph','◇'));b.append(mk('b','',d.name),mk('small','','VIEW'));b.onclick=()=>{clearInspectTap();choose(id);if(embedded)$('enter-place').focus()};list.append(b)}
@@ -478,7 +481,7 @@ function choose(id){setIdentify(false);if(!ready||!meta?.landmarks[id]){if(isOri
  // Keep the target under the finger for the second tap. The preview still
  // supports cinematic focus in the non-native art viewer.
  if(!embedded)target={...target,zoom:fit*1.84,panX:l.focus[0],panY:l.focus[1],panZ:l.focus[2]-meta.camera.centerZ};lastInteraction=performance.now();cine=false;$('cinema').setAttribute('aria-pressed','false');$('focus-note').hidden=false;$('focus-info').textContent=d.name+' · '+d.description;for(let p of $('place-list').children){p.setAttribute('aria-current',String(p.dataset.id===id))}if(embedded||$('shell').clientWidth<=760)$('region').querySelector('.panel').classList.remove('open');$('places').setAttribute('aria-expanded','false');refreshRegionIntel()}
-function buildPins(){pinNodes=[];const host=$('pins');host.replaceChildren();if(architectureOnly()){syncPinVisibility();refreshRegionIntel();return}for(let id of Object.keys(pinsFor())){if(!meta.landmarks[id])continue;let info=cardInfo(id),b=mk('button','pin');b.dataset.id=id;b.setAttribute('aria-label','Inspect '+info.name);if(info.icon){const icon=mk('img');icon.src=info.icon;icon.alt='';b.append(icon)}b.append(mk('span','',pinsFor()[id]));b.onclick=event=>inspectPin(event,id);host.append(b);pinNodes.push({id,b,wide:b.offsetWidth||70})}pinProjectionKey='';refreshRegionIntel()}
+function buildPins(){pinNodes=[];const host=$('pins');host.replaceChildren();if(architectureOnly()&&!isFront()){syncPinVisibility();refreshRegionIntel();return}for(let id of Object.keys(pinsFor())){if(!meta.landmarks[id])continue;let info=cardInfo(id),b=mk('button','pin');b.dataset.id=id;b.setAttribute('aria-label','Inspect '+info.name);if(info.icon){const icon=mk('img');icon.src=info.icon;icon.alt='';b.append(icon)}b.append(mk('span','',pinsFor()[id]));b.onclick=event=>inspectPin(event,id);host.append(b);pinNodes.push({id,b,wide:b.offsetWidth||70})}pinProjectionKey='';refreshRegionIntel()}
 function projectPins(){if(!showPins||pinNodes.length===0)return;const key=[metrics.angle,Math.round(current.zoom*150),Math.round(current.panX*8),Math.round(current.panY*8),Math.round(current.panZ*8),focus,w,h].join(':');if(key===pinProjectionKey)return;pinProjectionKey=key;
  const front=isFront();
  let left=4,right=w-4,top=embedded?32:56,bottom=h-(embedded?105:54);
@@ -489,7 +492,11 @@ function projectPins(){if(!showPins||pinNodes.length===0)return;const key=[metri
   const safe=side=>Math.max(0,parseFloat(chrome.getPropertyValue('--map-safe-'+side))||0);
   left+=safe('left');right-=safe('right');
   top=Math.max(32,document.querySelector('.region-head').getBoundingClientRect().bottom-stage.top+6);
-  bottom=Math.min(h-safe('bottom')-5,document.querySelector('.controls').getBoundingClientRect().top-stage.top-6);
+  const controlsTop=document.querySelector('.controls').getBoundingClientRect().top-stage.top;
+  bottom=Math.min(h-safe('bottom')-5,controlsTop-6);
+  // The 44px discovery control stays usable even on short safe-area phones.
+  // Reserve its row before packing sector signals, including during gestures.
+  if(!focus&&nativeInteraction)bottom=Math.min(bottom,controlsTop-54);
   const entry=$('native-entry');
   if(focus&&!entry.hidden){
    const available=entry.getBoundingClientRect().top-stage.top-5;
@@ -541,6 +548,30 @@ function projectPins(){if(!showPins||pinNodes.length===0)return;const key=[metri
    const large=[...ordered].sort((a,b)=>Number(b.id===focus)-Number(a.id===focus)||b.wide*b.hh-a.wide*a.hh);
    chosen=placeOrder(large);
    if(!chosen)explore([],large);
+  }
+  // On a short safe-area screen the nearest-free search can exhaust its
+  // anchor candidates although a two-row packing still fits. Use the closest
+  // feasible row partition only as a final fallback, with full touch sizes.
+  if(!chosen&&embedded&&pos.length>1){
+   let best=Infinity;const gap=7;
+   const rowsFor=(order,split)=>{
+    const rows=[order.slice(0,split),order.slice(split)].filter(x=>x.length);
+    const sizes=rows.map(row=>({w:row.reduce((sum,n)=>sum+n.wide,0)+gap*(row.length-1),h:Math.max(...row.map(n=>n.hh))}));
+    const height=sizes.reduce((sum,x)=>sum+x.h,0)+gap*(rows.length-1);
+    if(height>bottom-top||sizes.some(x=>x.w>right-left))return;
+    let y=lo(order.reduce((sum,n)=>sum+n.q.y,0)/order.length-height/2,top,bottom-height);
+    const packed=[];
+    for(let i=0;i<rows.length;i++){
+     const row=rows[i],size=sizes[i];let x=lo(row.reduce((sum,n)=>sum+n.q.x,0)/row.length-size.w/2,left,right-size.w);
+     for(const n of row){packed.push({...n,x:x+n.wide/2,y:y+size.h/2});x+=n.wide+gap;}
+     y+=size.h+gap;
+    }
+    if(packed.some((n,i)=>packed.slice(i+1).some(other=>overlaps(n,other))))return;
+    const score=packed.reduce((sum,n)=>sum+(n.x-n.q.x)**2+(n.y-n.q.y)**2,0);
+    if(score<best){best=score;chosen=packed;}
+   };
+   const permute=(order,rest)=>{if(!rest.length){for(let i=1;i<order.length;i++)rowsFor(order,i);return;}for(let i=0;i<rest.length;i++)permute([...order,rest[i]],rest.filter((_,j)=>j!==i));};
+   permute([],pos);
   }
   if(chosen)for(const n of pos){const placed=chosen.find(p=>p.id===n.id);n.x=placed.x;n.y=placed.y;}
  }
@@ -619,7 +650,7 @@ async function go(id,force=false){
    nativeInteraction=createNativeWorldInteraction({
     regionKey:nativeKey,dataset:ds,
     getFocus:()=>focus,getHover:()=>null,getIntel:()=>intelView,
-    getNames:()=>identifyPlaces?Object.fromEntries(Object.keys(pinsFor()).map(id=>[id,cardInfo(id).name])):null,
+    getNames:()=>identifyPlaces&&(!isFront()||!showPins)?Object.fromEntries(Object.keys(pinsFor()).map(id=>[id,cardInfo(id).name])):null,
     getTerritory:()=>frontView,getFrameState:()=>engine?.getFrameState?.(),
     isFront:()=>isFront(),
    });
@@ -634,7 +665,7 @@ async function go(id,force=false){
  }$('render-tag').textContent=isFront()?'FACTION THEATER':id==='locked_horizons'?(expanding?'TERRAIN UNAVAILABLE':'UNCHARTED · NO ACTIVITY'):'LIVING ARCHITECTURE';resume();first=performance.now();window.__livingQA={get region(){return r?.id},get frames(){return metrics.frames},get cache(){return metrics.atlasFrames},get detail(){return metrics.detail},get landmarkStrokes(){return metrics.landmarkStrokes||0},get angle(){return metrics.angle},get zoom(){return target.zoom/fit},get ready(){return ready},get pins(){return pinNodes.length},get mode(){return isOriginal?'A':'B'},get motionReady(){return metrics.motionReady},get motionTileWidth(){return metrics.motionTileWidth},get nightMotionReady(){return metrics.nightMotionReady},get imageLoads(){return metrics.imageLoads},get angleCount(){return f.length},get paints(){return metrics.paints||0},get skippedPaints(){return metrics.skippedPaints||0},get interactivePaints(){return metrics.interactivePaints||0},get nativeFlags(){return {...nativeFlags}},get nativeInteraction(){return nativeInteraction?{...nativeInteraction.getMetrics(),enabled:true,hitTest:(x,y)=>nativeInteraction.hitTest(x,y),getTargets:()=>nativeInteraction.getTargets()}:{enabled:false}},get focus(){return focus},setAngle(deg){target.yaw=deg;current.yaw=deg;last=0},setZoom(rel){target.zoom=fit*lo(rel,.68,3.1);current.zoom=target.zoom;last=0},setLight(mode){setMode(mode)},choose(id){choose(id)},resetView(){resetView()},setPreviewFront(raw){if(embedded)return false;const parsed=parseFront(raw);if(!parsed)return false;frontView=parsed;if(isFront())refreshTerritoryDetail();return true}}}
  catch(e){if(token===gen)markError('Visual atlas unavailable — original map retained');console.warn(e)}
 }
-function toggleOriginal(v){isOriginal=v;$('region-poster').hidden=true;$('reference').hidden=!v;$('pins').hidden=v||!showPins||architectureOnly();$('canvas-host').hidden=v;$('original').setAttribute('aria-pressed',String(v));$('living').setAttribute('aria-pressed',String(!v));$('render-tag').textContent=v?'WORLD MAP V2 · REFERENCE':r?.id==='locked_horizons'?'UNCHARTED · NO ACTIVITY':'LIVING ARCHITECTURE';$('hint').textContent=v?'ORIGINAL ART CROP':'DRAG TO ROTATE · PINCH TO ZOOM';$('angle').hidden=v;$('weather').hidden=v;$('loading').hidden=true;for(let n of ['minus','plus','reset','light','cinema','label'])$(n).disabled=v||(n==='label'&&r?.id==='locked_horizons');if(v)suspend();else if(ready)resume();else{const id=r?.id;r=null;if(id)go(id)}}
+function toggleOriginal(v){isOriginal=v;$('region-poster').hidden=true;$('reference').hidden=!v;$('pins').hidden=v||!showPins||(architectureOnly()&&!isFront());$('canvas-host').hidden=v;$('original').setAttribute('aria-pressed',String(v));$('living').setAttribute('aria-pressed',String(!v));$('render-tag').textContent=v?'WORLD MAP V2 · REFERENCE':r?.id==='locked_horizons'?'UNCHARTED · NO ACTIVITY':'LIVING ARCHITECTURE';$('hint').textContent=v?'ORIGINAL ART CROP':'DRAG TO ROTATE · PINCH TO ZOOM';$('angle').hidden=v;$('weather').hidden=v;$('loading').hidden=true;for(let n of ['minus','plus','reset','light','cinema','label'])$(n).disabled=v||(n==='label'&&r?.id==='locked_horizons');if(v)suspend();else if(ready)resume();else{const id=r?.id;r=null;if(id)go(id)}}
 function zoom(f){if(!ready||isOriginal)return;target.zoom=lo(target.zoom*f,fit*.68,fit*3.1);lastInteraction=performance.now()}
 function bindCanvas(c){
  // Keep one listener owner. Standalone legacy pins continue using their
@@ -659,13 +690,13 @@ function bindCanvas(c){
  for(let name of ['pointerup','pointercancel','lostpointercapture'])on(name,e=>{
   const down=pointers.get(e.pointerId);if(!down)return;
   if(e.type!=='pointerup'){blockedClick=true;clearInspectTap()}
-  if(embedded&&!nativeInteraction&&e.pointerType==='touch'&&down.pin){
+  if(embedded&&!nativeInteraction&&!architectureOnly()&&e.pointerType==='touch'&&down.pin){
    lastTouch={id:down.pin,time:performance.now()};
    if(!blockedClick&&!down.moved&&e.type==='pointerup'&&lastTouch.time-down.time<=500&&
       Math.hypot(e.clientX-down.startX,e.clientY-down.startY)<=TAP_TRAVEL)activatePin(down.pin,true)
   }
   const isCleanTap=!blockedClick&&!down.moved&&pointers.size===1&&e.type==='pointerup'&&performance.now()-down.time<=500&&Math.hypot(e.clientX-down.startX,e.clientY-down.startY)<=TAP_TRAVEL;
-  if(nativeInteraction&&isCleanTap){
+  if((nativeInteraction||(architectureOnly()&&isFront()))&&isCleanTap){
    // Pointer capture retargets pointerup to the start element. Check the
    // actual visible surface under the ending coordinates instead. A label
    // is an explicit semantic button: never reinterpret its tap as terrain.
@@ -674,7 +705,7 @@ function bindCanvas(c){
    let id=null,validSurface=false;
    if(down.pin!=null){
     if(endLabel?.dataset.id===down.pin){id=down.pin;validSurface=true}
-   }else if(end===c){
+   }else if(end===c&&nativeInteraction){
     const rect=c.getBoundingClientRect();
     id=nativeInteraction.hitTest(e.clientX-rect.left,e.clientY-rect.top)?.id||null;validSurface=true;
    }
@@ -697,7 +728,7 @@ function bindCanvas(c){
 $('world').onclick=world;$('original').onclick=()=>embedded?hostAPI?.fallback():toggleOriginal(true);$('living').onclick=()=>toggleOriginal(false);$('minus').onclick=()=>zoom(.84);$('plus').onclick=()=>zoom(1.19);$('reset').onclick=()=>{resetView();target.yaw=25};$('exit-focus').onclick=resetView;
 $('light').onclick=nextLight;
 $('cinema').onclick=()=>{cine=!cine;$('cinema').setAttribute('aria-pressed',String(cine));lastInteraction=performance.now()-4000;prevCine=0;if(cine){resetView();lastInteraction=performance.now()-4000}};
-function toggleMapPins(){if(!ready||isOriginal||architectureOnly()||!pinNodes.length)return false;showPins=!showPins;pinProjectionKey='';syncPinVisibility();projectPins();return true}
+function toggleMapPins(){if(!ready||isOriginal||(architectureOnly()&&!isFront())||!pinNodes.length)return false;showPins=!showPins;pinProjectionKey='';syncPinVisibility();if(isFront())refreshTerritoryDetail();projectPins();return true}
 $('label').onclick=toggleMapPins;
 $('place-pin-toggle').onclick=()=>{if(toggleMapPins())$('close-places').click()};
 $('close-places').onclick=()=>{$('region').querySelector('.panel').classList.remove('open');$('places').setAttribute('aria-expanded','false');$('places').focus()};
@@ -747,7 +778,7 @@ if(embedded){
  document.querySelector('.world-heading h1').textContent='The Frontier';
  $('hint').textContent='Drag to rotate · Pinch to zoom';$('hint').setAttribute('aria-hidden','true');
  document.addEventListener('click',e=>{if(!e.target.closest?.('#pins .pin'))clearInspectTap()},{capture:true});
- $('identify-places').onclick=()=>{clearInspectTap();if(nativeInteraction&&!focus)setIdentify(!identifyPlaces)};
+ $('identify-places').onclick=()=>{clearInspectTap();if(nativeInteraction&&!focus){setIdentify(!identifyPlaces);if(isFront())refreshTerritoryDetail()}};
  $('enter-place').onclick=openPlace;
  $('close-entry').onclick=()=>dismissEntry(true);
  $('expand-entry').onclick=()=>setEntryExpanded($('native-entry').dataset.expanded!=='true');
