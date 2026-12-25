@@ -27,9 +27,12 @@
     "verify:tactical-ops:p5:browser": "node tools/verify_tactical_battlefield_p5_browser.mjs",
     "build:tactical-ops:unit-motion": "node tools/build_tactical_unit_motion.mjs",
     "verify:tactical-ops:unit-motion": "node tools/verify_tactical_unit_motion_browser.mjs",
-    "verify:tactical-ops:atlas-v3": "node tools/verify_signal_atlas_v3.mjs"
+    "verify:tactical-ops:atlas-v3": "node tools/verify_signal_atlas_v3.mjs",
+    "verify:pkg1:fx-v2": "node tools/verify_pkg1_tactical_fx_v2.mjs",
+    "verify:pkg1:fx-v2:browser": "node tools/verify_pkg1_tactical_fx_v2_browser.mjs"
   },
   "dependencies": {
+    "gsap": "3.15.1",
     "lucide-react": "0.510.0",
     "react": "19.2.0",
     "react-dom": "19.2.0",

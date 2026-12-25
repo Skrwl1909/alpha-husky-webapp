@@ -1,0 +1,112 @@
+/* Combat FX V2. Default production path is unchanged until the runtime flag is on.
+   Overlays stay pointer-transparent. Token left/top and tap cells never move. */
+#tacticalOpsRoot .t-fx-initiative {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 6px;
+  z-index: 22;
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+  overflow: hidden;
+}
+#tacticalOpsRoot .t-fx-initiative li {
+  min-width: 0;
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 5px;
+  border-radius: 4px;
+  border: 1px solid #3d5c6b;
+  background: #08141dcc;
+  color: #d5e8ef;
+  font: 800 9px/11px var(--t-font-sans, system-ui);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+#tacticalOpsRoot .t-fx-initiative li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#tacticalOpsRoot .t-fx-initiative li b {
+  flex: none;
+  color: #8ee8f3;
+  font-size: 8px;
+}
+#tacticalOpsRoot .t-fx-initiative li.enemy { border-color: #7a4540; color: #ffd2c6; }
+#tacticalOpsRoot .t-fx-initiative li.enemy b { color: #ffb199; }
+#tacticalOpsRoot .t-fx-initiative li.is-active {
+  border-color: #f0c88e;
+  background: #2a2418ee;
+  color: #ffe7c2;
+}
+#tacticalOpsRoot .t-battle[data-tactical-fx-v2="css"] .t-token.active .t-p2-active-marker,
+#tacticalOpsRoot .t-battle[data-tactical-fx-v2="gsap"] .t-token.active .t-p2-active-marker {
+  box-shadow: 0 0 0 1px #f0c88e, 0 0 10px #f0c88e55;
+}
+#tacticalOpsRoot .t-battle[data-tactical-fx-v2="css"] .t-threat-tile-v2 {
+  animation: t-fx-v2-threat 1.15s ease-in-out infinite;
+}
+#tacticalOpsRoot .t-battle[data-tactical-fx-v2="css"] .t-threat-source {
+  animation: t-fx-v2-source 0.9s ease-in-out infinite;
+}
+#tacticalOpsRoot .t-battle[data-tactical-fx-v2="css"] .t-float {
+  animation: t-fx-v2-float 0.9s cubic-bezier(.22,1,.36,1) forwards;
+}
+#tacticalOpsRoot .t-battle[data-tactical-fx-v2="css"] .t-token.attacking:not(.travel-ghost):not(.hit-reacting) img.body {
+  animation: t-fx-v2-lunge .38s cubic-bezier(.18,.72,.26,1) both;
+}
+#tacticalOpsRoot .t-battle[data-tactical-fx-v2="css"] .t-token.hit-reacting:not(.defeated) img.body {
+  animation: t-fx-v2-recoil .28s ease-out both;
+}
+#tacticalOpsRoot .t-battle[data-tactical-fx-v2="gsap"] .t-float,
+#tacticalOpsRoot .t-battle[data-tactical-fx-v2="gsap"] .t-consequence {
+  animation: none !important;
+}
+#tacticalOpsRoot .t-battle[data-tactical-fx-v2="gsap"] .t-token.attacking:not(.travel-ghost):not(.hit-reacting):not(.defeated) img.body,
+#tacticalOpsRoot .t-battle[data-tactical-fx-v2="gsap"] .t-token.hit-reacting:not(.defeated) img.body {
+  animation: none !important;
+}
+#tacticalOpsRoot .t-field.is-fx-hitstop {
+  filter: brightness(1.08);
+}
+@keyframes t-fx-v2-threat {
+  50% { border-color: #ffd0b4; box-shadow: 0 0 14px rgba(255, 112, 96, .5); }
+}
+@keyframes t-fx-v2-source {
+  50% { transform: translate(-50%, -50%) scale(1.08); }
+}
+@keyframes t-fx-v2-float {
+  0% { opacity: 0; transform: translate(-50%, -90%) scale(.78); }
+  28% { opacity: 1; transform: translate(-50%, -128%) scale(1.06); }
+  100% { opacity: 0; transform: translate(-50%, -168%) scale(.98); }
+}
+@keyframes t-fx-v2-lunge {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  42% { transform: translate(0, -5px) scale(1.05); }
+}
+@keyframes t-fx-v2-recoil {
+  0% { transform: translate(0, 0); filter: brightness(1.2); }
+  40% { transform: translate(var(--motion-recoil-x, 6px), var(--motion-recoil-y, 2px)); }
+  100% { transform: translate(0, 0); filter: none; }
+}
+@media (max-width: 430px) {
+  #tacticalOpsRoot .t-fx-initiative { left: 4px; right: 4px; bottom: 4px; gap: 3px; }
+  #tacticalOpsRoot .t-fx-initiative li { padding: 2px 4px; font-size: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #tacticalOpsRoot .t-battle[data-tactical-fx-v2] .t-fx-initiative li,
+  #tacticalOpsRoot .t-battle[data-tactical-fx-v2] .t-threat-tile-v2,
+  #tacticalOpsRoot .t-battle[data-tactical-fx-v2] .t-threat-source,
+  #tacticalOpsRoot .t-battle[data-tactical-fx-v2] .t-float,
+  #tacticalOpsRoot .t-battle[data-tactical-fx-v2] .t-token img.body {
+    animation: none !important;
+  }
+  #tacticalOpsRoot .t-field.is-fx-hitstop { filter: none; }
+}

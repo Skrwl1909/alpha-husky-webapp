@@ -9,12 +9,14 @@ import {setCombatPresentationAB} from "../ui/combatPresentation/observer";
 
 import {enableDeadAirFeel} from "../ui/combatPresentation/DeadAirFeel";
 import {disableOptionalCombatArt} from "../ui/combatPresentation/atlas";
+import {installTacticalFxV2Api} from "../ui/combatFxV2/flag";
 
 // Keep confirmed traversal active; the private art package is not in this release.
 disableOptionalCombatArt();
 setCombatPresentationAB(true,false);
 // The battle view further limits this visual pass to live canonical Dead Air Staged.
 enableDeadAirFeel();
+installTacticalFxV2Api();
 const api = attachGlobal();
 
 try {

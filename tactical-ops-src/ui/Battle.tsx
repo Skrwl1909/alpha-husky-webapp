@@ -1,4 +1,6 @@
 import {tacticalHybridEnabled,useTacticalMotionPolicy,useTacticalHybridLens} from "./combatPresentation/TacticalHybrid";
+import {InitiativeStrip} from "./combatFxV2/InitiativeStrip";
+import {useTacticalFxV2,useTacticalFxV2Mode} from "./combatFxV2/useTacticalFxV2";
 import {groundedTraversalFrames,hybridSkinScale} from "./combatPresentation/tacticalPose";
 import {OriginHoldTransmission} from "./CampaignOrigin";
 import {DEAD_AIR_DISPLAY,DEAD_AIR_ID} from "../host/campaignC11";
@@ -927,6 +929,7 @@ export function BattleScreen() {
   const floats = useBattleStore((s) => s.floats);
   const consequences = useBattleStore((s) => s.consequences);
   const pendingThreats = useBattleStore((s) => s.threats);
+  const initiativeQueue = useBattleStore((s) => s.queue);
   const attackingId = useBattleStore((s) => s.attackingId);
   const impactId = useBattleStore((s) => s.impactId);
   const impactKey = useBattleStore((s) => s.impactKey);
@@ -959,6 +962,8 @@ export function BattleScreen() {
   const hybrid=!historicalReplay&&tacticalHybridEnabled();
   const standardHybrid=useTacticalMotionPolicy(hybrid);
   const tacticalField=useRef<HTMLDivElement>(null);
+  const battleRoot=useRef<HTMLDivElement>(null);
+  const fxV2Mode=useTacticalFxV2Mode();
   const [tacticalArtReady,setTacticalArtReady]=useState<string|null>(null);
   useTacticalHybridLens(tacticalField,standardHybrid&&!lastHowl&&tacticalArtReady===sceneArt,presentationRun,busy,presentationMotion.exchange);
   const unifiedHound = useUnifiedHoundArt();
@@ -1040,6 +1045,21 @@ export function BattleScreen() {
   const accentOrigin = accentFrom && fieldPercent(accentFrom.c,accentFrom.r);
   const accentAngle = accentOrigin&&accentTarget
     ? Math.atan2((accentTarget.y-accentOrigin.y)*1.35,accentTarget.x-accentOrigin.x)*180/Math.PI : 0;
+  const fxThreatKey = threats.map(t => t.id).join("|");
+  const fxFloatKey = floats.map(f => f.id).join("|") + ":" + consequences.map(c => c.id).join("|");
+  const fxSkillKey = combatFx.map(f => f.name + ":" + (f.actorId || "")).join("|") + ":" + (combatMoment?.id ?? "");
+  useTacticalFxV2({
+    rootRef: battleRoot,
+    mode: fxV2Mode,
+    activeId,
+    attackingId,
+    impactId,
+    impactKey,
+    threatKey: fxThreatKey,
+    floatKey: fxFloatKey,
+    skillKey: fxSkillKey,
+    units,
+  });
 
 
   useEffect(() => {
@@ -1058,6 +1078,7 @@ export function BattleScreen() {
       if (import.meta.env.DEV) console.info("[Tactical UX render]", { phase, reactRenderMs: Math.round(duration * 10) / 10 });
     }}>
     <div
+      ref={battleRoot}
       className={`t-battle t-combat-hud-v3 t-visual-evolution${feelB ? " t-feel-b" : ""}${training ? " is-foundation-training" : ""}${BATTLEFIELD_VNEXT_PREVIEW ? " battlefield-vnext-preview" : ""}${focusPresentation ? ` is-focusing focus-${focusPresentation.targetClass} effect-${focusPresentation.effectClass}` : ""}`}
       data-relay-art={relit || undefined}
       data-tactical-hybrid={hybrid||undefined}
@@ -1065,6 +1086,8 @@ export function BattleScreen() {
       data-impact-kind={impactPresentation?.effectClass || "damage"}
       data-decision={presentation.mode}
       data-accepted-threats={presentation.threats.length || undefined}
+      data-tactical-fx-v2={fxV2Mode === "off" ? undefined : fxV2Mode}
+      data-initiative-count={fxV2Mode === "off" ? undefined : initiativeQueue.length || undefined}
     >
       <CounterstrikeSignal/>
       <header className="t-top t-battle-hud-rail" data-last-howl={lastHowl ? "true" : undefined} aria-label="Battle status and mission">
@@ -1426,6 +1449,7 @@ export function BattleScreen() {
               style={{ left: `${impactPos.x}%`, top: `${impactPos.y - 4}%` }}
             />
           ) : null}
+          {fxV2Mode !== "off" ? <InitiativeStrip /> : null}
         </div>
       </div>
       {deadAir&&deadAttempt?.mode==="CANONICAL"&&deadAir.phase!=="extracted"?<CampaignTransmission variant="field"
