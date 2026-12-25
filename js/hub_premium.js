@@ -248,7 +248,8 @@
     const wallet=$("[data-lh-wallet]",root), howl=$("[data-lh-howl]",root);
     if(!wallet||!howl)return;
     const states={checking:"Wallet · Checking",connected:"Wallet · Linked",disconnected:"Wallet · Not linked",unavailable:"Wallet · Unavailable"};
-    wallet.textContent=status?.freshness==="stale"?(status.status==="connected"?"Wallet · Last linked":"Wallet · Last not linked"):states[status?.status]||"Wallet · Checking";
+    const walletLabel=status?.freshness==="stale"?(status.status==="connected"?"Wallet · Last linked":"Wallet · Last not linked"):states[status?.status]||"Wallet · Checking";
+    if(wallet.textContent!==walletLabel)wallet.textContent=walletLabel;
     wallet.dataset.freshness=status?.freshness||"pending";
     wallet.dataset.walletState=status?.status || "checking";
     if(status?.status==="connected") wallet.setAttribute("aria-label","Manage linked Solana wallet");
@@ -257,8 +258,10 @@
     const signal=subject?.howlSignal || subject?.signal;
     const verified=!!status?.verifiedHowl;
     const active=signal?.active===true;
-    howl.hidden=!verified&&!active;
-    howl.textContent=verified?"HOWL verified":active?(signal.stripText||signal.title||"SIGNAL VERIFIED - HOWL"):"";
+    const previous=status?.freshness==="stale"&&status?.lastVerifiedHowl===true;
+    howl.hidden=!verified&&!previous&&!active;
+    const howlLabel=verified?"HOWL verified":previous?"HOWL last verified":active?(signal.stripText||signal.title||"SIGNAL VERIFIED - HOWL"):"";
+    if(howl.textContent!==howlLabel)howl.textContent=howlLabel;
   }
   let hubVisit = 0, recoverySerial = 0;
   async function refreshV4Rank(visit) {
@@ -492,7 +495,7 @@
         status.textContent = success ? "" : "Last confirmed · refresh unavailable";
         if (!signalConfirmed || !v4()) signalStatus(signalConfirmed ? "ready" : (window.StoryDelivery?.hubObjectiveIssue?.() || "error"));
         syncStoryPriority();
-        if(!adaptiveLoading) adaptiveLoading=import('./adaptive_world_signal.mjs?v=impact-v2-startup1').then(module=>{adaptive=module.mountAdaptiveSignal(root);}).catch(()=>{adaptiveLoading=null;});
+        if(!adaptiveLoading) adaptiveLoading=import('./adaptive_world_signal.mjs?v=impact-v2-startup1-runtime1').then(module=>{adaptive=module.mountAdaptiveSignal(root);}).catch(()=>{adaptiveLoading=null;});
         adaptiveLoading?.then(()=>{void adaptive?.refresh?.();});
         return success;
       }).finally(() => {
@@ -693,11 +696,12 @@
       if (!isOpen()) return;
       paintV4Header();
       paintV4Activity();
+      if(window.__supportInited)void window.Support?.refreshIdentity?.();
       void syncCanonicalSignal();
     });
     window.addEventListener("online", () => {
       // Reconnection is a new connection event, not an automatic retry loop.
-      if (isOpen() && !root.inert) void syncCanonicalSignal();
+      if (isOpen() && !root.inert) {if(window.__supportInited)void window.Support?.refreshIdentity?.();void syncCanonicalSignal();}
     });
     window.addEventListener("ah:browser-guest-ready", () => {
       if (isOpen()) void syncCanonicalSignal();

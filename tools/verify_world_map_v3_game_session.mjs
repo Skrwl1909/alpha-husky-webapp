@@ -15,7 +15,7 @@ await test('foreign region, unknown destination and Locked Horizons rejected',as
 await test('parallel attempts rejected; native false preserved',async()=>{let release;hold=new Promise(r=>release=r);const p=session.enter('citadel','alpha_den');assert.equal(await session.enter('citadel','vault_forge'),false);release(false);assert.equal(await p,false);hold=null});
 await test('late response cannot overwrite newer account snapshot',async()=>{const second=session.refresh();requests[1].resolve(state('New pet'));await second;requests[0].resolve(state('Old pet'));await tick();assert.equal(view.companion.name,'New pet');assert.equal(view.mastery.PET.stage,2);assert.ok(!JSON.stringify(view).includes('private-id'))});
 await test('unknown incomplete Relay booleans never become false unlock',async()=>{relay={valid:true,canOpenRelay7:true};for(const f of listeners)f();await tick();assert.equal(view.locations.dead_relay_exchange.access,'unknown');relay={valid:true,canOpenRelay7:true,relay7Available:true};for(const f of listeners)f();await tick();assert.equal(view.locations.dead_relay_exchange.access,'ready')});
-await test('refresh failure removes stale progression',async()=>{const p=session.refresh();assert.equal(view.companion.name,'New pet');requests[2].reject(Error('offline'));await p;assert.equal(view.operations,null)});
+await test('refresh failure preserves last confirmed progression',async()=>{const p=session.refresh();const old=view.operations;assert.equal(view.companion.name,'New pet');requests[2].reject(Error('offline'));await p;assert.deepEqual(view.operations,old);assert.equal(view.companion.name,'New pet')});
 await test('native Exploration suspends V3 subscriptions and discards in-flight results',async()=>{
  const p=session.refresh(), pending=requests.length;
  session.setSuspended(true);
@@ -25,7 +25,7 @@ await test('native Exploration suspends V3 subscriptions and discards in-flight 
  await session.refresh();
  assert.equal(requests.length,pending);
  requests.at(-1).resolve(state('Captured while hidden'));await p;await tick();
- assert.equal(view.companion,null);
+ assert.equal(view.companion.name,'New pet');
  session.setSuspended(false);
  assert.equal(requests.length,pending+1);
  requests.at(-1).resolve(state('Current pet'));await tick();
@@ -129,3 +129,27 @@ assert.equal(await switching,false);
 assert.deepEqual(clicks,['field-relay-recovery','field-relay-hold']);
 routed.dispose();
 console.log("PASS native brief binding: two valid sectors; mismatch, inactivity, pending, expiry, connection, navigation and account change fail closed");
+
+const observed=[],pendingReads=[];
+let accountRuntime='runtime-A',runtimeFallback=0;
+const runtimeSession=createGameSession({host,readAccount:()=>accountRuntime,readFoundation:async()=>null,
+ readShatteredFront:()=>new Promise((resolve,reject)=>pendingReads.push({resolve,reject})),
+ openNode:()=>true,openSurface:()=>true,onFallback:()=>runtimeFallback++});
+runtimeSession.subscribe(v=>observed.push(v.shatteredFront));
+pendingReads[0].resolve(snapshotFront(1));await tick();
+const lastRuntime=()=>observed.at(-1);
+let oldRead=runtimeSession.refresh(),newRead=runtimeSession.refresh();
+pendingReads[2].resolve(snapshotFront(2));await newRead;
+pendingReads[1].resolve(snapshotFront(1));await oldRead;
+assert.equal(lastRuntime().list[0].influence[0][1],2);
+let pending=runtimeSession.refresh();const partial=snapshotFront(1);partial.syncPending=true;
+pendingReads[3].resolve(partial);await pending;
+assert.equal(lastRuntime().list[0].influence[0][1],2);assert.equal(lastRuntime().syncPending,true);
+let transient=runtimeSession.refresh();pendingReads[4].reject(Error('network'));await transient;
+assert.equal(lastRuntime().list[0].influence[0][1],2);assert(lastRuntime().stale);
+let resolved=runtimeSession.refresh();const next=snapshotFront(1);next.nextResolutionAt+=172800;next.sectors[0].owner='rogue_byte';next.sectors[0].state='controlled';next.sectors[0].influence={};
+pendingReads[5].resolve(next);await resolved;assert.equal(lastRuntime().list[0].owner,'rogue_byte');assert.equal(lastRuntime().resolution,next.nextResolutionAt);assert.equal(lastRuntime().stale,false);
+let backward=runtimeSession.refresh();pendingReads[6].resolve(snapshotFront(2));await backward;assert.equal(lastRuntime().resolution,next.nextResolutionAt);
+let unavailable=runtimeSession.refresh();pendingReads[7].resolve({schema:'shattered-front.v1',available:false});await unavailable;assert.equal(lastRuntime(),null);
+let cross=runtimeSession.refresh();accountRuntime='runtime-B';pendingReads[8].resolve(next);await cross;assert.equal(runtimeFallback,1);assert.equal(lastRuntime(),null);
+runtimeSession.dispose();console.log('PASS runtime: pending projection, network failure, out-of-order responses, older window, true rollover, confirmed absence and account switch');

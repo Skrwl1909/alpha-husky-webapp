@@ -5,7 +5,7 @@
   let _dbg = false;
   let _state = null;
   let _stateLoadedAt = 0;
-  let _stateScope = null, _identityRequest = null, _identityErrorScope = null;
+  let _stateScope = null, _identityRequest = null, _identityErrorScope = null, _identityEpoch = 0;
   const scope = () => {
     const session=window.__ahAlphaAccountSession || null;
     const token=String(session?.sessionToken || session?.session_token || "");
@@ -15,16 +15,25 @@
   const sameScope = (a,b=scope()) => !!a && !!b && a.every((part,i)=>part===b[i]);
   const emitIdentity = () => window.dispatchEvent(new Event("ah:wallet-identity-changed"));
   function resetIdentity() {
-    _state=null;_stateLoadedAt=0;_stateScope=null;_identityRequest=null;_identityErrorScope=null;
+    ++_identityEpoch;_state=null;_stateLoadedAt=0;_stateScope=null;_identityRequest=null;_identityErrorScope=null;
     emitIdentity();
   }
   function syncIdentityScope() {
-    if (_stateScope && !sameScope(_stateScope)) resetIdentity();
+    if ([_stateScope,_identityRequest?.scope,_identityErrorScope].some(x=>x&&!sameScope(x))) resetIdentity();
   }
   function acceptSupportState(value, requestScope=scope()) {
-    if (!sameScope(requestScope)) return false;
+    if (!sameScope(requestScope) || typeof value?.token?.linked!=="boolean") return false;
     _state=value;_stateLoadedAt=Date.now();_stateScope=requestScope;_identityErrorScope=null;
     emitIdentity();return true;
+  }
+  async function acceptSupportMutation(value,requestScope) {
+    if(!sameScope(requestScope)) return false;
+    ++_identityEpoch;_identityRequest=null;
+    if(acceptSupportState(value,requestScope)){renderState(_state);return true;}
+    // A successful mutation without identity fields is not a fresh confirmation.
+    _stateLoadedAt=0;
+    try{await refreshSupportState({force:true,reason:"mutation_confirm"});}catch(_){}
+    return sameScope(requestScope);
   }
   function getWalletIdentity() {
     syncIdentityScope();
@@ -33,11 +42,13 @@
     const failed=sameScope(_identityErrorScope);
     if (!sameScope(_stateScope) || typeof token?.linked !== "boolean")
       return {status:pending||!failed?"checking":"unavailable",freshness:pending||!failed?"pending":"failed",verifiedHowl:false};
-    const freshness=pending||failed||Date.now()-_stateLoadedAt>=SUPPORT_STATE_STALE_MS?"stale":"confirmed";
+    // Cache age and an in-flight refresh are not negative authority. Only an
+    // actual failed refresh changes the last confirmation into stale evidence.
+    const freshness=failed?"stale":"confirmed";
     const verifiedHowl=token.linked===true && (token.verifiedLinked===true || token.verified===true)
        && token.howlKnown===true && Number(token.checkedAt)>0 && Number(token.tier)>0
        && token.configured===true && token.enabled===true && token.requiresRefresh!==true;
-    return {status:token.linked?"connected":"disconnected",freshness,verifiedHowl:freshness==="confirmed"&&verifiedHowl};
+    return {status:token.linked?"connected":"disconnected",freshness,refreshing:pending,verifiedHowl:freshness==="confirmed"&&verifiedHowl,lastVerifiedHowl:verifiedHowl};
   }
   let _openingPhantom = false;
   let _howlPayBusy = "";
@@ -734,7 +745,7 @@ It makes your presence visible.</div>
     syncIdentityScope();
     const perfT0 = window.__ahPerf?.now?.() || Date.now();
     const { force = false, reason = "auto" } = opts || {};
-    if (!force && _state && sameScope(_stateScope) && _stateLoadedAt && (Date.now()-_stateLoadedAt)<SUPPORT_STATE_STALE_MS) {
+    if (!force && _state && sameScope(_stateScope) && !sameScope(_identityErrorScope) && _stateLoadedAt && (Date.now()-_stateLoadedAt)<SUPPORT_STATE_STALE_MS) {
       log("skip supporter/state; fresh cache",{reason,ageMs:Date.now()-_stateLoadedAt});
       renderState(_state,opts);
       return _state;
@@ -742,18 +753,21 @@ It makes your presence visible.</div>
     if (_identityRequest && sameScope(_identityRequest.scope,requestScope)) return _identityRequest.promise;
     const apiPost=getApiPost();
     if (!apiPost) throw new Error("NO_API_POST");
-    const job={scope:requestScope,promise:null};
-    _identityRequest=job;_identityErrorScope=null;emitIdentity();
+    const job={scope:requestScope,epoch:_identityEpoch,promise:null};
+    _identityRequest=job;emitIdentity();
     job.promise=Promise.resolve().then(async()=>{
       const out=await apiPost("/webapp/supporter/state",{});
       if (out?.ok!==true || typeof out.support?.token?.linked!=="boolean") throw new Error("SUPPORT_STATE_FAILED");
-      if (!sameScope(requestScope)) throw new Error("ACCOUNT_CHANGED");
+      if (!sameScope(requestScope)||job.epoch!==_identityEpoch||_identityRequest!==job) return null;
       job.accepted=true;
       if (!acceptSupportState(out.support,requestScope)) throw new Error("ACCOUNT_CHANGED");
       renderState(_state,opts);
       return _state;
     }).catch(error=>{
-      if(sameScope(requestScope)&&_identityRequest===job){_identityErrorScope=requestScope;emitIdentity();}
+      if(sameScope(requestScope)&&_identityRequest===job&&job.epoch===_identityEpoch){
+        if([401,403].includes(error?.status)){resetIdentity();}
+        _identityErrorScope=requestScope;emitIdentity();
+      }
       throw error;
     }).finally(()=>{
       if (_identityRequest===job){_identityRequest=null;emitIdentity();}
@@ -1096,6 +1110,7 @@ It makes your presence visible.</div>
   }
 
   async function linkSolanaWallet() {
+    const requestScope=scope();
     const perfT0 = window.__ahPerf?.now?.() || Date.now();
     const apiPost = getApiPost();
     const tg = getTg();
@@ -1128,6 +1143,7 @@ It makes your presence visible.</div>
     const signatureBytes = signed?.signature || signed;
     const signature = encodeBase64(signatureBytes);
 
+    if(!sameScope(requestScope))throw new Error("ACCOUNT_CHANGED");
     const res = await apiPost("/webapp/supporter/link", {
       run_id: runId("supporter_link"),
       address,
@@ -1141,6 +1157,7 @@ It makes your presence visible.</div>
     }
 
     try {
+      if(!await acceptSupportMutation(res.support,requestScope))throw new Error("ACCOUNT_CHANGED");
       try {
         await refreshHolderStatus({ silent: true });
       } catch (refreshErr) {
@@ -1156,6 +1173,7 @@ It makes your presence visible.</div>
   }
 
   async function refreshHolderStatus(opts = {}) {
+    const requestScope=scope();
     const perfT0 = window.__ahPerf?.now?.() || Date.now();
     const apiPost = getApiPost();
     if (!apiPost) throw new Error("NO_API_POST");
@@ -1164,8 +1182,7 @@ It makes your presence visible.</div>
     if (!res || res.ok === false) throw new Error(res?.reason || "REFRESH_FAILED");
 
     try {
-      acceptSupportState(res.support || _state || {});
-      renderState(_state);
+      if(!await acceptSupportMutation(res.support,requestScope))throw new Error("ACCOUNT_CHANGED");
       if (!opts.silent) await refreshProfileViews();
       return res;
     } finally {
@@ -1174,6 +1191,7 @@ It makes your presence visible.</div>
   }
 
   async function claimWeekly() {
+    const requestScope=scope();
     const perfT0 = window.__ahPerf?.now?.() || Date.now();
     const apiPost = getApiPost();
     const tg = getTg();
@@ -1183,8 +1201,7 @@ It makes your presence visible.</div>
     if (!res || res.ok === false) throw new Error(res?.reason || "CLAIM_FAILED");
 
     try {
-      acceptSupportState(res.support || _state || {});
-      renderState(_state);
+      if(!await acceptSupportMutation(res.support,requestScope))throw new Error("ACCOUNT_CHANGED");
       await refreshProfileViews();
       try { tg?.HapticFeedback?.notificationOccurred?.("success"); } catch (_) {}
       try { tg?.showAlert?.(`${res?.rewardName || "Holder Echo Pack"} claimed. +${res?.reward?.amount || 0} bones.`); } catch (_) {}
@@ -1195,6 +1212,7 @@ It makes your presence visible.</div>
   }
 
   async function disconnectWallet() {
+    const requestScope=scope();
     const perfT0 = window.__ahPerf?.now?.() || Date.now();
     const apiPost = getApiPost();
     const tg = getTg();
@@ -1204,8 +1222,7 @@ It makes your presence visible.</div>
     if (!res || res.ok === false) throw new Error(res?.reason || "UNLINK_FAILED");
 
     try {
-      acceptSupportState(res.support || _state || {});
-      renderState(_state);
+      if(!await acceptSupportMutation(res.support,requestScope))throw new Error("ACCOUNT_CHANGED");
       await refreshProfileViews();
       try { tg?.HapticFeedback?.notificationOccurred?.("success"); } catch (_) {}
       return res;

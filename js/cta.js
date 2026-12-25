@@ -15,6 +15,7 @@
     initDone: false,
     lastData: null,
     owner: null,
+    ownerEpoch:0,
     loadPromise: null,
     lastLoadAt: 0,
     visHandler: null,
@@ -85,10 +86,12 @@
     const owner = requestOwner();
     if (STATE.owner !== owner) {
       STATE.owner = owner;
+      ++STATE.ownerEpoch;
       STATE.lastData = null;
       STATE.lastLoadAt = 0;
       STATE.loadPromise = null;
       STATE.tacticalMissions = { breach: "unknown", recover: "unknown" };
+      STATE.tacticalRevision = null;
       STATE.worldProjection = null;
     }
     return owner;
@@ -1257,39 +1260,45 @@
 
   // An optional read of the same authenticated projection used by Map and HQ.
   // No new timer, writes, or membership inferred from sector dominance.
-  async function readWorldObjective(owner, foundation) {
+  async function readWorldObjective(owner, foundation, epoch) {
     const identity = window.AHPlayerIdentity;
     const scope = identity?.privateScope?.();
     const member = confirmedMember();
-    STATE.worldProjection = null;
-    const current = () => owner && owner === requestOwner() && identity?.samePrivateScope?.(scope) && member === confirmedMember();
+    const current = () => owner && owner === requestOwner() && epoch===STATE.ownerEpoch && identity?.samePrivateScope?.(scope) && member === confirmedMember();
     if (!current() || window.navigator?.onLine === false || !window.Missions?.tacticalAccess?.(window.StoryDelivery?.gatherInputs?.())) return null;
     let timer;
     try {
       const [raw, frontModule, intelModule] = await Promise.all([
         Promise.race([getApiPost()("/webapp/tactical-foundation/shattered-front", {}),
           new Promise(resolve => { timer = setTimeout(() => resolve(null), 2500); })]),
-        import("../world-map-v3/24v-rc1/js/shattered-front.js?v=hybrid-front-v1"),
+        import("../world-map-v3/24v-rc1/js/shattered-front.js?v=hybrid-front-v1-runtime1"),
         import("../world-map-v3/24v-rc1/js/world-intel.mjs?v=hybrid-front-v1")
       ]);
       if (!current()) return null;
       const front = frontModule.parseFront(raw);
       if (front && !front.syncPending && front.resolution > Date.now()/1000) STATE.worldProjection={owner,member,at:Date.now(),raw};
+      else if(front||raw?.schema==="shattered-front.v1"&&raw.available===false)STATE.worldProjection=null;
       const selection = intelModule.actionableWorldObjective(front, foundation, member);
       return selection ? {...selection, member, expiresAt:Math.min(front.resolution,foundation.fieldOps.board.nextRotationAt)} : null;
     } catch (_) { return null; } finally { clearTimeout(timer); }
   }
 
-  async function readBrokenSignalMissions(owner) {
+  async function readBrokenSignalMissions(owner,epoch) {
+    const current=()=>owner===requestOwner()&&epoch===STATE.ownerEpoch;
     const apiPost = getApiPost();
-    STATE.worldProjection=null;
-    let result = { breach: "unknown", recover: "unknown", saved: false, reviewAvailable: false };
+    // Failed background reads are not evidence that a saved run vanished.
+    // Never reuse a stale world objective for entry; it needs a fresh projection.
+    let result = {...STATE.tacticalMissions,worldObjective:null};
+    let revision=null,confirmed=false;
     if (apiPost) try {
       const raw = await apiPost("/webapp/tactical-foundation/state", {});
       const data = unwrapPayload(raw);
       const ops = data && data.operations;
       const missions = ops?.["broken-signal"]?.missions;
+      if(raw?.ok===true&&typeof data?.foundationStage==="string"&&Number.isSafeInteger(data.revision))revision=data.revision;
+      if(Number.isSafeInteger(STATE.tacticalRevision)&&Number.isSafeInteger(revision)&&revision<STATE.tacticalRevision)return result;
       if (raw?.ok === true && data?.completed === true && data.foundationStage === "completed" && missions) {
+        confirmed=true;
         const isRun = run => typeof run === "string" ? !!run : typeof run?.runId === "string" && !!run.runId;
         const saved = [data.activeRunId, data.chapterActiveMission, data.tacticalChapter?.activeRunId, data.fieldOps?.activeMissionRun,
           data.campaignC1Preview?.activeRunId, data.campaignC11Preview?.activeRunId,
@@ -1307,10 +1316,19 @@
           board.activeMissionIds.some(id => allowed.has(id) && !rotation.clearedMissionIds.includes(id));
         result = { breach: allowed.has("broken-signal-breach") ? missionStatusOf(missions, "broken-signal-breach") : "unknown", recover: missionStatusOf(missions, "broken-signal-recover"),
           saved, reviewAvailable: saved || storyAvailable || !!fieldAvailable,
-          worldObjective: !saved && fieldAvailable ? await readWorldObjective(owner, data) : null };
+          worldObjective: !saved && fieldAvailable ? await readWorldObjective(owner, data, epoch) : null };
+      }else if(raw?.ok===true&&["solo-1","solo-2","ally-koda","full-broken-signal","UNAVAILABLE"].includes(data?.foundationStage)){
+        confirmed=true;result={breach:"unknown",recover:"unknown",saved:false,reviewAvailable:false,worldObjective:null};
       }
-    } catch (err) { warn("tactical-foundation/state failed", err); }
-    if (owner === requestOwner()) STATE.tacticalMissions = result;
+    } catch (err) {
+      if([401,403].includes(err?.status)){if(current()){STATE.tacticalMissions={breach:"unknown",recover:"unknown"};STATE.worldProjection=null;STATE.tacticalRevision=null;}throw err;}
+      warn("tactical-foundation/state failed", err);
+    }
+    if (current()) {
+      STATE.tacticalMissions = result;
+      if(confirmed&&Number.isSafeInteger(revision))STATE.tacticalRevision=revision;
+      if(confirmed&&(result.saved||!result.worldObjective))STATE.worldProjection=null;
+    }
     return result;
   }
 
@@ -1340,10 +1358,10 @@
     };
   }
 
-  async function applyCampaignOpening(data, owner) {
+  async function applyCampaignOpening(data, owner, epoch) {
     const safe = data && typeof data === "object" ? data : { primary: null, highlights: [] };
-    const missions = await readBrokenSignalMissions(owner);
-    if (owner !== requestOwner()) throw new Error("Account changed during objective refresh");
+    const missions = await readBrokenSignalMissions(owner,epoch);
+    if (owner !== requestOwner()||epoch!==STATE.ownerEpoch) throw new Error("Account changed during objective refresh");
     // Availability must wait for the StoryDelivery boundary to be available.
     if (!window.StoryDelivery || typeof window.StoryDelivery.resolve !== "function") return safe;
     if (missions.breach === "available" && !missions.saved) safe.primary = breachPrimary();
@@ -1476,7 +1494,7 @@
 
   async function load(options = {}) {
     const { force = false, reason = "auto" } = options || {};
-    const owner = syncOwner();
+    const owner = syncOwner(),epoch=STATE.ownerEpoch;
     // No authoritative objective read until the authenticated profile boot is accepted.
     // The canonical StoryDelivery startup owns the first read.
     if (window.__ahBootDefer && !window.__ahBootDefer.ready) return null;
@@ -1495,7 +1513,7 @@
         if (raw?.ok === false) throw Object.assign(new Error("CTA refresh unavailable"), {code:"unavailable"});
         if (!payload || !Object.hasOwn(payload,"primary") || !Array.isArray(payload.highlights) || (payload.primary !== null && !normalizePrimary(payload.primary)))
           throw Object.assign(new Error("Invalid CTA state"), {code:"contract"});
-        if (owner !== requestOwner()) throw new Error("Account changed during objective refresh");
+        if (owner !== requestOwner()||epoch!==STATE.ownerEpoch) throw new Error("Account changed during objective refresh");
         // The confirmed Return coordinator has already refreshed Tutorial/Campaign.
         // Keep the existing standalone boot refresh for genuine onboarding.
         if (!options.confirmedContinuity) try {
@@ -1503,8 +1521,8 @@
           if (fs?.eligible === true && (String(fs.state || "").toUpperCase() !== "COMPLETED" || String(fs.world_discovery || fs.worldDiscovery || "").toLowerCase() === "pending"))
             await window.Onboarding?.refreshContinuity?.();
         } catch (_) {}
-        const data = await applyCampaignOpening(normalize(raw), owner);
-        if (owner !== requestOwner()) throw new Error("Account changed during objective refresh");
+        const data = await applyCampaignOpening(normalize(raw), owner,epoch);
+        if (owner !== requestOwner()||epoch!==STATE.ownerEpoch) throw new Error("Account changed during objective refresh");
         STATE.lastData = data;
         STATE.lastLoadAt = Date.now();
         notifyStateSubscribers("state_load");
@@ -1518,8 +1536,8 @@
     catch (err) {
       if (options.strict) throw err;
       warn("load failed", err);
-      if (owner === requestOwner() && !STATE.lastData) render({ primary: null, highlights: [] });
-      return owner === requestOwner() ? STATE.lastData : null;
+      if (owner === requestOwner() && epoch===STATE.ownerEpoch && !STATE.lastData) render({ primary: null, highlights: [] });
+      return owner === requestOwner() && epoch===STATE.ownerEpoch ? STATE.lastData : null;
     }
   }
 

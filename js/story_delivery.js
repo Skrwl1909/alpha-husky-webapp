@@ -60,6 +60,7 @@
   var returnReady = false;
   var returnPromise = null;
   var returnActor, returnEpoch = 0, returnActivity = false, returnIssue = null;
+  var lastAdaptiveContext = null, nextMoveRead = 0, missionPoll = null;
   function readIssue(error) {
     if (error?.code === "contract" || error?.code === "session" || error?.code === "unavailable") return error.code;
     if (error?.status === 401 || error?.status === 403 || /account changed/i.test(error?.message || "")) return "session";
@@ -79,6 +80,7 @@
     returnActor = actor; ++returnEpoch;
     returnPromise = null; returnReady = false; returnRequested = false; returnIssue = null;
     nextMoveState = { foundation: null, mission: null };
+    lastAdaptiveContext = null;missionPoll = null;++nextMoveRead;
     STATE.lastScf = null;
     var root = document.getElementById("hubStoryRoot");
     if (root) root.textContent = "";
@@ -143,12 +145,11 @@
     returnIssue = null;
     returnActivity = !!activity;
     returnRequested = returnRequested || !!readContinuity();
-    if (activity) returnReady = false;
+    // A warm confirmation remains visible while a strict click revalidates.
+    // The click still awaits this specific refresh before navigating.
     returnPromise = Promise.resolve().then(async function () {
       if (!global.Onboarding || !global.Campaign || !global.CTA) { returnIssue = "session"; return false; }
       if (activity) {
-        nextMoveState.mission = null;
-        nextMoveState.foundation = null;
         var initialized = await Promise.allSettled([
           global.Onboarding.refreshContinuity(),
           global.Campaign.refresh({ strict: true })
@@ -164,8 +165,10 @@
           global.CTA.refresh({ strict: true, confirmedContinuity: true }),
           refreshNextMoveState(activity)
         ]);
-        if (!current() || refreshed.some(r => r.status !== "fulfilled")
-            || !refreshed[0].value || refreshed[1].value === false) return false;
+        if (!current())return false;
+        if(refreshed.some(r=>r.status!=="fulfilled")||!refreshed[0].value||refreshed[1].value===false){
+          returnIssue=readIssue(refreshed.find(r=>r.status==="rejected")?.reason);return false;
+        }
       } else {
         const phase = await Promise.allSettled([
           global.Onboarding.refreshContinuity(),
@@ -190,6 +193,7 @@
     }).catch(function (error) { if (current()) returnIssue = readIssue(error); return false; }).finally(function () {
       if (!current()) return;
       returnPromise = null;
+      if(returnIssue==="session"){returnReady=false;lastAdaptiveContext=null;nextMoveState={foundation:null,mission:null};}
       global.ScoutGuide?.setFresh(returnReady);
       refreshHub("return");
     });
@@ -881,7 +885,11 @@
     return base;
   }
 
-  var nextMoveRead = 0;
+  function validMissionState(out){
+    if(out?.ok!==true)return false;
+    const wrappers=[out,out.state,out.data,out.data?.state,out.payload,out.payload?.state];
+    return wrappers.some(v=>v&&["active_mission","activeMission","active","current_mission","currentMission","mission","current","user_missions","userMissions","missions"].some(k=>Object.hasOwn(v,k)&&(v[k]===null||typeof v[k]==="object")));
+  }
   async function refreshNextMoveState(activity) {
     const revision = ++nextMoveRead;
     // Read existing foundation state for established players even when an
@@ -894,7 +902,7 @@
     // The app transport already observed any First Signal mission response.
     // Preserve it; fetch once only when that path did not supply it.
     var actor = requestActor();
-    var needMission = !nextMoveState.mission && (!activity || nextMoveEligible(inputs));
+    var needMission = !activity || nextMoveEligible(inputs) || !!global.Missions?.nextMoveObjective?.(nextMoveState.mission);
     var foundation = Promise.resolve().then(() => api("/webapp/tactical-foundation/state", {})).then(out => {
       if (actor !== requestActor() || revision !== nextMoveRead) return false;
       observeNextMove("/webapp/tactical-foundation/state", out);
@@ -903,7 +911,7 @@
     var mission = needMission ? Promise.resolve().then(() => api("/webapp/missions/state", {})).then(out => {
       if (actor !== requestActor() || revision !== nextMoveRead) return false;
       observeNextMove("/webapp/missions/state", out);
-      return out?.ok === true;
+      return validMissionState(out);
     }) : Promise.resolve(true);
     var discovery = global.ContextualDiscovery;
     var destination = activity?.destination || activity?.id;
@@ -916,8 +924,13 @@
       void Promise.resolve(availability).catch(() => {});
       var optional = await Promise.allSettled([foundation, mission]);
       if (actor === requestActor() && revision === nextMoveRead) {
-        if (optional[0].status !== "fulfilled" || optional[0].value !== true) nextMoveState.foundation = null;
-        if (optional[1].status !== "fulfilled" || optional[1].value !== true) nextMoveState.mission = null;
+        // Missing/failed optional data is not a confirmed empty operation.
+        // A denied response is different: drop the private snapshot.
+        if(optional[0].status!=="fulfilled"||optional[0].value!==true)nextMoveState.foundationStale=!!nextMoveState.foundation;
+        if(optional[1].status!=="fulfilled"||optional[1].value!==true)nextMoveState.missionStale=!!nextMoveState.mission;
+        if(optional[0].status==="rejected"&&[401,403].includes(optional[0].reason?.status)){nextMoveState.foundation=null;lastAdaptiveContext=null;}
+        if(optional[1].status==="rejected"&&[401,403].includes(optional[1].reason?.status)){nextMoveState.mission=null;lastAdaptiveContext=null;}
+        if(!returnPromise&&(nextMoveState.foundationStale||nextMoveState.missionStale))refreshHub("next_move_read_status");
       }
       return true;
     }
@@ -928,20 +941,26 @@
   }
 
   function observeNextMove(path, out) {
+    syncReturnActor();
     if (!out || out.ok !== true) return;
     var data = out.data || out;
     if (path.indexOf("/webapp/tactical-foundation/") === 0 && typeof data.foundationStage === "string") {
       var currentRevision = nextMoveState.foundation?.revision;
       if (Number.isFinite(currentRevision) &&
           Number.isFinite(data.revision) && data.revision < currentRevision) return;
-      nextMoveState.foundation = data;
+      nextMoveState.foundation = data;nextMoveState.foundationStale=false;
+      if(lastAdaptiveContext?.kind==="resume"&&lastAdaptiveContext.destination==="tactical"&&!acceptedTacticalRun())lastAdaptiveContext=null;
     }
-    else if (path === "/webapp/missions/state") nextMoveState.mission = out;
+    else if (path === "/webapp/missions/state") {
+      if(!validMissionState(out))return;
+      nextMoveState.mission = out;nextMoveState.missionStale=false;
+      if(lastAdaptiveContext?.kind==="resume"&&lastAdaptiveContext.destination==="missions"&&!global.Missions?.nextMoveObjective?.(out))lastAdaptiveContext=null;
+    }
     else if (!/^\/webapp\/(?:missions\/(?:action|start|resolve)|quests\/(?:accept|complete|claim-all)|daily\/action|forge\/upgrade|skins\/(?:equip|buy|claim))$/.test(path)) return;
     else {
-      // A write result invalidates the old recommendation; normal refresh reads current state.
-      nextMoveState.mission = null;
-      if (nextMoveEligible(gatherInputs())) void refreshReturn();
+      // Re-read after a write; unrelated quest/equip responses are not mission absence.
+      if(path.startsWith("/webapp/missions/")&&validMissionState(out)){nextMoveState.mission=out;if(lastAdaptiveContext?.destination==="missions"&&!global.Missions?.nextMoveObjective?.(out))lastAdaptiveContext=null;}
+      if (nextMoveEligible(gatherInputs())||path.startsWith("/webapp/missions/")) void refreshReturn();
       return;
     }
     if (!returnPromise) refreshHub("next_move_progression");
@@ -978,6 +997,7 @@
     try { firstSignal = global.Onboarding && typeof global.Onboarding.getFirstSignal === "function" ? global.Onboarding.getFirstSignal() : null; } catch (_) {}
     var tactical = null;
     try { tactical = global.CTA && typeof global.CTA.getTacticalMissions === "function" ? global.CTA.getTacticalMissions() : null; } catch (_) {}
+    if(nextMoveState.foundation)tactical={...(tactical||{}),saved:acceptedTacticalRun()};
     var awakening = null;
     try { awakening = global.Awakening && typeof global.Awakening.getState === "function" ? global.Awakening.getState() : null; } catch (_) {}
     return {
@@ -1121,9 +1141,11 @@
   function acceptedTacticalRun() {
     var f = nextMoveState.foundation;
     if (!f) return false;
-    if (f.activeRunId || f.chapterActiveMission || f.tacticalChapter?.activeRunId
-        || f.fieldOps?.activeMissionRun) return true;
-    return Object.values(f.operations || {}).some(function (op) { return !!op?.activeMissionRun; });
+    var isRun = run => typeof run==="string"?!!run:typeof run?.runId==="string"&&!!run.runId;
+    return [f.activeRunId,f.chapterActiveMission,f.tacticalChapter?.activeRunId,f.fieldOps?.activeMissionRun,
+      f.campaignC1Preview?.activeRunId,f.campaignC11Preview?.activeRunId,f.signalTrials?.activeRun,
+      f.counterstrike?.activeRunId,f.lastHowl?.status==="ACTIVE"?f.lastHowl.runId:null,
+      ...Object.values(f.operations||{}).map(op=>op?.activeMissionRun)].some(isRun);
   }
   function hubActivityChoices(scf, inputs) {
     if (!returnReady || returnPromise || !scf || scf.firstSession || scf.lockedBrief
@@ -1383,7 +1405,18 @@
   }
 
   function onCtaState() {
+    syncReturnActor();
     refreshHub("cta");
+    // Reuse the existing CTA polling cadence for the active mission. An expired
+    // or settled mission must not survive indefinitely in a warm snapshot.
+    if(!returnReady||returnPromise||missionPoll||!hubVisible())return;
+    const inputs=gatherInputs(),kind=ctaKindOf(ctaPrimary(inputs));
+    if(!global.Missions?.nextMoveObjective?.(nextMoveState.mission)&&!/mission_/.test(kind))return;
+    const actor=requestActor(),epoch=returnEpoch,api=global.S?.apiPost||global.apiPost;
+    if(!actor||typeof api!=="function")return;
+    const failed=err=>{if(actor!==requestActor()||epoch!==returnEpoch)return;if([401,403].includes(err?.status)){nextMoveState.mission=null;lastAdaptiveContext=null;}else nextMoveState.missionStale=!!nextMoveState.mission;refreshHub("mission_poll_status");};
+    const p=Promise.resolve().then(()=>api("/webapp/missions/state",{})).then(out=>{if(!validMissionState(out)){failed(out);return;}if(actor===requestActor()&&epoch===returnEpoch)observeNextMove("/webapp/missions/state",out);},failed).finally(()=>{if(missionPoll===p)missionPoll=null;});
+    missionPoll=p;
   }
 
   function onCampaignState() {
@@ -1430,6 +1463,7 @@
     }
     try {
       global.addEventListener("ah:campaign-state-accepted", function () { onCampaignState(); });
+      global.addEventListener("ah:session-state-changed",function(){syncReturnActor();});
     } catch (_) {}
     refreshHub("init");
     if (returnRequested) refreshReturn();
@@ -1455,17 +1489,22 @@
     // Read-only adaptive Home classification; existing CTA owns execution.
     hubAdaptiveContext: function () {
       syncReturnActor();
-      if (!returnReady || returnPromise || returnIssue || global.navigator?.onLine===false) return {confirmed:false};
+      if(!returnReady||returnIssue==="session")return {confirmed:false};
+      if(returnPromise||returnIssue||global.navigator?.onLine===false){
+        if(lastAdaptiveContext)return {...lastAdaptiveContext,freshness:returnIssue||global.navigator?.onLine===false?"stale":"refreshing"};
+        return {confirmed:false};
+      }
       var scf = STATE.lastScf, inputs = gatherInputs();
+      const remember=value=>(lastAdaptiveContext=value,value);
       if (scf?.target && (scf.firstSession || ONBOARDING_CTA_KINDS[scf.ctaKind] || scf.nextMove?.spine || scf.nextMove?.receiptPending || continuityFrame(inputs,scf)))
-        return {confirmed:true,kind:"onboarding",title:scf.situation,detail:scf.why,label:scf.goLabel||scf.nextAction||"Continue"};
-      if ((tacticalOf(inputs).saved || acceptedTacticalRun()) && global.Missions?.tacticalAccess?.(inputs))
-        return {confirmed:true,kind:"resume",destination:"tactical",title:"Resume your operation",detail:"Your squad and mission are saved.",label:"Review operation"};
+        return remember({confirmed:true,kind:"onboarding",title:scf.situation,detail:scf.why,label:scf.goLabel||scf.nextAction||"Continue"});
+      if ((nextMoveState.foundation ? acceptedTacticalRun() : tacticalOf(inputs).saved) && global.Missions?.tacticalAccess?.(inputs))
+        return remember({confirmed:true,kind:"resume",destination:"tactical",title:"Resume your operation",detail:"Your squad and mission are saved.",label:"Review operation",...(nextMoveState.foundationStale?{freshness:"stale"}:{})});
       var mission=global.Missions?.nextMoveObjective?.(nextMoveState.mission);
-      if (mission) return {confirmed:true,kind:"resume",destination:"missions",title:mission.title,detail:mission.reason,label:mission.action};
+      if (mission) return remember({confirmed:true,kind:"resume",destination:"missions",title:mission.title,detail:mission.reason,label:mission.action,...(nextMoveState.missionStale?{freshness:"stale"}:{})});
       if (scf?.ctaKind==="bloodmoon_live" && scf.target?.type==="bloodmoon")
-        return {confirmed:true,kind:"lunar",title:scf.situation,detail:scf.why,label:scf.goLabel||scf.nextAction||"View Tower"};
-      return {confirmed:true,world:scf?.target?.type==="world_objective"?{sector:scf.target.sector,kind:scf.target.kind}:null};
+        return remember({confirmed:true,kind:"lunar",title:scf.situation,detail:scf.why,label:scf.goLabel||scf.nextAction||"View Tower"});
+      return remember({confirmed:true,world:scf?.target?.type==="world_objective"?{sector:scf.target.sector,kind:scf.target.kind}:null});
     },
     hubObjectiveState: function () {
       syncReturnActor();
@@ -1483,10 +1522,23 @@
       return global.CTA.openTarget(scf.target);
     },
     openAdaptiveResume: async function (destination, stillCurrent) {
-      const owner=requestActor();
-      if (!owner || !await refreshReturnState({id:"resume"}) || owner!==requestActor() || !stillCurrent?.()) return false;
-      if (!hubVisible()) return false;
-      if(destination==="missions" && global.Missions?.nextMoveObjective?.(nextMoveState.mission)) return global.CTA.openTarget({type:"missions"});
+      syncReturnActor();
+      const owner=requestActor(),epoch=returnEpoch;
+      if(!owner||!stillCurrent?.()||!hubVisible())return false;
+      if(destination==="missions"){
+        // A timed mission is independent of Tactical Ops availability. Read
+        // its actual authority and reject disappearance or a different mission.
+        const expected=global.Missions?.nextMoveObjective?.(nextMoveState.mission);
+        const api=global.S?.apiPost||global.apiPost;
+        if(!expected||typeof api!=="function")return false;
+        let out;try{out=await api("/webapp/missions/state",{});}catch(_){return false;}
+        if(owner!==requestActor()||epoch!==returnEpoch||!stillCurrent?.()||!hubVisible()||!validMissionState(out))return false;
+        observeNextMove("/webapp/missions/state",out);
+        const actual=global.Missions?.nextMoveObjective?.(out);
+        if(!actual||actual.key.replace(/:(READY|RUNNING)$/,"")!==expected.key.replace(/:(READY|RUNNING)$/,""))return false;
+        return global.CTA.openTarget({type:"missions"});
+      }
+      if(!await refreshReturnState({id:"resume"})||owner!==requestActor()||epoch!==returnEpoch||!stillCurrent?.()||!hubVisible())return false;
       if(destination!=="tactical" || !acceptedTacticalRun() || !global.Missions?.tacticalAccess?.(gatherInputs())) return false;
       return global.Missions.openTacticalOps({hubActivity:true});
     },

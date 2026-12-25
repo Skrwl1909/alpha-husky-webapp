@@ -1,5 +1,5 @@
 // Read-only Home presentation. All settlement and sector semantics remain server owned.
-import {parseFront,factionAppearance,territoryPlaces} from '../world-map-v3/24v-rc1/js/shattered-front.js?v=hybrid-front-v1';
+import {parseFront,factionAppearance,territoryPlaces} from '../world-map-v3/24v-rc1/js/shattered-front.js?v=hybrid-front-v1-runtime1';
 import {projectWorldIntel,factionDirectiveContext} from '../world-map-v3/24v-rc1/js/world-intel.mjs?v=hybrid-front-v1';
 const DAY=86400;
 const recent=(t,now)=>Number.isSafeInteger(t)&&t>0&&t<=now&&now-t<2*DAY;
@@ -54,8 +54,15 @@ export function createSignalReader(read,{ttl=30000,clock=Date.now}={}){
     flight=Promise.resolve().then(read).then(raw=>{
       let parsed=null;try{parsed=parseFront(raw);}catch(_){}
       if(current!==epoch)return null;
-      entry={at:clock(),value:parsed};return parsed;
-    },()=>{if(current===epoch)entry={at:clock(),value:null};return null;}).finally(()=>{if(current===epoch)flight=null;});
+      const denied=[401,403].includes(raw?.status)||["unauthorized","forbidden"].includes(raw?.code);
+      const absent=raw?.schema==="shattered-front.v1"&&raw.available===false;
+      const old=entry?.value;
+      if(denied||absent)entry={at:clock(),value:null};
+      else if(parsed&&!parsed.syncPending&&(!old||!Number.isSafeInteger(old.resolution)||parsed.resolution>=old.resolution))entry={at:clock(),value:parsed};
+      else if(old)entry={at:clock(),value:{...old,stale:true,syncPending:!!parsed?.syncPending}};
+      else entry={at:clock(),value:parsed};
+      return entry.value;
+    },err=>{if(current!==epoch)return null;const denied=[401,403].includes(err?.status)||["unauthorized","forbidden"].includes(err?.code);entry={at:clock(),value:!denied&&entry?.value?{...entry.value,stale:true}:null};return entry.value;}).finally(()=>{if(current===epoch)flight=null;});
     return flight;
   }};
 }
@@ -76,8 +83,9 @@ export function mountAdaptiveSignal(root,host=window){
     return host.FactionIdentity?.get(r?.faction??r?.faction_key??r?.factionKey)?.slug??null;
   };
   const getObjective=()=>host.StoryDelivery?.hubAdaptiveContext?.()??{confirmed:false};
-  const heroVisible=()=>host.navigator.onLine!==false&&root.dataset.open==='1'&&root.dataset.homeView==='hero'&&!root.inert&&host.document.visibilityState!=='hidden';
-  let version=0,current=null,signature='',displayScope=null,expiry=null;
+  const heroShown=()=>root.dataset.open==='1'&&root.dataset.homeView==='hero'&&!root.inert&&host.document.visibilityState!=='hidden';
+  const heroVisible=()=>host.navigator.onLine!==false&&heroShown();
+  let version=0,current=null,signature='',displayScope=null,expiry=null,currentResolution=null;
   const reader=createSignalReader(()=>{
     const confirmed=host.CTA?.getWorldProjection?.();
     if(confirmed)return confirmed;
@@ -99,20 +107,32 @@ export function mountAdaptiveSignal(root,host=window){
   async function refresh(force=false){
     host.clearTimeout(expiry);expiry=null;
     const seq=++version,scope=getScope(),faction=getFaction(),objective=getObjective();
-    const nextScope=scope&&faction?scope+':'+faction:null;
-    reader.clear(nextScope);if(displayScope!==nextScope){displayScope=nextScope;paint(null);}
-    if(!heroVisible()||!scope||!objective.confirmed){paint(null);return;}
+    const nextScope=scope?scope+':'+(faction||'unbound'):null;
+    reader.clear(nextScope);if(displayScope!==nextScope){displayScope=nextScope;currentResolution=null;paint(null);}
+    if(!scope||!objective.confirmed){currentResolution=null;paint(null);return;}
+    if(!heroShown())return;
+    // Keep the last confirmed urgent signal on screen while a read is pending.
+    // Offline / actual failure is identified, and an action still revalidates.
+    if(host.navigator.onLine===false){
+      if(current?.appearance&&currentResolution<=Date.now()/1000){paint(null);return;}
+      if(current)paint({...current,detail:'Last confirmed · connection unavailable'});
+      if(current?.appearance&&currentResolution>Date.now()/1000)expiry=host.setTimeout(()=>{if(seq===version){currentResolution=null;paint(null);}},Math.min(2147483647,Math.max(1,currentResolution*1000-Date.now())));
+      return;
+    }
     const urgent=resolveAdaptiveSignal({objective,faction});
-    if(urgent&&urgent.kind!=='lunar'){paint(urgent);return;}
-    if(!faction){paint(urgent);return;}
-    if(force&&current?.kind==='frontier'){paint({...current,detail:'Last confirmed situation · syncing…'});}
+    if(urgent&&urgent.kind!=='lunar'){currentResolution=null;paint(objective.freshness==='stale'?{...urgent,detail:'Last confirmed · review when connected'}:urgent);return;}
+    if(!faction){currentResolution=null;paint(urgent);return;}
+    // Refreshing alone does not change the confirmed display.
     const canonical=host.CTA?.getWorldProjection?.();
-    const front=canonical?parseFront(canonical):await reader.get(scope+':'+faction,{force});
-    if(seq!==version||scope!==getScope()||faction!==getFaction()||!heroVisible())return;
-    paint(resolveAdaptiveSignal({objective:getObjective(),front,faction}));
+    const front=await reader.get(nextScope,{force:force||!!canonical});
+    if(seq!==version||scope!==getScope()||faction!==getFaction()||!heroShown())return;
+    const nextObjective=getObjective();
+    if(front&&(front.stale||front.syncPending)&&current?.appearance&&currentResolution>Date.now()/1000&&nextObjective.confirmed&&!['resume','onboarding'].includes(nextObjective.kind)){
+      paint({...current,detail:'Last confirmed situation · awaiting refresh'});
+    }else {currentResolution=front?.resolution??null;paint(resolveAdaptiveSignal({objective:nextObjective,front,faction}));}
     // A one-shot expiry hides a resolved/expired window; it does not poll.
-    if(front?.resolution>Date.now()/1000&&current?.appearance)
-      expiry=host.setTimeout(()=>{if(seq===version)paint(null);},Math.min(2147483647,Math.max(1,front.resolution*1000-Date.now())));
+    if(currentResolution>Date.now()/1000&&current?.appearance)
+      expiry=host.setTimeout(()=>{if(seq===version){currentResolution=null;paint(null);}},Math.min(2147483647,Math.max(1,currentResolution*1000-Date.now())));
   }
   let opening=false;
   node.querySelector('button').addEventListener('click',async()=>{
@@ -152,7 +172,7 @@ export function mountAdaptiveSignal(root,host=window){
   host.StoryDelivery?.subscribe?.(update);
   ['ah:profile-updated','ah:session-state-changed','ah:lunar-state-changed'].forEach(e=>host.addEventListener(e,update));
   ['ah:hero-return','online'].forEach(e=>host.addEventListener(e,()=>{void refresh(true);}));
-  host.addEventListener('offline',()=>{version++;host.clearTimeout(expiry);paint(null);});
+  host.addEventListener('offline',()=>{void refresh();});
   host.document.addEventListener('visibilitychange',()=>{if(host.document.visibilityState==='visible')void refresh(true);});
   const observer=new MutationObserver(update);
   observer.observe(root,{attributes:true,attributeFilter:['data-home-view','data-open','inert']});
