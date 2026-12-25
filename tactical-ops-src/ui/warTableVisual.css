@@ -230,3 +230,94 @@
   #tacticalOpsRoot .t-war-table-visual-v3 .t-wtv3-accepted li { grid-template-columns: minmax(0, 1fr); }
   #tacticalOpsRoot .t-war-table-visual-v3 .t-wtv3-accepted .t-btn { justify-self: start; }
 }
+
+/* Squad V2 — visual dossier, canonical portraits, real career milestones. */
+#tacticalOpsRoot .t-squad-development{display:grid;gap:9px;color:#e6edf0;margin-block:4px 14px;min-width:0;}
+#tacticalOpsRoot .t-squad-development h2,#tacticalOpsRoot .t-squad-development h3,#tacticalOpsRoot .t-squad-development h4,#tacticalOpsRoot .t-squad-development p{margin:0;}
+#tacticalOpsRoot .t-sq-bay{position:relative;isolation:isolate;border:1px solid #506974;border-radius:7px;padding:12px 9px 9px;overflow:hidden;background:linear-gradient(0deg,#08121af9 6%,#07151fd9 38%,#12283635),url('/images/tactical_ops/presentation/war_table_v2/war_table_squad_v1.webp') center 34%/cover;}
+#tacticalOpsRoot .t-sq-bay-head{display:flex;align-items:center;justify-content:space-between;padding:0 3px 9px;gap:10px;min-width:0;}
+#tacticalOpsRoot .t-sq-bay-head .t-kicker{color:#d3b78a;font-size:9px;letter-spacing:.17em;text-shadow:0 1px 5px #000;}
+#tacticalOpsRoot .t-sq-bay-head h2{font-size:clamp(19px,5.5vw,29px);letter-spacing:.04em;font-weight:900;text-shadow:0 2px 5px #000;}
+#tacticalOpsRoot .t-sq-unit-count{background:#08121a88;border:1px solid #667680;color:#e4caa0;padding:5px 7px;font-weight:850;font-size:18px;letter-spacing:.01em;white-space:nowrap;}
+#tacticalOpsRoot .t-sq-unit-count small{display:block;font-size:8px;letter-spacing:.14em;}
+#tacticalOpsRoot .t-squad-roster{display:grid;grid-template-columns:repeat(var(--sq-count),minmax(0,1fr));gap:5px;}
+#tacticalOpsRoot .t-squad-roster button{position:relative;isolation:isolate;display:grid;grid-template-rows:minmax(76px,1fr) auto auto;align-items:center;justify-items:center;gap:2px;min-width:0;min-height:131px;color:#c2cfd6;font:inherit;letter-spacing:0;border:1px solid #526470;border-radius:5px;padding:3px 3px 6px;background:radial-gradient(ellipse at 50% 42%,#314c57 0%,#132632 57%,#07111b 100%);overflow:hidden;cursor:pointer;}
+#tacticalOpsRoot .t-squad-roster button:before{content:"";position:absolute;inset:3px;pointer-events:none;border:1px solid rgba(157,180,185,.12);border-radius:3px;z-index:-1;}
+#tacticalOpsRoot .t-squad-roster button[aria-pressed=true]{border-color:#78e3ea;box-shadow:inset 0 -2px #65d5e3,0 0 11px #56b3be29;color:#fff;background:radial-gradient(ellipse at 50% 38%,#456d75 0%,#163741 65%,#07131b 100%);}
+#tacticalOpsRoot .t-sq-portrait{height:clamp(76px,24vw,132px);width:100%;display:grid;place-items:end center;overflow:hidden;position:relative;}
+#tacticalOpsRoot .t-sq-portrait img{display:block;width:100%;height:100%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 4px 6px #0008);}
+#tacticalOpsRoot .t-sq-portrait .t-cosmetic-portrait{width:100%;height:100%;background:none;border:0;}
+#tacticalOpsRoot .t-sq-card-name{display:flex;align-items:center;justify-content:center;gap:3px;font-size:clamp(10px,3.3vw,14px);font-weight:850;min-width:0;line-height:1.12;width:100%;}
+#tacticalOpsRoot .t-sq-card-name svg{color:#d6c096;flex:none;}
+#tacticalOpsRoot .t-sq-card-name b{min-width:0;overflow-wrap:anywhere;}
+#tacticalOpsRoot .t-squad-roster button small{font-size:9px;line-height:1;color:#b2c3c9;}
+#tacticalOpsRoot .t-sq-picked{position:absolute;top:4px;right:4px;display:grid;place-items:center;width:18px;height:18px;border:1px solid #a3e9eb;color:#a3e9eb;background:#0c1d24;border-radius:3px;}
+#tacticalOpsRoot .t-sq-pet-note{display:flex;gap:6px;align-items:center;font-size:10px;white-space:normal;margin-top:7px;color:#9eafb7;}
+#tacticalOpsRoot .t-sq-pet-note svg{flex:none;color:#c3ab82;}
+#tacticalOpsRoot .t-sq-unready{padding:8px 10px;border:1px solid #967842;background:#322817;color:#e7cc9b;border-radius:5px;font-size:12px;line-height:1.4;}
+#tacticalOpsRoot .t-squad-unit{display:grid;gap:10px;min-width:0;border:1px solid #3d5867;border-radius:7px;padding:12px;background:linear-gradient(125deg,#172b37,#0b1822 43%,#09141d);box-shadow:inset 0 1px #7196a432;}
+#tacticalOpsRoot .t-sq-dossier-head{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+#tacticalOpsRoot .t-sq-dossier-head .t-kicker{display:flex;align-items:center;gap:5px;font-size:10px;color:#a7c8d4;letter-spacing:.11em;text-transform:uppercase;}
+#tacticalOpsRoot .t-sq-dossier-head h3{font-size:clamp(24px,6.6vw,36px);font-weight:900;line-height:1.07;letter-spacing:.03em;margin-top:3px;overflow-wrap:anywhere;}
+#tacticalOpsRoot .t-sq-tag{display:flex;align-items:center;gap:4px;max-width:45%;font-size:9px;color:#f2c994;border:1px solid #96764a;background:#35291e99;padding:5px;line-height:1.2;border-radius:4px;overflow-wrap:anywhere;}
+#tacticalOpsRoot .t-sq-tag svg{flex:none;}
+#tacticalOpsRoot .t-sq-current{border-left:3px solid #67d6df;padding:6px 8px;background:linear-gradient(90deg,#16404a,#10232e);color:#c9f2f5;font-size:12px;font-weight:850;line-height:1.3;}
+#tacticalOpsRoot .t-sq-role{color:#b7cbd3;font-size:12px;line-height:1.3;}
+#tacticalOpsRoot .t-sq-section-title{display:flex;align-items:center;justify-content:space-between;gap:7px;color:#d1bd99;letter-spacing:.09em;font-weight:800;font-size:10px;border-bottom:1px solid #415767;padding-bottom:5px;line-height:1.2;}
+#tacticalOpsRoot .t-sq-section-title small{font-weight:500;font-size:9px;color:#97b1bd;letter-spacing:0;text-align:right;}
+#tacticalOpsRoot .t-sq-career{display:grid;gap:7px;}
+#tacticalOpsRoot .t-sq-milestones{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:0;margin:4px 0 0;list-style:none;position:relative;gap:3px;}
+#tacticalOpsRoot .t-sq-milestones:before{content:"";position:absolute;top:19px;left:12.5%;right:12.5%;height:1px;background:linear-gradient(90deg,#946d3d,#476777);}
+#tacticalOpsRoot .t-sq-milestones li{display:grid;place-items:center;gap:3px;min-width:0;color:#9fb2bb;font-size:10px;z-index:1;}
+#tacticalOpsRoot .t-sq-milestones li>strong{font-size:15px;line-height:1.1;color:#d8e2e6;font-weight:850;}
+#tacticalOpsRoot .t-sq-medal{width:37px;height:37px;border:1px solid #5c7079;transform:rotate(45deg);display:grid;place-items:center;background:#172a35;position:relative;border-radius:6px;margin:1px 0 4px;color:#b3c2c8;}
+#tacticalOpsRoot .t-sq-medal>svg{transform:rotate(-45deg);}
+#tacticalOpsRoot .t-sq-state-mark{position:absolute;bottom:-4px;right:-4px;border-radius:8px;background:#0d1920;transform:rotate(-45deg);display:grid;place-items:center;color:#d5bd86;}
+#tacticalOpsRoot .t-sq-milestones .is-earned{color:#e0c28c;}
+#tacticalOpsRoot .t-sq-milestones .is-earned .t-sq-medal{background:linear-gradient(145deg,#6a4b2d,#30271b);color:#f8d497;border-color:#d1ab70;}
+#tacticalOpsRoot .t-sq-milestones .is-earned>strong{color:#f5d49b;}
+#tacticalOpsRoot .t-sq-milestones .is-current .t-sq-medal{background:#19434d;color:#93e4e6;border-color:#79d8df;box-shadow:0 0 9px #4da5b233;}
+#tacticalOpsRoot .t-sq-milestones .is-current>strong{color:#9ee2e8;}
+#tacticalOpsRoot .t-sq-milestones .is-recorded .t-sq-medal{border-color:#8ca799;color:#b8dfbf;}
+#tacticalOpsRoot .t-sq-milestones .is-recorded>strong{color:#b8dfbf;}
+#tacticalOpsRoot .t-sq-milestones .is-locked{opacity:.62;}
+#tacticalOpsRoot .t-sq-career-note{display:flex;gap:6px;align-items:center;color:#a8bcc7;font-size:10px;line-height:1.27;}
+#tacticalOpsRoot .t-sq-career-note svg{color:#bba577;flex:none;}
+#tacticalOpsRoot .t-sq-commander{display:flex;align-items:center;gap:9px;border-top:1px solid #476070;border-bottom:1px solid #476070;padding:9px;color:#e1c68e;}
+#tacticalOpsRoot .t-sq-commander div{display:grid;gap:3px;flex:1;}
+#tacticalOpsRoot .t-sq-commander small{color:#b4c7ce;font-size:10px;}
+#tacticalOpsRoot .t-sq-skills{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;}
+#tacticalOpsRoot .t-sq-skill{display:flex;align-items:center;gap:5px;flex-direction:column;padding:4px 2px 5px;min-width:0;background:linear-gradient(135deg,#223b48,#0b1922);border:1px solid #405d6d;border-radius:4px;text-align:center;color:#dce8eb;font-size:10px;line-height:1.1;overflow-wrap:anywhere;}
+#tacticalOpsRoot .t-sq-skill img{width:clamp(28px,10vw,40px);height:clamp(28px,10vw,40px);object-fit:contain;}
+#tacticalOpsRoot .t-sq-micro{color:#96aeb8;font-size:10px;line-height:1.35;}
+#tacticalOpsRoot .t-sq-spec{display:flex;align-items:center;gap:6px;color:#e4cb9d;font-size:10px;padding:7px;background:#241f1a99;border:1px solid #67543a;border-radius:4px;}
+#tacticalOpsRoot .t-sq-spec svg{flex:none;}
+#tacticalOpsRoot .t-sq-trade{display:grid;gap:7px;background:linear-gradient(130deg,#17262d,#0a1820);border:1px solid #526b70;padding:9px;border-radius:4px;}
+#tacticalOpsRoot .t-sq-unlock{font-size:15px;letter-spacing:.05em;color:#f5d59d;}
+#tacticalOpsRoot .t-sq-changes{display:flex;flex-wrap:wrap;gap:4px;}
+#tacticalOpsRoot .t-sq-changes span{padding:4px 5px;border-radius:3px;font-size:10px;line-height:1.1;font-weight:800;border:1px solid #718575;}
+#tacticalOpsRoot .t-sq-changes .is-gain{color:#a9e5c9;background:#25463c;}
+#tacticalOpsRoot .t-sq-changes .is-cost{color:#eac398;background:#3c2b20;border-color:#74553f;}
+#tacticalOpsRoot .t-sq-trade p{font-size:11px;line-height:1.4;color:#bdcbd0;}
+#tacticalOpsRoot .t-sq-objective{display:grid;gap:7px;border:1px solid #527d89;border-left:3px solid #77dce2;background:linear-gradient(125deg,#163a43,#10252e 60%,#09161d);padding:11px;border-radius:4px;}
+#tacticalOpsRoot .t-sq-objective .t-kicker{display:flex;align-items:center;gap:5px;color:#99e7e8;font-size:10px;}
+#tacticalOpsRoot .t-sq-objective h4{font-size:19px;line-height:1.15;letter-spacing:.025em;}
+#tacticalOpsRoot .t-sq-goal-meta{font-size:10px;color:#e8cb95;font-weight:850;}
+#tacticalOpsRoot .t-sq-objective p{font-size:12px;color:#b9d0d7;line-height:1.35;}
+#tacticalOpsRoot .t-sq-objective small{font-size:10px;color:#9eb7c1;}
+#tacticalOpsRoot .t-sq-objective .t-btn{min-height:44px;display:flex;align-items:center;justify-content:center;gap:5px;white-space:normal;font-size:12px;letter-spacing:.04em;}
+#tacticalOpsRoot .t-sq-delta{display:flex;justify-content:space-between;gap:5px;color:#c8e6d9;font-size:13px;}
+#tacticalOpsRoot .t-squad-direct{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;}
+#tacticalOpsRoot .t-squad-direct button,#tacticalOpsRoot .t-sq-atlas-preview{display:flex;align-items:center;gap:6px;justify-content:space-between;min-width:0;min-height:50px;padding:8px 6px;border:1px solid #88734f;border-radius:4px;background:linear-gradient(140deg,#2d312d,#121b20);color:#e9d4ad;font:inherit;cursor:pointer;text-align:left;}
+#tacticalOpsRoot .t-squad-direct button>svg,#tacticalOpsRoot .t-sq-atlas-preview>svg{flex:none;}
+#tacticalOpsRoot .t-squad-direct button>span,#tacticalOpsRoot .t-sq-atlas-preview>span{display:grid;gap:3px;min-width:0;flex:1;}
+#tacticalOpsRoot .t-squad-direct strong{font-size:10px;font-weight:850;letter-spacing:.035em;overflow-wrap:anywhere;}
+#tacticalOpsRoot .t-squad-direct small,#tacticalOpsRoot .t-sq-atlas-preview small{font-size:10px;color:#b7c4c7;line-height:1.2;}
+#tacticalOpsRoot .t-sq-atlas-preview{color:#b8dadf;background:#162733;border-color:#3b5966;font-size:11px;}
+#tacticalOpsRoot .t-sq-mastery-detail summary{min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;color:#e2c894;font-weight:800;font-size:12px;list-style:none;}
+#tacticalOpsRoot .t-sq-mastery-detail summary:after{content:"＋";margin-left:auto;}
+#tacticalOpsRoot .t-sq-mastery-detail[open] summary:after{content:"−";}
+#tacticalOpsRoot .t-sq-mastery-detail:not([open])>:not(summary){display:none;}
+#tacticalOpsRoot .t-squad-development button:focus-visible,#tacticalOpsRoot .t-sq-mastery-detail summary:focus-visible{outline:2px solid #cbe8ec;outline-offset:2px;}
+@media(max-width:350px){#tacticalOpsRoot .t-squad-development{gap:7px;}#tacticalOpsRoot .t-squad-unit{padding:9px;gap:8px;}#tacticalOpsRoot .t-squad-roster button{min-height:112px;}#tacticalOpsRoot .t-squad-direct button>svg:last-child{display:none;}#tacticalOpsRoot .t-squad-direct button>svg:first-child{width:17px;}#tacticalOpsRoot .t-sq-medal{width:32px;height:32px;}#tacticalOpsRoot .t-sq-milestones:before{top:17px;}#tacticalOpsRoot .t-sq-milestones li{font-size:9px;}}
+@media(min-width:760px){#tacticalOpsRoot .t-squad-development{grid-template-columns:minmax(260px,.85fr) minmax(350px,1.15fr);align-items:start;gap:12px;}#tacticalOpsRoot .t-sq-bay{padding:14px;}#tacticalOpsRoot .t-squad-roster{grid-template-columns:repeat(var(--sq-count),minmax(0,1fr));gap:8px;}#tacticalOpsRoot .t-sq-portrait{height:128px;}#tacticalOpsRoot .t-squad-roster button{min-height:162px;}#tacticalOpsRoot .t-squad-unit{padding:15px;}#tacticalOpsRoot .t-sq-unready{grid-column:1/-1;}}

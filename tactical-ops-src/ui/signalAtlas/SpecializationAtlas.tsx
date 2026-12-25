@@ -12,7 +12,7 @@ import {ATLAS_SECTORS,hasActiveGrowthRun,HERO_TITLES,HERO_SUBTITLES,PATH_EXPLANA
 import css from './specializationAtlas.css?raw';
 import {LivingNeuralChamber} from './LivingNeuralChamber';
 const root='/images/tactical_ops/signal_atlas/v3/runtime/';
-type Props={onClose:()=>void;onOpenMastery?:()=>void;target?:ReturnType<typeof availableAtlasUpgrade>};
+type Props={onClose:()=>void;onOpenMastery?:(hero?:HeroId)=>void;target?:ReturnType<typeof availableAtlasUpgrade>;initialHero?:HeroId};
 type Node={id:string;title:string;family:string;x:number;y:number;requires:string[];skillId?:string;rank?:0|1|2;discipline?:Discipline;cost:number;description:string;talent?:AtlasNode;variant?:"blood"|"link"|"heavy"|"wide"};
 export function specializationLayout(heroId:HeroId, talents:AtlasNode[]=ATLAS_CATALOG.nodes, compact=false):Node[]{
  const nodes:Node[]=[{id:'core',title:'COMBAT CORE',family:'core',x:compact?180:380,y:70,requires:[],cost:0,description:'Master three combat actions, shape a specialization and unlock new tactical effects for future missions.'}];
@@ -60,14 +60,14 @@ export function SpecializationAtlas(props:Props){
  const progression=useBattleStore(s=>s.progression);
  return progression?.signalAtlasV3 ? <NetworkAtlas {...props}/> : <LegacySignalAtlas {...props}/>;
 }
-function NetworkAtlas({onClose,onOpenMastery,target}:Props){
+function NetworkAtlas({onClose,onOpenMastery,target,initialHero}:Props){
  const state=useBattleStore(s=>s.progression)!;
  const status=useBattleStore(s=>s.progressionStatus);
  const pending=useBattleStore(s=>s.progressionCommitPending);
  const error=useBattleStore(s=>s.progressionError);
  const upgrade=useBattleStore(s=>s.upgradeGrowth),respec=useBattleStore(s=>s.respecGrowth),refresh=useBattleStore(s=>s.loadFoundationProgression);
  const saveDoctrine=useBattleStore(s=>s.selectLungeDoctrine);
- const [heroId,setHero]=useState<HeroId>(target?.heroId??'alpha');
+ const [heroId,setHero]=useState<HeroId>(target?.heroId??initialHero??'alpha');
  const hero=savedGrowthHero(state.playerGrowth,heroId)!;
  const [preview,setPreview]=useState<Discipline>(hero.discipline??HERO_PATHS[heroId][0]);
  const [selected,setSelected]=useState(target?target.skillId+':'+target.rank:'core');
@@ -171,7 +171,7 @@ function NetworkAtlas({onClose,onOpenMastery,target}:Props){
   <style>{css}</style>
   <header className="sav3-header"><div><small>SIGNAL ATLAS <b>V3</b></small><h2>{HERO_TITLES[heroId]} <span> / SPECIALIZATION</span></h2></div><div className="sav3-points" aria-label={points+' available specialization points'}><strong>{points}</strong><small>POINTS</small></div><button className="sav3-icon-button sav3-close" onClick={onClose} aria-label="Close Signal Atlas">✕</button></header>
   <nav aria-label="Heroes">{(Object.keys(HERO_PATHS) as HeroId[]).map(id=><button key={id} aria-pressed={heroId===id} disabled={busy||pending} onClick={()=>changeHero(id)}><img src={UNIT_DEFS[id].portrait} alt=""/><span>{HERO_TITLES[id]}</span></button>)}</nav>
-  <div className="sav3-buildbar"><div><strong>{hero.discipline?.toUpperCase()??'CHOOSE YOUR DOCTRINE'}</strong><span>{HERO_SUBTITLES[heroId]} · {earned} talents recorded{pathTalents.length?` · ${pathTalents.filter(n=>owned(n)).length}/${pathTalents.length} doctrine talents`:''}</span></div><button className="sav3-icon-button" aria-label="Build options" aria-expanded={optionsOpen} onClick={()=>{setInspectorOpen(true);setOptionsOpen(v=>!v);setConfirmReset(false);}}>···</button></div>
+  <div className="sav3-buildbar"><div><strong>{hero.discipline?.toUpperCase()??'CHOOSE YOUR DOCTRINE'}</strong><span>{HERO_SUBTITLES[heroId]} · {earned} talents recorded{pathTalents.length?` · ${pathTalents.filter(n=>owned(n)).length}/${pathTalents.length} doctrine talents`:''}</span></div>{onOpenMastery&&<button type="button" className="sav3-mastery-link" onClick={()=>onOpenMastery(heroId)}>Pack Mastery</button>}<button className="sav3-icon-button" aria-label="Build options" aria-expanded={optionsOpen} onClick={()=>{setInspectorOpen(true);setOptionsOpen(v=>!v);setConfirmReset(false);}}>···</button></div>
   {locked&&<p className="sav3-alert">Mission in progress · finish it to change your build.</p>}
   <div className="sav3-workspace"><div className="sav3-graph">
     <div className="sav3-scroll" ref={scroll} tabIndex={0} aria-label="Scrollable specialization network"
@@ -199,7 +199,7 @@ function NetworkAtlas({onClose,onOpenMastery,target}:Props){
     <div id="sav3-detail" className="sav3-detail" aria-live="polite">
      {optionsOpen?<div className="sav3-options"><h3>Build options</h3><button onClick={()=>refresh()} disabled={busy||pending}>Refresh server state</button><button disabled={!canReset} onClick={()=>setConfirmReset(!confirmReset)}>{repeatable?'Reset build · refund this hero':'One-time reset · refund this hero'}</button>
        {confirmReset&&<div className="sav3-confirm"><p>{repeatable?`Refund ${refund} spent point${refund===1?'':'s'} and clear only ${HERO_TITLES[heroId]}'s ranks, doctrine and Atlas talents. Other heroes, Pack Mastery and earned progression stay intact. This applies only to future missions; build your new specialization after confirming.`:`Refund all ranks and Atlas talents for ${HERO_TITLES[heroId]}? This consumes the existing one-time reset.`}</p><button onClick={reset} disabled={!canReset}>Confirm reset</button><button onClick={()=>setConfirmReset(false)}>Cancel</button></div>}
-       {onOpenMastery&&<button onClick={onOpenMastery}>Pack Mastery</button>}
+       {onOpenMastery&&<button onClick={()=>onOpenMastery(heroId)}>Pack Mastery</button>}
        <h3>Current build</h3><div className="sav3-build-summary"><strong>{hero.discipline?.toUpperCase()??'NO DOCTRINE SELECTED'}</strong><p>{earned} talents recorded for {HERO_TITLES[heroId]}.</p>{earnedNodes.map(n=><button className="sav3-summary-node" key={n.id} onClick={()=>{inspect(n);jumpTo(n);}}><span>✓</span>{n.title}</button>)}{capstones.map(n=><button className="sav3-summary-node capstone" key={n.id} onClick={()=>{inspect(n);jumpTo(n);}}><img src={picture(n)} alt=""/><div><strong>{n.title}</strong><small>{owned(n)?'UNLOCKED':n.discipline?.toUpperCase()+' CAPSTONE'}</small></div></button>)}</div><button onClick={()=>{setOptionsOpen(false);setConfirmReset(false);}}>Back to talent</button>
       </div>:<>
        <p className="sav3-effect">{node.description}</p>{!!changes.length&&<div className="sav3-deltas">{changes.map(change=><span key={change}>{change}</span>)}</div>}

@@ -238,7 +238,7 @@
       // Dedicated cache key so Telegram cannot keep the v2.2.1 IIFE
       // even when window.WEBAPP_VER is stale.
       const prev = global.WEBAPP_VER;
-      global.WEBAPP_VER = "tops-3.9.54-tactical-director-v1-hound-practice-v1-allies-v3-silent-route-return-v1-factory-v1-special-ops-loop-v1-permanent-honor-v1-astra-presentation-v1-next-battle-v1-last-howl-next-v1-combat-vfx-v31-coverage-player-identity-v1-combat-readability-a-squad-build-v1-frontier-brief-v1-intercept-approach-brief-v1-player-impact-v1-receipt-single-v3-relay-hold-pet-role-v1-build-application-v1-flex-respec-v1-survival-role-v1-sustained-build-loop-v1-evergreen-mastery-v1-framework-v3-roster1";
+      global.WEBAPP_VER = "tops-3.9.54-tactical-director-v1-hound-practice-v1-allies-v3-silent-route-return-v1-factory-v1-special-ops-loop-v1-permanent-honor-v1-astra-presentation-v1-next-battle-v1-last-howl-next-v1-combat-vfx-v31-coverage-player-identity-v1-combat-readability-a-squad-build-v1-frontier-brief-v1-intercept-approach-brief-v1-player-impact-v1-receipt-single-v3-relay-hold-pet-role-v1-build-application-v1-flex-respec-v1-survival-role-v1-sustained-build-loop-v1-evergreen-mastery-v1-framework-v3-roster1-squad-development-v2";
       try {
         await loadScript("js/tactical_ops.js?v=receipt-single-v3");
       } finally {

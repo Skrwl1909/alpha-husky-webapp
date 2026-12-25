@@ -138,7 +138,7 @@ export function savedMasteryProof(
 /** Saved A/B versus its alternative using the same doctrine, ranks and sidegrade. */
 export function alternateMasteryProof(id: string, choices: Choices, pet?: TacticalPet | null, growth?: GrowthSnapshot | null): string[] {
   const record = choices.packMastery?.[id];
-  if (!record || record.stage !== 3 || !record.selected) return [];
+  if (!record || record.stage < 3 || !record.selected) return [];
   const alternate = { ...choices, packMastery: { ...choices.packMastery, [id]: { ...record, selected: record.selected === "A" ? "B" as const : "A" as const } } };
   const before = unitFor(id,choices,pet), after = unitFor(id,alternate,pet);
   return before && after ? compareUnits(before,after,growth) : [];

@@ -88,7 +88,7 @@ function DoctrineFootprint({ wide, centered, range }: { wide: boolean; centered:
   </div>;
 }
 
-export function LegacySignalAtlas({ onClose, onOpenMastery, target }: { onClose: () => void; onOpenMastery?: () => void; target?: ReturnType<typeof availableAtlasUpgrade> }) {
+export function LegacySignalAtlas({ onClose, onOpenMastery, target, initialHero }: { onClose: () => void; onOpenMastery?: (hero?:HeroId) => void; target?: ReturnType<typeof availableAtlasUpgrade>; initialHero?:HeroId }) {
   const progression = useBattleStore(s=>s.progression);
   const growth = progression?.playerGrowth;
   const progressionPending = useBattleStore(s=>s.progressionCommitPending);
@@ -102,7 +102,7 @@ export function LegacySignalAtlas({ onClose, onOpenMastery, target }: { onClose:
   const [linkPending, setLinkPending] = useState(false);
   const [scentError, setScentError] = useState(false);
   const [scentPending, setScentPending] = useState(false);
-  const [heroId,setHeroId] = useState<HeroId>(target?.heroId ?? "alpha");
+  const [heroId,setHeroId] = useState<HeroId>(target?.heroId ?? initialHero ?? "alpha");
   const [view,setView] = useState<"atlas"|"sector">(target ? "sector" : "atlas");
   const [sectorId,setSectorId] = useState(() => target
     ? ATLAS_SECTORS[target.heroId].find(sector => sector.skillIds.includes(target.skillId))?.id ?? ""
@@ -386,7 +386,7 @@ export function LegacySignalAtlas({ onClose, onOpenMastery, target }: { onClose:
     <div className={`tsa-nav ${onOpenMastery ? "has-mastery" : ""}`} role="group" aria-label="Skillbook view">
       <button type="button" className={view==="atlas"?"is-current":""} aria-label={alpha ? "Alpha Overview" : "◈ ATLAS OVERVIEW"} aria-pressed={view==="atlas"} onClick={showOverview} disabled={unavailable}>{alpha ? "ALPHA OVERVIEW" : "◈ NETWORK MAP"}</button>
       <button type="button" className={view==="sector"?"is-current":""} aria-label="◇ SECTOR FOCUS" aria-pressed={view==="sector"} onClick={showTree} disabled={unavailable}>◇ SKILL TREE</button>
-      {onOpenMastery && <button type="button" onClick={onOpenMastery} disabled={unavailable}>PACK MASTERY</button>}
+      {onOpenMastery && <button type="button" onClick={()=>onOpenMastery(heroId)} disabled={unavailable}>PACK MASTERY</button>}
       <button type="button" className="tsa-nav-sync" onClick={()=>void refresh()} disabled={unavailable} aria-label="Refresh Tactical Ops">↻ SYNC</button>
     </div>
     {view==="atlas" && alpha ? <div className="tsa-alpha-overview" aria-label="Alpha Overview">

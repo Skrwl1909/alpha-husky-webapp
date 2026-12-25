@@ -67,6 +67,9 @@ import { missionBattleRules, missionSpawnsForSquad, BROKEN_SIGNAL, DEAD_RELAY, g
 import { withTacticalPetArchetype } from "../data/tacticalPetArchetypes";
 import { withTeammateSidegrades } from "../data/shadowSidegrade";
 import { PackMasteryPanel, MasteryFeedback } from "./PackMastery";
+import { SquadDevelopment } from "./SquadDevelopment";
+import { squadGoal, type SquadGoal } from "./squadDevelopment";
+import type { HeroId } from "../data/playerGrowth";
 import { SkillbookPanel } from "./Skillbook";
 import { activeProtocolSlots, counterplayReadiness, equippedSignalCodex, SIGNAL_FAMILIES } from "../data/signalCodex";
 import { TACTICAL_VNEXT_RULESET } from "../combat/intentContract";
@@ -293,12 +296,12 @@ function holdBrief(progression: FoundationProgressionState | null) {
   return { mission: resolved, copy: `${trace} · HOUND round ${round}. ${entry} entry.` };
 }
 
-type WarTableReturn = "replay" | "challenges" | null;
+type WarTableReturn = "replay" | "challenges" | "squad" | null;
 function WarTable({openArena, returnTarget}:{openArena:(state:ArenaState)=>void; returnTarget:WarTableReturn}) {
   const replayReturn = returnTarget === "replay";
-  const [deckTab, setDeckTab] = useState<"command" | "missions" | "squad" | "archive">(returnTarget?"missions":"command");
+  const [deckTab, setDeckTab] = useState<"command" | "missions" | "squad" | "archive">(returnTarget==="squad"?"squad":returnTarget?"missions":"command");
   // Category selection is presentation state only; it never starts or accepts a run.
-  const [operationCategory, setOperationCategory] = useState<WarTableCategory | null>(returnTarget==="replay"?"campaign":returnTarget);
+  const [operationCategory, setOperationCategory] = useState<WarTableCategory | null>(returnTarget==="replay"?"campaign":returnTarget==="squad"?null:returnTarget);
   const deckRef = useRef<HTMLDivElement>(null);
   const categoryFocus = useRef(false);
   const campaignRewardFocus = useRef(false);
@@ -358,9 +361,31 @@ function WarTable({openArena, returnTarget}:{openArena:(state:ArenaState)=>void;
   const showChallenges = operationCategory === "challenges";
   const showFieldOps = operationCategory === "field-ops";
   const [petArenaLink, setPetArenaLink] = useState<"idle" | "loading" | "error">("idle");
-  const [squadView, setSquadView] = useState<"skillbook" | "mastery">("skillbook");
+  const [squadView, setSquadView] = useState<"overview" | "skillbook" | "mastery">("overview");
+  const [atlasHero, setAtlasHero] = useState<HeroId>("alpha");
+  const [squadUnit,setSquadUnit]=useState("alpha");
+  const [masteryUnit, setMasteryUnit] = useState("ally-02");
   const [atlasTarget, setAtlasTarget] = useState<ReturnType<typeof availableAtlasUpgrade>>(null);
   const atlasVisible = deckTab === "squad" && squadView === "skillbook";
+  const openSquadGoal=(goal:SquadGoal)=>{
+    const store=useBattleStore.getState();
+    if(store.screen!=="war-table"||store.progressionStatus!=="ready"||store.progressionError||store.busy||store.progressionCommitPending)return;
+    const current=squadGoal(store.progression,goal.unitId);
+    if(!current||current.missionId!==goal.missionId||current.label!==goal.label)return;
+    store.openOperationBrief(current.missionId,undefined,"squad");
+    const next=useBattleStore.getState();
+    if(next.screen==="brief"&&next.selectedMissionId===current.missionId){
+      next.selectDirectiveTier(current.tier);
+      // Draft the explicitly requested companion, not an accepted run. Use
+      // existing valid roster checks; the player still reviews before Deploy.
+      if(current.unitId!=="alpha"&&!next.selectedSquadIds.includes(current.unitId)){
+        const draft=["alpha",next.selectedSquadIds.find(id=>id!=="alpha"&&id!==current.unitId)??(current.unitId==="ally-02"?"ally-03":"ally-02"),current.unitId];
+        const mission=getMissionDef(current.missionId);
+        if(mission&&missionSpawnsForSquad(mission,draft,next.progression?.equippedPet,next.selectedApproach))
+          useBattleStore.setState({selectedSquadIds:draft});
+      }
+    }
+  };
   const [selectedFieldOp, setSelectedFieldOp] = useState<string | null>(null);
   const openOperationBrief = useBattleStore((s) => s.openOperationBrief);
   const chooseDoctrine = useBattleStore((s) => s.chooseDoctrine);
@@ -528,7 +553,7 @@ function WarTable({openArena, returnTarget}:{openArena:(state:ArenaState)=>void;
   };
   const reviewSquadBuild = () => {
     setAtlasTarget(null);
-    setSquadView("skillbook");
+    setSquadView("overview");
     setDeckTab("squad");
     deckRef.current?.scrollTo({top:0});
   };
@@ -614,7 +639,7 @@ function WarTable({openArena, returnTarget}:{openArena:(state:ArenaState)=>void;
             ["archive", "04", "LEGACY"],
           ] as const).map(([id, index, label]) => (
             <button type="button" key={id} className={deckTab === id ? "is-current" : ""}
-              aria-pressed={deckTab === id} onClick={() => { setAtlasTarget(null); setOperationCategory(null); setDeckTab(id); }}>
+              aria-pressed={deckTab === id} onClick={() => { setAtlasTarget(null); setOperationCategory(null); if(id==="squad")setSquadView("overview"); setDeckTab(id); }}>
               <span>{index}</span><strong>{label}</strong>
             </button>
           ))}
@@ -637,6 +662,7 @@ function WarTable({openArena, returnTarget}:{openArena:(state:ArenaState)=>void;
           </div>
           <button type="button" className="t-btn t-cdv2-build-cta" disabled={loading || chapterSaving} onClick={() => {
             setAtlasTarget(nextUpgrade);
+            setAtlasHero(nextUpgrade.heroId);
             setSquadView("skillbook");
             setDeckTab("squad");
           }}>INSPECT UPGRADE <ChevronRight className="t-ico" /></button>
@@ -768,7 +794,7 @@ function WarTable({openArena, returnTarget}:{openArena:(state:ArenaState)=>void;
           {campaignCareer ? <p>{campaignCareer.missions} Field secures · {campaignCareer.challenges} challenges · {campaignCareer.advanced} Advanced clears · {campaignCareer.fronts} fronts secured</p> : null}
           {field?.lastResult ? <details className="t-command-record-details"><summary>LAST MISSION · {getMissionDef(field.lastResult.missionId)?.name || field.lastResult.missionId}</summary><p>{fieldResultPurpose(field.lastResult).changed}</p></details> : null}
           {(() => { const proof = ["ally-02", "ally-03", ...(progression?.equippedPet ? [`pet:${progression.equippedPet.id}`] : [])].map(id => savedMasteryProof(id, progression || {}, progression?.equippedPet)).find(Boolean); return proof ? <p>{proof.subject}: {proof.changes[0]}. Compare your saved specialization before deploying.</p> : <p>Review saved abilities and squad roles before your next mission.</p>; })()}
-          <button type="button" className="t-btn" onClick={() => setDeckTab("squad")}>REVIEW SQUAD DEVELOPMENT</button>
+          <button type="button" className="t-btn" onClick={reviewSquadBuild}>REVIEW SQUAD DEVELOPMENT</button>
         </div></details>
 
         </div> : null}
@@ -941,21 +967,23 @@ function WarTable({openArena, returnTarget}:{openArena:(state:ArenaState)=>void;
         </div> : null}
         </div> : null}
         {deckTab === "squad" ? <div className="t-command-pane" aria-label="Character progression and mastery">
-        <WarTablePlate plate="squad" />
-        {contracts?.enabled && contracts.sidegrade ? <section className="t-panel t-field-contract" aria-label="Field loadout">
+        {squadView!=="overview"?<WarTablePlate plate="squad" />:null}
+        {squadView!=="overview"&&contracts?.enabled && contracts.sidegrade ? <section className="t-panel t-field-contract" aria-label="Field loadout">
           <div className="t-kicker">ALPHA · FIELD LOADOUT</div>
           <strong>{contracts.selection === "reach-rend" ? "Reach Rend equipped" : "Rend equipped"}</strong>
           <p>{REACH_REND_TRADEOFF}. Change A2 in a Field Op’s Loadout.</p>
         </section> : null}
+        {squadView === "overview" ? <SquadDevelopment chosen={squadUnit} onChoose={setSquadUnit} openAtlas={(hero,target)=>{setAtlasHero(hero);setAtlasTarget(target??null);setSquadView("skillbook");}}
+          openMastery={id=>{setMasteryUnit(id);setSquadUnit(id);setSquadView("mastery");deckRef.current?.scrollTo({top:0});}}
+          openGoal={openSquadGoal}/> : <>
         <div className="t-premium-squad-switch" role="group" aria-label="Squad progression view">
-          <button type="button" aria-pressed={squadView === "skillbook"} className={squadView === "skillbook" ? "is-selected" : ""} onClick={() => setSquadView("skillbook")}>SIGNAL ATLAS</button>
-          <button type="button" aria-pressed={squadView === "mastery"} className={squadView === "mastery" ? "is-selected" : ""} onClick={() => setSquadView("mastery")}>PACK MASTERY</button>
+          <button type="button" onClick={()=>{setAtlasTarget(null);setSquadView("overview");}}>SQUAD OVERVIEW</button>
+          <button type="button" onClick={()=>{setAtlasTarget(null);if(squadView==="mastery")setAtlasHero(squadUnit==="ally-02"||squadUnit==="ally-03"?squadUnit:"alpha");else setMasteryUnit(squadUnit);setSquadView(squadView==="mastery"?"skillbook":"mastery");}}>{squadView==="mastery"?"SIGNAL ATLAS":"PACK MASTERY"}</button>
         </div>
-        {squadView === "mastery" ? <><WarTablePlate plate="pack-mastery" /><PackMasteryPanel /></> : <>
-          <WarTablePlate plate="signal-atlas" />
-          {atlasTarget
-          ? <SkillbookPanel onClose={() => { setAtlasTarget(null); setDeckTab("command"); }} onOpenMastery={() => { setAtlasTarget(null); setSquadView("mastery"); }} target={atlasTarget} />
-          : <SkillbookPanel onClose={() => setDeckTab("command")} onOpenMastery={() => setSquadView("mastery")} />}
+        {squadView === "mastery" ? <><WarTablePlate plate="pack-mastery" /><PackMasteryPanel initialId={masteryUnit} onSelectUnit={id=>{setSquadUnit(id);setMasteryUnit(id);}} onOpenGoal={openSquadGoal}/></> :
+          <><WarTablePlate plate="signal-atlas" />
+          <SkillbookPanel initialHero={atlasHero} onClose={() => {setAtlasTarget(null);setSquadView("overview");}}
+            onOpenMastery={hero => {setAtlasTarget(null);setMasteryUnit(hero??atlasHero);setSquadUnit(hero??atlasHero);setSquadView("mastery");}} target={atlasTarget} /></>}
         </>}
 
 
@@ -1116,6 +1144,7 @@ function Brief() {
   const shadowSavePending = useBattleStore((s) => s.shadowSavePending);
   const selectShadowSidegrade = useBattleStore((s) => s.selectShadowSidegrade);
   const progressionError = useBattleStore((s) => s.progressionError);
+  const progressionStatus = useBattleStore(s=>s.progressionStatus);
   const busy = useBattleStore((s) => s.busy);
   const encounter = resolveCurrentEncounter(onboardingEnabled, onboardingStageId);
   const chapterMode = useBattleStore((s) => s.chapterMode);
@@ -1440,6 +1469,12 @@ function Brief() {
         </section>
 
 
+        {!resuming && fieldOp && selectedDirectiveTier==="advanced" && progression && progressionStatus==="ready" && !progressionError &&
+          selectedSquadIds.map(id=>squadGoal(progression,id)).filter((goal):goal is SquadGoal=>Boolean(goal&&goal.missionId===mission?.missionId)).length>0 ?
+          <section className="t-panel t-brief-block" aria-label="Current squad goals"><div className="t-kicker">POSSIBLE CAREER PROGRESS</div>
+          {selectedSquadIds.map(id=>squadGoal(progression,id)).filter((goal):goal is SquadGoal=>Boolean(goal&&goal.missionId===mission?.missionId)).map(goal=>
+            <p key={goal.unitId}><b>{goal.unitId==="alpha"?"ALPHA":goal.unitId==="ally-02"?"CNC":goal.unitId==="ally-03"?"SHADOW":equippedPet?.name} · {goal.label}</b><br/><small>{goal.requirement} Settlement confirms progress.</small></p>)}
+          </section>:null}
         {mission ? <div className="t-brief-mastery-optional">
           <button type="button" className="t-brief-optional-toggle" aria-expanded={showBriefMastery} onClick={() => setShowBriefMastery(value => !value)}>
             <strong>PACK MASTERY</strong><span>{showBriefMastery ? "HIDE DETAILS −" : "VIEW PROGRESSION +"}</span>
@@ -1670,7 +1705,7 @@ function Sector() {
   );
 }
 
-function Results({reviewSpecialOps}:{reviewSpecialOps:()=>void}) {
+function Results({reviewSpecialOps,reviewDevelopment}:{reviewSpecialOps:()=>void;reviewDevelopment:()=>void}) {
   const resultFieldContext = useBattleStore((s) => s.currentFieldContext);
   const selectedTrialLevel = useBattleStore((s) => s.selectedTrialLevel);
   const trialResult = useBattleStore((s) => s.trialResult);
@@ -1875,10 +1910,9 @@ function Results({reviewSpecialOps}:{reviewSpecialOps:()=>void}) {
       nextObjective={decision?.detail}
       reachRendNext={reachRendNext}
       actions={recordedFieldResult ? <>{decisionActions}
-        {((recordedFieldResult.atlasPointsGranted === 1 && progression?.playerGrowth &&
-          progression.playerGrowth.earnedPoints > progression.playerGrowth.spentPoints) || (recordedFieldResult.commanderFrameworkDelta?.unlocked||recordedFieldResult.masteryChanges?.some(x=>x.fieldMastery?.unlocked||x.fieldMastery?.framework?.unlocked||x.fieldMastery?.petFramework?.unlocked))) && !decision?.action?.resume ?
+        {!decision?.action?.resume ?
           <button type="button" className="t-btn" data-review-earned-build="true" disabled={progressionCommitPending}
-            onClick={backToHub}>Review build · War Table</button> : null}</> : <button type="button" className="t-btn t-btn-primary" disabled={progressionCommitPending} onClick={() => void saveFieldResult()}>{progressionCommitPending ? "Recording..." : "Retry saving result"}</button>}>
+            onClick={reviewDevelopment}>Review Squad development</button> : null}</> : <button type="button" className="t-btn t-btn-primary" disabled={progressionCommitPending} onClick={() => void saveFieldResult()}>{progressionCommitPending ? "Recording..." : "Retry saving result"}</button>}>
       {recordedFieldResult ? <details className="t-detail"><summary>Progression & eligibility</summary>
         <p>{fieldResultPurpose(recordedFieldResult).future}</p>
         <p>Challenge: {recordedFieldResult.legacyReport ? "Unmeasured in this receipt" : recordedFieldResult.challengeSuccess ? `Met · +${recordedFieldResult.challengeBonus} Commander bonus recorded` : "Not met"}.</p>
@@ -2116,6 +2150,7 @@ export function TacticalApp({defense,arenaEntry}:{defense?:{state:ArenaState; id
     if(useBattleStore.getState().screen==="war-table")setReturnTarget(target);
   };
   const reviewSpecialOps=()=>returnToWarTable("challenges");
+  const reviewDevelopment=()=>returnToWarTable("squad");
   const returnToReplay=()=>returnToWarTable("replay");
   const [arena,setArena]=useState<ArenaState|null>(defense?.state??arenaEntry??null);
   useEffect(()=>{if(defense||arenaEntry)setArena(defense?.state??arenaEntry??null);},[defense,arenaEntry]);
@@ -2166,7 +2201,7 @@ export function TacticalApp({defense,arenaEntry}:{defense?:{state:ArenaState; id
       {screen === "brief" ? useBattleStore.getState().selectedMissionId===COUNTERSTRIKE_ID ? <CounterstrikeBrief/> : <Brief /> : null}
       {screen === "battle" ? <><BattleScreen />{!replayOp03?<><DeadAirArrival key={"dead:"+useBattleStore.getState().currentRunKey}/><C1ArrivalCinematic key={useBattleStore.getState().currentRunKey}/></>:null}</> : null}
       {screen === "sector" ? <Sector /> : null}
-      {screen === "results" ? replayOp03 ? <Op03ReplayResult returnToReplay={returnToReplay}/> : isDeadAirRun(useBattleStore.getState().currentRunKey) ? <DeadAirResults/> : isColdRun(useBattleStore.getState().currentRunKey) ? <C1CampaignResults/> : useBattleStore.getState().selectedMissionId===COUNTERSTRIKE_ID ? <CounterstrikeResults reviewSpecialOps={reviewSpecialOps}/> : lastHowl ? <LastHowlResults view={lastHowl} reviewSpecialOps={reviewSpecialOps} /> : <Results reviewSpecialOps={reviewSpecialOps}/> : null}
+      {screen === "results" ? replayOp03 ? <Op03ReplayResult returnToReplay={returnToReplay}/> : isDeadAirRun(useBattleStore.getState().currentRunKey) ? <DeadAirResults/> : isColdRun(useBattleStore.getState().currentRunKey) ? <C1CampaignResults/> : useBattleStore.getState().selectedMissionId===COUNTERSTRIKE_ID ? <CounterstrikeResults reviewSpecialOps={reviewSpecialOps}/> : lastHowl ? <LastHowlResults view={lastHowl} reviewSpecialOps={reviewSpecialOps} /> : <Results reviewSpecialOps={reviewSpecialOps} reviewDevelopment={reviewDevelopment}/> : null}
       {screen === "defeat" ? <Defeat /> : null}
       </>}
     </div>
