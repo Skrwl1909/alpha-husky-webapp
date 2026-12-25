@@ -105,6 +105,45 @@
   const reduced = w.matchMedia?.("(prefers-reduced-motion: reduce)");
   const mobileLite = w.matchMedia?.("(pointer: coarse), (max-width: 768px)");
   const lite = () => document.documentElement.classList.contains("ah-perf-lite");
+  const pkg2 = () => w.ArenaDuelEvolution?.isActive?.() === true;
+  function loadPkg2Script(src) {
+    return new Promise((resolve, reject) => {
+      const existing = Array.from(document.scripts).find(script => String(script.src || "").includes(src.split("?")[0]));
+      if (existing && w.ArenaDuelEvolution) return resolve();
+      const script = document.createElement("script");
+      script.src = src;
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error("Pet Arena duel evolution helper unavailable"));
+      document.head.append(script);
+    });
+  }
+  function pkg2Requested() {
+    try {
+      if (w.AH_PET_ARENA_DUEL_EVOLUTION === true) return true;
+      if (w.AH_PET_ARENA_DUEL_EVOLUTION === false) return false;
+      const query = new URLSearchParams(w.location.search || "");
+      if (query.get("pkg2") === "0" || query.get("ahPkg2") === "0") return false;
+      if (query.get("pkg2") === "1" || query.get("ahPkg2") === "1") return true;
+      return w.localStorage?.getItem("ah.petArena.duelEvolution") === "1";
+    } catch (_) {
+      return false;
+    }
+  }
+  async function preparePkg2() {
+    if (!pkg2Requested()) {
+      root()?.removeAttribute("data-pa-pkg2");
+      return false;
+    }
+    try {
+      if (!w.ArenaDuelEvolution) await loadPkg2Script("/js/arena_duel_evolution.js?v=pkg2-duel-evolution-v1");
+      await w.ArenaDuelEvolution?.prepare?.();
+      if (pkg2()) root()?.setAttribute("data-pa-pkg2", "on");
+      return pkg2();
+    } catch (_) {
+      root()?.removeAttribute("data-pa-pkg2");
+      return false;
+    }
+  }
   // The app automatically selects Lite on normal phones. Keep their combat
   // portraits responsive without loading atlases or overriding Reduced Motion.
   const staticMotion = () => reduced?.matches || (lite() && !(mobileLite?.matches ?? w.innerWidth <= 768));
@@ -148,9 +187,10 @@
       <strong>${edge === "neutral" ? "Same archetype" : e(label(edge) + " vs " + label(b))} · ${modifier}</strong>
       <p class="pa-muted">For your companion. Not a guaranteed outcome.</p></section>`;
   }
-  function rivalStats(stats) {
+  function rivalStats(stats, preview, ownPet) {
     // Only the six fields of the public Async preview snapshot. Do not join
     // this with catalog seeds or compare it with the differently shaped own-pet DTO.
+    if (pkg2() && preview) return w.ArenaDuelEvolution.rivalPreviewMarkup(preview, ownPet);
     const fields = ["strength","agility","defense","vitality","luck","intelligence"];
     const known = stats && !Array.isArray(stats) && typeof stats === "object" &&
       fields.every(k => Object.hasOwn(stats,k) && Number.isSafeInteger(stats[k]));
@@ -445,6 +485,7 @@
     const opener = state.opener;
     state.onReturn = null; state.open = false; state.view++; state.read++;
     pause(); clearTimers(); destroySprites();
+    w.ArenaDuelEvolution?.teardown?.(root());
     root().hidden = true;
     document.body.style.overflow = state.overflow;
     if (state.navStack) w.navClose?.("petArenaModal");
@@ -469,6 +510,7 @@
 
   async function open(options = {}) {
     mount();
+    await preparePkg2();
     if (state.busy) return false;
     if (typeof options === "string") options = { battleId: options };
     if (!options || typeof options !== "object") options = {};
@@ -777,8 +819,16 @@
       const effects = (Array.isArray(row.arenaEffects) ? row.arenaEffects : [])
         .filter(x => x && validSide(x.who) && typeof x.key === "string")
         .map(x => ({key:x.key, side:side(x.who), amount:sane(x.amount) ? x.amount : undefined}));
-      for (const [key, amount] of [["Poison damage",row.dotSelf],["Poison applied",row.poisonApplied],["Glitch",row.glitch],["Healing",row.heal]]) {
-        if (sane(amount) && amount > 0) effects.push(key + " · " + amount);
+      if (pkg2()) {
+        const actor = side(row.who), other = actor === "player" ? "opponent" : "player";
+        const existing = new Set(effects.map(effect => effect.key));
+        for (const [key, owner, amount] of [["poison_tick", actor, row.dotSelf], ["glitch_burst", actor, row.glitch], ["venom_fang", other, row.poisonApplied], ["soul_drain", actor, row.heal]]) {
+          if (sane(amount) && amount > 0 && !existing.has(key)) effects.push({key, side: owner, amount});
+        }
+      } else {
+        for (const [key, amount] of [["Poison damage",row.dotSelf],["Poison applied",row.poisonApplied],["Glitch",row.glitch],["Healing",row.heal]]) {
+          if (sane(amount) && amount > 0) effects.push(key + " · " + amount);
+        }
       }
       events.push({actor:side(row.who), damage:row.dmg, dodge:row.dodged === true, critical:row.crit === true,
         effects, playerHp:forward ? row.playerHp : row.enemyHp, opponentHp:forward ? row.enemyHp : row.playerHp});
@@ -900,7 +950,7 @@
       <div class="pa-fr-showdown-ring${equipped ? "" : " pa-fr-showdown-solo"}">
         ${equipped ? fighter(equipped, false) + '<span class="pa-fr-showdown-vs" aria-hidden="true">VS</span>' : ""}
         ${opponentCard}</div>
-      ${!x.pending ? decisionMatchup(equipped,x.preview) + rivalStats(x.preview.stats) + rivalryMarkup(x.preview.ranked?.rivalry) : ""}
+      ${!x.pending ? decisionMatchup(equipped,x.preview) + rivalStats(x.preview.stats, x.preview, equipped) + rivalryMarkup(x.preview.ranked?.rivalry) : ""}
       ${(automatic || rated) && !x.pending ? '<p class="pa-muted">'+SHARED_CHALLENGE_LIMIT+'</p>' : ""}
       <p class="pa-muted">${rated ? "Ranked companion challenge · affects Arena standings." : "Unranked · no rewards"}</p><div class="pa-actions">${button("start",x.pending ? (rated ? "Confirm ranked result" : "Confirm previous battle") : (rated ? "Start ranked battle" : automatic ? "Start practice" : "Start battle"), "", true)}
       ${x.pending ? "" : button("dismiss",x.previewOrigin === "history" ? "Back to Battle History" : x.previewOrigin ? "Back to Leaderboard" : "Choose a different opponent")}</div></section>` : "";
@@ -1174,6 +1224,7 @@
         </div>
         ${pet.specialization ? `<p class="pa-muted">${e(pet.specialization)}</p>` : ""}
         ${stats ? `<details class="pa-stats"><summary>Current pet stats</summary><span class="pa-muted">${e(stats)}</span></details>` : ""}
+        ${pkg2() ? w.ArenaDuelEvolution.ownStatsMarkup(pet) : ""}
       </div>
       <p class="pa-muted pa-fr-role">${e(ROLE[role] || "This companion uses its existing Tactical Ops role.")}</p>
     </article>`;
@@ -1228,7 +1279,8 @@
           ${p.cost ? `<div class="pa-actions"><span class="pa-cost">${e(costText(p.cost))}</span>
            ${active ? `<button type="button" data-pa-dismiss>Cancel</button><button type="button" class="pa-primary" data-pa-upgrade="${e(p.key)}" ${canUpgrade ? "" : "disabled"}>Confirm Lv ${(level ?? 0)+1}</button>`
              : `<button type="button" data-pa-review="${e(p.key)}" ${canUpgrade ? "" : "disabled"}>${canUpgrade ? "Upgrade" : "Unavailable"}</button>`}</div>` : ""}</article>`;
-      }).join("") || '<p class="pa-muted">No Arena passives are available for this companion.</p>'}</div></section>`;
+      }).join("") || '<p class="pa-muted">No Arena passives are available for this companion.</p>'}</div>
+      ${pkg2() ? w.ArenaDuelEvolution.passiveHelpMarkup(state.model.passives) : ""}</section>`;
   }
 
   const score = value => Number.isSafeInteger(value) ? value : null;
@@ -1636,6 +1688,7 @@
       <details class="pa-log pa-card"><summary>Confirmed battle log</summary><ol data-pa-log></ol></details></div>`;
     state.playerSprite = renderArt(el('[data-actor="player"] .pa-art'), b.player, true);
     state.opponentSprite = renderArt(el('[data-actor="opponent"] .pa-art'), b.opponent, true, true);
+    if (pkg2()) w.ArenaDuelEvolution.mountBattle(root(), b);
     renderControls();
   }
 
@@ -1731,6 +1784,7 @@
     }
     updateHp("player", step.playerHp, integer(b.player.hpMax ?? b.player.maxHp ?? b.player.max_hp));
     updateHp("opponent", step.opponentHp, integer(b.opponent.hpMax ?? b.opponent.maxHp ?? b.opponent.max_hp));
+    if (pkg2() && announce) w.ArenaDuelEvolution.onEvent(root(), b, step);
     if (animate && attacked && target && !staticMotion()) {
       const targetSprite = step.actor === "player" ? state.opponentSprite : state.playerSprite;
       if (step.dodge === true) {
@@ -1935,6 +1989,7 @@
 
   async function backToLobby(tab = "duel") {
     pause(); destroySprites();
+    w.ArenaDuelEvolution?.teardown?.(root());
     state.battle = null;
     root().dataset.paScene = "entrance";
     state.tab = tab;

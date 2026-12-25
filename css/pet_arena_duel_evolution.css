@@ -1,0 +1,105 @@
+/* Package 2: Pet Arena duel evolution. Applies only when Rook enables the flag. */
+#petArenaModal[data-pa-pkg2="on"] .pa-pkg2-preview,
+#petArenaModal[data-pa-pkg2="on"] .pa-pkg2-why,
+#petArenaModal[data-pa-pkg2="on"] .pa-pkg2-own-stats {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+#petArenaModal[data-pa-pkg2="on"] .pa-pkg2-preview {
+  padding: 8px 10px;
+  border: 1px solid #86aab366;
+  border-radius: 8px;
+  background: #142a35;
+}
+#petArenaModal[data-pa-pkg2="on"] .pa-pkg2-preview h4,
+#petArenaModal[data-pa-pkg2="on"] .pa-pkg2-why h4,
+#petArenaModal[data-pa-pkg2="on"] .pa-pkg2-own-stats h4 {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.2;
+}
+#petArenaModal[data-pa-pkg2="on"] .pa-pkg2-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+}
+#petArenaModal[data-pa-pkg2="on"] .pa-pkg2-stat-grid div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: #101b29;
+  overflow-wrap: anywhere;
+}
+#petArenaModal[data-pa-pkg2="on"] .pa-pkg2-stat-grid dt {
+  color: var(--pa-muted, #c0cfde);
+  font-size: 11px;
+}
+#petArenaModal[data-pa-pkg2="on"] .pa-pkg2-stat-grid dd {
+  margin: 0;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+#petArenaModal[data-pa-pkg2="on"] .pa-pkg2-why {
+  padding: 8px 10px;
+  border: 1px solid #b29ad566;
+  border-radius: 8px;
+  background: #171426;
+}
+#petArenaModal[data-pa-pkg2="on"] .pa-pkg2-why[hidden] { display: none !important; }
+#petArenaModal[data-pa-pkg2="on"] .pa-pkg2-why-card {
+  display: grid;
+  grid-template-columns: 27px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  min-width: 0;
+}
+#petArenaModal[data-pa-pkg2="on"] .pa-pkg2-why-card p { margin: 0; overflow-wrap: anywhere; }
+#petArenaModal[data-pa-pkg2="on"] .pa-pkg2-why-card strong { display: block; }
+#petArenaModal[data-pa-pkg2="on"] .pa-pkg2-delta {
+  position: absolute;
+  z-index: 3;
+  top: 8%;
+  translate: -50% 0;
+  pointer-events: none;
+  min-width: 44px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: #1a1010e8;
+  color: #ffd0c4;
+  font-size: 12px;
+  font-weight: 850;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+#petArenaModal[data-pa-pkg2="on"] .pa-pkg2-delta[data-side="player"] { left: 20%; }
+#petArenaModal[data-pa-pkg2="on"] .pa-pkg2-delta[data-side="opponent"] { left: 80%; }
+#petArenaModal[data-pa-pkg2="on"] .pa-pkg2-delta[data-kind="heal"] {
+  background: #102018e8;
+  color: #baf0c8;
+}
+#petArenaModal[data-pa-pkg2="on"] .pa-pkg2-fx {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#petArenaModal[data-pa-pkg2="on"] .pa-arena-view { position: relative; }
+#petArenaModal[data-pa-pkg2="on"] .pa-pkg2-passive-help {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  color: var(--pa-muted, #c0cfde);
+  font-size: 12px;
+}
+#petArenaModal[data-pa-pkg2="on"] .pa-event { align-items: flex-start; }
+@media (prefers-reduced-motion: reduce) {
+  #petArenaModal[data-pa-pkg2="on"] .pa-pkg2-fx,
+  #petArenaModal[data-pa-pkg2="on"] .pa-pkg2-delta { display: none !important; }
+}

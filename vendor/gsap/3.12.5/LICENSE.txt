@@ -1,0 +1,9 @@
+GSAP 3.12.5
+Copyright (c) 2024 GreenSock. All rights reserved.
+
+This package vendors the official GSAP core build for local Pet Arena playback.
+License: Standard "no charge" license — https://gsap.com/standard-license
+Homepage: https://gsap.com
+Source package: https://registry.npmjs.org/gsap/-/gsap-3.12.5.tgz
+
+Do not rebrand this file as MIT. Club GSAP plugins are not included.
