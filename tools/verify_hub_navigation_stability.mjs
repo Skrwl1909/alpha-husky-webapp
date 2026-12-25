@@ -53,6 +53,7 @@ async function open({source=story,delay=300,backend=false,fail=false,holdOpen=12
     window.FtueGrowthP3={refreshOnReturn:async()=>count("ambient")};
     window.apiPost=async(path)=>{
       count(path);
+      if(path==="/webapp/missions/state")return{ok:true,data:{active:null,offers:[]}};
       if(path!=="/webapp/tactical-foundation/state")return{ok:true};
       if(!Q.ready)return structuredClone(state);
       if(Q.backend) return (await fetch("/foundation")).json();

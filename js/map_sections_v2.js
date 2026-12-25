@@ -19,8 +19,8 @@
   let v3Camera = null, v3CameraAccount = null;
   function v3Account() {
     // Only compare within the parent document. Never publish auth material to the frame.
-    return global.__ahAlphaAccountSession?.sessionToken || global.__ahAlphaAccountSession?.session_token ||
-      global.Telegram?.WebApp?.initDataUnsafe?.user?.id || null;
+    const session=global.__ahAlphaAccountSession,token=session?.sessionToken||session?.session_token,tg=global.Telegram?.WebApp;
+    return token?"session:"+token:tg?.initData?"telegram:"+tg.initData+":"+String(tg.initDataUnsafe?.user?.id||""):null;
   }
   function v3Enabled() {
     if (!WORLD_MAP_V3_RELEASE || global.__AH_WORLD_MAP_V3__ === false) return false;
@@ -86,7 +86,7 @@
     const generation = ++v3Generation, root = state.root;
     v3Loading = true;
     try {
-      const module = await import("../world-map-v3/24v-rc1/js/game-host.js?v=hybrid-sector-sheet-v1-native-targeted-v3-active1-architecture2-utc1-light2-presence1-closure1-strategy1");
+      const module = await import("../world-map-v3/24v-rc1/js/game-host.js?v=hybrid-sector-sheet-v1-native-targeted-v3-active1-architecture2-utc1-light2-presence1-closure1-strategy1-runtime1");
       if (generation !== v3Generation || !state.active || state.root !== root) return;
       v3Session = module.mountGameWorld({host:global, container:root,
         readAccount:v3Account, readFoundation:readV3Foundation, readPets:readV3Pets, readShatteredFront,

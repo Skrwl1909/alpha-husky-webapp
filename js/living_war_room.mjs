@@ -1,7 +1,7 @@
 import {lunarThreeClockView} from '../world-map-v3/24v-rc1/js/lunar-intel.mjs?v=3';
-import {factionAppearance,parseFront} from '../world-map-v3/24v-rc1/js/shattered-front.js?v=hybrid-front-v1';
+import {factionAppearance,parseFront} from '../world-map-v3/24v-rc1/js/shattered-front.js?v=hybrid-front-v1-runtime1';
 import {projectWorldIntel,factionDirectiveContext,projectFieldFootprint,personalConsequence,contributionText,chronicleLines} from '../world-map-v3/24v-rc1/js/world-intel.mjs?v=hybrid-front-v1';
-import {frontReadDenied,readyFrontSector,reviewFrontSector} from '../world-map-v3/24v-rc1/js/frontier-command.mjs?v=hybrid-front-v1';
+import {frontReadDenied,readyFrontSector,reviewFrontSector} from '../world-map-v3/24v-rc1/js/frontier-command.mjs?v=hybrid-front-v1-runtime1';
 
 const doctrine=Object.freeze({
  inner_howl:'Hold the line. Keep the pack together.',
@@ -179,7 +179,12 @@ export function mountWarRoom(root,{read,readFoundation,open,scope,faction,onRetu
  function update(result){
   if(!alive())return;
   const next=parseFront(result);
-  if(next){front=next;state='ready';}
+  if(next){
+   if(front&&Number.isSafeInteger(front.resolution)&&Number.isSafeInteger(next.resolution)&&next.resolution<front.resolution)return;
+   if(next.syncPending&&front)front={...front,syncPending:true,stale:true};
+   else front=next;
+   state='ready';
+  }
   else if(frontReadDenied(result)||(result?.schema==='shattered-front.v1'&&result.available===false)){receiptEpoch++;receiptInflight=null;front=null;footprint=null;state='unavailable';}
   else if(front)front={...front,stale:true};
   else state='error';

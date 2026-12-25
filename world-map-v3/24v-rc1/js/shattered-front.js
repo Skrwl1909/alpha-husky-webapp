@@ -41,12 +41,15 @@ export function parseMyContribution(raw,resolution){
 }
 export const territoryInfluence=s=>s.influence.length?s.influence.map(([f,n])=>factions[f].name+" "+n+"/2").join(" · "):"None";
 export function parseFront(data) {
- if(data?.schema!=="shattered-front.v1" || data.available!==true || !Array.isArray(data.sectors) ||
+ if(data?.schema!=="shattered-front.v1" || data.available!==true || !Number.isSafeInteger(data.nextResolutionAt)||data.nextResolutionAt<=0 || !Array.isArray(data.sectors) ||
    data.sectors.length!==4 || new Set(data.sectors.map(s=>s?.sector)).size!==4) return null;
  const list=sectors.map(([id,name,goal])=>{
   const s=data.sectors.find(x=>x?.sector===id);
   if(!s||!["neutral","active","controlled","contested"].includes(s.state) ||
-     (s.owner!==null&&!known(s.owner))) return null;
+     (s.owner!==null&&!known(s.owner)) ||
+     !s.influence || typeof s.influence!=="object" || Array.isArray(s.influence) ||
+     Object.entries(s.influence).some(([f,v])=>!known(f)||!Number.isInteger(v)||v<1||v>2) ||
+     typeof s.personalObjectiveComplete!=="boolean" || typeof s.fieldRotationAvailable!=="boolean")return null;
   return {id,name,goal,owner:s.owner,state:s.state,active:s.fieldRotationAvailable===true && s.missionId===missions[id],
    missionId:s.missionId===missions[id]?missions[id]:null,
    personal:s.personalObjectiveComplete===true,influence:Object.entries(s.influence??{}).filter(([f,v])=>known(f)&&Number.isInteger(v)&&v>=1&&v<=2)};

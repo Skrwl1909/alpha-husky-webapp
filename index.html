@@ -9260,6 +9260,7 @@ const READ_ONLY_STATE_DEDUPE_PATHS = new Set([
 ]);
 
 const readOnlyStateInFlight = new Map();
+const snapshotEpoch = new Map();
 
 function normalizeApiPath(path) {
   return String(path || "").split("?")[0];
@@ -9300,9 +9301,12 @@ async function apiPost(path, payload) {
   let status = 0;
   const scope = capturePlayerScope();
   const safePath = normalizeApiPath(path);
-  const useInFlightGuard = shouldCoalesceReadOnlyState(safePath);
   const requestBody = payload || {};
+  const sharedSnapshot = ["/webapp/tactical-foundation/state","/webapp/tactical-foundation/shattered-front"].includes(safePath) && path===safePath && Object.keys(requestBody).length===0;
+  const useInFlightGuard = shouldCoalesceReadOnlyState(safePath) || sharedSnapshot;
   const key = safePath;
+  const orderedSnapshot=sharedSnapshot||["/webapp/missions/state","/webapp/supporter/state"].includes(safePath);
+  const snapshotAt=snapshotEpoch.get(key)||0;
 
   if (useInFlightGuard) {
     const inFlight = readOnlyStateInFlight.get(key);
@@ -9318,6 +9322,19 @@ async function apiPost(path, payload) {
       if ((scope[1] || scope[2]) && !samePlayerScope(scope)) throw new Error("Account changed before response");
       ok = !!(out && out.ok !== false);
       status = ok ? 200 : 0;
+      if(orderedSnapshot&&snapshotAt!==(snapshotEpoch.get(key)||0))
+        throw Object.assign(new Error("Snapshot superseded by confirmed action"),{code:"superseded"});
+      const tacticalMutation=safePath.startsWith("/webapp/tactical-foundation/")&&/(?:\/(?:start|continue|command|settle|abandon|choose|collect|choice|record|upgrade|respec|claim|field-rend|lunge-doctrine|pack-mastery|koda-sidegrade|shadow-sidegrade))$/.test(safePath);
+      const missionMutation=/^\/webapp\/missions\/(?:action|start|resolve)$/.test(safePath);
+      const supportMutation=/^\/webapp\/supporter\/(?:link|unlink|refresh|claim)$/.test(safePath);
+      if(ok&&(tacticalMutation||missionMutation||supportMutation)){
+        // A fresh post-action read cannot reuse or publish a pre-action response.
+        const paths=tacticalMutation?["/webapp/tactical-foundation/state","/webapp/tactical-foundation/shattered-front"]:missionMutation?["/webapp/missions/state"]:["/webapp/supporter/state"];
+        for(const path of paths){
+          snapshotEpoch.set(path,(snapshotEpoch.get(path)||0)+1);
+          const pending=readOnlyStateInFlight.get(path);if(pending&&samePlayerScope(pending.scope,scope))readOnlyStateInFlight.delete(path);
+        }
+      }
       if (ok) try { window.LevelUpMonitorV2?.onActionSuccess?.(safePath); } catch (_) {}
       try { if (ok) window.ContextualDiscovery?.observe(safePath, out); } catch (_) {}
       try { if (ok) window.StoryDelivery?.observeNextMove(safePath, out); } catch (_) {}
@@ -13361,7 +13378,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 <script src="js/shop.js?v=equipment-paid-intent-v1-hero-final"></script>
 <script src="js/forge.js?v=forge-upgrade-impact-v1-20261113-p3c2-20261201-armory-v1-frost-ember-reward-v1-equipment-instances-p0-v3-loot-progress-v1-scrap-source-progression-v1"></script>
 <script>document.write('<script src="js/missions.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-fs-unbound-pr86-fs2-intercept-v1-hub-navfix-encounters2-discovery1-clear-next-step-b-impact-safe1') + '"><\/script>');</script>
-<script>document.write('<script src="js/cta.js?v=hero-p0-objective4-impact-v2-startup2-' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
+<script>document.write('<script src="js/cta.js?v=hero-p0-objective4-impact-v2-startup2-runtime1-' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <!-- src="js/map_section_assignments.js?v=WEBAPP_VER" -->
 <script>document.write('<script src="js/map_section_assignments.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <!-- src="js/map_objective_resolver.js?v=WEBAPP_VER" -->
@@ -13369,12 +13386,12 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 <!-- src="js/map_sections_v2.js?v=WEBAPP_VER" -->
 <script>document.write('<script src="js/map_interaction_geometry.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/lunar_world.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
-<script>document.write('<script src="js/map_sections_v2.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1-faction-intel-v1-relay-field-v1-render-continuity-v2-hybrid-sector-sheet-v1-native-targeted-v3-active1-architecture2-utc1-light2-presence1-closure1-strategy1') + '"><\/script>');</script>
+<script>document.write('<script src="js/map_sections_v2.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1-faction-intel-v1-relay-field-v1-render-continuity-v2-hybrid-sector-sheet-v1-native-targeted-v3-active1-architecture2-utc1-light2-presence1-closure1-strategy1-runtime1') + '"><\/script>');</script>
 <script>document.write('<script src="js/player_profile.js?hero-final=1&service=1&rewardguide=hub-p3b1&identity=identity-v1&player-id=1&caption-flow=1&legacy=heart-v1&hearthkeeper=equipped&profile-nav=1&profile-shortcuts=2&frame-consistency=1&account-continuity=1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/field_record.js?hero-final=1&service=1&profile-nav=1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script src="js/mailbox.js?v=hero-p0-field-defense-report-v1-command-hub-v4-heart-v1-field-guides-v1"></script>
 <script>document.write('<script src="js/campaign.js?v=hero-identity-final-startup-' + encodeURIComponent(window.WEBAPP_VER + "-archive-honors-v1") + '"><\/script>');</script>
-<script>document.write('<script src="js/story_delivery.js?v=hero-objective4-impact-adaptive-v2-startup2-' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1') + '"><\/script>');</script>
+<script>document.write('<script src="js/story_delivery.js?v=hero-objective4-impact-adaptive-v2-startup2-runtime1-' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1') + '"><\/script>');</script>
 <script src="/js/updates.js?v=home-parity-v1"></script>
 <link rel="stylesheet" href="/css/phantom_echo.css?v=pe-p0a-1">
 <script src="js/pet_sprite.js?v=living-frostbound-motion-v6-visible-v2-base-icy-v1"></script>
@@ -13686,7 +13703,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 
   const v = String(window.WEBAPP_VER || "hq");
   const s = document.createElement("script");
-  s.src = "/js/faction_hq.js?v=" + encodeURIComponent(v + "-identity-v1-legacy-v1-player-impact-v1-handoff-v2-frame-consistency1");
+  s.src = "/js/faction_hq.js?v=" + encodeURIComponent(v + "-identity-v1-legacy-v1-player-impact-v1-handoff-v2-frame-consistency1-runtime1");
 
   s.onload = async () => {
     try {
@@ -13856,7 +13873,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 </script>
   
 <script>document.write('<script src="/js/living_world.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
-<script>document.write('<script src="/js/hub_premium.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-first-impression-v1-field-guides-v1-living-hero-v1-chamber-v1-identity-final-adaptive-atmosphere-parity-v2-impact-preflight1"><\/script>');</script>
+<script>document.write('<script src="/js/hub_premium.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-first-impression-v1-field-guides-v1-living-hero-v1-chamber-v1-identity-final-adaptive-atmosphere-parity-v2-impact-preflight1-runtime1"><\/script>');</script>
 <script type="module" src="/js/hero_atmosphere.mjs?v=2"></script>
 <script>document.write('<script src="/js/reward_guide_shell.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-p3c2-loot-authority-v1"><\/script>');</script>
 <script>document.write('<script src="/js/home_nav.js?v=hero-functional-parity-v2-arena-engagement-v1-pet-entry-v1-' + encodeURIComponent(window.WEBAPP_VER) + '-first-impression-v1"><\/script>');</script>
@@ -13873,7 +13890,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 <!-- sd-post-ftue-discovery-v1-20260918 sd-ftue-scout-guide-v1-20260910 sd-post-ftue-next-move-v1-20260911 sd-contextual-discovery-v1-20260911 sd-ftue-core-tactical-grad-v1-20260916 -->
 
 <!-- SUPPORT (Stars) -->
-<script src="/js/support.js?v=hero-parity-v2-hero-identity-final-startup1"></script>
+<script src="/js/support.js?v=hero-parity-v2-hero-identity-final-startup1-runtime1"></script>
 <script>
 (function () {
   function tryInitSupport(){
