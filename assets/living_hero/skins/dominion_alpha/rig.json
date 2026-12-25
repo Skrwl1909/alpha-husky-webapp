@@ -1,0 +1,187 @@
+{
+  "schemaVersion": "1.0.0",
+  "skinId": "dominion_alpha",
+  "displayName": "Dominion Alpha",
+  "tier": "tier1",
+  "languageProfile": "warlord_hybrid",
+  "canvas": {
+    "width": 507,
+    "height": 512
+  },
+  "assets": {
+    "staticFallback": "dominion_alpha_static_fallback.webp",
+    "emissive": "dominion_alpha_emissive.webp",
+    "sequence": {
+      "x": 0,
+      "y": 286,
+      "w": 507,
+      "h": 226,
+      "frameCount": 34,
+      "durationMs": 3400,
+      "zOrder": "over_base_body",
+      "loop": true,
+      "file": "dominion_alpha_cape_overlay.webp"
+    }
+  },
+  "parts": {
+    "blink_half": {
+      "file": "part_blink_half.webp",
+      "x": 201,
+      "y": 61,
+      "w": 77,
+      "h": 29,
+      "bytes": 1538
+    },
+    "blink_closed": {
+      "file": "part_blink_closed.webp",
+      "x": 201,
+      "y": 61,
+      "w": 77,
+      "h": 29,
+      "bytes": 1476
+    },
+    "ear_left": {
+      "file": "part_ear_left.webp",
+      "x": 196,
+      "y": 11,
+      "w": 41,
+      "h": 53,
+      "bytes": 1614
+    },
+    "ear_right": {
+      "file": "part_ear_right.webp",
+      "x": 245,
+      "y": 8,
+      "w": 47,
+      "h": 56,
+      "bytes": 1764
+    },
+    "head": {
+      "file": "part_head.webp",
+      "x": 179,
+      "y": 30,
+      "w": 130,
+      "h": 103,
+      "bytes": 6378
+    },
+    "iris_left": {
+      "file": "part_iris_left.webp",
+      "x": 208,
+      "y": 66,
+      "w": 25,
+      "h": 19,
+      "bytes": 574
+    },
+    "iris_right": {
+      "file": "part_iris_right.webp",
+      "x": 246,
+      "y": 66,
+      "w": 25,
+      "h": 19,
+      "bytes": 608
+    },
+    "collar": {
+      "file": "part_collar.webp",
+      "x": 149,
+      "y": 87,
+      "w": 191,
+      "h": 87,
+      "bytes": 8102
+    },
+    "chest": {
+      "file": "part_chest.webp",
+      "x": 140,
+      "y": 126,
+      "w": 205,
+      "h": 191,
+      "bytes": 13810
+    },
+    "arm_left": {
+      "file": "part_arm_left.webp",
+      "x": 68,
+      "y": 93,
+      "w": 119,
+      "h": 205,
+      "bytes": 8904
+    },
+    "arm_right": {
+      "file": "part_arm_right.webp",
+      "x": 295,
+      "y": 78,
+      "w": 139,
+      "h": 220,
+      "bytes": 11916
+    },
+    "base_body": {
+      "file": "part_base_body.webp",
+      "x": 62,
+      "y": 10,
+      "w": 381,
+      "h": 502,
+      "bytes": 47938
+    }
+  },
+  "pivots": {
+    "chest": [
+      240,
+      232
+    ],
+    "collar": [
+      242,
+      138
+    ],
+    "head": [
+      240,
+      114
+    ],
+    "ear_left": [
+      212,
+      54
+    ],
+    "ear_right": [
+      268,
+      54
+    ],
+    "arm_left": [
+      158,
+      168
+    ],
+    "arm_right": [
+      326,
+      168
+    ]
+  },
+  "motion": {
+    "breathPeriod": 4.8,
+    "breathLiftPx": 2.9,
+    "chestScaleX": 0.015,
+    "chestScaleY": 0.018,
+    "shoulderShiftPx": 1.6,
+    "shoulderRotDeg": 1,
+    "headTiltMaxDeg": 1.9,
+    "headNodMaxPx": 1.2,
+    "earTwitchMaxDeg": 6,
+    "gazeMaxPx": 1.6,
+    "secondarySwayDeg": 0,
+    "emissive": {
+      "mode": "warlord_bellows",
+      "periodSec": 4.8,
+      "baseAlpha": 0.36,
+      "peakAlpha": 0.92,
+      "blendMode": "screen",
+      "anchors": [
+        [
+          0.45,
+          0.34
+        ]
+      ]
+    }
+  },
+  "provenance": {
+    "blinkMethod": "fur_matched_eyelids",
+    "blinkSourceFrames": [],
+    "neutralMae": 1.636,
+    "transferBytes": 656488,
+    "transferKB": 641.1
+  }
+}

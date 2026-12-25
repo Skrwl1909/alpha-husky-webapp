@@ -1,0 +1,207 @@
+{
+  "schemaVersion": "1.0.0",
+  "skinId": "iron_howler",
+  "displayName": "Iron Howler",
+  "tier": "tier1",
+  "languageProfile": "cyber_spine",
+  "canvas": {
+    "width": 425,
+    "height": 512
+  },
+  "assets": {
+    "staticFallback": "iron_howler_static_fallback.webp",
+    "emissive": "iron_howler_emissive.webp",
+    "rim": "iron_howler_rim.webp"
+  },
+  "parts": {
+    "blink_half": {
+      "file": "part_blink_half.webp",
+      "x": 164,
+      "y": 84,
+      "w": 97,
+      "h": 33,
+      "bytes": 2538
+    },
+    "blink_closed": {
+      "file": "part_blink_closed.webp",
+      "x": 164,
+      "y": 84,
+      "w": 97,
+      "h": 33,
+      "bytes": 2454
+    },
+    "ear_left": {
+      "file": "part_ear_left.webp",
+      "x": 150,
+      "y": 6,
+      "w": 50,
+      "h": 68,
+      "bytes": 2206
+    },
+    "ear_right": {
+      "file": "part_ear_right.webp",
+      "x": 223,
+      "y": 6,
+      "w": 41,
+      "h": 68,
+      "bytes": 2088
+    },
+    "head": {
+      "file": "part_head.webp",
+      "x": 140,
+      "y": 35,
+      "w": 142,
+      "h": 143,
+      "bytes": 10080
+    },
+    "iris_left": {
+      "file": "part_iris_left.webp",
+      "x": 176,
+      "y": 92,
+      "w": 21,
+      "h": 17,
+      "bytes": 498
+    },
+    "iris_right": {
+      "file": "part_iris_right.webp",
+      "x": 225,
+      "y": 91,
+      "w": 23,
+      "h": 19,
+      "bytes": 652
+    },
+    "collar": {
+      "file": "part_collar.webp",
+      "x": 120,
+      "y": 121,
+      "w": 185,
+      "h": 101,
+      "bytes": 8166
+    },
+    "arm_left": {
+      "file": "part_arm_left.webp",
+      "x": 31,
+      "y": 149,
+      "w": 126,
+      "h": 363,
+      "bytes": 21566
+    },
+    "arm_right": {
+      "file": "part_arm_right.webp",
+      "x": 270,
+      "y": 149,
+      "w": 129,
+      "h": 363,
+      "bytes": 20804
+    },
+    "chest": {
+      "file": "part_chest.webp",
+      "x": 121,
+      "y": 165,
+      "w": 183,
+      "h": 228,
+      "bytes": 21448
+    },
+    "base_body": {
+      "file": "part_base_body.webp",
+      "x": 95,
+      "y": 148,
+      "w": 237,
+      "h": 364,
+      "bytes": 39402
+    },
+    "strap_left": {
+      "file": "part_strap_left.webp",
+      "x": 136,
+      "y": 399,
+      "w": 51,
+      "h": 113,
+      "bytes": 2954
+    },
+    "strap_right": {
+      "file": "part_strap_right.webp",
+      "x": 242,
+      "y": 399,
+      "w": 51,
+      "h": 113,
+      "bytes": 3088
+    }
+  },
+  "pivots": {
+    "chest": [
+      212,
+      340
+    ],
+    "collar": [
+      212,
+      185
+    ],
+    "head": [
+      212,
+      152
+    ],
+    "ear_left": [
+      174,
+      60
+    ],
+    "ear_right": [
+      250,
+      60
+    ],
+    "arm_left": [
+      126,
+      198
+    ],
+    "arm_right": [
+      298,
+      198
+    ],
+    "strap_left": [
+      162,
+      408
+    ],
+    "strap_right": [
+      265,
+      408
+    ]
+  },
+  "motion": {
+    "breathPeriod": 4.6,
+    "breathLiftPx": 3.1,
+    "chestScaleX": 0.015,
+    "chestScaleY": 0.019,
+    "shoulderShiftPx": 1.5,
+    "shoulderRotDeg": 1.1,
+    "headTiltMaxDeg": 2.3,
+    "headNodMaxPx": 1.4,
+    "earTwitchMaxDeg": 7.5,
+    "gazeMaxPx": 1.7,
+    "secondarySwayDeg": 1.6,
+    "emissive": {
+      "mode": "cyber_spine",
+      "periodSec": 3.1,
+      "baseAlpha": 0.34,
+      "peakAlpha": 0.88,
+      "blendMode": "screen",
+      "fissureRect": [
+        0.4,
+        0.4,
+        0.16,
+        0.36
+      ],
+      "rimPeriodSec": 5.2,
+      "rimBaseAlpha": 0.12,
+      "rimPeakAlpha": 0.56
+    }
+  },
+  "provenance": {
+    "blinkMethod": "ecc_artist_frames",
+    "blinkSourceFrames": [
+      3,
+      4
+    ],
+    "neutralMae": 1.838,
+    "transferBytes": 164052,
+    "transferKB": 160.21
+  }
+}

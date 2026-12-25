@@ -1,0 +1,222 @@
+{
+  "schemaVersion": "1.0.0",
+  "skinId": "ghost_ledger_alpha",
+  "displayName": "Ghost Ledger Alpha",
+  "tier": "tier1",
+  "languageProfile": "spectral_crystal",
+  "canvas": {
+    "width": 366,
+    "height": 512
+  },
+  "assets": {
+    "staticFallback": "ghost_ledger_alpha_static_fallback.webp",
+    "emissive": "ghost_ledger_alpha_emissive.webp",
+    "rim": "ghost_ledger_alpha_cloak_rim.webp"
+  },
+  "parts": {
+    "blink_half": {
+      "file": "part_blink_half.webp",
+      "x": 137,
+      "y": 74,
+      "w": 78,
+      "h": 31,
+      "bytes": 1748
+    },
+    "blink_closed": {
+      "file": "part_blink_closed.webp",
+      "x": 137,
+      "y": 74,
+      "w": 78,
+      "h": 31,
+      "bytes": 1708
+    },
+    "ear_left": {
+      "file": "part_ear_left.webp",
+      "x": 121,
+      "y": 0,
+      "w": 51,
+      "h": 68,
+      "bytes": 1842
+    },
+    "ear_right": {
+      "file": "part_ear_right.webp",
+      "x": 178,
+      "y": 0,
+      "w": 60,
+      "h": 70,
+      "bytes": 2764
+    },
+    "head": {
+      "file": "part_head.webp",
+      "x": 107,
+      "y": 35,
+      "w": 150,
+      "h": 119,
+      "bytes": 8380
+    },
+    "iris_left": {
+      "file": "part_iris_left.webp",
+      "x": 145,
+      "y": 80,
+      "w": 25,
+      "h": 19,
+      "bytes": 466
+    },
+    "iris_right": {
+      "file": "part_iris_right.webp",
+      "x": 180,
+      "y": 80,
+      "w": 27,
+      "h": 19,
+      "bytes": 652
+    },
+    "collar": {
+      "file": "part_collar.webp",
+      "x": 77,
+      "y": 104,
+      "w": 229,
+      "h": 119,
+      "bytes": 11864
+    },
+    "chest": {
+      "file": "part_chest.webp",
+      "x": 91,
+      "y": 183,
+      "w": 181,
+      "h": 185,
+      "bytes": 11416
+    },
+    "arm_left": {
+      "file": "part_arm_left.webp",
+      "x": 0,
+      "y": 126,
+      "w": 125,
+      "h": 279,
+      "bytes": 11432
+    },
+    "arm_right": {
+      "file": "part_arm_right.webp",
+      "x": 238,
+      "y": 121,
+      "w": 128,
+      "h": 362,
+      "bytes": 19604
+    },
+    "cloak_left": {
+      "file": "part_cloak_left.webp",
+      "x": 0,
+      "y": 263,
+      "w": 128,
+      "h": 245,
+      "bytes": 7834
+    },
+    "cloak_right": {
+      "file": "part_cloak_right.webp",
+      "x": 247,
+      "y": 387,
+      "w": 119,
+      "h": 125,
+      "bytes": 5370
+    },
+    "base_body": {
+      "file": "part_base_body.webp",
+      "x": 0,
+      "y": 0,
+      "w": 366,
+      "h": 512,
+      "bytes": 54000
+    }
+  },
+  "pivots": {
+    "chest": [
+      182,
+      282
+    ],
+    "collar": [
+      184,
+      174
+    ],
+    "head": [
+      176,
+      136
+    ],
+    "ear_left": [
+      144,
+      52
+    ],
+    "ear_right": [
+      206,
+      52
+    ],
+    "arm_left": [
+      104,
+      196
+    ],
+    "arm_right": [
+      256,
+      206
+    ],
+    "cloak_left": [
+      98,
+      282
+    ],
+    "cloak_right": [
+      286,
+      404
+    ]
+  },
+  "motion": {
+    "breathPeriod": 5.2,
+    "breathLiftPx": 2.8,
+    "chestScaleX": 0.013,
+    "chestScaleY": 0.017,
+    "shoulderShiftPx": 1.3,
+    "shoulderRotDeg": 0.95,
+    "headTiltMaxDeg": 2.1,
+    "headNodMaxPx": 1.3,
+    "earTwitchMaxDeg": 6.8,
+    "gazeMaxPx": 1.6,
+    "secondarySwayDeg": 2.2,
+    "emissive": {
+      "mode": "spectral_crystal",
+      "periodSec": 5.6,
+      "baseAlpha": 0.3,
+      "peakAlpha": 0.85,
+      "blendMode": "screen",
+      "anchors": [
+        [
+          0.19,
+          0.31
+        ],
+        [
+          0.78,
+          0.2
+        ]
+      ],
+      "rimPeriodSec": 4.8,
+      "rimBaseAlpha": 0.14,
+      "rimPeakAlpha": 0.58,
+      "bottomFadeRatio": 0.06
+    }
+  },
+  "provenance": {
+    "blinkMethod": "ecc_artist_frames",
+    "blinkSourceFrames": [
+      14,
+      15
+    ],
+    "eccShifts": {
+      "blink_half": [
+        2.54,
+        0.41
+      ],
+      "blink_closed": [
+        0.85,
+        2.01
+      ]
+    },
+    "neutralMae": 1.216,
+    "transferBytes": 171504,
+    "transferKB": 167.48
+  }
+}
