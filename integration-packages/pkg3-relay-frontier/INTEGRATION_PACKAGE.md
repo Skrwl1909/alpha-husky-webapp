@@ -137,7 +137,7 @@ Added:
 - `tools/verify_relay_frontier_tiled_schema.mjs`
 - `tools/verify_relay_frontier_tiled_browser.mjs`
 - `integration-packages/pkg3-relay-frontier/INTEGRATION_PACKAGE.md`
-- `integration-packages/pkg3-relay-frontier/pkg3-relay-frontier.patch`
+- `integration-packages/pkg3-relay-frontier/pkg3-relay-frontier.patch` (unified diff from `7efbfccd56a12104387335b81d3e375bc6eb1bbc` covering the candidate files above except the patch file itself)
 
 Unchanged production files include `js/relay_frontier_room.js`, `js/relay_fringe_02_room.js`, `js/exploration_room.js`, `js/action_sector_runtime.js`, `js/relay_frontier_fx.js`, `js/boot_loaders.js`, `js/world_exploration.js`, `index.html`, and `vendor/phaser/4.2.1/phaser.min.js`.
 
