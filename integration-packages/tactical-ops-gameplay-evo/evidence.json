@@ -2,6 +2,7 @@
   "baselineFe": "b36f0424da9e2b3badd8009cb7a44d02a23bcd80",
   "baselineBe": "d6249e39283ad6385f0da5f824e76f9d7ab58695",
   "branch": "cursor/tactical-ops-gameplay-evo-70b5",
+  "candidateSha": "1385bd0220df759e80d9694c55807c555004af5e",
   "intervention": "pack-focus-v1",
   "flag": {
     "name": "window.__AH_TACTICAL_GAMEPLAY_EVO__",

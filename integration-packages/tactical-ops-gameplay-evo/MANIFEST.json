@@ -1,0 +1,33 @@
+{
+  "name": "ALPHA_TACTICAL_OPS_GAMEPLAY_EVOLUTION_V1_HANDOFF",
+  "baselineFe": "b36f0424da9e2b3badd8009cb7a44d02a23bcd80",
+  "candidateSha": "1385bd0220df759e80d9694c55807c555004af5e",
+  "workerSha256": "903e4c1b50956e474fc400d9c3bb6d3f5772bbd971d44f059d934700636ae066",
+  "files": [
+    {
+      "file": "INTEGRATION_PACKAGE.md",
+      "sha256": "10b64e70fd2e86b5c9aab6db6247e01406d31ebb4ec6fabadcf7592052a10c8e",
+      "bytes": 6000
+    },
+    {
+      "file": "tactical_ops_gameplay_evo_fe.patch",
+      "sha256": "06bf7ffc0f585c682ba13d61ca6aeab2a94e6759e7efa03b7eb7ce50381aa8ab",
+      "bytes": 2287605
+    },
+    {
+      "file": "tactical_gameplay_evo_v5_903e4c1b50956e474fc400d9c3bb6d3f5772bbd971d44f059d934700636ae066.cjs",
+      "sha256": "903e4c1b50956e474fc400d9c3bb6d3f5772bbd971d44f059d934700636ae066",
+      "bytes": 110200
+    },
+    {
+      "file": "evidence.json",
+      "sha256": "8d41259cfcaa8fc4643d4a82426f0d7a2dfcbaa42021e5bfe7625b6143d79b28",
+      "bytes": 2097
+    },
+    {
+      "file": "worker-manifest.json",
+      "sha256": "360ef2f9d91c034834d2b7bba19a85cf26f076f90f9dbb35152368eb06748c3a",
+      "bytes": 498
+    }
+  ]
+}
