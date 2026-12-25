@@ -2937,3 +2937,108 @@ body.ah-home-active #ahs-story-return-cue {bottom:calc(var(--ah-primary-nav-heig
     }
   }
 }
+
+/* Living Hero: one compact identity and action composition. The shared Command
+   header, canonical nodes and existing handlers remain unchanged. */
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ahn-header {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(92px,auto);
+  grid-template-rows:minmax(48px,auto) 44px;column-gap:6px;row-gap:0;
+  padding-block-end:0;
+  background:linear-gradient(180deg,#071218 40%,#0d1c25 72%,#132532);
+  align-items:center;
+}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ahn-header-brand {
+  grid-area:1/1;align-self:center;
+}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ah4-identity {
+  min-height:48px;gap:7px;
+}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ah4-identity>span {
+  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;
+  column-gap:6px;row-gap:2px;
+}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ah4-identity strong {
+  grid-column:1/-1;font-size:clamp(16px,4.5vw,20px);line-height:1.08;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ah4-identity small {
+  font-size:11px;line-height:1.14;margin:0;
+}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .lh-faction {
+  grid-column:1/-1;margin:0;font-size:11px;line-height:1.12;
+}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .lh-faction img {width:16px;height:16px;}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ah4-identity > [data-ah4-avatar] {
+  width:44px;height:44px;flex:none;
+}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ah4-identity:has(> #player-frame[src]) {
+  --lh-framed-avatar:48px;
+}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ah4-identity:has(> #player-frame[src]) > [data-ah4-avatar] {
+  width:48px;height:48px;padding:7px;
+}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ah4-tools {
+  grid-area:2/2;justify-self:end;align-self:center;
+}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ah4-tool,
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ah4-tool[data-ah4-mail-entry]{
+  width:44px;min-width:44px;height:44px;min-height:44px;flex:0 0 44px;
+  background:transparent;border:0;box-shadow:none;
+}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .lh-identity-row {display:contents;}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .lh-recognition {
+  grid-area:1/2;min-width:0;max-width:132px;justify-self:end;
+  display:flex;flex-direction:column;align-items:flex-end;gap:3px;text-align:right;
+}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .lh-tag {
+  border:0;padding:0;color:#d7e0e6;font-size:11px;line-height:1.18;
+  flex:none;overflow-wrap:anywhere;
+}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .lh-howl {
+  margin:0;color:#e6cb89;font-size:10px;line-height:1.2;
+}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .lh-wallet {
+  grid-area:2/1;justify-self:start;align-self:center;
+  display:inline-flex;align-items:center;justify-content:flex-start;
+  min-height:44px;min-width:135px;width:auto;max-width:100%;padding:0 3px;
+  border:0;background:none;font-size:11px;font-weight:650;
+}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .lh-wallet[data-wallet-state=connected] {color:#c4dce1;}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .lh-first-view {--lh-compact-sky:18px;}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .lh-first-view::before {
+  /* Transition through the existing sky rather than another hard panel edge. */
+  background-image:linear-gradient(180deg,#13253299 0%,#07121818 10%,transparent 18%,transparent 64%,#071218b3 83%,#071218 100%),var(--lh-light,none),var(--lh-world);
+}
+@media(max-width:350px){
+  #hubBack.ah-living-hero-v1[data-home-view=hero] .ahn-header {padding-inline:8px;column-gap:3px;}
+  #hubBack.ah-living-hero-v1[data-home-view=hero] .ah4-identity{gap:5px;}
+  #hubBack.ah-living-hero-v1[data-home-view=hero] .lh-recognition{max-width:104px;}
+}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ah4-identity > span {
+  display:flex;flex-wrap:wrap;gap:1px 5px;
+}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ah4-identity strong {flex:0 0 100%;max-width:100%;}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .lh-faction {white-space:nowrap;}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .lh-identity-row:has(.lh-howl:not([hidden])) .lh-wallet {grid-row:2;}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ahn-header {padding-top:max(12px,var(--ah-chrome-top,0px),var(--ah-safe-top,0px),env(safe-area-inset-top,0px));}
+body.ah-home-active #hubBack.ah-living-hero-v1[data-home-view=hero] .ahn-header {padding-top:max(12px,var(--ah-chrome-top,0px),var(--ah-safe-top,0px),env(safe-area-inset-top,0px));}
+/* Open the world behind the action rail. This recovers real visible scene
+   area without stealing the 44px hit areas or changing the hero fit. */
+#hubBack.ah-living-hero-v1[data-home-view=hero] .ahn-header {
+  position:relative;z-index:3;
+  background:linear-gradient(180deg,#071218 0%,#071218 calc(100% - 44px),#0b1923e8 calc(100% - 30px),#0b19234d 100%);
+}
+#hubBack.ah-living-hero-v1[data-home-view=hero] #ahnHubScroll {margin-block-start:-32px;}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .lh-first-view {--lh-compact-sky:62px;padding-block-start:var(--lh-compact-sky);}
+#hubBack.ah-living-hero-v1[data-home-view=hero]:has(.ah4-identity > #player-frame[src]) .lh-first-view {--lh-compact-sky:62px;}
+#hubBack.ah-living-hero-v1[data-home-view=hero] .lh-hero-stage {
+  flex-basis:clamp(190px,calc(100cqh - 76px - var(--lh-compact-sky)),600px);
+}
+@media(max-width:350px),(min-width:410px) and (max-width:699px){
+  #hubBack.ah-living-hero-v1[data-home-view=hero] .lh-first-view,
+  #hubBack.ah-living-hero-v1[data-home-view=hero]:has(.ah4-identity > #player-frame[src]) .lh-first-view {--lh-compact-sky:64px;}
+}
+@media(min-width:700px){
+  #hubBack.ah-living-hero-v1[data-home-view=hero] .lh-first-view,
+  #hubBack.ah-living-hero-v1[data-home-view=hero]:has(.ah4-identity > #player-frame[src]) .lh-first-view {--lh-compact-sky:81px;}
+}
