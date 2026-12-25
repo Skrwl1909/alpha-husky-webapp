@@ -1,0 +1,7 @@
+GSAP 3.15.1 — Copyright 2026 GreenSock. All rights reserved.
+Exact unmodified npm package dist/gsap.min.js, integrity:
+sha512-63yjWRFWj3QRP1UOuD8kcidCcy3nxb1mMRpwHr/xJRvPfm9GtWOXFAYUiL0ro1fgPq2nY53LR+98pAgy9BumBg==
+Subject to standard no-charge terms: https://gsap.com/standard-license
+Official package copyright header is retained. Commercial game presentation use
+is permitted under the official terms; this application is not a competing visual
+animation builder. Package metadata is included, not an MIT relicensing.

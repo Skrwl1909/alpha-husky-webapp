@@ -7,6 +7,7 @@ import {relative,resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const PROFILE={
+  "tactical-ops-src/ui/combatFxV2/tacticalFxV2.css":{"sha256":"1d730832630da7c5c512dca74fd4f62eb01d132b6e379ce1f4482e6352120be9","eol":"LF"},
   "tactical-ops-src/ui/battlefieldPresence.css": {"sha256":"17a50bb7f32d7bf3da4407cf5ab8085ee782ff06ae2a211e2a80baafc6350175","eol":"LF"},
   "tactical-ops-src/ui/intentCounterChoice.css": {"sha256":"0a0c195e4b8587ca9056cc40881111b08cd43ad3f38acd1e2f28e52bf1a29484","eol":"LF"},
   "tactical-ops-src/ui/deadRelayArt.css": {"sha256":"3e4b11fc9392f5cfcc95a599b73c25a7953b73696b8f108d9c083756ef01353a","eol":"LF"},
@@ -113,7 +114,7 @@ export function finalRcCssPlugin(root){
 }
 export function verifyFinalRcRuntime(root){
  for(const [path,hash] of Object.entries({
-  'js/tactical_ops.js':'6355a6cf4d4e929c9a16c0d37420a1be0723e88f16be97b1ac070a5f8e4401e7',
-  'js/boot_loaders.js':'cc08d0c5c91d47fe174e3501600b00002d80584b08985ff136235a81b9dc2001'
+  'js/tactical_ops.js':'814e0ce0e92932c5a9d246b8e57afded204e78831afbd98d9d43022e3d36c67a',
+  'js/boot_loaders.js':'12fff72054acd258220d623b3f9b51c8a318249922d193e37de2f885f36a2666'
  }))if(sha(readFileSync(resolve(root,path)))!==hash)throw Error('STOP: runtime differs from reviewed production acceptance '+path);
 }

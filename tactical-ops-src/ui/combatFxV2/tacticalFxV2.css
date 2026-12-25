@@ -1,0 +1,42 @@
+/* Compact engine-owned initiative forecast. A dedicated HUD row, never a
+   battlefield overlay. Retain existing motion, touch grid, and event lifetime. */
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-battle-hud-rail > .t-fx-initiative {
+  grid-column:1/-1;
+  display:flex;
+  gap:4px;
+  min-width:0;
+  margin:0;
+  padding:0;
+  list-style:none;
+  pointer-events:none;
+  overflow:hidden;
+}
+#tacticalOpsRoot .t-fx-initiative li {
+  min-width:0; flex:1 1 0; display:flex; align-items:center; gap:3px;
+  padding:2px 4px; border-radius:4px; border:1px solid #3d5c6b;
+  background:#08141d; color:#d5e8ef; text-transform:uppercase;
+  font:800 10px/13px var(--t-font-sans,system-ui); letter-spacing:.02em;
+}
+#tacticalOpsRoot .t-fx-initiative li span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+#tacticalOpsRoot .t-fx-initiative li b {flex:none;color:#8ee8f3;font-size:9px;}
+#tacticalOpsRoot .t-fx-initiative li.enemy {border-color:#7a4540;color:#ffd2c6;}
+#tacticalOpsRoot .t-fx-initiative li.enemy b {color:#ffb199;}
+#tacticalOpsRoot .t-fx-initiative li.is-active {border-color:#f0c88e;background:#2a2418;color:#ffe7c2;}
+#tacticalOpsRoot .t-battle[data-tactical-fx-v2] .t-token.active .t-p2-active-marker {
+  box-shadow:0 0 0 1px #f0c88e,0 0 8px #f0c88e55;
+}
+/* Static fallback and reduced motion still retain the readable initiative and
+   accepted threats; existing baseline animations own their own policy. */
+@media(max-width:430px) {
+  #tacticalOpsRoot .t-fx-initiative li:nth-child(n+4){display:none;}
+}
+@media(prefers-reduced-motion: reduce) {
+  #tacticalOpsRoot .t-fx-initiative li {animation:none!important}
+}
+/* The existing P5 rail is a fixed 52px track. Allocate the extra forecast
+   row only on gated battles; the host already remeasures leftover field space. */
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-battle[data-tactical-fx-v2] .t-battle-hud-rail {
+  height:calc(77px + var(--t-battle-safe-top));
+  min-height:calc(77px + var(--t-battle-safe-top));
+  grid-template-rows:44px 19px;
+}
