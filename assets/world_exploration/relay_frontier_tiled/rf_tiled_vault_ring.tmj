@@ -1,0 +1,1403 @@
+{
+  "compressionlevel": -1,
+  "height": 29,
+  "infinite": false,
+  "layers": [
+    {
+      "id": 1,
+      "name": "ground",
+      "type": "imagelayer",
+      "image": "../relay_fringe_02/AH_RF02_017_Relay_Vault_Floor_V01.png",
+      "opacity": 1,
+      "visible": true,
+      "x": 0,
+      "y": 0,
+      "repeatx": false,
+      "repeaty": false,
+      "properties": [
+        {
+          "name": "textureKey",
+          "type": "string",
+          "value": "rf02_vault_floor"
+        },
+        {
+          "name": "centerX",
+          "type": "float",
+          "value": 340
+        },
+        {
+          "name": "centerY",
+          "type": "float",
+          "value": 450
+        },
+        {
+          "name": "displayWidth",
+          "type": "int",
+          "value": 868
+        },
+        {
+          "name": "displayHeight",
+          "type": "int",
+          "value": 1152
+        },
+        {
+          "name": "depth",
+          "type": "int",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "props",
+      "type": "objectgroup",
+      "draworder": "topdown",
+      "opacity": 1,
+      "visible": true,
+      "x": 0,
+      "y": 0,
+      "objects": [
+        {
+          "id": 1,
+          "name": "vault_gate",
+          "type": "prop",
+          "x": 200,
+          "y": 75,
+          "width": 280,
+          "height": 186,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_vault"
+            },
+            {
+              "name": "displayWidth",
+              "type": "int",
+              "value": 280
+            },
+            {
+              "name": "displayHeight",
+              "type": "int",
+              "value": 186
+            },
+            {
+              "name": "depth",
+              "type": "int",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "name": "wall_w",
+          "type": "prop",
+          "x": 75,
+          "y": 267,
+          "width": 150,
+          "height": 250,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_vault_wall"
+            },
+            {
+              "name": "displayWidth",
+              "type": "int",
+              "value": 150
+            },
+            {
+              "name": "displayHeight",
+              "type": "int",
+              "value": 250
+            },
+            {
+              "name": "depth",
+              "type": "int",
+              "value": 2
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "name": "wall_e",
+          "type": "prop",
+          "x": 455,
+          "y": 267,
+          "width": 150,
+          "height": 250,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_vault_wall"
+            },
+            {
+              "name": "displayWidth",
+              "type": "int",
+              "value": 150
+            },
+            {
+              "name": "displayHeight",
+              "type": "int",
+              "value": 250
+            },
+            {
+              "name": "depth",
+              "type": "int",
+              "value": 2
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "name": "pedestal",
+          "type": "prop",
+          "x": 265,
+          "y": 348,
+          "width": 150,
+          "height": 104,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_pedestal"
+            },
+            {
+              "name": "displayWidth",
+              "type": "int",
+              "value": 150
+            },
+            {
+              "name": "displayHeight",
+              "type": "int",
+              "value": 104
+            },
+            {
+              "name": "depth",
+              "type": "int",
+              "value": 3
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": true
+            },
+            {
+              "name": "solidInset",
+              "type": "float",
+              "value": 0.22
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "name": "gen_w",
+          "type": "generator",
+          "x": 23,
+          "y": 176,
+          "width": 118,
+          "height": 92,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_generator"
+            },
+            {
+              "name": "displayWidth",
+              "type": "int",
+              "value": 118
+            },
+            {
+              "name": "displayHeight",
+              "type": "int",
+              "value": 92
+            },
+            {
+              "name": "depth",
+              "type": "int",
+              "value": 4
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "name": "gen_e",
+          "type": "generator",
+          "x": 539,
+          "y": 176,
+          "width": 118,
+          "height": 92,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_generator"
+            },
+            {
+              "name": "displayWidth",
+              "type": "int",
+              "value": 118
+            },
+            {
+              "name": "displayHeight",
+              "type": "int",
+              "value": 92
+            },
+            {
+              "name": "depth",
+              "type": "int",
+              "value": 4
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "name": "warn_w",
+          "type": "prop",
+          "x": 53,
+          "y": 554,
+          "width": 144,
+          "height": 52,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_warning"
+            },
+            {
+              "name": "displayWidth",
+              "type": "int",
+              "value": 144
+            },
+            {
+              "name": "displayHeight",
+              "type": "int",
+              "value": 52
+            },
+            {
+              "name": "depth",
+              "type": "int",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "name": "warn_e",
+          "type": "prop",
+          "x": 483,
+          "y": 554,
+          "width": 144,
+          "height": 52,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_warning"
+            },
+            {
+              "name": "displayWidth",
+              "type": "int",
+              "value": 144
+            },
+            {
+              "name": "displayHeight",
+              "type": "int",
+              "value": 52
+            },
+            {
+              "name": "depth",
+              "type": "int",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "id": 9,
+          "name": "wall_seg_w",
+          "type": "prop",
+          "x": 48,
+          "y": 654,
+          "width": 140,
+          "height": 92,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_wall"
+            },
+            {
+              "name": "displayWidth",
+              "type": "int",
+              "value": 140
+            },
+            {
+              "name": "displayHeight",
+              "type": "int",
+              "value": 92
+            },
+            {
+              "name": "depth",
+              "type": "int",
+              "value": 2
+            }
+          ]
+        },
+        {
+          "id": 10,
+          "name": "wall_seg_e",
+          "type": "prop",
+          "x": 492,
+          "y": 654,
+          "width": 140,
+          "height": 92,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_wall"
+            },
+            {
+              "name": "displayWidth",
+              "type": "int",
+              "value": 140
+            },
+            {
+              "name": "displayHeight",
+              "type": "int",
+              "value": 92
+            },
+            {
+              "name": "depth",
+              "type": "int",
+              "value": 2
+            }
+          ]
+        },
+        {
+          "id": 11,
+          "name": "light_w",
+          "type": "light",
+          "x": 69,
+          "y": 709,
+          "width": 72,
+          "height": 72,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_light"
+            },
+            {
+              "name": "displayWidth",
+              "type": "int",
+              "value": 72
+            },
+            {
+              "name": "displayHeight",
+              "type": "int",
+              "value": 72
+            },
+            {
+              "name": "depth",
+              "type": "int",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "id": 12,
+          "name": "light_e",
+          "type": "light",
+          "x": 539,
+          "y": 709,
+          "width": 72,
+          "height": 72,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_light"
+            },
+            {
+              "name": "displayWidth",
+              "type": "int",
+              "value": 72
+            },
+            {
+              "name": "displayHeight",
+              "type": "int",
+              "value": 72
+            },
+            {
+              "name": "depth",
+              "type": "int",
+              "value": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "collision",
+      "type": "objectgroup",
+      "draworder": "topdown",
+      "opacity": 1,
+      "visible": true,
+      "x": 0,
+      "y": 0,
+      "objects": [
+        {
+          "id": 13,
+          "name": "west_vault",
+          "type": "blocker",
+          "x": 78,
+          "y": 300,
+          "width": 92,
+          "height": 210,
+          "rotation": 0,
+          "visible": true,
+          "properties": []
+        },
+        {
+          "id": 14,
+          "name": "east_vault",
+          "type": "blocker",
+          "x": 510,
+          "y": 300,
+          "width": 92,
+          "height": 210,
+          "rotation": 0,
+          "visible": true,
+          "properties": []
+        },
+        {
+          "id": 15,
+          "name": "south_step_w",
+          "type": "blocker",
+          "x": 70,
+          "y": 760,
+          "width": 120,
+          "height": 40,
+          "rotation": 0,
+          "visible": true,
+          "properties": []
+        },
+        {
+          "id": 16,
+          "name": "south_step_e",
+          "type": "blocker",
+          "x": 490,
+          "y": 760,
+          "width": 120,
+          "height": 40,
+          "rotation": 0,
+          "visible": true,
+          "properties": []
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "hazards",
+      "type": "objectgroup",
+      "draworder": "topdown",
+      "opacity": 1,
+      "visible": true,
+      "x": 0,
+      "y": 0,
+      "objects": [
+        {
+          "id": 17,
+          "name": "ring_n",
+          "type": "hazard_lane",
+          "x": 250,
+          "y": 250,
+          "width": 180,
+          "height": 70,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "order",
+              "type": "int",
+              "value": 0
+            },
+            {
+              "name": "cycleGroup",
+              "type": "string",
+              "value": "ring"
+            },
+            {
+              "name": "telegraphMs",
+              "type": "int",
+              "value": 900
+            },
+            {
+              "name": "activeMs",
+              "type": "int",
+              "value": 240
+            },
+            {
+              "name": "idleMs",
+              "type": "int",
+              "value": 720
+            },
+            {
+              "name": "damage",
+              "type": "int",
+              "value": 5
+            },
+            {
+              "name": "startDelayMs",
+              "type": "int",
+              "value": 1400
+            },
+            {
+              "name": "color",
+              "type": "string",
+              "value": "#b9abef"
+            }
+          ]
+        },
+        {
+          "id": 18,
+          "name": "ring_e",
+          "type": "hazard_lane",
+          "x": 430,
+          "y": 330,
+          "width": 78,
+          "height": 170,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "order",
+              "type": "int",
+              "value": 1
+            },
+            {
+              "name": "cycleGroup",
+              "type": "string",
+              "value": "ring"
+            },
+            {
+              "name": "telegraphMs",
+              "type": "int",
+              "value": 900
+            },
+            {
+              "name": "activeMs",
+              "type": "int",
+              "value": 240
+            },
+            {
+              "name": "idleMs",
+              "type": "int",
+              "value": 720
+            },
+            {
+              "name": "damage",
+              "type": "int",
+              "value": 5
+            },
+            {
+              "name": "startDelayMs",
+              "type": "int",
+              "value": 1400
+            }
+          ]
+        },
+        {
+          "id": 19,
+          "name": "ring_s",
+          "type": "hazard_lane",
+          "x": 250,
+          "y": 500,
+          "width": 180,
+          "height": 70,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "order",
+              "type": "int",
+              "value": 2
+            },
+            {
+              "name": "cycleGroup",
+              "type": "string",
+              "value": "ring"
+            },
+            {
+              "name": "telegraphMs",
+              "type": "int",
+              "value": 900
+            },
+            {
+              "name": "activeMs",
+              "type": "int",
+              "value": 240
+            },
+            {
+              "name": "idleMs",
+              "type": "int",
+              "value": 720
+            },
+            {
+              "name": "damage",
+              "type": "int",
+              "value": 5
+            },
+            {
+              "name": "startDelayMs",
+              "type": "int",
+              "value": 1400
+            }
+          ]
+        },
+        {
+          "id": 20,
+          "name": "ring_w",
+          "type": "hazard_lane",
+          "x": 172,
+          "y": 330,
+          "width": 78,
+          "height": 170,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "order",
+              "type": "int",
+              "value": 3
+            },
+            {
+              "name": "cycleGroup",
+              "type": "string",
+              "value": "ring"
+            },
+            {
+              "name": "telegraphMs",
+              "type": "int",
+              "value": 900
+            },
+            {
+              "name": "activeMs",
+              "type": "int",
+              "value": 240
+            },
+            {
+              "name": "idleMs",
+              "type": "int",
+              "value": 720
+            },
+            {
+              "name": "damage",
+              "type": "int",
+              "value": 5
+            },
+            {
+              "name": "startDelayMs",
+              "type": "int",
+              "value": 1400
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "name": "spawns",
+      "type": "objectgroup",
+      "draworder": "topdown",
+      "opacity": 1,
+      "visible": true,
+      "x": 0,
+      "y": 0,
+      "objects": [
+        {
+          "id": 21,
+          "name": "player",
+          "type": "player_spawn",
+          "x": 340,
+          "y": 760,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": []
+        },
+        {
+          "id": 22,
+          "name": "sentinel",
+          "type": "enemy",
+          "x": 340,
+          "y": 355,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "enemyType",
+              "type": "string",
+              "value": "sentinel"
+            },
+            {
+              "name": "hp",
+              "type": "int",
+              "value": 39
+            },
+            {
+              "name": "damage",
+              "type": "int",
+              "value": 6
+            },
+            {
+              "name": "wave",
+              "type": "int",
+              "value": 0
+            },
+            {
+              "name": "spawnWhen",
+              "type": "string",
+              "value": "start"
+            },
+            {
+              "name": "delayMs",
+              "type": "int",
+              "value": 900
+            }
+          ]
+        },
+        {
+          "id": 23,
+          "name": "shooter_w",
+          "type": "enemy",
+          "x": 210,
+          "y": 530,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "enemyType",
+              "type": "string",
+              "value": "shooter"
+            },
+            {
+              "name": "hp",
+              "type": "int",
+              "value": 14
+            },
+            {
+              "name": "damage",
+              "type": "int",
+              "value": 3
+            },
+            {
+              "name": "wave",
+              "type": "int",
+              "value": 0
+            },
+            {
+              "name": "spawnWhen",
+              "type": "string",
+              "value": "start"
+            },
+            {
+              "name": "delayMs",
+              "type": "int",
+              "value": 1200
+            }
+          ]
+        },
+        {
+          "id": 24,
+          "name": "shooter_e",
+          "type": "enemy",
+          "x": 490,
+          "y": 530,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "enemyType",
+              "type": "string",
+              "value": "shooter"
+            },
+            {
+              "name": "hp",
+              "type": "int",
+              "value": 14
+            },
+            {
+              "name": "damage",
+              "type": "int",
+              "value": 3
+            },
+            {
+              "name": "wave",
+              "type": "int",
+              "value": 0
+            },
+            {
+              "name": "spawnWhen",
+              "type": "string",
+              "value": "start"
+            },
+            {
+              "name": "delayMs",
+              "type": "int",
+              "value": 1400
+            }
+          ]
+        },
+        {
+          "id": 25,
+          "name": "chaser_reinf",
+          "type": "enemy",
+          "x": 340,
+          "y": 640,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "enemyType",
+              "type": "string",
+              "value": "chaser"
+            },
+            {
+              "name": "hp",
+              "type": "int",
+              "value": 13
+            },
+            {
+              "name": "damage",
+              "type": "int",
+              "value": 3
+            },
+            {
+              "name": "wave",
+              "type": "int",
+              "value": 1
+            },
+            {
+              "name": "spawnWhen",
+              "type": "string",
+              "value": "elapsed"
+            },
+            {
+              "name": "elapsedMs",
+              "type": "int",
+              "value": 3200
+            },
+            {
+              "name": "delayMs",
+              "type": "int",
+              "value": 400
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "name": "pacing",
+      "type": "objectgroup",
+      "draworder": "topdown",
+      "opacity": 1,
+      "visible": true,
+      "x": 0,
+      "y": 0,
+      "objects": [
+        {
+          "id": 26,
+          "name": "wave0",
+          "type": "wave",
+          "x": 40,
+          "y": 40,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "wave",
+              "type": "int",
+              "value": 0
+            },
+            {
+              "name": "spawnWhen",
+              "type": "string",
+              "value": "start"
+            },
+            {
+              "name": "note",
+              "type": "string",
+              "value": "Lockdown engaged"
+            }
+          ]
+        },
+        {
+          "id": 27,
+          "name": "wave1",
+          "type": "wave",
+          "x": 40,
+          "y": 64,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true,
+          "properties": [
+            {
+              "name": "wave",
+              "type": "int",
+              "value": 1
+            },
+            {
+              "name": "spawnWhen",
+              "type": "string",
+              "value": "elapsed"
+            },
+            {
+              "name": "elapsedMs",
+              "type": "int",
+              "value": 3200
+            },
+            {
+              "name": "note",
+              "type": "string",
+              "value": "Flank contact"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "nextlayerid": 8,
+  "nextobjectid": 28,
+  "orientation": "orthogonal",
+  "renderorder": "right-down",
+  "tiledversion": "1.11.2",
+  "tileheight": 32,
+  "tilesets": [
+    {
+      "columns": 0,
+      "firstgid": 1,
+      "grid": {
+        "orientation": "orthogonal",
+        "width": 1,
+        "height": 1
+      },
+      "margin": 0,
+      "name": "relay_frontier_props",
+      "spacing": 0,
+      "tilecount": 22,
+      "tileheight": 128,
+      "tilewidth": 128,
+      "tiles": [
+        {
+          "id": 0,
+          "image": "../relay_fringe_01/relay_floor.webp",
+          "imagewidth": 1254,
+          "imageheight": 1254,
+          "type": "rf_outpost_deck",
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf_outpost_deck"
+            }
+          ]
+        },
+        {
+          "id": 1,
+          "image": "../relay_fringe_02/AH_RF02_005_Floor_Tile_V01_Chunk_01.png",
+          "imagewidth": 6326,
+          "imageheight": 3218,
+          "type": "rf02_floor_01",
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_floor_01"
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "image": "../relay_fringe_02/AH_RF02_005_Floor_Tile_V01_Chunk_03.png",
+          "imagewidth": 4236,
+          "imageheight": 3219,
+          "type": "rf02_floor_03",
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_floor_03"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "image": "../relay_fringe_02/AH_RF02_017_Relay_Vault_Floor_V01.png",
+          "imagewidth": 1504,
+          "imageheight": 1504,
+          "type": "rf02_vault_floor",
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_vault_floor"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "image": "../relay_fringe_02/AH_RFP_031_Steel_Crate_V01.png",
+          "imagewidth": 1504,
+          "imageheight": 1504,
+          "type": "rf02_crate",
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_crate"
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "image": "../relay_fringe_02/AH_RFP_028_Broken_Terminal_V01.png",
+          "imagewidth": 1456,
+          "imageheight": 1555,
+          "type": "rf02_terminal",
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_terminal"
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "image": "../relay_fringe_02/AH_RF02_006_Floor_Conduit_V01.png",
+          "imagewidth": 1844,
+          "imageheight": 1228,
+          "type": "rf02_conduit",
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_conduit"
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "image": "../relay_fringe_02/AH_RF02_012_Damaged_Machinery_V01.png",
+          "imagewidth": 1504,
+          "imageheight": 1504,
+          "type": "rf02_machinery",
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_machinery"
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "image": "../relay_fringe_02/AH_RF02_016_Relay_Vault_Wall_V01.png",
+          "imagewidth": 1943,
+          "imageheight": 1165,
+          "type": "rf02_vault_wall",
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_vault_wall"
+            }
+          ]
+        },
+        {
+          "id": 9,
+          "image": "../relay_fringe_02/AH_RF02_018_Relay_Pedestal_V01.png",
+          "imagewidth": 1476,
+          "imageheight": 1534,
+          "type": "rf02_pedestal",
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_pedestal"
+            }
+          ]
+        },
+        {
+          "id": 10,
+          "image": "../relay_fringe_02/AH_RFP_027_Generator_V01.png",
+          "imagewidth": 1844,
+          "imageheight": 1228,
+          "type": "rf02_generator",
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_generator"
+            }
+          ]
+        },
+        {
+          "id": 11,
+          "image": "../relay_fringe_02/AH_RFP_043_Cyan_Signal_Light_V01.png",
+          "imagewidth": 1504,
+          "imageheight": 1504,
+          "type": "rf02_light",
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_light"
+            }
+          ]
+        },
+        {
+          "id": 12,
+          "image": "../relay_fringe_02/AH_RFP_039_Warning_Stripe_V01.png",
+          "imagewidth": 2606,
+          "imageheight": 868,
+          "type": "rf02_warning",
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_warning"
+            }
+          ]
+        },
+        {
+          "id": 13,
+          "image": "../relay_fringe_02/AH_RF02_010_Surge_Lane_Emitter_V01.png",
+          "imagewidth": 1504,
+          "imageheight": 1504,
+          "type": "rf02_surge_emitter",
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_surge_emitter"
+            }
+          ]
+        },
+        {
+          "id": 14,
+          "image": "../relay_fringe_02/AH_RF02_011_Hazard_Floor_Marking_V01.png",
+          "imagewidth": 1504,
+          "imageheight": 1504,
+          "type": "rf02_hazard_marking",
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_hazard_marking"
+            }
+          ]
+        },
+        {
+          "id": 15,
+          "image": "../relay_fringe_02/AH_RF02_001_Carrier_Entry_V01.png",
+          "imagewidth": 1844,
+          "imageheight": 1228,
+          "type": "rf02_carrier",
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_carrier"
+            }
+          ]
+        },
+        {
+          "id": 16,
+          "image": "../relay_fringe_02/AH_RF02_015_Relay_Vault_Entrance_V01.png",
+          "imagewidth": 1844,
+          "imageheight": 1228,
+          "type": "rf02_vault",
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_vault"
+            }
+          ]
+        },
+        {
+          "id": 17,
+          "image": "../relay_fringe_02/AH_RFP_033_Fractured_Barrier_V01.png",
+          "imagewidth": 1844,
+          "imageheight": 1228,
+          "type": "rf02_barrier",
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_barrier"
+            }
+          ]
+        },
+        {
+          "id": 18,
+          "image": "../relay_fringe_02/AH_RF02_021_Debris_V01.png",
+          "imagewidth": 1844,
+          "imageheight": 1228,
+          "type": "rf02_debris",
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_debris"
+            }
+          ]
+        },
+        {
+          "id": 19,
+          "image": "../relay_fringe_02/AH_RF02_002_Industrial_Wall_Segment_V01.png",
+          "imagewidth": 1844,
+          "imageheight": 1228,
+          "type": "rf02_wall",
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_wall"
+            }
+          ]
+        },
+        {
+          "id": 20,
+          "image": "../relay_fringe_02/AH_RFP_029_Collapsed_Support_V01.png",
+          "imagewidth": 1844,
+          "imageheight": 1228,
+          "type": "rf02_support",
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_support"
+            }
+          ]
+        },
+        {
+          "id": 21,
+          "image": "../relay_fringe_02/AH_RF02_013_Cache_Container_V01.png",
+          "imagewidth": 1844,
+          "imageheight": 1228,
+          "type": "rf02_cache",
+          "properties": [
+            {
+              "name": "textureKey",
+              "type": "string",
+              "value": "rf02_cache"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tilewidth": 32,
+  "type": "map",
+  "version": "1.10",
+  "width": 22,
+  "properties": [
+    {
+      "name": "encounterId",
+      "type": "string",
+      "value": "rf_tiled_vault_ring"
+    },
+    {
+      "name": "displayName",
+      "type": "string",
+      "value": "Vault Ring Lockdown"
+    },
+    {
+      "name": "goal",
+      "type": "string",
+      "value": "Defeat the Vault Sentinel"
+    },
+    {
+      "name": "tip",
+      "type": "string",
+      "value": "Circle the pedestal. Pulse segments fire around the ring."
+    },
+    {
+      "name": "worldWidth",
+      "type": "int",
+      "value": 680
+    },
+    {
+      "name": "worldHeight",
+      "type": "int",
+      "value": 900
+    },
+    {
+      "name": "tint",
+      "type": "string",
+      "value": "#c0b8ff"
+    },
+    {
+      "name": "ambience",
+      "type": "string",
+      "value": "#bca1ff"
+    },
+    {
+      "name": "schema",
+      "type": "string",
+      "value": "relay-frontier-tiled-v1"
+    }
+  ]
+}
