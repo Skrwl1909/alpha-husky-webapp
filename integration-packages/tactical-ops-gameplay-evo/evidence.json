@@ -1,0 +1,52 @@
+{
+  "baselineFe": "b36f0424da9e2b3badd8009cb7a44d02a23bcd80",
+  "baselineBe": "d6249e39283ad6385f0da5f824e76f9d7ab58695",
+  "branch": "cursor/tactical-ops-gameplay-evo-70b5",
+  "intervention": "pack-focus-v1",
+  "flag": {
+    "name": "window.__AH_TACTICAL_GAMEPLAY_EVO__",
+    "default": false
+  },
+  "coreGameplayVersion": {
+    "baseline": 4,
+    "candidate": 5,
+    "legacyUnchanged": true
+  },
+  "worker": {
+    "file": "tactical_gameplay_evo_v5_903e4c1b50956e474fc400d9c3bb6d3f5772bbd971d44f059d934700636ae066.cjs",
+    "sha256": "903e4c1b50956e474fc400d9c3bb6d3f5772bbd971d44f059d934700636ae066"
+  },
+  "rules": {
+    "verify": "PASS",
+    "flagDefaultOff": true,
+    "baselineDeterministic": true,
+    "interceptOwnerOpening": "ally-02",
+    "holdOwnerOpening": "alpha"
+  },
+  "regression": {
+    "verify_tactical_intercept_agency": "PASS",
+    "verify_tactical_ops_vnext_scheduler": "PASS",
+    "verify_tactical_depth01_combat": "PASS"
+  },
+  "balance": {
+    "intercept": {
+      "A": { "n": 30, "wins": 28, "winRate": 0.933, "avgRounds": 3.43, "avgDamage": 0.97, "policiesWinning": ["objective", "break-support", "blockade"] },
+      "B": { "n": 30, "wins": 28, "winRate": 0.933, "avgRounds": 3.43, "avgDamage": 19.6, "policiesWinning": ["objective", "break-support", "blockade"] }
+    },
+    "hold": {
+      "A": { "n": 30, "wins": 28, "winRate": 0.933, "avgRounds": 8.93, "avgDamage": 10.63, "policiesWinning": ["objective", "break-support", "peel"] },
+      "B": { "n": 30, "wins": 29, "winRate": 0.967, "avgRounds": 6.8, "avgDamage": 38.3, "policiesWinning": ["objective", "break-support", "peel"] }
+    }
+  },
+  "mobile": {
+    "viewports": [320, 390, 430],
+    "overflow": 0,
+    "battlesLoaded": true,
+    "packFocusCueOnB": true,
+    "killSwitchHidesCue": true,
+    "reducedMotion320": true,
+    "dockTouchTargetsMinPx": 44,
+    "existingGridHitWidthPx": { "320": 22, "390": 27, "430": 30 },
+    "note": "Grid/unit hit cells inherit current 10x7 production geometry. Command dock and preview chrome meet 44px."
+  }
+}

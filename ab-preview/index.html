@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Alpha Husky Tactical Ops · Gameplay Evolution A/B</title>
+  <style>
+    html,body{margin:0;background:#071018;color:#e8eef6;font-family:Arial,sans-serif}
+    #abChrome{position:fixed;top:0;left:0;right:0;z-index:4000;display:flex;flex-wrap:wrap;gap:6px;padding:8px;background:#0b1722;border-bottom:1px solid #234}
+    #abChrome button,#abChrome select{min-height:44px;min-width:44px;padding:8px 10px;border:1px solid #3a5368;border-radius:8px;background:#132433;color:#e8eef6;font:700 12px/1.2 Arial}
+    #abChrome button[aria-pressed="true"]{background:#1f4d3a;border-color:#7dcea0}
+    #abChrome .note{flex:1 1 180px;align-self:center;font:600 11px/1.3 Arial;color:#c5d4e4}
+    #tacticalOpsRoot{width:100%;min-height:100dvh;box-sizing:border-box;padding-top:118px}
+    #tacticalOpsRoot[data-open="1"]{display:block}
+    @media (max-width:360px){
+      #abChrome .note{display:none}
+      #tacticalOpsRoot{padding-top:108px}
+    }
+  </style>
+</head>
+<body>
+  <div id="abChrome" role="toolbar" aria-label="A/B preview controls">
+    <button type="button" id="armA" aria-pressed="true">A · Baseline v4</button>
+    <button type="button" id="armB" aria-pressed="false">B · Pack Focus v5</button>
+    <select id="mission" aria-label="Field Operation">
+      <option value="field-relay-intercept">Relay Intercept</option>
+      <option value="field-relay-hold">Relay Hold</option>
+    </select>
+    <select id="preset" aria-label="Player preset">
+      <option value="early-offense">Early · CNC + SHADOW</option>
+      <option value="intermediate-offense">Intermediate · Offense</option>
+      <option value="veteran-offense">Veteran · Offense</option>
+      <option value="intermediate-control">Intermediate · Control / Support</option>
+      <option value="veteran-pet">Veteran · CNC + PET</option>
+    </select>
+    <button type="button" id="redeploy">Redeploy</button>
+    <span class="note" id="abNote">Combat Experience V2 on. Same seeds, rewards, and controls. A is exact baseline combat. B adds Pack Focus.</span>
+  </div>
+  <div id="tacticalOpsRoot" data-open="1"><div id="mount" style="height:100%"></div></div>
+  <script>
+    window.__AH_TACTICAL_FX_V2__ = true;
+    window.__AH_TACTICAL_GAMEPLAY_EVO__ = false;
+  </script>
+  <script type="module" src="./src/main.tsx"></script>
+</body>
+</html>

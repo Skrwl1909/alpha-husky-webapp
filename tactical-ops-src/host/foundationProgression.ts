@@ -24,6 +24,7 @@ import { parseCombatProfileV3, type TacticalCombatProfileV3 } from "../combat/co
 import type { RecoverCommand, RecoverView } from "../combat/recoverAuthority";
 import {campaignObjective,parseAuthority,ONLINE_OBJECTIVE,type RunAuthority} from './operationAuthority';
 import {parseAcceptedPower,parseAcceptedPowerDisplay,type AcceptedPower} from "./acceptedPower";
+import {readTacticalGameplayEvoFlag, GAMEPLAY_EVO_CORE_VERSION} from "../combat/gameplayEvoFlag";
 
 export type FoundationStage =
   | "solo-1"
@@ -741,7 +742,7 @@ export async function startOperationMission(
     { requestId, expectedRevision, missionId, ...(!chapterMode && campaignReplay ? {campaignReplay} : {}), ...(missionRevision ? {missionRevision} : {}), ...(masteryVersion ? {masteryVersion} : {}), ...(squadIds ? { squadIds } : {}),
       ...(fieldOptions ? { fieldOptions } : {}), ...(rulesetVersion ? { rulesetVersion } : {}),
       ...(!chapterMode && chapterIntelVersion ? {chapterIntelVersion} : {}),
-      ...(!chapterMode && ONLINE_OBJECTIVE[missionId] ? {recoverAuthorityVersion: 1, ...(campaignReplay ? {} : {coreGameplayVersion: evergreenClient===4?4:evergreenClient===3?3:evergreenClient?2:1})} : {}) });
+      ...(!chapterMode && ONLINE_OBJECTIVE[missionId] ? {recoverAuthorityVersion: 1, ...(campaignReplay ? {} : {coreGameplayVersion: readTacticalGameplayEvoFlag() ? GAMEPLAY_EVO_CORE_VERSION : evergreenClient===4?4:evergreenClient===3?3:evergreenClient?2:1})} : {}) });
   const run = response.run;
   if (!run || typeof run !== "object") throw new FoundationProgressionError("invalid_progression_response");
   const value = run as Record<string, unknown>;

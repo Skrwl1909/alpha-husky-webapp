@@ -1,0 +1,14 @@
+{
+  "sourceCommit": "b36f0424da9e2b3badd8009cb7a44d02a23bcd80",
+  "file": "tactical_gameplay_evo_v5_903e4c1b50956e474fc400d9c3bb6d3f5772bbd971d44f059d934700636ae066.cjs",
+  "alias": "tactical_gameplay_evo_v5.cjs",
+  "sha256": "903e4c1b50956e474fc400d9c3bb6d3f5772bbd971d44f059d934700636ae066",
+  "bytes": 110200,
+  "coreGameplayVersion": 5,
+  "rulesetVersion": "tactical-intent-vnext.0",
+  "missions": [
+    "field-relay-intercept",
+    "field-relay-hold"
+  ],
+  "status": "LOCAL_CANDIDATE_ONLY"
+}

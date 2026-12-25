@@ -55,6 +55,8 @@ import { fieldWindow } from "../data/livingBattlefield";
 import { confirmedRunCombatPower } from "./runCombatPower";
 import { skillEffectView } from "./skillEffectView";
 import { supportCooldownExtra } from "../combat/missionRules";
+import { readTacticalGameplayEvoFlag } from "../combat/gameplayEvoFlag";
+import { packFocusActive, packFocusOwner, gameplayEvoApplies } from "../combat/gameplayEvoPolicy";
 
 const PRESENTATION = {
   battlefield: "/images/tactical_ops/presentation/tactical_ops_battlefield_backdrop.png",
@@ -199,6 +201,7 @@ export function Token({
   arriving = false,
   hitReacting = false,
   threatened = false,
+  packFocus = false,
   travelGhost = false,
   shownHp,
   facingTarget,
@@ -229,6 +232,7 @@ export function Token({
   arriving?: boolean;
   hitReacting?: boolean;
   threatened?: boolean;
+  packFocus?: boolean;
   travelGhost?: boolean;
   shownHp?: number;
   facingTarget?: FacingCell;
@@ -454,6 +458,7 @@ export function Token({
       {!arena && !selected && !unit.defeated && hp > 0 && !travelGhost && !hitReacting
         ? <span className="t-field-ownership" data-goal={missionTarget || undefined} aria-hidden="true"><OwnershipGlyph kind={affiliation.kind} /></span> : null}
       {threatened && !unit.defeated ? <span className="t-p2-threat-marker" aria-hidden="true">!</span> : null}
+      {packFocus && !unit.defeated ? <span className="t-pack-focus-marker" aria-hidden="true">FOCUS</span> : null}
       {targeting && validTarget && !unit.defeated ? (
         <span className={`t-target-reticle ${unit.team}`} aria-hidden="true">
           <i /><i /><i /><i />
@@ -946,6 +951,8 @@ export function BattleScreen() {
   const deadMarker=deadAir?.phase==="inspect"?deadAir.terminal:deadAir?.phase==="pickup"?deadAir.key:deadAir?.phase==="extract"?deadAir.extraction:null;
 
   const selectedMission = useBattleStore((s) => s.selectedMissionId);
+  const packFocusOn = readTacticalGameplayEvoFlag() && gameplayEvoApplies(selectedMission || "") && packFocusActive(battle);
+  const packFocusUnit = packFocusOn ? packFocusOwner(battle) : null;
   const presentationRun = useBattleStore(s=>s.currentRunKey);
   useEffect(()=>warmHowlPressure(),[presentationRun]);
   const rc4 = useRC4CombatPresentation(selectedMission===DEAD_AIR_ID?presentationRun:null);
@@ -1088,6 +1095,7 @@ export function BattleScreen() {
       data-decision={presentation.mode}
       data-accepted-threats={presentation.threats.length || undefined}
       data-tactical-fx-v2={fxV2Mode === "off" ? undefined : fxV2Mode}
+      data-pack-focus={packFocusUnit ? packFocusUnit.id : undefined}
       data-initiative-count={fxV2Mode === "off" ? undefined : initiativeQueue.length || undefined}
     >
       <CounterstrikeSignal/>
@@ -1126,6 +1134,7 @@ export function BattleScreen() {
             </small> : null}
             {presentation.mode === "REACT" && presentation.threatenedAllyNames.length
               ? <small className="t-p2-threat-readout">AT RISK · {presentation.threatenedAllyNames.join(" / ")}</small> : null}
+            {packFocusUnit ? <small className="t-pack-focus-readout">PACK FOCUS · {packFocusUnit.name} · guard, peel, or break the shooter</small> : null}
             {presentation.targeting && aimedEffect ? <small>{[aimedEffect.geometry, ...aimedEffect.effects].join(" · ")}</small> : null}
             {presentation.mode === "REACT" && presentation.result ? <small className="t-command-confirmation">{presentation.result}</small> : null}
           </div>
@@ -1255,6 +1264,7 @@ export function BattleScreen() {
                   raisedCaption={raisedCaptions.has(u.id)} captionNudge={enemyCaptionNudge(u,captionActive)} relit={relit} hybrid={hybrid} breathe={standardHybrid&&!busy}
                   selected={u.id === activeId}
                   threatened={presentation.threatenedAllyIds.includes(u.id)}
+                  packFocus={packFocusUnit?.id === u.id}
                   validTarget={presentation.targetIds.includes(u.id)}
                   targeting={presentation.targeting}
                   attacking={u.id === attackingId || enemyScene?.actorId === u.id}
