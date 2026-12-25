@@ -22,7 +22,7 @@
     const query = new URLSearchParams(location.search).get("livingHero");
     if (query === "0") return false;
     if (query === "1") return true;
-    try { return localStorage.getItem("ah_living_hero") === "1"; } catch (_) { return false; }
+    try { const setting = localStorage.getItem("ah_living_hero"); return setting === null || setting === "1"; } catch (_) { return false; }
   }
   function same(a,b) {
     return !!a && !!b && a.key === b.key && a.src === b.src && a.uid === b.uid &&
