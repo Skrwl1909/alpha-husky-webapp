@@ -51,7 +51,7 @@
   var returnRegistered = false; // nonsecret tab-only receipt of successful registration/resume
   var generation = 0;
   var expiresTimer;
-  var logoutConfirm = false;
+  var logoutPending = false;
   var differentConfirm = false;
   var allowDifferent = false;
   var securityHosts = new Set();
@@ -231,7 +231,7 @@
     updateSecurity();
   }
   async function expired(expectedToken = token, confirmed = false) {
-    if (!returning || !ready || expectedToken!==token || (!confirmed && Date.now()<expiresAt)) return false;
+    if (!returning || !ready || logoutPending || expectedToken!==token || (!confirmed && Date.now()<expiresAt)) return false;
     if (canonicalId) saveHint(canonicalId);
     clear();
     phase="checking";
@@ -241,20 +241,27 @@
     if(prior) void prior.then(()=>{if(!ready) void startReturn();}); else void startReturn();
     return true;
   }
-  async function logout(confirmed = false, savedOnly = false) {
-    if (!returning || capable!==true || busy || returnFlight) return false;
-    if (!confirmed) { logoutConfirm=true; updateSecurity(); render(); return false; }
-    if (!global.confirm("Sign out of this browser? You may need a previously saved recovery method or linked Google account to return. Your character and progress will not be deleted.")) { logoutConfirm=false; updateSecurity(); return false; }
-    busy=true; const own=++generation, id=canonicalId || hint()?.gameUserId;
+  async function logout(confirmed = false, savedOnly = false, protectedAccount = false) {
+    if (!returning || capable!==true || busy || returnFlight || !confirmed) return false;
+    const warning = protectedAccount || savedOnly
+      ? "Sign out of this browser? Use your existing sign-in or recovery method to return."
+      : "Before signing out: account protection was not confirmed. Without your saved recovery code or a linked account you may lose access. Cancel to protect your account first, or continue only if you can recover it.";
+    if (!global.confirm(warning+" Your character, Google link, wallet and progress will not be deleted or disconnected.")) return false;
+    busy=true; logoutPending=true; notice="Signing out securely…"; updateSecurity();
+    const own=++generation, id=canonicalId || hint()?.gameUserId;
     const out=await returnRequest("/logout",savedOnly?{}:(id?{expected_game_user_id:id}:{}),savedOnly?"":token);
-    busy=false; logoutConfirm=false;
+    logoutPending=false; busy=false;
     if (own!==generation) return false;
     if (!out.ok) {
       notice="Sign-out was not confirmed. Your existing access has not been cleared. Retry when connected.";
       updateSecurity(); render(); return false;
     }
     clear(); if (id) saveHint(id,true);
-    phase="signed-out"; clearPresentation(); render(); updateSecurity(); return true;
+    phase="signed-out"; clearPresentation(); render(); updateSecurity();
+    // Replace the live document after server revocation; no private in-memory
+    // gameplay state or mounted account UI may survive a successful sign-out.
+    global.location.reload();
+    return true;
   }
   function updateSecurity() {
     for (const update of Array.from(securityHosts)) { if (!update()) securityHosts.delete(update); }
@@ -274,16 +281,21 @@
     const privacy=el("a",{href:"https://alphahusky.win/privacy",target:"_blank",rel:"noopener noreferrer"},"Privacy Policy");
     privacy.style.cssText="color:inherit;text-decoration:underline";
     rememberInfo.append(global.document.createTextNode(" "),privacy);
-    const signout=el("button",{type:"button"},"Sign out of this browser");
+    const signout=el("button",{type:"button","data-account-signout":""},"Sign out of this browser");
+    const protectionWarning=el("p",{role:"note"},"Before signing out, make sure you have your saved recovery code. You can link Google below when account protection is available after onboarding. Remembering this browser is not an independent recovery method.");
+    protectionWarning.style.cssText="color:#f2cd90;font-size:13px";
+    let protectionConfirmed=false;
     const st="width:100%;min-height:44px;margin-top:8px;padding:10px;border:1px solid #718299;border-radius:10px;background:#203046;color:white";
     retry.style.cssText=signout.style.cssText=remember.style.cssText=st;
-    node.replaceChildren(heading,status,info,protection,rememberInfo,remember,retry,signout);
+    node.replaceChildren(heading,status,protectionWarning,signout,info,protection,rememberInfo,remember,retry);
     const update=()=>{
-      if (!node.isConnected || token!==scope || global.__ahAlphaAccountSession!==owner) { node.hidden=true; return false; }
+      if (!node.isConnected || !node.contains(status)) return false;
+      if (token!==scope || global.__ahAlphaAccountSession!==owner) { node.hidden=true; return false; }
       status.textContent=notice || (phase==="saved"?"Browser return was registered. Keep a recovery method for other devices.":capable===false?"Automatic browser return is not available on this build. Keep your previously saved recovery method.":phase==="checking"?"Checking saved browser access…":"This browser is not remembered. You can opt in below.");
       retry.hidden=phase==="saved" || capable!==null; retry.disabled=!!returnFlight;
       remember.hidden=capable!==true || returnRegistered; rememberInfo.hidden=remember.hidden; remember.disabled=busy||!!returnFlight;
-      signout.hidden=capable!==true; signout.disabled=busy;
+      protectionWarning.hidden=protectionConfirmed;
+      signout.hidden=capable===false; signout.disabled=busy||!!returnFlight||capable!==true;
       return true;
     };
     securityHosts.add(update); update();
@@ -296,14 +308,17 @@
         if(phase==="restore-needed"){clear();clearPresentation();render();}
       } finally {busy=false;updateSecurity();}
     });
-    signout.addEventListener("click",()=>{if(update())void logout(true);});
+    signout.addEventListener("click",()=>{if(update())void logout(true,false,protectionConfirmed);});
     // Same pre-existing private-profile protection UI, optionally enabled.
     // Existing private account state is authoritative; do not infer linked
     // status from a browser return cookie or Wallet.
     if (global.AHAccountProtectionBrowser && global.S?.apiPost)
       void global.S.apiPost("/mobile/profile/state",{}).then(p=>{
         if (!update()) return;
-        if(p?.linkedGoogle!==true) { void global.AHAccountProtectionBrowser.mount(protection,"enroll"); return; }
+        const sameAccount=String(p?.gameUserId||"")===canonicalId && !!canonicalId;
+        protectionConfirmed=sameAccount && (p?.linkedGoogle===true || p?.linkedTelegram===true);
+        update();
+        if(!sameAccount || p?.linkedGoogle!==true) { void global.AHAccountProtectionBrowser.mount(protection,"enroll"); return; }
         protection.hidden=false; const backup=el("section",{hidden:""}); protection.replaceChildren(el("p",{},"Google protection is linked to this character."),backup); void global.AHAccountProtectionBrowser.mount(backup,"issue-backup");
       }).catch(()=>{if(update())void global.AHAccountProtectionBrowser.mount(protection,"enroll");});
   }
@@ -674,7 +689,7 @@
     secureContext: () => returning,
     mountSecurity,
     onUnauthorized: function (usedToken, path) {
-      if (!returning || !ready || token!==usedToken) return;
+      if (!returning || !ready || logoutPending || token!==usedToken) return;
       // Canonical authenticated state endpoints establish invalid access.
       // Other 401s may be feature-specific; probe the existing session once
       // through the read-only account endpoint instead of retrying mutations.
@@ -695,9 +710,24 @@
     if (global.document.readyState === "loading") global.document.addEventListener("DOMContentLoaded", begin, { once: true });
     else begin();
     if (returning) {
-      global.addEventListener("pageshow",()=>{if(ready && Date.now()>=expiresAt)void expired();});
-      global.addEventListener("focus",()=>{if(ready&&Date.now()>=expiresAt)void expired();});
-      global.document.addEventListener("visibilitychange",()=>{if(!global.document.hidden&&ready&&Date.now()>=expiresAt)void expired();});
+      const checkReturnedDocument=(event)=>{
+        const next=hint();
+        // A history-restored document cannot reuse its obsolete in-memory
+        // token. Preserve a newer tab-scoped credential, if one exists.
+        if(event?.type==="pageshow" && event.persisted && ready && stored()?.token!==token) {
+          global.__ahAlphaAccountSession=null; ready=false;
+          clearPresentation(); global.location.reload(); return;
+        }
+        if(ready && !logoutPending && (next?.signedOut || next && canonicalId && canonicalId!==next.gameUserId)) {
+          clear(); phase=next.signedOut?"signed-out":"conflict";
+          notice="Browser account changed. Sign in explicitly to continue.";
+          clearPresentation(); render(); return;
+        }
+        if(ready && Date.now()>=expiresAt)void expired();
+      };
+      global.addEventListener("pageshow",checkReturnedDocument);
+      global.addEventListener("focus",checkReturnedDocument);
+      global.document.addEventListener("visibilitychange",()=>{if(!global.document.hidden)checkReturnedDocument();});
       global.addEventListener("storage", e=>{
         if(e.key!==HINT_KEY) return;
         const next=hint();

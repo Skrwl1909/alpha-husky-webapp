@@ -6775,7 +6775,7 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
       <div class="ah4-tools">
         <button class="ah4-tool" type="button" data-action="mailbox" aria-label="Open Field Mailbox" title="Field Mailbox" data-ah4-mail-entry><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3z M3 7l9 6 9-6"/></svg><span class="ah4-mail-label" aria-hidden="true">Mailbox</span><span data-ah4-mail-count hidden></span></button>
         <button class="ah4-tool lh-hero-only" type="button" data-action="share" aria-label="Open Share Studio" title="Share Studio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 13v8h16v-8"/></svg></button>
-        <button class="ah4-tool lh-hero-only" type="button" data-action="stats" aria-label="Open Settings and account sync" title="Stats &amp; Account Sync"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4l.7 3 2 .9 2.6-1.5 2 3.4-2.3 2v2.4l2.3 2-2 3.4-2.6-1.5-2 .9-.7 3h-4l-.7-3-2-.9-2.6 1.5-2-3.4 2.3-2v-2.4l-2.3-2 2-3.4 2.6 1.5 2-.9z M15 12a3 3 0 1 0-6 0 3 3 0 1 0 6 0z"/></svg></button>
+        <button class="ah4-tool lh-hero-only" type="button" data-action="settings" aria-label="Open Settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4l.7 3 2 .9 2.6-1.5 2 3.4-2.3 2v2.4l2.3 2-2 3.4-2.6-1.5-2 .9-.7 3h-4l-.7-3-2-.9-2.6 1.5-2-3.4 2.3-2v-2.4l-2.3-2 2-3.4 2.6 1.5 2-.9z M15 12a3 3 0 1 0-6 0 3 3 0 1 0 6 0z"/></svg></button>
         <button class="ah4-tool lh-command-only" type="button" data-action="arena_alerts" data-ah4-notifications hidden aria-label="Arena notification preferences" title="Arena notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18h14l-2-3v-4a5 5 0 0 0-10 0v4z M10 21h4"/></svg></button>
         <button class="ah4-tool lh-command-only" type="button" data-action="quests" aria-label="Open Quest Board" title="Quest Board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4z M4 10h16 M8 3v5 M16 3v5 M8 14h2 M14 14h2"/></svg></button>
 
@@ -7114,6 +7114,34 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
         </span>
         <span class="ah-character-go" aria-hidden="true">&rsaquo;</span>
       </button>
+    </div>
+  </div>
+</div>
+
+<!-- Settings: existing account, profile and wallet entry points, independent of character stats. -->
+<style>
+#settingsBack{box-sizing:border-box;padding-top:calc(12px + max(var(--ah-chrome-top,0px),var(--ah-safe-top,0px),env(safe-area-inset-top,0px)));}
+#settingsBack>.ah-panel{display:flex;flex-direction:column;max-height:100%;background:#0b1522;}
+#settingsBack .ah-panel-hd{flex:none;}
+#settingsBack .ah-x{min-width:44px;min-height:44px;}
+#settingsBack .ah-panel-scroll{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 14px 14px;}
+#settingsBack .ah-settings-links{display:grid;gap:8px;margin-top:12px;}
+#settingsBack .ah-settings-links button{min-height:44px;text-align:left;}
+#settingsBack [data-settings-security]{font-size:14px;line-height:1.45;}
+</style>
+<div id="settingsBack" class="ah-back" style="display:none">
+  <div class="ah-panel" role="dialog" aria-modal="true" aria-label="Settings">
+    <div class="ah-panel-hd">
+      <div class="ah-title">SETTINGS</div>
+      <button class="ah-x" data-close="settingsBack" aria-label="Close Settings" type="button">✕</button>
+    </div>
+    <div class="ah-panel-scroll">
+      <section data-settings-security hidden aria-label="Account and Security"></section>
+      <div class="ah-settings-links">
+        <button class="ah-action" data-action="field_record" type="button">Field Record · Account &amp; Sync</button>
+        <button class="ah-action" data-action="support" type="button">Wallet settings</button>
+        <button class="ah-action" data-action="arena_alerts" data-settings-alerts hidden type="button">Arena notification preferences</button>
+      </div>
     </div>
   </div>
 </div>
@@ -8272,7 +8300,7 @@ body.bc-open #ahCommunityBtn{
       document.write('<script src="/js/account_protection_browser.js?v=account-protection-v1-policy1"><\/script>');
     }
   </script>
-  <script src="/js/browser_guest_entry_v1.js?v=browser-public-entry-20261109-account-continuity-v1-consent1"></script>
+  <script src="/js/browser_guest_entry_v1.js?v=browser-public-entry-20261109-account-continuity-v1-consent1-session-safety1"></script>
   
 
   <!-- 3) Moduły JS ładowane w ustalonej kolejności -->
@@ -13387,7 +13415,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 <script>document.write('<script src="js/map_interaction_geometry.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/lunar_world.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/map_sections_v2.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1-faction-intel-v1-relay-field-v1-render-continuity-v2-hybrid-sector-sheet-v1-native-targeted-v3-active1-architecture2-utc1-light2-presence1-closure1-strategy1-runtime1') + '"><\/script>');</script>
-<script>document.write('<script src="js/player_profile.js?hero-final=1&service=1&rewardguide=hub-p3b1&identity=identity-v1&player-id=1&caption-flow=1&legacy=heart-v1&hearthkeeper=equipped&profile-nav=1&profile-shortcuts=2&frame-consistency=1&account-continuity=1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
+<script>document.write('<script src="js/player_profile.js?hero-final=1&service=1&rewardguide=hub-p3b1&identity=identity-v1&player-id=1&caption-flow=1&legacy=heart-v1&hearthkeeper=equipped&profile-nav=1&profile-shortcuts=3&frame-consistency=1&account-continuity=1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="js/field_record.js?hero-final=1&service=1&profile-nav=1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script src="js/mailbox.js?v=hero-p0-field-defense-report-v1-command-hub-v4-heart-v1-field-guides-v1"></script>
 <script>document.write('<script src="js/campaign.js?v=hero-identity-final-startup-' + encodeURIComponent(window.WEBAPP_VER + "-archive-honors-v1") + '"><\/script>');</script>
@@ -13876,7 +13904,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 <script>document.write('<script src="/js/hub_premium.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-first-impression-v1-field-guides-v1-living-hero-v1-chamber-v1-identity-final-adaptive-atmosphere-parity-v2-impact-preflight1-runtime1"><\/script>');</script>
 <script type="module" src="/js/hero_atmosphere.mjs?v=2"></script>
 <script>document.write('<script src="/js/reward_guide_shell.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-p3c2-loot-authority-v1"><\/script>');</script>
-<script>document.write('<script src="/js/home_nav.js?v=hero-functional-parity-v2-arena-engagement-v1-pet-entry-v1-' + encodeURIComponent(window.WEBAPP_VER) + '-first-impression-v1"><\/script>');</script>
+<script>document.write('<script src="/js/home_nav.js?v=hero-functional-parity-v2-arena-engagement-v1-pet-entry-v1-settings1-' + encodeURIComponent(window.WEBAPP_VER) + '-first-impression-v1"><\/script>');</script>
 <script>document.write('<script src="/js/discovery_guide.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1') + '"><\/script>');</script>
 <script>document.write('<script src="/js/scout_guide.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="/js/first_session_spine.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-clear-next-step-b"><\/script>');</script>
