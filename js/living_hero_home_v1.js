@@ -28,9 +28,23 @@
     return !!a && !!b && a.key === b.key && a.src === b.src && a.uid === b.uid &&
       a.scope.length === b.scope.length && a.scope.every((v,i) => v === b.scope[i]);
   }
+  // The global lite class is a layout policy: index.html applies it to
+  // every touch device / <=768px viewport, not just slow hardware. Keep
+  // that policy intact; use a small, Home-only rendering budget instead.
+  function mobileLayout() {
+    return !!(window.matchMedia?.("(pointer: coarse)")?.matches ||
+      window.matchMedia?.("(max-width: 768px)")?.matches);
+  }
+  function constrained() {
+    const lite = document.documentElement.classList.contains("ah-perf-lite") ||
+      document.body.classList.contains("ah-perf-lite");
+    const memory = Number(navigator.deviceMemory || 0);
+    const cores = Number(navigator.hardwareConcurrency || 0);
+    return !!(navigator.connection?.saveData || (memory > 0 && memory <= 2) ||
+      (cores > 0 && cores <= 2) || (lite && !mobileLayout()));
+  }
   function desired() {
-    if (!enabled() || suspended || document.hidden || media?.matches ||
-        document.documentElement.classList.contains("ah-perf-lite") || document.body.classList.contains("ah-perf-lite") ||
+    if (!enabled() || suspended || document.hidden || media?.matches || constrained() ||
         !document.body.classList.contains("ah-home-active") ||
         root.dataset.open !== "1" || root.dataset.homeView !== "hero" ||
         root.inert || stage.closest("[inert]") || stage.dataset.art !== "ready" ||
@@ -48,6 +62,7 @@
   function showPoster() { tap.removeAttribute("data-ah-living-rendered"); }
   function release(entry) {
     if (!entry) return;
+    if (entry.budgetProbe) clearTimeout(entry.budgetProbe);
     try { entry.instance?.destroy(); } catch (_) {}
     entry.canvas?.remove();
     if (entry.canvas) entry.canvas.width = entry.canvas.height = 0;
@@ -102,7 +117,7 @@
       Object.assign(canvas.style,{position:"absolute",pointerEvents:"none",visibility:"hidden",display:"block"});
       tap.insertBefore(canvas,root.querySelector("[data-lh-neutral]"));
       entry.instance = runtime.mount({ canvas, skinDir:base+"skins/"+target.key,
-        emissive:true, autoStart:false, respectMediaQuery:true, dpr:Math.min(window.devicePixelRatio || 1,2) });
+        emissive:true, autoStart:false, respectMediaQuery:true, dpr:Math.min(window.devicePixelRatio || 1,mobileLayout() ? 1 : 2) });
       await entry.instance.ready;
       const metrics = entry.instance.getMetrics(), rig = entry.instance.getRig();
       // A rejected Promise.all in the immutable runtime may leave sibling
@@ -119,6 +134,16 @@
       canvas.style.visibility = "visible";
       entry.instance.start();
       tap.setAttribute("data-ah-living-rendered","");
+      // One bounded post-mount measurement; a slow device keeps its poster.
+      // No continuous sampling, no extra animation loop or retry storm.
+      if (mobileLayout()) entry.budgetProbe = setTimeout(() => {
+        if (active !== entry || !same(target, desired())) return;
+        const sample = entry.instance.getMetrics();
+        if (sample.totalFrames < 15 || sample.avgDrawMs > 12 || (sample.fps > 0 && sample.fps < 15)) {
+          faulted = true;
+          invalidate();
+        }
+      }, 3000);
     } catch (_) {
       if (active === entry) active = null;
       faulted = true;
@@ -169,6 +194,7 @@
   hero.addEventListener("load",schedule);
   hero.addEventListener("error",schedule);
   media?.addEventListener?.("change",schedule);
+  navigator.connection?.addEventListener?.("change",schedule);
   window.addEventListener("storage",schedule);
   window.addEventListener("popstate",schedule);
   window.addEventListener("ah:profile-updated",schedule);
