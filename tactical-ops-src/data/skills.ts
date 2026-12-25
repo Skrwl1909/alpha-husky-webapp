@@ -1,3 +1,4 @@
+import { applyPetFrameworkSkill,applyDirectedSignalSkill, applyCloseWatchSkill, applyRemoteShelterSkill, applyFieldMasterySkill, fieldSkillSlot, type CareerKind } from "./fieldMastery";
 import type { SkillDef } from "../combat/types";
 
 export const SKILLS: Record<string, SkillDef> = {
@@ -310,6 +311,36 @@ export function getSkill(id: string): SkillDef {
     }
     SKILLS[id] = s;
   }
+  const field = !s && /^([^:]+):mastery:(CNC|SHADOW|PET):4:([AB]):field$/.exec(id);
+  if (field) {
+    const base=SKILLS[field[1]],kind=field[2] as CareerKind,choice=field[3];
+    if(base && base.slot===fieldSkillSlot(kind) && ((kind==="CNC"&&/^u02-(suppress|pressure-disruptor)$/.test(base.id))||(kind==="SHADOW"&&/^u03-mend(-restorer)?$/.test(base.id))||(kind==="PET"&&/^pet-(hamstring|brace|dampen)$/.test(base.id)))) {
+      s=structuredClone(base);s.id=id;
+      if(kind==="CNC"){s.maxRange+=1;if(choice==="A")s.cooldownMax=Math.max(0,s.cooldownMax-1);else for(const e of s.effects)if(e.kind==="status"&&e.duration)e.duration+=1;}
+      if(kind==="SHADOW"&&choice==="A")s.cooldownMax=Math.max(0,s.cooldownMax-1);
+      if(kind==="PET"&&choice==="A")s.maxRange+=1;
+      applyFieldMasterySkill(s,kind);SKILLS[id]=s;
+    }
+  }
+  const close=!s&&/^(u02-suppress|u02-pressure-disruptor):mastery:CNC:4:([AB]):close-watch-v1$/.exec(id);
+  if(close){
+    s=structuredClone(SKILLS[close[1]]);s.id=id;s.maxRange+=1;
+    if(close[2]==="A")s.cooldownMax=Math.max(0,s.cooldownMax-1);
+    else for(const e of s.effects)if(e.kind==="status"&&e.duration)e.duration+=1;
+    applyCloseWatchSkill(s);SKILLS[id]=s;
+  }
+  const remote=!s&&/^(u03-pack|u03-pack-warden):mastery:SHADOW:4:([AB]):remote-shelter-v1$/.exec(id);
+  if(remote){
+    s=structuredClone(SKILLS[remote[1]]);s.id=id;s.radius+=1;
+    if(remote[2]==="B"){s.effects=s.effects.filter(e=>e.kind!=="heal");s.ignoreDisruption=true;}
+    applyRemoteShelterSkill(s);SKILLS[id]=s;
+  }
+  const pet=!s&&/^(pet-brace|pet-hamstring|pet-dampen):mastery:PET:4:([AB]):(pack-brace-v1|scatter-snare-v1|fracture-v1)$/.exec(id);
+  if(pet){
+    const role=pet[1]==="pet-brace"&&pet[3]==="pack-brace-v1"?"feral":pet[1]==="pet-hamstring"&&pet[3]==="scatter-snare-v1"?"trickster":pet[1]==="pet-dampen"&&pet[3]==="fracture-v1"?"mystic":undefined;
+    if(role){s=structuredClone(SKILLS[pet[1]]);s.id=id;if(pet[2]==="A")s.maxRange+=1;applyPetFrameworkSkill(s,role);SKILLS[id]=s;}
+  }
+  if(!s&&id==="alpha-howl:mastery:ALPHA:directed-signal-v1"){s=applyDirectedSignalSkill(structuredClone(SKILLS["alpha-howl"]));SKILLS[id]=s;}
   if (!s) throw new Error(`Unknown skill ${id}`);
   return s;
 }

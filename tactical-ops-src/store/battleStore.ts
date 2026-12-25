@@ -1296,7 +1296,7 @@ export const useBattleStore = create<Store>((set, get) => {
       const growth = current.progression?.playerGrowth;
       const hero = growth?.heroes.find(h => h.heroId === heroId);
       if (current.screen !== "war-table" || current.busy || current.progressionCommitPending ||
-          !current.progression || !hero || hero.respecUsed || Object.keys(hero.ranks).length === 0) return;
+          !current.progression || !hero || (hero.respecUsed && !current.progression.growthRespecRepeatable) || Object.keys(hero.ranks).length === 0) return;
       set({ progressionCommitPending: true, progressionError: null });
       try {
         const state = await respecPlayerGrowth(createFoundationRequestId("growth-respec"), current.progression.revision, heroId);
@@ -1334,8 +1334,8 @@ export const useBattleStore = create<Store>((set, get) => {
     selectMastery: async (unitId, choice) => {
       const current = get();
       if (!["brief", "war-table"].includes(current.screen) || current.busy || current.progressionCommitPending || !current.progression) return;
-      if ((!["A","B","VETERAN_ON","VETERAN_OFF"].includes(choice)) || companionRunLocked(current.progression,unitId) ||
-          masteryRecord(current.progression.packMastery,unitId).stage < 3 ||
+      if ((!["A","B","VETERAN_ON","VETERAN_OFF","FIELD_ON","FIELD_OFF","CLOSE_WATCH_ON","CLOSE_WATCH_OFF","REMOTE_SHELTER_ON","REMOTE_SHELTER_OFF","DIRECTED_SIGNAL_ON","DIRECTED_SIGNAL_OFF","PET_ROLE_ON","PET_ROLE_OFF"].includes(choice)) || companionRunLocked(current.progression,unitId) ||
+          (unitId!=="alpha" && masteryRecord(current.progression.packMastery,unitId).stage < 3) ||
           masteryRecord(current.progression.packMastery,unitId).selected === choice) return;
       set({ progressionCommitPending: true, progressionError: null });
       try {
@@ -1784,6 +1784,7 @@ export const useBattleStore = create<Store>((set, get) => {
                 (!persisted.chapterMode ? surviveRevisionForRequest(mission.missionId, requestedRuleset, canonical.fieldOps?.board, existing) : undefined),
                 !existing && persisted.replayPick?.missionId===mission.missionId ? {
                   mode:persisted.replayPick.mode,targetSlot:persisted.replayPick.targetSlot} : undefined,
+                mission.activity==="FIELD_OP"&&(canonical.fieldOps?.rosterFrameworkAvailable===true||existing?.acceptedFrameworkVersion===4)?4:mission.activity==="FIELD_OP" && (canonical.fieldOps?.masteryFrameworkAvailable===true || Object.values(existing?.packMastery||{}).some(x=>!!x.fieldMastery?.framework)) ? 3 : mission.activity === "FIELD_OP" && (canonical.fieldOps?.fieldMasteryAvailable===true || Object.values(existing?.packMastery||{}).some(x=>!!x.fieldMastery)),
               );
               if (g !== runGen) return;
               const replayRun=readReplayBinding(started.campaignReplay,started.run);

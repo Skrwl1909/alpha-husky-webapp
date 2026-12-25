@@ -1,3 +1,4 @@
+import { FIELD_OPTIONS } from "../data/fieldMastery";
 import { contractName, FIELD_HONOR, REACH_REND_TRADEOFF } from "../data/fieldContracts";
 import type { FieldLegacyMilestone } from "../data/fieldLegacy";
 import { useEffect, useState, type ReactNode } from "react";
@@ -172,6 +173,21 @@ export function FieldOpResults({ victory, missionName, plate, receipt, milestone
           ? "No EXP or Bones awarded for this result." : "Character payout amounts are unavailable."}</p>}
     </section> : null}
     <TacticalLootReveal result={enhanced}/>
+    {receipt?.victory && receipt.atlasPointsGranted === 1 ? <p className="t-reward-supply-note" data-atlas-first-clear="true">
+      +1 SIGNAL ATLAS POINT · Lifetime first clear. Review your specialization in the War Table before deploying again.
+    </p> : null}
+    {receipt?.victory ? receipt.masteryChanges?.filter(change=>change.fieldMastery?.reason==="CAREER_RECORDED").map(change=>{
+      const career=change.fieldMastery!, role=change.unitId==="ally-02"?"CNC":change.unitId==="ally-03"?"SHADOW":"PET";
+      return <p key={change.unitId} className="t-reward-supply-note" data-field-career-receipt={change.unitId}>
+        {role} · {career.unlocked?`FIELD OPTION UNLOCKED: ${FIELD_OPTIONS[role].name}`:career.fieldMaster?"FIELD MASTER EARNED":career.recognition.length?`SERVICE DISTINCTION · ${career.recognition.join(", ")}`:"FIELD MASTERY RECORDED"} · {career.after} service rotations · {career.missionIds.length}/6 Advanced operations
+      </p>;
+    }) : null}
+    {receipt?.victory ? receipt.masteryChanges?.filter(change=>change.fieldMastery?.framework).map(change=>{
+      const proof=change.fieldMastery!.framework!;
+      return <p key={change.unitId} className="t-reward-supply-note" data-framework-receipt={change.unitId}>{change.unitId==="ally-02"?"CNC":"SHADOW"} · {proof.earned.replace("field-","").replaceAll("-"," ").replace(":"," · ")} · {proof.proofs.length}/6 career proofs{proof.unlocked?(change.unitId==="ally-02"?" · CLOSE WATCH UNLOCKED":" · REMOTE SHELTER UNLOCKED"):""}{proof.distinction?" · "+proof.distinction+" DISTINCTION":""}</p>;
+    }) : null}
+    {receipt?.victory?receipt.masteryChanges?.filter(x=>x.fieldMastery?.petFramework).map(x=>{const d=x.fieldMastery!.petFramework!;return <p key={x.unitId} className="t-reward-supply-note" data-pet-framework-receipt={x.unitId}>{d.role.toUpperCase()} · {d.proofs.length}/6 verified career proofs{d.unlocked?" · ROLE OPTION UNLOCKED":""}{d.distinction?" · "+d.distinction:""}</p>}):null}
+    {receipt?.victory&&receipt.commanderFrameworkDelta?<p className="t-reward-supply-note" data-commander-framework-receipt>ALPHA · {receipt.commanderFrameworkDelta.proofs.length}/6 commander proofs{receipt.commanderFrameworkDelta.unlocked?" · DIRECTED SIGNAL UNLOCKED":""}{receipt.commanderFrameworkDelta.distinction?" · "+receipt.commanderFrameworkDelta.distinction+" FIELD DISTINCTION":""}</p>:null}
     {receipt?.victory && award?.reward === "field-tested" ? <PermanentHonorReveal key={receipt.runId} honorKey="field-tested"/> : null}
     {receipt?.firstUpgradeScrapGranted === 8 && receipt.victory ? <p className="t-reward-supply-note">First Upgrade Supply included · Rustfang Fangs upgrade in Forge.</p> : null}
     {receipt?.victory && milestone?.kind === "FIRST_RECOVERY_SUPPLY" && milestone.status === "AWARDED"
@@ -228,7 +244,7 @@ export function FieldOpResults({ victory, missionName, plate, receipt, milestone
         </dl>
         {!amountsAvailable ? <p>Character reward amounts were not supplied by this receipt.</p> : null}
         <p className="t-fr-eligibility">{meaning?.exhausted}</p>
-        {receipt.masteryChanges?.map(change => <p className="t-fr-delta" key={change.unitId}><strong>{masteryDef(change.unitId)?.name || change.unitId}</strong> {change.gained > 0 ? `+${change.gained} Mastery earned` : "No new Mastery earned"} · Foundation {change.progress}/8{change.beforeStage !== change.stage ? ` · Stage ${change.beforeStage} → ${change.stage}` : ""}{change.veteran && (change.veteran.unlocked || change.veteran.after > change.veteran.before) ? ` · Veteran ${change.veteran.before} → ${change.veteran.after}/12 · ${change.veteran.unlocked ? "New option unlocked" : veteranReceiptReason(change.veteran.reason)}` : ""}</p>)}
+        {receipt.masteryChanges?.map(change => <p className="t-fr-delta" key={change.unitId}><strong>{masteryDef(change.unitId)?.name || change.unitId}</strong> {change.gained > 0 ? `+${change.gained} Mastery earned` : "No new Foundation Mastery"} · Foundation {change.progress}/8{change.beforeStage !== change.stage ? ` · Stage ${change.beforeStage} → ${change.stage}` : ""}{change.veteran && (change.veteran.unlocked || change.veteran.after > change.veteran.before) ? ` · Veteran ${change.veteran.before} → ${change.veteran.after}/12 · ${change.veteran.unlocked ? "New option unlocked" : veteranReceiptReason(change.veteran.reason)}` : ""}</p>)}
       </section>
     </details> : null}
     <TacticalHonorsCollection />

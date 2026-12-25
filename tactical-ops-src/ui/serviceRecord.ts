@@ -1,3 +1,4 @@
+import {frameworkDistinction} from "../data/fieldMastery";
 import { FIELD_OP_IDS, getMissionDef } from "../data/operations";
 import { OBJECTIVE_FAMILIES, VETERAN_TARGET, veteranRequirement } from "../data/veteran";
 import type { FieldOpsProgression, FoundationProgressionState } from "../host/foundationProgression";
@@ -25,7 +26,18 @@ export function serviceRecord(progression: FoundationProgressionState) {
   const contract = nextFieldContract(field);
   const isContract = !next?.resume && next?.title === contract?.title && contract;
 
+  const careerDistinctions=["ally-02","ally-03"].flatMap(id=>{
+    const career=progression.packMastery?.[id]?.fieldMastery?.framework,distinction=frameworkDistinction(career);
+    return distinction?[{name:id==="ally-02"?"CNC":"SHADOW",distinction,proofs:career!.proofs.length}]:[];
+  });
+  const command=progression.fieldOps?.commanderFramework,commandDistinction=frameworkDistinction(command);
+  if(commandDistinction)careerDistinctions.push({name:"ALPHA",distinction:commandDistinction,proofs:command!.proofs.length});
+  const pet=progression.equippedPet,role=pet?.frameworkRole;
+  const petCareer=pet&&role?progression.packMastery?.[`pet:${pet.id}`]?.fieldMastery?.petFramework?.[role]:undefined;
+  const petDistinction=frameworkDistinction(petCareer);
+  if(role&&petDistinction)careerDistinctions.push({name:role.toUpperCase(),distinction:petDistinction,proofs:petCareer!.proofs.length});
   return {
+    careerDistinctions,
     fieldAvailable: !!field,
     total: sumRecords(records, FIELD_OP_IDS, "clearCount"),
     objectives: ["RECOVER", "HOLD", "SURVIVE", "INTERCEPT"].map(label => ({

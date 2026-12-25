@@ -560,6 +560,7 @@
             : commander.target ? `<span>${esc(commander.points)}/${esc(commander.target)} points</span>` : ""}
           ${veteran?.requirement ? `<small>${esc(veteran.requirement)}</small>` : ""}
         </div>` : ""}
+        ${(Array.isArray(record.careerDistinctions)?record.careerDistinctions:[]).filter(x=>["ALPHA","CNC","SHADOW","FERAL","TRICKSTER","MYSTIC"].includes(x.name)&&["EXPERT","MASTER"].includes(x.distinction)).map(x=>`<div class="pp-service-rank"><b>${esc(x.name)} · ${esc(x.distinction)} FIELD DISTINCTION</b><span>${esc(x.proofs)}/6 verified career accomplishments</span></div>`).join("")}
         ${record.lockdown ? '<p>Relay Lockdown · First clear recorded</p>' : ""}
       ` : '<p>Complete Broken Signal to unlock the Field Ops record.</p>'}
       <div class="pp-service-next">

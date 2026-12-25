@@ -41,7 +41,7 @@ export interface NodeView { id: string; skillId: string; rank: 0|1|2; title: str
 export function nextSkillChanges(skillId: string, rank: 1|2, hero: HeroGrowth, path: Discipline, base?: import("../../combat/types").SkillDef): string[] {
   return rankChanges(base || getSkill(skillId), hero, rank, path);
 }
-export function getNodeView(heroId: HeroId, skillId: string, rank: 0|1|2, hero: HeroGrowth | null, path: Discipline, points: number, baseSkill?: import("../../combat/types").SkillDef, activeRun = false): NodeView {
+export function getNodeView(heroId: HeroId, skillId: string, rank: 0|1|2, hero: HeroGrowth | null, path: Discipline, points: number, baseSkill?: import("../../combat/types").SkillDef, activeRun = false, repeatableRespec = false): NodeView {
   if (!HERO_SKILLS[heroId].includes(skillId)) throw Error("atlas_invalid_skill");
   const current = hero?.ranks[skillId] || 0;
   const info = rank ? UPGRADES.find(u=>u.skillId===skillId && u.rank===rank) : null;
@@ -53,7 +53,7 @@ export function getNodeView(heroId: HeroId, skillId: string, rank: 0|1|2, hero: 
   if (activeRun) return { ...base, state:"active-run", reason:"Complete the current mission before upgrading or resetting skills. The accepted run keeps its saved build." };
   const differentPath = Boolean(hero.discipline && hero.discipline !== path);
   const changes = differentPath ? [] : nextSkillChanges(skillId,rank,hero,path,baseSkill);
-  if (differentPath) return { ...base, state:"different-discipline", reason:hero.respecUsed
+  if (differentPath) return { ...base, state:"different-discipline", reason:repeatableRespec ? "Another doctrine is saved. Use Build options to refund this hero before choosing again." : hero.respecUsed
     ? "Another discipline is saved. The one-time reset has already been used."
     : "Another discipline is saved. Use the one-time reset to choose again." };
   if (rank===2 && current<1) return { ...base, changes, state:"needs-rank-one", reason:"Record Rank I of this skill first." };

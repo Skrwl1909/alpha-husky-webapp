@@ -88,7 +88,7 @@ export function battleDecision(p: FoundationProgressionState | null, receipt: Re
     next.title === "RELAY LOCKDOWN · COMPLETED" || next.veteranChallenge || Boolean(next.masteryChallenge && field?.masteryPath?.firstLockdownClear);
   const contract = next.missionId && missionContract(next.missionId);
   const isContract = Boolean(contract && next.title === contract.name);
-  const detail = `${isContract ? contract!.objective : objective + condition}${practice ? next.masteryChallenge || next.veteranChallenge ? " Optional practice. No progression reward." : " Optional practice. No new rotation progress confirmed." : ""}`;
+  const detail = `${next.title === "FIRST-CLEAR ATLAS POINT" ? next.reason + " " : ""}${isContract ? contract!.objective : objective + condition}${practice ? next.masteryChallenge || next.veteranChallenge ? " Optional practice. No progression reward." : " Optional practice. No new rotation progress confirmed." : ""}`;
   const equipMission = receipt.victory && "contractAward" in receipt ? reachRendLoadoutMission(p, receipt) : undefined;
   const reviewAction = receipt.victory && mastery && field?.masteryPath?.unlockedChallenge === mastery
     ? actionFor(receipt.missionId, { tier: "advanced", masteryChallenge: mastery, lockdownPlan: "lockdownPlan" in receipt ? receipt.lockdownPlan : undefined })

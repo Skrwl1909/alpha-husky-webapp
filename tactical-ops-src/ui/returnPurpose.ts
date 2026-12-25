@@ -5,6 +5,8 @@ import { missionContract } from "../data/fieldContracts";
 import type { FieldOpsProgression } from "../host/foundationProgression";
 import type { FieldResult, LockdownPlan } from '../data/fieldOps';
 import { missionRewardTruth, nextFieldMission } from './missionPurpose';
+import { authoritySupported, unresolvedOperation } from '../host/operationAuthority';
+import { parseFieldMasteryOpportunity } from "../data/fieldMastery";
 import { parseVeteranOpportunity } from '../data/progressionOpportunity';
 
 export type PurposeAction = { missionId: string; title: string; reason: string; tier: 'standard' | 'advanced'; resume: boolean; chapter?: boolean; veteranChallenge?: "pack-extraction-v1"; lockdownPlan?: LockdownPlan; masteryChallenge?: 'relay-lockdown-v1' };
@@ -113,10 +115,22 @@ export function commandPurpose(p: FoundationProgressionState | null | undefined)
   const candidates: PurposeAction[] = [];
   if (!primary && b?.nextRotationAt && b.nextRotationAt * 1000 <= Date.now()) return {primary:null, alternatives:[]};
   const veteran = parseVeteranOpportunity(f?.veteranOpportunity, b?.cycleId);
-  if (!primary && veteran?.status === 'eligible' && veteran.recommendedMissionId && b?.activeMissionIds.includes(veteran.recommendedMissionId)) {
-    primary = action(veteran.recommendedMissionId, 'VETERAN OPPORTUNITY', veteran.reason === 'DIVERSITY_AVAILABLE'
+  // A lifetime Atlas credit is finite, not a rotation bonus. Require both
+  // authoritative history sources, not a recent victory or a missing record.
+  if (!primary && !unresolvedOperation(p) && p.signalAtlasV3 && p.playerGrowth && b?.reportVersion === 3 &&
+      b.nextRotationAt * 1000 > Date.now() && p.vnextStartAvailable) {
+    const id = b.activeMissionIds.find(id => getMissionDef(id)?.activity === 'FIELD_OP' &&
+      getMissionDef(id)?.executable && authoritySupported(p, id) && f?.records[id]?.clearCount === 0 &&
+      !p.playerGrowth!.claimedFirstClears.includes(id));
+    if (id) primary = action(id, 'FIRST-CLEAR ATLAS POINT',
+      'Your lifetime first clear here can earn one Signal Atlas point. Try a different objective and inspect your specialization on the War Table.');
+  }
+  if (veteran?.status === 'eligible' && veteran.recommendedMissionId && b?.activeMissionIds.includes(veteran.recommendedMissionId)) {
+    const opportunity = action(veteran.recommendedMissionId, 'VETERAN OPPORTUNITY', veteran.reason === 'DIVERSITY_AVAILABLE'
       ? 'Add missing mission or objective diversity with an Advanced victory. No additional credit is promised.'
       : 'Win this Advanced fight for a shot at your Veteran credit. The result confirms what you earn.', 'advanced');
+    if (!primary) primary = opportunity;
+    else if (primary.title === 'FIRST-CLEAR ATLAS POINT') candidates.push(opportunity);
   }
   if (!primary && f?.masteryPath && (f.commander?.rank || 0) >= 3 && b?.reportVersion === 3) {
     if (f.masteryPath.unlockedChallenge) {
@@ -133,6 +147,25 @@ export function commandPurpose(p: FoundationProgressionState | null | undefined)
     } else {
       const id = b.activeMissionIds.find(id => ['field-relay-hold','field-isolated-hold'].includes(id));
       if (id) primary = action(id, 'RELAY MASTERY · 0/1', 'Win this Advanced HOLD to record Relay Mastery and permanently unlock Relay Lockdown. Standard clears and aggregate Advanced totals do not qualify. The next challenge pins the holder to the relay tile under a deadline and slower support.', 'advanced');
+    }
+  }
+  const proofGoal=f?.commanderFrameworkOpportunity??f?.masteryFrameworkOpportunity??f?.companionFrameworkOpportunities?.["ally-03"]??f?.companionFrameworkOpportunities?.[`pet:${p.equippedPet?.id}`];
+  const proofWho=f?.commanderFrameworkOpportunity?"Alpha":f?.masteryFrameworkOpportunity?"CNC":f?.companionFrameworkOpportunities?.["ally-03"]?"Shadow":p.equippedPet?.name||"your PET";
+  if(!primary&&!unresolvedOperation(p)&&f?.masteryFrameworkAvailable&&b?.nextRotationAt&&b.nextRotationAt*1000>Date.now()&&p.vnextStartAvailable&&proofGoal&&proofGoal.cycleId===b.cycleId&&b.activeMissionIds.includes(proofGoal.missionId)&&authoritySupported(p,proofGoal.missionId)&&getMissionDef(proofGoal.missionId)?.executable){
+    primary=action(proofGoal.missionId,proofWho.toUpperCase()+" CAREER PROOF",proofGoal.proofId.startsWith("timed:")?`Deploy ${proofWho} and complete the existing Advanced turn-limit challenge.`:`Deploy ${proofWho} and win this Advanced operation with all three allies standing.`, "advanced");
+  }
+  if (!primary && !unresolvedOperation(p) && f?.fieldMasteryAvailable && b?.nextRotationAt && b.nextRotationAt*1000>Date.now() && p.vnextStartAvailable) {
+    const rows=Object.entries(f.companionFieldMasteryOpportunities||{}).flatMap(([id, raw])=>{
+      if(id.startsWith("pet:")&&id!==`pet:${p.equippedPet?.id}`)return [];
+      const goal=parseFieldMasteryOpportunity(raw,b.cycleId);
+      if(!goal||!b.activeMissionIds.includes(goal.recommendedMissionId)||!authoritySupported(p,goal.recommendedMissionId)||!getMissionDef(goal.recommendedMissionId)?.executable)return [];
+      return [{id,goal}];
+    });
+    rows.sort((a,b)=>["CROSS_TRAINING","NEW_MISSION","SERVICE_RECORD"].indexOf(a.goal.reason)-["CROSS_TRAINING","NEW_MISSION","SERVICE_RECORD"].indexOf(b.goal.reason));
+    const row=rows[0];
+    if(row){
+      const who=row.id==="ally-02"?"CNC":row.id==="ally-03"?"SHADOW":p.equippedPet?.name||"your PET";
+      primary=action(row.goal.recommendedMissionId,"FIELD MASTERY",`Deploy with ${who}. ${row.goal.reason==="CROSS_TRAINING"?"A confirmed Advanced win can unlock cross-training progress.":row.goal.reason==="NEW_MISSION"?"A confirmed Advanced win adds a missing operation to this companion's record.":"An eligible Advanced win adds to permanent service."}`, "advanced");
     }
   }
   if (b && (!b.nextRotationAt || b.nextRotationAt * 1000 > Date.now()) && f?.records && f.commander) {
@@ -163,7 +196,8 @@ export function commandPurpose(p: FoundationProgressionState | null | undefined)
   }
   const used = new Set(primary ? [primary.missionId] : []);
   const alternatives: PurposeAction[] = [];
-  if (!saved) for (const title of ['OPTIONAL CHALLENGE', 'ADVANCED CHALLENGE']) {
+  if (!saved) for (const title of (primary?.title === 'FIRST-CLEAR ATLAS POINT' ? ['VETERAN OPPORTUNITY', 'OPTIONAL CHALLENGE', 'ADVANCED CHALLENGE'] : ['OPTIONAL CHALLENGE', 'ADVANCED CHALLENGE'])) {
+    if (alternatives.length >= 2) break;
     const next = candidates.filter(a => a.title === title && !used.has(a.missionId));
     const lastObjective = getMissionDef(f?.lastResult?.missionId)?.objectiveType;
     const candidate = title === "ADVANCED CHALLENGE" && lastObjective
@@ -203,7 +237,7 @@ export function fieldResultPurpose(r: FieldResult): { earned: string; exhausted:
   const exhausted = `${clear} ${r.legacyReport ? 'Challenge unmeasured in this receipt.' : !r.challengeSuccess ? 'Optional challenge not completed; no challenge bonus confirmed.' : r.challengeBonus > 0 ? `Challenge completed · +${r.challengeBonus} bonus recorded.` : 'Challenge completed; no new challenge bonus recorded.'}`;
   const changed = r.regionalApplied && r.pressureBefore !== r.pressureAfter ? `Signal Pressure ${r.pressureBefore} → ${r.pressureAfter}.`
     : r.frontJustSecured ? 'Current rotation front secured.' : 'No regional change confirmed by this receipt.';
-  const future = r.masteryUnlocked ? 'Relay Mastery recorded · 1/1. Relay Lockdown is permanently unlocked, including outside the base mission rotation.' : r.regionalApplied && r.pressureBefore >= 2 && r.pressureAfter < 2
+  const future = r.masteryChanges?.some(x=>x.fieldMastery?.framework?.unlocked) ? "New career option earned. Review your companion in Pack Mastery; choose a new approach or keep your current advanced option." : r.masteryChanges?.some(x=>x.fieldMastery?.framework) ? "Career proof recorded. Review your portfolio and choose a different eligible Advanced objective." : r.masteryChanges?.some(x=>x.fieldMastery?.unlocked) ? 'New Field Mastery capability earned. Review Pack Mastery in the War Table and choose how to use it in the next operation.' : r.masteryUnlocked ? 'Relay Mastery recorded · 1/1. Relay Lockdown is permanently unlocked, including outside the base mission rotation.' : r.regionalApplied && r.pressureBefore >= 2 && r.pressureAfter < 2
     ? 'New relevant Field Ops delay reinforcements by 1 round. Already accepted runs keep their original timing.'
     : r.regionalApplied && r.pressureBefore < 2 && r.pressureAfter >= 2
       ? 'New relevant Field Ops use scheduled reinforcement timing. Already accepted runs keep their original timing.'

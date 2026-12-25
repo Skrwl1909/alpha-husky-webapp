@@ -171,7 +171,24 @@ export function resolveGrowthSkill(base: SkillDef, hero: HeroGrowth | undefined)
       ` Deals ${multiplier}× per target instead of ${heavyDamage}× to one target.`;
   }
   if (v2 && canonicalId === "u03-mend") skill.desc = `MEND: ${skill.targetType === "ALLY_AOE" ? `radius ${skill.radius}` : `range ${skill.maxRange}`}; cooldown ${skill.cooldownMax}. ${rank ? upgradeDescription(canonicalId,rank as 1 | 2,2) : "Restore HP to an ally."}${hero.discipline === "medic" && base.cooldownMax === 1 ? " STEADY HAND: +8 base healing at the cooldown floor." : ""}`;
-  return resolveAtlasSkill(skill, hero, canonicalId);
+  const resolved=resolveAtlasSkill(skill, hero, canonicalId);
+  // Final career envelope follows Atlas. Far Pressure never extends Close Watch;
+  // preserve legitimate debuffs and cooldown investments but never direct damage.
+  if(base.id.endsWith(":close-watch-v1")){
+    resolved.minRange=1;resolved.maxRange=1;resolved.radius=0;resolved.targetType="ENEMY_SINGLE";
+    resolved.cooldownMax=Math.max(3,resolved.cooldownMax);
+    resolved.effects=resolved.effects.filter(e=>e.kind!=="damage");
+    for(const effect of resolved.effects)if(effect.status==="GUARD"&&effect.on==="self"){effect.duration=2;effect.value=.25;}
+  }
+  if(base.id.endsWith(":directed-signal-v1")){
+    resolved.minRange=1;resolved.maxRange=4;resolved.radius=0;resolved.targetType="ALLY_SINGLE";
+    resolved.effects=resolved.effects.map(e=>e.on==="aoe_allies"?{...e,on:"primary"}:e);
+  }
+  if(base.id.endsWith(":remote-shelter-v1")){
+    resolved.minRange=1;resolved.maxRange=4;resolved.radius=0;resolved.targetType="ALLY_SINGLE";
+    resolved.effects=resolved.effects.filter(e=>!(base.ignoreDisruption&&e.kind==="heal")).map(e=>e.on==="aoe_allies"?{...e,on:"primary"}:e);
+  }
+  return resolved;
 }
 
 /** Version belongs to the snapshot. Never trust a nested hero's runtime rulesVersion. */

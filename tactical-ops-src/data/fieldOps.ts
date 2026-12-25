@@ -76,6 +76,7 @@ export interface FieldResult {
   advancedUnlocked?: boolean;
   failureReason?: "TARGET_ESCAPED" | "DEADLINE";
   masteryChanges?: MasteryChange[];
+  commanderFrameworkDelta?: import("./fieldMastery").FrameworkDelta;
   runId: string;
   missionId: string;
   victory: boolean;
@@ -105,6 +106,8 @@ export interface FieldResult {
   xpGranted: number;
   bonesGranted: number;
   firstUpgradeScrapGranted?: 8;
+  /** Existing lifetime first-clear award as confirmed by the matching settlement. Older receipts omit it. */
+  atlasPointsGranted?: 0 | 1;
 }
 
 export const DEPLOYMENT_APPROACHES: Record<DeploymentApproach, { name: string; copy: string; cells: Cell[] }> = {

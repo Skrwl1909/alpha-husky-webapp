@@ -30,7 +30,7 @@ import { commandPurpose, fieldResultPurpose, nextFieldContract, fieldRendDecisio
 import { battleDecision, objectiveDefeat } from "./battleDecision";
 import { veteranOpportunityView } from "../data/progressionOpportunity";
 import { savedMasteryProof } from "./s3PowerProof";
-import { buildFit, squadChoiceEffect, squadDecisionPrompt } from "./fieldcraft";
+import { buildFit, squadChoiceEffect, squadDecisionPrompt, relayHoldApplication, relayHoldDraftGrowth, survivalApplication } from "./fieldcraft";
 import { buildIdentity } from "./skillEffectView";
 import { availableAtlasUpgrade, HERO_TITLES } from "./signalAtlas/model";
 import { LOCKDOWN_PLANS, DEPLOYMENT_APPROACHES, pressureLabel, pressureEffect, rotationTime, directiveSetLabel, fieldFailureCopy, type FieldResult } from "../data/fieldOps";
@@ -64,6 +64,7 @@ import {
   resolveCurrentEncounter,
 } from "../data/onboarding";
 import { missionBattleRules, missionSpawnsForSquad, BROKEN_SIGNAL, DEAD_RELAY, getMissionDef, recoverSpawnsForSquad, commanderSpawnsForSquad, BROKEN_SIGNAL_COMMANDER_SPAWNS } from "../data/operations";
+import { withTacticalPetArchetype } from "../data/tacticalPetArchetypes";
 import { withTeammateSidegrades } from "../data/shadowSidegrade";
 import { PackMasteryPanel, MasteryFeedback } from "./PackMastery";
 import { SkillbookPanel } from "./Skillbook";
@@ -1163,13 +1164,35 @@ function Brief() {
   const deploymentWindow = fieldOp && !selectedCarrierJam && mission ? resuming ? fieldWindow(mission, savedRun?.fieldContext) : currentFieldWindow(mission.missionId, field?.board, field?.region, Date.now(), selectedDirectiveTier, !chapterMode && !savedRun && progression?.vnextStartAvailable === true) : null;
   const twoSlots = Boolean(mission && (fieldOp || campaignMission || mission.objectiveType === "BOSS" || selectedTrialLevel!==null));
   const resumeRecover = !chapterMode && resuming && mission?.missionId==="broken-signal-recover";
-  const rosterPet = resumeRecover ? recoverRun?.combatProfileV2?.pet ?? equippedPet : equippedPet;
+  // The preview is an authoritative offer only within the exact ordinary
+  // pilot scope. A saved run uses its frozen role even if equipment changes.
+  const ordinaryRoleScope = selectedTrialLevel===null && !chapterMode;
+  const roleDraft = !savedRun && fieldContext.reportVersion===3 && selectedDirectiveTier==="standard" && selectedApproach==="standard"
+        && !selectedMasteryChallenge && !selectedVeteranChallenge && !selectedCarrierJam && rotationLive();
+  const missionPetRole = ordinaryRoleScope && mission?.missionId==="field-relay-hold"
+    ? resuming ? savedRun?.acceptedRelayHoldPetRole : roleDraft ? equippedPet?.relayHoldRole : undefined
+    : ordinaryRoleScope && mission?.missionId==="field-squad-survival" && previewRevision===2
+      ? resuming ? savedRun?.acceptedSurvivalPetRole : roleDraft ? equippedPet?.survivalRole : undefined
+      : undefined;
+  const missionSquadHint = missionPetRole
+    ? (mission?.missionId==="field-squad-survival" ? "Every squad member must survive. " : "CNC pressure clears the relay; SHADOW sustains the holder. ") +
+      (missionPetRole === "feral" ? "BRACE guards your PET after its bite."
+        : missionPetRole === "mystic" ? "DAMPEN weakens an enemy attack; it does not interrupt."
+        : "HAMSTRING slows enemy initiative; it does not interrupt.")
+    : mission?.squadHint;
+  const rosterPet = resuming && missionPetRole ? savedRun?.combatProfileV2?.pet ?? equippedPet : resumeRecover ? recoverRun?.combatProfileV2?.pet ?? equippedPet : equippedPet;
+  const displayPet = resuming && missionPetRole ? rosterPet : equippedPet;
   const baseSpawns = mission ? missionSpawnsForSquad(mission, selectedSquadIds, rosterPet, selectedApproach)
     || ((fieldOp || campaignMission) ? missionSpawnsForSquad(mission, ["alpha", "ally-02", "ally-03"], equippedPet)!
       : mission.objectiveType === "RECOVER" ? recoverSpawnsForSquad(["alpha", "ally-02"])! : BROKEN_SIGNAL_COMMANDER_SPAWNS.filter((spawn) => !["ally-02", "ally-03"].includes(spawn.defId))) : encounter.spawns;
   const acceptedBuild = selectedTrialLevel !== null ? trialRun : savedRun;
-  const briefMastery = resuming ? acceptedBuild?.packMastery ?? {} : packMastery;
-  const spawns = mission ? withTeammateSidegrades(withFieldRend(baseSpawns, fieldRend), { kodaSidegrade, shadowSidegrade, packMastery: briefMastery }) : baseSpawns;
+  const careerPreview = field?.fieldMasteryAvailable && field?.commander?.certificationComplete &&
+    fieldLoadout && fieldContext.reportVersion===3 && rotationLive()
+    && (playerGrowth?.heroes || []).flatMap(h=>[h.packLink,h.bloodScent,h.lungeDoctrine]).filter(Boolean).length<=1;
+  const briefMastery = resuming ? acceptedBuild?.packMastery ?? {} : careerPreview ? Object.fromEntries(Object.entries(packMastery||{}).map(([id,m])=>[id,{...m,...(m.fieldMastery?{fieldMastery:{...m.fieldMastery,framework:field?.masteryFrameworkAvailable?m.fieldMastery.framework:undefined,petFramework:field?.rosterFrameworkAvailable&&missionPetRole&&m.fieldMastery.petFramework?.[missionPetRole]?{[missionPetRole]:m.fieldMastery.petFramework[missionPetRole]}:undefined}}:{}),...((m.fieldMastery?.enabled||(field?.masteryFrameworkAvailable&&m.fieldMastery?.framework?.selected)||(field?.rosterFrameworkAvailable&&missionPetRole&&m.fieldMastery?.petFramework?.[missionPetRole]?.selected))?{fieldMasteryActive:true as const}:{})}])) :
+    Object.fromEntries(Object.entries(packMastery||{}).map(([id,{fieldMastery:_career,...rest}])=>[id,rest]));
+  const commandOption = resuming ? acceptedBuild?.acceptedCommanderOption : careerPreview&&field?.rosterFrameworkAvailable&&field.commanderFramework?.selected==="directed-signal-v1"?"directed-signal-v1" as const:undefined;
+  const spawns = mission ? withTeammateSidegrades(withFieldRend(withTacticalPetArchetype(baseSpawns,missionPetRole), fieldRend), { kodaSidegrade, shadowSidegrade, packMastery: briefMastery,acceptedCommanderOption:commandOption }) : baseSpawns;
   const conditions = mission ? missionDirectives(mission, fieldContext) : [];
   const loadoutDirective = briefTab === "loadout" ? composeDirectives(conditions) : null;
   const chapterIntel = useBattleStore((s)=>s.currentChapterIntel);
@@ -1178,14 +1201,14 @@ function Brief() {
   const objective = mission ? mission.briefCopy : onboardingEnabled ? encounter.objective : OPERATION.objective;
   const allies = alliedBriefDefs(spawns).map(def => applyIdentityToAlpha(def, identity));
   // Render the exact server-accepted roster and skills, including any immutable run snapshot.
-  const previewGrowth = resuming ? acceptedBuild?.playerGrowth : playerGrowth;
+  const previewGrowth = resuming ? acceptedBuild?.playerGrowth : ["field-relay-hold","field-squad-survival"].includes(mission?.missionId||"") ? relayHoldDraftGrowth(playerGrowth,progression,mission?.missionId) : playerGrowth;
   const frozenPet = resuming ? acceptedBuild?.combatProfileV2?.pet : null;
   const loadoutSpawns = briefTab === "loadout" && mission
     ? missionSpawnsForSquad(mission, selectedSquadIds, frozenPet || equippedPet, selectedApproach)
     : spawns;
   const loadoutAllies = briefTab !== "loadout" || !loadoutSpawns ? [] : loadoutSpawns === spawns ? allies
-    : alliedBriefDefs(withTeammateSidegrades(withFieldRend(loadoutSpawns, fieldRend), {
-      kodaSidegrade, shadowSidegrade, packMastery: briefMastery,
+    : alliedBriefDefs(withTeammateSidegrades(withFieldRend(withTacticalPetArchetype(loadoutSpawns,missionPetRole), fieldRend), {
+      kodaSidegrade, shadowSidegrade, packMastery: briefMastery,acceptedCommanderOption:commandOption,
     })).map(def => applyIdentityToAlpha(def, identity));
   const unit = loadoutAllies.find(def => def.defId === loadoutUnit) || loadoutAllies[0];
   const loadoutBuild = unit ? buildIdentity(unit, growthHero(previewGrowth, unit.defId), mission?.objectiveType === "RECOVER") : "";
@@ -1254,9 +1277,9 @@ function Brief() {
       (!unit.startsWith("pet:") || unit === `pet:${rosterPet?.id}`)) ?? (id === "ally-02" ? "ally-03" : "ally-02");
     const draft = missionSpawnsForSquad(mission, twoSlots ? ["alpha", id, other] : ["alpha", id], rosterPet, selectedApproach);
     if (!draft) return null;
-    const unit = alliedBriefDefs(withTeammateSidegrades(draft, {kodaSidegrade, shadowSidegrade, packMastery: briefMastery}))
+    const unit = alliedBriefDefs(withTeammateSidegrades(withTacticalPetArchetype(draft,missionPetRole), {kodaSidegrade, shadowSidegrade, packMastery: briefMastery}))
       .find(def => def.defId === id);
-    return unit ? squadChoiceEffect(unit, previewGrowth) : null;
+    return unit ? squadChoiceEffect(unit, previewGrowth,missionPetRole) : null;
   }
   const trainingSteps = !mission && onboardingEnabled ? encounter.steps : [];
   const rewardTruth = purpose?.rewardEligibility;
@@ -1395,10 +1418,10 @@ function Brief() {
                 {[
                   { id: "ally-02", label: "CNC", role: "PRESSURE / DISRUPTION", available: true },
                   { id: "ally-03", label: "SHADOW", role: "SUSTAIN / PROTECTION", available: true },
-                  { id: equippedPet ? `pet:${equippedPet.id}` : "pet:unavailable", label: equippedPet ? `PET · ${equippedPet.name}` : "PET", role: equippedPet ? "MOBILITY / CONTROL" : "NO VALID PET EQUIPPED", available: Boolean(equippedPet) },
+                  { id: displayPet ? `pet:${displayPet.id}` : "pet:unavailable", label: displayPet ? `PET · ${displayPet.name}` : "PET", role: displayPet ? missionPetRole === "feral" ? "FERAL · SELF PROTECTION" : missionPetRole === "mystic" ? "MYSTIC · WEAKENS ATTACKS" : missionPetRole === "trickster" ? "TRICKSTER · SLOWS THREATS" : "MOBILITY / CONTROL" : "NO VALID PET EQUIPPED", available: Boolean(displayPet) },
                 ].map((candidate) => {
                   const selected = selectedSquadIds.includes(candidate.id);
-                  return <button key={candidate.id} type="button" aria-pressed={selected} disabled={busy || Boolean(savedRun?.fieldContext?.lockdownPlan) || savedRun?.fieldContext?.progressionVersion===2 || kodaSavePending || shadowSavePending || !candidate.available || (!selected && selectedSquadIds.length >= 3)} className={`t-btn ${selected ? "t-btn-primary" : "t-btn-ghost"}`} onClick={() => toggleCommanderTeammate(candidate.id)}>{candidate.label}<br /><small>{candidate.available ? compareSquadCandidate(candidate.id) ?? candidate.role : candidate.role}</small></button>;
+                  return <button key={candidate.id} type="button" aria-pressed={selected} disabled={busy || Boolean(resuming && missionPetRole) || Boolean(savedRun?.fieldContext?.lockdownPlan) || savedRun?.fieldContext?.progressionVersion===2 || kodaSavePending || shadowSavePending || !candidate.available || (!selected && selectedSquadIds.length >= 3)} className={`t-btn ${selected ? "t-btn-primary" : "t-btn-ghost"}`} onClick={() => toggleCommanderTeammate(candidate.id)}>{candidate.label}<br /><small>{candidate.available ? compareSquadCandidate(candidate.id) ?? candidate.role : candidate.role}</small></button>;
                 })}
               </div>
             </div>
@@ -1504,6 +1527,12 @@ function Brief() {
                 })}
               </div>
             </> : null}
+            {unit && ["field-relay-hold","field-squad-survival"].includes(mission?.missionId||"") ? (() => {
+              const application=mission?.missionId==="field-squad-survival"
+                ? survivalApplication(unit,previewGrowth,hasIntent,Boolean(loadoutDirective?.supportCooldownExtra))
+                : relayHoldApplication(unit,previewGrowth,hasIntent);
+              return application ? <p className="t-loadout-readiness" aria-label="Equipped build tactics">{application}</p> : null;
+            })() : null}
             <p className="t-loadout-readiness" role="status">{readiness}</p>
           </section>
         </div> : null}
@@ -1526,7 +1555,7 @@ function Brief() {
                 <strong>{hold ? "REINFORCEMENTS" : condition.maxRounds ? `DEADLINE · ROUND ${condition.maxRounds}` : condition.reinforcement ? `REINFORCEMENTS · ROUND ${reinforcementRound}` : condition.supportCooldownExtra ? "LIMITED SUPPORT · +1 TURN" : condition.name}</strong>
                 <p>{hold?.copy ?? condition.copy}</p>
               </div>)}
-              {mission?.squadHint ? <p className="t-deploy-tip"><strong>Squad tip:</strong> {mission.squadHint}</p> : null}
+              {missionSquadHint ? <p className="t-deploy-tip"><strong>Squad tip:</strong> {missionSquadHint}</p> : null}
             </section> : null}
 
             {fieldOp ? <div className="t-deployment-options t-deployment-options-v29">
@@ -1845,7 +1874,11 @@ function Results({reviewSpecialOps}:{reviewSpecialOps:()=>void}) {
       failure={failure} consequence={s3Proof}
       nextObjective={decision?.detail}
       reachRendNext={reachRendNext}
-      actions={recordedFieldResult ? decisionActions : <button type="button" className="t-btn t-btn-primary" disabled={progressionCommitPending} onClick={() => void saveFieldResult()}>{progressionCommitPending ? "Recording..." : "Retry saving result"}</button>}>
+      actions={recordedFieldResult ? <>{decisionActions}
+        {((recordedFieldResult.atlasPointsGranted === 1 && progression?.playerGrowth &&
+          progression.playerGrowth.earnedPoints > progression.playerGrowth.spentPoints) || (recordedFieldResult.commanderFrameworkDelta?.unlocked||recordedFieldResult.masteryChanges?.some(x=>x.fieldMastery?.unlocked||x.fieldMastery?.framework?.unlocked||x.fieldMastery?.petFramework?.unlocked))) && !decision?.action?.resume ?
+          <button type="button" className="t-btn" data-review-earned-build="true" disabled={progressionCommitPending}
+            onClick={backToHub}>Review build · War Table</button> : null}</> : <button type="button" className="t-btn t-btn-primary" disabled={progressionCommitPending} onClick={() => void saveFieldResult()}>{progressionCommitPending ? "Recording..." : "Retry saving result"}</button>}>
       {recordedFieldResult ? <details className="t-detail"><summary>Progression & eligibility</summary>
         <p>{fieldResultPurpose(recordedFieldResult).future}</p>
         <p>Challenge: {recordedFieldResult.legacyReport ? "Unmeasured in this receipt" : recordedFieldResult.challengeSuccess ? `Met · +${recordedFieldResult.challengeBonus} Commander bonus recorded` : "Not met"}.</p>

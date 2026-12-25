@@ -1,12 +1,13 @@
+import { parseFieldMastery, fieldMasteryUnlocked, applyCloseWatchSkill, applyRemoteShelterSkill, applyPetFrameworkSkill,PET_FRAMEWORK_OPTIONS, type PetFrameworkRole, frameworkUnlocked, applyFieldMasterySkill, fieldSkillSlot, type FieldMastery, type FieldMasteryDelta, type CareerKind } from "./fieldMastery";
 import { parseVeteran, veteranComplete, type VeteranProgress, type VeteranDelta } from "./veteran";
 import type { SkillDef, SkillSlot } from "../combat/types";
 import { SKILLS } from "./skills";
 import { UNIT_DEFS, type SpawnSpec } from "./units";
 
-export type MasteryChoice = "A" | "B" | "VETERAN_ON" | "VETERAN_OFF";
-export interface MasteryRecord { veteran?: VeteranProgress; progress: number; stage: number; unlockedOptions: string[]; selected: "A" | "B" | null }
+export type MasteryChoice = "A" | "B" | "VETERAN_ON" | "VETERAN_OFF" | "FIELD_ON" | "FIELD_OFF" | "CLOSE_WATCH_ON" | "CLOSE_WATCH_OFF" | "REMOTE_SHELTER_ON" | "REMOTE_SHELTER_OFF" | "DIRECTED_SIGNAL_ON" | "DIRECTED_SIGNAL_OFF" | "PET_ROLE_ON" | "PET_ROLE_OFF";
+export interface MasteryRecord { veteran?: VeteranProgress; fieldMastery?: FieldMastery; fieldMasteryActive?: true; progress: number; stage: number; unlockedOptions: string[]; selected: "A" | "B" | null }
 export type PackMastery = Record<string, MasteryRecord>;
-export interface MasteryChange { veteran?: VeteranDelta; unitId: string; kind: string; gained: number; beforeStage: number; stage: number; progress: number; newOptions: string[] }
+export interface MasteryChange { veteran?: VeteranDelta; fieldMastery?: FieldMasteryDelta; unitId: string; kind: string; gained: number; beforeStage: number; stage: number; progress: number; newOptions: string[] }
 interface Effect { slot?: SkillSlot; range?: number; radius?: number; cooldown?: number; statusDuration?: number; noHealing?: boolean; ignoreDisruption?: boolean; recoverRange?: number; move?: number }
 interface Unlock { name: string; copy: string; effect: Effect }
 export const MASTERY_DEFS: Record<string, { name: string; trained: Unlock; options: Record<"A" | "B", Unlock> }> = {
@@ -34,7 +35,7 @@ export function parsePackMastery(raw: unknown): PackMastery {
     const progress = Number.isInteger(v.progress) && v.progress >= 0 ? Math.min(8, v.progress) : 0;
     const veteran = parseVeteran(v.veteran);
     const stage = progress >= 8 && veteranComplete(veteran) ? 4 : progress >= 8 ? 3 : progress >= 3 ? 2 : 1;
-    result[id] = { progress, stage, unlockedOptions: stage >= 3 ? ["A", "B"] : [], selected: stage >= 3 ? v.selected === "B" ? "B" : "A" : null, ...(veteran ? {veteran} : {}) };
+    result[id] = { progress, stage, unlockedOptions: stage >= 3 ? ["A", "B"] : [], selected: stage >= 3 ? v.selected === "B" ? "B" : "A" : null, ...(veteran ? {veteran} : {}), ...(parseFieldMastery(v.fieldMastery) ? {fieldMastery:parseFieldMastery(v.fieldMastery), ...(v.fieldMasteryActive===true?{fieldMasteryActive:true as const}:{})} : {}) };
   }
   return result;
 }
@@ -46,7 +47,14 @@ export function withPackMastery(spawns: SpawnSpec[], pack?: PackMastery): SpawnS
     if (!config || record.stage < 2) return spawn;
     const def = structuredClone(spawn.unitDef || UNIT_DEFS[spawn.defId]);
     def.combatMastery = { progress: record.progress, stage: record.stage, selected: record.selected };
-    const veteranOn = record.stage === 4 && record.veteran?.enabled === true;
+    const kind = config.name as CareerKind;
+    const closeOn = kind==="CNC"&&record.fieldMasteryActive===true&&record.stage===4&&record.fieldMastery?.missionIds.length===6&&frameworkUnlocked(record.fieldMastery.framework)&&record.fieldMastery.framework?.selected==="close-watch-v1";
+    const remoteOn=kind==="SHADOW"&&record.fieldMasteryActive===true&&record.stage===4&&record.fieldMastery?.missionIds.length===6&&frameworkUnlocked(record.fieldMastery.framework)&&record.fieldMastery.framework?.selected==="remote-shelter-v1";
+    const petRole=kind==="PET"&&record.fieldMasteryActive===true&&record.stage===4&&record.fieldMastery?.missionIds.length===6?(def.skillIds.includes("pet-brace")?"feral":def.skillIds.includes("pet-dampen")?"mystic":"trickster") as PetFrameworkRole:undefined;
+    const petRecord=petRole?record.fieldMastery?.petFramework?.[petRole]:undefined;
+    const petOn=!!petRole&&frameworkUnlocked(petRecord)&&petRecord?.selected===PET_FRAMEWORK_OPTIONS[petRole];
+    const fieldOn = !closeOn && !remoteOn && !petOn && record.stage === 4 && record.fieldMasteryActive===true && record.fieldMastery?.enabled === true && fieldMasteryUnlocked(record.fieldMastery,kind);
+    const veteranOn = !closeOn && !remoteOn && !petOn && !fieldOn && record.stage === 4 && record.veteran?.enabled === true;
     const unlocks = [config.trained, ...(record.stage >= 3 && record.selected ? [config.options[record.selected]] : [])];
     for (const { effect } of unlocks) {
       if (effect.move) def.move += effect.move;
@@ -57,8 +65,12 @@ export function withPackMastery(spawns: SpawnSpec[], pack?: PackMastery): SpawnS
       const base = SKILLS[baseId];
       const applicable = unlocks.filter(({ effect }) => effect.slot === base.slot);
       const veteranSlot = veteranOn && ((config.name === "PET" && base.slot === "A2") || (config.name !== "PET" && base.slot === "A3"));
-      if (!applicable.length && !veteranSlot) return baseId;
-      const id = `${baseId}:mastery:${config.name}:${record.stage}:${record.selected || "none"}${veteranOn ? ":veteran" : ""}`;
+      const fieldSlot = fieldOn && base.slot===fieldSkillSlot(kind);
+      const closeSlot = closeOn&&base.slot==="A3";
+      const remoteSlot=remoteOn&&base.slot==="A3";
+      const petSlot=petOn&&base.slot==="A2";
+      if (!applicable.length && !veteranSlot && !fieldSlot && !closeSlot && !remoteSlot && !petSlot) return baseId;
+      const id = `${baseId}:mastery:${config.name}:${record.stage}:${record.selected || "none"}${veteranOn ? ":veteran" : ""}${fieldSlot ? ":field" : ""}${closeSlot ? ":close-watch-v1" : ""}${remoteSlot?":remote-shelter-v1":""}${petSlot&&petRole?":"+PET_FRAMEWORK_OPTIONS[petRole]:""}`;
       if (!SKILLS[id]) {
         const skill: SkillDef = structuredClone(base);
         skill.id = id;
@@ -82,6 +94,10 @@ export function withPackMastery(spawns: SpawnSpec[], pack?: PackMastery): SpawnS
           }
           skill.desc += " Veteran option: reduced frequency; role-specific utility.";
         }
+        if (fieldSlot) applyFieldMasterySkill(skill,kind);
+        if (closeSlot) applyCloseWatchSkill(skill);
+        if (remoteSlot) applyRemoteShelterSkill(skill);
+        if(petSlot&&petRole)applyPetFrameworkSkill(skill,petRole);
         SKILLS[id] = skill;
       }
       return id;

@@ -2,7 +2,7 @@ import {useEffect, useRef, useState, type CSSProperties} from 'react';
 import {createPortal} from 'react-dom';
 import {LegacySignalAtlas} from './SignalAtlas';
 import {useBattleStore} from '../../store/battleStore';
-import {ATLAS_CATALOG, type AtlasNode} from '../../data/atlas/rules';
+import {ATLAS_CATALOG, atlasCost, type AtlasNode} from '../../data/atlas/rules';
 import {HERO_PATHS,HERO_SKILLS,UPGRADES,type HeroId,type Discipline,type HeroGrowth} from '../../data/playerGrowth';
 import {savedGrowthHero,growthPreviewBase,DOCTRINE_TRADEOFF} from '../../data/buildPreview';
 import {UNIT_DEFS} from '../../data/units';
@@ -91,6 +91,8 @@ function NetworkAtlas({onClose,onOpenMastery,target}:Props){
  useEffect(()=>()=>{if(pulseTimer.current)clearTimeout(pulseTimer.current);},[]);
  const nodes=specializationLayout(heroId,ATLAS_CATALOG.nodes,compact),mapHeight=Math.max(...nodes.map(n=>n.y))+110,node=nodes.find(n=>n.id===selected)??nodes[0];
  const points=state.playerGrowth!.earnedPoints-state.playerGrowth!.spentPoints;
+ const repeatable=state.growthRespecRepeatable===true;
+ const refund=Object.values(hero.ranks).reduce((a,b)=>a+b,0)+atlasCost(hero)+(hero.packLink?1:0)+(hero.bloodScent?1:0);
  const locked=hasActiveGrowthRun(state)||state.lastHowl?.status==='ACTIVE';
  const offline=status==='error'||!hero;
  const disabled=busy||pending||offline||status==='loading';
@@ -119,8 +121,8 @@ function NetworkAtlas({onClose,onOpenMastery,target}:Props){
   if(n.talent){const t=n.talent;if(hero.discipline!==n.discipline)return 'CHOOSE DOCTRINE';
    if(t.requires.some(id=>!hero.atlasNodes?.includes(id))||t.rankRequirements.some(p=>(hero.ranks[p.skillId]??0)<p.rank))return 'PREREQUISITES';
    return points>=n.cost?'AVAILABLE':'NO POINTS';}
-  return getNodeView(heroId,n.skillId!,n.rank!,hero,preview,points,growthPreviewBase(n.skillId!,state),locked).state==='available'?'AVAILABLE':
-   getNodeView(heroId,n.skillId!,n.rank!,hero,preview,points,growthPreviewBase(n.skillId!,state),locked).reason;
+  return getNodeView(heroId,n.skillId!,n.rank!,hero,preview,points,growthPreviewBase(n.skillId!,state),locked,repeatable).state==='available'?'AVAILABLE':
+   getNodeView(heroId,n.skillId!,n.rank!,hero,preview,points,growthPreviewBase(n.skillId!,state),locked,repeatable).reason;
  }
  async function buy(){
   if(mutation.current||disabled||reason(node)!=='AVAILABLE')return;
@@ -134,8 +136,20 @@ function NetworkAtlas({onClose,onOpenMastery,target}:Props){
     pulseTimer.current=setTimeout(()=>setAcquired(''),850);
    }else if(!saved.progressionError)setFeedback('Change not confirmed. Refresh before trying again.');}catch(e){setFeedback(String(e));}finally{setBusy(false);mutation.current=false;}
  }
- async function reset(){if(mutation.current||disabled||locked)return;mutation.current=true;setBusy(true);
-  try{await respec(heroId);setConfirmReset(false);setFeedback('');setAcquired('');}finally{setBusy(false);mutation.current=false;}}
+ async function reset(){
+  if(mutation.current||!canReset)return;
+  mutation.current=true;setBusy(true);setFeedback('');
+  const priorRevision=state.revision,priorPoints=points,expectedRefund=refund;
+  try{
+   await respec(heroId);
+   const saved=useBattleStore.getState(),data=saved.progression,after=savedGrowthHero(data?.playerGrowth,heroId);
+   const unspent=data?.playerGrowth ? data.playerGrowth.earnedPoints-data.playerGrowth.spentPoints : -1;
+   if(!saved.progressionError&&data&&data.revision>priorRevision&&after?.respecUsed&&!after.discipline&&!Object.keys(after.ranks).length&&!after.atlasNodes?.length&&!after.packLink&&!after.bloodScent&&!after.lungeDoctrine&&unspent===priorPoints+expectedRefund){
+    setFeedback(`Build refunded · ${expectedRefund} point${expectedRefund===1?'':'s'} returned. Choose a different doctrine or rank for your next operation.`);
+    setAcquired('');setSelected('core');setConfirmReset(false);
+   } else if(!saved.progressionError)setFeedback('Reset not confirmed. Refresh before making another change.');
+  }finally{setBusy(false);mutation.current=false;}}
+
  const familyFile:Record<string,string>={active:'active_skill',upgrade:'active_skill',doctrine:'doctrine',passive:'passive_talent',mutation:'skill_mutation',synergy:'synergy',capstone:'capstone'};
  const picture=(n:Node)=>n.variant?root+'variants/atlas_variant_'+({blood:'blood_scent',link:'pack_link',heavy:'heavy_lunge',wide:'wide_lunge'}[n.variant])+'_v1.webp':n.family==='core'?UNIT_DEFS[heroId].portrait:n.family==='capstone'?root+'capstones/atlas_capstone_'+n.discipline+'_v1.webp':
   n.family==='doctrine'?root+'capstones/atlas_capstone_'+n.discipline+'_v1.webp':tacticalActionImageForSkill(n.skillId??HERO_SKILLS[heroId][0]);
@@ -148,9 +162,9 @@ function NetworkAtlas({onClose,onOpenMastery,target}:Props){
  const earnedNodes=nodes.filter(n=>n.cost>0&&owned(n)),earned=earnedNodes.length;
  const pathTalents=nodes.filter(n=>n.talent&&n.discipline===hero.discipline),capstones=nodes.filter(n=>n.family==='capstone');
  const requirements=node.requires.map(id=>nodes.find(n=>n.id===id)).filter((n):n is Node=>!!n&&n.family!=='core');
- const changes=node.rank!==undefined&&node.rank>0&&!isOwned?getNodeView(heroId,node.skillId!,node.rank,hero,preview,points,growthPreviewBase(node.skillId!,state),locked).changes:[];
- const reasonText:Record<string,string>={'OFFLINE':'Progression is unavailable. Reconnect to make changes.','ACTIVE RUN':'Finish the current mission before changing your build.','OTHER DOCTRINE':'Your current doctrine prevents this choice.','CHOOSE DOCTRINE':'Select the required doctrine first.','PREREQUISITES':'Unlock the required talents or ranks first.','NO POINTS':'Earn more specialization points to unlock this talent.','UNAVAILABLE':'This option is not available for your current build.'};
- const canReset=!disabled&&!locked&&!hero.respecUsed&&!!Object.keys(hero.ranks).length;
+ const changes=node.rank!==undefined&&node.rank>0&&!isOwned?getNodeView(heroId,node.skillId!,node.rank,hero,preview,points,growthPreviewBase(node.skillId!,state),locked,repeatable).changes:[];
+ const reasonText:Record<string,string>={'OFFLINE':'Progression is unavailable. Reconnect to make changes.','ACTIVE RUN':'Finish the current mission before changing your build.','OTHER DOCTRINE':repeatable?'Your current doctrine prevents this choice. Open Build options to refund this hero.':'Your current doctrine prevents this choice.','CHOOSE DOCTRINE':'Select the required doctrine first.','PREREQUISITES':'Unlock the required talents or ranks first.','NO POINTS':'Earn more specialization points to unlock this talent.','UNAVAILABLE':'This option is not available for your current build.'};
+ const canReset=!disabled&&!locked&&(repeatable||!hero.respecUsed)&&!!Object.keys(hero.ranks).length;
  const actionLabel=busy?'SAVING…':isOwned?'UNLOCKED':node.cost?`UNLOCK · ${node.cost} POINT${node.cost>1?'S':''}`:node.variant?'SELECT VARIANT':'SELECT DOCTRINE';
  return createPortal(<section className="sav3" role="dialog" aria-modal="true" data-tactical-escape-owner aria-label="Signal Atlas specialization network" tabIndex={-1} ref={dialog}
   onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(confirmReset)setConfirmReset(false);else onClose();return;}if(e.key==='Tab'){const list=[...dialog.current!.querySelectorAll<HTMLElement>('button:not(:disabled),select:not(:disabled),[tabindex="0"]')].filter(el=>el.getClientRects().length>0);const first=list[0],last=list.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}}}>
@@ -183,8 +197,8 @@ function NetworkAtlas({onClose,onOpenMastery,target}:Props){
      <img key={node.id} src={picture(node)} alt="" onError={e=>{e.currentTarget.hidden=true;}}/><span className="sav3-inspector-heading"><small>{familyLabel[node.family]} {node.discipline?' · '+node.discipline:''}</small><strong>{node.title}</strong></span><span className={`sav3-state-pill ${statusFor(node)}`}>{isOwned?'OWNED':available?'AVAILABLE':'LOCKED'}</span><span className="sav3-chevron" aria-hidden="true">{inspectorOpen?'⌄':'⌃'}</span>
     </button>
     <div id="sav3-detail" className="sav3-detail" aria-live="polite">
-     {optionsOpen?<div className="sav3-options"><h3>Build options</h3><button onClick={()=>refresh()} disabled={busy||pending}>Refresh server state</button><button disabled={!canReset} onClick={()=>setConfirmReset(!confirmReset)}>One-time reset · refund this hero</button>
-       {confirmReset&&<div className="sav3-confirm"><p>Refund all ranks and Atlas talents for {HERO_TITLES[heroId]}? This consumes the existing one-time reset.</p><button onClick={reset} disabled={!canReset}>Confirm reset</button><button onClick={()=>setConfirmReset(false)}>Cancel</button></div>}
+     {optionsOpen?<div className="sav3-options"><h3>Build options</h3><button onClick={()=>refresh()} disabled={busy||pending}>Refresh server state</button><button disabled={!canReset} onClick={()=>setConfirmReset(!confirmReset)}>{repeatable?'Reset build · refund this hero':'One-time reset · refund this hero'}</button>
+       {confirmReset&&<div className="sav3-confirm"><p>{repeatable?`Refund ${refund} spent point${refund===1?'':'s'} and clear only ${HERO_TITLES[heroId]}'s ranks, doctrine and Atlas talents. Other heroes, Pack Mastery and earned progression stay intact. This applies only to future missions; build your new specialization after confirming.`:`Refund all ranks and Atlas talents for ${HERO_TITLES[heroId]}? This consumes the existing one-time reset.`}</p><button onClick={reset} disabled={!canReset}>Confirm reset</button><button onClick={()=>setConfirmReset(false)}>Cancel</button></div>}
        {onOpenMastery&&<button onClick={onOpenMastery}>Pack Mastery</button>}
        <h3>Current build</h3><div className="sav3-build-summary"><strong>{hero.discipline?.toUpperCase()??'NO DOCTRINE SELECTED'}</strong><p>{earned} talents recorded for {HERO_TITLES[heroId]}.</p>{earnedNodes.map(n=><button className="sav3-summary-node" key={n.id} onClick={()=>{inspect(n);jumpTo(n);}}><span>✓</span>{n.title}</button>)}{capstones.map(n=><button className="sav3-summary-node capstone" key={n.id} onClick={()=>{inspect(n);jumpTo(n);}}><img src={picture(n)} alt=""/><div><strong>{n.title}</strong><small>{owned(n)?'UNLOCKED':n.discipline?.toUpperCase()+' CAPSTONE'}</small></div></button>)}</div><button onClick={()=>{setOptionsOpen(false);setConfirmReset(false);}}>Back to talent</button>
       </div>:<>

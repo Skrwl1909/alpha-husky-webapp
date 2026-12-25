@@ -1,3 +1,4 @@
+import { parseFramework,FRAMEWORK_PROOFS,parseFieldMasteryOpportunity, type FieldMasteryOpportunity } from "../data/fieldMastery";
 import { atlasCost, ATLAS_CATALOG } from "../data/atlas/rules";
 import {COUNTERSTRIKE_PREFIX,parseCounterstrike,type CounterstrikeSummary} from "../data/counterstrike";
 import type { LastHowlSummary, LastHowlView } from "../combat/lastHowlAuthority";
@@ -6,11 +7,12 @@ import { parseFieldLegacyMilestone, type FieldLegacyMilestone } from "../data/fi
 import { isSurviveMission, parseRunRulesContract, TACTICAL_VNEXT_RULESET, type RunRulesContract } from "../combat/intentContract";
 import type { DeploymentApproach, DirectiveTier, DirectiveSet, FieldContext, FieldReport, FieldResult } from "../data/fieldOps";
 import { parseSignalTrials, parseSignalTrialRun, parseSignalTrialResult, SIGNAL_TRIAL_RULESET, type SignalTrialProgress, type SignalTrialRevision, type SignalTrialRun, type SignalTrialResult } from "../data/signalTrials";
-import { parseVeteran } from "../data/veteran";
+import { parseVeteran, OBJECTIVE_FAMILIES } from "../data/veteran";
 import { parseVeteranOpportunity, type VeteranOpportunity } from "../data/progressionOpportunity";
 import { MASTERY_CHALLENGE, parseFirstLockdownClear, type MasteryPath } from "../data/fieldOps";
 import type { CampaignContext, ChapterIntel } from "../data/operations";
 import {parseChapterSnapshot,type ChapterSnapshot} from "../data/campaignChapter";
+import { parseTacticalPetArchetype, type TacticalPetArchetype } from "../data/tacticalPetArchetypes";
 import { parseTacticalPet, type TacticalPet } from "../data/companion";
 import { parseContractAward, parseFieldContracts, type FieldContracts, type FieldRend } from "../data/fieldContracts";
 import type { KodaSidegrade } from "../data/kodaSidegrade";
@@ -42,6 +44,7 @@ export interface FoundationProgressionState {
   packMastery?: PackMastery;
   playerGrowth?: GrowthProgression;
   signalAtlasV3?: typeof ATLAS_CATALOG;
+  growthRespecRepeatable?: true;
   counterstrike?: CounterstrikeSummary;
   packLinkCostV1?: 1;
   bloodScentCostV1?: 1;
@@ -80,6 +83,15 @@ export interface FieldOpsProgression {
   firstUpgradeSupplyMissionId?: "field-relay-recovery";
   firstRecoverySupplyMissionId?: "field-relay-recovery";
   veteranOpportunity?: VeteranOpportunity;
+  companionVeteranOpportunities?: Record<string, VeteranOpportunity>;
+  fieldMasteryAvailable?: true;
+  masteryFrameworkAvailable?: true;
+  rosterFrameworkAvailable?:true;
+  commanderFramework?:import("../data/fieldMastery").FrameworkRecord;
+  commanderFrameworkOpportunity?:{version:1;cycleId:number;missionId:string;proofId:string};
+  masteryFrameworkOpportunity?: {version:1;cycleId:number;missionId:string;proofId:string};
+  companionFrameworkOpportunities?:Record<string,{version:1;cycleId:number;missionId:string;proofId:string}>;
+  companionFieldMasteryOpportunities?: Record<string,FieldMasteryOpportunity>;
   interceptRevisionAvailable?: 2;
   veteranProgressionAvailable?: boolean;
   veteranCareer?: import("../data/veteran").VeteranProgress;
@@ -146,6 +158,20 @@ function parseFieldResult(raw: unknown): FieldResult | null {
     ...value,
     contractAward: value.victory && !value.legacyReport && !value.masteryChallenge && !value.veteranChallenge
       ? parseContractAward(value.contractAward, value.missionId) : undefined,
+    commanderFrameworkDelta:(()=>{const d=value.commanderFrameworkDelta;if(!value.victory||!d||!Array.isArray(d.proofs)||d.proofs.length>6||new Set(d.proofs).size!==d.proofs.length||!d.proofs.every(p=>(FRAMEWORK_PROOFS as readonly string[]).includes(p))||!d.proofs.includes(d.earned)||typeof d.unlocked!=="boolean"||![null,"EXPERT","MASTER"].includes(d.distinction))return undefined;return d;})(),
+    masteryChanges:Array.isArray(value.masteryChanges)?value.masteryChanges.map(change=>{
+      const d=change?.fieldMastery;
+      const valid=d && Number.isSafeInteger(d.before)&&d.before>=0&&Number.isSafeInteger(d.after)&&d.after>=d.before&&d.after<=d.before+1
+        && Array.isArray(d.missionIds)&&d.missionIds.length<=6&&d.missionIds.every(m=>Object.hasOwn(OBJECTIVE_FAMILIES,m))
+        && typeof d.reason==="string"&&typeof d.unlocked==="boolean"&&typeof d.fieldMaster==="boolean"&&Array.isArray(d.recognition)&&d.recognition.every(n=>[24,72,144,288].includes(n));
+      const proof=d?.framework;
+      const proofValid=proof&&["ally-02","ally-03"].includes(change.unitId)&&Array.isArray(proof.proofs)&&proof.proofs.length<=6&&new Set(proof.proofs).size===proof.proofs.length&&proof.proofs.every(p=>(FRAMEWORK_PROOFS as readonly string[]).includes(p))&&proof.proofs.includes(proof.earned)&&typeof proof.unlocked==="boolean"&&[null,"EXPERT","MASTER"].includes(proof.distinction);
+      const pp=d?.petFramework;
+      const petValid=pp&&change.unitId.startsWith("pet:")&&["feral","trickster","mystic"].includes(pp.role)&&Array.isArray(pp.proofs)&&pp.proofs.length<=6&&new Set(pp.proofs).size===pp.proofs.length&&pp.proofs.every(p=>(FRAMEWORK_PROOFS as readonly string[]).includes(p))&&pp.proofs.includes(pp.earned)&&typeof pp.unlocked==="boolean"&&[null,"EXPERT","MASTER"].includes(pp.distinction);
+      return {...change,fieldMastery:valid?{...d,framework:proofValid?proof:undefined,petFramework:petValid?pp:undefined}:undefined};
+    }):undefined,
+    atlasPointsGranted: value.atlasPointsGranted === 0 ? 0 : value.atlasPointsGranted === 1 &&
+      value.victory && !value.masteryChallenge && !value.veteranChallenge && !value.replayChallenge ? 1 : undefined,
     rewardAmountsAvailable: Number.isInteger(value.xpGranted) && Number.isInteger(value.bonesGranted),
     firstUpgradeScrapGranted: value.victory && value.missionId === "field-relay-recovery" &&
       isRecoverAuthorityRun(value.runId) && !value.veteranChallenge && !value.masteryChallenge &&
@@ -192,6 +218,10 @@ export type MissionProgressionStatus = "locked" | "available" | "cleared";
 
 export interface OperationMissionRun {
   acceptedPower?: AcceptedPower | null;
+  acceptedFrameworkVersion?:4;
+  acceptedCommanderOption?:"directed-signal-v1";
+  acceptedRelayHoldPetRole?: TacticalPetArchetype;
+  acceptedSurvivalPetRole?: TacticalPetArchetype;
   authority?: RunAuthority;
   /** Existing start response: first acceptance versus immutable run resume. */
   started?: boolean;
@@ -321,7 +351,10 @@ export function parseState(raw: unknown): FoundationProgressionState | null {
     const parsedGrowth = parseGrowthProgression(value.playerGrowth, revision);
     if (!parsedGrowth) return null;
     state.playerGrowth = parsedGrowth;
-    if (JSON.stringify(value.signalAtlasV3) === JSON.stringify(ATLAS_CATALOG)) state.signalAtlasV3 = ATLAS_CATALOG;
+    if (JSON.stringify(value.signalAtlasV3) === JSON.stringify(ATLAS_CATALOG)) {
+      state.signalAtlasV3 = ATLAS_CATALOG;
+      if (value.growthRespecRepeatable === true && state.completed) state.growthRespecRepeatable = true;
+    }
   }
   if ((value as Record<string, unknown>).deadRelayHoldRevisionAvailable === 2) state.deadRelayHoldRevisionAvailable = 2;
   if (value.fieldOps && typeof value.fieldOps === "object") {
@@ -351,6 +384,7 @@ export function parseState(raw: unknown): FoundationProgressionState | null {
       if (!veteran) return null;
       state.fieldOps.veteranProgressionAvailable = true;
       state.fieldOps.veteranCareer = veteran;
+      const commanderFramework=parseFramework(field.commanderFramework);if(commanderFramework&&[null,"directed-signal-v1"].includes(commanderFramework.selected))state.fieldOps.commanderFramework=commanderFramework;
     }
     if (field.carrierJamAvailable === true) state.fieldOps.carrierJamAvailable = true;
     if (field.lockdownPlansAvailable === true) state.fieldOps.lockdownPlansAvailable = true;
@@ -385,8 +419,37 @@ export function parseState(raw: unknown): FoundationProgressionState | null {
       }
       Object.assign(state.fieldOps, { board, commander, region, ...(rotation ? { rotationProgress: rotation } : {}), ...(career ? { careerRecord: career } : {}), lastResult: parseFieldResult(field.lastResult) });
       state.fieldOps.fieldContracts = parseFieldContracts(field.fieldContracts, board);
+      if(field.fieldMasteryAvailable===true){
+        state.fieldOps.fieldMasteryAvailable=true;
+        if(field.masteryFrameworkAvailable===true){
+          state.fieldOps.masteryFrameworkAvailable=true;
+          if(field.rosterFrameworkAvailable===true)state.fieldOps.rosterFrameworkAvailable=true;
+          const cg=field.commanderFrameworkOpportunity as FieldOpsProgression["commanderFrameworkOpportunity"];
+          if(cg?.version===1&&cg.cycleId===board.cycleId&&board.activeMissionIds.includes(cg.missionId)&&(FRAMEWORK_PROOFS as readonly string[]).includes(cg.proofId)&&cg.proofId.split(":")[1]===cg.missionId)state.fieldOps.commanderFrameworkOpportunity=cg;
+          const g=field.masteryFrameworkOpportunity as FieldOpsProgression["masteryFrameworkOpportunity"];
+          if(g?.version===1&&g.cycleId===board.cycleId&&board.activeMissionIds.includes(g.missionId)&&(FRAMEWORK_PROOFS as readonly string[]).includes(g.proofId)&&g.proofId.split(":")[1]===g.missionId)state.fieldOps.masteryFrameworkOpportunity=g;
+          const raw=field.companionFrameworkOpportunities as FieldOpsProgression["companionFrameworkOpportunities"];
+          if(raw&&typeof raw==="object"&&!Array.isArray(raw))state.fieldOps.companionFrameworkOpportunities=Object.fromEntries(Object.entries(raw).filter(([id,v])=>(["ally-02","ally-03"].includes(id)||field.rosterFrameworkAvailable===true&&id===`pet:${parseTacticalPet(value.equippedPet)?.id}`)&&v?.version===1&&v.cycleId===board.cycleId&&board.activeMissionIds.includes(v.missionId)&&(FRAMEWORK_PROOFS as readonly string[]).includes(v.proofId)&&v.proofId.split(":")[1]===v.missionId));
+        }
+        const raw=field.companionFieldMasteryOpportunities;
+        if(raw&&typeof raw==="object"&&!Array.isArray(raw)){
+          state.fieldOps.companionFieldMasteryOpportunities=Object.fromEntries(Object.entries(raw).flatMap(([id,value])=>{
+            const goal=parseFieldMasteryOpportunity(value,board.cycleId);
+            return (id==="ally-02"||id==="ally-03"||/^pet:[^\s]+$/.test(id))&&goal&&goal.missionIds.every(m=>board.activeMissionIds.includes(m))?[[id,goal]]:[];
+          }));
+        }
+      }
       const opportunity = parseVeteranOpportunity(field.veteranOpportunity, board.cycleId);
       if (opportunity && opportunity.missionIds.every(id => board.activeMissionIds.includes(id))) state.fieldOps.veteranOpportunity = opportunity;
+      const companions = field.companionVeteranOpportunities;
+      if (companions && typeof companions === "object" && !Array.isArray(companions)) {
+        const valid = Object.entries(companions).flatMap(([id,raw]) => {
+          const row = parseVeteranOpportunity(raw,board.cycleId);
+          return (id === "ally-02" || id === "ally-03" || /^pet:[^\s]+$/.test(id)) &&
+            row && row.missionIds.every(mission => board.activeMissionIds.includes(mission)) ? [[id,row] as const] : [];
+        });
+        state.fieldOps.companionVeteranOpportunities = Object.fromEntries(valid);
+      }
     }
   }
   // Fail closed on malformed optional chapter wire data. Never infer progress from local results.
@@ -521,7 +584,12 @@ function parseMissionCombatProfileV3(run: Record<string, unknown>, contract: Run
     ? {acceptedPower: parseAcceptedPowerDisplay(run.acceptedPower)}
     : Object.prototype.hasOwnProperty.call(run, "commanderPower")
     ? {acceptedPower:parseAcceptedPower(run.commanderPower,run.runId,run.missionId,run.squadIds)} : {};
-  return { combatProfileV3, ...accepted };
+  const boundPet=Array.isArray(run.squadIds) && combatProfileV3?.pet &&
+    run.squadIds.includes(`pet:${combatProfileV3.pet.id}`) && accepted.acceptedPower;
+  const role=boundPet && run.missionId==="field-relay-hold" ? parseTacticalPetArchetype(run.acceptedRelayHoldPetRole) : undefined;
+  const survival=boundPet && run.missionId==="field-squad-survival" && contract?.missionRevision===2
+    ? parseTacticalPetArchetype(run.acceptedSurvivalPetRole) : undefined;
+  return { combatProfileV3, ...accepted, ...(accepted.acceptedPower&&run.acceptedFrameworkVersion===4?{acceptedFrameworkVersion:4 as const,...(run.acceptedCommanderOption==="directed-signal-v1"?{acceptedCommanderOption:"directed-signal-v1" as const}:{})}:{}), ...(role ? {acceptedRelayHoldPetRole:role} : {}), ...(survival ? {acceptedSurvivalPetRole:survival} : {}) };
 }
 
 function parseOperations(raw: unknown): Record<string, OperationProgressionState> | null {
@@ -667,12 +735,13 @@ export async function startOperationMission(
   masteryVersion?: 2,
   missionRevision?: 2,
   campaignReplay?: import('./campaignReplay').ReplayPick,
+  evergreenClient: boolean|3|4 = false,
 ): Promise<{ state: FoundationProgressionState; run: OperationMissionRun; campaignReplay?: unknown }> {
   const response = await request(chapterMode ? "/webapp/tactical-foundation/chapter/mission/start" : "/webapp/tactical-foundation/mission/start",
     { requestId, expectedRevision, missionId, ...(!chapterMode && campaignReplay ? {campaignReplay} : {}), ...(missionRevision ? {missionRevision} : {}), ...(masteryVersion ? {masteryVersion} : {}), ...(squadIds ? { squadIds } : {}),
       ...(fieldOptions ? { fieldOptions } : {}), ...(rulesetVersion ? { rulesetVersion } : {}),
       ...(!chapterMode && chapterIntelVersion ? {chapterIntelVersion} : {}),
-      ...(!chapterMode && ONLINE_OBJECTIVE[missionId] ? {recoverAuthorityVersion: 1, ...(campaignReplay ? {} : {coreGameplayVersion: 1})} : {}) });
+      ...(!chapterMode && ONLINE_OBJECTIVE[missionId] ? {recoverAuthorityVersion: 1, ...(campaignReplay ? {} : {coreGameplayVersion: evergreenClient===4?4:evergreenClient===3?3:evergreenClient?2:1})} : {}) });
   const run = response.run;
   if (!run || typeof run !== "object") throw new FoundationProgressionError("invalid_progression_response");
   const value = run as Record<string, unknown>;
