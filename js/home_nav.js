@@ -67,7 +67,7 @@
     });
   }
 
-  const IS_OUR_SHEET = (id) => id === "hubBack" || id === "charBack" || id === "shareBack" || id === "supportBack" || id === "statsBack";
+  const IS_OUR_SHEET = (id) => id === "hubBack" || id === "charBack" || id === "shareBack" || id === "supportBack" || id === "statsBack" || id === "settingsBack";
 
   function setBodyLock(on) {
     document.body.classList.toggle("ah-sheet-open", !!on);
@@ -76,7 +76,7 @@
   }
 
   function anyOurSheetOpen() {
-    return ["hubBack", "charBack", "shareBack", "supportBack", "statsBack"].some((id) => {
+    return ["hubBack", "charBack", "shareBack", "supportBack", "statsBack", "settingsBack"].some((id) => {
       if (id === "hubBack" && document.body.classList.contains("ah-home-active")) return false;
       const el = document.getElementById(id);
       return el && el.style.display !== "none" && el.dataset.open === "1";
@@ -124,6 +124,7 @@
     }
 
     el.style.display = "none";
+    if(id==="settingsBack") { const security=el.querySelector("[data-settings-security]"); if(security){security.hidden=true;security.replaceChildren();} }
     delete el.dataset.open;
     if(id==="hubBack")document.body.classList.remove("ah-hub-open");
     navCloseId(id);
@@ -132,7 +133,7 @@
   }
 
   function closeAllBacks() {
-    ["hubBack", "charBack", "shareBack", "supportBack", "statsBack"].forEach(closeBack);
+    ["hubBack", "charBack", "shareBack", "supportBack", "statsBack", "settingsBack"].forEach(closeBack);
     setBodyLock(false);
     if (!document.body.classList.contains("ah-home-active")) document.body.classList.remove("ah-hub-open");
   }
@@ -413,6 +414,17 @@
       else openBack("supportBack");
       return;
     }
+    if (A === "settings") {
+      closeAllBacks();
+      openBack("settingsBack");
+      const settings=document.getElementById("settingsBack");
+      const security=settings?.querySelector("[data-settings-security]");
+      if(security && window.AlphaBrowserGuestV1?.secureContext?.())
+        window.AlphaBrowserGuestV1.mountSecurity(security);
+      const alerts=settings?.querySelector("[data-settings-alerts]");
+      if(alerts) alerts.hidden=window.PackSignal?.preferencesAvailable?.()!==true;
+      return;
+    }
     if (A === "stats") {
       closeBack("charBack");
       openBack("statsBack");
@@ -629,6 +641,13 @@
     wireBackdropClose("shareBack");
     wireBackdropClose("supportBack");
     wireBackdropClose("statsBack");
+    wireBackdropClose("settingsBack");
+    document.getElementById("settingsBack")?.addEventListener("click", e=>{
+      const btn=e.target.closest("[data-action]");
+      if(!btn)return;
+      closeBack("settingsBack");
+      routeAction(btn.dataset.action,btn);
+    });
 
     wireCloseButtons();
     patchNavCloseTop();
@@ -724,6 +743,7 @@
     openForge: () => openForge(),
     openMoonLab: () => openMoonLab(),
     openSupport: () => routeAction("support"),
+    openStats: () => routeAction("stats"),
     openBuild: () => {
       if (!document.getElementById("statsBack") || typeof window.Stats?.open !== "function") return false;
       closeAllBacks();

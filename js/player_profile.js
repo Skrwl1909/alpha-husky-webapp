@@ -613,8 +613,8 @@
       && S.selfView && S.activeUid === uid
       && (!S.isCurrentSession || S.isCurrentSession());
     if (!stillOwnView() || S.shortcutRequest === requestId) return;
-    const open = action === "skins" ? global.openSkinsModal : global.ShareCard?.open;
-    const destination = document.getElementById(action === "skins" ? "avatarBack" : "shareBack");
+    const open = action === "stats" ? global.HomeNav?.openStats : action === "skins" ? global.openSkinsModal : global.ShareCard?.open;
+    const destination = document.getElementById(action === "stats" ? "statsBack" : action === "skins" ? "avatarBack" : "shareBack");
     if (typeof open !== "function" || !destination) {
       global.toast?.("This screen is not available yet. Try again.");
       return;
@@ -722,6 +722,7 @@
       ${isPrivateProfile ? `<nav class="pp-profile-actions" aria-label="Your profile shortcuts">
         <button type="button" data-pp-shortcut="skins">Skins</button>
         <button type="button" data-pp-shortcut="share">Share Studio</button>
+        <button type="button" data-pp-shortcut="stats">Stats</button>
       </nav>` : ""}
       ${isPrivateProfile ? '<section class="pp-section" data-account-security hidden aria-label="Account and Security"></section>' : ""}
       ${isPrivateProfile ? '<section class="pl-profile" data-pack-legacy="profile" aria-label="Your private Pack recognition" hidden></section>' : ""}
