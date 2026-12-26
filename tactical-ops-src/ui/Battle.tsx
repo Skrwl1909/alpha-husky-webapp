@@ -963,7 +963,7 @@ export function BattleScreen() {
   const standardHybrid=useTacticalMotionPolicy(hybrid);
   const tacticalField=useRef<HTMLDivElement>(null);
   const battleRoot=useRef<HTMLDivElement>(null);
-  const fxV2Mode=useTacticalFxV2Mode(mission.activity === "FIELD_OP" && !historicalReplay && !lastHowl,presentationRun);
+  const fxV2Mode=useTacticalFxV2Mode(mission?.activity === "FIELD_OP" && !historicalReplay && !lastHowl,presentationRun);
   const [tacticalArtReady,setTacticalArtReady]=useState<string|null>(null);
   useTacticalHybridLens(tacticalField,standardHybrid&&!lastHowl&&tacticalArtReady===sceneArt,presentationRun,busy,presentationMotion.exchange);
   const unifiedHound = useUnifiedHoundArt();
