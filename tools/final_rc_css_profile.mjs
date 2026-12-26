@@ -96,7 +96,7 @@ const PROFILE={
     "eol": "CRLF"
   },
   "tactical-ops-src/ui/warTableVisual.css": {
-    "sha256": "2a4719b68f7a35f4b0e5bf1ff19ba97c3858c11d7d20439c140ed84fad1d09dc",
+    "sha256": "d023e57d4a22c63e5aec318905e8486ce4fe8847172dea445accd44722be74f8",
     "eol": "LF"
   }
 };

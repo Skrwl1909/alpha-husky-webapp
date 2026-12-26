@@ -456,3 +456,76 @@
 #tacticalOpsRoot .t-pm-career-visual .t-pm-stage-pane:has(.t-pm-info[data-open="1"]){position:relative;z-index:26}
 #tacticalOpsRoot .t-pm-career-visual .t-pm-info-toggle{padding:0;min-width:44px;font:inherit}
 #tacticalOpsRoot .t-pm-career-visual .t-pm-info-toggle:focus-visible{outline:2px solid #afe6e8;outline-offset:2px}
+
+/* Guided first milestone: literal game loop, no added progression state. */
+#tacticalOpsRoot .t-pm-player-guide .t-pm-purpose{margin:-5px 0 0;color:#bfcfd3;font-size:12px;line-height:1.35}
+#tacticalOpsRoot .t-pm-player-guide .t-pm-begin{display:grid;gap:10px}
+#tacticalOpsRoot .t-pm-player-guide .t-pm-milestone{display:grid;grid-template-columns:70px minmax(0,1fr);gap:8px;align-items:center;border:1px solid #a58a58;border-radius:6px;padding:9px;background:linear-gradient(135deg,#3a3627,#172d36 65%)}
+#tacticalOpsRoot .t-pm-player-guide .t-pm-milestone img{width:64px;height:64px;object-fit:contain}
+#tacticalOpsRoot .t-pm-player-guide .t-pm-milestone>div{display:grid;gap:4px;min-width:0}
+#tacticalOpsRoot .t-pm-player-guide .t-pm-guide-label{font-size:10px;color:#d7ba83;font-weight:800;letter-spacing:.06em}
+#tacticalOpsRoot .t-pm-player-guide .t-pm-milestone strong{font-size:17px;line-height:1.1;color:#f0d8a5}
+#tacticalOpsRoot .t-pm-player-guide .t-pm-milestone small{font-size:12px;line-height:1.3;color:#d3e0e2}
+#tacticalOpsRoot .t-pm-player-guide .t-pm-progress-caption{font-size:12px;font-weight:800;color:#b9e5e3;margin-top:3px}
+#tacticalOpsRoot .t-pm-player-guide .t-pm-milestone progress{width:100%;height:7px;accent-color:#7dd9dc;background:#17262e;border:none}
+#tacticalOpsRoot .t-pm-player-guide .t-pm-milestone progress::-webkit-progress-bar{background:#15222a}
+#tacticalOpsRoot .t-pm-player-guide .t-pm-milestone progress::-webkit-progress-value{background:#7dd9dc}
+#tacticalOpsRoot .t-pm-player-guide .t-pm-earn{display:grid;gap:7px;padding:2px 1px;color:#d5e4e6}
+#tacticalOpsRoot .t-pm-player-guide .t-pm-earn strong{font-size:13px;line-height:1.4;color:#e0e9eb}
+#tacticalOpsRoot .t-pm-player-guide .t-pm-earn-rules{display:flex;gap:7px}
+#tacticalOpsRoot .t-pm-player-guide .t-pm-earn-rules span{flex:1;min-width:0;border:1px solid #455e64;border-radius:6px;background:#18313a;padding:7px;font-size:11px;color:#c9d6d9;display:flex;align-items:center;gap:7px}
+#tacticalOpsRoot .t-pm-player-guide .t-pm-earn-rules b{color:#9ee7df;font-size:18px;font-weight:850}
+#tacticalOpsRoot .t-pm-player-guide .t-pm-earn small,#tacticalOpsRoot .t-pm-player-guide .t-pm-guide-status{color:#abc1c8;font-size:11px;line-height:1.3}
+#tacticalOpsRoot .t-pm-player-guide .t-pm-guide-primary{display:flex;justify-content:space-between;align-items:center;background:linear-gradient(120deg,#b99c62,#dec18a);border:1px solid #d8bd86;color:#192529;font-size:12px;font-weight:850;min-height:44px;border-radius:4px;padding:8px 12px}
+#tacticalOpsRoot .t-pm-player-guide .t-pm-career-reveal{display:flex;justify-content:space-between;align-items:center;border:0;border-top:1px solid #41535b;background:transparent;color:#bbd1d6;font:inherit;font-size:11px;text-align:left;padding:8px 0;min-height:44px}
+#tacticalOpsRoot .t-pm-player-guide .t-pm-next small{font-size:10px;letter-spacing:0;line-height:1.25;color:#d2dfdc}
+#tacticalOpsRoot .t-pm-player-guide .t-pm-tile-need{color:#dfcc96;font-size:10px;font-weight:700;line-height:1.25}
+
+/* Career journey: progress chapters and honors are deliberately not the same track. */
+#tacticalOpsRoot .t-pm-journey .t-pm-career-card{gap:10px}
+#tacticalOpsRoot .t-pm-journey .t-pm-unit-line{justify-content:space-between;align-items:center;gap:5px;text-transform:none;letter-spacing:0}
+#tacticalOpsRoot .t-pm-journey .t-pm-unit-line>strong{font-size:12px;line-height:1.3;color:#e1d4b1}
+#tacticalOpsRoot .t-pm-journey .t-pm-chapter-tag{font-size:10px;color:#93dddd;border:1px solid #477a7d;border-radius:12px;padding:3px 7px;line-height:1.4;text-transform:capitalize}
+#tacticalOpsRoot .t-pm-journey .t-premium-mastery-roster button small{font-size:10px;padding:2px 4px;background:#0c1829cf;border-radius:3px;bottom:3px}
+#tacticalOpsRoot .t-pm-journey .t-pm-journey-header{display:flex;align-items:baseline;justify-content:space-between;gap:6px;margin:3px 0 -4px;color:#e1c991}
+#tacticalOpsRoot .t-pm-journey .t-pm-journey-header strong{font-size:11px;letter-spacing:.07em}
+#tacticalOpsRoot .t-pm-journey .t-pm-journey-header>span{font-size:10px;color:#acc0c9;text-align:right}
+#tacticalOpsRoot .t-pm-journey .t-pm-journey-track{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#tacticalOpsRoot .t-pm-journey .t-pm-journey-track:before{left:17%;right:17%;top:24px;background:#5c7378;height:2px}
+#tacticalOpsRoot .t-pm-journey .t-pm-journey-track button{padding:4px 2px 7px;min-height:94px;gap:3px}
+#tacticalOpsRoot .t-pm-journey .t-pm-journey-track button strong{font-size:11px;color:#d5e1e3}
+#tacticalOpsRoot .t-pm-journey .t-pm-journey-track button em{font-size:10px;font-style:normal;color:#a9bac5;line-height:1.1}
+#tacticalOpsRoot .t-pm-journey .t-pm-journey-track button small{font-size:12px}
+#tacticalOpsRoot .t-pm-journey .t-pm-journey-track .is-locked button small{font-size:10px;font-weight:500}
+#tacticalOpsRoot .t-pm-journey .t-pm-journey-objective{gap:8px;background:radial-gradient(ellipse at 0 0,#23434a,#14272e 70%);border-color:#659398}
+#tacticalOpsRoot .t-pm-journey .t-pm-goal-reward{gap:4px!important}
+#tacticalOpsRoot .t-pm-journey .t-pm-goal-reward>span{color:#a3dedc!important}
+#tacticalOpsRoot .t-pm-journey .t-pm-goal-reward>strong{font-size:19px;color:#f0d39a}
+#tacticalOpsRoot .t-pm-journey .t-pm-goal-reward>small{font-size:12px;font-weight:500;line-height:1.3;color:#d8e5e5}
+#tacticalOpsRoot .t-pm-journey .t-pm-goal-progress{font-size:12px!important;font-weight:800;color:#9ce5db!important}
+#tacticalOpsRoot .t-pm-journey .t-pm-goal-mission{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px 8px;padding:8px 0 0;border-top:1px solid #4a6e72}
+#tacticalOpsRoot .t-pm-journey .t-pm-goal-mission>span{font-size:10px;letter-spacing:.04em;padding:4px 5px;color:#edcd8c;background:#77634433;border:1px solid #947747;border-radius:4px}
+#tacticalOpsRoot .t-pm-journey .t-pm-goal-mission>strong{font-size:14px;color:#e4e7df}
+#tacticalOpsRoot .t-pm-journey .t-pm-goal-mission>small{grid-column:1/-1;font-size:11px;font-weight:500;color:#c0d2d5;line-height:1.25}
+#tacticalOpsRoot .t-pm-journey .t-pm-chapter-explain{font-size:11px;color:#c0cfd3;line-height:1.35}
+#tacticalOpsRoot .t-pm-journey .t-pm-field-records{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#tacticalOpsRoot .t-pm-journey .t-pm-field-records>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;align-items:center;padding:6px;border-top:1px solid #4e686e}
+#tacticalOpsRoot .t-pm-journey .t-pm-field-records span{font-size:10px;line-height:1.15;color:#bdcfd2}
+#tacticalOpsRoot .t-pm-journey .t-pm-field-records b{font-size:13px;color:#a4e3db}
+#tacticalOpsRoot .t-pm-journey .t-pm-field-records progress{grid-column:1/-1;width:100%;height:5px;accent-color:#7dd9dc}
+#tacticalOpsRoot .t-pm-journey .t-pm-honors{border-top:1px solid #74644355;padding-top:6px;min-width:0}
+#tacticalOpsRoot .t-pm-journey .t-pm-honors-toggle{width:100%;min-height:48px;border:0;background:transparent;display:flex;align-items:center;gap:8px;color:#d9bd88;text-align:left;padding:4px 2px;font:inherit;cursor:pointer}
+#tacticalOpsRoot .t-pm-journey .t-pm-honors-toggle span{display:grid;gap:3px;flex:1;min-width:0}
+#tacticalOpsRoot .t-pm-journey .t-pm-honors-toggle strong{font-size:12px}
+#tacticalOpsRoot .t-pm-journey .t-pm-honors-toggle small{font-size:10px;color:#aabdc2}
+#tacticalOpsRoot .t-pm-journey .t-pm-honors-toggle b{font-size:11px;text-align:right}
+#tacticalOpsRoot .t-pm-journey .t-pm-honors-toggle[aria-expanded=true]>svg:last-child{transform:rotate(90deg)}
+#tacticalOpsRoot .t-pm-journey .t-pm-honors-detail{display:grid;gap:6px}
+#tacticalOpsRoot .t-pm-journey .t-pm-honors:has(.t-pm-info[data-open="1"]){position:relative;z-index:26}
+@media(max-width:350px){#tacticalOpsRoot .t-pm-journey .t-pm-journey-track:before{top:22px}#tacticalOpsRoot .t-pm-journey .t-pm-journey-track button em{font-size:9px}#tacticalOpsRoot .t-pm-journey .t-pm-journey-track button strong{font-size:10px}#tacticalOpsRoot .t-pm-journey .t-pm-honors-toggle{gap:5px}}
+#tacticalOpsRoot .t-pm-journey .t-pm-goal-name{display:flex;align-items:center;gap:6px}
+#tacticalOpsRoot .t-pm-journey .t-pm-goal-name>img{height:51px;width:51px;flex:none;object-fit:contain}
+#tacticalOpsRoot .t-pm-journey .t-pm-goal-name>div{display:grid;gap:3px;min-width:0}
+#tacticalOpsRoot .t-pm-journey .t-pm-goal-name strong{font-size:18px;line-height:1.1;color:#f0d39a}
+#tacticalOpsRoot .t-pm-journey .t-pm-goal-name small{font-size:11px;font-weight:500;letter-spacing:0;line-height:1.3;color:#dae6e6}
+@media(max-width:350px){#tacticalOpsRoot .t-pm-journey .t-pm-goal-name>img{width:42px;height:42px}#tacticalOpsRoot .t-pm-journey .t-premium-mastery-roster button small{font-size:9px}}

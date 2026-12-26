@@ -980,7 +980,7 @@ function WarTable({openArena, returnTarget}:{openArena:(state:ArenaState)=>void;
           <button type="button" onClick={()=>{setAtlasTarget(null);setSquadView("overview");}}>SQUAD OVERVIEW</button>
           <button type="button" onClick={()=>{setAtlasTarget(null);if(squadView==="mastery")setAtlasHero(squadUnit==="ally-02"||squadUnit==="ally-03"?squadUnit:"alpha");else setMasteryUnit(squadUnit);setSquadView(squadView==="mastery"?"skillbook":"mastery");}}>{squadView==="mastery"?"SIGNAL ATLAS":"PACK MASTERY"}</button>
         </div>
-        {squadView === "mastery" ? <><WarTablePlate plate="pack-mastery" /><PackMasteryPanel initialId={masteryUnit} onSelectUnit={id=>{setSquadUnit(id);setMasteryUnit(id);}} onOpenGoal={openSquadGoal}/></> :
+        {squadView === "mastery" ? <><WarTablePlate plate="pack-mastery" /><PackMasteryPanel initialId={masteryUnit} onSelectUnit={id=>{setSquadUnit(id);setMasteryUnit(id);}} onOpenGoal={openSquadGoal} onBrowseFieldOps={reviewFieldBoard}/></> :
           <><WarTablePlate plate="signal-atlas" />
           <SkillbookPanel initialHero={atlasHero} onClose={() => {setAtlasTarget(null);setSquadView("overview");}}
             onOpenMastery={hero => {setAtlasTarget(null);setMasteryUnit(hero??atlasHero);setSquadUnit(hero??atlasHero);setSquadView("mastery");}} target={atlasTarget} /></>}
