@@ -717,7 +717,8 @@
     const balances = training.balances && typeof training.balances === "object" ? Object.entries(training.balances).map(([k,v]) => `${k.replace("_", " ")}: ${v}`).join(" · ") : "";
     const reason = String(training.lockedReason || "");
     const label = !training.enabled ? "TRAINING OFFLINE" : training.maxed ? "MAX TRAINING REACHED" : reason === "level_locked" ? `REACH LEVEL ${(Number(training.nextRank) || 1) * 10}` : reason === "insufficient_resources" ? "INSUFFICIENT RESOURCES" : "TRAIN";
-    return `<div class="ahs-combat-snapshot"><div class="ahs-combat-snapshot-title">STAT TRAINING</div><div class="ahs-combat-snapshot-scope">Training Rank: ${esc(training.rank)} / 10 · Unlocked by Level: ${esc(training.unlockedRank)}</div><div class="ahs-combat-snapshot-note">Next Rank grants: +1 Stat Point${cost ? `<br>Cost: ${esc(cost)}` : ""}${balances ? `<br>Balances: ${esc(balances)}` : ""}</div><button type="button" class="ahs-plus" data-action="stat-training-purchase" ${training.canPurchase ? "" : "disabled"} style="margin-top:8px;width:100%;font-size:12px">${esc(label)}</button></div>`;
+    const canRecover=training.enabled&&!training.canPurchase&&(Number(training.rank)>0||Number(training.unlockedRank)>0);
+    return `<div class="ahs-combat-snapshot"><div class="ahs-combat-snapshot-title">STAT TRAINING</div><div class="ahs-combat-snapshot-scope">Training Rank: ${esc(training.rank)} / 10 · Unlocked by Level: ${esc(training.unlockedRank)}</div><div class="ahs-combat-snapshot-note">Next Rank grants: +1 Stat Point${cost ? `<br>Cost: ${esc(cost)}` : ""}${balances ? `<br>Balances: ${esc(balances)}` : ""}</div><button type="button" class="ahs-plus" data-action="stat-training-purchase" ${training.canPurchase ? "" : "disabled"} style="margin-top:8px;width:100%;font-size:12px">${esc(label)}</button>${canRecover ? '<button type="button" class="ahs-plus" data-action="stat-training-purchase" data-recover-only="1" style="margin-top:8px;width:100%;font-size:12px">Recover interrupted training</button>' : ""}</div>`;
   }
   function getCombatBreakdown(stats){
     const breakdown = stats?.statBreakdown;
@@ -2215,7 +2216,13 @@
     window.AlphaStats3?.feedback(message);
     if(_lastStats && window.AlphaStats3) stats3Render(_lastStats,_lastMystats,_progressionExtras);
   }
-  async function stats3Training(){
+  function trainingErrorMessage(reason) {
+    if (["training_rank_changed","training_rank_required"].includes(reason)) return "Training refreshed. Review the next rank before purchasing.";
+    if (reason==="training_no_pending") return "No interrupted training to recover.";
+    if (reason==="training_recovery_hold") return "Training recovery is temporarily unavailable. No new purchase was made.";
+    return String(reason||"Training purchase failed.");
+  }
+  async function stats3Training(recoverOnly=false){
     if (_stats3MutationBusy || _loading) return;
     _stats3MutationBusy=true;
     const beforeRank=n(_lastStats?.statTraining?.rank, NaN);
@@ -2224,9 +2231,12 @@
       if (!_apiPost && typeof window.apiPost === "function") _apiPost=window.apiPost;
       if (!_apiPost && typeof window.S?.apiPost === "function") _apiPost=window.S.apiPost;
       if(typeof _apiPost!=="function") throw new Error("API not ready");
-      const res=await _apiPost("/webapp/stats/training/purchase",{t:Date.now()});
+      const expectedRank=_lastStats?.statTraining?.nextRank;
+      if (!recoverOnly && (!Number.isInteger(expectedRank) || expectedRank<1 || expectedRank>10)) { await load(); return; }
+      const res=await _apiPost("/webapp/stats/training/purchase-v2",recoverOnly?{recoverOnly:true,t:Date.now()}:{expectedRank,t:Date.now()});
       if(!res?.ok){
-        try{_tg?.showAlert?.(String(res?.reason||"Training purchase failed."));}catch(_){}
+        if (["training_rank_changed","training_rank_required"].includes(res?.reason)) await load();
+        try{_tg?.showAlert?.(trainingErrorMessage(res?.reason));}catch(_){}
         return;
       }
       await load();
@@ -2245,7 +2255,7 @@
     window.AlphaStats3?.onAction((type,value)=>{
       if(type==="upgrade")upgradeStat(value);
       if(type==="claim")claimSignalMilestone(value);
-      if(type==="training")stats3Training();
+      if(type==="training")stats3Training(value==="recover");
     });
   }
 
@@ -2573,8 +2583,15 @@
       if (trainingBtn.dataset.loading === "1") return;
       trainingBtn.dataset.loading = "1"; trainingBtn.disabled = true;
       try {
-        const res = await _apiPost("/webapp/stats/training/purchase", { t: Date.now() });
-        if (!res?.ok) { _tg?.showAlert?.(String(res?.reason || "Training purchase failed.")); return; }
+        const expectedRank = _lastStats?.statTraining?.nextRank;
+        const recoverOnly=trainingBtn.dataset.recoverOnly==="1";
+        if (!recoverOnly && (!Number.isInteger(expectedRank) || expectedRank<1 || expectedRank>10)) { await load(); return; }
+        const res = await _apiPost("/webapp/stats/training/purchase-v2", recoverOnly?{recoverOnly:true,t:Date.now()}:{expectedRank,t:Date.now()});
+        if (!res?.ok) {
+          const refresh = ["training_rank_changed","training_rank_required"].includes(res?.reason);
+          if(refresh) await load();
+          _tg?.showAlert?.(trainingErrorMessage(res?.reason)); return;
+        }
         await load();
       } catch (_) { _tg?.showAlert?.("Training purchase failed."); }
       finally { trainingBtn.dataset.loading = ""; trainingBtn.disabled = false; }

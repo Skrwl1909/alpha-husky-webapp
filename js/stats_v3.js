@@ -53,7 +53,8 @@
       '<div class="s3-training-note">'+unlockNote+'</div>'+
       (!training.maxed&&cost?'<div class="s3-training-sub">NEXT COST</div><div class="s3-training-chips">'+cost+'</div>':'')+
       (balances?'<div class="s3-training-sub">AVAILABLE BALANCES</div><div class="s3-training-chips">'+balances+'</div>':'')+
-      levelNote+'<button type="button" class="s3-primary" data-s3-training '+(!training.canPurchase?'disabled':'')+'>'+label+'</button>';
+      levelNote+'<button type="button" class="s3-primary" data-s3-training '+(!training.canPurchase?'disabled':'')+'>'+label+'</button>'+
+      (training.enabled&&!training.canPurchase&&(rank>0||num(training.unlockedRank)>0)?'<button type="button" class="s3-more" data-s3-training="recover">Recover interrupted training</button>':'');
     return '<div class="s3-build-title"><span>AVAILABLE STAT POINTS</span><strong>'+clean(points)+'</strong></div><div class="s3-attributes">'+KEYS.map(k=>attrRow(k,stats,points)).join('')+'</div>'+
        '<section class="s3-box s3-training">'+content+'</section>'+
        details("equipment","Equipment · Pet · Active Sets")+details("attributes","Attribute details");
@@ -114,7 +115,7 @@
     const plus=target.closest("[data-s3-upgrade]");
     if(plus){e.preventDefault();e.stopPropagation();if(!plus.disabled)onAction?.("upgrade",plus.dataset.s3Upgrade);return true;}
     const training=target.closest("[data-s3-training]");
-    if(training){e.preventDefault();if(!training.disabled)onAction?.("training");return true;}
+    if(training){e.preventDefault();if(!training.disabled)onAction?.("training",training.dataset.s3Training);return true;}
     const claim=target.closest("[data-s3-claim]");
     if(claim){e.preventDefault();onAction?.("claim",claim.dataset.s3Claim);return true;}
     return false;
