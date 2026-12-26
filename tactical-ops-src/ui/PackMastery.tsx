@@ -1,4 +1,4 @@
-import { FIELD_OPTIONS,FIELD_RECOGNITION,frameworkUnlocked,frameworkDistinction,PET_FRAMEWORK_OPTIONS,crossFamilies,fieldMasteryUnlocked,parseFieldMasteryOpportunity, type CareerKind } from "../data/fieldMastery";
+import { FIELD_OPTIONS,FIELD_RECOGNITION,frameworkUnlocked,frameworkDistinction,crossFamilies,fieldMasteryUnlocked,parseFieldMasteryOpportunity, type CareerKind } from "../data/fieldMastery";
 import { useBattleStore } from "../store/battleStore";
 import { masteryDef, masteryRecord, companionRunLocked, type PackMastery, type MasteryChange } from "../data/packMastery";
 import { unresolvedOperation } from "../host/operationAuthority";
@@ -7,8 +7,9 @@ import { parseVeteranOpportunity, veteranReceiptReason } from "../data/progressi
 import { UNIT_DEFS } from "../data/units";
 import { portraitFallback } from "./PlayerIdentity";
 import { VETERAN_OPTIONS, veteranRequirement } from "../data/veteran";
-import { useState } from "react";
-import { squadGoal, type SquadGoal } from "./squadDevelopment";
+import { Shield, Award, Compass, Swords, LockKeyhole, Check, Info, ChevronRight, Target, Sparkles } from "lucide-react";
+import { createContext, useContext, useId, useRef, useState } from "react";
+import { squadGoal, squadGoalUnavailable, type SquadGoal } from "./squadDevelopment";
 import { savedMasteryProof, alternateMasteryProof } from "./s3PowerProof";
 
 function compactEffect(unlock: NonNullable<ReturnType<typeof masteryDef>>["trained"]) {
@@ -34,203 +35,110 @@ function companionRole(id: string, petName?: string | null) {
   return { label: "PET", sublabel: petName || "COMPANION" };
 }
 
+type CareerPage = "foundation" | "veteran" | "field" | "service";
+const PackInfoContext=createContext<{open:string|null;setOpen:(label:string|null)=>void}>({open:null,setOpen:()=>{}});
+function InfoCard({label, children}:{label:string;children:React.ReactNode}) {
+ const {open,setOpen}=useContext(PackInfoContext), id=useId(), toggle=useRef<HTMLButtonElement>(null), shown=open===label;
+ const close=()=>{setOpen(null);toggle.current?.focus()};
+ return <div className="t-pm-info" data-open={shown?"1":"0"} onKeyDown={e=>{if(e.key==="Escape"&&shown){e.preventDefault();close()}}}>
+  <button ref={toggle} type="button" className="t-pm-info-toggle" aria-label={label} aria-expanded={shown} aria-controls={shown?id:undefined} onClick={()=>setOpen(shown?null:label)}><Info size={20}/></button>
+  {shown?<div id={id} className="t-pm-info-body"><button type="button" className="t-pm-info-close" aria-label="Close information" onClick={close}>Close ×</button>{children}</div>:null}
+ </div>;
+}
+function AbilityTile({name,icon,state,effect,disabled,onClick}:{name:string;icon:string;state:"equipped"|"unlocked"|"available"|"locked";effect:string;disabled?:boolean;onClick?:()=>void}) {
+ const contents=<><img src={"/images/tactical_ops/actions/action_"+icon+".png"} alt=""/><span className="t-pm-tile-name">{name}</span><small className="t-pm-tile-effect">{effect}</small><span className="t-pm-state">{state==="locked"?<LockKeyhole size={12}/>:state==="equipped"?<Check size={12}/>:<Sparkles size={12}/>} {state}</span></>;
+ return onClick?<button type="button" className={"t-pm-tile is-"+state} aria-label={name+" · "+state} aria-pressed={state==="equipped"} disabled={disabled} onClick={onClick}>{contents}</button>:<div className={"t-pm-tile is-"+state}>{contents}</div>;
+}
+
 export function PackMasteryPanel({ snapshot, initialId, onOpenGoal,onSelectUnit }: { snapshot?: PackMastery; initialId?:string; onOpenGoal?:(goal:SquadGoal)=>void;onSelectUnit?:(id:string)=>void }) {
-  const progression = useBattleStore((s) => s.progression);
-  const ready = useBattleStore(s=>s.progressionStatus==="ready"&&!s.progressionError&&!s.busy&&!s.progressionCommitPending);
-  const pending = useBattleStore((s) => s.progressionCommitPending || s.busy);
-  const select = useBattleStore((s) => s.selectMastery);
-  const pet = progression?.equippedPet;
-  const [selectedId, setSelectedId] = useState(initialId==="alpha"?"ally-02":initialId??"ally-02");
-  const ids = ["ally-02", "ally-03", ...(pet ? [`pet:${pet.id}`] : [])];
-
-
-  return (
-    <section className="t-panel t-brief-block t-pack-mastery t-pack-mastery-premium t-pack-mastery-v29" aria-label="Pack Mastery">
-      <div className="t-pack-head">
-        <div>
-          <div className="t-kicker">Your squad</div>
-          <h2 className="t-title">PACK MASTERY</h2>
-          <p>Foundation unlocks a specialization. Veteran, Field Mastery and career proofs add tactical alternatives; permanent service records your legacy.</p>
-        </div>
-        <small>Foundation only: first clear +2 · challenge +1</small>
-      </div>
-
-      {!snapshot&&(progression?.fieldOps?.commander?.rank===4&&(progression.fieldOps.rosterFrameworkAvailable||progression.fieldOps.commanderFramework))?<div className="t-growth-delta" data-commander-framework>
-       <strong>ALPHA · COMMANDER REPERTOIRE · {frameworkDistinction(progression.fieldOps.commanderFramework)??(frameworkUnlocked(progression.fieldOps.commanderFramework)?"PROVEN":"PROOFS")}</strong>
-       <small>{progression.fieldOps.commanderFramework?.proofs.length??0}/6 verified accomplishments · timed and protected Advanced objectives in different missions.</small>
-       {progression.fieldOps.commanderFrameworkOpportunity?<small>Current opportunity: Advanced {getMissionDef(progression.fieldOps.commanderFrameworkOpportunity.missionId)?.name}</small>:null}
-       {ready&&onOpenGoal&&squadGoal(progression,"alpha")?<button type="button" className="t-btn" onClick={()=>{const goal=squadGoal(progression,"alpha");if(goal)onOpenGoal(goal);}}>Review Advanced career briefing</button>:null}
-       <small>DIRECTED SIGNAL · HOWL reaches one other ally up to 4 cells away; gives up group and caster coverage. Earned caster-only effects remain.</small>
-       {frameworkUnlocked(progression.fieldOps.commanderFramework)&&progression.fieldOps.rosterFrameworkAvailable?<button type="button" className="t-btn" disabled={pending||companionRunLocked(progression,"alpha")} aria-pressed={!!progression.fieldOps.commanderFramework?.selected} onClick={()=>void select("alpha",progression.fieldOps.commanderFramework?.selected?"DIRECTED_SIGNAL_OFF":"DIRECTED_SIGNAL_ON")}>{progression.fieldOps.commanderFramework?.selected?"DIRECTED SIGNAL ON · DISABLE":"ENABLE DIRECTED SIGNAL"}</button>:null}
-      </div>:null}
-      <nav className="t-premium-mastery-roster" aria-label="Select companion mastery">
-        {ids.map(id => <button type="button" key={id} className={selectedId === id ? "is-selected" : ""} aria-pressed={selectedId === id} onClick={() => {setSelectedId(id);onSelectUnit?.(id);}}><img src={id.startsWith("pet:") ? pet?.img || UNIT_DEFS["ally-03"].portrait : id==="ally-03"?"/images/tactical_ops/ally03-portrait.png":UNIT_DEFS[id].portrait} alt="" onError={portraitFallback} /><strong>{companionRole(id,pet?.name).label}</strong></button>)}
-      </nav>
-      <div className="t-pack-list t-premium-mastery-selected">
-        {ids.map((id) => {
-          const def = masteryDef(id);
-          if (!def || (ids.includes(selectedId) && id !== selectedId) || (!ids.includes(selectedId) && id !== ids[0])) return null;
-          const m = masteryRecord(snapshot || progression?.packMastery, id);
-          const locked = Boolean(snapshot) || companionRunLocked(progression,id);
-          const active = m.stage >= 3 && m.selected ? def.options[m.selected] : null;
-          const role = companionRole(id, pet?.name);
-          const kind = role.label as CareerKind;
-          const career=m.fieldMastery;
-          const framework=career?.framework;
-          const petRole=id.startsWith("pet:")?pet?.frameworkRole:undefined;
-          const petCareer=petRole?career?.petFramework?.[petRole]:undefined;
-          const frameworkAvailable=progression?.fieldOps?.masteryFrameworkAvailable===true;
-          const frameworkGoal=progression?.fieldOps?.companionFrameworkOpportunities?.[id];
-          const careerAvailable=progression?.fieldOps?.fieldMasteryAvailable===true;
-          const cross=crossFamilies(career,kind);
-          const careerUnlocked=fieldMasteryUnlocked(career,kind);
-          const service=career?.rotations||0;
-          const breadth=career?.missionIds.length||0;
-          const nextRecognition=FIELD_RECOGNITION.find(n=>n>service);
-          const missingFamily = (kind==="SHADOW"?["RECOVER","INTERCEPT"]:["HOLD","SURVIVE"]).filter(f=>!cross.has(f));
-          const careerGoal=parseFieldMasteryOpportunity(progression?.fieldOps?.companionFieldMasteryOpportunities?.[id],progression?.fieldOps?.board?.cycleId);
-          const nextCareer=careerGoal && progression?.fieldOps?.board && progression.fieldOps.board.nextRotationAt*1000>Date.now() && !locked && !unresolvedOperation(progression) && !snapshot
-             ? getMissionDef(careerGoal.recommendedMissionId):null;
-          const activeUnlock = active || (m.stage >= 2 ? def.trained : null);
-          const nextAt = m.stage < 2 ? 3 : m.stage < 3 ? 8 : null;
-          const actionableGoal=!snapshot&&onOpenGoal&&ready?squadGoal(progression,id):null;
-          const board = progression?.fieldOps?.board;
-          const activeOperation = !!unresolvedOperation(progression);
-          const currentGoal = !locked && !activeOperation && board && board.nextRotationAt * 1000 > Date.now() ?
-            parseVeteranOpportunity(progression?.fieldOps?.companionVeteranOpportunities?.[id],board.cycleId) : undefined;
-          const nextVeteranMission = currentGoal?.status === "eligible" && currentGoal.recommendedMissionId &&
-            board?.activeMissionIds.includes(currentGoal.recommendedMissionId) ? getMissionDef(currentGoal.recommendedMissionId) : null;
-          const proof = snapshot ? null : savedMasteryProof(id, { packMastery: progression?.packMastery, kodaSidegrade: progression?.kodaSidegrade, shadowSidegrade: progression?.shadowSidegrade }, pet, progression?.playerGrowth);
-          const alternate = snapshot ? [] : alternateMasteryProof(id, { packMastery: progression?.packMastery, kodaSidegrade: progression?.kodaSidegrade, shadowSidegrade: progression?.shadowSidegrade }, pet, progression?.playerGrowth);
-          const savedAdvanced=petCareer?.selected ? petRole==="feral"?"Pack Brace":petRole==="trickster"?"Scatter Snare":"Fracture":
-            framework?.selected ? kind==="CNC"?"Close Watch":"Remote Shelter":
-            career?.enabled ? FIELD_OPTIONS[kind].name :
-            m.veteran?.enabled ? VETERAN_OPTIONS[kind].name : null;
-          const nextCopy = m.stage < 2
-            ? compactEffect(def.trained)
-            : m.stage < 3
-              ? "Choose a specialization"
-              : "Foundation options unlocked";
-
-          return (
-            <article key={id} className="t-mastery-row t-mastery-premium-row t-mastery-card-v29" data-mastery-companion={id}>
-              <div className="t-mastery-avatar t-premium-avatar" aria-hidden="true"><img src={id.startsWith("pet:") ? pet?.img || UNIT_DEFS["ally-03"].portrait : id==="ally-03"?"/images/tactical_ops/ally03-portrait.png":UNIT_DEFS[id].portrait} alt="" onError={portraitFallback} /></div>
-              <div className="t-mastery-main">
-                {m.stage >= 2 ? <div className={`t-mastery-combat-badge ${m.stage >= 3 ? "is-signature" : "is-trained"}`}>{m.stage >= 3 ? "SIGNATURE EVOLUTION · 8/8" : "AWAKENED · 3/8"}</div> : null}
-                <div className="t-mastery-topline">
-                  <div>
-                    <strong>{role.label}</strong>
-                    <span>{role.sublabel}</span>
-                  </div>
-                  <div className="t-mastery-status">
-                    <span>{m.progress}/8 FOUNDATION</span>
-                    <b>{m.stage === 4 ? "VETERAN COMPLETE" : m.stage === 3 ? "FOUNDATION COMPLETE" : `STAGE ${m.stage}`}</b>
-                  </div>
-                </div>
-
-                {actionableGoal?<div className="t-growth-delta" data-career-goal={id}>
-                  <strong>{actionableGoal.label} · Advanced {getMissionDef(actionableGoal.missionId)?.name}</strong>
-                  <small>Deploy {role.label}. {actionableGoal.requirement} Result must be confirmed by the server.</small>
-                  <button type="button" className="t-btn" onClick={()=>onOpenGoal?.(actionableGoal)}>Review Advanced briefing</button>
-                </div>:null}
-                <div className="t-mastery-progressline">
-                  <progress className="t-progress" aria-label={`${def.name} mastery`} value={m.progress} max={8} />
-                </div>
-
-                {savedAdvanced?<p><b>Saved advanced alternative: {savedAdvanced}</b><br/><small>Replaces the other advanced option. The accepted operation determines effective availability; Foundation A/B is retained.</small></p>:null}
-                {m.veteran && m.progress===8 ? <details className="t-growth-delta t-sq-mastery-detail" data-veteran-mastery={id} open={m.stage!==4}>
-                  <summary>VETERAN {m.veteran.credits}/12 {m.stage===4?"· COMPLETE":""}</summary>
-                  <progress className="t-progress" value={m.veteran.credits} max={12} aria-label="Veteran Mastery" />
-                  <small>{veteranRequirement(m.veteran,id==="ally-03"?"SHADOW":id.startsWith("pet:")?"PET":"CNC")}</small>
-                  <small data-companion-veteran-goal={nextVeteranMission ? id : undefined}>{locked || activeOperation ? "Finish the accepted operation before choosing another Veteran objective."
-                    : nextVeteranMission ? `Next: Advanced ${nextVeteranMission.name} with ${role.label} and all three allies standing. ${currentGoal?.reason === "DIVERSITY_AVAILABLE" ? "Adds missing diversity, not extra credit." : "The result confirms any credit."}`
-                    : currentGoal?.reason === "VETERAN_COMPLETE" ? (careerAvailable?"Veteran completed. Continue with Field Mastery below.":"Veteran completed. Field Mastery is not currently available.")
-                    : currentGoal?.reason === "COMMANDER_CERTIFICATION_REQUIRED" ? "Reach Commander Rank 3 to unlock eligible Advanced objectives."
-                    : currentGoal?.reason === "NO_MEANINGFUL_OBJECTIVE" ? "No new role-specific Veteran objective is confirmed in this rotation."
-                    : m.veteran.lastCycle===board?.cycleId ? "This rotation's credit is recorded. Your next eligible rotation can add one."
-                    : "Win an eligible Advanced objective with this companion and all three allies standing; refresh to confirm the next opportunity."}</small>
-                  <b>{VETERAN_OPTIONS[id==="ally-03"?"SHADOW":id.startsWith("pet:")?"PET":"CNC"].name}</b>
-                  <small>{VETERAN_OPTIONS[id==="ally-03"?"SHADOW":id.startsWith("pet:")?"PET":"CNC"].copy}</small>
-                  {m.stage===4 ? <button type="button" className="t-btn" disabled={pending||locked} aria-pressed={m.veteran.enabled} onClick={()=>void select(id,m.veteran!.enabled?"VETERAN_OFF":"VETERAN_ON")}>{m.veteran.enabled?"VETERAN OPTION ON · DISABLE":"ENABLE VETERAN OPTION"}</button> : <small>Unlock: 12 eligible rotation credits across both objective families. Participation, not verified skill-use proof.</small>}
-                </details> : null}
-                {m.stage===4 && (careerAvailable||career) ? <div className="t-growth-delta" data-field-mastery={id}>
-                  <strong>FIELD MASTERY · {breadth===6?"FIELD MASTER":careerUnlocked?"FIELD SPECIALIST":"CROSS-TRAINING"}</strong>
-                  <small>{cross.size}/2 new objective families · {breadth}/6 distinct Advanced operations</small>
-                  <progress className="t-progress" value={breadth} max={6} aria-label="Distinct advanced operations"/>
-                  <small>{!careerUnlocked ? `Next: win Advanced ${missingFamily.join(" and ")} with ${role.label} to unlock an alternate tactical capability.` : breadth<6 ? "Complete the remaining Advanced operations with this companion to earn Field Master recognition." : "All objectives mastered. Every new qualifying rotation adds to your permanent service record."}</small>
-                  <small>{nextCareer ? `Current opportunity: Advanced ${nextCareer.name}.` : ""}</small>
-                  {petRole&&breadth===6&&(progression?.fieldOps?.rosterFrameworkAvailable||petCareer)?<div data-pet-framework={petRole}>
-                    <strong>{petRole.toUpperCase()} · {frameworkDistinction(petCareer)??(frameworkUnlocked(petCareer)?"PROVEN":"PROOFS")} · {petCareer?.proofs.length??0}/6</strong>
-                    {actionableGoal?.label==="Career proof"&&frameworkGoal&&board&&board.nextRotationAt*1000>Date.now()&&!locked?<small>Current opportunity: Advanced {getMissionDef(frameworkGoal.missionId)?.name} · {frameworkGoal.proofId.startsWith("timed:")?"meet the existing turn limit":"win with three allies standing"}.</small>:null}
-                    <small>Complete timed and protected Advanced objectives in different missions with this equipped companion. No proof from historical totals.</small>
-                    <small>{petRole==="feral"?"PACK BRACE · Guard one adjacent ally instead of your pet; no bite damage.":petRole==="trickster"?"SCATTER SNARE · Slow enemies around an adjacent target for one turn; no bite damage, +1 cooldown.":"FRACTURE · Lower enemy defense by 15% for two turns, no bite damage or attack weakening."} Active only in certified Standard Relay Hold or Squad Survival role kits.</small>
-                    {frameworkUnlocked(petCareer)&&progression?.fieldOps?.rosterFrameworkAvailable?<button type="button" className="t-btn" disabled={locked||pending} aria-pressed={!!petCareer?.selected} onClick={()=>void select(id,petCareer?.selected?"PET_ROLE_OFF":"PET_ROLE_ON")}>{petCareer?.selected?"ROLE OPTION ON · DISABLE":"ENABLE ROLE OPTION"}</button>:null}
-                  </div>:null}
-                  {["ally-02","ally-03"].includes(id)&&breadth===6&&(frameworkAvailable||framework)?<div data-mastery-framework={id==="ally-02"?"CNC":"SHADOW"}>
-                    <strong>TACTICAL REPERTOIRE · {frameworkDistinction(framework)??(frameworkUnlocked(framework)?"PROVEN":"PROOFS")}</strong>
-                    {actionableGoal?.label==="Career proof"&&frameworkGoal&&progression?.fieldOps?.board&&progression.fieldOps.board.nextRotationAt*1000>Date.now()&&!locked?<small>Current opportunity: Advanced {getMissionDef(frameworkGoal.missionId)?.name} · {frameworkGoal.proofId.startsWith("timed:")?"meet the existing turn limit":"win with three allies standing"}.</small>:null}
-                    <small>{framework?.proofs.length??0}/6 recorded accomplishments. Earn a timed Advanced Relay Recovery or Isolated Hold challenge and a protected Advanced RECOVER, HOLD or INTERCEPT with all three standing in a different operation. One new proof per run.</small>
-                    <small>{id==="ally-02"?"CLOSE WATCH · Adjacent PRESSURE, no direct damage, protects CNC 25% for two personal turns. +1 cooldown (minimum 3).":"REMOTE SHELTER · PACK SUPPORT protects one ally up to 4 cells away. No group coverage; +1 cooldown. Silent Shelter remains non-healing."} Replaces your other advanced option.</small>
-                    {frameworkUnlocked(framework)&&frameworkAvailable?<button className="t-btn" type="button" disabled={locked||pending} aria-pressed={!!framework?.selected} onClick={()=>void select(id,id==="ally-02"?(framework?.selected?"CLOSE_WATCH_OFF":"CLOSE_WATCH_ON"):(framework?.selected?"REMOTE_SHELTER_OFF":"REMOTE_SHELTER_ON"))}>{id==="ally-02"?(framework?.selected?"CLOSE WATCH ON · DISABLE":"ENABLE CLOSE WATCH"):(framework?.selected?"REMOTE SHELTER ON · DISABLE":"ENABLE REMOTE SHELTER")}</button>:null}
-                    {frameworkUnlocked(framework)?<small>Next distinction: {frameworkDistinction(framework)==="MASTER"?"Career portfolio complete; explore another build or keep recording service.":frameworkDistinction(framework)==="EXPERT"?"Master · six different proofs across three objective families.":"Expert · four different proofs across two objective families."}</small>:null}
-                    {framework?.proofs.map(p=><small key={p}>{p.replace("field-","").replaceAll("-"," ").replace(":"," · ")}</small>)}
-                  </div>:null}
-                  <b>{FIELD_OPTIONS[kind].name}</b><small>{FIELD_OPTIONS[kind].copy} Replaces the optional Veteran capability; Foundation A/B is kept. Available in supported Field Ops.</small>
-                  {careerUnlocked && careerAvailable ? <button type="button" className="t-btn" disabled={pending||locked} aria-pressed={career?.enabled===true} onClick={()=>void select(id,career?.enabled?"FIELD_OFF":"FIELD_ON")}>{career?.enabled?"FIELD OPTION ON · DISABLE":"ENABLE FIELD OPTION"}</button> : <small>{careerUnlocked?"Saved. Field capability currently inactive.":"Unlock through cross-training, not extra XP."}</small>}
-                  <small>Permanent service: {service} eligible rotations. {nextRecognition?`Next service distinction: ${nextRecognition}.`:"Legacy service record continues without a power cap or extra power."} Recognition only.</small>
-                  {FIELD_RECOGNITION.filter(n=>n<=service).length>0 ? <b>Service distinction · {FIELD_RECOGNITION.filter(n=>n<=service).at(-1)} rotations</b>:null}
-                </div> : null}
-                <div className="t-mastery-now-next">
-                  <div>
-                    <span className="t-kicker">Foundation specialization</span>
-                    <strong>{activeUnlock ? activeUnlock.name : "NO MASTERY YET"}</strong>
-                    <small>{activeUnlock ? id === "ally-03" && m.selected === "A" && progression?.playerGrowth?.version === 2 && progression.playerGrowth.heroes.find(h => h.heroId === id)?.discipline === "medic" ? "MEND +8 BASE HEAL · COOLDOWN 1" : compactEffect(activeUnlock) : "Earn 3 Mastery to unlock the first ability."}</small>
-                  </div>
-                  <div>
-                    <span className="t-kicker">Next</span>
-                    <strong>{nextAt ? `AT ${nextAt} MASTERY` : m.stage===4 && careerAvailable ? !careerUnlocked?"FIELD SPECIALIST":breadth<6?"FIELD MASTER":frameworkGoal?"CAREER PROOF":nextRecognition?`SERVICE ${nextRecognition}`:"PERMANENT SERVICE" : m.stage===3?"VETERAN PROGRESSION":"FOUNDATION COMPLETE"}</strong>
-                    <small>{m.stage===4 && careerAvailable ? "Continue your companion’s service through eligible Advanced Field Ops." : nextCopy}</small>
-                  </div>
-                </div>
-
-                {m.stage >= 2 ? <p><small>TRAINED · {def.trained.name}: {def.trained.copy}</small></p> : null}
-                {m.stage >= 3 ? <details className="t-growth-delta t-sq-mastery-detail" aria-label="Saved versus alternate Mastery"><summary>Compare Foundation alternatives</summary><small>{snapshot ? "FROZEN" : "SAVED"} {m.selected} → ALTERNATE {m.selected === "A" ? "B" : "A"}</small>{alternate.length ? alternate.map(row => <b key={row}>{row}</b>) : <small>{snapshot ? "This run uses its frozen A/B. Compare alternatives in the War Table." : "No additional effective change in this composition."}</small>}<small>{id === "ally-02" ? "INTERCEPT: recharge sooner or keep control longer." : id === "ally-03" ? "HOLD: compare MEND timing against healing-free, disruption-safe shelter. MEDIC + STEADY HAND in V2 adds 8 base healing at the cooldown floor." : "RECOVER / INTERCEPT: choose objective mobility or a longer-range companion A2."} Foundation 8/8 is complete. Veteran and Field options above are alternatives, not stacked bonuses.</small></details> : null}
-                {proof ? <details className="t-growth-delta t-sq-mastery-detail" aria-label="Saved Pack Mastery power proof"><summary>Inspect saved power proof</summary><small>POWER PROOF · {proof.comparison}</small>{proof.changes.map(change => <b key={change}>{change}</b>)}</details> : null}
-                <details className="t-detail t-mastery-detail">
-                  <summary>{m.stage >= 3 ? "Specialization" : "Ability details"}</summary>
-                  <p>{m.stage >= 2 ? "TRAINED" : "AT 3 MASTERY"}: {def.trained.name} / {def.trained.copy}</p>
-                  {m.stage >= 3 ? (
-                    <>
-                      <div className="t-brief-actions">
-                        {(["A", "B"] as const).map((choice) => (
-                          <button
-                            key={choice}
-                            type="button"
-                            className={`t-btn ${m.selected === choice ? "t-btn-primary" : ""}`}
-                            aria-pressed={m.selected === choice}
-                            disabled={pending || locked}
-                            onClick={() => void select(id, choice)}
-                          >
-                            {def.options[choice].name}{m.selected === choice ? " / ACTIVE" : ""}
-                          </button>
-                        ))}
-                      </div>
-                      {(["A", "B"] as const).map((choice) => <p key={choice}><small>{def.options[choice].name}: {id === "ally-03" && choice === "A" && progression?.playerGrowth?.version === 2 ? "MEND cooldown -1, floor 1. With MEDIC at the floor: +8 base healing instead." : id.startsWith("pet:") && choice === "A" ? "Your companion’s second ability reaches 1 cell farther." : def.options[choice].copy}</small></p>)}
-                    </>
-                  ) : (
-                    <p><small>Specializations unlock at 8 Mastery.</small></p>
-                  )}
-                </details>
-                {locked ? <small className="t-mastery-locked">Finish this companion's current run before changing specialization.</small> : null}
-              </div>
-            </article>
-          );
-        })}
-      </div>
-
-      {!pet ? <small className="t-pack-pet-note">Equip a PET to add it to Pack Mastery.</small> : null}
-    </section>
-  );
+ const progression = useBattleStore((s) => s.progression);
+ const ready = useBattleStore(s=>s.progressionStatus==="ready"&&!s.progressionError&&!s.busy&&!s.progressionCommitPending);
+ const pending = useBattleStore((s) => s.progressionCommitPending || s.busy);
+ const select = useBattleStore((s) => s.selectMastery);
+ const pet=progression?.equippedPet;
+ const [selectedId,setSelectedId]=useState(initialId==="alpha"?"ally-02":initialId??"ally-02");
+ const [page,setPage]=useState<CareerPage|null>(null);
+ const [openInfo,setOpenInfo]=useState<string|null>(null);
+ const ids=["ally-02","ally-03",...(pet?["pet:"+pet.id]:[])];
+ const id=ids.includes(selectedId)?selectedId:ids[0];
+ const def=masteryDef(id)!;
+ const m=masteryRecord(snapshot||progression?.packMastery,id);
+ const role=companionRole(id,pet?.name), kind=role.label as CareerKind;
+ const locked=Boolean(snapshot)||companionRunLocked(progression,id);
+ const career=m.fieldMastery, framework=career?.framework, petRole=id.startsWith("pet:")?pet?.frameworkRole:undefined;
+ const petCareer=petRole?career?.petFramework?.[petRole]:undefined;
+ const frameworkAvailable=progression?.fieldOps?.masteryFrameworkAvailable===true;
+ const careerAvailable=progression?.fieldOps?.fieldMasteryAvailable===true;
+ const cross=crossFamilies(career,kind), careerUnlocked=fieldMasteryUnlocked(career,kind);
+ const service=career?.rotations||0, breadth=career?.missionIds.length||0;
+ const nextRecognition=FIELD_RECOGNITION.find(n=>n>service);
+ const recognition=FIELD_RECOGNITION.filter(n=>n<=service).at(-1);
+ const missingFamily=(kind==="SHADOW"?["RECOVER","INTERCEPT"]:["HOLD","SURVIVE"]).filter(f=>!cross.has(f));
+ const board=progression?.fieldOps?.board, activeOperation=!!unresolvedOperation(progression);
+ const currentGoal=!locked&&!activeOperation&&board&&board.nextRotationAt*1000>Date.now()?parseVeteranOpportunity(progression?.fieldOps?.companionVeteranOpportunities?.[id],board.cycleId):undefined;
+ const careerGoal=parseFieldMasteryOpportunity(progression?.fieldOps?.companionFieldMasteryOpportunities?.[id],board?.cycleId);
+ const frameworkGoal=progression?.fieldOps?.companionFrameworkOpportunities?.[id];
+ const actionableGoal=!snapshot&&onOpenGoal&&ready?squadGoal(progression,id):null;
+ const unavailable=progression?squadGoalUnavailable(progression,id):"Progression unavailable.";
+ const proof=snapshot?null:savedMasteryProof(id,{packMastery:progression?.packMastery,kodaSidegrade:progression?.kodaSidegrade,shadowSidegrade:progression?.shadowSidegrade},pet,progression?.playerGrowth);
+ const alternate=snapshot?[]:alternateMasteryProof(id,{packMastery:progression?.packMastery,kodaSidegrade:progression?.kodaSidegrade,shadowSidegrade:progression?.shadowSidegrade},pet,progression?.playerGrowth);
+ const savedAdvanced=petCareer?.selected?petRole==="feral"?"Pack Brace":petRole==="trickster"?"Scatter Snare":"Fracture":
+ framework?.selected?kind==="CNC"?"Close Watch":"Remote Shelter":
+ career?.enabled?FIELD_OPTIONS[kind].name:m.veteran?.enabled?VETERAN_OPTIONS[kind].name:null;
+ const frameworkName=petRole==="feral"?"Pack Brace":petRole==="trickster"?"Scatter Snare":petRole==="mystic"?"Fracture":kind==="CNC"?"Close Watch":"Remote Shelter";
+ const goalTitle=actionableGoal?.label==="Field cross-training"&&!careerUnlocked?"Toward "+FIELD_OPTIONS[kind].name:actionableGoal?.label==="Veteran credit"||actionableGoal?.label==="Veteran diversity"?"Toward "+VETERAN_OPTIONS[kind].name:actionableGoal?.label==="Career proof"&&!frameworkUnlocked(petRole?petCareer:framework)?"Toward "+frameworkName:actionableGoal?.label;
+ const selectedPage=page??(m.stage<3?"foundation":m.stage<4?"veteran":breadth<6?"field":frameworkDistinction(petRole?petCareer:framework)!=="MASTER"?"field":"service");
+ const actionIcon=(c?:"A"|"B")=>kind==="CNC"?"cnc_pressure":kind==="SHADOW"?(c==="A"?"shadow_mend":"shadow_pack_support"):(c==="B"?"system_move":c==="A"?"pet_hamstring":"system_recover");
+ const advIcon=(tier:"veteran"|"field"|"framework")=>kind==="CNC"?"cnc_pressure":kind==="SHADOW"?(tier==="field"?"shadow_mend":"shadow_pack_support"):tier==="veteran"?"system_recover":"pet_hamstring";
+ const portrait=(u:string)=>u.startsWith("pet:")?pet?.img||UNIT_DEFS["ally-03"].portrait:u==="ally-03"?"/images/tactical_ops/ally03-portrait.png":UNIT_DEFS[u].portrait;
+ const foundationState=(c:"A"|"B")=>m.stage<3?"locked":m.selected===c?"equipped":locked?"unlocked":"available";
+ const veteranState=m.stage!==4?"locked":m.veteran?.enabled?"equipped":locked?"unlocked":"available";
+ const fieldState=!careerUnlocked?"locked":career?.enabled?"equipped":!careerAvailable||locked?"unlocked":"available";
+ const frameworkState=!frameworkUnlocked(framework)?"locked":framework?.selected?"equipped":!frameworkAvailable||locked?"unlocked":"available";
+ const petState=!frameworkUnlocked(petCareer)?"locked":petCareer?.selected?"equipped":!progression?.fieldOps?.rosterFrameworkAvailable||locked?"unlocked":"available";
+ const careerNodes:{key:CareerPage;name:string;value:string;done:boolean;current:boolean;Icon:typeof Shield}[]=[
+ {key:"foundation",name:"Foundation",value:m.progress+"/8",done:m.progress===8,current:m.progress<8,Icon:Shield},
+ {key:"veteran",name:"Veteran",value:m.progress===8&&m.veteran?m.veteran.credits+"/12":"—",done:m.stage===4,current:m.stage===3,Icon:Swords},
+ {key:"field",name:"Field",value:m.stage===4?breadth+"/6":"—",done:breadth===6,current:m.stage===4&&breadth<6,Icon:Compass},
+ {key:"service",name:"Service",value:m.stage===4?String(service):"—",done:service>0,current:breadth===6,Icon:Award}
+ ];
+ return <PackInfoContext.Provider value={{open:openInfo,setOpen:setOpenInfo}}><section className="t-panel t-brief-block t-pack-mastery t-pack-mastery-premium t-pack-mastery-v29 t-mastery-dossier t-pm-career-visual" aria-label="Pack Mastery">
+   <div className="t-pm-hero-head"><h2 className="t-title">PACK MASTERY</h2><InfoCard label="How Mastery works"><p>Earn Foundation with a first clear (+2) or qualifying challenge (+1). At 3 Mastery your first upgrade is unlocked; at 8 choose one specialization.</p><p>Veteran and Field Mastery unlock tactical alternatives. Service is recognition only, no additional combat power.</p></InfoCard></div>
+   <nav className="t-premium-mastery-roster" aria-label="Select companion mastery">
+   {ids.map(u=><button type="button" key={u} aria-label={companionRole(u,pet?.name).label} aria-pressed={u===id} className={u===id?"is-selected":""} onClick={()=>{setSelectedId(u);setPage(null);setOpenInfo(null);onSelectUnit?.(u)}}><img src={portrait(u)} alt="" onError={portraitFallback}/><strong>{companionRole(u,pet?.name).label}</strong><small>{masteryRecord(snapshot||progression?.packMastery,u).progress}/8</small></button>)}
+   </nav>
+   <article className="t-pm-career-card" data-mastery-companion={id}>
+   <div className="t-pm-unit-line"><span>{role.sublabel}</span>{locked?<LockKeyhole size={16} aria-label="Locked for active run"/>:null}</div>
+   <ol className="t-pm-career t-pm-career-click" aria-label="Companion career">
+   {careerNodes.map(({key,name,value,done,current,Icon})=><li key={key} className={done?"is-earned":current?"is-current":"is-locked"}><button type="button" className={key===selectedPage?"is-focused":""} aria-pressed={key===selectedPage} aria-label={name+" "+value+(done?" earned":current?" current":" locked")} onClick={()=>{setPage(key);setOpenInfo(null)}}><span><Icon size={24}/>{done?<Check className="t-pm-tick" size={12}/>:!current?<LockKeyhole className="t-pm-tick" size={10}/>:null}</span><strong>{name}</strong><small>{value}</small></button></li>)}
+   </ol>
+   <div className="t-pm-loadout"><span><Shield size={15}/>{m.stage>=3&&m.selected?def.options[m.selected].name:m.stage>=2?def.trained.name:"No mastery yet"}</span>{savedAdvanced?<span><Sparkles size={15}/>Saved: {savedAdvanced}</span>:null}</div>
+   {actionableGoal?<div className="t-pm-next" data-career-goal={id}><div><span><Target size={15}/> {goalTitle}</span><strong>{getMissionDef(actionableGoal.missionId)?.name}</strong><small>ADVANCED</small></div><InfoCard label="Objective requirements"><p>{actionableGoal.label}: {actionableGoal.requirement}</p></InfoCard><button type="button" className="t-btn" onClick={()=>onOpenGoal?.(actionableGoal)}>Review briefing <ChevronRight size={16}/></button></div>:
+    <div className="t-pm-next is-wait"><div><span><Target size={15}/> Next objective</span><strong>{snapshot?"Frozen run":locked||activeOperation?"Finish current run":m.progress<8?"Earn Foundation":!ready?"Refresh progression":"No confirmed operation"}</strong></div><InfoCard label="Why no career briefing"><p>{snapshot?"This accepted run uses its frozen mastery.":unavailable}</p></InfoCard></div>}
+   <div className="t-pm-stage-pane" key={id+"-"+selectedPage}>
+    {selectedPage==="foundation"?<>
+      <div className="t-pm-stage-heading"><strong>FOUNDATION · {m.progress}/8</strong><InfoCard label="Foundation mechanics"><p>{def.trained.name}: {def.trained.copy}</p>{(["A","B"] as const).map(c=><p key={c}>{def.options[c].name}: {kind==="SHADOW"&&c==="A"&&progression?.playerGrowth?.version===2?"MEND cooldown -1, floor 1. With MEDIC at the floor: +8 base healing instead.":kind==="PET"&&c==="A"?"Your companion's second ability reaches 1 cell farther.":def.options[c].copy}</p>)}<p>At 8 Mastery choose one A/B specialization. Foundation remains when switching advanced options.</p>{m.stage>=3?<><p>{snapshot?"FROZEN":"SAVED"} {m.selected} → ALTERNATE {m.selected==="A"?"B":"A"}</p>{alternate.map(row=><p key={row}>{row}</p>)}</>:null}{proof?<><p>POWER PROOF · {proof.comparison}</p>{proof.changes.map(change=><p key={change}>{change}</p>)}</>:null}{locked?<p>Finish the accepted operation before changing specialization.</p>:null}</InfoCard></div>
+      <div className="t-pm-foundation-path"><AbilityTile name={def.trained.name} icon={actionIcon()} state={m.stage>=2?"unlocked":"locked"} effect={m.stage>=2?compactEffect(def.trained):"3 Mastery"}/><div className="t-pm-fork"><span/></div><div className="t-pm-tiles">{(["A","B"] as const).map(c=><AbilityTile key={c} name={def.options[c].name} icon={actionIcon(c)} state={foundationState(c)} effect={m.stage>=3?compactEffect(def.options[c]):"8 Mastery"} disabled={pending||locked} onClick={m.stage>=3?()=>void select(id,c):undefined}/>)}</div></div>
+    </>:selectedPage==="veteran"?<>
+     <div className="t-pm-stage-heading"><strong>VETERAN · {m.veteran?.credits??0}/12</strong><InfoCard label="Veteran mechanics"><p>{m.veteran?veteranRequirement(m.veteran,kind):"Complete Foundation 8/8 to begin Veteran progression when available."}</p><p>{VETERAN_OPTIONS[kind].copy}</p><p>Unlock: 12 eligible rotation credits across both objective families. Participation, not verified skill-use proof.</p><p>One eligible rotation credit; win with this companion and all three allies standing. {currentGoal?.reason==="DIVERSITY_AVAILABLE"?"Diversity only, no extra credit.":""}</p><p>{actionableGoal&&actionableGoal.label.startsWith("Veteran")?actionableGoal.requirement:unavailable}</p><p>Replaces other optional advanced capability. Foundation A/B stays.</p></InfoCard></div>
+     <progress className="t-progress" value={m.veteran?.credits??0} max={12} aria-label="Veteran Mastery"/>
+     <div className="t-pm-tiles one"><AbilityTile name={VETERAN_OPTIONS[kind].name} icon={advIcon("veteran")} state={veteranState} effect={kind==="CNC"?"Area · No damage · CD +1":kind==="SHADOW"?"Guard 3t · No heal · CD +1":"Recover 3 · A2 CD +1"} disabled={pending||locked} onClick={m.veteran&&m.stage===4?()=>void select(id,m.veteran!.enabled?"VETERAN_OFF":"VETERAN_ON"):undefined}/></div>
+    </>:selectedPage==="field"?<>
+     <div className="t-pm-stage-heading"><strong>FIELD · {breadth}/6</strong><InfoCard label="Field mastery mechanics"><p>{cross.size}/2 new objective families · {breadth}/6 distinct Advanced operations.</p><p>{!careerUnlocked?"Win Advanced "+missingFamily.join(" and ")+" with "+role.label+" to unlock an alternate tactical capability.":breadth<6?"Complete remaining Advanced operations with this companion to earn Field Master recognition.":"Every qualifying rotation adds permanent service."}</p>{careerGoal&&board&&board.nextRotationAt*1000>Date.now()&&!locked&&!activeOperation?<p>Current recorded opportunity: {getMissionDef(careerGoal.recommendedMissionId)?.name}.</p>:null}<p>{FIELD_OPTIONS[kind].copy} Replaces optional Veteran capability; Foundation A/B retained. The accepted operation determines effective availability. Supported Field Ops only.</p>{!careerAvailable?<p>Field capability currently inactive.</p>:null}<p>Career proofs: timed Advanced Relay Recovery or Isolated Hold and protected Advanced RECOVER, HOLD or INTERCEPT with all three standing in a different operation. One new proof per run.</p>{frameworkGoal&&actionableGoal?.label==="Career proof"?<p>Current: {getMissionDef(frameworkGoal.missionId)?.name} · {frameworkGoal.proofId.startsWith("timed:")?"meet the existing turn limit":"win with three allies standing"}.</p>:null}{petRole?<p>{petRole==="feral"?"PACK BRACE · Guard an adjacent ally instead of your pet; no bite damage.":petRole==="trickster"?"SCATTER SNARE · Slow enemies around an adjacent target for one turn; no bite damage, +1 cooldown.":"FRACTURE · Lower enemy defense by 15% for two turns; no bite damage or attack weakening."} Active only in certified Standard Relay Hold or Squad Survival role kits.</p>:<p>{kind==="CNC"?"CLOSE WATCH · Adjacent PRESSURE, no direct damage, protects CNC 25% for two personal turns. +1 cooldown (minimum 3).":"REMOTE SHELTER · PACK SUPPORT protects one ally up to 4 cells away. No group coverage; +1 cooldown. Silent Shelter remains non-healing."} Replaces other advanced option.</p>}{(petRole?petCareer:framework)?.proofs.map(p=><p key={p}>{p.replace("field-","").replaceAll("-"," ").replace(":"," · ")}</p>)}<p>Expert · four different proofs across two objective families. Master · six proofs across three families.</p></InfoCard></div>
+     <progress className="t-progress" value={breadth} max={6} aria-label="Distinct advanced operations"/>
+     <div className="t-pm-tiles">
+       <AbilityTile name={FIELD_OPTIONS[kind].name} icon={advIcon("field")} state={m.stage===4?fieldState:"locked"} effect={kind==="CNC"?"Range +1 · No damage · CD +1":kind==="SHADOW"?"Reach ↑ · CD +1":"Status +1t · No damage · CD +1"} disabled={locked||pending} onClick={m.stage===4&&careerUnlocked&&careerAvailable?()=>void select(id,career?.enabled?"FIELD_OFF":"FIELD_ON"):undefined}/>
+       {petRole?<AbilityTile name={petRole==="feral"?"PACK BRACE":petRole==="trickster"?"SCATTER SNARE":"FRACTURE"} icon={advIcon("framework")} state={m.stage===4&&breadth===6?petState:"locked"} effect={(petCareer?.proofs.length??0)+"/6 · "+(petRole==="feral"?"Ally guard · No bite":petRole==="trickster"?"Area slow · No bite · CD +1":"DEF -15% · No bite")} disabled={locked||pending} onClick={m.stage===4&&breadth===6&&frameworkUnlocked(petCareer)&&progression?.fieldOps?.rosterFrameworkAvailable?()=>void select(id,petCareer?.selected?"PET_ROLE_OFF":"PET_ROLE_ON"):undefined}/>:kind!=="PET"?<AbilityTile name={kind==="CNC"?"CLOSE WATCH":"REMOTE SHELTER"} icon={advIcon("framework")} state={m.stage===4&&breadth===6?frameworkState:"locked"} effect={(framework?.proofs.length??0)+"/6 · "+(kind==="CNC"?"Guard 25% · No damage · CD +1":"One ally · Range 4 · CD +1")} disabled={locked||pending} onClick={m.stage===4&&breadth===6&&frameworkUnlocked(framework)&&frameworkAvailable?()=>void select(id,kind==="CNC"?(framework?.selected?"CLOSE_WATCH_OFF":"CLOSE_WATCH_ON"):(framework?.selected?"REMOTE_SHELTER_OFF":"REMOTE_SHELTER_ON")):undefined}/>:null}
+     </div><small className="t-pm-alt-caption">One advanced alternative · Foundation stays</small>
+    </>:<>
+      <div className="t-pm-stage-heading"><strong>SERVICE</strong><InfoCard label="Service recognition"><p>Permanent service · {service} eligible rotations. {nextRecognition?"Next service distinction: "+nextRecognition+".":"Legacy service record continues without a power cap or extra power."} Recognition only, no additional combat power.</p></InfoCard></div>
+      <div className="t-pm-service-medal"><Award size={46}/><strong>{service}</strong><span>Eligible rotations</span><small>Recognition only · No combat bonus</small>{recognition?<b>{recognition} · Distinction</b>:null}{nextRecognition?<progress className="t-progress" aria-label="Next recognition" value={service} max={nextRecognition}/>:null}</div>
+    </>}
+   </div>
+   </article>
+   {!snapshot&&progression?.fieldOps?.commander?.rank===4&&(progression.fieldOps.rosterFrameworkAvailable||progression.fieldOps.commanderFramework)?<details className="t-pm-commander-compact"><summary><img src={UNIT_DEFS["alpha"].portrait} alt=""/> Alpha · Commander <span>{progression.fieldOps.commanderFramework?.proofs.length??0}/6</span><Info size={20}/></summary><p>ALPHA · COMMANDER REPERTOIRE · {frameworkDistinction(progression.fieldOps.commanderFramework)??(frameworkUnlocked(progression.fieldOps.commanderFramework)?"PROVEN":"PROOFS")}</p><p>6 verified accomplishments · timed and protected Advanced objectives in different missions.</p>{progression.fieldOps.commanderFrameworkOpportunity?<p>Current opportunity: Advanced {getMissionDef(progression.fieldOps.commanderFrameworkOpportunity.missionId)?.name}</p>:null}{ready&&onOpenGoal&&squadGoal(progression,"alpha")?<button type="button" className="t-btn" onClick={()=>{const goal=squadGoal(progression,"alpha");if(goal)onOpenGoal(goal)}}>Review Advanced career briefing</button>:null}<p>DIRECTED SIGNAL · HOWL reaches one other ally up to 4 cells away; gives up group and caster coverage. Earned caster-only effects remain.</p>{frameworkUnlocked(progression.fieldOps.commanderFramework)&&progression.fieldOps.rosterFrameworkAvailable?<button type="button" className="t-btn" disabled={pending||companionRunLocked(progression,"alpha")} aria-pressed={!!progression.fieldOps.commanderFramework?.selected} onClick={()=>void select("alpha",progression.fieldOps.commanderFramework?.selected?"DIRECTED_SIGNAL_OFF":"DIRECTED_SIGNAL_ON")}>{progression.fieldOps.commanderFramework?.selected?"DIRECTED SIGNAL ON · DISABLE":"ENABLE DIRECTED SIGNAL"}</button>:null}</details>:null}
+   {!pet?<small className="t-pack-pet-note">Equip a PET to unlock its career.</small>:null}
+ </section></PackInfoContext.Provider>;
 }
 
 export function MasteryFeedback({ changes, victory }: { changes?: MasteryChange[]; victory: boolean }) {

@@ -321,3 +321,138 @@
 #tacticalOpsRoot .t-squad-development button:focus-visible,#tacticalOpsRoot .t-sq-mastery-detail summary:focus-visible{outline:2px solid #cbe8ec;outline-offset:2px;}
 @media(max-width:350px){#tacticalOpsRoot .t-squad-development{gap:7px;}#tacticalOpsRoot .t-squad-unit{padding:9px;gap:8px;}#tacticalOpsRoot .t-squad-roster button{min-height:112px;}#tacticalOpsRoot .t-squad-direct button>svg:last-child{display:none;}#tacticalOpsRoot .t-squad-direct button>svg:first-child{width:17px;}#tacticalOpsRoot .t-sq-medal{width:32px;height:32px;}#tacticalOpsRoot .t-sq-milestones:before{top:17px;}#tacticalOpsRoot .t-sq-milestones li{font-size:9px;}}
 @media(min-width:760px){#tacticalOpsRoot .t-squad-development{grid-template-columns:minmax(260px,.85fr) minmax(350px,1.15fr);align-items:start;gap:12px;}#tacticalOpsRoot .t-sq-bay{padding:14px;}#tacticalOpsRoot .t-squad-roster{grid-template-columns:repeat(var(--sq-count),minmax(0,1fr));gap:8px;}#tacticalOpsRoot .t-sq-portrait{height:128px;}#tacticalOpsRoot .t-squad-roster button{min-height:162px;}#tacticalOpsRoot .t-squad-unit{padding:15px;}#tacticalOpsRoot .t-sq-unready{grid-column:1/-1;}}
+
+/* Pack Mastery dossier: same career language as Squad V2. All selectors scoped. */
+#tacticalOpsRoot .t-mastery-dossier {padding:clamp(9px,2.8vw,16px);background:linear-gradient(155deg,#1b2d35,#0b171e 64%);border-color:#657269;}
+#tacticalOpsRoot .t-mastery-dossier .t-pack-head {display:block;}
+#tacticalOpsRoot .t-mastery-dossier .t-pack-head p {font-size:12px;color:#b7cbd1;margin:4px 0 0;}
+#tacticalOpsRoot .t-mastery-dossier .t-premium-mastery-roster {grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:5px;}
+#tacticalOpsRoot .t-mastery-dossier .t-premium-mastery-roster button {overflow:hidden;padding:4px 4px 7px;gap:3px;background:linear-gradient(150deg,#263742,#101c24);border:1px solid #52646a;border-radius:4px;min-height:112px;color:#c7d4d7;}
+#tacticalOpsRoot .t-mastery-dossier .t-premium-mastery-roster button.is-selected {border-color:#b99b63;background:#23343b;color:#f4d6a1;}
+#tacticalOpsRoot .t-mastery-dossier .t-premium-mastery-roster button img {width:100%;height:clamp(78px,23vw,116px);object-fit:cover;object-position:center 25%;border-radius:2px;}
+#tacticalOpsRoot .t-mastery-dossier .t-premium-mastery-roster button small {font-size:10px;color:#afc6ca;}
+#tacticalOpsRoot .t-mastery-dossier .t-mastery-card-v29 {display:grid;grid-template-columns:1fr;gap:6px;padding:10px;background:linear-gradient(175deg,#172c35,#101c24 70%);border-color:#52686d;position:relative;}
+#tacticalOpsRoot .t-mastery-dossier .t-premium-avatar {display:none;}
+#tacticalOpsRoot .t-mastery-dossier .t-mastery-main {min-width:0;width:100%;display:grid;gap:8px;}
+#tacticalOpsRoot .t-mastery-dossier .t-pm-profile {display:grid;gap:5px;}
+#tacticalOpsRoot .t-mastery-dossier .t-mastery-topline {align-items:start;gap:5px;}
+#tacticalOpsRoot .t-mastery-dossier .t-mastery-topline strong {font-size:19px;color:#f3d5a1;}
+#tacticalOpsRoot .t-mastery-dossier .t-mastery-combat-badge {color:#deb977;background:none;border:0;padding:0;justify-self:start;font-size:10px}
+#tacticalOpsRoot .t-mastery-dossier .t-pm-career {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));list-style:none;gap:3px;margin:0;padding:10px 0 4px;position:relative;}
+#tacticalOpsRoot .t-mastery-dossier .t-pm-career:before {content:"";position:absolute;top:31px;left:12%;right:12%;height:1px;background:#46636a;}
+#tacticalOpsRoot .t-mastery-dossier .t-pm-career li {z-index:1;display:grid;justify-items:center;gap:4px;text-align:center;font-size:10px;color:#c4d7d8;}
+#tacticalOpsRoot .t-mastery-dossier .t-pm-career li span {width:42px;height:42px;position:relative;display:grid;place-items:center;border:1px solid #5c747c;border-radius:6px;background:linear-gradient(145deg,#263e46,#111e25);}
+#tacticalOpsRoot .t-mastery-dossier .t-pm-career .is-earned span {color:#e9ca8d;border-color:#bfa46d;}
+#tacticalOpsRoot .t-mastery-dossier .t-pm-career .is-current span {color:#a4e0dc;border-color:#70b8bc;}
+#tacticalOpsRoot .t-mastery-dossier .t-pm-career .is-locked {color:#8b9da2;}
+#tacticalOpsRoot .t-mastery-dossier .t-pm-tick {position:absolute;right:-3px;bottom:-3px;background:#152229;border-radius:50%;box-sizing:content-box;padding:2px;}
+#tacticalOpsRoot .t-mastery-dossier .t-pm-service-caption {color:#adbec0;text-align:center;font-size:10px;}
+#tacticalOpsRoot .t-mastery-dossier .t-pm-goal {padding:9px;}
+#tacticalOpsRoot .t-mastery-dossier .t-pm-help summary,#tacticalOpsRoot .t-mastery-dossier .t-pm-commander summary,#tacticalOpsRoot .t-mastery-dossier .t-mastery-detail summary {cursor:pointer;min-height:44px;display:flex;align-items:center;gap:7px;color:#e2c894;font-size:12px;font-weight:700;}
+#tacticalOpsRoot .t-mastery-dossier .t-pm-help:not([open]) > :not(summary),#tacticalOpsRoot .t-mastery-dossier .t-pm-commander:not([open]) > :not(summary) {display:none;}
+#tacticalOpsRoot .t-mastery-dossier .t-growth-delta {border-color:#49626a;background:#13262f;padding:8px;margin:0;}
+#tacticalOpsRoot .t-mastery-dossier .t-mastery-now-next {gap:6px;background:transparent;}
+#tacticalOpsRoot .t-mastery-dossier .t-pm-ability-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}
+#tacticalOpsRoot .t-mastery-dossier .t-pm-ability {display:flex;flex-direction:column;align-items:center;white-space:normal;gap:5px;padding:8px 5px;min-width:0;border:1px solid #52686a;background:linear-gradient(150deg,#243e48,#14242d);text-align:center;}
+#tacticalOpsRoot .t-mastery-dossier .t-pm-ability.is-equipped {border-color:#c1a46d;background:linear-gradient(145deg,#393b32,#172b31);color:#f0d39a;}
+#tacticalOpsRoot .t-mastery-dossier .t-pm-ability img {width:48px;height:48px;object-fit:contain;}
+#tacticalOpsRoot .t-mastery-dossier .t-pm-ability span {display:grid;gap:4px;line-height:1.25;word-break:normal;overflow-wrap:anywhere;}
+#tacticalOpsRoot .t-mastery-dossier .t-pm-ability small {font-size:10px;color:#afc9c9;}
+#tacticalOpsRoot .t-mastery-dossier .t-pm-ability strong {font-size:12px;}
+#tacticalOpsRoot .t-mastery-dossier button,#tacticalOpsRoot .t-mastery-dossier summary {min-height:44px;}
+#tacticalOpsRoot .t-mastery-dossier button:focus-visible,#tacticalOpsRoot .t-mastery-dossier summary:focus-visible {outline:2px solid #cbe8ec;outline-offset:2px;}
+@media(max-width:350px){#tacticalOpsRoot .t-mastery-dossier .t-pm-career li{font-size:9px;}#tacticalOpsRoot .t-mastery-dossier .t-pm-career li span {width:34px;height:34px;}}
+
+/* Pack career V2. Only the Pack Mastery panel is restyled; no other screens. */
+#tacticalOpsRoot .t-pm-career-visual {padding:9px;background:radial-gradient(ellipse at 48% 0%,#27424b 0,#14242b 33%,#0b171e 85%);border-color:#8b7754;display:grid;gap:9px}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-hero-head {display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:44px}
+#tacticalOpsRoot .t-pm-career-visual .t-title {color:#efd5a3;font-size:20px;letter-spacing:.08em;margin:0}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-info{margin:0;flex:none;max-width:100%;position:static}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-info .t-pm-info-toggle{display:grid;min-height:44px;width:44px;place-items:center;list-style:none;cursor:pointer;color:#e6c994;background:transparent;border:none;border-radius:50%}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-info .t-pm-info-toggle::-webkit-details-marker{display:none}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-info[data-open="1"] .t-pm-info-toggle{background:#27383b;color:#fff0ca}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-info-body{position:absolute;z-index:7;left:9px;right:9px;max-height:45vh;overflow:auto;padding:12px;background:#15252d;border:1px solid #c2a773;border-radius:6px;box-shadow:0 6px 18px #000a;color:#e2e9e6;font-size:12px;line-height:1.45;text-align:left}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-info-body p{margin:0 0 8px;}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-info-body p:last-child{margin-bottom:0}
+#tacticalOpsRoot .t-pm-career-visual{position:relative;overflow:visible}
+#tacticalOpsRoot .t-pm-career-visual .t-premium-mastery-roster{display:flex;gap:6px;margin:0}
+#tacticalOpsRoot .t-pm-career-visual .t-premium-mastery-roster button{display:grid;position:relative;flex:1;min-width:0;min-height:84px;padding:0;gap:0;border-radius:6px;overflow:hidden;background:#101f28;border:1px solid #57656a;justify-items:stretch;}
+#tacticalOpsRoot .t-pm-career-visual .t-premium-mastery-roster button img{height:clamp(72px,24vw,120px);width:100%;border-radius:0;object-fit:cover;object-position:center 28%;filter:saturate(.8)}
+#tacticalOpsRoot .t-pm-career-visual .t-premium-mastery-roster button strong{position:absolute;bottom:0;left:0;right:0;line-height:24px;padding-left:6px;text-align:left;font-size:12px;color:#eff2eb;background:linear-gradient(90deg,#0a121be8,#0a121bb0);letter-spacing:.08em}
+#tacticalOpsRoot .t-pm-career-visual .t-premium-mastery-roster button small{position:absolute;bottom:4px;right:6px;color:#e9c98f;font-size:11px;line-height:16px;font-weight:700}
+#tacticalOpsRoot .t-pm-career-visual .t-premium-mastery-roster button.is-selected{border:2px solid #e8bb6d;box-shadow:0 0 8px #e7bd4c44}
+#tacticalOpsRoot .t-pm-career-visual .t-premium-mastery-roster button.is-selected img{filter:none}
+#tacticalOpsRoot .t-pm-career-card{display:grid;gap:7px;min-width:0}
+#tacticalOpsRoot .t-pm-unit-line{display:flex;align-items:center;justify-content:center;gap:7px;min-height:19px;color:#cbdcdf;font-size:11px;letter-spacing:.07em}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-career{padding:0;margin:0;gap:2px}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-career:before{top:23px;height:3px;background:linear-gradient(90deg,#906c3c,#23646a 60%,#344950);}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-career li{display:block;min-width:0}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-career button{border:0;background:transparent;padding:2px 1px 4px;width:100%;display:grid;gap:4px;justify-items:center;color:#b6c4ca;font:inherit;cursor:pointer;min-height:70px;position:relative;border-radius:7px}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-career button.is-focused{background:#65c0cb16;box-shadow:inset 0 -2px #8fd4d7}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-career button strong{font-size:10px;letter-spacing:.015em}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-career button small{font-size:14px;font-weight:800;line-height:1.1}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-career li span{width:42px;height:42px;background:radial-gradient(ellipse at 35% 20%,#344d54,#101e25);border-radius:50%;border:1px solid #5c747c}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-career .is-earned span{color:#efd49c;border:2px solid #d6af64;background:radial-gradient(ellipse at 30% 25%,#745b36,#252d2c);}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-career .is-earned button small{color:#efd49c}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-career .is-current span{color:#9de9e6;border:2px solid #80c6cb;background:radial-gradient(ellipse at 30% 25%,#246c75,#163741);}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-career .is-current button small{color:#8fdbdc}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-career .is-locked button{color:#8d9fa5}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-loadout{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;min-height:24px}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-loadout span{display:flex;align-items:center;gap:4px;color:#e4c887;font-size:10px;font-weight:700;background:#b7a16a12;border:1px solid #a08d6255;border-radius:20px;padding:4px 7px}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-next{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 6px;border:1px solid #57868e;border-radius:7px;padding:8px;background:linear-gradient(125deg,#1b424b,#102a34 65%,#102029)}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-next>div:first-child{display:grid;gap:3px;min-width:0}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-next>div:first-child>span{display:flex;align-items:center;gap:5px;color:#a5e0df;font-size:10px;font-weight:700;line-height:1.1}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-next strong{color:#f0e1bb;font-size:16px;line-height:1.16;min-width:0}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-next small{color:#c5bd9f;font-size:9px;font-weight:700;letter-spacing:.08em}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-next .t-btn{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;min-height:44px;font-weight:800;border:1px solid #bcb085;border-radius:4px;background:linear-gradient(120deg,#b99c62,#dec18a);color:#1a272b;text-align:left;padding:7px 12px;font-size:12px;}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-next.is-wait{background:#15272e;border-color:#4e6064}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-next.is-wait strong{font-size:14px}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-stage-pane{display:grid;gap:6px;min-width:0;padding:3px 0 0}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-stage-heading{display:flex;align-items:center;justify-content:space-between;color:#d9bf8e;font-size:11px;letter-spacing:.08em}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-tiles.one{grid-template-columns:1fr}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-tile{font:inherit;color:#dce3dd;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;min-width:0;padding:7px 4px;border-radius:7px;border:1px solid #52696b;background:radial-gradient(ellipse at 50% 15%,#25505d,#16292f 55%,#101b21);text-align:center;white-space:normal;position:relative}
+#tacticalOpsRoot .t-pm-career-visual button.t-pm-tile{cursor:pointer;}
+#tacticalOpsRoot .t-pm-career-visual button.t-pm-tile:disabled{cursor:default;opacity:.85}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-tile.is-equipped{border:2px solid #ddb978;background:radial-gradient(ellipse at 50% 15%,#5b4c2f,#263334 65%,#142329)}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-tile.is-available{border-color:#77bfc6}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-tile.is-locked{background:#17232a;border-color:#485d64;}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-tile.is-locked img{filter:grayscale(.75);opacity:.62}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-tile img{width:52px;height:52px;object-fit:contain}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-tile-name{font-size:11px;font-weight:850;color:#f0e1b8;line-height:1.16;overflow-wrap:anywhere}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-tile-effect{font-size:10px;color:#c5d4d6;line-height:1.2}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-state{display:flex;align-items:center;justify-content:center;gap:3px;color:#b1c4ca;font-size:10px;text-transform:capitalize;font-weight:700;margin-top:auto;}
+#tacticalOpsRoot .t-pm-career-visual .is-equipped .t-pm-state{color:#f0d69b}#tacticalOpsRoot .t-pm-career-visual .is-available .t-pm-state{color:#9fe5df}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-foundation-path{display:grid;gap:0}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-foundation-path>.t-pm-tile{flex-direction:row;align-items:center;gap:7px;text-align:left;min-height:60px}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-foundation-path>.t-pm-tile .t-pm-tile-effect{flex:1}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-foundation-path>.t-pm-tile .t-pm-state{position:absolute;right:5px;bottom:3px;}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-fork{height:12px;position:relative;margin:0 25%;border-bottom:1px solid #8b9a8d;border-left:1px solid #8b9a8d;border-right:1px solid #8b9a8d;border-top:none;margin-bottom:4px;border-radius:0 0 4px 4px}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-fork span{height:12px;width:1px;background:#8b9a8d;position:absolute;left:50%}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-alt-caption{text-align:center;color:#a9bcc2;font-size:10px}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-service-medal{display:grid;gap:5px;justify-items:center;padding:10px;color:#ddc292;border:1px solid #806b4b;border-radius:6px;background:radial-gradient(ellipse at top,#493b28,#17262c 80%)}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-service-medal>strong{font-size:25px;line-height:1.1}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-service-medal>span,#tacticalOpsRoot .t-pm-career-visual .t-pm-service-medal>small{font-size:11px;color:#e6daba}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-service-medal>progress{width:80%}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-commander-compact{border-top:1px solid #4b5a5d;padding:0 5px;color:#bdcbd0;font-size:12px}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-commander-compact summary{display:flex;gap:5px;align-items:center;min-height:44px;cursor:pointer;font-size:12px;color:#e1c994;list-style:none}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-commander-compact summary span{margin-left:auto;}
+#tacticalOpsRoot .t-pm-career-visual .t-pack-pet-note{font-size:10px;color:#a9bcc2;text-align:center}
+@media(max-width:350px){#tacticalOpsRoot .t-pm-career-visual .t-pm-career button strong{font-size:9px}#tacticalOpsRoot .t-pm-career-visual .t-pm-tile img{width:42px;height:42px}#tacticalOpsRoot .t-pm-career-visual .t-pm-career li span{width:36px;height:36px}#tacticalOpsRoot .t-pm-career-visual .t-pm-career:before{top:20px}}
+@media(min-width:760px){#tacticalOpsRoot .t-pm-career-visual .t-premium-mastery-roster button img{height:110px}#tacticalOpsRoot .t-pm-career-visual .t-pm-info-body{max-width:500px;margin:auto}}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-commander-compact summary img{width:37px;height:37px;border:1px solid #987b52;border-radius:50%;object-fit:cover;object-position:center 30%}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-tile img{width:60px;height:60px}
+@media(max-width:350px){#tacticalOpsRoot .t-pm-career-visual .t-pm-tile img{width:48px;height:48px}}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-info-close{display:block;margin:0 0 7px auto;border:0;background:#293c41;border-radius:5px;color:#ead5ad;font:inherit;font-size:12px;padding:6px 10px;min-height:44px}
+/* Prevent the information sheet from being overdrawn by subsequent card
+   stacking contexts. It stays within the visible viewport at every tier. */
+#tacticalOpsRoot .t-pm-career-visual .t-pm-career-card:has(.t-pm-info[data-open="1"]){z-index:25}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-info-body{position:fixed;z-index:60;left:max(12px,calc((100vw - 520px)/2));right:max(12px,calc((100vw - 520px)/2));bottom:max(12px,env(safe-area-inset-bottom));top:auto;max-width:none;max-height:min(60vh,470px);margin:0}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-info-close{position:sticky;top:0;z-index:1;box-shadow:0 2px 6px #101c22;}
+#tacticalOpsRoot .t-pm-career-visual:has(.t-pm-info[data-open="1"]){z-index:25}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-hero-head:has(.t-pm-info[data-open="1"]),
+#tacticalOpsRoot .t-pm-career-visual .t-pm-next:has(.t-pm-info[data-open="1"]),
+#tacticalOpsRoot .t-pm-career-visual .t-pm-stage-pane:has(.t-pm-info[data-open="1"]){position:relative;z-index:26}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-info-toggle{padding:0;min-width:44px;font:inherit}
+#tacticalOpsRoot .t-pm-career-visual .t-pm-info-toggle:focus-visible{outline:2px solid #afe6e8;outline-offset:2px}

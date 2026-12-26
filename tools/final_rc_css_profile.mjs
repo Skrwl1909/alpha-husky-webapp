@@ -96,7 +96,7 @@ const PROFILE={
     "eol": "CRLF"
   },
   "tactical-ops-src/ui/warTableVisual.css": {
-    "sha256": "74a7267779f9eeaf0818d4d4c5ca29701097bc521adc50b8bb8c9d948bd0d747",
+    "sha256": "2a4719b68f7a35f4b0e5bf1ff19ba97c3858c11d7d20439c140ed84fad1d09dc",
     "eol": "LF"
   }
 };
@@ -114,7 +114,7 @@ export function finalRcCssPlugin(root){
 }
 export function verifyFinalRcRuntime(root){
  for(const [path,hash] of Object.entries({
-  'js/tactical_ops.js':'814e0ce0e92932c5a9d246b8e57afded204e78831afbd98d9d43022e3d36c67a',
-  'js/boot_loaders.js':'12fff72054acd258220d623b3f9b51c8a318249922d193e37de2f885f36a2666'
+  'js/tactical_ops.js':'5bc74e34fa7ad1e46178274df2d7a942e6349c42a9f64eb917988d1252b39df8',
+  'js/boot_loaders.js':'a5a9e2ea5ae347c1c446b46348e0d391e5d4e34d13d115104d89cba512c4cbd6'
  }))if(sha(readFileSync(resolve(root,path)))!==hash)throw Error('STOP: runtime differs from reviewed production acceptance '+path);
 }
