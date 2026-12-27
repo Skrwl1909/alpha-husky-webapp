@@ -116,8 +116,13 @@
 
   function legacyEligible(id) {
     const fs = firstSignal();
-    if (!fs.eligible || fs.state !== "COMPLETED" || terminal(id) || global.FirstSessionSpine?.view()?.complete) return false;
+    if (!fs.eligible || fs.state !== "COMPLETED" || terminal(id)) return false;
+    // Tactical training can graduate through the earlier playable bridge before
+    // the player discovers the world. Its local receipt must not hide a still
+    // pending server-owned Blood Moon handoff; acknowledgement still requires
+    // the authenticated owner and the real destination (or explicit dismiss).
     if (id === "bloodmoon") return !!owner && fs.world_discovery === "pending" && fs.faction_selected === true;
+    if (global.FirstSessionSpine?.view()?.complete) return false;
     const frame = global.StoryDelivery?.getState?.();
     return frame?.id === "S-TO-DISCOVERY" || frame?.nextMove?.key === "tactical-first-attempt";
   }
