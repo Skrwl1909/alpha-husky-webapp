@@ -266,8 +266,8 @@
 #tacticalOpsRoot .t-sq-section-title{display:flex;align-items:center;justify-content:space-between;gap:7px;color:#d1bd99;letter-spacing:.09em;font-weight:800;font-size:10px;border-bottom:1px solid #415767;padding-bottom:5px;line-height:1.2;}
 #tacticalOpsRoot .t-sq-section-title small{font-weight:500;font-size:9px;color:#97b1bd;letter-spacing:0;text-align:right;}
 #tacticalOpsRoot .t-sq-career{display:grid;gap:7px;}
-#tacticalOpsRoot .t-sq-milestones{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:0;margin:4px 0 0;list-style:none;position:relative;gap:3px;}
-#tacticalOpsRoot .t-sq-milestones:before{content:"";position:absolute;top:19px;left:12.5%;right:12.5%;height:1px;background:linear-gradient(90deg,#946d3d,#476777);}
+#tacticalOpsRoot .t-sq-milestones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:0;margin:4px 0 0;list-style:none;position:relative;gap:3px;}
+#tacticalOpsRoot .t-sq-milestones:before{content:"";position:absolute;top:19px;left:16.6%;right:16.6%;height:1px;background:linear-gradient(90deg,#946d3d,#476777);}
 #tacticalOpsRoot .t-sq-milestones li{display:grid;place-items:center;gap:3px;min-width:0;color:#9fb2bb;font-size:10px;z-index:1;}
 #tacticalOpsRoot .t-sq-milestones li>strong{font-size:15px;line-height:1.1;color:#d8e2e6;font-weight:850;}
 #tacticalOpsRoot .t-sq-medal{width:37px;height:37px;border:1px solid #5c7079;transform:rotate(45deg);display:grid;place-items:center;background:#172a35;position:relative;border-radius:6px;margin:1px 0 4px;color:#b3c2c8;}
@@ -529,3 +529,34 @@
 #tacticalOpsRoot .t-pm-journey .t-pm-goal-name strong{font-size:18px;line-height:1.1;color:#f0d39a}
 #tacticalOpsRoot .t-pm-journey .t-pm-goal-name small{font-size:11px;font-weight:500;letter-spacing:0;line-height:1.3;color:#dae6e6}
 @media(max-width:350px){#tacticalOpsRoot .t-pm-journey .t-pm-goal-name>img{width:42px;height:42px}#tacticalOpsRoot .t-pm-journey .t-premium-mastery-roster button small{font-size:9px}}
+
+
+/* Career Journey V3: honors are separate; the briefing is a locked/read-only contextual preview. */
+#tacticalOpsRoot .t-sq-milestones li>small{font-size:10px;text-align:center;color:#a9bac5;line-height:1.1}
+#tacticalOpsRoot .t-sq-service{display:flex;align-items:center;gap:8px;padding:9px 4px 1px;border-top:1px solid #74644355;color:#d9bd88}
+#tacticalOpsRoot .t-sq-service>svg{flex:none}
+#tacticalOpsRoot .t-sq-service>div{display:grid;gap:3px}
+#tacticalOpsRoot .t-sq-service b{font-size:12px}
+#tacticalOpsRoot .t-sq-service small{font-size:10px;color:#acbfc3}
+#tacticalOpsRoot .t-brief-career-preview{display:grid;gap:7px;padding:10px;background:#101f27;border:1px solid #42616b;border-radius:7px;min-width:0}
+#tacticalOpsRoot .t-brief-career-preview>header{display:grid;gap:4px}
+#tacticalOpsRoot .t-brief-career-preview>header>strong{font-size:12px;color:#eed4a1;letter-spacing:.06em}
+#tacticalOpsRoot .t-brief-career-preview small{font-size:11px;color:#bfd0d5;line-height:1.35}
+#tacticalOpsRoot .t-brief-career-unit{display:grid;gap:6px;border-top:1px solid #405962;padding:8px 0 3px;min-width:0}
+#tacticalOpsRoot .t-brief-career-name{display:flex;justify-content:space-between;gap:6px;align-items:center;font-size:13px;color:#f0d39a}
+#tacticalOpsRoot .t-brief-career-name>span{font-size:10px;color:#9fdadb}
+#tacticalOpsRoot .t-brief-career-track{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+#tacticalOpsRoot .t-brief-career-track>span{display:grid;gap:3px;padding:5px 3px;border:1px solid #4c5f64;border-radius:4px;text-align:center;min-width:0}
+#tacticalOpsRoot .t-brief-career-track b{font-size:11px;font-weight:650;color:#b9cbd1}
+#tacticalOpsRoot .t-brief-career-track small{font-size:10px}
+#tacticalOpsRoot .t-brief-career-track .is-earned{border-color:#946d3d;background:#392f224d}
+#tacticalOpsRoot .t-brief-career-track .is-current{border-color:#6ac6c9;background:#24464c}
+#tacticalOpsRoot .t-brief-career-track .is-later{opacity:.65}
+#tacticalOpsRoot .t-brief-career-loadout{display:flex;align-items:center;gap:5px;color:#d7bd87}
+#tacticalOpsRoot .t-brief-career-loadout>svg{flex:none}
+#tacticalOpsRoot .t-brief-career-op{display:grid;gap:3px;padding:7px;background:#23333a;border-radius:4px}
+#tacticalOpsRoot .t-brief-career-op b{font-size:12px;color:#e2d1a6}
+#tacticalOpsRoot .t-brief-career-op.is-here{border-left:2px solid #72d1d0;background:#24454b}
+#tacticalOpsRoot .t-brief-career-op.is-here b{color:#b4ecdf}
+#tacticalOpsRoot .t-brief-career-alternate{padding:2px 5px;border-left:1px solid #8f7860}
+#tacticalOpsRoot .t-brief-career-review{min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:5px;text-align:left;font:inherit;font-size:11px;color:#e1c793;border:0;background:transparent;padding:5px;cursor:pointer}

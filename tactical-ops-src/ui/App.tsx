@@ -67,6 +67,7 @@ import { missionBattleRules, missionSpawnsForSquad, BROKEN_SIGNAL, DEAD_RELAY, g
 import { withTacticalPetArchetype } from "../data/tacticalPetArchetypes";
 import { withTeammateSidegrades } from "../data/shadowSidegrade";
 import { PackMasteryPanel, MasteryFeedback } from "./PackMastery";
+import { BriefMasteryPreview } from "./BriefMasteryPreview";
 import { SquadDevelopment } from "./SquadDevelopment";
 import { squadGoal, type SquadGoal } from "./squadDevelopment";
 import type { HeroId } from "../data/playerGrowth";
@@ -297,7 +298,8 @@ function holdBrief(progression: FoundationProgressionState | null) {
 }
 
 type WarTableReturn = "replay" | "challenges" | "squad" | null;
-function WarTable({openArena, returnTarget}:{openArena:(state:ArenaState)=>void; returnTarget:WarTableReturn}) {
+type CareerReturn={unitId:string; view:"overview"|"mastery"};
+function WarTable({openArena, returnTarget,careerReturn,onCareerBrief}:{openArena:(state:ArenaState)=>void; returnTarget:WarTableReturn;careerReturn:CareerReturn|null;onCareerBrief:(context:CareerReturn)=>void}) {
   const replayReturn = returnTarget === "replay";
   const [deckTab, setDeckTab] = useState<"command" | "missions" | "squad" | "archive">(returnTarget==="squad"?"squad":returnTarget?"missions":"command");
   // Category selection is presentation state only; it never starts or accepts a run.
@@ -361,10 +363,10 @@ function WarTable({openArena, returnTarget}:{openArena:(state:ArenaState)=>void;
   const showChallenges = operationCategory === "challenges";
   const showFieldOps = operationCategory === "field-ops";
   const [petArenaLink, setPetArenaLink] = useState<"idle" | "loading" | "error">("idle");
-  const [squadView, setSquadView] = useState<"overview" | "skillbook" | "mastery">("overview");
+  const [squadView, setSquadView] = useState<"overview" | "skillbook" | "mastery">(returnTarget==="squad"&&careerReturn?careerReturn.view:"overview");
   const [atlasHero, setAtlasHero] = useState<HeroId>("alpha");
-  const [squadUnit,setSquadUnit]=useState("alpha");
-  const [masteryUnit, setMasteryUnit] = useState("ally-02");
+  const [squadUnit,setSquadUnit]=useState(returnTarget==="squad"?careerReturn?.unitId??"alpha":"alpha");
+  const [masteryUnit, setMasteryUnit] = useState(returnTarget==="squad"?careerReturn?.unitId??"ally-02":"ally-02");
   const [atlasTarget, setAtlasTarget] = useState<ReturnType<typeof availableAtlasUpgrade>>(null);
   const atlasVisible = deckTab === "squad" && squadView === "skillbook";
   const openSquadGoal=(goal:SquadGoal)=>{
@@ -376,14 +378,20 @@ function WarTable({openArena, returnTarget}:{openArena:(state:ArenaState)=>void;
     const next=useBattleStore.getState();
     if(next.screen==="brief"&&next.selectedMissionId===current.missionId){
       next.selectDirectiveTier(current.tier);
-      // Draft the explicitly requested companion, not an accepted run. Use
-      // existing valid roster checks; the player still reviews before Deploy.
+      // Draft the requested unit through the same valid roster check.
+      // No accepted run can reach this branch: squadGoal guards unresolved runs.
       if(current.unitId!=="alpha"&&!next.selectedSquadIds.includes(current.unitId)){
-        const draft=["alpha",next.selectedSquadIds.find(id=>id!=="alpha"&&id!==current.unitId)??(current.unitId==="ally-02"?"ally-03":"ally-02"),current.unitId];
+        const other=next.selectedSquadIds.find(id=>id!=="alpha"&&id!==current.unitId&&
+          (!id.startsWith("pet:")||id===`pet:${next.progression?.equippedPet?.id}`))??(current.unitId==="ally-02"?"ally-03":"ally-02");
+        const draft=["alpha",other,current.unitId];
         const mission=getMissionDef(current.missionId);
         if(mission&&missionSpawnsForSquad(mission,draft,next.progression?.equippedPet,next.selectedApproach))
           useBattleStore.setState({selectedSquadIds:draft});
       }
+      const actual=useBattleStore.getState();
+      if(actual.selectedDirectiveTier==="advanced"&&actual.selectedSquadIds.includes(current.unitId))
+        onCareerBrief({unitId:current.unitId,view:squadView==="mastery"?"mastery":"overview"});
+
     }
   };
   const [selectedFieldOp, setSelectedFieldOp] = useState<string | null>(null);
@@ -1104,15 +1112,15 @@ function variantPreview(skill: ReturnType<typeof getSkill>) {
   return loadoutRange(skill);
 }
 
-function Brief() {
+function Brief({careerOrigin,onCareerBack,onReviewMastery}:{careerOrigin:CareerReturn|null;onCareerBack:()=>void;onReviewMastery:(unitId:string)=>void}) {
   const briefEntry = useBattleStore(s => s.briefEntry);
   const [briefTab, setBriefTab] = useState<"mission" | "squad" | "loadout" | "intel">(briefEntry === "alpha-a2" ? "loadout" : briefEntry === "squad" ? "squad" : "mission");
   const a2Heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (briefEntry === "alpha-a2") a2Heading.current?.focus();
   }, [briefEntry]);
-  const [loadoutUnit, setLoadoutUnit] = useState<string>("alpha");
-  const [showBriefMastery, setShowBriefMastery] = useState(false);
+  const [loadoutUnit, setLoadoutUnit] = useState<string>(careerOrigin?.unitId??"alpha");
+  const [showBriefMastery, setShowBriefMastery] = useState(Boolean(careerOrigin));
   const identity = useBattleStore(s => s.identity);
   const deploy = useBattleStore((s) => s.deploy);
   const backToHub = useBattleStore((s) => s.backToHub);
@@ -1145,6 +1153,7 @@ function Brief() {
   const selectShadowSidegrade = useBattleStore((s) => s.selectShadowSidegrade);
   const progressionError = useBattleStore((s) => s.progressionError);
   const progressionStatus = useBattleStore(s=>s.progressionStatus);
+  const briefProgressionPending=useBattleStore(s=>s.progressionCommitPending);
   const busy = useBattleStore((s) => s.busy);
   const encounter = resolveCurrentEncounter(onboardingEnabled, onboardingStageId);
   const chapterMode = useBattleStore((s) => s.chapterMode);
@@ -1325,7 +1334,7 @@ function Brief() {
   const chapterRecovery = chapterMode && chapterActive?.recovery === "abandon_only";
   const deployActions = (
     <div className="t-brief-actions t-deploy-actions t-deploy-actions-v29 t-command-action-dock">
-      <button type="button" className="t-btn t-btn-ghost" onClick={backToHub}>BACK</button>
+      <button type="button" className="t-btn t-btn-ghost" onClick={careerOrigin?onCareerBack:backToHub}>BACK</button>
       {chapterRecovery ? <LegacyChapterRecovery /> : <button type="button" className="t-btn t-btn-primary" onClick={deploy} disabled={busy || fieldRendSavePending || kodaSavePending || shadowSavePending || (Boolean(mission) && !missionSpawnsForSquad(mission!, selectedSquadIds, rosterPet))}>
         {selectedTrialLevel!==null ? (trialRun ? "RESUME TRIAL" : "DEPLOY TRIAL") : mission?.missionId==="field-relay-intercept" && !resuming ? "LOCK SQUAD · REVIEW FORMATION" : resuming && mission?.missionId==="field-squad-survival" ? "RESUME SQUAD SURVIVAL" : "DEPLOY SQUAD"}
         <ChevronRight className="t-ico" />
@@ -1469,17 +1478,21 @@ function Brief() {
         </section>
 
 
-        {!resuming && fieldOp && selectedDirectiveTier==="advanced" && progression && progressionStatus==="ready" && !progressionError &&
-          selectedSquadIds.map(id=>squadGoal(progression,id)).filter((goal):goal is SquadGoal=>Boolean(goal&&goal.missionId===mission?.missionId)).length>0 ?
-          <section className="t-panel t-brief-block" aria-label="Current squad goals"><div className="t-kicker">POSSIBLE CAREER PROGRESS</div>
-          {selectedSquadIds.map(id=>squadGoal(progression,id)).filter((goal):goal is SquadGoal=>Boolean(goal&&goal.missionId===mission?.missionId)).map(goal=>
-            <p key={goal.unitId}><b>{goal.unitId==="alpha"?"ALPHA":goal.unitId==="ally-02"?"CNC":goal.unitId==="ally-03"?"SHADOW":equippedPet?.name} · {goal.label}</b><br/><small>{goal.requirement} Settlement confirms progress.</small></p>)}
-          </section>:null}
         {mission ? <div className="t-brief-mastery-optional">
           <button type="button" className="t-brief-optional-toggle" aria-expanded={showBriefMastery} onClick={() => setShowBriefMastery(value => !value)}>
-            <strong>PACK MASTERY</strong><span>{showBriefMastery ? "HIDE DETAILS −" : "VIEW PROGRESSION +"}</span>
+            <strong>PACK MASTERY</strong><span>{showBriefMastery ? "HIDE PREVIEW −" : "VIEW CAREER PREVIEW +"}</span>
           </button>
-          {showBriefMastery ? <PackMasteryPanel snapshot={resuming ? briefMastery ?? {} : undefined} /> : null}
+          {showBriefMastery ? <BriefMasteryPreview
+            units={selectedSquadIds.length?allies.filter(def=>selectedSquadIds.includes(def.defId)):allies}
+            state={progression} snapshot={resuming?briefMastery??{}:undefined}
+            focusedUnit={careerOrigin?.unitId}
+            petRole={resuming?missionPetRole:equippedPet?.frameworkRole}
+            commandOption={commandOption}
+            context={{missionId:mission.missionId,tier:selectedDirectiveTier,fieldOp:Boolean(fieldOp),ordinary:Boolean(fieldLoadout&&selectedTrialLevel===null&&!replayPick),
+              validDraft:Boolean(missionSpawnsForSquad(mission,selectedSquadIds,rosterPet,selectedApproach)),
+              ready:progressionStatus==="ready"&&!progressionError&&!busy&&!briefProgressionPending,
+              frozen:Boolean(resuming),blockedByRun:Boolean(unresolvedOperation(progression)||progression?.activeRunId)}}
+            onReview={!busy&&!briefProgressionPending?onReviewMastery:undefined} /> : null}
         </div> : null}
         </div> : null}
         {briefTab === "loadout" ? <div className="t-command-pane t-deploy-command-pane" aria-label="Squad loadout">
@@ -2142,13 +2155,18 @@ export function TacticalApp({defense,arenaEntry}:{defense?:{state:ArenaState; id
 
   const screen = useBattleStore((s) => s.screen);
   const [returnTarget,setReturnTarget]=useState<WarTableReturn>(null);
-  useEffect(()=>{if(screen!=="war-table")setReturnTarget(null);},[screen]);
-  const returnToWarTable=(target:WarTableReturn)=>{
+  const [careerReturn,setCareerReturn]=useState<CareerReturn|null>(null);
+  const [careerOrigin,setCareerOrigin]=useState<CareerReturn|null>(null);
+  useEffect(()=>{if(screen!=="war-table"){setReturnTarget(null);setCareerReturn(null)}},[screen]);
+  useEffect(()=>{if(screen!=="brief")setCareerOrigin(null)},[screen]);
+  const returnToWarTable=(target:WarTableReturn,context:CareerReturn|null=null)=>{
     const state=useBattleStore.getState();
     if(state.busy||state.progressionCommitPending) return;
     state.backToHub();
-    if(useBattleStore.getState().screen==="war-table")setReturnTarget(target);
+    if(useBattleStore.getState().screen==="war-table"){setReturnTarget(target);setCareerReturn(context);setCareerOrigin(null)}
   };
+  const backToCareer=()=>returnToWarTable("squad",careerOrigin);
+  const reviewUnitMastery=(unitId:string)=>returnToWarTable("squad",{unitId,view:"mastery"});
   const reviewSpecialOps=()=>returnToWarTable("challenges");
   const reviewDevelopment=()=>returnToWarTable("squad");
   const returnToReplay=()=>returnToWarTable("replay");
@@ -2197,8 +2215,8 @@ export function TacticalApp({defense,arenaEntry}:{defense?:{state:ArenaState; id
       {receipt?.confirmed ? <RecordedFirstResult receipt={receipt} /> : <>
       {screen === "hub" ? <Hub /> : null}
       {screen === "war-table" ? arena ? <TacticalArena key={arena===defense?.state?defense.id:"arena"} initial={arena}
-        defense={arena===defense?.state?defense:undefined} onExit={()=>setArena(null)}/> : <WarTable openArena={setArena} returnTarget={returnTarget}/> : null}
-      {screen === "brief" ? useBattleStore.getState().selectedMissionId===COUNTERSTRIKE_ID ? <CounterstrikeBrief/> : <Brief /> : null}
+        defense={arena===defense?.state?defense:undefined} onExit={()=>setArena(null)}/> : <WarTable openArena={setArena} returnTarget={returnTarget} careerReturn={careerReturn} onCareerBrief={setCareerOrigin}/> : null}
+      {screen === "brief" ? useBattleStore.getState().selectedMissionId===COUNTERSTRIKE_ID ? <CounterstrikeBrief/> : <Brief careerOrigin={careerOrigin} onCareerBack={backToCareer} onReviewMastery={reviewUnitMastery}/> : null}
       {screen === "battle" ? <><BattleScreen />{!replayOp03?<><DeadAirArrival key={"dead:"+useBattleStore.getState().currentRunKey}/><C1ArrivalCinematic key={useBattleStore.getState().currentRunKey}/></>:null}</> : null}
       {screen === "sector" ? <Sector /> : null}
       {screen === "results" ? replayOp03 ? <Op03ReplayResult returnToReplay={returnToReplay}/> : isDeadAirRun(useBattleStore.getState().currentRunKey) ? <DeadAirResults/> : isColdRun(useBattleStore.getState().currentRunKey) ? <C1CampaignResults/> : useBattleStore.getState().selectedMissionId===COUNTERSTRIKE_ID ? <CounterstrikeResults reviewSpecialOps={reviewSpecialOps}/> : lastHowl ? <LastHowlResults view={lastHowl} reviewSpecialOps={reviewSpecialOps} /> : <Results reviewSpecialOps={reviewSpecialOps} reviewDevelopment={reviewDevelopment}/> : null}

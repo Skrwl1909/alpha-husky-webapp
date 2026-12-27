@@ -1,6 +1,6 @@
-import { FIELD_OPTIONS,FIELD_RECOGNITION,frameworkUnlocked,frameworkDistinction,crossFamilies,fieldMasteryUnlocked,parseFieldMasteryOpportunity, type CareerKind } from "../data/fieldMastery";
+import { FIELD_OPTIONS,frameworkUnlocked,frameworkDistinction,parseFieldMasteryOpportunity } from "../data/fieldMastery";
 import { useBattleStore } from "../store/battleStore";
-import { masteryDef, masteryRecord, companionRunLocked, type PackMastery, type MasteryChange } from "../data/packMastery";
+import { masteryDef, companionRunLocked, type PackMastery, type MasteryChange } from "../data/packMastery";
 import { unresolvedOperation } from "../host/operationAuthority";
 import { getMissionDef } from "../data/operations";
 import { parseVeteranOpportunity, veteranReceiptReason } from "../data/progressionOpportunity";
@@ -11,6 +11,7 @@ import { Shield, Award, Compass, Swords, LockKeyhole, Check, Info, ChevronRight,
 import { createContext, useContext, useId, useRef, useState } from "react";
 import { squadGoal, squadGoalUnavailable, type SquadGoal } from "./squadDevelopment";
 import { savedMasteryProof, alternateMasteryProof } from "./s3PowerProof";
+import { masteryJourney, type CareerPage } from "./masteryPresentation";
 
 function compactEffect(unlock: NonNullable<ReturnType<typeof masteryDef>>["trained"]) {
   const labels: Record<string, string> = {
@@ -35,7 +36,6 @@ function companionRole(id: string, petName?: string | null) {
   return { label: "PET", sublabel: petName || "COMPANION" };
 }
 
-type CareerPage = "foundation" | "veteran" | "field";
 const PackInfoContext=createContext<{open:string|null;setOpen:(label:string|null)=>void}>({open:null,setOpen:()=>{}});
 function InfoCard({label, children}:{label:string;children:React.ReactNode}) {
  const {open,setOpen}=useContext(PackInfoContext), id=useId(), toggle=useRef<HTMLButtonElement>(null), shown=open===label;
@@ -56,47 +56,34 @@ export function PackMasteryPanel({ snapshot, initialId, onOpenGoal,onSelectUnit,
  const pending = useBattleStore((s) => s.progressionCommitPending || s.busy);
  const select = useBattleStore((s) => s.selectMastery);
  const pet=progression?.equippedPet;
- const [selectedId,setSelectedId]=useState(initialId==="alpha"?"ally-02":initialId??"ally-02");
+ const [selectedId,setSelectedId]=useState(initialId??"ally-02");
+ const commanderFocused=selectedId==="alpha"&&!snapshot;
  const [page,setPage]=useState<CareerPage|null>(null);
  const [openInfo,setOpenInfo]=useState<string|null>(null);
  const [expandedCareer,setExpandedCareer]=useState(false);
  const [serviceOpen,setServiceOpen]=useState(false);
  const ids=["ally-02","ally-03",...(pet?["pet:"+pet.id]:[])];
  const id=ids.includes(selectedId)?selectedId:ids[0];
- const def=masteryDef(id)!;
- const m=masteryRecord(snapshot||progression?.packMastery,id);
- const role=companionRole(id,pet?.name), kind=role.label as CareerKind;
+ const petRole=id.startsWith("pet:")?pet?.frameworkRole:undefined;
+ const {definition:def,record:m,kind,career,framework,petCareer,cross,careerUnlocked,service,breadth,nextRecognition,recognition,
+   savedAdvanced,frameworkName,currentChapter,early,firstUpgrade,nextMilestone,milestoneTitle,repertoire,proofUnlocked,fieldComplete,chapters,pendingMilestone,specialization,trained}=masteryJourney(snapshot||progression?.packMastery,id,petRole)!;
+ const role=companionRole(id,pet?.name);
  const locked=Boolean(snapshot)||companionRunLocked(progression,id);
- const career=m.fieldMastery, framework=career?.framework, petRole=id.startsWith("pet:")?pet?.frameworkRole:undefined;
- const petCareer=petRole?career?.petFramework?.[petRole]:undefined;
  const frameworkAvailable=progression?.fieldOps?.masteryFrameworkAvailable===true;
  const careerAvailable=progression?.fieldOps?.fieldMasteryAvailable===true;
- const cross=crossFamilies(career,kind), careerUnlocked=fieldMasteryUnlocked(career,kind);
- const service=career?.rotations||0, breadth=career?.missionIds.length||0;
- const nextRecognition=FIELD_RECOGNITION.find(n=>n>service);
- const recognition=FIELD_RECOGNITION.filter(n=>n<=service).at(-1);
  const missingFamily=(kind==="SHADOW"?["RECOVER","INTERCEPT"]:["HOLD","SURVIVE"]).filter(f=>!cross.has(f));
  const board=progression?.fieldOps?.board, activeOperation=!!unresolvedOperation(progression);
  const currentGoal=!locked&&!activeOperation&&board&&board.nextRotationAt*1000>Date.now()?parseVeteranOpportunity(progression?.fieldOps?.companionVeteranOpportunities?.[id],board.cycleId):undefined;
  const careerGoal=parseFieldMasteryOpportunity(progression?.fieldOps?.companionFieldMasteryOpportunities?.[id],board?.cycleId);
  const frameworkGoal=progression?.fieldOps?.companionFrameworkOpportunities?.[id];
  const actionableGoal=!snapshot&&onOpenGoal&&ready?squadGoal(progression,id):null;
+ const commanderGoal=ready&&!snapshot&&onOpenGoal?squadGoal(progression,"alpha"):null;
  const unavailable=progression?squadGoalUnavailable(progression,id):"Progression unavailable.";
  const proof=snapshot?null:savedMasteryProof(id,{packMastery:progression?.packMastery,kodaSidegrade:progression?.kodaSidegrade,shadowSidegrade:progression?.shadowSidegrade},pet,progression?.playerGrowth);
  const alternate=snapshot?[]:alternateMasteryProof(id,{packMastery:progression?.packMastery,kodaSidegrade:progression?.kodaSidegrade,shadowSidegrade:progression?.shadowSidegrade},pet,progression?.playerGrowth);
- const savedAdvanced=petCareer?.selected?petRole==="feral"?"Pack Brace":petRole==="trickster"?"Scatter Snare":"Fracture":
- framework?.selected?kind==="CNC"?"Close Watch":"Remote Shelter":
- career?.enabled?FIELD_OPTIONS[kind].name:m.veteran?.enabled?VETERAN_OPTIONS[kind].name:null;
- const frameworkName=petRole==="feral"?"Pack Brace":petRole==="trickster"?"Scatter Snare":petRole==="mystic"?"Fracture":kind==="CNC"?"Close Watch":"Remote Shelter";
  const goalTitle=actionableGoal?.label==="Field cross-training"&&!careerUnlocked?"Toward "+FIELD_OPTIONS[kind].name:actionableGoal?.label==="Veteran credit"||actionableGoal?.label==="Veteran diversity"?"Toward "+VETERAN_OPTIONS[kind].name:actionableGoal?.label==="Career proof"&&!frameworkUnlocked(petRole?petCareer:framework)?"Toward "+frameworkName:actionableGoal?.label;
- const currentChapter:CareerPage=m.stage<3?"foundation":m.stage<4?"veteran":"field";
  const selectedPage=page??currentChapter;
- const early=m.progress<8;
- const firstUpgrade=m.progress<3;
- const nextMilestone=firstUpgrade?3:8;
-
  const canBrowseFieldOps=early&&!snapshot&&!locked&&!activeOperation&&ready&&progression?.completed===true&&!!onBrowseFieldOps;
- const milestoneTitle=firstUpgrade?def.trained.name:"Choose a specialization";
  const upgradeBenefit=kind==="CNC"?"PRESSURE controls enemies from 1 cell farther.":kind==="SHADOW"?"PACK SUPPORT reaches allies 1 cell farther.":"Recover the relay from 2 cells away.";
  const goalCondition=actionableGoal?.label==="Career proof"?(actionableGoal.requirement.includes("turn-limit")?"Meet the turn-limit challenge":"Win with all three allies standing"):actionableGoal?.label==="Veteran credit"||actionableGoal?.label==="Veteran diversity"?"Win with all three allies standing":"Win with "+role.label+" in your squad";
  const actionIcon=(c?:"A"|"B")=>kind==="CNC"?"cnc_pressure":kind==="SHADOW"?(c==="A"?"shadow_mend":"shadow_pack_support"):(c==="B"?"system_move":c==="A"?"pet_hamstring":"system_recover");
@@ -107,32 +94,24 @@ export function PackMasteryPanel({ snapshot, initialId, onOpenGoal,onSelectUnit,
  const fieldState=!careerUnlocked?"locked":career?.enabled?"equipped":!careerAvailable||locked?"unlocked":"available";
  const frameworkState=!frameworkUnlocked(framework)?"locked":framework?.selected?"equipped":!frameworkAvailable||locked?"unlocked":"available";
  const petState=!frameworkUnlocked(petCareer)?"locked":petCareer?.selected?"equipped":!progression?.fieldOps?.rosterFrameworkAvailable||locked?"unlocked":"available";
- const repertoire=petRole?petCareer:kind==="PET"?undefined:framework;
- const proofUnlocked=frameworkUnlocked(repertoire);
- const fieldComplete=breadth===6&&((kind==="PET"&&!petRole)||frameworkDistinction(repertoire)==="MASTER");
- const careerNodes:{key:CareerPage;name:string;what:string;value:string;done:boolean;current:boolean;Icon:typeof Shield}[]=[
- {key:"foundation",name:"Foundation",what:"Core abilities",value:m.progress+"/8",done:m.progress===8,current:currentChapter==="foundation",Icon:Shield},
- {key:"veteran",name:"Veteran",what:"Role mastery",value:m.progress===8&&m.veteran?m.veteran.credits+"/12":"Later",done:m.stage===4,current:currentChapter==="veteran",Icon:Swords},
- {key:"field",name:"Field",what:"New tactics",value:m.stage===4?(breadth<6?breadth+"/6 ops":(kind!=="PET"||petRole)&&frameworkDistinction(repertoire)!=="MASTER"?(repertoire?.proofs.length??0)+"/6 proofs":"6/6 ops"):"Later",done:fieldComplete,current:currentChapter==="field"&&!fieldComplete,Icon:Compass}
- ];
+ const careerNodes=chapters.map(chapter=>({...chapter,Icon:chapter.key==="foundation"?Shield:chapter.key==="veteran"?Swords:Compass}));
  const goalKind=actionableGoal?.label;
  const goalReward=goalKind==="Veteran credit"||goalKind==="Veteran diversity"?VETERAN_OPTIONS[kind].name:goalKind==="Field cross-training"?FIELD_OPTIONS[kind].name:goalKind==="Operational breadth"?"Field Master recognition":goalKind==="Career proof"?(proofUnlocked?"Career distinction":frameworkName):goalKind==="Permanent service"?"Service recognition":goalTitle;
  const goalBenefit=goalKind==="Veteran credit"||goalKind==="Veteran diversity"?(kind==="CNC"?"Control an area, not one enemy. No damage; shorter range and longer cooldown.":kind==="SHADOW"?"Guard allies for 3 turns. No healing; smaller area and longer cooldown.":"Recover from 3 cells. Second ability recharges 1 turn slower."):goalKind==="Field cross-training"?(kind==="CNC"?"Control threats 1 cell farther. No direct damage; +1 turn cooldown.":kind==="SHADOW"?"Heal from farther away. +1 turn cooldown.":"Status effects last 1 turn longer. No direct damage; +1 cooldown."):goalKind==="Operational breadth"?"Complete six different Advanced operations.":goalKind==="Career proof"?(proofUnlocked?"Earn recognition for verified tactical accomplishments.":kind==="CNC"?"Guard CNC by 25% with adjacent Pressure. No damage; +1 cooldown.":kind==="SHADOW"?"Protect one ally up to 4 cells away. No group coverage; +1 cooldown.":petRole==="feral"?"Guard an adjacent ally instead of your pet. No bite damage.":petRole==="trickster"?"Slow nearby enemies. No bite damage; +1 cooldown.":"Lower enemy defense 15% for 2 turns. No bite damage.") :goalKind==="Permanent service"?"Record another eligible rotation. Recognition only.":"";
  const goalIcon=goalKind==="Veteran credit"||goalKind==="Veteran diversity"?advIcon("veteran"):goalKind==="Field cross-training"?advIcon("field"):goalKind==="Career proof"&&!proofUnlocked?advIcon("framework"):null;
  const objectiveName=(family:string)=>({RECOVER:"Recovery",INTERCEPT:"Interception",HOLD:"Defense",SURVIVE:"Survival"} as Record<string,string>)[family]??family;
- const pendingMilestone=m.stage<4?VETERAN_OPTIONS[kind].name:!careerUnlocked?FIELD_OPTIONS[kind].name:breadth<6?"Field Master recognition":!fieldComplete&&!proofUnlocked?frameworkName:!fieldComplete?"Career distinction":"Service honors";
  const goalProgress=goalKind?.startsWith("Veteran")?(m.veteran?.credits??0)+"/12 credits":goalKind==="Field cross-training"?cross.size+"/2 objective families":goalKind==="Operational breadth"?breadth+"/6 operations":goalKind==="Career proof"?(repertoire?.proofs.length??0)+"/6 recorded proofs":goalKind==="Permanent service"?service+" rotations":"";
- const unitChapter=(u:string)=>{const r=masteryRecord(snapshot||progression?.packMastery,u);return r.stage<3?"Foundation":r.stage<4?"Veteran":"Field";};
+ const unitChapter=(u:string)=>{const journey=masteryJourney(snapshot||progression?.packMastery,u,u.startsWith("pet:")?pet?.frameworkRole:undefined);return journey?.chapters.find(c=>c.key===journey.currentChapter)?.name??"Foundation";};
  const openChapter=(key:CareerPage)=>{setPage(key);setExpandedCareer(true);setOpenInfo(null)};
  return <PackInfoContext.Provider value={{open:openInfo,setOpen:setOpenInfo}}><section className={"t-panel t-brief-block t-pack-mastery t-pack-mastery-premium t-pack-mastery-v29 t-mastery-dossier t-pm-career-visual t-pm-player-guide t-pm-journey"+(early?" is-early":"")} aria-label="Pack Mastery">
    <div className="t-pm-hero-head"><h2 className="t-title">PACK MASTERY</h2><InfoCard label="How Mastery works"><p>Earn Foundation with a first clear (+2) or qualifying challenge (+1). At 3 Mastery your first upgrade is unlocked; at 8 choose one specialization.</p><p>Veteran and Field Mastery unlock tactical alternatives. Service is recognition only, no additional combat power.</p></InfoCard></div>
    <p className="t-pm-purpose">Fight alongside companions to unlock new combat options.</p>
    <nav className="t-premium-mastery-roster" aria-label="Select companion mastery">
-   {ids.map(u=><button type="button" key={u} aria-label={companionRole(u,pet?.name).label} aria-pressed={u===id} className={u===id?"is-selected":""} onClick={()=>{setSelectedId(u);setPage(null);setOpenInfo(null);setExpandedCareer(false);setServiceOpen(false);onSelectUnit?.(u)}}><img src={portrait(u)} alt="" onError={portraitFallback}/><strong>{companionRole(u,pet?.name).label}</strong><small>{unitChapter(u)}</small></button>)}
+   {ids.map(u=><button type="button" key={u} aria-label={companionRole(u,pet?.name).label} aria-pressed={!commanderFocused&&u===id} className={!commanderFocused&&u===id?"is-selected":""} onClick={()=>{setSelectedId(u);setPage(null);setOpenInfo(null);setExpandedCareer(false);setServiceOpen(false);onSelectUnit?.(u)}}><img src={portrait(u)} alt="" onError={portraitFallback}/><strong>{companionRole(u,pet?.name).label}</strong><small>{unitChapter(u)}</small></button>)}
    </nav>
-   <article className="t-pm-career-card" data-mastery-companion={id}>
+   {!commanderFocused?<article className="t-pm-career-card" data-mastery-companion={id}>
    <div className="t-pm-unit-line"><strong>{role.label} · {role.sublabel}</strong><span className="t-pm-chapter-tag">{currentChapter}</span>{locked?<LockKeyhole size={16} aria-label="Locked for active run"/>:null}</div>
-   {!early||!firstUpgrade?<div className="t-pm-loadout"><span><Shield size={15}/>{m.stage>=3&&m.selected?def.options[m.selected].name:m.stage>=2?def.trained.name:"No mastery yet"}</span>{savedAdvanced?<span><Sparkles size={15}/>Saved: {savedAdvanced}</span>:null}</div>:null}
+   {!early||!firstUpgrade?<div className="t-pm-loadout"><span><Shield size={15}/>{specialization??trained??"No mastery yet"}</span>{savedAdvanced?<span><Sparkles size={15}/>Saved: {savedAdvanced}</span>:null}</div>:null}
    {early?<div className="t-pm-begin" data-foundation-guide={id}><div className="t-pm-milestone"><img src={"/images/tactical_ops/actions/action_"+actionIcon()+".png"} alt=""/><div><span className="t-pm-guide-label">NEXT UNLOCK</span><strong>{milestoneTitle}</strong><small>{firstUpgrade?upgradeBenefit:"Choose one of two combat upgrades. Your first upgrade stays."}</small><span className="t-pm-progress-caption">{m.progress}/{nextMilestone} Mastery</span><progress value={m.progress} max={nextMilestone} aria-label="Progress to next mastery unlock"/>{firstUpgrade?<small>At 8 Mastery, choose a specialization.</small>:null}</div></div><div className="t-pm-earn"><strong>Win a Field Op with {role.label} in your squad.</strong><div className="t-pm-earn-rules"><span><b>+2</b> First win</span><span><b>+1</b> Challenge</span></div><small>Per mission, per rotation. No practice awards. Results confirm progress.</small></div>{snapshot||locked||activeOperation?<small className="t-pm-guide-status">{snapshot?"Frozen run.": "Finish your current operation first."}</small>:!ready?<small className="t-pm-guide-status">Refresh progression before choosing a mission.</small>:!progression?.completed?<small className="t-pm-guide-status">Finish initial Tactical Ops training to enter Field Ops.</small>:canBrowseFieldOps?<>{!board||board.nextRotationAt*1000<=Date.now()?<small className="t-pm-guide-status">Refresh the field board to confirm opportunities.</small>:null}<button type="button" className="t-btn t-pm-guide-primary" onClick={onBrowseFieldOps}>{!board||board.nextRotationAt*1000<=Date.now()?"Open Field Ops":"Find a Field Op"} <ChevronRight size={16}/></button></>:null}</div>:actionableGoal?<div className="t-pm-next t-pm-journey-objective" data-career-goal={id}><div className="t-pm-goal-reward"><span><Target size={15}/> {goalKind==="Permanent service"?"NEXT RECORD":"YOUR NEXT OBJECTIVE"}</span><div className="t-pm-goal-name">{goalIcon?<img src={"/images/tactical_ops/actions/action_"+goalIcon+".png"} alt=""/>:null}<div><strong>{goalReward}</strong><small>{goalBenefit}</small></div></div>{goalProgress?<span className="t-pm-goal-progress">{goalProgress}</span>:null}</div><InfoCard label="Objective requirements"><p>{actionableGoal.label}: {actionableGoal.requirement}</p>{goalKind==="Field cross-training"?<p>Remaining: {missingFamily.join(" + ")}. The alternate replaces your optional Veteran ability, not Foundation.</p>:null}{goalKind==="Career proof"?<p>Two different proof types in different missions to unlock. Four or six qualifying proofs can earn Expert or Master recognition.</p>:null}</InfoCard><div className="t-pm-goal-mission"><span>ADVANCED</span><strong>{getMissionDef(actionableGoal.missionId)?.name}</strong><small>{goalCondition}{actionableGoal.label==="Veteran diversity"?" · Diversity only, no extra credit":""}</small>{goalKind==="Field cross-training"?<small>Remaining: {missingFamily.map(objectiveName).join(" + ")}</small>:goalKind==="Career proof"&&!proofUnlocked?<small>Timed + protected challenges, in different operations.</small>:null}</div><button type="button" className="t-btn" onClick={()=>onOpenGoal?.(actionableGoal)}>Review briefing <ChevronRight size={16}/></button></div>:
     <div className="t-pm-next is-wait"><div><span><Target size={15}/> {snapshot?"FROZEN CAREER":fieldComplete?"CAREER MILESTONES EARNED":"NEXT MILESTONE"}</span><strong>{snapshot?"Frozen run":pendingMilestone}</strong>{!snapshot&&(locked||activeOperation||!ready)?<small>{locked||activeOperation?"Finish current run":"Refresh progression"}</small>:null}{!snapshot&&ready&&!locked&&!activeOperation?<small>{!board||board.nextRotationAt*1000<=Date.now()?"Refresh War Table":!progression?.fieldOps?.commander?.unlockedDirectiveTiers?.includes("advanced")?"Reach Commander Rank 3":currentGoal?.reason==="ROTATION_CREDIT_USED"?"Credit already earned this rotation":"No eligible operation now"}</small>:null}</div><InfoCard label="Why no career briefing"><p>{snapshot?"This accepted run uses its frozen mastery.":unavailable}</p></InfoCard></div>}
    <div className="t-pm-journey-header"><strong>YOUR CAREER</strong><span>Unlock → Specialize → Adapt</span></div>
@@ -164,8 +143,8 @@ export function PackMasteryPanel({ snapshot, initialId, onOpenGoal,onSelectUnit,
      {serviceOpen?<div className="t-pm-honors-detail"><div className="t-pm-stage-heading"><strong>PERMANENT SERVICE</strong><InfoCard label="Service recognition"><p>Permanent service · {service} eligible rotations. {nextRecognition?"Next service distinction: "+nextRecognition+".":"Legacy service record continues without a power cap or extra power."} Recognition only, no additional combat power.</p></InfoCard></div>
      <div className="t-pm-service-medal"><Award size={38}/><strong>{service}</strong><span>Eligible rotations</span><small>Recognition only · No combat bonus</small>{recognition?<b>{recognition} · Distinction</b>:null}{nextRecognition?<><span>Next distinction · {nextRecognition}</span><progress className="t-progress" aria-label="Next recognition" value={service} max={nextRecognition}/></>:null}</div></div>:null}
     </section>
-   </article>
-   {!snapshot&&progression?.fieldOps?.commander?.rank===4&&(progression.fieldOps.rosterFrameworkAvailable||progression.fieldOps.commanderFramework)?<details className="t-pm-commander-compact"><summary><img src={UNIT_DEFS["alpha"].portrait} alt=""/> Alpha · Commander <span>{progression.fieldOps.commanderFramework?.proofs.length??0}/6</span><Info size={20}/></summary><p>ALPHA · COMMANDER REPERTOIRE · {frameworkDistinction(progression.fieldOps.commanderFramework)??(frameworkUnlocked(progression.fieldOps.commanderFramework)?"PROVEN":"PROOFS")}</p><p>6 verified accomplishments · timed and protected Advanced objectives in different missions.</p>{progression.fieldOps.commanderFrameworkOpportunity?<p>Current opportunity: Advanced {getMissionDef(progression.fieldOps.commanderFrameworkOpportunity.missionId)?.name}</p>:null}{ready&&onOpenGoal&&squadGoal(progression,"alpha")?<button type="button" className="t-btn" onClick={()=>{const goal=squadGoal(progression,"alpha");if(goal)onOpenGoal(goal)}}>Review Advanced career briefing</button>:null}<p>DIRECTED SIGNAL · HOWL reaches one other ally up to 4 cells away; gives up group and caster coverage. Earned caster-only effects remain.</p>{frameworkUnlocked(progression.fieldOps.commanderFramework)&&progression.fieldOps.rosterFrameworkAvailable?<button type="button" className="t-btn" disabled={pending||companionRunLocked(progression,"alpha")} aria-pressed={!!progression.fieldOps.commanderFramework?.selected} onClick={()=>void select("alpha",progression.fieldOps.commanderFramework?.selected?"DIRECTED_SIGNAL_OFF":"DIRECTED_SIGNAL_ON")}>{progression.fieldOps.commanderFramework?.selected?"DIRECTED SIGNAL ON · DISABLE":"ENABLE DIRECTED SIGNAL"}</button>:null}</details>:null}
+   </article>:null}
+   {!snapshot&&(commanderFocused||progression?.fieldOps?.commander?.rank===4&&(progression.fieldOps.rosterFrameworkAvailable||progression.fieldOps.commanderFramework))?<details className="t-pm-commander-compact" open={commanderFocused||undefined}><summary><img src={UNIT_DEFS["alpha"].portrait} alt=""/> Alpha · Commander <span>{progression?.fieldOps?.commander?.rank===4&&(progression.fieldOps.rosterFrameworkAvailable||progression.fieldOps.commanderFramework)?`${progression.fieldOps.commanderFramework?.proofs.length??0}/6`:progression?.fieldOps?.commander?.rank?`Rank ${progression.fieldOps.commander.rank}`:"—"}</span><Info size={20}/></summary>{progression?.fieldOps?.commander?.rank===4&&(progression.fieldOps.rosterFrameworkAvailable||progression.fieldOps.commanderFramework)?<><p>ALPHA · COMMANDER REPERTOIRE · {frameworkDistinction(progression?.fieldOps?.commanderFramework)??(frameworkUnlocked(progression?.fieldOps?.commanderFramework)?"PROVEN":"PROOFS")}</p><p>6 verified accomplishments · timed and protected Advanced objectives in different missions.</p>{commanderGoal?<><p>Current opportunity: Advanced {getMissionDef(commanderGoal.missionId)?.name}</p><button type="button" className="t-btn" onClick={()=>onOpenGoal?.(commanderGoal)}>Review Advanced career briefing</button></>:null}<p>DIRECTED SIGNAL · HOWL reaches one other ally up to 4 cells away; gives up group and caster coverage. Earned caster-only effects remain.</p>{frameworkUnlocked(progression?.fieldOps?.commanderFramework)&&progression?.fieldOps?.rosterFrameworkAvailable?<button type="button" className="t-btn" disabled={pending||companionRunLocked(progression,"alpha")} aria-pressed={!!progression?.fieldOps?.commanderFramework?.selected} onClick={()=>void select("alpha",progression?.fieldOps?.commanderFramework?.selected?"DIRECTED_SIGNAL_OFF":"DIRECTED_SIGNAL_ON")}>{progression?.fieldOps?.commanderFramework?.selected?"DIRECTED SIGNAL ON · DISABLE":"ENABLE DIRECTED SIGNAL"}</button>:null}</>:<p>Alpha follows Commander Rank and Signal Atlas, not the companion career. Unlock Advanced through Commander certification.</p>}</details>:null}
    {!pet?<small className="t-pack-pet-note">Equip a PET to unlock its career.</small>:null}
  </section></PackInfoContext.Provider>;
 }

@@ -1,8 +1,8 @@
-import { Award, BookOpen, Check, ChevronRight, Crosshair, Flag, LockKeyhole, Medal, PawPrint, Shield, Sparkles, Target } from "lucide-react";
+import { Award, BookOpen, Check, ChevronRight, Compass, Crosshair, Flag, LockKeyhole, Medal, PawPrint, Shield, Sparkles, Swords, Target } from "lucide-react";
 import type { CSSProperties } from "react";
 import { useBattleStore } from "../store/battleStore";
 import { masteryDef, masteryRecord, type MasteryRecord } from "../data/packMastery";
-import { FIELD_OPTIONS, FIELD_RECOGNITION, fieldMasteryUnlocked, frameworkDistinction } from "../data/fieldMastery";
+import { FIELD_OPTIONS, fieldMasteryUnlocked } from "../data/fieldMastery";
 import { VETERAN_OPTIONS } from "../data/veteran";
 import { getMissionDef } from "../data/operations";
 import { UNIT_DEFS } from "../data/units";
@@ -14,6 +14,7 @@ import { HERO_TITLES, availableAtlasUpgrade } from "./signalAtlas/model";
 import { SIGNAL_ATLAS_PREMIUM_ART } from "./signalAtlas/signalAtlasAssets";
 import { CommanderPortrait, IdentityImage } from "./PlayerIdentity";
 import { tacticalActionImageForSkill } from "./tacticalActionIcons";
+import { masteryJourney } from "./masteryPresentation";
 
 const heroIds=["alpha","ally-02","ally-03"] as const;
 const roles:Record<HeroId,{title:string;short:string;description:string;Icon:typeof Shield}> = {
@@ -27,32 +28,20 @@ const portraits:Record<HeroId,string> = {
   "ally-03":"/images/tactical_ops/ally03-portrait.png",
 };
 
-type Milestone = {label:string;value:string;status:"earned"|"current"|"locked"|"recorded";hint:string;Icon:typeof Shield};
-function CampaignRail({record,state,unitId}:{record:MasteryRecord;state:FoundationProgressionState;unitId:string}) {
-  const field=state.fieldOps;
-  const career=record.fieldMastery;
-  const breadth=career?.missionIds.length??0,service=career?.rotations??0;
-  const masteryAvailable=!!(field?.fieldMasteryAvailable||career);
-  const veteranAvailable=!!(field?.veteranProgressionAvailable||record.veteran);
-  const rows:Milestone[]=[
-    {label:"Foundation",value:`${record.progress}/8`,status:record.progress===8?"earned":"current",hint:record.progress===8?"Specialization earned":"Train to 8 Mastery",Icon:Shield},
-    {label:"Veteran",value:veteranAvailable?`${record.veteran?.credits??0}/12`:"—",status:record.stage===4?"earned":record.progress===8&&veteranAvailable?"current":"locked",hint:record.stage===4?"Veteran earned":record.progress===8?"Advanced credits + diversity":"Requires Foundation",Icon:Medal},
-    {label:"Field",value:masteryAvailable&&record.stage===4?`${breadth}/6`:"—",status:breadth===6?"earned":record.stage===4&&masteryAvailable?"current":"locked",hint:breadth===6?"Field Master":"Distinct Advanced operations",Icon:Crosshair},
-    {label:"Service",value:masteryAvailable&&record.stage===4?String(service):"—",status:career?.rotations?"recorded":record.stage===4&&masteryAvailable?"current":"locked",hint:"Eligible service rotations · recognition only",Icon:Award},
-  ];
-  const role=unitId.startsWith("pet:")?state.equippedPet?.frameworkRole:undefined;
-  const fw=role?career?.petFramework?.[role]:career?.framework;
-  const showProof=breadth===6&&Boolean((unitId.startsWith("pet:")?field?.rosterFrameworkAvailable&&role:field?.masteryFrameworkAvailable)||fw);
-  const nextRecognition=FIELD_RECOGNITION.find(n=>n>service);
+function CampaignRail({journey}:{journey:NonNullable<ReturnType<typeof masteryJourney>>}) {
+  const {chapters,service,nextRecognition,recognition,repertoire,distinction,breadth}=journey;
   return <div className="t-sq-career">
-    <div className="t-sq-section-title"><span>CAREER PATH</span><small>Recorded milestones</small></div>
-    <ol className="t-sq-milestones" aria-label="Career milestones">{rows.map(({Icon,label,value,status,hint})=>
-      <li key={label} className={`is-${status}`} aria-label={`${label} ${value} — ${hint}`}>
-        <span className="t-sq-medal"><Icon aria-hidden size={17}/><span className="t-sq-state-mark">{status==="earned"?<Check size={10}/>:status==="locked"?<LockKeyhole size={10}/>:null}</span></span>
-        <strong>{value}</strong><span>{label}</span>
-      </li>)}</ol>
-    {showProof?<div className="t-sq-career-note"><Sparkles size={14} aria-hidden/><span>Career proofs <b>{fw?.proofs.length??0}/6</b>{frameworkDistinction(fw)?` · ${frameworkDistinction(fw)}`:" · separate accomplishments"}</span></div>:null}
-    {record.stage===4&&masteryAvailable?<div className="t-sq-career-note"><Award size={15} aria-hidden/><span>{nextRecognition?`Next service distinction: ${nextRecognition} eligible rotations`:"Permanent service continues · recognition only"}</span></div>:record.progress<8?<div className="t-sq-career-note"><LockKeyhole size={14} aria-hidden/><span>Veteran unlocks after Foundation · Field follows Veteran.</span></div>:null}
+    <div className="t-sq-section-title"><span>YOUR CAREER</span><small>Unlock → Specialize → Adapt</small></div>
+    <ol className="t-sq-milestones" aria-label="Career milestones">{chapters.map(chapter=>{
+      const Icon=chapter.key==="foundation"?Shield:chapter.key==="veteran"?Swords:Compass;
+      const status=chapter.done?"earned":chapter.current?"current":"locked";
+      return <li key={chapter.key} className={`is-${status}`} aria-label={`${chapter.name} ${chapter.value} — ${chapter.what}`}>
+        <span className="t-sq-medal"><Icon aria-hidden size={17}/><span className="t-sq-state-mark">{chapter.done?<Check size={10}/>:status==="locked"?<LockKeyhole size={10}/>:null}</span></span>
+        <strong>{chapter.value}</strong><span>{chapter.name}</span><small>{chapter.what}</small>
+      </li>;
+    })}</ol>
+    {breadth===6&&repertoire?<div className="t-sq-career-note"><Sparkles size={14} aria-hidden/><span>Career proofs <b>{repertoire.proofs.length}/6</b>{distinction?` · ${distinction}`:" · separate accomplishments"}</span></div>:null}
+    <div className="t-sq-service" aria-label="Service honors"><Award size={20} aria-hidden/><div><b>Service honors · {service?service+" rotations":"Not earned"}</b><small>Recognition · No combat bonus{recognition?` · ${recognition} distinction`:""}{service&&nextRecognition?` · Next ${nextRecognition}`:""}</small></div></div>
   </div>;
 }
 
@@ -88,15 +77,13 @@ export function SquadDevelopment({chosen,onChoose,openAtlas,openMastery,openGoal
     description:pet?.frameworkRole==="feral"?"Role kit: protection.":pet?.frameworkRole==="mystic"?"Role kit: weakening threats.":pet?.frameworkRole==="trickster"?"Role kit: mobility and control.":"Mobile objective support.",Icon:PawPrint};
   const growth=heroId?growthHero(state?.playerGrowth,heroId):undefined;
   const mastery=masteryDef(unitId),record=masteryRecord(state?.packMastery,unitId);
+  const journey=masteryJourney(state?.packMastery,unitId,unitId.startsWith("pet:")?pet?.frameworkRole:undefined);
   const upgrade=heroId&&state&&ready?availableAtlasUpgrade(state,heroId):null;
   const goal=state&&ready?squadGoal(state,unitId):null;
   const points=state?.playerGrowth?Math.max(0,state.playerGrowth.earnedPoints-state.playerGrowth.spentPoints):null;
   const trade=mastery&&state?nextTradeoff(record,mastery.name as "CNC"|"SHADOW"|"PET",state):null;
   const coreIds=heroId?UNIT_DEFS[heroId].skillIds:["pet-bite","pet-hamstring"];
-  const proof=unitId==="alpha"?state?.fieldOps?.commanderFramework:pet?.frameworkRole&&unitId.startsWith("pet:")?record.fieldMastery?.petFramework?.[pet.frameworkRole]:record.fieldMastery?.framework;
-  const advanced=proof?.selected?({
-    "close-watch-v1":"CLOSE WATCH","remote-shelter-v1":"REMOTE SHELTER","directed-signal-v1":"DIRECTED SIGNAL","pack-brace-v1":"PACK BRACE","scatter-snare-v1":"SCATTER SNARE","fracture-v1":"FRACTURE"
-  }[proof.selected]):mastery&&record.fieldMastery?.enabled?FIELD_OPTIONS[mastery.name as "CNC"|"SHADOW"|"PET"].name:mastery&&record.veteran?.enabled?VETERAN_OPTIONS[mastery.name as "CNC"|"SHADOW"|"PET"].name:null;
+  const advanced=unitId==="alpha"&&state?.fieldOps?.commanderFramework?.selected?"DIRECTED SIGNAL":journey?.savedAdvanced?.toUpperCase()??null;
   const goalMission=goal?getMissionDef(goal.missionId):null;
   const RoleIcon=role.Icon;
 
@@ -128,7 +115,7 @@ export function SquadDevelopment({chosen,onChoose,openAtlas,openMastery,openGoal
       {unitId!=="alpha"?<div className="t-sq-current" data-squad-stage>{state?squadStage(state,unitId):"Progression unavailable"}</div>:null}
       <p className="t-sq-role">{role.description}</p>
       {unitId==="alpha"&&state?.fieldOps?.fieldContracts?.enabled&&state.fieldOps.fieldContracts.sidegrade?<p className="t-sq-micro">Field loadout · {state.fieldOps.fieldContracts.selection==="reach-rend"?"Reach Rend":"Rend"} equipped. Change A2 in an existing Field Op Loadout.</p>:null}
-      {mastery&&state?<CampaignRail record={record} state={state} unitId={unitId}/>:heroId==="alpha"?<div className="t-sq-commander" data-squad-stage>
+      {journey&&state?<CampaignRail journey={journey}/>:heroId==="alpha"?<div className="t-sq-commander" data-squad-stage>
         <Flag size={22} aria-hidden/><div><b>{state?squadStage(state,unitId):"Commander status unavailable"}</b>
         {state?.fieldOps?.commander?.nextRankAt?<><progress className="t-progress" aria-label="Commander rank points" value={Math.min(state.fieldOps.commander.progress,state.fieldOps.commander.nextRankAt)} max={state.fieldOps.commander.nextRankAt}/><small>{state.fieldOps.commander.progress}/{state.fieldOps.commander.nextRankAt} points toward next rank</small></>:<small>{state?.fieldOps?.commander?.rank===4?"Earned rank · career proofs remain separate":"Rank based on confirmed operations."}</small>}</div>
       </div>:null}
@@ -152,7 +139,7 @@ export function SquadDevelopment({chosen,onChoose,openAtlas,openMastery,openGoal
         return <div className="t-sq-skill" key={id}>{picture?<img src={picture} alt="" loading="lazy"/>:<Crosshair size={22} aria-hidden/>}<b>{skill.name}</b></div>;
       })}</div>
       <p className="t-sq-micro">{heroId?"Check Loadout for exact range and cooldown.":"Tactical roles can replace the base second ability by operation; Pet Arena passives are separate."}</p>
-      {mastery&&record.stage>=2?<div className="t-sq-spec"><Shield size={15} aria-hidden/><span><b>{mastery.trained.name}</b>{record.selected?` · ${mastery.options[record.selected].name}`:""}</span></div>:null}
+      {journey?.trained?<div className="t-sq-spec"><Shield size={15} aria-hidden/><span><b>{journey.trained}</b>{journey.specialization?` · ${journey.specialization}`:""}</span></div>:null}
       {goal&&upgrade?<button type="button" className="t-sq-atlas-preview" onClick={()=>openAtlas(heroId!,upgrade)}>
         <span><b>Atlas option · {getSkill(upgrade.skillId).name} R{upgrade.rank}</b><small>{upgrade.change} · 1 point</small></span><ChevronRight aria-hidden size={15}/>
       </button>:null}

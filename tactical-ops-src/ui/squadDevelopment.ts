@@ -2,20 +2,21 @@ import type { FoundationProgressionState } from "../host/foundationProgression";
 import { authoritySupported, unresolvedOperation } from "../host/operationAuthority";
 import { getMissionDef } from "../data/operations";
 import { masteryRecord } from "../data/packMastery";
-import { FRAMEWORK_PROOFS, frameworkDistinction, parseFieldMasteryOpportunity } from "../data/fieldMastery";
+import { FRAMEWORK_PROOFS, parseFieldMasteryOpportunity } from "../data/fieldMastery";
 import { parseVeteranOpportunity } from "../data/progressionOpportunity";
+import { masteryJourney } from "./masteryPresentation";
 
 export type SquadGoal = { unitId:string; missionId:string; label:string; requirement:string; tier:"advanced" };
 
 /** Read only the server's unit-specific opportunity for this rotation. No local credit prediction. */
-export function squadGoal(state:FoundationProgressionState|null|undefined, unitId:string, now=Date.now()):SquadGoal|null {
+function confirmedSquadGoal(state:FoundationProgressionState|null|undefined, unitId:string, now:number, missionId?:string):SquadGoal|null {
   const f=state?.fieldOps, b=f?.board;
   if(!state?.completed || !f || !b || b.nextRotationAt*1000<=now || unresolvedOperation(state) ||
      state.activeRunId || !f.commander?.certificationComplete || !f.commander?.unlockedDirectiveTiers?.includes("advanced") ||
      (unitId.startsWith("pet:") && unitId!==`pet:${state.equippedPet?.id}`)) return null;
   function valid(id:string) {
     const mission=getMissionDef(id);
-    return b!.activeMissionIds.includes(id) && mission?.activity==="FIELD_OP" && mission.executable &&
+    return (!missionId||id===missionId) && b!.activeMissionIds.includes(id) && mission?.activity==="FIELD_OP" && mission.executable &&
       mission.squadCap===3 && authoritySupported(state,id);
   }
   const record=masteryRecord(state.packMastery,unitId);
@@ -31,16 +32,28 @@ export function squadGoal(state:FoundationProgressionState|null|undefined, unitI
   if(unitId==="alpha")return null;
   if(record.stage===4 && f.fieldMasteryAvailable) {
     const goal=parseFieldMasteryOpportunity(f.companionFieldMasteryOpportunities?.[unitId],b.cycleId);
-    if(goal && valid(goal.recommendedMissionId)) return {unitId,missionId:goal.recommendedMissionId,tier:"advanced",
+    const eligible=goal&&(missionId?goal.missionIds.includes(missionId)?missionId:null:goal.recommendedMissionId);
+    if(goal && eligible && valid(eligible)) return {unitId,missionId:eligible,tier:"advanced",
       label:goal.reason==="CROSS_TRAINING"?"Field cross-training":goal.reason==="NEW_MISSION"?"Operational breadth":"Permanent service",
       requirement:"Deploy this companion and win the eligible Advanced operation. The result confirms progress."};
   }
   const veteran=parseVeteranOpportunity(f.companionVeteranOpportunities?.[unitId],b.cycleId);
-  if(f.veteranProgressionAvailable && record.progress===8 && record.stage<4 && veteran?.status==="eligible" && veteran.recommendedMissionId && valid(veteran.recommendedMissionId)) {
-    return {unitId,missionId:veteran.recommendedMissionId,tier:"advanced",label:veteran.reason==="DIVERSITY_AVAILABLE"?"Veteran diversity":"Veteran credit",
+  const eligible=veteran&&(missionId?veteran.missionIds.includes(missionId)?missionId:null:veteran.recommendedMissionId);
+  if(f.veteranProgressionAvailable && record.progress===8 && record.stage<4 && veteran?.status==="eligible" && eligible && valid(eligible)) {
+    return {unitId,missionId:eligible,tier:"advanced",label:veteran.reason==="DIVERSITY_AVAILABLE"?"Veteran diversity":"Veteran credit",
       requirement:veteran.reason==="DIVERSITY_AVAILABLE"?"Win with this companion and all three allies standing. Diversity only, no extra credit.":"Win with this companion and all three allies standing."};
   }
   return null;
+}
+
+/** Keep the approved server-recommended career link on the main screens. */
+export function squadGoal(state:FoundationProgressionState|null|undefined,unitId:string,now=Date.now()):SquadGoal|null {
+  return confirmedSquadGoal(state,unitId,now);
+}
+
+/** Inspect an explicit operation against the server's eligible list, not client reward prediction. */
+export function squadGoalForOperation(state:FoundationProgressionState|null|undefined,unitId:string,missionId:string,now=Date.now()):SquadGoal|null {
+  return confirmedSquadGoal(state,unitId,now,missionId);
 }
 
 export function squadStage(state:FoundationProgressionState, unitId:string):string {
@@ -48,17 +61,13 @@ export function squadStage(state:FoundationProgressionState, unitId:string):stri
   if(unitId==="alpha") return f?.commander?.rank===4 && (f.rosterFrameworkAvailable || f.commanderFramework) ?
      `Commander repertoire · ${f.commanderFramework?.proofs.length??0}/6 proofs` :
      f?.commander?.rank ? `Commander Rank ${f.commander.rank}` : "Commander status unavailable";
-  const m=masteryRecord(state.packMastery,unitId);
-  if(m.progress<8) return `Foundation · ${m.progress}/8`;
-  if(m.stage<4) return m.veteran?`Veteran · ${m.veteran.credits}/12`:"Foundation complete · Veteran not yet available";
-  const c=m.fieldMastery;
-  if(!f?.fieldMasteryAvailable && !c) return "Veteran complete · Field service not available";
-  if((c?.missionIds.length??0)<6) return `Field Mastery · ${c?.missionIds.length??0}/6 Advanced operations`;
-  const petRole=unitId.startsWith("pet:")?state.equippedPet?.frameworkRole:undefined;
-  const proof=petRole?c?.petFramework?.[petRole]:c?.framework;
-  if((f?.masteryFrameworkAvailable||f?.rosterFrameworkAvailable||proof)&&frameworkDistinction(proof)!=="MASTER"&&(!unitId.startsWith("pet:")||petRole))
-    return `Career repertoire · ${proof?.proofs.length??0}/6 proofs`;
-  return `Permanent service · ${c?.rotations??0} eligible rotations`;
+  const journey=masteryJourney(state.packMastery,unitId,unitId.startsWith("pet:")?state.equippedPet?.frameworkRole:undefined);
+  if(!journey)return "Progression unavailable";
+  const chapter=journey.chapters.find(c=>c.key===journey.currentChapter)!;
+  if(journey.currentChapter==="veteran"&&!journey.record.veteran)return "Foundation complete · Veteran not yet available";
+  if(journey.currentChapter==="field"&&!f?.fieldMasteryAvailable&&!journey.career)return "Veteran complete · Field Mastery not available";
+  return `${chapter.name} · ${chapter.value}`;
+
 }
 
 export function squadGoalUnavailable(state:FoundationProgressionState,unitId:string,now=Date.now()):string {
