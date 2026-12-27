@@ -1,4 +1,6 @@
 /* Signal Atlas — focused touch-first presentation. No gameplay or entitlement inference. */
+/* This style exists only while the body-portal Atlas is mounted. The modal owns navigation. */
+#tacticalOpsBrowserExit{visibility:hidden}
 .sav3{--sav-cyan:#8ce0e7;--sav-gold:#edc986;--sav-top:max(var(--ah-chrome-top,0px),var(--ah-safe-top,0px),calc(max(env(safe-area-inset-top,0px),var(--tg-safe-area-inset-top,0px)) + var(--tg-content-safe-area-inset-top,0px)));--sav-bottom:max(env(safe-area-inset-bottom,0px),var(--ah-safe-bottom,0px),var(--tg-content-safe-area-inset-bottom,0px));position:fixed;inset:0;z-index:11000;isolation:isolate;display:flex;flex-direction:column;color:#e2edf2;font:14px/1.35 system-ui,sans-serif;overflow:hidden;padding:var(--sav-top) max(env(safe-area-inset-right,0px),var(--ah-safe-right,0px)) var(--sav-bottom) max(env(safe-area-inset-left,0px),var(--ah-safe-left,0px));background:#071019}
 .sav3 *{box-sizing:border-box}
 .sav3 button,.sav3 select{min-width:44px;min-height:44px;cursor:pointer;font:inherit;color:inherit;border:1px solid #32505d;border-radius:7px;background:#13232d;padding:8px 12px;touch-action:manipulation}
