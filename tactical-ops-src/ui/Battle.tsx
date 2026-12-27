@@ -1,3 +1,4 @@
+import {useCombatFxV3} from "./combatFxV3/useCombatFxV3";
 import {tacticalHybridEnabled,useTacticalMotionPolicy,useTacticalHybridLens} from "./combatPresentation/TacticalHybrid";
 import {InitiativeStrip} from "./combatFxV2/InitiativeStrip";
 import {useTacticalFxV2,useTacticalFxV2Mode} from "./combatFxV2/useTacticalFxV2";
@@ -430,6 +431,8 @@ export function Token({
       ref={tokenRef}
       data-living-role={!arena?unit.role:undefined}
       data-visual-unit={!arena?unit.id:undefined}
+      data-ah-v3-default-alpha={!arena&&unit.id==="alpha"&&
+        (directionalAlpha || battleSkin?.key==="default") ? "true" : undefined}
       data-living-look={staticFacing?facing:undefined}
       data-living-cast={!arena?confirmedCast:undefined}
       data-living-aura={liveAura}
@@ -964,8 +967,10 @@ export function BattleScreen() {
   const tacticalField=useRef<HTMLDivElement>(null);
   const battleRoot=useRef<HTMLDivElement>(null);
   const fxV2Mode=useTacticalFxV2Mode(mission?.activity === "FIELD_OP" && !historicalReplay && !lastHowl,presentationRun);
+  const fxV3Mode=useCombatFxV3(mission?.activity === "FIELD_OP" && !historicalReplay && !lastHowl,presentationRun,tacticalField,battleRoot,battle);
+  const v3Animated=fxV3Mode==="standard"||fxV3Mode==="low";
   const [tacticalArtReady,setTacticalArtReady]=useState<string|null>(null);
-  useTacticalHybridLens(tacticalField,standardHybrid&&!lastHowl&&tacticalArtReady===sceneArt,presentationRun,busy,presentationMotion.exchange);
+  useTacticalHybridLens(tacticalField,standardHybrid&&!v3Animated&&!lastHowl&&tacticalArtReady===sceneArt,presentationRun,busy,presentationMotion.exchange);
   const unifiedHound = useUnifiedHoundArt();
   useEffect(() => { preloadAttackSheets(relit); }, [relit]);
   useEffect(() => { if(standardHybrid && unifiedHound) preloadHoundStrikeSheets(units); }, [standardHybrid,unifiedHound,units]);
@@ -1050,7 +1055,7 @@ export function BattleScreen() {
   const fxSkillKey = combatFx.map(f => f.name + ":" + (f.actorId || "")).join("|") + ":" + (combatMoment?.id ?? "");
   useTacticalFxV2({
     rootRef: battleRoot,
-    mode: fxV2Mode,
+    mode: v3Animated ? "off" : fxV2Mode,
     runKey: presentationRun,
     activeId,
     attackingId,
@@ -1252,7 +1257,7 @@ export function BattleScreen() {
                   key={u.id}
                   unit={u}
                   presence={bodyPresence.get(u.id)}
-                  raisedCaption={raisedCaptions.has(u.id)} captionNudge={enemyCaptionNudge(u,captionActive)} relit={relit} hybrid={hybrid} breathe={standardHybrid&&!busy}
+                  raisedCaption={raisedCaptions.has(u.id)} captionNudge={enemyCaptionNudge(u,captionActive)} relit={relit} hybrid={hybrid} breathe={standardHybrid&&!v3Animated&&!busy}
                   selected={u.id === activeId}
                   threatened={presentation.threatenedAllyIds.includes(u.id)}
                   validTarget={presentation.targetIds.includes(u.id)}
@@ -1269,11 +1274,11 @@ export function BattleScreen() {
                   houndAttack={enemyAction?.style}
                   confirmedPulse={!!enemyAction?.houndPulse && !!enemyAction.contactReleased}
                   confirmedCast={confirmedCast?.name}
-                  allyFactory={standardHybrid&&!historicalReplay}
+                  allyFactory={standardHybrid&&!historicalReplay&&!v3Animated}
                   allyMendTarget={mendTarget}
                   allyMendBeat={mendTarget?(pendingContactFxId?"windup":"contact"):undefined}
                   impactKey={impactKey}
-                  traversal={presentationMotion.traversals[u.id]?.runId===presentationRun?presentationMotion.traversals[u.id]:undefined}
+                  traversal={!v3Animated&&presentationMotion.traversals[u.id]?.runId===presentationRun?presentationMotion.traversals[u.id]:undefined}
                   rc4Reaction={rc4?.phase === "contact" && rc4.targetId === u.id && impactId === u.id ? rc4 : null}
                   inspecting={u.id === inspectId}
                   signalCarrier={u.id === signalCarrierId}

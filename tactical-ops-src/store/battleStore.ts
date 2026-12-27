@@ -1,3 +1,4 @@
+import {emitAcceptedCombatV3} from "../ui/combatFxV3/receipt";
 import { queueLootBeat, queueRewardBeat } from "../ui/rewardPresentation";
 import {commandOp03Replay,finishOp03Replay,readReplayBinding,resumeOp03Replay,startOp03Replay,type ReplayBinding,type ReplayPick,type ReplayOutcome,type ReplayReceipt} from "../host/campaignReplay";
 import {DEAD_AIR_ID,DEAD_AIR_DISPLAY,isDeadAirRun,loadC11State,loadC11Combat,startC11,commandC11,finishC11,type C11State,type C11Mode,type C11Command,type C11Combat,type C11Receipt,type C11Objective,type C11Interaction} from "../host/campaignC11";
@@ -673,6 +674,15 @@ export const useBattleStore = create<Store>((set, get) => {
       const actor = activeUnit(before);
       const battle = recoverDisplay(frame.battle, current.identity);
       const skill = frame.skillId;
+      // Exact accepted receipt only; no requests, waits, worker or rule changes.
+      if (acceptedCommandResponse && !replay && !isDead && !isColdRun(view.runId) &&
+          getMissionDef(current.selectedMissionId)?.activity === "FIELD_OP" &&
+          accepted.runId === view.runId && accepted.revision === view.revision + 1) {
+        emitAcceptedCombatV3({runId:accepted.runId,revision:accepted.revision,frameIndex,before,after:battle,
+          events:frame.events,skillId:skill??null,
+          kind:skill?(actor?.team==="enemy"?"ai":"skill"):before.activeId!==battle.activeId?"turn_start":
+            frame.events.some(event=>event.type==="move")?"move":command.type==="recover"?"recover":"skip"});
+      }
       const traversals=experimentalKey && globalThis.CSS?.supports("translate","0px 0px") && typeof Element!=="undefined" && typeof Element.prototype.animate==="function" ?observeConfirmedPresentation({...experimentalKey,
         missionId:current.selectedMissionId,before,after:battle,events:frame.events,
         skillId:skill??null,interrupted:Boolean(frame.interrupted),contactMs:0}):[];
