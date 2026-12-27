@@ -1,0 +1,248 @@
+{
+  "schemaVersion": "2.0.0",
+  "rigMode": "full_body",
+  "skinId": "shardglass",
+  "wave": "wave_b",
+  "variant": "v2_full_body",
+  "displayName": "Shardglass Ronin",
+  "entitlementKey": "shardglass",
+  "tier": "canonical_full_body",
+  "recommendedScale": 1.2,
+  "hooded": false,
+  "canvas": {
+    "width": 640,
+    "height": 800
+  },
+  "groundY": 753,
+  "bbox": [
+    186,
+    37,
+    452,
+    753
+  ],
+  "heterochromia": {
+    "viewerLeftEye": "ice_blue",
+    "viewerRightEye": "warm_amber_gold",
+    "leftCenter": [
+      320,
+      102
+    ],
+    "rightCenter": [
+      358,
+      102
+    ]
+  },
+  "assets": {
+    "staticFallback": "shardglass_static_fallback.webp"
+  },
+  "parts": {
+    "legs_boots_anchored": {
+      "file": "part_legs_boots_anchored.webp",
+      "x": 185,
+      "y": 337,
+      "w": 253,
+      "h": 418,
+      "bytes": 20848
+    },
+    "cloak_left_hem": {
+      "file": "part_cloak_left_hem.webp",
+      "x": 185,
+      "y": 311,
+      "w": 81,
+      "h": 374,
+      "bytes": 8314
+    },
+    "cloak_right_hem": {
+      "file": "part_cloak_right_hem.webp",
+      "x": 412,
+      "y": 311,
+      "w": 36,
+      "h": 210,
+      "bytes": 1846
+    },
+    "base_body": {
+      "file": "part_base_body.webp",
+      "x": 190,
+      "y": 128,
+      "w": 260,
+      "h": 260,
+      "bytes": 21324
+    },
+    "arm_left": {
+      "file": "part_arm_left.webp",
+      "x": 185,
+      "y": 137,
+      "w": 107,
+      "h": 340,
+      "bytes": 10108
+    },
+    "arm_right": {
+      "file": "part_arm_right.webp",
+      "x": 386,
+      "y": 137,
+      "w": 64,
+      "h": 340,
+      "bytes": 7316
+    },
+    "chest": {
+      "file": "part_chest.webp",
+      "x": 245,
+      "y": 151,
+      "w": 189,
+      "h": 203,
+      "bytes": 12766
+    },
+    "collar": {
+      "file": "part_collar.webp",
+      "x": 249,
+      "y": 121,
+      "w": 182,
+      "h": 95,
+      "bytes": 7208
+    },
+    "ear_left": {
+      "file": "part_ear_left.webp",
+      "x": 287,
+      "y": 51,
+      "w": 53,
+      "h": 46,
+      "bytes": 1346
+    },
+    "ear_right": {
+      "file": "part_ear_right.webp",
+      "x": 339,
+      "y": 36,
+      "w": 34,
+      "h": 61,
+      "bytes": 1244
+    },
+    "head": {
+      "file": "part_head.webp",
+      "x": 272,
+      "y": 45,
+      "w": 135,
+      "h": 141,
+      "bytes": 7196
+    },
+    "iris_left": {
+      "file": "part_iris_left.webp",
+      "x": 308,
+      "y": 91,
+      "w": 25,
+      "h": 23,
+      "bytes": 510
+    },
+    "iris_right": {
+      "file": "part_iris_right.webp",
+      "x": 346,
+      "y": 91,
+      "w": 25,
+      "h": 23,
+      "bytes": 442
+    },
+    "blink_half": {
+      "file": "part_blink_half.webp",
+      "x": 309,
+      "y": 96,
+      "w": 61,
+      "h": 10,
+      "bytes": 222
+    },
+    "blink_closed": {
+      "file": "part_blink_closed.webp",
+      "x": 309,
+      "y": 96,
+      "w": 61,
+      "h": 16,
+      "bytes": 236
+    }
+  },
+  "pivots": {
+    "waist": [
+      339,
+      356
+    ],
+    "chest": [
+      339,
+      312
+    ],
+    "collar": [
+      339,
+      174
+    ],
+    "head": [
+      339,
+      152
+    ],
+    "ear_left": [
+      313,
+      76
+    ],
+    "ear_right": [
+      365,
+      76
+    ],
+    "arm_left": [
+      263,
+      206
+    ],
+    "arm_right": [
+      415,
+      206
+    ],
+    "cloak_left_hem": [
+      251,
+      356
+    ],
+    "cloak_right_hem": [
+      427,
+      356
+    ],
+    "emblem": [
+      339,
+      226
+    ]
+  },
+  "motion": {
+    "breathPeriod": 5.5,
+    "breathDepthVar": 0.14,
+    "breathLiftPx": 4.2,
+    "chestScaleX": 0.019,
+    "chestScaleY": 0.024,
+    "shoulderShiftPx": 2.3,
+    "shoulderRotDeg": 1.7,
+    "weightShiftPeriod": 11.6,
+    "weightShiftMaxPx": 2.7,
+    "weightTiltMaxDeg": 0.68,
+    "headTiltMaxDeg": 3.1,
+    "headNodMaxPx": 1.8,
+    "earTwitchMaxDeg": 10.8,
+    "gazeMaxPx": 2.7,
+    "collarLagSec": 0.22,
+    "collarTiltMaxDeg": 1.1,
+    "collarSwayPx": 1.35,
+    "cloakStrips": 12,
+    "cloakSwayPx": 5.6,
+    "cloakWaveSpeed": 1.62,
+    "cloakGustPeriod": 7.8,
+    "signatureIdle": {
+      "mode": "ronin_blade_stillness",
+      "label": "Ronin Poise Focus",
+      "minIntervalSec": 12.2,
+      "maxIntervalSec": 16.8,
+      "durationSec": 3.5,
+      "nodPx": 1.8,
+      "tiltDeg": -2.2,
+      "breathBoost": 0.22,
+      "earPerkDeg": 5.6,
+      "emissiveBoost": 0.0
+    },
+    "emissive": null
+  },
+  "budget": {
+    "runtimeLayersBytes": 100926,
+    "runtimeLayersKB": 98.56,
+    "staticFallbackBytes": 45394,
+    "staticFallbackKB": 44.33
+  }
+}

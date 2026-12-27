@@ -1,0 +1,55 @@
+/* Alpha Husky — Cinematic Sanctum V1.1; adapted from the approved MIT reference.
+   Scoped exclusively to the canonical authenticated Home. */
+#hubBack.ah-living-hero-v1[data-home-view=hero][data-home-evo=sanctum] .ahn-header {
+  background:linear-gradient(180deg,#071218 0%,#071218 calc(100% - 44px),rgba(6,15,23,.78) calc(100% - 30px),rgba(6,15,23,0) 100%);
+}
+#hubBack.ah-living-hero-v1[data-home-view=hero][data-home-evo=sanctum] .ah4-identity strong {
+  letter-spacing:.025em;color:#f3f8fc;text-shadow:0 1px 6px #0009;
+}
+#hubBack.ah-living-hero-v1[data-home-view=hero][data-home-evo=sanctum] .lh-faction {
+  color:#c4d6e0;text-shadow:0 1px 4px #0009;
+}
+#hubBack.ah-living-hero-v1[data-home-view=hero][data-home-evo=sanctum] .lh-wallet {
+  color:#f3f8fc; background:linear-gradient(90deg,#071119a0,#07111936);
+  border-radius:6px;
+}
+#hubBack.ah-living-hero-v1[data-home-view=hero][data-home-evo=sanctum] .lh-character-hint {
+  background:#061018b8;border:1px solid #9bcee43d;border-radius:999px;color:#e4f1f8;
+}
+#hubBack.ah-living-hero-v1[data-home-view=hero][data-home-evo=sanctum] [data-sanctum-ready] :is(.hero-aura-ring,.hero-aura-overlay) {
+  opacity:0!important;visibility:hidden!important;
+}
+#hubBack.ah-living-hero-v1[data-home-view=hero][data-home-evo=sanctum] .lh-aura-silhouette-canvas {
+  position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;
+}
+#hubBack.ah-living-hero-v1[data-home-view=hero][data-home-evo=sanctum] [data-body=portrait][data-sanctum-ready] .lh-hero-tap {
+  /* Preserve the 44px character target/hint. Feather only the artwork,
+     not the button, using visible-stage coordinates set by the controller. */
+  mask-image:none;
+}
+#hubBack.ah-living-hero-v1[data-home-view=hero][data-home-evo=sanctum] [data-body=portrait][data-sanctum-ready]:not([data-ah-living-full-body]) .lh-hero-tap > :is(img[data-lh-hero],canvas[data-ah-living-canvas]) {
+  -webkit-mask-image:linear-gradient(180deg,#000 0%,#000 var(--sanctum-fade-start,90%),transparent var(--sanctum-fade-end,100%));
+  mask-image:linear-gradient(180deg,#000 0%,#000 var(--sanctum-fade-start,90%),transparent var(--sanctum-fade-end,100%));
+}
+#hubBack.ah-living-hero-v1[data-home-view=hero][data-home-evo=sanctum] [data-body=full][data-sanctum-ready] .lh-hero-tap::before {content:none}
+/* Background, plate camera, lunar model and authoritative Blood Moon remain
+   exclusively owned by existing Compact Home and hero_atmosphere.mjs. */
+#hubBack.ah-living-hero-v1[data-home-view=hero][data-home-evo=sanctum] [data-body=portrait][data-sanctum-ready]:not([data-ah-living-full-body]) .lh-aura-silhouette-canvas{
+  mask-image:linear-gradient(180deg,#000 0%,#000 calc(100% - 36px),transparent 100%);
+}
+/* Canonical camera offset belongs to the world plate and matched light mask,
+   never the screen-space vignette. Moving the finite gradient with the plate
+   ended it early (e.g. 66px before floor bottom), exposing a bright hard band.
+   Keep the same camera, world bytes, gradient stops and lunar geometry. */
+#hubBack.ah-living-hero-v1[data-home-view=hero][data-home-evo=sanctum] .lh-first-view::before {
+  background-position:center top,center var(--lh-camera-y,55%),center var(--lh-camera-y,55%),center;
+}
+@media(max-height:650px) {
+  #hubBack.ah-living-hero-v1[data-home-view=hero][data-home-evo=sanctum] .lh-first-view::before {
+    background-position:center top,center var(--lh-camera-y,95%),center var(--lh-camera-y,95%),center;
+  }
+}
+/* The stage's existing side shade must blend out at the ground boundary. */
+#hubBack.ah-living-hero-v1[data-home-view=hero][data-home-evo=sanctum] .lh-atmosphere {
+  mask-image:linear-gradient(180deg,#000 0%,#000 calc(100% - 42px),transparent 100%);
+}

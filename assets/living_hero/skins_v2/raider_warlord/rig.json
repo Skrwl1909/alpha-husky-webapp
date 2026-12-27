@@ -1,0 +1,277 @@
+{
+  "schemaVersion": "2.0.0",
+  "rigMode": "full_body",
+  "skinId": "raider_warlord",
+  "wave": "wave_b",
+  "variant": "v2_full_body",
+  "displayName": "Raider Warlord",
+  "entitlementKey": "raider_warlord",
+  "tier": "canonical_full_body",
+  "recommendedScale": 1.16,
+  "hooded": false,
+  "canvas": {
+    "width": 640,
+    "height": 800
+  },
+  "groundY": 753,
+  "bbox": [
+    138,
+    37,
+    501,
+    753
+  ],
+  "heterochromia": {
+    "viewerLeftEye": "ice_blue",
+    "viewerRightEye": "warm_amber_gold",
+    "leftCenter": [
+      270,
+      102
+    ],
+    "rightCenter": [
+      308,
+      102
+    ]
+  },
+  "assets": {
+    "staticFallback": "raider_warlord_static_fallback.webp",
+    "emissive": "raider_warlord_emissive.webp",
+    "emissiveBounce": "raider_warlord_emissive_bounce.webp"
+  },
+  "parts": {
+    "legs_boots_anchored": {
+      "file": "part_legs_boots_anchored.webp",
+      "x": 137,
+      "y": 337,
+      "w": 329,
+      "h": 418,
+      "bytes": 24414
+    },
+    "cloak_left_hem": {
+      "file": "part_cloak_left_hem.webp",
+      "x": 137,
+      "y": 311,
+      "w": 52,
+      "h": 374,
+      "bytes": 4916
+    },
+    "cloak_right_hem": {
+      "file": "part_cloak_right_hem.webp",
+      "x": 389,
+      "y": 311,
+      "w": 114,
+      "h": 374,
+      "bytes": 7788
+    },
+    "base_body": {
+      "file": "part_base_body.webp",
+      "x": 150,
+      "y": 128,
+      "w": 291,
+      "h": 260,
+      "bytes": 19998
+    },
+    "arm_left": {
+      "file": "part_arm_left.webp",
+      "x": 145,
+      "y": 138,
+      "w": 97,
+      "h": 339,
+      "bytes": 7584
+    },
+    "arm_right": {
+      "file": "part_arm_right.webp",
+      "x": 336,
+      "y": 137,
+      "w": 147,
+      "h": 340,
+      "bytes": 10272
+    },
+    "chest": {
+      "file": "part_chest.webp",
+      "x": 195,
+      "y": 151,
+      "w": 189,
+      "h": 203,
+      "bytes": 11482
+    },
+    "collar": {
+      "file": "part_collar.webp",
+      "x": 198,
+      "y": 121,
+      "w": 183,
+      "h": 95,
+      "bytes": 6630
+    },
+    "ear_left": {
+      "file": "part_ear_left.webp",
+      "x": 237,
+      "y": 43,
+      "w": 53,
+      "h": 54,
+      "bytes": 1564
+    },
+    "ear_right": {
+      "file": "part_ear_right.webp",
+      "x": 289,
+      "y": 42,
+      "w": 52,
+      "h": 55,
+      "bytes": 1548
+    },
+    "head": {
+      "file": "part_head.webp",
+      "x": 224,
+      "y": 47,
+      "w": 130,
+      "h": 139,
+      "bytes": 6910
+    },
+    "iris_left": {
+      "file": "part_iris_left.webp",
+      "x": 258,
+      "y": 91,
+      "w": 25,
+      "h": 23,
+      "bytes": 492
+    },
+    "iris_right": {
+      "file": "part_iris_right.webp",
+      "x": 296,
+      "y": 91,
+      "w": 25,
+      "h": 23,
+      "bytes": 446
+    },
+    "blink_half": {
+      "file": "part_blink_half.webp",
+      "x": 259,
+      "y": 96,
+      "w": 61,
+      "h": 10,
+      "bytes": 208
+    },
+    "blink_closed": {
+      "file": "part_blink_closed.webp",
+      "x": 259,
+      "y": 96,
+      "w": 61,
+      "h": 16,
+      "bytes": 226
+    }
+  },
+  "pivots": {
+    "waist": [
+      289,
+      356
+    ],
+    "chest": [
+      289,
+      312
+    ],
+    "collar": [
+      289,
+      174
+    ],
+    "head": [
+      289,
+      152
+    ],
+    "ear_left": [
+      263,
+      76
+    ],
+    "ear_right": [
+      315,
+      76
+    ],
+    "arm_left": [
+      213,
+      206
+    ],
+    "arm_right": [
+      365,
+      206
+    ],
+    "cloak_left_hem": [
+      174,
+      356
+    ],
+    "cloak_right_hem": [
+      404,
+      356
+    ],
+    "emblem": [
+      308,
+      232
+    ]
+  },
+  "motion": {
+    "breathPeriod": 4.6,
+    "breathDepthVar": 0.14,
+    "breathLiftPx": 5.4,
+    "chestScaleX": 0.026,
+    "chestScaleY": 0.032,
+    "shoulderShiftPx": 3.2,
+    "shoulderRotDeg": 2.3,
+    "weightShiftPeriod": 9.2,
+    "weightShiftMaxPx": 4.0,
+    "weightTiltMaxDeg": 1.05,
+    "headTiltMaxDeg": 3.8,
+    "headNodMaxPx": 2.4,
+    "earTwitchMaxDeg": 9.5,
+    "gazeMaxPx": 2.5,
+    "collarLagSec": 0.22,
+    "collarTiltMaxDeg": 1.1,
+    "collarSwayPx": 1.35,
+    "cloakStrips": 12,
+    "cloakSwayPx": 7.4,
+    "cloakWaveSpeed": 1.58,
+    "cloakGustPeriod": 7.8,
+    "signatureIdle": {
+      "mode": "wasteland_snarl_heft",
+      "label": "Warlord Pauldron Heft",
+      "minIntervalSec": 10.4,
+      "maxIntervalSec": 14.8,
+      "durationSec": 3.6,
+      "nodPx": -1.6,
+      "tiltDeg": -2.6,
+      "breathBoost": 0.42,
+      "earPerkDeg": 4.0,
+      "emissiveBoost": 0.3
+    },
+    "emissive": {
+      "mode": "warlord_ember_clasp",
+      "periodSec": 4.6,
+      "baseAlpha": 0.14,
+      "peakAlpha": 0.48,
+      "bounceBaseAlpha": 0.05,
+      "bouncePeakAlpha": 0.28,
+      "blendMode": "screen",
+      "bounceBlendMode": "screen",
+      "anchoredToChest": true,
+      "lightCalibration": {
+        "day": {
+          "coreMult": 0.62,
+          "bounceMult": 0.45,
+          "crimsonMix": 0.0
+        },
+        "night": {
+          "coreMult": 1.0,
+          "bounceMult": 1.0,
+          "crimsonMix": 0.0
+        },
+        "blood_moon": {
+          "coreMult": 0.96,
+          "bounceMult": 1.04,
+          "crimsonMix": 0.16
+        }
+      }
+    }
+  },
+  "budget": {
+    "runtimeLayersBytes": 127604,
+    "runtimeLayersKB": 124.61,
+    "staticFallbackBytes": 50542,
+    "staticFallbackKB": 49.36
+  }
+}

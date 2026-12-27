@@ -13904,8 +13904,21 @@ document.getElementById('qClose')?.addEventListener('click', () => {
   
 <script>document.write('<script src="/js/living_world.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="/js/hub_premium.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-first-impression-v1-field-guides-v1-living-hero-v1-chamber-v1-identity-final-adaptive-atmosphere-parity-v2-impact-preflight1-runtime1"><\/script>');</script>
-<script defer src="/js/living_hero_home_v1.js?v=lh-prod-v1-a5141730-on-mobile-budget1"></script>
+<script defer src="/js/living_hero_home_v1.js?v=lh-prod-v2-grounded-live1"></script>
 <script type="module" src="/js/hero_atmosphere.mjs?v=2"></script>
+<script>
+(function(){
+  const q=new URLSearchParams(location.search).get("homeEvo");
+  if(["0","off","baseline"].includes(q))return;
+  let enabled=q==="sanctum";
+  try{const setting=localStorage.getItem("ah_home_evo_v1_1");enabled=enabled||setting===null||setting==="sanctum";}catch(_){}
+  if(!enabled)return;
+  const load=src=>new Promise((ok,fail)=>{const script=document.createElement("script");script.src=src+"?v=sanctum-v1-1-grounded-live1";script.onload=ok;script.onerror=fail;document.head.append(script);});
+  const style=document.createElement("link");style.rel="stylesheet";style.href="/css/home_sanctum_v1_1.css?v=sanctum-v1-1-grounded-live1";
+  style.onload=()=>load("/js/home_sanctum/sanctum_visual_standard.js").then(()=>load("/js/home_sanctum/aura_silhouette_engine_v1_1.js")).then(()=>load("/js/home_sanctum/home_sanctum_v1_1.js")).catch(()=>style.remove());
+  document.head.append(style);
+})();
+</script>
 <script>document.write('<script src="/js/reward_guide_shell.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-p3c2-loot-authority-v1"><\/script>');</script>
 <script>document.write('<script src="/js/home_nav.js?v=hero-functional-parity-v2-arena-engagement-v1-pet-entry-v1-settings1-' + encodeURIComponent(window.WEBAPP_VER) + '-first-impression-v1"><\/script>');</script>
 <script>document.write('<script src="/js/discovery_guide.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1') + '"><\/script>');</script>

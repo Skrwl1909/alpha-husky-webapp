@@ -1,0 +1,277 @@
+{
+  "schemaVersion": "2.0.0",
+  "rigMode": "full_body",
+  "skinId": "dominion_alpha",
+  "wave": "wave_b",
+  "variant": "v2_full_body",
+  "displayName": "Dominion Alpha",
+  "entitlementKey": "dominion_alpha",
+  "tier": "signature_full_body",
+  "recommendedScale": 1.12,
+  "hooded": false,
+  "canvas": {
+    "width": 640,
+    "height": 800
+  },
+  "groundY": 753,
+  "bbox": [
+    70,
+    37,
+    568,
+    753
+  ],
+  "heterochromia": {
+    "viewerLeftEye": "ice_blue",
+    "viewerRightEye": "warm_amber_gold",
+    "leftCenter": [
+      298,
+      102
+    ],
+    "rightCenter": [
+      336,
+      102
+    ]
+  },
+  "assets": {
+    "staticFallback": "dominion_alpha_static_fallback.webp",
+    "emissive": "dominion_alpha_emissive.webp",
+    "emissiveBounce": "dominion_alpha_emissive_bounce.webp"
+  },
+  "parts": {
+    "legs_boots_anchored": {
+      "file": "part_legs_boots_anchored.webp",
+      "x": 74,
+      "y": 337,
+      "w": 491,
+      "h": 418,
+      "bytes": 26166
+    },
+    "cloak_left_hem": {
+      "file": "part_cloak_left_hem.webp",
+      "x": 69,
+      "y": 311,
+      "w": 139,
+      "h": 374,
+      "bytes": 9156
+    },
+    "cloak_right_hem": {
+      "file": "part_cloak_right_hem.webp",
+      "x": 426,
+      "y": 311,
+      "w": 144,
+      "h": 374,
+      "bytes": 7270
+    },
+    "base_body": {
+      "file": "part_base_body.webp",
+      "x": 165,
+      "y": 128,
+      "w": 304,
+      "h": 260,
+      "bytes": 24654
+    },
+    "arm_left": {
+      "file": "part_arm_left.webp",
+      "x": 128,
+      "y": 137,
+      "w": 142,
+      "h": 340,
+      "bytes": 12782
+    },
+    "arm_right": {
+      "file": "part_arm_right.webp",
+      "x": 364,
+      "y": 137,
+      "w": 142,
+      "h": 340,
+      "bytes": 11614
+    },
+    "chest": {
+      "file": "part_chest.webp",
+      "x": 223,
+      "y": 151,
+      "w": 189,
+      "h": 203,
+      "bytes": 12258
+    },
+    "collar": {
+      "file": "part_collar.webp",
+      "x": 226,
+      "y": 121,
+      "w": 183,
+      "h": 95,
+      "bytes": 7358
+    },
+    "ear_left": {
+      "file": "part_ear_left.webp",
+      "x": 266,
+      "y": 39,
+      "w": 52,
+      "h": 58,
+      "bytes": 1606
+    },
+    "ear_right": {
+      "file": "part_ear_right.webp",
+      "x": 317,
+      "y": 36,
+      "w": 39,
+      "h": 61,
+      "bytes": 1408
+    },
+    "head": {
+      "file": "part_head.webp",
+      "x": 252,
+      "y": 45,
+      "w": 133,
+      "h": 141,
+      "bytes": 7010
+    },
+    "iris_left": {
+      "file": "part_iris_left.webp",
+      "x": 286,
+      "y": 91,
+      "w": 25,
+      "h": 23,
+      "bytes": 572
+    },
+    "iris_right": {
+      "file": "part_iris_right.webp",
+      "x": 324,
+      "y": 91,
+      "w": 25,
+      "h": 23,
+      "bytes": 506
+    },
+    "blink_half": {
+      "file": "part_blink_half.webp",
+      "x": 287,
+      "y": 96,
+      "w": 61,
+      "h": 10,
+      "bytes": 248
+    },
+    "blink_closed": {
+      "file": "part_blink_closed.webp",
+      "x": 287,
+      "y": 96,
+      "w": 61,
+      "h": 16,
+      "bytes": 260
+    }
+  },
+  "pivots": {
+    "waist": [
+      317,
+      356
+    ],
+    "chest": [
+      317,
+      312
+    ],
+    "collar": [
+      317,
+      174
+    ],
+    "head": [
+      317,
+      152
+    ],
+    "ear_left": [
+      291,
+      76
+    ],
+    "ear_right": [
+      343,
+      76
+    ],
+    "arm_left": [
+      241,
+      206
+    ],
+    "arm_right": [
+      393,
+      206
+    ],
+    "cloak_left_hem": [
+      193,
+      356
+    ],
+    "cloak_right_hem": [
+      441,
+      356
+    ],
+    "emblem": [
+      320,
+      214
+    ]
+  },
+  "motion": {
+    "breathPeriod": 4.7,
+    "breathDepthVar": 0.14,
+    "breathLiftPx": 5.1,
+    "chestScaleX": 0.025,
+    "chestScaleY": 0.03,
+    "shoulderShiftPx": 2.8,
+    "shoulderRotDeg": 2.0,
+    "weightShiftPeriod": 11.0,
+    "weightShiftMaxPx": 3.2,
+    "weightTiltMaxDeg": 0.82,
+    "headTiltMaxDeg": 3.1,
+    "headNodMaxPx": 2.0,
+    "earTwitchMaxDeg": 9.8,
+    "gazeMaxPx": 2.4,
+    "collarLagSec": 0.22,
+    "collarTiltMaxDeg": 1.1,
+    "collarSwayPx": 1.35,
+    "cloakStrips": 12,
+    "cloakSwayPx": 8.4,
+    "cloakWaveSpeed": 1.5,
+    "cloakGustPeriod": 7.8,
+    "signatureIdle": {
+      "mode": "imperial_command_survey",
+      "label": "Imperial Command Survey",
+      "minIntervalSec": 11.0,
+      "maxIntervalSec": 15.6,
+      "durationSec": 3.7,
+      "nodPx": -2.4,
+      "tiltDeg": 2.1,
+      "breathBoost": 0.32,
+      "earPerkDeg": 4.4,
+      "emissiveBoost": 0.34
+    },
+    "emissive": {
+      "mode": "imperial_forge_core",
+      "periodSec": 4.4,
+      "baseAlpha": 0.16,
+      "peakAlpha": 0.56,
+      "bounceBaseAlpha": 0.06,
+      "bouncePeakAlpha": 0.34,
+      "blendMode": "screen",
+      "bounceBlendMode": "screen",
+      "anchoredToChest": true,
+      "lightCalibration": {
+        "day": {
+          "coreMult": 0.62,
+          "bounceMult": 0.45,
+          "crimsonMix": 0.0
+        },
+        "night": {
+          "coreMult": 1.0,
+          "bounceMult": 1.0,
+          "crimsonMix": 0.0
+        },
+        "blood_moon": {
+          "coreMult": 0.96,
+          "bounceMult": 1.04,
+          "crimsonMix": 0.16
+        }
+      }
+    }
+  },
+  "budget": {
+    "runtimeLayersBytes": 158000,
+    "runtimeLayersKB": 154.3,
+    "staticFallbackBytes": 60984,
+    "staticFallbackKB": 59.55
+  }
+}

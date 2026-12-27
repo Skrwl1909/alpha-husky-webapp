@@ -1,0 +1,248 @@
+{
+  "schemaVersion": "2.0.0",
+  "rigMode": "full_body",
+  "skinId": "token_supporter",
+  "wave": "wave_b",
+  "variant": "v2_full_body",
+  "displayName": "Token Supporter",
+  "entitlementKey": "token_supporter",
+  "tier": "supporter_full_body",
+  "recommendedScale": 1.16,
+  "hooded": false,
+  "canvas": {
+    "width": 640,
+    "height": 800
+  },
+  "groundY": 753,
+  "bbox": [
+    132,
+    37,
+    507,
+    753
+  ],
+  "heterochromia": {
+    "viewerLeftEye": "ice_blue",
+    "viewerRightEye": "warm_amber_gold",
+    "leftCenter": [
+      281,
+      102
+    ],
+    "rightCenter": [
+      319,
+      102
+    ]
+  },
+  "assets": {
+    "staticFallback": "token_supporter_static_fallback.webp"
+  },
+  "parts": {
+    "legs_boots_anchored": {
+      "file": "part_legs_boots_anchored.webp",
+      "x": 158,
+      "y": 337,
+      "w": 314,
+      "h": 418,
+      "bytes": 24926
+    },
+    "cloak_left_hem": {
+      "file": "part_cloak_left_hem.webp",
+      "x": 131,
+      "y": 311,
+      "w": 65,
+      "h": 299,
+      "bytes": 5976
+    },
+    "cloak_right_hem": {
+      "file": "part_cloak_right_hem.webp",
+      "x": 404,
+      "y": 311,
+      "w": 105,
+      "h": 372,
+      "bytes": 8756
+    },
+    "base_body": {
+      "file": "part_base_body.webp",
+      "x": 148,
+      "y": 128,
+      "w": 304,
+      "h": 260,
+      "bytes": 18798
+    },
+    "arm_left": {
+      "file": "part_arm_left.webp",
+      "x": 131,
+      "y": 137,
+      "w": 122,
+      "h": 340,
+      "bytes": 10050
+    },
+    "arm_right": {
+      "file": "part_arm_right.webp",
+      "x": 347,
+      "y": 137,
+      "w": 162,
+      "h": 340,
+      "bytes": 11460
+    },
+    "chest": {
+      "file": "part_chest.webp",
+      "x": 206,
+      "y": 151,
+      "w": 189,
+      "h": 203,
+      "bytes": 9990
+    },
+    "collar": {
+      "file": "part_collar.webp",
+      "x": 215,
+      "y": 121,
+      "w": 176,
+      "h": 95,
+      "bytes": 5448
+    },
+    "ear_left": {
+      "file": "part_ear_left.webp",
+      "x": 248,
+      "y": 37,
+      "w": 53,
+      "h": 60,
+      "bytes": 1548
+    },
+    "ear_right": {
+      "file": "part_ear_right.webp",
+      "x": 300,
+      "y": 36,
+      "w": 52,
+      "h": 61,
+      "bytes": 1720
+    },
+    "head": {
+      "file": "part_head.webp",
+      "x": 235,
+      "y": 50,
+      "w": 129,
+      "h": 136,
+      "bytes": 6306
+    },
+    "iris_left": {
+      "file": "part_iris_left.webp",
+      "x": 269,
+      "y": 91,
+      "w": 25,
+      "h": 23,
+      "bytes": 472
+    },
+    "iris_right": {
+      "file": "part_iris_right.webp",
+      "x": 307,
+      "y": 91,
+      "w": 25,
+      "h": 23,
+      "bytes": 490
+    },
+    "blink_half": {
+      "file": "part_blink_half.webp",
+      "x": 270,
+      "y": 96,
+      "w": 61,
+      "h": 10,
+      "bytes": 214
+    },
+    "blink_closed": {
+      "file": "part_blink_closed.webp",
+      "x": 270,
+      "y": 96,
+      "w": 61,
+      "h": 16,
+      "bytes": 234
+    }
+  },
+  "pivots": {
+    "waist": [
+      300,
+      356
+    ],
+    "chest": [
+      300,
+      312
+    ],
+    "collar": [
+      300,
+      174
+    ],
+    "head": [
+      300,
+      152
+    ],
+    "ear_left": [
+      274,
+      76
+    ],
+    "ear_right": [
+      326,
+      76
+    ],
+    "arm_left": [
+      224,
+      206
+    ],
+    "arm_right": [
+      376,
+      206
+    ],
+    "cloak_left_hem": [
+      181,
+      356
+    ],
+    "cloak_right_hem": [
+      419,
+      356
+    ],
+    "emblem": [
+      300,
+      226
+    ]
+  },
+  "motion": {
+    "breathPeriod": 5.0,
+    "breathDepthVar": 0.14,
+    "breathLiftPx": 4.9,
+    "chestScaleX": 0.023,
+    "chestScaleY": 0.029,
+    "shoulderShiftPx": 2.8,
+    "shoulderRotDeg": 2.0,
+    "weightShiftPeriod": 10.0,
+    "weightShiftMaxPx": 3.4,
+    "weightTiltMaxDeg": 0.88,
+    "headTiltMaxDeg": 3.6,
+    "headNodMaxPx": 2.2,
+    "earTwitchMaxDeg": 11.5,
+    "gazeMaxPx": 2.5,
+    "collarLagSec": 0.22,
+    "collarTiltMaxDeg": 1.1,
+    "collarSwayPx": 1.35,
+    "cloakStrips": 12,
+    "cloakSwayPx": 6.8,
+    "cloakWaveSpeed": 1.5,
+    "cloakGustPeriod": 7.8,
+    "signatureIdle": {
+      "mode": "pack_banner_salute",
+      "label": "Supporter Pride Lift",
+      "minIntervalSec": 11.2,
+      "maxIntervalSec": 15.8,
+      "durationSec": 3.6,
+      "nodPx": -2.2,
+      "tiltDeg": 1.6,
+      "breathBoost": 0.34,
+      "earPerkDeg": 5.0,
+      "emissiveBoost": 0.0
+    },
+    "emissive": null
+  },
+  "budget": {
+    "runtimeLayersBytes": 106388,
+    "runtimeLayersKB": 103.89,
+    "staticFallbackBytes": 50762,
+    "staticFallbackKB": 49.57
+  }
+}

@@ -1,0 +1,248 @@
+{
+  "schemaVersion": "2.0.0",
+  "rigMode": "full_body",
+  "skinId": "lunarhowl",
+  "wave": "wave_b",
+  "variant": "v2_full_body",
+  "displayName": "Lunarhowl",
+  "entitlementKey": "default",
+  "tier": "canonical_full_body",
+  "recommendedScale": 1.17,
+  "hooded": false,
+  "canvas": {
+    "width": 640,
+    "height": 800
+  },
+  "groundY": 753,
+  "bbox": [
+    143,
+    37,
+    495,
+    753
+  ],
+  "heterochromia": {
+    "viewerLeftEye": "ice_blue",
+    "viewerRightEye": "warm_amber_gold",
+    "leftCenter": [
+      268,
+      102
+    ],
+    "rightCenter": [
+      306,
+      102
+    ]
+  },
+  "assets": {
+    "staticFallback": "lunarhowl_static_fallback.webp"
+  },
+  "parts": {
+    "legs_boots_anchored": {
+      "file": "part_legs_boots_anchored.webp",
+      "x": 152,
+      "y": 337,
+      "w": 301,
+      "h": 418,
+      "bytes": 24380
+    },
+    "cloak_left_hem": {
+      "file": "part_cloak_left_hem.webp",
+      "x": 142,
+      "y": 311,
+      "w": 49,
+      "h": 328,
+      "bytes": 5414
+    },
+    "cloak_right_hem": {
+      "file": "part_cloak_right_hem.webp",
+      "x": 383,
+      "y": 311,
+      "w": 114,
+      "h": 330,
+      "bytes": 6456
+    },
+    "base_body": {
+      "file": "part_base_body.webp",
+      "x": 147,
+      "y": 128,
+      "w": 286,
+      "h": 260,
+      "bytes": 19712
+    },
+    "arm_left": {
+      "file": "part_arm_left.webp",
+      "x": 145,
+      "y": 137,
+      "w": 95,
+      "h": 340,
+      "bytes": 9302
+    },
+    "arm_right": {
+      "file": "part_arm_right.webp",
+      "x": 334,
+      "y": 137,
+      "w": 124,
+      "h": 340,
+      "bytes": 9214
+    },
+    "chest": {
+      "file": "part_chest.webp",
+      "x": 193,
+      "y": 151,
+      "w": 189,
+      "h": 203,
+      "bytes": 11736
+    },
+    "collar": {
+      "file": "part_collar.webp",
+      "x": 200,
+      "y": 121,
+      "w": 177,
+      "h": 95,
+      "bytes": 6368
+    },
+    "ear_left": {
+      "file": "part_ear_left.webp",
+      "x": 235,
+      "y": 36,
+      "w": 53,
+      "h": 61,
+      "bytes": 1766
+    },
+    "ear_right": {
+      "file": "part_ear_right.webp",
+      "x": 287,
+      "y": 36,
+      "w": 51,
+      "h": 61,
+      "bytes": 1732
+    },
+    "head": {
+      "file": "part_head.webp",
+      "x": 224,
+      "y": 48,
+      "w": 129,
+      "h": 138,
+      "bytes": 6852
+    },
+    "iris_left": {
+      "file": "part_iris_left.webp",
+      "x": 256,
+      "y": 91,
+      "w": 25,
+      "h": 23,
+      "bytes": 550
+    },
+    "iris_right": {
+      "file": "part_iris_right.webp",
+      "x": 294,
+      "y": 91,
+      "w": 25,
+      "h": 23,
+      "bytes": 558
+    },
+    "blink_half": {
+      "file": "part_blink_half.webp",
+      "x": 257,
+      "y": 96,
+      "w": 61,
+      "h": 10,
+      "bytes": 236
+    },
+    "blink_closed": {
+      "file": "part_blink_closed.webp",
+      "x": 257,
+      "y": 96,
+      "w": 61,
+      "h": 16,
+      "bytes": 264
+    }
+  },
+  "pivots": {
+    "waist": [
+      287,
+      356
+    ],
+    "chest": [
+      287,
+      312
+    ],
+    "collar": [
+      287,
+      174
+    ],
+    "head": [
+      287,
+      152
+    ],
+    "ear_left": [
+      261,
+      76
+    ],
+    "ear_right": [
+      313,
+      76
+    ],
+    "arm_left": [
+      211,
+      206
+    ],
+    "arm_right": [
+      363,
+      206
+    ],
+    "cloak_left_hem": [
+      176,
+      356
+    ],
+    "cloak_right_hem": [
+      398,
+      356
+    ],
+    "emblem": [
+      287,
+      226
+    ]
+  },
+  "motion": {
+    "breathPeriod": 4.8,
+    "breathDepthVar": 0.14,
+    "breathLiftPx": 4.9,
+    "chestScaleX": 0.023,
+    "chestScaleY": 0.029,
+    "shoulderShiftPx": 2.7,
+    "shoulderRotDeg": 2.0,
+    "weightShiftPeriod": 9.6,
+    "weightShiftMaxPx": 3.4,
+    "weightTiltMaxDeg": 0.88,
+    "headTiltMaxDeg": 3.7,
+    "headNodMaxPx": 2.3,
+    "earTwitchMaxDeg": 11.8,
+    "gazeMaxPx": 2.6,
+    "collarLagSec": 0.22,
+    "collarTiltMaxDeg": 1.1,
+    "collarSwayPx": 1.35,
+    "cloakStrips": 12,
+    "cloakSwayPx": 6.6,
+    "cloakWaveSpeed": 1.52,
+    "cloakGustPeriod": 7.8,
+    "signatureIdle": {
+      "mode": "lunar_horizon_watch",
+      "label": "Lunar Horizon Watch",
+      "minIntervalSec": 10.8,
+      "maxIntervalSec": 15.2,
+      "durationSec": 3.6,
+      "nodPx": -2.0,
+      "tiltDeg": 2.2,
+      "breathBoost": 0.3,
+      "earPerkDeg": 5.2,
+      "emissiveBoost": 0.0
+    },
+    "emissive": null
+  },
+  "budget": {
+    "runtimeLayersBytes": 104540,
+    "runtimeLayersKB": 102.09,
+    "staticFallbackBytes": 47306,
+    "staticFallbackKB": 46.2
+  }
+}
