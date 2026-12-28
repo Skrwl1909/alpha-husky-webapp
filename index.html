@@ -13904,7 +13904,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
   
 <script>document.write('<script src="/js/living_world.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="/js/hub_premium.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-first-impression-v1-field-guides-v1-living-hero-v1-chamber-v1-identity-final-adaptive-atmosphere-parity-v2-impact-preflight1-runtime1"><\/script>');</script>
-<script defer src="/js/living_hero_home_v1.js?v=lh-prod-v2-ob-prompt-static-v1"></script>
+<script defer src="/js/living_hero_home_v1.js?v=lh-prod-v2-ftue-lifecycle-v2"></script>
 <script type="module" src="/js/hero_atmosphere.mjs?v=2"></script>
 <script>
 (function(){
@@ -13913,9 +13913,9 @@ document.getElementById('qClose')?.addEventListener('click', () => {
   let enabled=q==="sanctum";
   try{const setting=localStorage.getItem("ah_home_evo_v1_1");enabled=enabled||setting===null||setting==="sanctum";}catch(_){}
   if(!enabled)return;
-  const load=src=>new Promise((ok,fail)=>{const script=document.createElement("script");script.src=src+"?v=sanctum-v1-1-grounded-live1";script.onload=ok;script.onerror=fail;document.head.append(script);});
+  const load=(src,version="sanctum-v1-1-grounded-live1")=>new Promise((ok,fail)=>{const script=document.createElement("script");script.src=src+"?v="+version;script.onload=ok;script.onerror=fail;document.head.append(script);});
   const style=document.createElement("link");style.rel="stylesheet";style.href="/css/home_sanctum_v1_1.css?v=sanctum-v1-1-grounded-live1";
-  style.onload=()=>load("/js/home_sanctum/sanctum_visual_standard.js").then(()=>load("/js/home_sanctum/aura_silhouette_engine_v1_1.js")).then(()=>load("/js/home_sanctum/home_sanctum_v1_1.js")).catch(()=>style.remove());
+  style.onload=()=>load("/js/home_sanctum/sanctum_visual_standard.js").then(()=>load("/js/home_sanctum/aura_silhouette_engine_v1_1.js")).then(()=>load("/js/home_sanctum/home_sanctum_v1_1.js","sanctum-v1-1-ftue-lifecycle-v2")).catch(()=>style.remove());
   document.head.append(style);
 })();
 </script>

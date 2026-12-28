@@ -90,6 +90,7 @@
   // explicit V2 OFF remains the old approved static/V1 path.
   function resolveTarget() {
     if (!enabled() || suspended || document.hidden ||
+        document.body.matches(".ah-callsign-open,.ah-awakening-open,.ah-oath-open,.ah-fs2-open") ||
         !document.body.classList.contains("ah-home-active") ||
         root.dataset.open !== "1" || root.dataset.homeView !== "hero" ||
         root.inert || stage.closest("[inert]") || !tap.getClientRects().length) return null;

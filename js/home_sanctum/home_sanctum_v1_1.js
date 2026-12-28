@@ -29,6 +29,7 @@
     // constraints and desktop lite fallback for reasons other than this preference.
     const constrained = !!(navigator.connection?.saveData || (memory>0 && memory<=2) || (cores>0 && cores<=2) || (lite && !mobile && !media.matches));
     if (!enabled(allowFault) || suspended || document.hidden || constrained ||
+        document.body.matches(".ah-callsign-open,.ah-awakening-open,.ah-oath-open,.ah-fs2-open") ||
         !document.body.classList.contains("ah-home-active") || root.dataset.open!=="1" ||
         root.dataset.homeView!=="hero" || root.inert || tap.closest("[inert]") ||
         !tap.getClientRects().length) return null;
