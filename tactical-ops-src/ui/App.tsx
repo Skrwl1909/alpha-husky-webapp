@@ -1230,6 +1230,11 @@ function Brief({careerOrigin,onCareerBack,onReviewMastery}:{careerOrigin:CareerR
   const baseSpawns = mission ? missionSpawnsForSquad(mission, selectedSquadIds, rosterPet, selectedApproach)
     || ((fieldOp || campaignMission) ? missionSpawnsForSquad(mission, ["alpha", "ally-02", "ally-03"], equippedPet)!
       : mission.objectiveType === "RECOVER" ? recoverSpawnsForSquad(["alpha", "ally-02"])! : BROKEN_SIGNAL_COMMANDER_SPAWNS.filter((spawn) => !["ally-02", "ally-03"].includes(spawn.defId))) : encounter.spawns;
+  // Broken Signal Recovery requires an explicit legal teammate choice. The
+  // fallback spawns are useful for mission preview, not a selected squad.
+  const recoverChoiceRequired = mission?.missionId === "broken-signal-recover" && !resuming && !chapterMode &&
+    !missionSpawnsForSquad(mission, selectedSquadIds, rosterPet, selectedApproach);
+  const recoverDraft = mission?.missionId === "broken-signal-recover" && !resuming && !chapterMode;
   const acceptedBuild = selectedTrialLevel !== null ? trialRun : savedRun;
   const careerPreview = field?.fieldMasteryAvailable && field?.commander?.certificationComplete &&
     fieldLoadout && fieldContext.reportVersion===3 && rotationLive()
@@ -1245,6 +1250,7 @@ function Brief({careerOrigin,onCareerBack,onReviewMastery}:{careerOrigin:CareerR
   const title = hold && baseMission ? baseMission.name : mission ? mission.name : onboardingEnabled ? encounter.operationName : OPERATION.name;
   const objective = mission ? mission.briefCopy : onboardingEnabled ? encounter.objective : OPERATION.objective;
   const allies = alliedBriefDefs(spawns).map(def => applyIdentityToAlpha(def, identity));
+  const squadPreview = recoverChoiceRequired ? allies.filter(def => def.defId === "alpha") : allies;
   // Render the exact server-accepted roster and skills, including any immutable run snapshot.
   const previewGrowth = resuming ? acceptedBuild?.playerGrowth : ["field-relay-hold","field-squad-survival"].includes(mission?.missionId||"") ? relayHoldDraftGrowth(playerGrowth,progression,mission?.missionId) : playerGrowth;
   const frozenPet = resuming ? acceptedBuild?.combatProfileV2?.pet : null;
@@ -1310,7 +1316,7 @@ function Brief({careerOrigin,onCareerBack,onReviewMastery}:{careerOrigin:CareerR
   const purpose = selectedTrialLevel!==null ? null : mission ? deriveMissionPresentation(mission, field, resuming ? savedRun : null, field?.lastResult, fieldContext) : null;
   const recoverBrief = mission?.objectiveType === "RECOVER";
   const quickRecover = recoverBrief && !selectedCarrierJam && !(mission?.objective?.type === "RECOVER" && mission.objective.squadExtractionRadius != null);
-  const buildNotes = mission ? buildFit(mission, allies, previewGrowth, hasIntent) : [];
+  const buildNotes = mission ? buildFit(mission, squadPreview, previewGrowth, hasIntent) : [];
   // The picker compares legal draft roles only. No preview on accepted runs,
   // trials, or specialised challenges that can freeze a different build.
   const canCompareSquad = briefTab === "squad" && mission && !savedRun && !chapterMode &&
@@ -1342,7 +1348,10 @@ function Brief({careerOrigin,onCareerBack,onReviewMastery}:{careerOrigin:CareerR
   const deployActions = (
     <div className="t-brief-actions t-deploy-actions t-deploy-actions-v29 t-command-action-dock">
       <button type="button" className="t-btn t-btn-ghost" onClick={careerOrigin?onCareerBack:backToHub}>BACK</button>
-      {chapterRecovery ? <LegacyChapterRecovery /> : <button type="button" className="t-btn t-btn-primary" onClick={deploy} disabled={busy || fieldRendSavePending || kodaSavePending || shadowSavePending || (Boolean(mission) && !missionSpawnsForSquad(mission!, selectedSquadIds, rosterPet))}>
+      {chapterRecovery ? <LegacyChapterRecovery /> : recoverChoiceRequired ? <button type="button" className="t-btn t-btn-primary" onClick={() => setBriefTab("squad")} disabled={busy || fieldRendSavePending || kodaSavePending || shadowSavePending || briefTab === "squad"}>
+        {briefTab === "squad" ? "SELECT ONE TEAMMATE" : "CHOOSE TEAMMATE"}
+        <ChevronRight className="t-ico" />
+      </button> : <button type="button" className="t-btn t-btn-primary" onClick={deploy} disabled={busy || fieldRendSavePending || kodaSavePending || shadowSavePending || (Boolean(mission) && !missionSpawnsForSquad(mission!, selectedSquadIds, rosterPet))}>
         {selectedTrialLevel!==null ? (trialRun ? "RESUME TRIAL" : "DEPLOY TRIAL") : mission?.missionId==="field-relay-intercept" && !resuming ? "LOCK SQUAD · REVIEW FORMATION" : resuming && mission?.missionId==="field-squad-survival" ? "RESUME SQUAD SURVIVAL" : "DEPLOY SQUAD"}
         <ChevronRight className="t-ico" />
       </button>}
@@ -1430,13 +1439,13 @@ function Brief({careerOrigin,onCareerBack,onReviewMastery}:{careerOrigin:CareerR
           <div className="t-wt-section-head">
             <div>
               <div className="t-kicker">Squad</div>
-              <h2 className="t-title">{allies.length} / {mission?.squadCap || allies.length} DEPLOYED</h2>
+              <h2 className="t-title">{squadPreview.length} / {mission?.squadCap || allies.length} {recoverDraft ? "SELECTED" : "DEPLOYED"}</h2>
             </div>
             {resuming ? <span>{"RESUMING SAVED RUN"}</span> : null}
           </div>
 
           <div className="t-squad-preview t-squad-preview-v29" aria-label="Selected squad">
-            {allies.map(def => (
+            {squadPreview.map(def => (
               <div key={def.defId}>
                 {def.defId === "alpha" ? <CommanderPortrait fallbackUrl={def.portrait} /> : <img src={def.portrait} alt="" />}
                 <span>{def.defId === "ally-02" ? "CNC" : def.role === "companion" ? "PET" : def.name}</span>
