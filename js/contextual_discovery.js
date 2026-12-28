@@ -40,11 +40,58 @@
         || !!(document.getElementById("ahScoutGuide")?.isConnected && document.getElementById("ahScoutGuide").dataset.beat !== "32")
     };
   }
+  // A career goal is an optional projection of an existing Forge quote, not
+  // another progression record. Never estimate missing materials or rewards.
+  const gearMaterials = [["bones", "Bones"], ["scrap", "Scrap"], ["rune_dust", "Rune Dust"]];
+  function forgeGoal(data) {
+    const amount = value => Number.isSafeInteger(value) && value >= 0;
+    let best = null;
+    for (const item of Array.isArray(data?.equipped) ? data.equipped : []) {
+      if (!item || typeof item.key !== "string" || !item.key || typeof item.name !== "string" ||
+          !item.name.trim() || item.name === item.key || typeof item.slot !== "string" ||
+          !item.slot || item.slot.toLowerCase() === "pet" || !amount(item.stars) ||
+          !amount(item.maxStars) || item.stars >= item.maxStars || item.upgradePreview?.atCap ||
+          typeof item.canUpgrade !== "boolean") continue;
+      const cost = item.upgradePreview?.cost || item.costNext;
+      if (!cost || Object.keys(cost).some(key => !gearMaterials.some(([asset]) => key === asset)) ||
+          !gearMaterials.every(([asset]) => amount(cost[asset]))) continue;
+      const rows = gearMaterials.filter(([asset]) => cost[asset] > 0).map(([asset, label]) => ({
+        asset, label, need: cost[asset], have: item.upgradePreview?.materials?.have?.[asset] ?? data.balances?.[asset]
+      }));
+      if (!rows.length || rows.some(row => !amount(row.have))) continue;
+      const missing = rows.filter(row => row.have < row.need);
+      if (item.canUpgrade !== !missing.length || !missing.length) continue;
+      if (!best || missing.length < best.missing.length) best = {
+        key: item.key, name: item.name.trim(), stars: item.stars + 1, missing
+      };
+    }
+    return best;
+  }
+  function goalActor() {
+    const session = global.__ahAlphaAccountSession;
+    const token = session?.sessionToken || session?.session_token;
+    return token ? "session:" + token : global.Telegram?.WebApp?.initData || session || null;
+  }
+  let forgeGoalActor = null, forgeReadEpoch = 0;
   function observe(path, out) {
-    if (!out || out.ok !== true) return;
+    if (!out || out.ok !== true) {
+      if (path === "/webapp/forge/state") { facts.forgeGoal = null; facts.forge = false; }
+      return;
+    }
     const data = out.data || out;
-    if (path === "/webapp/forge/upgrade") { saved.improved = true; persist(); facts.forge = false; lastProbe = 0; }
-    if (path === "/webapp/forge/state") facts.forge = Array.isArray(data.equipped) && data.equipped.some(it => it.key && it.canUpgrade === true && it.costNext && Number(it.stars) < Number(it.maxStars));
+    if (path === "/webapp/forge/upgrade") { saved.improved = true; persist(); facts.forge = false; facts.forgeGoal = null; ++forgeReadEpoch; lastProbe = 0; }
+    if (path === "/webapp/forge/state") {
+      facts.forgeGoal = forgeGoal(data);
+      forgeGoalActor = goalActor();
+      facts.forge = Array.isArray(data.equipped) && data.equipped.some(it => {
+        if (!it?.key || it.canUpgrade !== true || !it.costNext || !(Number(it.stars) < Number(it.maxStars))) return false;
+        // Match Forge's unresolved companion guard without depending on its optional release.
+        const key = String(it.key).trim(), name = String(it.name || "").trim();
+        return !(String(it.slot || "").toLowerCase() === "pet" &&
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key) &&
+          (!name || name.toLowerCase() === key.toLowerCase()));
+      });
+    }
     if (path === "/webapp/skins") {
       const owned = Array.isArray(data.owned) ? data.owned : [];
       const equipped = data.equipped?.skin || data.active || "default";
@@ -80,7 +127,8 @@
     probing = true; lastProbe = Date.now();
     const paths = [[2, "/webapp/forge/state"], [4, "/webapp/skins"], [8, "/webapp/quests/state"]];
     availabilityPromise = Promise.allSettled(paths.filter(([bit]) => forNextMove || !(saved.seen & bit)).map(async ([, path]) => {
-      try { observe(path, await api(path, {})); } catch (_) { /* unavailable means no discovery */ }
+      const actor = goalActor(), epoch = forgeReadEpoch;
+      try { const out = await api(path, {}); if (actor === goalActor() && (path !== "/webapp/forge/state" || epoch === forgeReadEpoch)) observe(path, out); } catch (_) { /* unavailable means no discovery */ }
     }));
     await availabilityPromise;
     availabilityPromise = null; probing = false;
@@ -92,13 +140,14 @@
     const fact = { forge: "forge", skins: "skin", quests: "daily" }[destination];
     const api = global.S?.apiPost || global.apiPost;
     if (!path || typeof api !== "function") return false;
+    const actor = goalActor(), epoch = forgeReadEpoch;
     try {
       const out = await api(path, {});
-      if (out?.ok !== true) return false;
+      if (actor !== goalActor() || (destination === "forge" && epoch !== forgeReadEpoch) || out?.ok !== true) { if (destination === "forge") { facts.forgeGoal = null; facts.forge = false; } return false; }
       observe(path, out);
       // A confirmed but unavailable option is handled by the route validator.
       return typeof facts[fact] === "boolean";
-    } catch (_) { return false; }
+    } catch (_) { if (destination === "forge") { facts.forgeGoal = null; facts.forge = false; } return false; }
   }
   async function openDestination(destination, options = {}) {
     if (destination === "stats") {
@@ -110,7 +159,8 @@
     if (typeof route?.open !== "function") return false;
     global.HomeNav?.closeAll?.();
     try {
-      const opened = await route.open() !== false;
+      const opened = await (destination === "forge" && options.upgradeKey && typeof route.openUpgrade === "function"
+        ? route.openUpgrade(options.upgradeKey) : route.open()) !== false;
       if (!opened && options.fromHub) global.HomeNav?.openHub?.();
       return opened;
     } catch (error) {
@@ -165,7 +215,7 @@
     if (secondaryScout?.dataset.beat === "32") secondaryScout.remove();
     host.appendChild(card);
   }
-  function reset() { saved = { seen: 0, improved: false }; facts = {}; active = null; paused = false; lastProbe = 0; hide(); try { global.localStorage.removeItem(KEY); } catch (_) {} }
+  function reset() { ++forgeReadEpoch; saved = { seen: 0, improved: false }; facts = {}; active = null; paused = false; lastProbe = 0; hide(); try { global.localStorage.removeItem(KEY); } catch (_) {} }
   function init() {
     const style = document.createElement("style");
     style.textContent = '.ah-scout-context{margin-top:12px;padding:10px;border:1px solid #91e2ff2e;border-radius:14px;background:#08121df0;color:#eef8ff}.ah-scout-context .m-debrief-voice{display:flex;gap:10px;align-items:flex-start}.ah-scout-context .m-debrief-avatar,.ah-scout-context .m-debrief-avatar-fallback{width:44px;height:44px;flex:0 0 44px;border-radius:12px;object-fit:cover}.ah-scout-context .m-debrief-copy{min-width:0}.ah-scout-context .m-report-label{font-size:11px;letter-spacing:.1em;font-weight:900;color:#9fd6ff}.ah-scout-context .m-debrief-line{font-size:13px;line-height:1.4}.ah-context-actions{display:flex;justify-content:flex-end;gap:12px}.ah-context-actions button{min-height:44px;padding:8px 12px;border:0;background:transparent;color:#bdd7e8;cursor:pointer}';
@@ -178,7 +228,7 @@
   }
   global.ContextualDiscovery = { resolve, coreComplete, observe, refresh, go, dismiss, openDestination, reset,
     refreshNextMoveDestination,
-    nextMoveFacts: () => ({ daily: !!facts.daily, forge: !!facts.forge, skin: !!facts.skin }),
+    nextMoveFacts: () => ({ daily: !!facts.daily, forge: !!facts.forge, skin: !!facts.skin, forgeGoal: forgeGoalActor !== null && forgeGoalActor === goalActor() ? facts.forgeGoal || null : null }),
     refreshNextMoveAvailability: () => { facts = {}; return probe(true); }
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true }); else init();

@@ -1126,7 +1126,7 @@
     return "Opening " + (labels[choice.destination || choice.id] || labels[choice.target?.type] || "your selected activity") + "…";
   }
   function activityKey(choice) {
-    return JSON.stringify([choice.id, choice.sourceId, choice.nextMoveKey, choice.target]);
+    return JSON.stringify([choice.id, choice.sourceId, choice.nextMoveKey, choice.target, choice.upgradeGoal]);
   }
   function optionalHubNextMove(scf) {
     return !!(scf?.nextMove && ["daily", "forge", "skins"].includes(scf.nextMove.key));
@@ -1172,8 +1172,17 @@
     var facts = global.ContextualDiscovery?.nextMoveFacts?.() || {};
     if (facts.daily && global.Quests?.open && scf.nextMove?.destination !== "quests") options.push({ id: "quests",
       title: "Visit the Quest Board", detail: "Daily activities are available to explore.", label: "QUEST BOARD" });
-    if (facts.forge && global.Forge?.open && scf.nextMove?.destination !== "forge") options.push({ id: "forge",
-      title: "Strengthen Your Gear", detail: "An equipped item has a confirmed upgrade available.", label: "OPEN FORGE" });
+    if (global.Forge?.open && scf.nextMove?.destination !== "forge") {
+      if (facts.forge) options.push({ id: "forge",
+        title: "Strengthen Your Gear", detail: "An equipped item has a confirmed upgrade available.", label: "OPEN FORGE" });
+      else if (facts.forgeGoal) {
+        var goal = facts.forgeGoal;
+        var shortfall = goal.missing.map(row => (row.need - row.have) + " " + row.label +
+          " (" + row.have + "/" + row.need + ")").join(" · ");
+        options.push({ id: "forge", title: "Upgrade " + goal.name + " to ★" + goal.stars,
+          detail: "Need " + shortfall + ". Review materials in Forge.", label: "REVIEW UPGRADE", upgradeGoal: goal });
+      }
+    }
     if (facts.skin && global.Skins?.open && scf.nextMove?.destination !== "skins") options.push({ id: "skins",
       title: "Change Your Look", detail: "You own another appearance ready to equip.", label: "OPEN SKINS" });
     var extras = options.slice(1);
@@ -1319,7 +1328,7 @@
               nav.tactical = true;
               result = await global.Missions?.openTacticalOps?.({ hubActivity: true });
             } else {
-              result = await global.ContextualDiscovery?.openDestination?.(selected.id, { fromHub: true });
+              result = await global.ContextualDiscovery?.openDestination?.(selected.id, { fromHub: true, upgradeKey: selected.upgradeGoal?.key });
             }
             if (result === false) throw new Error("open");
           } catch (error) {
