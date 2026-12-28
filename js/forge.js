@@ -1350,11 +1350,24 @@
     body.appendChild(section);
   }
 
+  // A companion instance UUID without resolved display metadata is not a trustworthy quote.
+  // Keep canonical named companion rows and every non-PET item unchanged.
+  function unresolvedPetForgeQuote(item) {
+    const key = String(item?.key || "").trim();
+    const name = String(item?.name || "").trim();
+    return String(item?.slot || "").toLowerCase() === "pet" &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key) &&
+      (!name || name.toLowerCase() === key.toLowerCase());
+  }
+
   function renderUpgrade(body) {
-    const eq = (_state && _state.equipped) || [];
+    const equipped = (_state && _state.equipped) || [];
+    const eq = equipped.filter(item => !unresolvedPetForgeQuote(item));
+    if (eq.length !== equipped.length) body.appendChild(el("div", "ah-note", `<div class="ah-section-copy">Companion upgrade details are unavailable. Your companion ownership is unchanged.</div>`));
     const dock = clearDock();
 
     if (!eq.length) {
+      if (equipped.length) return; // Existing blocked quote notice is the truthful empty state.
       body.appendChild(el("div", "ah-note",
         `<div class="ah-kicker">Forge Bench</div>
          <div class="ah-section-title">No equipped items found</div>
@@ -2109,6 +2122,7 @@
     let best = null;
     let fewestMissing = Infinity;
     for (const item of state.equipped) {
+      if (unresolvedPetForgeQuote(item)) continue;
       if (!item?.key || !item.name || !validAmount(item.stars) || !validAmount(item.maxStars) ||
           item.stars >= item.maxStars || item.upgradePreview?.atCap || typeof item.canUpgrade !== "boolean") continue;
       const cost = item.upgradePreview?.cost || item.costNext;
