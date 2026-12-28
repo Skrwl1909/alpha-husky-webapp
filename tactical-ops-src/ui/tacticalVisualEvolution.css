@@ -140,3 +140,11 @@
   #tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-cell.move::after {border-color:Highlight;background:Highlight}
   #tacticalOpsRoot .t-battle.t-visual-evolution[data-projection] .t-target-reticle i {border-color:Highlight}
 }
+
+/* Exact immediate HOLD progress-loss affordance. Preserve threatened-cell art. */
+#tacticalOpsRoot .t-battle .t-cell.move .t-hold-loss-label {
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  pointer-events:none;z-index:1;padding:0 2px;border:1px solid #e0a35c;
+  border-radius:3px;background:#19100bf2;color:#ffdcad;font:700 9px/12px system-ui,sans-serif;
+}
+@media (forced-colors:active){#tacticalOpsRoot .t-battle .t-cell.move .t-hold-loss-label {border-color:CanvasText;background:Canvas;color:CanvasText}}

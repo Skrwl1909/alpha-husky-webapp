@@ -12,7 +12,7 @@ const PROFILE={
   "tactical-ops-src/ui/intentCounterChoice.css": {"sha256":"0a0c195e4b8587ca9056cc40881111b08cd43ad3f38acd1e2f28e52bf1a29484","eol":"LF"},
   "tactical-ops-src/ui/deadRelayArt.css": {"sha256":"3e4b11fc9392f5cfcc95a599b73c25a7953b73696b8f108d9c083756ef01353a","eol":"LF"},
   "tactical-ops-src/ui/tacticalHybrid.css": {"sha256":"8cfca878351a71320c4e9b8298c266907a18feeab04a1b5db641736934aa4300","eol":"LF"},
-  "tactical-ops-src/ui/tacticalVisualEvolution.css": {"sha256":"1635eb69724b01b5251fffe74811d6a1c8964fd838c758828ce4b8b0fb900ed1","eol":"LF"},
+  "tactical-ops-src/ui/tacticalVisualEvolution.css": {"sha256":"dff6b48e1713b50c478086856fd0b3b1b3e978202c6afb3b64ee2101538eea06","eol":"LF"},
   "tactical-ops-src/ui/livingCombat.css": {"sha256":"4f09c409bb61a2345444ea0b4590952e3320c08e39fda10d438486d9b8b9c7cf","eol":"LF"},
   "tactical-ops-src/ui/howlPressure.css": {"sha256":"1a06d3a7bce9ad9f31d786e397ebe0e29da0b79c1ee462ddf09f31baacc68630","eol":"LF"},
   "tactical-ops-src/ui/confirmedSkillFx.css": {"sha256":"8056b569775701e294b2800c039da06e48d41396435b0bca85309b9f05ef761e","eol":"LF"},
@@ -40,7 +40,7 @@ const PROFILE={
     "eol": "CRLF"
   },
   "tactical-ops-src/ui/combatCohesion.css": {
-    "sha256": "ab31e3b9d813c2ef939fdd4fe46023cef862ddc4840549cfc73781a4b03a75fe",
+    "sha256": "e9cf54d476fd17ef89e57ca9d18a1322128d4bb20d43059bcf8309c407c1b7f9",
     "eol": "CRLF"
   },
   "tactical-ops-src/ui/tacticalCampaignOrders.css": {

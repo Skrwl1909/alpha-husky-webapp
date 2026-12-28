@@ -26,8 +26,9 @@ import { legacyCurrencyRewards, parseLootHonors } from "../data/lootHonors";
 import { storyResultTruth } from "./storyResultTruth";
 import { VETERAN_TARGET, veteranRequirement } from "../data/veteran";
 import { FIELD_HONOR, missionContract, REACH_REND_TRADEOFF, withFieldRend } from "../data/fieldContracts";
-import { commandPurpose, fieldResultPurpose, nextFieldContract, fieldRendDecision, type PurposeAction } from "./returnPurpose";
+import { commandPurpose, fieldResultPurpose, nextFieldContract, fieldRendDecision, firstUpgradeSupplyGoal, type PurposeAction } from "./returnPurpose";
 import { battleDecision, objectiveDefeat } from "./battleDecision";
+import { interceptLossAdvice } from "./fieldLossAdvice";
 import { veteranOpportunityView } from "../data/progressionOpportunity";
 import { savedMasteryProof } from "./s3PowerProof";
 import { buildFit, squadChoiceEffect, squadDecisionPrompt, relayHoldApplication, relayHoldDraftGrowth, survivalApplication } from "./fieldcraft";
@@ -1193,6 +1194,12 @@ function Brief({careerOrigin,onCareerBack,onReviewMastery}:{careerOrigin:CareerR
     : canStartFieldContracts && field?.board && field.board.nextRotationAt * 1000 > Date.now() && contracts?.eligibleMissionIds.includes(mission!.missionId));
   const rotationLive = () => Boolean(field?.board && field.board.nextRotationAt * 1000 > Date.now()
     && selectedMissionId && field.board.activeMissionIds.includes(selectedMissionId));
+  // The one-time supply route is independent of rotating Field Contracts.
+  // Show only an existing server offer for a new, ordinary Standard run.
+  const supplyGoal = fieldLoadout && !savedRun && !unresolvedOperation(progression) &&
+    progression?.vnextStartAvailable && selectedDirectiveTier === "standard" &&
+    selectedApproach === "standard" && mission?.missionId === "field-relay-recovery"
+    ? firstUpgradeSupplyGoal(field) : null;
   const canEquipFieldRend = fieldLoadout && canStartFieldContracts && contracts?.enabled && contracts.sidegrade && rotationLive();
   const fieldRend = trialRun?.fieldRend || (resuming ? savedRun?.fieldContext?.fieldRend
     : fieldLoadout && canStartFieldContracts && contracts?.enabled ? contracts.selection : undefined);
@@ -1371,13 +1378,17 @@ function Brief({careerOrigin,onCareerBack,onReviewMastery}:{careerOrigin:CareerR
             ) : <p className={recoverBrief ? "t-recover-failure" : undefined}>{purpose ? <><b>FAIL IF: </b>{purpose.failConditionText}</> : footnote}</p>}
             {fieldContext.lockdownPlan === "crosslink" ? <div className="t-lockdown-rule" role="note"><strong>NORTH → EAST → SOUTH</strong><span>Control is checked at round changes. Move between checkpoints; missing one resets to north.</span></div> : fieldContext.masteryChallenge ? <div className="t-lockdown-rule" role="note"><strong>EXACT TILE ONLY</strong><span>Adjacent allies cannot hold. Enemies within 1 tile interrupt control.</span></div> : null}
             {fieldContext.masteryChallenge || fieldContext.veteranChallenge ? <p className="t-brief-purpose-meta"><b>{purpose?.rewardChallengeText}</b></p> : null}
+            {supplyGoal ? <div className="t-field-contract" aria-label="One-time supply objective">
+              <div className="t-kicker">{supplyGoal.title}</div>
+              <p>{supplyGoal.reason} Upgrade Rustfang Fangs in Forge after the reward is confirmed.</p>
+            </div> : null}
             {fieldContract ? <div className="t-field-contract" aria-label="Mission contract">
-              <div className="t-kicker">FIELD CONTRACT · {fieldContract.name}</div>
+              <div className="t-kicker">OPTIONAL FIELD CONTRACT · {fieldContract.name}</div>
               <p>{contractCompleted ? "Completed · permanent record" : contractEligible ? fieldContract.objective
                 : resuming ? "This run does not count toward Field Contracts."
                 : savedRun ? "Finish your current Field Op before starting a contract run."
                 : !canStartFieldContracts ? "This Field Op does not support contracts."
-                : "Not available on the current rotation."}</p>
+                : "This optional contract is inactive this rotation."}</p>
             </div> : null}
             {replayPick&&replayPick.missionId===mission?.missionId ? <p className="t-brief-purpose-meta">
               {replayModeLabel(replayPick.mode)} · Target: {replaySlotLabel(replayPick.targetSlot)}
@@ -1920,6 +1931,8 @@ function Results({reviewSpecialOps,reviewDevelopment}:{reviewSpecialOps:()=>void
       plate={fieldVictory ? PRESENTATION.resultsPlate : PRESENTATION.operationPlate}
       receipt={recordedFieldResult} milestone={recordedFieldMilestone} pending={progressionCommitPending} error={progressionError}
       failure={failure} consequence={s3Proof}
+      defeatAdvice={recordedFieldResult ? interceptLossAdvice(recordedFieldResult,
+        useBattleStore.getState().confirmedFieldLossSnapshot(recordedFieldResult.runId, recordedFieldResult.missionId)) : null}
       nextObjective={decision?.detail}
       reachRendNext={reachRendNext}
       actions={recordedFieldResult ? <>{decisionActions}

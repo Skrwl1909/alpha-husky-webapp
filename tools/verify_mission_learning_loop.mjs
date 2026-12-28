@@ -1,0 +1,32 @@
+// Pure projection test of the exact shipped private functions; no endpoint calls,
+// no synthetic records persisted. Real signed browser verification is separate.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+const source=readFileSync('js/missions.js','utf8');
+const anchor=source.lastIndexOf('})();');
+assert(anchor>0);
+const window={matchMedia:()=>({matches:true})};
+runInNewContext(source.slice(0,anchor)+'window.missionQA={buildMissionDebriefModel,renderMissionDebriefGate,buildMissionResolveToast,missionRouteHint,renderLastClarity,renderOffer};\n'+source.slice(anchor),{window,document:{},URL,URLSearchParams,console});
+const api=window.missionQA;
+const cases=[];const check=(name,callback)=>{callback();cases.push(name)};
+const fail={title:'Red Static Listening Post',result:'defeat',outcomeTier:'Failed',recoveredRewards:['No rewards Ă˘â‚¬â€ś mission failed.'],rewardMsg:'No rewards Ă˘â‚¬â€ś mission failed.',progressLine:'Recovery secured: 53%',shortfallLine:'Short by: 47%',activePetMatchLabel:'Weak',activePetContribution:'Crow Pup was not a clean fit for Signal Echo.',recommendedStatsText:'INT / LUCK',missedRewards:['Signal cache']};
+const model=(data,extras={})=>api.buildMissionDebriefModel({lastResolve:data,...extras});
+const view=(data,extras={})=>api.renderMissionDebriefGate(model(data,extras));
+check('real legacy failed marker is status, not loot',()=>{const d=model(fail);assert(!d.recoveredText&&d.noRewardStatus);assert.equal(api.buildMissionResolveToast({lastResolve:fail}),null);assert(view(fail).includes('No rewards granted.'));assert(!view(fail).includes('Ă˘'));});
+check('authoritative learning fields remain verbatim',()=>{const html=view(fail);for(const line of [fail.progressLine,fail.shortfallLine,fail.activePetContribution,fail.recommendedStatsText,fail.missedRewards[0],'Pet fit:','Weak'])assert(html.includes(line),line);assert(html.includes('rewards are not guaranteed'));assert(!html.includes('m-debrief-voices'));});
+check('clean failure marker fallback also normalized',()=>{const d={...fail,recoveredRewards:[],rewardMsg:'No rewards — mission failed.'};assert(model(d).noRewardStatus);assert.equal(api.buildMissionResolveToast({lastResolve:d}),null);});
+check('failure receipt with actual XP is not suppressed',()=>{const d={...fail,recoveredRewards:[...fail.recoveredRewards,'XP +3']};assert.equal(model(d).recoveredText,'XP +3');assert(!model(d).noRewardStatus);const t=api.buildMissionResolveToast({lastResolve:d});assert.equal(t.title,'Mission Failed');assert(t.lines.includes('XP +3'));assert(!t.lines.some(x=>/no rewards/i.test(x)));});
+check('fragment award preserved even with no normal reward',()=>{const extras={mapKeyFragmentDrop:{awarded:true,asset:'map_key_fragment'}};assert.equal(model(fail,extras).recoveredText,'Map Key Fragment +1');assert(!model(fail,extras).noRewardStatus);assert(api.buildMissionResolveToast({lastResolve:fail,...extras}).lines.includes('Map Key Fragment +1'));});
+check('no implied reward for false fragment',()=>{const d=model(fail,{mapKeyFragmentDrop:{awarded:false,asset:'map_key_fragment'}});assert(!d.recoveredText&&d.noRewardStatus);});
+check('missing metadata never fabricates guidance or reward',()=>{const d={title:'Unknown',result:'defeat'};const html=view(d);assert(!html.includes('No rewards granted.'));assert(!html.includes('data-mission-route-intel'));assert(!html.includes('Recommended:'));});
+check('numeric recovery fallback supported',()=>{const d={...fail,progressLine:'',shortfallLine:'',progressPercent:42,shortByPercent:58};const m=model(d);assert.equal(m.progressLine,'Recovery secured: 42%');assert.equal(m.shortfallLine,'Short by: 58%');});
+check('partial result grants stay visible and advisory is factual',()=>{const d={...fail,outcomeTier:'Partial Success',recoveredRewards:['XP +7','Bones +10'],rewardMsg:'XP +7 · Bones +10'};const html=view(d);assert(html.includes('Partial success')&&html.includes('XP +7')&&html.includes('Bones +10'));assert(!html.includes('No rewards granted.'));assert.equal(api.buildMissionResolveToast({lastResolve:d}).title,'Partial Success');});
+check('normal clear keeps original success debrief and rewards',()=>{const d={title:'Salvage',result:'victory',outcomeTier:'Success',recoveredRewards:['XP +10','Bones +13']};const html=view(d);assert(html.includes('Mission complete')&&html.includes('m-debrief-voices')&&html.includes('Bones +13')&&!html.includes('data-mission-route-intel'));assert.equal(api.buildMissionResolveToast({lastResolve:d}).title,'Mission Completed');});
+check('critical clear unchanged',()=>{const d={title:'Recovered',result:'victory',outcomeTier:'Critical Success',recoveredRewards:['Item found: Cache']};const html=view(d);assert(html.includes('Critical')||html.includes('Success'));assert.equal(api.buildMissionResolveToast({lastResolve:d}).type,'drop');});
+check('field encounter rough retains scene report and actual evidence',()=>{const d=model(fail);d.encounter={scene:'cache',title:'Buried Supply',tier:'Failed',report:'Returned'};const html=api.renderMissionDebriefGate(d);assert(html.includes('m-field-return')&&html.includes('Field Intel')&&html.includes('No rewards granted.'));assert(!html.includes('m-debrief-voice'));});
+check('history normalizes identical false loot marker',()=>{const html=api.renderLastClarity(fail);assert(html.includes('No rewards granted.'));assert(!html.includes('Ă˘'));});
+check('escape server narrative text',()=>{const d={...fail,activePetContribution:'<script>alert(1)</script>'};assert(view(d).includes('&lt;script&gt;'));assert(!view(d).includes('<script>'));});
+check('offer exposes both canonical attributes without duplicate',()=>{assert.equal(api.missionRouteHint('Pet fit: Weak','Weak','INT / LUCK'),'Pet fit: Weak · Recommended: INT / LUCK');assert.equal(api.missionRouteHint('Recommended: INT / LUCK','Weak','INT / LUCK'),'Recommended: INT / LUCK · Pet fit: Weak');assert.equal(api.missionRouteHint('Pet fit: Strong · Recommended: AGI / LUCK','Strong','AGI / LUCK'),'Pet fit: Strong · Recommended: AGI / LUCK');});
+check('offer no missing-field inventions',()=>{assert.equal(api.missionRouteHint('','',''),'');assert.equal(api.missionRouteHint('',null,'AGI'),'Recommended: AGI');});
+console.log('MISSION_LEARNING_PROJECTION_PASS',cases.length,cases);

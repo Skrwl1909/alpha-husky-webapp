@@ -148,6 +148,7 @@ interface UiBattle {
   selectedMasteryChallenge: "relay-lockdown-v1" | null;
   currentFieldContext: FieldContext | null;
   fieldResult: FieldResult | null;
+  confirmedFieldLossSnapshot: (runId: string, missionId: string) => import("../ui/fieldLossAdvice").ConfirmedLossSnapshot | null;
   fieldMilestone: FieldLegacyMilestone | null;
   campaignResult: CampaignResult | null;
   originConfirmedCommanderDefeat: string | null;
@@ -1196,6 +1197,17 @@ export const useBattleStore = create<Store>((set, get) => {
     selectedMasteryChallenge: null,
     currentFieldContext: null,
     fieldResult: null,
+    confirmedFieldLossSnapshot: (runId, missionId) => {
+      const current = get();
+      // A receipt restored after losing the response may have no matching
+      // authoritative terminal snapshot. In that case give no new diagnosis.
+      if (current.screen !== "results" || current.progressionCommitPending ||
+          current.currentRunKey !== runId || current.selectedMissionId !== missionId ||
+          current.fieldResult?.runId !== runId || current.fieldResult.missionId !== missionId ||
+          current.fieldResult.victory || recoverView?.runId !== runId || recoverView.battle.outcome !== "defeat")
+        return null;
+      return { runId, missionId, battle: recoverView.battle };
+    },
     fieldMilestone: null,
     campaignResult: null,
     originConfirmedCommanderDefeat: null,

@@ -27,6 +27,10 @@
     if (fs.state === "COMPLETED" && fs.world_discovery === "pending") return 64;
     if (fs.state !== "COMPLETED" || !payload?.eligible || payload.ok === false || payload.show === false || !camp) return 0;
     if (!camp.markLeft) {
+      // A confirmed active ordinary mission owns the current objective.
+      // Do not tell the player to start a different legacy campaign lead
+      // on Command or Missions while their actual mission is waiting.
+      if (context.activeMission && !context.campaignOpen) return 0;
       if (camp.playerDirective || context.campaignOpen) return 16;
       return 8;
     }
@@ -49,8 +53,11 @@
     if (!fresh || document.visibilityState === "hidden" || global.Awakening?.isOpen?.() || global.Oath?.isOpen?.()) { hide(); return; }
     const campaignOpen = !!visible("campaignBack");
     const inputs = global.StoryDelivery?.gatherInputs?.();
+    const nextMove = global.StoryDelivery?.getState?.()?.nextMove;
+    const activeMission = nextMove?.destination === "mission" &&
+      typeof nextMove.key === "string" && /^mission:.+:(READY|RUNNING)$/.test(nextMove.key);
     const beat = resolve(inputs, {
-      campaignOpen, handoff: read("ah.sd.markHandoffConsumed.v1"),
+      campaignOpen, activeMission, handoff: read("ah.sd.markHandoffConsumed.v1"),
       discovery: read("ah.sd.tacticalDiscovery.v1"), participated: !!(consumed & 31)
     });
     if (active !== beat) { active = 0; hide(); }

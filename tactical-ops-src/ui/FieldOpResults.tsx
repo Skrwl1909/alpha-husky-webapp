@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Check, Shield, AlertTriangle, ShieldCheck, Hammer, ArrowRight } from "lucide-react";
 import type { FieldResult } from "../data/fieldOps";
 import { fieldResultPurpose } from "./returnPurpose";
+import type { FieldLossAdvice } from "./fieldLossAdvice";
 import { masteryDef } from "../data/packMastery";
 import { veteranReceiptReason } from "../data/progressionOpportunity";
 import { recordedImpact } from "./afterActionImpact";
@@ -89,12 +90,13 @@ function NextForgeUpgrade() {
 
 /** Presentation only. Receipt ownership is checked by Results before passing it here. */
 export function FieldOpResults({ victory, missionName, plate, receipt, milestone, pending, error, failure,
-  consequence, nextObjective, reachRendNext, actions, children }: {
+  consequence, nextObjective, reachRendNext, actions, children, defeatAdvice }: {
   victory: boolean; missionName: string; plate: string; receipt: FieldResult | null; milestone: FieldLegacyMilestone | null;
   pending: boolean; error: string | null; failure: string;
   consequence: { label: string; detail: string } | null;
   nextObjective?: string;
   reachRendNext?: string;
+  defeatAdvice?: FieldLossAdvice | null;
   actions: ReactNode; children: ReactNode;
 }) {
   const enhanced = parseLootHonors(receipt?.lootAndHonors,receipt?.runId??null,receipt?.missionId??null,receipt?.victory===true);
@@ -164,6 +166,12 @@ export function FieldOpResults({ victory, missionName, plate, receipt, milestone
       </OperationPlate>}
     <OperationRecord state={state} icon={receipt ? <Check aria-hidden="true" /> : state === "failed" ? <AlertTriangle aria-hidden="true" /> : <Shield aria-hidden="true" />} />
     {state === "failed" ? <p className="t-fr-error" role="alert">{error}</p> : null}
+    {receipt && !receipt.victory && defeatAdvice ? <section className="t-fr-consequence" aria-label="Recorded tactical learning" data-field-loss-intel="courier">
+      <span className="t-kicker">FIELD INTEL · COURIER ESCAPE</span>
+      <strong>{defeatAdvice.evidence}</strong>
+      <p>{defeatAdvice.action}</p>
+      {defeatAdvice.kit.length ? <><small>DEPLOYED KIT · FOR REFERENCE</small>{defeatAdvice.kit.map(line=><p key={line}>{line}</p>)}</> : null}
+    </section> : null}
     {receipt && enhanced.state !== "confirmed" ? <section className="t-fr-consequence" aria-label="Character payout">
       {payout ? <div className="t-loot-heading t-field-reward-heading"><ShieldCheck aria-hidden="true"/><div><span>CONFIRMED PAYOUT</span><h2>OPERATION REWARDS</h2></div></div>
         : <span className="t-kicker">{tacticalOnly ? "TACTICAL RESULT" : "CHARACTER PAYOUT"}</span>}

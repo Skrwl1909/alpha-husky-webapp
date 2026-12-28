@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+const src=readFileSync('js/missions.js','utf8'), i=src.lastIndexOf('})();'), window={matchMedia:()=>({matches:true})};
+runInNewContext(src.slice(0,i)+'window.qa={missionRouteLoot,buildMissionDebriefModel,renderMissionDebriefGate,renderLastClarity};'+src.slice(i),{window,document:{},URL,URLSearchParams,console});
+const q=window.qa, actual={title:'Scrapline Salvage',outcomeTier:'Success',result:'victory',recoveredRewards:['+10 XP','+14 Bones'],lootMsg:'\nÄ‘Ĺşâ€ťÂ§ Materials: +74 Bones, +5 Scrap'};
+const model=x=>q.buildMissionDebriefModel({lastResolve:x});
+const view=x=>q.renderMissionDebriefGate(model(x));
+function expect(x,expected){assert.equal(model(x).routeLootText,expected); for(const html of [view(x),q.renderLastClarity(x)]) {if(expected){assert(html.includes('Route loot'));assert(html.includes(expected));} else assert(!html.includes('data-mission-route-loot'));}}
+expect(actual,'+74 Bones · +5 Scrap');
+assert.equal(model(actual).recoveredText,'+10 XP - +14 Bones');
+expect({...actual,lootMsg:'Materials: +14 Bones, +2 Rune Dust, +1 Fangs Shard'},'+14 Bones · +2 Rune Dust · +1 Fangs Shard');
+expect({...actual,outcomeTier:'Critical Success'},'+74 Bones · +5 Scrap');
+expect({...actual,lootMsg:'\nNo extra loot this time.'},'');
+expect({...actual,lootMsg:'Materials: +5 Scrap\nBonus find: +1 Sword'},'+5 Scrap');
+expect({...actual,lootMsg:'Chance 25% Materials: +5 Scrap or +1 Sword'},'');
+expect({...actual,lootMsg:'Materials: +5 Scrap\nMaterials: +8 Scrap'},'');
+expect({...actual,lootMsg:'Materials: +5 Scrap, +0 Rune Dust'},'');
+expect({...actual,eliteMissionReport:{}},'');
+expect({...actual,result:'defeat',outcomeTier:'Failed'},'');
+expect({...actual,outcomeTier:'Partial Success',lootMsg:'Recovered: +5 Scrap',recoveredRewards:['+4 XP','+5 Bones','+5 Scrap']},'');
+expect({...actual,recoveredRewards:[]},'');
+expect({...actual,lootMsg:'Materials: +7 Unknown'},'');
+expect({...actual,lootMsg:'Materials: +7 Scrap<script>'},'');
+let field=model(actual);field.encounter={scene:'cache',title:'Cache',tier:'Success',report:'Returned'};assert(q.renderMissionDebriefGate(field).includes('+74 Bones · +5 Scrap'));
+console.log('MISSION_ROUTE_LOOT_PROJECTION_PASS 16');

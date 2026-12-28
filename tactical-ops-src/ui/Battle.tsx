@@ -1,3 +1,4 @@
+import { holdProgressMoveWarnings } from "./holdMoveDecision";
 import {useCombatFxV3} from "./combatFxV3/useCombatFxV3";
 import {tacticalHybridEnabled,useTacticalMotionPolicy,useTacticalHybridLens} from "./combatPresentation/TacticalHybrid";
 import {InitiativeStrip} from "./combatFxV2/InitiativeStrip";
@@ -55,7 +56,9 @@ import { missionLiveProgress, objectiveDirective, recoverGuidance } from "./miss
 import { fieldWindow } from "../data/livingBattlefield";
 import { confirmedRunCombatPower } from "./runCombatPower";
 import { skillEffectView } from "./skillEffectView";
+import { breaksNoHealGoal, noHealDecision, NO_HEAL_CONSEQUENCE } from "./noHealDecision";
 import { supportCooldownExtra } from "../combat/missionRules";
+import { courierExitDecision } from "./courierExitDecision";
 
 const PRESENTATION = {
   battlefield: "/images/tactical_ops/presentation/tactical_ops_battlefield_backdrop.png",
@@ -650,8 +653,18 @@ function StatusStrip({historical}:{historical:boolean}) {
   );
 }
 
-function ObjectiveChip() {
+function useNoHealGoal(battle: ReturnType<typeof useBattleStore.getState>["battle"]) {
+  const missionId = useBattleStore(s=>s.selectedMissionId);
+  const field = useBattleStore(s=>s.progression?.fieldOps);
+  const context = useBattleStore(s=>s.currentFieldContext);
+  const runId = useBattleStore(s=>s.currentRunKey);
+  const practice = useBattleStore(s=>s.chapterMode || s.selectedTrialLevel!==null || !!s.replayRun || !!s.lastHowl);
+  return noHealDecision(battle,getMissionDef(missionId),field,context,runId,practice);
+}
+
+function ObjectiveChip({ holdMoveLoss = 0 }: { holdMoveLoss?: number }) {
   const battle = useBattleStore((s) => s.battle);
+  const noHealGoal = useNoHealGoal(battle);
   const [expanded, setExpanded] = useState(false);
   const displayedHp = useBattleStore(s=>s.displayHp);
   const busy = useBattleStore(s=>s.busy);
@@ -735,6 +748,7 @@ function ObjectiveChip() {
     ? battle.units.find(u=>u.id===objective.targetId&&!u.defeated) : undefined;
   const courierSlowed=!!courier&&!busy&&courier.statuses.some(s=>s.type==="SPD_DOWN");
   const courierHp=courier?`${displayedHp[courier.id]??courier.hp}/${courier.maxHp} HP`:null;
+  const escapeCue = !busy ? courierExitDecision(battle) : null;
   const courierInfo=courier&&courierHp?`Courier: ${courierHp}${courierSlowed?", slowed":""}. `:"";
   const count=objective?.type==="SURVIVE"&&battle.outcome==="ongoing"
     ? Math.max(0,objective.duration-objective.progress) : null;
@@ -745,7 +759,8 @@ function ObjectiveChip() {
   },null):null;
   const survivalInfo=wounded?`Lowest relative health: ${wounded.name}, ${wounded.hp}/${wounded.maxHp} HP. `:"";
   const detailsRound=count&&count>0?`${count} ${count===1?"round":"rounds"} left. `:"";
-  const detail = training ? trainingCue?.copy || trainingEncounter?.teaching || "" : `${holderInfo}${courierInfo}${detailsRound}${survivalInfo}${directive.action}${body && objective?.type !== "RECOVER" ? ` ${body}` : ""}${extras ? ` · ${extras}` : ""}`;
+  const holdMoveInfo = holdMoveLoss > 0 ? `Moves marked −${holdMoveLoss} reset your HOLD progress immediately. Other legal moves preserve current control; enemies may still contest it. ` : "";
+  const detail = training ? trainingCue?.copy || trainingEncounter?.teaching || "" : `${holdMoveInfo}${noHealGoal ? noHealGoal.detail + " " : ""}${holderInfo}${courierInfo}${escapeCue ? escapeCue.detail + " " : ""}${detailsRound}${survivalInfo}${directive.action}${body && objective?.type !== "RECOVER" ? ` ${body}` : ""}${extras ? ` · ${extras}` : ""}`;
   // Keep the task distinct from its live state in the fixed mobile HUD card.
   // The longer objective and rules remain available in the existing details.
   const heading = !training && objective?.type === "RECOVER"
@@ -754,13 +769,13 @@ function ObjectiveChip() {
   const summary = training ? trainingCue?.title || "DEFEAT HOSTILES"
     : objective?.type === "RECOVER" && objective.completed ? "OBJECTIVE COMPLETE"
     : objective?.type === "INTERCEPT"
-      ? courierHp ? `${courierHp}${courierSlowed?" · SLOWED":""}` : liveGoal === "COURIER STOPPED" || liveGoal === "COURIER ESCAPED" ? liveGoal : "BEFORE THE EXIT"
-      : count!==null ? `${count} ${count===1?"ROUND":"ROUNDS"} LEFT` : directive.status;
+      ? courierHp ? escapeCue ? `${escapeCue.compact} · ${courierHp}` : `${courierHp}${courierSlowed?" · SLOWED":""}` : liveGoal === "COURIER STOPPED" || liveGoal === "COURIER ESCAPED" ? liveGoal : "BEFORE THE EXIT"
+      : count!==null ? `${count} ${count===1?"ROUND":"ROUNDS"} LEFT` : holdMoveLoss>0 ? `−${holdMoveLoss} = RESET` : directive.status;
   return (
-    <button type="button" title={expanded ? detail : undefined} className={`t-obj-chip t-hud-card ${training ? "is-training" : ""} ${expanded ? "is-expanded" : ""}`} onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} aria-label={`Mission objective: ${liveGoal || title}. ${expanded ? detail + " Tap to close details." : summary + ". Tap for details."}`}>
-      <span className="t-hud-v3-kicker">{training ? "Training objective" : "Mission objective"}</span>
+    <button type="button" title={expanded ? detail : undefined} className={`t-obj-chip t-hud-card ${training ? "is-training" : ""} ${expanded ? "is-expanded" : ""}`} onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} aria-label={`Mission objective: ${liveGoal || title}. ${expanded ? detail + " Tap to close details." : summary + ". " + (noHealGoal?.detail ?? "") + " Tap for details."}`}>
+      <span className="t-hud-v3-kicker">{training ? "Training objective" : noHealGoal?.kicker ?? "Mission objective"}</span>
       <strong>{heading}</strong>
-      <span className="t-objective-summary" key={heading + summary} data-objective-state={objective?.type === "HOLD" ? summary : undefined}>{summary}</span>
+      <span className="t-objective-summary" key={heading + summary} data-objective-state={objective?.type === "HOLD" ? summary : undefined} data-courier-exit-state={escapeCue?.state}>{summary}</span>
       <span className="t-objective-detail">{detail}</span>
       <ChevronDown className="t-hud-v3-chevron" aria-hidden="true" />
       <span className="t-objective-directive">{directive.status}</span>
@@ -784,6 +799,7 @@ function ObjectiveChip() {
 
 function SkillHud({ actionStates, usedSkillId, counters, historicalReplay }: { historicalReplay: boolean; actionStates: ReturnType<typeof deriveBattlePresentation>["actions"]; usedSkillId: string | null; counters: ReadonlyMap<string, readonly string[]> }) {
   const battle = useBattleStore((s) => s.battle);
+  const noHealGoal = useNoHealGoal(battle);
   const busy = useBattleStore((s) => s.busy);
   const selectSkill = useBattleStore((s) => s.selectSkill);
   const selectRecover = useBattleStore((s) => s.selectRecover);
@@ -826,7 +842,8 @@ function SkillHud({ actionStates, usedSkillId, counters, historicalReplay }: { h
           ? resolveSkillTargets(battle.units, actor, sk) : null;
         const teammates = coverage?.filter(u => u.id !== actor?.id).map(u => u.name) ?? [];
         const coverageText = coverage ? (teammates.length ? `In range: you and ${teammates.join(", ")}` : "Only you in range") : null;
-        const caption = coverage ? (coverage.length === 1 ? "SELF" : `${coverage.length} UNITS`) : reason === "CANCEL" ? "AIMING" : reason;
+        const noHealCost = !historicalReplay && allyTurn && (reason === "READY" || reason === "CANCEL") && breaksNoHealGoal(noHealGoal,sk);
+        const caption = noHealCost ? "NO-HEAL ✕" : coverage ? (coverage.length === 1 ? "SELF" : `${coverage.length} UNITS`) : reason === "CANCEL" ? "AIMING" : reason;
         const tier = sk && actor ? combatTier(actor, sk.id) : "base";
         const rankLabel = sk && actor ? skillRankLabel(actor, sk.id) : null;
         const effect = sk && actor ? skillEffectView(sk, actor.growth,
@@ -840,9 +857,10 @@ function SkillHud({ actionStates, usedSkillId, counters, historicalReplay }: { h
             className={`t-act t-growth-${tier} ${on ? "on" : ""} ${cooling ? "cooling" : ""} ${presentation ? `kind-${presentation.archetype} fx-${presentation.effectClass}` : ""}`}
             disabled={!allyTurn || !sk || !!cooling}
             data-counter-ready={counter || undefined}
+            data-no-heal-cost={noHealCost || undefined}
             aria-pressed={!!on}
-            aria-label={sk ? `${sk.slot} ${sk.name}. ${rankLabel ? rankLabel + ". " : ""}${reason === "CANCEL" ? "Targeting. Tap again to cancel" : reason}. ${effectText}${counter ? ". Can interrupt an incoming attack if control lands" : ""}${coverageText ? `. ${coverageText}` : ""}` : `Empty slot A${i + 1}`}
-            title={[effectText, coverageText].filter(Boolean).join(" · ") || undefined}
+            aria-label={sk ? `${sk.slot} ${sk.name}. ${rankLabel ? rankLabel + ". " : ""}${reason === "CANCEL" ? "Targeting. Tap again to cancel" : reason}. ${effectText}${counter ? ". Can interrupt an incoming attack if control lands" : ""}${coverageText ? `. ${coverageText}` : ""}${noHealCost ? `. ${NO_HEAL_CONSEQUENCE}` : ""}` : `Empty slot A${i + 1}`}
+            title={[effectText, coverageText, noHealCost ? NO_HEAL_CONSEQUENCE : null].filter(Boolean).join(" · ") || undefined}
             onClick={() => {
               if (!sk) return;
               unlockAudio();
@@ -855,7 +873,7 @@ function SkillHud({ actionStates, usedSkillId, counters, historicalReplay }: { h
             </span>
             <ActionArt src={sk ? tacticalActionImageForSkill(sk.id) : null} archetype={presentation?.archetype} />
             <span className="name">{sk?.name ?? "—"}</span>
-            <span className="meta" data-action-state={reason} data-squad-coverage={coverage?.length}>{counter ? <Radio aria-hidden="true" /> : null}{caption}</span>
+            <span className="meta" data-action-state={reason} data-squad-coverage={coverage?.length} style={noHealCost ? {color:"#ffc68b"} : undefined}>{counter ? <Radio aria-hidden="true" /> : null}{caption}</span>
           </button>
         );
       })}
@@ -962,6 +980,7 @@ export function BattleScreen() {
   const fieldArt = missionBattlefield(mission).art;
   const sceneArt = deadRelayArt(fieldArt, relit);
   const historicalReplay=useBattleStore(s=>!!s.replayRun);
+  const courierEscape = useMemo(() => !historicalReplay && !busy ? courierExitDecision(battle) : null, [historicalReplay,busy,battle]);
   const hybrid=!historicalReplay&&tacticalHybridEnabled();
   const standardHybrid=useTacticalMotionPolicy(hybrid);
   const tacticalField=useRef<HTMLDivElement>(null);
@@ -1005,6 +1024,9 @@ export function BattleScreen() {
     () => new Set(moveCellsNow().map((c) => cellKey(c.c, c.r))),
     [units, activeId, mode, busy, actionSkillId],
   );
+  const holdMoveWarnings = useMemo(() => !historicalReplay && !lastHowl && mission?.activity === "FIELD_OP" && !busy
+    ? holdProgressMoveWarnings(battle,moveCellsNow()) : new Map<string,number>(), [historicalReplay,lastHowl,mission,busy,battle]);
+  const holdMoveLoss = holdMoveWarnings.values().next().value ?? 0;
   const training = onboardingEnabled && !mission && !lastHowl;
   const presentation = deriveBattlePresentation({ battle, deadAirPhase:deadAir?.phase, activeRulesetVersion, busy, threats: pendingThreats, combatMoment, combatFx, consequences, floats, banner, mission, onboardingStageId: training ? onboardingStageId : null });
   // One visual wind-up per confirmed caster, even when a support skill
@@ -1097,7 +1119,7 @@ export function BattleScreen() {
     >
       <CounterstrikeSignal/>
       <header className="t-top t-battle-hud-rail" data-last-howl={lastHowl ? "true" : undefined} aria-label="Battle status and mission">
-        {!lastHowl ? <ObjectiveChip /> : null}
+        {!lastHowl ? <ObjectiveChip holdMoveLoss={holdMoveLoss}/> : null}
         <StatusStrip historical={historicalReplay} />
         {lastHowl ? <LastHowlHud view={lastHowl} /> : null}
         {fxV2Mode !== "off" ? <InitiativeStrip /> : null}
@@ -1142,6 +1164,9 @@ export function BattleScreen() {
               return <i key={`g-${c}-${r}`} style={{ left: `${pos.x}%`, top: `${pos.y}%` }} />;
             })}
           </div>
+          {courierEscape && courierEscape.route.length>1 ? <svg className="t-courier-open-route" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="One shortest currently free route from the courier to its exit; other routes may exist" data-courier-route-state={courierEscape.state}>
+            <polyline points={courierEscape.route.map(cell=>{const p=fieldPercent(cell.c,cell.r);return `${p.x},${p.y}`}).join(" ")} />
+          </svg> : null}
           {lastHowl?.eliteEntries.map(({ c, r }) => {
             const pos = fieldPercent(c, r);
             return <span key={cellKey(c, r)} className="t-last-howl-entry" aria-hidden="true" style={{ left: `${pos.x}%`, top: `${pos.y}%` }} />;
@@ -1204,7 +1229,7 @@ export function BattleScreen() {
           })() : null}
           {objective?.type === "INTERCEPT" ? (() => {
             const pos = fieldPercent(objective.exit.c, objective.exit.r);
-            return <div className="t-terminal is-courier-exit" style={{ left: `${pos.x}%`, top: `${pos.y}%` }} role="img" aria-label="Mission objective: courier escape exit"><LogOut aria-hidden="true" /><span>EXIT</span></div>;
+            return <div className="t-terminal is-courier-exit" data-courier-route-state={courierEscape?.state} style={{ left: `${pos.x}%`, top: `${pos.y}%` }} role="img" aria-label={`Mission objective: courier escape exit${courierEscape ? ". " + courierEscape.summary : ""}`}><LogOut aria-hidden="true" /><span>EXIT</span></div>;
           })() : null}
           {reinforcement?.telegraphed && !reinforcement.spawned ? (() => {
             const pos = fieldPercent(reinforcement.spawn.c, reinforcement.spawn.r);
@@ -1216,20 +1241,22 @@ export function BattleScreen() {
             const key = cellKey(c, r);
             if (!presentation.interactive || !moves.has(key)) return null;
             const pos = fieldPercent(c, r);
+            const holdReset = holdMoveWarnings.get(key);
             return (
               <button
                 key={key}
                 type="button"
                 className="t-cell move"
                 data-threatened={presentation.danger.has(key) || undefined}
+                data-hold-reset={holdReset || undefined}
                 style={{ left: `${pos.x}%`, top: `${pos.y}%`, ...cellTouchStyle(r, GRID_COLS, GRID_ROWS) } as CSSProperties}
-                aria-label={`Move to ${c},${r}${presentation.danger.has(key) ? ". Threatened cell" : ""}`}
+                aria-label={`Move to ${c},${r}${presentation.danger.has(key) ? ". Threatened cell" : ""}${holdReset ? `. Resets ${holdReset} HOLD progress` : ""}`}
                 onClick={(e) => {
                   e.stopPropagation();
                   unlockAudio();
                   selectCell(c, r);
                 }}
-              />
+              >{holdReset ? <span className="t-hold-loss-label" aria-hidden="true">−{holdReset}</span> : null}</button>
             );
           })}
           {units

@@ -45,6 +45,11 @@ try {
    const acceptedCourier=await page.evaluate(()=>{const b=fixture.store.getState().battle;return b.units.find(u=>u.id===b.objective.targetId)});
    const cue=page.locator('.t-obj-chip .t-objective-summary');
    assert.match(await cue.innerText(),new RegExp(`${acceptedCourier.hp}/${acceptedCourier.maxHp} HP`));
+   const route=page.locator('.t-courier-open-route');
+   assert.equal(await route.count(),1,'one currently open route, no prediction overlay duplication');
+   assert.equal(await route.evaluate(n=>getComputedStyle(n).pointerEvents),'none');
+   assert((await route.locator('polyline').getAttribute('points')).split(' ').length>=2);
+   assert.match(await route.getAttribute('aria-label'),/currently free route.*other routes may exist/);
    const marker=page.locator('.t-threat-tile-v2').first(),before=await marker.getAttribute('style');
    await page.getByRole('button',{name:'Move to 3,1',exact:true}).click();
    assert.equal(await page.evaluate(()=>fixture.store.getState().battle.units.find(u=>u.id==='alpha').c),3);

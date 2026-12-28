@@ -557,6 +557,39 @@ function resolveMissionDuelBossAssetVisual(payload, last, enemyBlock) {
     return text ? [text] : [];
   }
 
+  // A settled failure's legacy "No rewards ... mission failed" text is outcome
+  // metadata, not an item. Keep every actual granted reward/fragment intact.
+  function isMissionNoRewardStatus(value, tone) {
+    return tone === "failed" && /^no rewards(?:[.!]?| granted[.!]?|[^\r\n]*mission failed[.!]?)$/i.test(textOrEmpty(value));
+  }
+
+  // Standard victory receipts list rolled materials separately from base XP/Bones
+  // and structured bonus grants. Only the canonical settled Materials line is
+  // projected here; elite/partial already include equivalent structured rewards.
+  function missionRouteLoot(last, tone) {
+    if (!["success", "critical"].includes(tone) || !normalizeRewardList(last?.recoveredRewards).length
+        || last?.eliteMissionReport || last?.eliteOperation || last?.elite_mission_report || last?.elite_operation) return [];
+    const raw = textOrEmpty(last?.lootMsg || last?.loot_msg);
+    const materialLines = raw.split(/\r?\n/).map(line => line.match(/(?:^|\s)Materials:\s*(.+)$/)).filter(Boolean);
+    if (materialLines.length !== 1) return [];
+    const labels = materialLines[0][1].split(",").map(label => label.trim());
+    // Match the deployed material-roll formatter, without interpreting bonus,
+    // chance, no-loot, and miss text as actual awards.
+    return labels.every(label => /^\+[1-9]\d* (?:Bones|Scrap|Rune Dust|(?:Weapon|Armor|Fangs|Cloak|Collar|Helmet|Ring|Offhand|Gloves) Shard)$/.test(label))
+      ? labels : [];
+  }
+
+  function missionRecoveredLines(last, tone) {
+    const explicit = normalizeRewardList(last?.recoveredRewards);
+    const values = explicit.length ? explicit : [
+      ...normalizeRewardList(last?.rewardMsg || last?.reward_msg),
+      ...normalizeRewardList(last?.lootMsg || last?.loot_msg),
+      ...normalizeRewardList(last?.tokenLootMsg || last?.token_loot_msg),
+    ];
+    return { lines: values.filter(line => !isMissionNoRewardStatus(line, tone)),
+      noRewardStatus: values.some(line => isMissionNoRewardStatus(line, tone)) };
+  }
+
   function splitLastResolveRewards(list) {
     const baseRewards = [];
     const eventRewards = [];
@@ -655,17 +688,22 @@ function resolveMissionDuelBossAssetVisual(payload, last, enemyBlock) {
     if (fragmentDrop?.awarded === true && String(fragmentDrop.asset || "") === "map_key_fragment") {
       pushMissionToastLine(lines, "Map Key Fragment +1");
     }
-    parseMissionRewardTextToLines(lines, last?.recoveredRewards);
-    if (!lines.length) parseMissionRewardTextToLines(lines, last?.rewardMsg || last?.reward_msg);
-    if (!lines.length) parseMissionRewardTextToLines(lines, last?.lootMsg || last?.loot_msg);
+    const tone = normalizeOutcomeTone(normalizeOutcomeTier(last));
+    const parse = value => parseMissionRewardTextToLines(lines,
+      normalizeRewardList(value).filter(line => !isMissionNoRewardStatus(line, tone)));
+    parse(last?.recoveredRewards);
+    if (!lines.length) parse(last?.rewardMsg || last?.reward_msg);
+    if (!lines.length) parse(last?.lootMsg || last?.loot_msg);
     const signalDelta = extractMissionSignalDelta(payload);
     if (signalDelta > 0) pushMissionToastLine(lines, `Signal Power +${signalDelta}`);
-    const tone = normalizeOutcomeTone(normalizeOutcomeTier(last));
-    const title = tone === "failed" ? "Mission Resolved" : "Mission Completed";
+    const title = tone === "failed" ? "Mission Failed" : tone === "partial" ? "Partial Success" : "Mission Completed";
     if (!lines.length) {
       const fallback = textOrEmpty(last?.rewardMsg || last?.reward_msg || last?.lootMsg || last?.loot_msg);
-      if (fallback) pushMissionToastLine(lines, fallback);
+      if (fallback && !isMissionNoRewardStatus(fallback, tone)) pushMissionToastLine(lines, fallback);
     }
+    // The Field Debrief explains a failure. Do not emit a congratulatory
+    // progress/drop toast when the server confirms that nothing was recovered.
+    if (tone === "failed" && !lines.length) return null;
     return {
       title,
       type: lines.some((line) => /^Item found:/i.test(line)) ? "drop" : "success",
@@ -708,14 +746,8 @@ function resolveMissionDuelBossAssetVisual(payload, last, enemyBlock) {
       "Field Operation"
     );
     const outcome = missionDebriefOutcome(last);
-    const recoveredRewards = normalizeRewardList(last?.recoveredRewards);
-    const fallbackRewards = [];
-    if (!recoveredRewards.length) {
-      fallbackRewards.push(...normalizeRewardList(last?.rewardMsg || last?.reward_msg));
-      fallbackRewards.push(...normalizeRewardList(last?.lootMsg || last?.loot_msg));
-      fallbackRewards.push(...normalizeRewardList(last?.tokenLootMsg || last?.token_loot_msg));
-    }
-    const rewards = recoveredRewards.length ? recoveredRewards.slice() : fallbackRewards;
+    const recovered = missionRecoveredLines(last, outcome.tone);
+    const rewards = recovered.lines.slice();
     const fragmentDrop = (resultData && typeof resultData === "object") ? (resultData.mapKeyFragmentDrop || resultData.map_key_fragment_drop) : null;
     if (fragmentDrop?.awarded === true && String(fragmentDrop.asset || "") === "map_key_fragment") {
       rewards.push("Map Key Fragment +1");
@@ -738,6 +770,16 @@ function resolveMissionDuelBossAssetVisual(payload, last, enemyBlock) {
       outcome: outcome.label,
       outcomeTone: outcome.tone,
       recoveredText: rewards.join(" - "),
+      routeLootText: missionRouteLoot(last, outcome.tone).join(" · "),
+      noRewardStatus: recovered.noRewardStatus && rewards.length === 0,
+      // This is the returned resolution, not an estimated success chance or
+      // a claim that one factor alone caused a loss.
+      progressLine: outcome.rough ? normalizeProgressLine(last) : "",
+      shortfallLine: outcome.rough ? normalizeShortfallLine(last) : "",
+      petFit: outcome.rough ? normalizePetMatchLabel(last) : "",
+      petContribution: outcome.rough ? textOrEmpty(last?.activePetContribution || last?.petAssistLine) : "",
+      recommended: outcome.rough ? normalizeRecommendedLine(last) : "",
+      missedText: outcome.rough ? normalizeRewardList(last?.missedRewards).join(" · ") : "",
       scoutLine: missionDebriefPick(scoutPack, seedText, "scout"),
       wardenLine: missionDebriefPick(wardenPack, seedText, "warden"),
       scoutAvatar,
@@ -778,6 +820,23 @@ function resolveMissionDuelBossAssetVisual(payload, last, enemyBlock) {
     const m = model || buildMissionDebriefModel(_state) || { visible: true, missionName: "Field Operation", outcome: "Resolved", recoveredText: "", scoutLine: "Hostile trace cleared. Route is safe for now.", wardenLine: "Clean return. The Pack marks this one." };
     const tone = textOrEmpty(m?.outcomeTone) || "success";
     const recovered = textOrEmpty(m?.recoveredText);
+    const rough = tone === "failed" || tone === "partial";
+    const routeIntel = rough && (m?.progressLine || m?.shortfallLine || m?.petFit || m?.petContribution || m?.recommended || m?.missedText);
+    const details = routeIntel ? `
+      <div class="m-report-section" data-mission-route-intel>
+        <div class="m-report-label">Field Intel</div>
+        <div class="m-report-values">${esc([m?.progressLine, m?.shortfallLine].filter(Boolean).filter((line, i, a) => a.indexOf(line) === i).join(" · "))}</div>
+        ${m?.petFit ? `<div class="m-report-line">Pet fit: <b>${esc(m.petFit)}</b></div>` : ""}
+        ${m?.petContribution ? `<div class="m-report-line">${esc(m.petContribution)}</div>` : ""}
+        ${m?.recommended ? `<div class="m-report-line">${esc(m.recommended)}</div>` : ""}
+        ${m?.missedText ? `<div class="m-report-line">Missed: ${esc(m.missedText)}</div>` : ""}
+      </div>` : "";
+    const haul = recovered || (m?.noRewardStatus ? "No rewards granted." : "");
+    const routeLoot = textOrEmpty(m?.routeLootText);
+    const routeLootSection = routeLoot ? `<div class="m-report-section" data-mission-route-loot><div class="m-report-label">Route loot</div><div class="m-report-values">${esc(routeLoot)}</div></div>` : "";
+    const next = routeIntel && (m?.petFit || m?.recommended)
+      ? "Use this field intel when choosing your next route. Compare the recommended stats and companion fit; rewards are not guaranteed."
+      : "Recheck the Command Deck against your live player state. It will surface the next actionable objective from current progression.";
 
     const field = m.encounter && m.encounter.scene !== "combat" ? m.encounter : null;
     const summary = field ? `
@@ -786,27 +845,32 @@ function resolveMissionDuelBossAssetVisual(payload, last, enemyBlock) {
             <strong role="status">${esc(field.tier)}</strong>
           </div>
           ${field.report ? `<div class="m-field-story">${esc(field.report)}</div>` : ""}
-          ${recovered ? `<div class="m-field-haul"><div class="m-report-label">Recovered</div>
-             <strong>${esc(recovered)}</strong></div>` : ""}
+          ${haul ? `<div class="m-field-haul"><div class="m-report-label">${rough ? "Rewards" : "Recovered"}</div>
+             <strong>${esc(haul)}</strong></div>` : ""}
+          ${routeLootSection}
+          ${details}
+          ${routeIntel ? `<div class="m-debrief-next"><div class="m-debrief-next-label">Next Signal</div><div class="m-debrief-next-copy">${esc(next)}</div></div>` : ""}
     ` : `
           <div class="m-outcome" data-tone="${esc(tone)}">
             <div class="m-outcome-mark" aria-hidden="true"></div>
             <div style="min-width:0;">
-              <div class="m-report-title">${esc(tone === "failed" ? "Mission resolved" : "Mission complete")}</div>
-              <div class="m-muted">${esc(m?.outcome || "Resolved")}</div>
+              <div class="m-report-title">${esc(tone === "failed" ? "Mission failed" : tone === "partial" ? "Partial success" : "Mission complete")}</div>
+              <div class="m-muted">${esc(routeIntel ? (m?.missionName || "Field Operation") : (m?.outcome || "Resolved"))}</div>
             </div>
             <div class="m-outcome-badge" data-tone="${esc(tone)}">${esc(m?.outcome || "Resolved")}</div>
           </div>
-          <div class="m-report-section"><div class="m-report-label">Operation</div><div class="m-report-values">${esc(m?.missionName || "Field Operation")}</div></div>
-          <div class="m-report-section"><div class="m-report-label">Outcome</div><div class="m-report-values">${esc(m?.outcome || "Resolved")}</div></div>
-          ${recovered ? `<div class="m-report-section"><div class="m-report-label">Recovered</div><div class="m-report-values">${esc(recovered)}</div></div>` : ""}
-          <div class="m-debrief-voices">
+          ${!routeIntel ? `<div class="m-report-section"><div class="m-report-label">Operation</div><div class="m-report-values">${esc(m?.missionName || "Field Operation")}</div></div>
+          <div class="m-report-section"><div class="m-report-label">Outcome</div><div class="m-report-values">${esc(m?.outcome || "Resolved")}</div></div>` : ""}
+          ${haul ? `<div class="m-report-section"><div class="m-report-label">${rough ? "Rewards" : "Recovered"}</div><div class="m-report-values">${esc(haul)}</div></div>` : ""}
+          ${routeLootSection}
+          ${details}
+          ${!routeIntel ? `<div class="m-debrief-voices">
             ${renderMissionDebriefVoice("Scout", m?.scoutLine, "Hostile trace cleared. Route is safe for now.")}
             ${renderMissionDebriefVoice("Warden", m?.wardenLine, "Clean return. The Pack marks this one.")}
-          </div>
+          </div>` : ""}
           <div class="m-debrief-next">
             <div class="m-debrief-next-label">Next Signal</div>
-            <div class="m-debrief-next-copy">Recheck the Command Deck against your live player state. It will surface the next actionable objective from current progression.</div>
+            <div class="m-debrief-next-copy">${esc(next)}</div>
           </div>
     `;
     return `
@@ -1589,6 +1653,7 @@ function resolveMissionDuelBossAssetVisual(payload, last, enemyBlock) {
         justify-content:center;
         padding:10px 0;
       }
+      #missionsRoot .m-debrief-card .m-outcome-badge{flex:0 0 auto;max-width:42%}
       #missionsRoot .m-debrief-card{
         width:min(560px, 100%);
         margin:0 auto;
@@ -4923,6 +4988,15 @@ function _normalizeRareDropObj(obj) {
     stopTick();
   }
 
+  function missionRouteHint(compact, match, recommended) {
+    const hint = textOrEmpty(compact);
+    return [
+      hint,
+      match && !/pet fit/i.test(hint) ? `Pet fit: ${match}` : "",
+      recommended && !/recommended/i.test(hint) ? `Recommended: ${recommended}` : "",
+    ].filter(Boolean).join(" · ");
+  }
+
   function renderOffer(o, active) {
     const tier  = String(o?.tier || "");
     const label = String(o?.label || tier || "Tier");
@@ -4947,9 +5021,7 @@ function _normalizeRareDropObj(obj) {
     const rolls = (o?.lootRolls ?? o?.loot_rolls ?? reward.rolls ?? reward.loot_rolls ?? "?");
     const petMatchLabel = normalizePetMatchLabel(o);
     const recommended = normalizeStatsText(o?.recommendedStatsText || o?.recommendedStatLabels || o?.recommendedStats);
-    const compactHint = textOrEmpty(o?.compactHint) ||
-      (petMatchLabel ? `Pet fit ${petMatchLabel}${recommended ? ` · Recommended ${recommended}` : ""}` : "") ||
-      (recommended ? `Recommended: ${recommended}` : "");
+    const offerHint = missionRouteHint(o?.compactHint, petMatchLabel, recommended);
 
     const offerId = String(o?.offerId || o?.id || o?.offer_id || "");
     const cinematic = offerHasCinematic(o);
@@ -4976,7 +5048,7 @@ function _normalizeRareDropObj(obj) {
             ${rareHint ? `<div class="m-offer-helper">${esc(rareHint)}</div>` : ""}
             <div class="m-offer-foot">
               <div class="m-offer-meta">
-                ${compactHint ? `<div class="m-fit">${esc(compactHint)}</div>` : ""}
+                ${offerHint ? `<div class="m-fit">${esc(offerHint)}</div>` : ""}
                 <div class="m-stats">
                   <span>XP <b>${esc(xp)}</b></span>
                   <span>Bones <b>${esc(bones)}</b></span>
@@ -5206,11 +5278,7 @@ function _normalizeRareDropObj(obj) {
     const petMatchLabel = normalizePetMatchLabel(last);
     const recommendedLine = normalizeRecommendedLine(last);
     const petFitEffect = normalizePetFitEffect(last);
-    const recoveredRewards = normalizeRewardList(last?.recoveredRewards);
     const missedRewards = normalizeRewardList(last?.missedRewards);
-    const rewardMsg = textOrEmpty(last?.rewardMsg || last?.reward_msg);
-    const lootMsg = textOrEmpty(last?.lootMsg || last?.loot_msg);
-    const tokenLootMsg = textOrEmpty(last?.tokenLootMsg || last?.token_loot_msg);
     const bonusFoundChip = normalizeBonusFoundChip(last);
     const missionSignalNote = normalizeMissionSignalNote(last);
     const metaBits = [];
@@ -5228,15 +5296,9 @@ function _normalizeRareDropObj(obj) {
     if (petMatchLabel && recommendedLine) petDetailLines.push(recommendedLine);
     if (petMatchLabel && petFitEffect) petDetailLines.push(petFitEffect);
 
-    const fallbackRecovered = [];
-    if (!recoveredRewards.length) {
-      if (rewardMsg) fallbackRecovered.push(rewardMsg);
-      if (lootMsg) fallbackRecovered.push(lootMsg);
-      if (tokenLootMsg) fallbackRecovered.push(tokenLootMsg);
-    }
-
-    const showRecovered = recoveredRewards.length ? recoveredRewards : fallbackRecovered;
-    const { baseRewards, extraRecovered } = splitLastResolveRewards(showRecovered);
+    const recovered = missionRecoveredLines(last, outcomeTone);
+    const { baseRewards, extraRecovered } = splitLastResolveRewards(recovered.lines);
+    const routeLoot = missionRouteLoot(last, outcomeTone);
     const showMissed = missedRewards.filter((x) => {
       if (!x) return false;
       if ((bonusFoundChip || missionSignalNote || last?.cacheSignalDetected || textOrEmpty(last?.rareHint)) && /cache/i.test(x)) return false;
@@ -5258,6 +5320,8 @@ function _normalizeRareDropObj(obj) {
         ${petDetailLines.length ? petDetailLines.map((line) => `<div class="m-report-line">${esc(line)}</div>`).join("") : ""}
         ${baseRewards.length ? `<div class="m-report-section"><div class="m-report-label">Base rewards</div><div class="m-report-values">${esc(baseRewards.join(" - "))}</div></div>` : ""}
         ${extraRecovered.length ? `<div class="m-report-section"><div class="m-report-label">Recovered</div><div class="m-report-values">${esc(extraRecovered.join(" - "))}</div></div>` : ""}
+        ${routeLoot.length ? `<div class="m-report-section" data-mission-route-loot><div class="m-report-label">Route loot</div><div class="m-report-values">${esc(routeLoot.join(" · "))}</div></div>` : ""}
+        ${recovered.noRewardStatus && !recovered.lines.length ? '<div class="m-report-section"><div class="m-report-label">Rewards</div><div class="m-report-values">No rewards granted.</div></div>' : ""}
         ${showMissed.length ? `<div class="m-report-section"><div class="m-report-label">Missed</div><div class="m-report-values">${esc(showMissed.join(" - "))}</div></div>` : ""}
       </div>
     `;
@@ -6341,7 +6405,7 @@ function _normalizeRareDropObj(obj) {
   function renderMissionActivePanel(active, payload) {
     if (!active?.status || active.status === "NONE") return '<div class="m-card m-empty">No active mission. Choose an available route.</div>';
     const rare = (active.__pending ? (_pendingStart?.rareDrop || null) : null) || _extractRareDrop(active.__raw) || _extractRareDrop(_primaryActive(payload)) || null;
-    const match = normalizePetMatchLabel(active);
+    const match = normalizePetMatchLabel(active) || normalizePetMatchLabel(active.__raw);
     const recommended = normalizeStatsText(
       active.__raw?.recommendedStatsText ||
       active.__raw?.recommendedStatLabels ||
@@ -6350,9 +6414,7 @@ function _normalizeRareDropObj(obj) {
       active.recommendedStatLabels ||
       active.recommendedStats
     );
-    const hint = textOrEmpty(active.compactHint) ||
-      (match ? `Pet fit ${match}${recommended ? ` · Recommended ${recommended}` : ""}` : "") ||
-      (recommended ? `Recommended ${recommended}` : "");
+    const hint = missionRouteHint(active.compactHint || active.__raw?.compactHint, match, recommended);
     const planLabel = active.eliteMission ? textOrEmpty(active.tacticalChoiceLabel || tacticalChoiceLabel(active.tacticalChoice), "") : "";
     const intent = Array.isArray(active.rewardIntent) ? active.rewardIntent.map((x) => String(x || "").trim()).filter(Boolean) : [];
     const tags = [];
@@ -6938,7 +7000,10 @@ try { _tg?.HapticFeedback?.impactOccurred?.("light"); } catch (_) {}
         title: _state?.active_mission?.title || _pendingStart?.title || "Mission"
       });
       
-      try { _tg?.HapticFeedback?.notificationOccurred?.("success"); } catch (_) {}
+      const resolvedPayload = normalizePayload(res) || res;
+      const resolvedLast = resolvedPayload?.lastResolve || resolvedPayload?.last_resolve;
+      const resolvedTone = normalizeOutcomeTone(normalizeOutcomeTier(resolvedLast));
+      try { _tg?.HapticFeedback?.notificationOccurred?.(resolvedTone === "failed" ? "error" : resolvedTone === "partial" ? "warning" : "success"); } catch (_) {}
       const progressToast = buildMissionResolveToast(res);
       if (progressToast && Array.isArray(progressToast.lines) && progressToast.lines.length) {
         showMissionProgressToast(progressToast, progressToast.lines.join(" - "));

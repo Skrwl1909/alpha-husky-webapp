@@ -335,3 +335,18 @@
  #tacticalOpsRoot .t-battle .t-token.hit-reacting:not(.defeated) img.body{filter:none}
  #tacticalOpsRoot .t-battle .t-impact{filter:none}
 }
+
+/* Read-only Intercept route projection: always behind the move targets, never
+   a telegraph, attack preview or animated timing cue. */
+#tacticalOpsRoot .t-courier-open-route {
+  position:absolute;inset:0;width:100%;height:100%;z-index:6;pointer-events:none;
+}
+#tacticalOpsRoot .t-courier-open-route polyline {
+  stroke:#e8dfae;stroke-width:2.4;stroke-opacity:.9;stroke-dasharray:1 6;
+  stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;fill:none;pointer-events:none;
+}
+#tacticalOpsRoot .t-battle .t-terminal.is-courier-exit[data-courier-route-state="reachable"] {border-color:#e8dfae}
+#tacticalOpsRoot .t-battle .t-terminal.is-courier-exit[data-courier-route-state="blocked"] {border-style:solid;border-color:#e8dfae}
+@media(forced-colors:active){
+  #tacticalOpsRoot .t-courier-open-route polyline {stroke:Highlight;stroke-opacity:1}
+}
