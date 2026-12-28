@@ -107,6 +107,12 @@
     if(media?.matches || constrained())return null;
     const t=resolveTarget();
     if (!t) return null;
+    // The old onboarding prompt covers the viewport with a dimmed/blurred
+    // backdrop. Keep the canonical full-body static layout visible behind
+    // it; only the animated V2 canvas is unnecessary while the prompt is up.
+    const ob=document.getElementById("obBack");
+    if (t.variant==="v2" && document.body.classList.contains("ob-lock") &&
+        ob && !ob.hidden && ob.style.display!=="none") return null;
     if (t.variant==="v2") return t;
     if(stage.dataset.art !== "ready" || hero.hidden || !hero.complete || !hero.naturalWidth || !hero.naturalHeight || !hero.getClientRects().length || getComputedStyle(hero).visibility !== "visible") return null;
     return t;
