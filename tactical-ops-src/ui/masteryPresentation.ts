@@ -4,6 +4,16 @@ import { VETERAN_OPTIONS } from "../data/veteran";
 
 export type CareerPage = "foundation" | "veteran" | "field";
 
+/** Label a receipt's accepted companion identity only; never consult the current loadout. */
+export function masteryReceiptLabel(change: {unitId?: unknown; kind?: unknown}): CareerKind | null {
+  const id = change?.unitId;
+  if (typeof id !== "string" || !(id === "ally-02" || id === "ally-03" || /^pet:[^\s]+$/.test(id))) return null;
+  const name = masteryDef(id)?.name;
+  if (name !== "CNC" && name !== "SHADOW" && name !== "PET") return null;
+  if ((change.kind === "CNC" || change.kind === "SHADOW" || change.kind === "PET") && change.kind !== name) return null;
+  return name;
+}
+
 /**
  * Shared view of already-confirmed companion records, not a progression rule.
  * Career V3 has exactly three chapters. Permanent Service is recognition

@@ -1,4 +1,5 @@
 import type { FieldResult } from "../data/fieldOps";
+import { masteryReceiptLabel } from "./masteryPresentation";
 
 /** Receipt-only after-action hierarchy. No local gameplay, reward or eligibility resolver. */
 export type RecordedImpact = {
@@ -22,11 +23,17 @@ export function recordedImpact(receipt: FieldResult, consequence: Consequence): 
     title: `COMMANDER RANK ${receipt.rankAfter}!`,
     detail: `Rank ${receipt.rankBefore} → ${receipt.rankAfter}. You earned it.`,
   };
-  if (mastery) return {
-    kind: "milestone", eyebrow: "PACK POWER UP",
-    title: `${mastery.unitId} · ${mastery.veteran?.unlocked ? "VETERAN UNLOCKED" : "MASTERY STAGE ADVANCED"}`,
-    detail: mastery.veteran?.unlocked ? "Your companion has a new option. Check the squad." : `Mastery ${mastery.beforeStage} → ${mastery.stage}. Check your squad.`,
-  };
+  if (mastery) {
+    const name = masteryReceiptLabel(mastery);
+    return name ? {
+      kind: "milestone", eyebrow: "PACK POWER UP",
+      title: `${name} · ${mastery.veteran?.unlocked ? "VETERAN UNLOCKED" : "MASTERY STAGE ADVANCED"}`,
+      detail: mastery.veteran?.unlocked ? "Your companion has a new option. Check the squad." : `Mastery ${mastery.beforeStage} → ${mastery.stage}. Check your squad.`,
+    } : {
+      kind: "milestone", eyebrow: "MISSION LOG", title: "MASTERY RECORD UPDATED",
+      detail: "Unit identity unavailable in this receipt. See Mission Record.",
+    };
+  }
   if (receipt.victory && receipt.regionalApplied && receipt.pressureBefore >= 2 && receipt.pressureAfter < 2) {
     return {
       kind: "world", beat: "breakthrough",

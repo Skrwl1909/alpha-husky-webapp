@@ -1,4 +1,5 @@
 import type { FieldResult } from "../data/fieldOps";
+import { masteryReceiptLabel } from "./masteryPresentation";
 import type { FoundationProgressionState, CampaignResult } from "../host/foundationProgression";
 import { getMissionDef } from "../data/operations";
 import { commandPurpose } from "./returnPurpose";
@@ -19,7 +20,9 @@ export function confirmedConsequence(field: FieldResult | null, campaign: Campai
     if (field.rankAfter > field.rankBefore) return { label: "COMMANDER RANK ADVANCED", detail: `Rank ${field.rankBefore} → ${field.rankAfter}; check new deployment options at the War Table.`, source: "SERVER_RECEIPT" };
     if (field.masteryChanges?.some(x => x.beforeStage < x.stage)) {
       const x = field.masteryChanges.find(x => x.beforeStage < x.stage)!;
-      return { label: "PACK MASTERY UNLOCKED", detail: `${x.unitId}: stage ${x.beforeStage} → ${x.stage}. Check the saved specialization.`, source: "SERVER_RECEIPT" };
+      const name = masteryReceiptLabel(x);
+      return name ? { label: "PACK MASTERY UNLOCKED", detail: `${name}: stage ${x.beforeStage} → ${x.stage}. Check the saved specialization.`, source: "SERVER_RECEIPT" }
+        : { label: "MASTERY RECORD UPDATED", detail: "Unit identity unavailable in this receipt. See Mission Record.", source: "SERVER_RECEIPT" };
     }
     return null;
   }

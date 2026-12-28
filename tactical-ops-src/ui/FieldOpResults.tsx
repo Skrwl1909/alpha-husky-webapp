@@ -6,7 +6,7 @@ import { Check, Shield, AlertTriangle, ShieldCheck, Hammer, ArrowRight } from "l
 import type { FieldResult } from "../data/fieldOps";
 import { fieldResultPurpose } from "./returnPurpose";
 import type { FieldLossAdvice } from "./fieldLossAdvice";
-import { masteryDef } from "../data/packMastery";
+import { masteryReceiptLabel } from "./masteryPresentation";
 import { veteranReceiptReason } from "../data/progressionOpportunity";
 import { recordedImpact } from "./afterActionImpact";
 import { CommanderPortrait } from "./PlayerIdentity";
@@ -128,6 +128,7 @@ export function FieldOpResults({ victory, missionName, plate, receipt, milestone
   const payout = receipt?.victory && materialRows.some(row => row.amount > 0) ? receipt : null;
   // Read-only presentation priority. No estimated thresholds or local-outcome rewards.
   const masteryMilestone = receipt?.masteryChanges?.find(change => change.veteran?.unlocked || change.stage > change.beforeStage);
+  const masteryMilestoneName = masteryMilestone ? masteryReceiptLabel(masteryMilestone) : null;
   const rankAdvance = receipt && receipt.rankAfter > receipt.rankBefore;
   const hasProgressionMilestone = Boolean(award?.reward || receipt?.veteranCareer?.unlocked || rankAdvance || masteryMilestone);
   const careerAdvance = receipt?.veteranCareer && receipt.veteranCareer.after > receipt.veteranCareer.before;
@@ -136,7 +137,7 @@ export function FieldOpResults({ victory, missionName, plate, receipt, milestone
   const impact = award ? null : missionImpact;
   const achievement = receipt?.veteranCareer?.unlocked ? "VETERAN EARNED"
     : rankAdvance ? `RANK ${receipt.rankAfter} EARNED`
-    : masteryMilestone ? `${masteryDef(masteryMilestone.unitId)?.name || masteryMilestone.unitId} · ${masteryMilestone.veteran?.unlocked ? "VETERAN" : `STAGE ${masteryMilestone.stage}`}`
+    : masteryMilestone ? (masteryMilestoneName ? `${masteryMilestoneName} · ${masteryMilestone.veteran?.unlocked ? "VETERAN" : `STAGE ${masteryMilestone.stage}`}` : "MASTERY RECORD UPDATED")
     : careerAdvance ? "VETERAN CAREER ADVANCED"
     : masteryGain ? "PACK MASTERY RECORDED"
     : receipt && receipt.progressEarned > 0 ? `+${receipt.progressEarned} COMMANDER ${receipt.progressEarned === 1 ? "POINT" : "POINTS"}`
@@ -252,7 +253,7 @@ export function FieldOpResults({ victory, missionName, plate, receipt, milestone
         </dl>
         {!amountsAvailable ? <p>Character reward amounts were not supplied by this receipt.</p> : null}
         <p className="t-fr-eligibility">{meaning?.exhausted}</p>
-        {receipt.masteryChanges?.map(change => <p className="t-fr-delta" key={change.unitId}><strong>{masteryDef(change.unitId)?.name || change.unitId}</strong> {change.gained > 0 ? `+${change.gained} Mastery earned` : "No new Foundation Mastery"} · Foundation {change.progress}/8{change.beforeStage !== change.stage ? ` · Stage ${change.beforeStage} → ${change.stage}` : ""}{change.veteran && (change.veteran.unlocked || change.veteran.after > change.veteran.before) ? ` · Veteran ${change.veteran.before} → ${change.veteran.after}/12 · ${change.veteran.unlocked ? "New option unlocked" : veteranReceiptReason(change.veteran.reason)}` : ""}</p>)}
+        {receipt.masteryChanges?.map(change => <p className="t-fr-delta" key={change.unitId}><strong>{masteryReceiptLabel(change) || "Unit identity unavailable"}</strong> {change.gained > 0 ? `+${change.gained} Mastery earned` : "No new Foundation Mastery"} · Foundation {change.progress}/8{change.beforeStage !== change.stage ? ` · Stage ${change.beforeStage} → ${change.stage}` : ""}{change.veteran && (change.veteran.unlocked || change.veteran.after > change.veteran.before) ? ` · Veteran ${change.veteran.before} → ${change.veteran.after}/12 · ${change.veteran.unlocked ? "New option unlocked" : veteranReceiptReason(change.veteran.reason)}` : ""}</p>)}
       </section>
     </details> : null}
     <TacticalHonorsCollection />
