@@ -133,6 +133,8 @@
       staticFallback: !!options.staticFallback,
       lowPerf: !!options.lowPerf,
       paused: !!options.paused,
+      // Presentation-only idle cap; direct/default mounts retain full cadence.
+      renderIntervalMs: options.renderFps === 30 ? 1000 / 30 : 0,
       dpr: options.dpr || (typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 2) : 1),
       seed: options.seed || 20261225
     };
@@ -156,6 +158,7 @@
     var running = false;
     var rafId = 0;
     var lastNow = 0;
+    var nextRender = 0;
     var simTime = 0;
     var loadError = null;
     var initStart = performance.now();
@@ -819,7 +822,14 @@
       if (!opts.paused && !opts.reducedMotion && !opts.staticFallback) {
         stepBio(dt);
       }
-      render();
+      // Keep biological simulation on the existing rAF clock; only rasterize
+      // the expensive body canvas when due. Never accumulate replay debt.
+      if (!opts.renderIntervalMs || !nextRender || now >= nextRender - 0.5) {
+        render();
+        if (opts.renderIntervalMs) {
+          nextRender = now + opts.renderIntervalMs;
+        }
+      }
       if (rafId) _activeRafs.delete(rafId);
       if (running && !destroyed && !(typeof document !== "undefined" && document.hidden)) {
         rafId = requestAnimationFrame(tick);
@@ -833,6 +843,7 @@
       if (running || destroyed) return;
       running = true;
       lastNow = 0;
+      nextRender = 0;
       if (!(typeof document !== "undefined" && document.hidden)) {
         rafId = requestAnimationFrame(tick);
         _activeRafs.add(rafId);
@@ -852,6 +863,7 @@
         if (rafId) { cancelAnimationFrame(rafId); _activeRafs.delete(rafId); rafId = 0; }
       } else if (running && !rafId) {
         lastNow = 0;
+        nextRender = 0;
         rafId = requestAnimationFrame(tick);
         _activeRafs.add(rafId);
       }

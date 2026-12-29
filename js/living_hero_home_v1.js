@@ -42,6 +42,14 @@
     return ["day","dawn"].includes(first?.dataset.atmosphere) ? "day" : "night";
   }
   const media = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+  const qualityKey="ah_home_quality_v1";
+  const qualitySelect=document.getElementById("ahHomeQuality");
+  function qualityMode() {
+    try { return localStorage.getItem(qualityKey)==="lite" ? "lite" : "full"; }
+    catch (_) { return "full"; }
+  }
+  function syncQualityControl() { if (qualitySelect) qualitySelect.value=qualityMode(); }
+
   const runtimeLoads = new Map(), faulted = new Set(), failedTargets = new Set();
   let active = null, pending = null, fallback = null;
   let suspended = false, queued = false;
@@ -67,7 +75,7 @@
     try { const setting = localStorage.getItem("ah_living_hero"); return setting === null || setting === "1"; } catch (_) { return false; }
   }
   function same(a,b) {
-    return !!a && !!b && a.key === b.key && a.variant === b.variant && a.src === b.src && a.uid === b.uid &&
+    return !!a && !!b && a.key === b.key && a.variant === b.variant && a.src === b.src && a.uid === b.uid && a.quality === b.quality &&
       a.scope.length === b.scope.length && a.scope.every((v,i) => v === b.scope[i]);
   }
   // The global lite class is a layout policy: index.html applies it to
@@ -102,7 +110,7 @@
     const variant = fullBodyEnabled(art.skinKey) ? "v2" : supported.has(art.skinKey) ? "v1" : "";
     if (!variant) return null;
     if (art.skinKey === "hearthkeeper" && !identity.ownHearthArt(record,"fullBody")) return null;
-    return { key: art.skinKey, variant, src, scope, uid: String(record.user_id ?? record.uid ?? record.id ?? window.Telegram?.WebApp?.initDataUnsafe?.user?.id ?? "") };
+    return { key: art.skinKey, variant, src, scope, quality: variant==="v2"?qualityMode():"full", uid: String(record.user_id ?? record.uid ?? record.id ?? window.Telegram?.WebApp?.initDataUnsafe?.user?.id ?? "") };
   }
   function desired() {
     if(media?.matches || constrained())return null;
@@ -143,7 +151,7 @@
     const promise = new Promise((resolve,reject) => {
       const script = document.createElement("script");
       const v2 = variant === "v2";
-      script.src = base + (v2 ? "runtime/living-hero-runtime-v2.js?v=d3d455d2" : "runtime/living-hero-runtime.js?v=a5141730");
+      script.src = base + (v2 ? "runtime/living-hero-runtime-v2.js?v=home-quality-settings-v1" : "runtime/living-hero-runtime.js?v=a5141730");
       script.async = true;
       const expected = v2 ? "2.0.0" : "1.0.0";
       script.onload = () => window.AlphaLivingHero?.version === expected ? resolve(window.AlphaLivingHero) : reject(new Error("runtime version"));
@@ -265,7 +273,7 @@
       tap.insertBefore(canvas,root.querySelector("[data-lh-neutral]"));
       entry.light = lightMode();
       entry.instance = runtime.mount({ canvas, skinDir:base+(v2 ? "skins_v2/" : "skins/")+target.key,
-        emissive:true, autoStart:false, ...(v2 ? {paused:true,lightMode:entry.light,lowPerf:((Number(navigator.deviceMemory)||99)<=4 || (Number(navigator.hardwareConcurrency)||99)<=4)} : {}),
+        emissive:true, autoStart:false, ...(v2 ? {paused:true,lightMode:entry.light,renderFps:target.quality==="lite"?30:undefined,lowPerf:((Number(navigator.deviceMemory)||99)<=4 || (Number(navigator.hardwareConcurrency)||99)<=4)} : {}),
         respectMediaQuery:true, dpr:Math.min(window.devicePixelRatio || 1,mobileLayout() ? 1 : 2) });
       await entry.instance.ready;
       const metrics = entry.instance.getMetrics(), rig = v2 ? null : entry.instance.getRig();
@@ -363,7 +371,14 @@
   hero.addEventListener("error",schedule);
   media?.addEventListener?.("change",schedule);
   navigator.connection?.addEventListener?.("change",schedule);
-  window.addEventListener("storage",schedule);
+  window.addEventListener("storage",()=>{syncQualityControl();schedule();});
+  syncQualityControl();
+  qualitySelect?.addEventListener("change",()=>{
+    const requested=qualitySelect.value==="lite"?"lite":"full";
+    try { localStorage.setItem(qualityKey,requested); } catch (_) {}
+    syncQualityControl();
+    schedule();
+  });
   window.addEventListener("popstate",schedule);
   window.addEventListener("ah:profile-updated",schedule);
   window.addEventListener("ah:hero-return",schedule);

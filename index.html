@@ -7128,6 +7128,10 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
 #settingsBack .ah-settings-links{display:grid;gap:8px;margin-top:12px;}
 #settingsBack .ah-settings-links button{min-height:44px;text-align:left;}
 #settingsBack [data-settings-security]{font-size:14px;line-height:1.45;}
+#settingsBack .ah-home-quality{display:grid;gap:7px;padding:12px;margin-top:12px;border:1px solid #34475c;border-radius:12px;}
+#settingsBack .ah-home-quality select{min-height:44px;width:100%;color:#e8f0fa;background:#182536;border:1px solid #4b6380;border-radius:8px;padding:8px;}
+#settingsBack .ah-home-quality small{color:#b5c5d7;line-height:1.4;}
+
 </style>
 <div id="settingsBack" class="ah-back" style="display:none">
   <div class="ah-panel" role="dialog" aria-modal="true" aria-label="Settings">
@@ -7137,6 +7141,14 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
     </div>
     <div class="ah-panel-scroll">
       <section data-settings-security hidden aria-label="Account and Security"></section>
+      <section class="ah-home-quality" aria-label="Home animation quality">
+        <label for="ahHomeQuality">Home animation quality</label>
+        <select id="ahHomeQuality" aria-describedby="ahHomeQualityHelp">
+          <option value="full">Full · normal animation</option>
+          <option value="lite">Lite · fewer idle frames</option>
+        </select>
+        <small id="ahHomeQualityHelp">Same artwork, fewer idle frames in Lite. Only affects Living Hero on Home. Reduced motion and data-saving preferences still take priority. Saved on this device.</small>
+      </section>
       <div class="ah-settings-links">
         <button class="ah-action" data-action="field_record" type="button">Field Record · Account &amp; Sync</button>
         <button class="ah-action" data-action="support" type="button">Wallet settings</button>
@@ -13904,7 +13916,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
   
 <script>document.write('<script src="/js/living_world.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script>document.write('<script src="/js/hub_premium.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-first-impression-v1-field-guides-v1-living-hero-v1-chamber-v1-identity-final-adaptive-atmosphere-parity-v2-impact-preflight1-runtime1"><\/script>');</script>
-<script defer src="/js/living_hero_home_v1.js?v=lh-prod-v2-ftue-lifecycle-v2"></script>
+<script defer src="/js/living_hero_home_v1.js?v=lh-prod-v2-quality-settings-v1"></script>
 <script type="module" src="/js/hero_atmosphere.mjs?v=2"></script>
 <script>
 (function(){
