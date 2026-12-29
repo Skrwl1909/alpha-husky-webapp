@@ -72,6 +72,9 @@
     var qualityName = options.quality || detectQuality();
     var Q = QUALITY[qualityName] || QUALITY.standard;
     var enabled = options.enabled !== false;
+    var groundedMove = options.groundedMove !== false;
+    var groundTrace = options.groundTrace === true;
+    var groundSamples = {};
     var destroyed = false;
     var paused = false;
 
@@ -503,8 +506,18 @@
             var m = seq.moves[id];
             var p = m.dur ? clamp((seq.t - m.t0) / m.dur, 0, 1) : 1;
             var e = Anim.easeInOut(p);
-            var mp = Anim.movePose(stage.unit(id), p, opts);
-            poses[id] = { dx: (m.from.x + (m.to.x - m.from.x) * e) - m.to.x, dy: (m.from.y + (m.to.y - m.from.y) * e) - m.to.y + mp.dy, rot: 0, sx: 1, sy: 1, alpha: 1, flash: 0, moving: p < 1 };
+            // MOVE-only legacy hop: preserve original duration/ease/projected
+            // root. Never alter attack/reaction/knockback poses.
+            var movingUnit = stage.unit(id);
+            var mp = (!groundedMove || groundTrace) ? Anim.movePose(movingUnit, p, opts) : null;
+            var moveBob = groundedMove ? 0 : mp.dy;
+            if (groundTrace && movingUnit) {
+              var row = groundSamples[id] || (groundSamples[id] = {role:movingUnit.role,archetype:movingUnit.archetype||null,samples:0,maxOriginalBob:0,maxRootResidual:0,endResidual:0});
+              row.samples++; row.maxOriginalBob=Math.max(row.maxOriginalBob,Math.abs(mp.dy));
+              row.maxRootResidual=Math.max(row.maxRootResidual,Math.abs(moveBob));
+              if (p === 1) row.endResidual=Math.abs(moveBob);
+            }
+            poses[id] = { dx: (m.from.x + (m.to.x - m.from.x) * e) - m.to.x, dy: (m.from.y + (m.to.y - m.from.y) * e) - m.to.y + moveBob, rot: 0, sx: 1, sy: 1, alpha: 1, flash: 0, moving: p < 1 };
           }
         }
         if (!seq.skillId || !seq.actorId || !seq.timing) return;
@@ -1284,7 +1297,7 @@
     function cameraOffset() { return { x: camera.x, y: camera.y }; }
     function isBusy() { return sequences.length > 0; }
     function getStats() {
-      return { version: VERSION, quality: qualityName, activeParticles: activeParticles, peakParticles: stats.peakParticles, activeFx: fx.length, activeSequences: sequences.length, hitStopLeft: Math.max(0, hitStopLeft), paused: paused, drawCalls: stats.drawCalls, sequencesPlayed: stats.sequences, lastError: stats.lastError || null, poolSize: pool.length };
+      return { groundSamples:groundTrace?groundSamples:undefined, version: VERSION, quality: qualityName, activeParticles: activeParticles, peakParticles: stats.peakParticles, activeFx: fx.length, activeSequences: sequences.length, hitStopLeft: Math.max(0, hitStopLeft), paused: paused, drawCalls: stats.drawCalls, sequencesPlayed: stats.sequences, lastError: stats.lastError || null, poolSize: pool.length };
     }
     function clear() { sequences.length = 0; fx.length = 0; floats.length = 0; reactions = {}; poses = {}; dissolves = {}; activeParticles = 0; hitStopLeft = 0; }
     function destroy() {

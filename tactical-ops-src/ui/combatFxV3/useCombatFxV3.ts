@@ -12,7 +12,7 @@ type Api={VERSION:string;readFlag:(search?:string)=>boolean;detectQuality:()=>Qu
 type Globals=Window&{AHCombatPresentationV3?:Api;AHCombatEventContractV3?:{VERSION:string;normalizeFrame:(f:CombatV3Receipt)=>{cues:{cue:string;targetId?:string}[];actorId:string|null;skillId:string|null}};AHCombatFxRegistryV3?:{VERSION:string};AHTacticalUnitAnimatorV3?:{VERSION:string};__AH_COMBAT_FX_V3_STATS__?:Record<string,unknown>};
 const runtimePaths=["combat-event-contract-v3.js","combat-fx-registry-v3.js","tactical-unit-animator-v3.js","combat-presentation-v3.js"];
 const path="/js/combat_v3/";
-const buildTag="3.1.0-grounded-field1";
+const buildTag="3.1.0-grounded-field1-universal-move1";
 let loadJob:Promise<Api|null>|null=null;
 export function combatV3Requested(search:string) {
   try {const requested=new URLSearchParams(search).get("combatV3");return requested===null||requested==="1";} catch{return false;}
@@ -110,6 +110,8 @@ export function useCombatFxV3(eligible:boolean,runId:string|null|undefined,
       if(closed||!api||!field.isConnected)return;
       let quality=resolveQuality(api);
       let width=field.clientWidth,height=field.clientHeight,dpr=1,state=initial,raf=0,at=0;
+      const groundParams=new URLSearchParams(location.search);
+      const groundedMove=groundParams.get("combatGroundedMove")!=="0",groundTrace=groundParams.get("combatGroundTrace")==="1";
       let presenter:Presenter|null=null,last:Pick<CombatV3Receipt,"revision"|"frameIndex">|null=null;
       const bodies=new Map<string,Body>(), known=new Map<string,CombatUnit>();
       const ko=new Set<string>(),koSeen=new Set<string>();
@@ -148,7 +150,7 @@ export function useCombatFxV3(eligible:boolean,runId:string|null|undefined,
       function resetPresenter(){
         clearScene();presenter?.destroy();presenter=null;
         if(quality==="standard"||quality==="low"){
-          presenter=api!.create({stage,quality,enabled:true});canvas.hidden=false;root.dataset.tacticalFxV3=quality;setActive(quality);
+          presenter=api!.create({stage,quality,enabled:true,groundedMove,groundTrace});canvas.hidden=false;root.dataset.tacticalFxV3=quality;setActive(quality);
         }else{canvas.hidden=true;delete root.dataset.tacticalFxV3;setActive("off");}
         publish();
       }
