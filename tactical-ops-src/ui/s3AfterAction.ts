@@ -2,8 +2,7 @@ import type { FieldResult } from "../data/fieldOps";
 import { masteryReceiptLabel } from "./masteryPresentation";
 import type { FoundationProgressionState, CampaignResult } from "../host/foundationProgression";
 import { getMissionDef } from "../data/operations";
-import { commandPurpose } from "./returnPurpose";
-import { nextFieldMission } from "./missionPurpose";
+import { careerEmptyReason, commandPurpose } from "./returnPurpose";
 
 /** Read-only S3 consequence proof. Server receipt, never player-side reward calculation. */
 export type AfterActionProof = { label: string; detail: string; source: "SERVER_RECEIPT" };
@@ -39,7 +38,8 @@ export function confirmedReturnAction(field: FieldResult | null, campaign: Campa
   const run = field || campaign;
   if (run && !run.victory) return { title: "TRY A DIFFERENT TACTIC", reason: "Review the mission objective and change your squad or route. No clear reward was recorded.", missionId: run.missionId };
   if (field) {
-    const next = commandPurpose(progression).primary || nextFieldMission(progression.fieldOps, field.missionId);
+    const next = commandPurpose(progression,true).primary;
+    if (!next) return {title:"WAR TABLE",reason:careerEmptyReason(progression),missionId:null};
     const mission = getMissionDef(next.missionId);
     return { title: mission?.name || "WAR TABLE", reason: next.reason, missionId: mission?.missionId || null };
   }

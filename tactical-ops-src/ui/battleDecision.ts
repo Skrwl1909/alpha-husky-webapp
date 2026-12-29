@@ -5,7 +5,8 @@ import { DEAD_RELAY, getMissionDef, g2HoldRevisionForRequest, missionBattleRules
 import { TACTICAL_VNEXT_RULESET } from "../combat/intentContract";
 import { isRecoverAuthorityRun, type CampaignResult, type ChapterResult, type FoundationProgressionState } from "../host/foundationProgression";
 import { missionGoal } from "./missionPurpose";
-import { commandPurpose, firstUpgradeSupplyGoal, fieldResultNext, reachRendLoadoutMission, type PurposeAction } from "./returnPurpose";
+import { authoritySupported } from "../host/operationAuthority";
+import { careerBuildReason, careerQualification, careerEmptyReason, commandPurpose, firstUpgradeSupplyGoal, fieldResultNext, reachRendLoadoutMission, type PurposeAction } from "./returnPurpose";
 
 type Receipt = FieldResult | CampaignResult | ChapterResult;
 export type BattleDecision = {
@@ -21,14 +22,14 @@ export type BattleDecision = {
 const actionFor = (missionId: string, options: Partial<PurposeAction> = {}): PurposeAction =>
   ({ missionId, title: "", reason: "", tier: "standard", resume: false, ...options });
 
-export function battleDecision(p: FoundationProgressionState | null, receipt: Receipt, pending = false): BattleDecision {
+export function battleDecision(p: FoundationProgressionState | null, receipt: Receipt, pending = false, careerOnly = false): BattleDecision {
   const field = p?.fieldOps;
   const board = field?.board;
   const live = Boolean(board && board.nextRotationAt * 1000 > Date.now());
   const fallback: BattleDecision = { action: null, label: live ? "WAR TABLE" : "REFRESH WAR TABLE",
-    detail: live ? "No eligible next operation confirmed." : "Refresh to check current operations.", refresh: !live };
+    detail: careerOnly ? careerBuildReason(p) ?? careerEmptyReason(p) : live ? "No eligible next operation confirmed." : "Refresh to check current operations.", refresh: !live };
   if (pending || !p?.completed) return fallback;
-  const command = commandPurpose(p).primary;
+  const command = commandPurpose(p, careerOnly).primary;
   const saved = p.chapterActiveMission || field?.activeMissionRun || Object.values(p.operations || {}).find(op => op.activeMissionRun)?.activeMissionRun;
   if (saved || p.tacticalChapter?.activeRunId) {
     if (!command?.resume || command.missionId !== saved?.missionId) return fallback;
@@ -48,7 +49,7 @@ export function battleDecision(p: FoundationProgressionState | null, receipt: Re
   const extraction = "veteranChallenge" in receipt && receipt.veteranChallenge;
   const chapterMission = p.tacticalChapter?.status === "ACTIVE" && p.tacticalChapter.doctrine === "RECON" && chapterNextMission(p.tacticalChapter);
   const campaignMission = DEAD_RELAY.orderedMissionIds.find(id => p.operations?.[DEAD_RELAY.operationId]?.missions[id] === "available");
-  const regularRetry = live && board?.activeMissionIds.includes(receipt.missionId);
+  const regularRetry = live && board?.activeMissionIds.includes(receipt.missionId) && (!careerOnly || authoritySupported(p, receipt.missionId));
   const retry = !receipt.victory && (chapter ? chapterMission === receipt.missionId
     : mastery ? field?.masteryPath?.unlockedChallenge === mastery
     : extraction ? field?.veteranProgressionAvailable === true && (field.commander?.rank || 0) >= 4
@@ -61,9 +62,9 @@ export function battleDecision(p: FoundationProgressionState | null, receipt: Re
     lockdownPlan: "lockdownPlan" in receipt ? receipt.lockdownPlan : undefined,
     tier: "directiveTier" in receipt && receipt.directiveTier === "advanced" ? "advanced" : "standard",
   }) : chapter && chapterMission ? actionFor(chapterMission, { chapter: true })
-    : !regular && campaignMission ? actionFor(campaignMission) : fieldResultNext(p);
+    : !regular && campaignMission && (!careerOnly || command?.missionId === campaignMission) ? actionFor(campaignMission) : fieldResultNext(p, careerOnly);
   const target = getMissionDef(next?.missionId);
-  if (!next || !target?.executable) return !receipt.victory && regular && !retry
+  if (!next || !target?.executable || (careerOnly && !next.resume && !next.masteryChallenge && !next.veteranChallenge && !authoritySupported(p,next.missionId))) return !receipt.victory && regular && !retry
     ? { ...fallback, detail: "This Field Op is unavailable for retry. " + fallback.detail } : fallback;
   if (target.activity === "FIELD_OP" && !next.chapter && !next.masteryChallenge && !next.veteranChallenge &&
       (!live || !board?.activeMissionIds.includes(target.missionId))) return fallback;
@@ -88,7 +89,7 @@ export function battleDecision(p: FoundationProgressionState | null, receipt: Re
     next.title === "RELAY LOCKDOWN · COMPLETED" || next.veteranChallenge || Boolean(next.masteryChallenge && field?.masteryPath?.firstLockdownClear);
   const contract = next.missionId && missionContract(next.missionId);
   const isContract = Boolean(contract && next.title === contract.name);
-  const detail = `${next.title === "FIRST-CLEAR ATLAS POINT" ? next.reason + " " : ""}${isContract ? contract!.objective : objective + condition}${practice ? next.masteryChallenge || next.veteranChallenge ? " Optional practice. No progression reward." : " Optional practice. No new rotation progress confirmed." : ""}`;
+  const detail = `${careerOnly && next.title ? careerQualification(p,next) + " · " : ""}${(careerOnly && next.reason || next.title === "FIRST-CLEAR ATLAS POINT") ? next.reason + " " : ""}${isContract ? contract!.objective : objective + condition}${practice ? next.masteryChallenge || next.veteranChallenge ? " Optional practice. No progression reward." : " Optional practice. No new rotation progress confirmed." : ""}`;
   const equipMission = receipt.victory && "contractAward" in receipt ? reachRendLoadoutMission(p, receipt) : undefined;
   const reviewAction = receipt.victory && mastery && field?.masteryPath?.unlockedChallenge === mastery
     ? actionFor(receipt.missionId, { tier: "advanced", masteryChallenge: mastery, lockdownPlan: "lockdownPlan" in receipt ? receipt.lockdownPlan : undefined })

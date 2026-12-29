@@ -48,7 +48,9 @@ try {
   assert.match(g3.veteranReceiptReason('FOUNDATION_REQUIRED_AT_START'),/when this run was accepted/);
   assert.equal(after.confirmedReturnAction(null,null,account),null);
   assert.equal(after.matchingAfterActionReceipt(receipt,'wrong',receipt.missionId),null);
-  assert.equal(after.confirmedReturnAction(receipt,null,account).missionId,ids[1],'Results routes to canonical next mission');
+  assert.equal(after.confirmedReturnAction(receipt,null,account).missionId,null,'No verified transport: do not recommend an unsupported next mission');
+  const supported={...account,operationAuthority:{version:1,missionIds:ids}};
+  assert.equal(after.confirmedReturnAction(receipt,null,supported).missionId,ids[1],'Results routes to canonical eligible next mission with verified transport');
   // Real host parser accepts the optional projection, and drops malformed projections only.
   globalThis.window = {apiPost:async()=>({ok:true,data:account})};
   assert.equal((await host.loadFoundationProgression()).fieldOps.veteranOpportunity.status,'eligible');

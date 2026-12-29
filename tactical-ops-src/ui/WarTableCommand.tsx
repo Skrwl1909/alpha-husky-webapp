@@ -52,9 +52,9 @@ export function WarTableAccepted({actions,busy,onSelect}:{actions:SavedAction[];
   if(!actions.length)return null;
   return <section className="t-panel t-wtv3-accepted" aria-label="Accepted runs">
     <header><span className="t-wtv2-eyebrow"><Radio aria-hidden="true"/> IN PROGRESS</span><h2>Return to your mission</h2></header>
-    <ul>{actions.map(row=><li key={row.id} data-saved-mode={row.mode}>
+    <ul>{actions.map((row,index)=><li key={row.id} data-saved-mode={row.mode}>
       <div><small>{row.category}</small><h3>{row.title}</h3><p>{row.detail}</p></div>
-      <button type="button" className="t-btn t-btn-primary" disabled={busy} onClick={()=>onSelect(row)}>{row.label}<ArrowRight aria-hidden="true"/></button>
+      <button type="button" className={`t-btn${index===0?" t-btn-primary":""}`} disabled={busy} onClick={()=>onSelect(row)}>{row.label}<ArrowRight aria-hidden="true"/></button>
     </li>)}</ul>
   </section>;
 }

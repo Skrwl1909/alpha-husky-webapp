@@ -26,7 +26,7 @@ import { legacyCurrencyRewards, parseLootHonors } from "../data/lootHonors";
 import { storyResultTruth } from "./storyResultTruth";
 import { VETERAN_TARGET, veteranRequirement } from "../data/veteran";
 import { FIELD_HONOR, missionContract, REACH_REND_TRADEOFF, withFieldRend } from "../data/fieldContracts";
-import { commandPurpose, fieldResultPurpose, nextFieldContract, fieldRendDecision, firstUpgradeSupplyGoal, type PurposeAction } from "./returnPurpose";
+import { preferCareerBuild, careerBuildReason, careerQualification, careerEmptyReason, commandPurpose, fieldResultPurpose, nextFieldContract, fieldRendDecision, firstUpgradeSupplyGoal, type PurposeAction } from "./returnPurpose";
 import { battleDecision, objectiveDefeat } from "./battleDecision";
 import { interceptLossAdvice } from "./fieldLossAdvice";
 import { veteranOpportunityView } from "../data/progressionOpportunity";
@@ -409,7 +409,7 @@ function WarTable({openArena, returnTarget,careerReturn,onCareerBrief}:{openAren
   const trials = progression?.signalTrials;
   const contracts = field?.fieldContracts;
   const nextContract = nextFieldContract(field);
-  const purposeRoute = commandPurpose(progression);
+  const purposeRoute = commandPurpose(progression, true);
   const breachPreview = ladder.state?.enabled ? ladder.state.rewards.find(
     row => row.id === "broken-signal-breach" && row.kind === "first-clear" && row.status === "locked"
   ) : null;
@@ -435,7 +435,9 @@ function WarTable({openArena, returnTarget,careerReturn,onCareerBrief}:{openAren
   const chapterStartsPaused=progression?.chapterRelayStartsDisabled;
   const primaryPurpose = firstReward?.primary ?? (chapterStartsPaused && purposeRoute.primary?.chapter && !purposeRoute.primary.resume &&
     purposeRoute.primary.missionId==="field-relay-recovery" ? null : purposeRoute.primary);
-  const nextUpgrade = firstReward || primaryPurpose?.resume ? null : availableAtlasUpgrade(progression);
+  // The first actual build decision is valuable; later unspent Atlas points
+  // must not repeatedly hide a newly available story or Field career goal.
+  const nextUpgrade = preferCareerBuild(progression, primaryPurpose, Boolean(firstReward)) ? availableAtlasUpgrade(progression) : null;
   const veteranView = veteranOpportunityView(field);
   const openPurpose = openPurposeBrief;
   const campaignCareer = tacticalCareerTruth(progression);
@@ -656,15 +658,14 @@ function WarTable({openArena, returnTarget,careerReturn,onCareerBrief}:{openAren
         {deckTab === "command" ? <div className="t-command-pane t-cdv2-overview" aria-label="Command overview">
         {op03Error?<p className="t-wt-error" role="alert">{op03Error}</p>:null}
         <WarTableAccepted actions={accepted} busy={loading||replayBusy} onSelect={selectSaved}/>
-        {!firstReward && !nextCampaign && !primaryPurpose?.chapter ? <TacticalArenaEntry key="arena-command" capable={progression?.tacticalArenaV1===true} command onOpen={openArena}/> : null}
         {!accepted.length ? <>{nextCampaign && !firstReward ? <section className="t-panel t-wtv3-next" aria-label="Recommended next operation">
-          <span className="t-wtv2-eyebrow">STORY CAMPAIGN · OPERATION 03</span><h2>{nextCampaign.title}</h2>
+          <span className="t-wtv2-eyebrow">STORY · NEXT VERIFIED CAMPAIGN STEP</span><h2>{nextCampaign.title}</h2>
           <p>{nextCampaign.detail}</p>
           <button type="button" className="t-btn t-btn-primary" onClick={()=>browseCategory("campaign")}>View campaign <ChevronRight className="t-ico"/></button>
         </section> : nextUpgrade ? <section className="t-panel t-command-order t-cdv2-build-card" aria-label="Next target">
           <div className="t-cdv2-build-icon" aria-hidden="true"><img src={tacticalActionImageForSkill(nextUpgrade.skillId) || ""} alt="" decoding="async" onError={e=>{e.currentTarget.hidden=true;}} /></div>
           <div className="t-cdv2-build-copy">
-            <div className="t-kicker">NEXT BUILD DECISION · SIGNAL ATLAS</div>
+            <div className="t-kicker">BUILD · SIGNAL ATLAS DECISION</div>
             <h2>{HERO_TITLES[nextUpgrade.heroId]} · {getSkill(nextUpgrade.skillId).name} R{nextUpgrade.rank}</h2>
             <p>{nextUpgrade.change}</p>
             <small>{Math.max(0,(progression?.playerGrowth?.earnedPoints ?? 0) - (progression?.playerGrowth?.spentPoints ?? 0))} POINTS AVAILABLE · COST 1</small>
@@ -688,7 +689,7 @@ function WarTable({openArena, returnTarget,careerReturn,onCareerBrief}:{openAren
               <span className="t-wt-art-label"><MissionEmblem mission={recommendedMission} />{visual.label}</span>
             </div>
             <div className="t-wt-feature-copy">
-              <div className="t-kicker t-cd-operation-label">{firstReward ? "TACTICAL FOUNDATION COMPLETE · WHAT’S NEXT" : primaryPurpose.resume ? "ACCEPTED OPERATION" : "NEXT OPERATION"}</div>
+              <div className="t-kicker t-cd-operation-label">{firstReward ? "TACTICAL FOUNDATION COMPLETE · " : ""}{careerQualification(progression,primaryPurpose)}</div>
               <h2>{recommendedMission.name}</h2>
               <p className="t-wt-objective">{contract?.reason ?? recommendedPurpose?.objectiveText}</p>
               <div className="t-command-order-value">
@@ -712,19 +713,13 @@ function WarTable({openArena, returnTarget,careerReturn,onCareerBrief}:{openAren
                 <ChevronRight className="t-ico" />
               </button>
               {firstReward?.breach && firstReward.breach !== firstReward.primary
-                ? <button type="button" className="t-btn" disabled={loading} onClick={() => openFirstReward(firstReward.breach!)}>
-                  View Breach brief
-                </button> : null}
+                ? <button type="button" className="t-btn" disabled={loading} onClick={() => openFirstReward(firstReward.breach!)}>View Breach brief</button> : null}
             </div>
           </section>;
-        })() : checked?.preview.eligible ? <section className="t-panel t-wtv3-next" aria-label="Recommended next operation">
-          <span className="t-wtv2-eyebrow">STORY CAMPAIGN · OPERATION 03</span><h2>The Silent Route</h2>
-          <p>Review your next mission and campaign progress.</p>
-          <button type="button" className="t-btn t-btn-primary" onClick={()=>browseCategory("campaign")}>View campaign <ChevronRight className="t-ico"/></button>
-        </section> : <p role="status">Choose an operation or refresh to check the latest orders.</p>}
+        })() : <p role="status">{careerEmptyReason(progression)}</p>}
         </> : null}
-        {firstReward || nextCampaign || primaryPurpose?.chapter ? <TacticalArenaEntry key="arena-command-after-campaign" capable={progression?.tacticalArenaV1===true} command onOpen={openArena}/> : null}
         <WarTableCategories onBrowse={browseCategory} />
+        <TacticalArenaEntry key="arena-command" capable={progression?.tacticalArenaV1===true} command onOpen={openArena}/>
         {progression?.equippedPet && getHost().openPetArena ? <section className="t-panel t-field-contract" aria-label="Equipped companion">
           <div className="t-kicker">EQUIPPED COMPANION</div>
           <strong>{progression.equippedPet.name}</strong>
@@ -1790,13 +1785,13 @@ function Results({reviewSpecialOps,reviewDevelopment}:{reviewSpecialOps:()=>void
   const campaignConfirmed = !chapterMode && campaignMission ? recordedCampaignResult : null;
   const recordedChapterResult = chapterMode ? matchingAfterActionReceipt(chapterResult, currentRunKey, selectedMissionId) : null;
   const receipt = chapterMode ? recordedChapterResult : recordedFieldResult || campaignConfirmed;
-  const decision = receipt ? battleDecision(progression, receipt, progressionCommitPending) : null;
+  const decision = receipt ? battleDecision(progression, receipt, progressionCommitPending, true) : null;
   const followDecision = (choice: "mission" | "squad" | "equip") => {
     if (!receipt) return;
     const store = useBattleStore.getState();
     if (store.screen !== "results" || store.progressionCommitPending ||
         !matchingAfterActionReceipt(receipt, store.currentRunKey, store.selectedMissionId)) return;
-    const next = battleDecision(store.progression, receipt);
+    const next = battleDecision(store.progression, receipt, false, true);
     const action = choice === "squad" ? next.reviewAction : next.action;
     const presented = choice === "squad" ? decision?.reviewAction : decision?.action;
     const sameAction = action && presented && action.missionId === presented.missionId &&
@@ -1885,7 +1880,7 @@ function Results({reviewSpecialOps,reviewDevelopment}:{reviewSpecialOps:()=>void
   const isFirstClear = operationVictory && progression?.operations?.[mission?.operationId || BROKEN_SIGNAL.operationId]?.missions[mission?.missionId || ""] === "available";
   if (operationVictory && !chapterMode && mission?.operationId === BROKEN_SIGNAL.operationId) {
     const truth = storyResultTruth(progression, storySave, currentRunKey, selectedMissionId, progressionCommitPending, progressionError);
-    const purpose = truth.confirmed ? commandPurpose(progression).primary : null;
+    const purpose = truth.confirmed ? commandPurpose(progression,true).primary : null;
     const nextMission = purpose ? getMissionDef(purpose.missionId)?.name || purpose.missionId : null;
     return <StoryResultView
       title={mission.objectiveType === "BOSS" ? "COMMANDER DOWN" : mission.objectiveType === "RECOVER" ? "SIGNAL RECOVERED" : "BREACH CLEARED"}
@@ -1893,7 +1888,10 @@ function Results({reviewSpecialOps,reviewDevelopment}:{reviewSpecialOps:()=>void
       replayRun={acceptedReplay}
       lootAndHonors={storySave?.lootAndHonors} atlasPointsGranted={recordedCampaignResult?.atlasPointsGranted} runId={currentRunKey} missionId={selectedMissionId}
       phase={truth.phase} op02Ready={truth.op02Ready} op02Cleared={truth.op02Cleared}
-      nextMission={nextMission} turns={results.turns} transmission={originTransmission}
+      nextMission={nextMission} nextReason={purpose ? `${careerQualification(progression,purpose)} · ${purpose.reason}` :
+        mission.missionId === "broken-signal-commander" && storySave?.firstClear ? "Broken Signal is recorded. Return to the War Table to refresh which story route is available." : careerBuildReason(progression) ?? careerEmptyReason(progression)} turns={results.turns} transmission={originTransmission}
+      onReturn={truth.confirmed ? () => { const current=useBattleStore.getState(); current.continueOnboarding();
+        if (useBattleStore.getState().screen === "war-table") void current.loadFoundationProgression(); } : undefined}
       squadStanding={results.squadStanding} squadDeployed={results.squadDeployed}
       onAction={() => {
         const current = useBattleStore.getState();
@@ -1901,8 +1899,12 @@ function Results({reviewSpecialOps,reviewDevelopment}:{reviewSpecialOps:()=>void
         const confirmed = storyResultTruth(current.progression,current.storySave,current.currentRunKey,current.selectedMissionId,false,null).confirmed;
         current.continueOnboarding();
         if (confirmed && useBattleStore.getState().screen === "war-table") {
-          const next = commandPurpose(useBattleStore.getState().progression).primary;
+          const next = commandPurpose(useBattleStore.getState().progression,true).primary;
           if (next) openPurposeBrief(next);
+          // Commander settlement returns the pre-normalization next-operation
+          // snapshot. Refresh only after leaving the confirmed result, never
+          // change locked flags locally or automatically enter a new mission.
+          else void current.loadFoundationProgression();
         }
       }}
     />;
@@ -1945,9 +1947,11 @@ function Results({reviewSpecialOps,reviewDevelopment}:{reviewSpecialOps:()=>void
       nextObjective={decision?.detail}
       reachRendNext={reachRendNext}
       actions={recordedFieldResult ? <>{decisionActions}
-        {!decision?.action?.resume ?
+        {!decision?.action?.resume && (recordedFieldResult.atlasPointsGranted === 1 || recordedFieldResult.contractAward ||
+          recordedFieldResult.masteryChanges?.some(change=>change.stage > change.beforeStage || change.veteran?.unlocked || change.fieldMastery?.unlocked)) ?
           <button type="button" className="t-btn" data-review-earned-build="true" disabled={progressionCommitPending}
-            onClick={reviewDevelopment}>Review Squad development</button> : null}</> : <button type="button" className="t-btn t-btn-primary" disabled={progressionCommitPending} onClick={() => void saveFieldResult()}>{progressionCommitPending ? "Recording..." : "Retry saving result"}</button>}>
+            onClick={reviewDevelopment}>Review earned development</button> : null}
+        {decision?.action ? <button type="button" className="t-btn" disabled={progressionCommitPending} onClick={backToHub}>WAR TABLE</button> : null}</> : <button type="button" className="t-btn t-btn-primary" disabled={progressionCommitPending} onClick={() => void saveFieldResult()}>{progressionCommitPending ? "Recording..." : "Retry saving result"}</button>}>
       {recordedFieldResult ? <details className="t-detail"><summary>Progression & eligibility</summary>
         <p>{fieldResultPurpose(recordedFieldResult).future}</p>
         <p>Challenge: {recordedFieldResult.legacyReport ? "Unmeasured in this receipt" : recordedFieldResult.challengeSuccess ? `Met · +${recordedFieldResult.challengeBonus} Commander bonus recorded` : "Not met"}.</p>
