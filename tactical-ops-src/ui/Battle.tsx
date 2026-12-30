@@ -1,5 +1,6 @@
 import {unitSkills} from "../combat/skills";
 import {DEFENDERS,DEFENSE_MAP,DEFENSE_CELLS,legalPlacement,defenseCoverage,squadLaneCoverage} from "../combat/squadDefense";
+import {rtLegalPlacement,rtDefenseCoverage,rtSquadLaneCoverage} from "../combat/realtimeDefense";
 import { holdProgressMoveWarnings } from "./holdMoveDecision";
 import {useCombatFxV3} from "./combatFxV3/useCombatFxV3";
 import {tacticalHybridEnabled,useTacticalMotionPolicy,useTacticalHybridLens} from "./combatPresentation/TacticalHybrid";
@@ -70,6 +71,20 @@ const PRESENTATION = {
 
 type Facing = "front" | "back" | "left" | "right";
 type FacingCell = { c: number; r: number };
+type RealTimeGrid = { cols:number; rows:number };
+function realtimeFieldPercent(c:number,r:number,grid:RealTimeGrid){
+  // A larger board needs the available width for precise taps. Keep top and
+  // bottom overhead padding for the existing sprites, HUD and action cues.
+  const p=fieldPercentForGrid(c,r,grid.cols,grid.rows);
+  return {x:5+(p.x-12)*90/76,y:20+(p.y-24)*65/58};
+}
+function realtimeTouchStyle(grid:RealTimeGrid){
+  // Nearly full tile, never overlap neighbouring legal positions.
+  return {"--cell-touch-w":`${90/Math.max(1,grid.cols-1)*.94}cqw`,"--cell-touch-h":`${65/Math.max(1,grid.rows-1)*.94}cqh`};
+}
+function defenseTime(ms:number){
+  const sec=Math.floor(ms/1000);return `${Math.floor(sec/60)}:${String(sec%60).padStart(2,"0")}`;
+}
 function facingToward(from: FacingCell, to: FacingCell, fallback: Facing): Facing {
   const dx = to.c - from.c, dy = to.r - from.r;
   if (!dx && !dy) return fallback;
@@ -222,7 +237,7 @@ export function Token({
   traversal,
   confirmedCast, presence=0, relit=false, hybrid=false, breathe=false, raisedCaption=false, captionNudge,
   allyFactory=false, allyMendBeat, allyMendTarget, allyHitStable=true,
-  arena,
+  arena, realtimeGrid, realtimePosition, realtimePaused=false,
 }: {
   unit: CombatUnit;
   selected: boolean;
@@ -263,9 +278,12 @@ export function Token({
   raisedCaption?:boolean;
   captionNudge?:"left"|"right";
   arena?: {cols:number;rows:number;onTap?:()=>void;busy:boolean;compact:boolean;stacked:boolean;strike:boolean;windup:boolean;motion?:string;contactPose?:"strike"|"rend"};
+  realtimeGrid?:RealTimeGrid;
+  realtimePosition?:FacingCell;
+  realtimePaused?:boolean;
 }) {
   const tokenRef=useRef<HTMLDivElement>(null);
-  const pos = arena ? fieldPercentForGrid(unit.c,unit.r,arena.cols,arena.rows) : fieldPercent(unit.c, unit.r);
+  const pos = realtimeGrid ? realtimeFieldPercent(realtimePosition?.c??unit.c,realtimePosition?.r??unit.r,realtimeGrid) : arena ? fieldPercentForGrid(unit.c,unit.r,arena.cols,arena.rows) : fieldPercent(unit.c, unit.r);
   const hp = shownHp ?? unit.hp;
   const affiliation = battleUnitLabel(unit, missionTarget);
   const inspectUnit = useBattleStore((s) => s.inspectUnit);
@@ -305,9 +323,9 @@ export function Token({
     travelGhost ? "travel-ghost" : "",
     signalCarrier ? "trace-carrier" : "",
     unit.role === "leader" ? "boss-target" : "",
-    `depth-${Math.max(0, Math.min(4, Math.floor(unit.r * 4 / ((arena?.rows ?? GRID_ROWS) - 1))))}`,
+    `depth-${Math.max(0, Math.min(4, Math.floor(unit.r * 4 / ((realtimeGrid?.rows ?? arena?.rows ?? GRID_ROWS) - 1))))}`,
     unit.c <= 1 ? "edge-left" : "",
-    unit.c >= (arena?.cols ?? GRID_COLS) - 2 ? "edge-right" : "",
+    unit.c >= (realtimeGrid?.cols ?? arena?.cols ?? GRID_COLS) - 2 ? "edge-right" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -449,7 +467,8 @@ export function Token({
       data-mirror={arena && (arena.motion ? (lookAt?.c??unit.c)>unit.c :
         (src==="/images/tactical_ops/cnc_map_unit.webp"||src==="/images/tactical_ops/ally03.png") && (lookAt?.c??unit.c)<unit.c) || undefined}
       className={className}
-      style={{ left: `${pos.x}%`, top: `${pos.y}%`, ...unitVisualStyle(unit, battleSkin ? 1.23 : 1, presence), zIndex: 4 + unit.r * 4 + (selected ? 2 : captionNudge ? 1 : 0),
+      style={{ left: `${pos.x}%`, top: `${pos.y}%`, ...unitVisualStyle(unit, battleSkin ? 1.23 : 1, presence), zIndex: realtimeGrid ? 5 + Math.floor(unit.r * 9 / Math.max(1,realtimeGrid.rows-1)) + (selected ? 2 : 0) : 4 + unit.r * 4 + (selected ? 2 : captionNudge ? 1 : 0),
+        ...(realtimeGrid?{width:`min(${90/Math.max(1,realtimeGrid.cols-1)*1.05}cqw, 44px, ${65/Math.max(1,realtimeGrid.rows-1)*1.10}cqh)`,minWidth:0,transition:realtimePaused || (typeof matchMedia!=="undefined"&&matchMedia("(prefers-reduced-motion: reduce)").matches)?"none":"left 120ms linear, top 120ms linear, opacity .20s"}:{}),
         ...(arena?{"--dir":Math.sign((lookAt?.c??unit.c)-unit.c),"--rise":Math.sign((lookAt?.r??unit.r)-unit.r)}:{}), "--motion-recoil-x": `${recoilX}px`, "--motion-recoil-y": `${recoilY}px` } as CSSProperties}
     >
       {arena?.motion && <span className="t-duel-sheet" aria-hidden><img key={arena.motion} src={arena.motion} alt=""
@@ -510,7 +529,7 @@ export function Token({
       {rc4Reaction?.target ? <RC4Atlas active={rc4Reaction} clip={rc4Reaction.target} direction={rc4Reaction.targetFacing}
         style={{position:"absolute",left:"50%",top:"100%",transform:rc4GroundTransform,width:"165%"}} /> : null}
       {hp<=0 ? null : (
-        <div className="t-plate">
+        <div className="t-plate" style={realtimeGrid&& !selected ?{minWidth:0,maxWidth:"none",width:"130%",padding:"1px",pointerEvents:"none"}:undefined}>
           <div className="t-plate-name">
             <span>{unit.name}</span>
           </div>
@@ -518,7 +537,7 @@ export function Token({
             <div className="t-hp-bar">
               <i style={{ width: `${(hp / unit.maxHp) * 100}%` }} />
             </div>
-            <span className="t-hp-num">
+            <span className="t-hp-num" style={realtimeGrid&&!selected?{display:"none"}:undefined}>
               {hp}/{unit.maxHp}
             </span>
           </div>
@@ -537,12 +556,12 @@ export function Token({
     </div>
       {/* Defeated units still render briefly for the death fade, but must not
           leave an invisible hitbox over a newly reachable movement cell. */}
-      {!unit.defeated && unit.hp > 0 && (!arena || arena.onTap) ? <button
+      {!unit.defeated && unit.hp > 0 && (!arena || arena.onTap) && (!realtimeGrid || unit.team==="ally") ? <button
         type="button"
         className={`t-hit t-unit-hit${targeting && validTarget ? " is-legal-target" : ""}`}
         disabled={arena?.busy ?? busy}
         data-unit-id={unit.id}
-        style={{ left: `${pos.x}%`, top: `${pos.y}%`, ...cellTouchStyle(unit.r, arena?.cols ?? GRID_COLS, arena?.rows ?? GRID_ROWS) } as CSSProperties}
+        style={{ left: `${pos.x}%`, top: `${pos.y}%`, ...(realtimeGrid?realtimeTouchStyle(realtimeGrid):cellTouchStyle(unit.r, arena?.cols ?? GRID_COLS, arena?.rows ?? GRID_ROWS)) } as CSSProperties}
         aria-label={`${unit.name}.${arena ? "" : ` ${affiliation.text}.${selected ? " Active unit." : ""}`} ${hp}/${unit.maxHp} HP${threatened ? ". Within a confirmed enemy attack area" : ""}${targeting && validTarget ? ". Legal target" : ""}`}
         onClick={(e) => {
           e.stopPropagation();
@@ -574,11 +593,12 @@ function StatusStrip({historical}:{historical:boolean}) {
   const displayHp = useBattleStore((s) => s.displayHp);
   const identity = useBattleStore((s) => s.identity);
   const practice=useBattleStore(s=>!!s.siegePractice||!!s.squadDefense);
+  const realtimeSelected=useBattleStore(s=>s.squadDefense?.mode==="realtime"?s.squadDefense.selected:null);
   const equippedPet = useBattleStore((s) => s.progression?.equippedPet);
   const progression = useBattleStore((s) => s.progression);
   const currentRunKey = useBattleStore((s) => s.currentRunKey);
   const [expanded, setExpanded] = useState(false);
-  const unit = units.find((u) => u.id === activeId) || units.find((u) => u.team === "ally" && !u.defeated);
+  const unit = units.find((u) => u.id === (realtimeSelected??activeId)) || units.find((u) => u.team === "ally" && !u.defeated);
   const inspected = units.find(u => u.id === inspectId);
   if (!unit) return null;
   const hp = displayHp[unit.id] ?? unit.hp;
@@ -602,7 +622,7 @@ function StatusStrip({historical}:{historical:boolean}) {
     <button type="button" title={expanded ? detail : undefined} className={`t-status t-hud-card ${expanded ? "is-expanded" : ""} ${unit.team}${isAlpha ? " is-alpha" : ""}`} onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} aria-label={`${activeId === unit.id ? "Acting unit" : "Squad"}: ${unit.name}. ${affiliation.text}. ${hp} of ${unit.maxHp} HP. ${!expanded && inspectedText ? `Inspecting: ${inspectedText}. ` : ""}${expanded ? detail + ". Tap to close details" : `${acceptedStats ? `Server-confirmed ${powerLabel} power. ` : ""}${statusNames ? statusNames + ". " : ""}Toggle combat details`}`}>
       <HudPortrait key={unit.id} unit={unit} historical={historical||practice} />
       <div className="t-status-main">
-        <small className="t-hud-v3-kicker">{activeId === unit.id ? "Active" : "Squad"} · {affiliation.short}</small>
+        <small className="t-hud-v3-kicker">{realtimeSelected?"DEFENDER":<>{activeId === unit.id ? "Active" : "Squad"} · {affiliation.short}</>}</small>
         <div className="t-status-head">
           <div className="t-status-name">{unit.name}</div>
           {objectiveUnitId === unit.id && <Target className="t-hud-objective-glyph" aria-label="Mission target" />}
@@ -696,10 +716,13 @@ function ObjectiveChip({ holdMoveLoss = 0 }: { holdMoveLoss?: number }) {
   const siege=useBattleStore(s=>s.siegePractice);
   const squadDefense=useBattleStore(s=>s.squadDefense);
   if(squadDefense){
-    const v=squadDefense.view;
+    const v=squadDefense.view,rtMap=squadDefense.mode==="realtime"?squadDefense.map:undefined;
+    const rtView=rtMap&&v&&"elapsedMs" in v?v:undefined;
+    const map=rtMap??DEFENSE_MAP;
+    const waveCount=Math.max(...map.arrivals.map(a=>a.wave));
     const detail=squadDefense.phase==="setup"?"Select a defender, then a legal tile. Select a skill to see its true footprint.":"Defenders attack automatically without moving. Enemies follow the marked lanes.";
     return <button type="button" className={`t-obj-chip t-hud-card ${expanded?"is-expanded":""}`} onClick={()=>setExpanded(x=>!x)} aria-expanded={expanded} aria-label="Squad defense status">
-      <span className="t-hud-v3-kicker">SQUAD DEFENSE · TRAINING</span><strong>{v?`RELAY ${v.integrity}/${DEFENSE_MAP.integrity}`:"DEPLOY SQUAD"}</strong><span className="t-objective-summary">{v?`WAVE ${v.wave}/3 · STOP ${v.stopped}/${v.total}`:`PLACED ${DEFENDERS.filter(id=>squadDefense.placement[id]).length}/3`}</span><span className="t-objective-detail">{detail}</span><ChevronDown className="t-hud-v3-chevron" aria-hidden="true"/>
+      <span className="t-hud-v3-kicker">{rtMap?"REAL-TIME DEFENSE":"SQUAD DEFENSE"} · TRAINING</span><strong>{v?`RELAY ${v.integrity}/${map.integrity}${rtView?` · ${defenseTime(rtView.elapsedMs)}`:""}`:"DEPLOY SQUAD"}</strong><span className="t-objective-summary">{v?`WAVE ${v.wave}/${waveCount} · STOP ${v.stopped}/${v.total}`:`PLACED ${DEFENDERS.filter(id=>squadDefense.placement[id]).length}/3${rtMap?` · ${rtMap.cols}×${rtMap.rows}`:""}`}</span><span className="t-objective-detail">{detail}</span><ChevronDown className="t-hud-v3-chevron" aria-hidden="true"/>
     </button>;
   }
   if(siege){
@@ -953,11 +976,25 @@ export function BattleScreen() {
   const siege=useBattleStore(s=>s.siegePractice);
   const squadDefense=useBattleStore(s=>s.squadDefense);
   const isSetup=squadDefense?.phase==="setup";
+  const rtMap=squadDefense?.mode==="realtime"?squadDefense.map:undefined;
+  const defenseMap=rtMap??DEFENSE_MAP;
+  const rtView=rtMap&&squadDefense?.view&&"elapsedMs" in squadDefense.view?squadDefense.view:undefined;
+  const gridCols=rtMap?.cols??GRID_COLS, gridRows=rtMap?.rows??GRID_ROWS;
+  const projectCell=useMemo(()=>rtMap?(c:number,r:number)=>realtimeFieldPercent(c,r,rtMap):fieldPercent,[rtMap]);
   const selectedDefender=squadDefense?.kit.find(u=>u.id===squadDefense.selected);
   const selectedCell=squadDefense?.placement[squadDefense.selected];
-  const coverage=selectedDefender&&selectedCell&&isSetup?defenseCoverage(selectedDefender,selectedCell)[squadDefense.skillIndex]:null;
+  const coverage=useMemo(()=>selectedDefender&&selectedCell&&isSetup
+    ? (rtMap?rtDefenseCoverage(rtMap,selectedDefender,selectedCell):defenseCoverage(selectedDefender,selectedCell))[squadDefense.skillIndex]:null,
+    [selectedDefender,selectedCell,isSetup,rtMap,squadDefense?.skillIndex]);
   const selectedSkills=selectedDefender?unitSkills(selectedDefender):[];
-  const wholeCoverage=useMemo(()=>isSetup&&squadDefense?squadLaneCoverage(squadDefense.kit,squadDefense.placement):null,[isSetup,squadDefense?.kit,squadDefense?.placement]);
+  const wholeCoverage=useMemo(()=>isSetup&&squadDefense?(rtMap?rtSquadLaneCoverage(rtMap,squadDefense.kit,squadDefense.placement):squadLaneCoverage(squadDefense.kit,squadDefense.placement)):null,[isSetup,rtMap,squadDefense?.kit,squadDefense?.placement]);
+  const deploymentCells=rtMap?.placementCells??DEFENSE_CELLS;
+  const legalDefenseCells=useMemo(()=>isSetup&&squadDefense?deploymentCells.filter(p=>rtMap?rtLegalPlacement(rtMap,squadDefense.placement,squadDefense.selected,p):legalPlacement(squadDefense.placement,squadDefense.selected,p)):[],[isSetup,rtMap,deploymentCells,squadDefense?.selected,squadDefense?.placement]);
+  const laneLines=useMemo(()=>squadDefense?Object.entries(defenseMap.paths).map(([lane,path])=>({lane,entry:projectCell(path[0].c,path[0].r),points:path.map(p=>{const x=projectCell(p.c,p.r);return x.x+","+x.y}).join(" ")})):[],[!!squadDefense,defenseMap,projectCell]);
+  const nextWave=rtMap?(rtView?rtView.nextWave:1):null;
+  const nextLanes=useMemo(()=>rtMap&&nextWave!==null?[...new Set(rtMap.arrivals.filter(a=>a.wave===nextWave).map(a=>a.lane))]:[],[rtMap,nextWave]);
+  const nextIncoming=rtMap&&nextWave!==null?`WAVE ${nextWave} · ${nextLanes.map(l=>l.toUpperCase()).join(" / ")}${rtView?.nextWaveMs!=null?` · ${Math.max(0,Math.ceil((rtView.nextWaveMs-rtView.elapsedMs)/1000))}s`:""}`:null;
+  const projectUnit=(u:FacingCell&{id?:string})=>{const at=u.id&&rtView?.positions[u.id]||u;return projectCell(at.c,at.r);};
   const observedDefenseUnit=squadDefense?.view?.battle.units.find(u=>u.id===squadDefense.selected);
   useEffect(()=>{
     if(!squadDefense)return;
@@ -980,7 +1017,7 @@ export function BattleScreen() {
   const pendingContactFxId = useBattleStore((s) => s.pendingContactFxId);
   const enemyScene = useBattleStore((s) => s.enemyScene);
   const displayHp = useBattleStore((s) => s.displayHp);
-  const travelActors = new Set(combatFx.filter(fx=>combatFxTravelKind(fx.name)==="dash" && fx.actorId).map(fx=>fx.actorId));
+  const travelActors = new Set(rtMap?[]:combatFx.filter(fx=>combatFxTravelKind(fx.name)==="dash" && fx.actorId).map(fx=>fx.actorId));
   // The hostile attack scene renders the moving actor. Hide its stationary
   // sprite for that scene only; ranged attackers keep their board presence.
   if (enemyScene && (enemyScene.style === "melee" || enemyScene.style === "heavy")) travelActors.add(enemyScene.actorId);
@@ -1015,7 +1052,7 @@ export function BattleScreen() {
   },[selectedMission,presentationRun,presentationMotion.enabled]);
   const mission = selectedMission===DEAD_AIR_ID?DEAD_AIR_DISPLAY:selectedMission===COLD_ID?COLD_APPROACH_DISPLAY:getMissionDef(selectedMission);
   const relit = !lastHowl && selectedMission === "dead-relay-courier";
-  const fieldArt = missionBattlefield(siege||squadDefense?getMissionDef("field-relay-recovery"):mission).art;
+  const fieldArt = missionBattlefield(siege||squadDefense?getMissionDef(rtMap?.artKey??"field-relay-recovery"):mission).art;
   const sceneArt = deadRelayArt(fieldArt, relit);
   const historicalReplay=useBattleStore(s=>!!s.replayRun);
   const courierEscape = useMemo(() => !siege && !historicalReplay && !busy ? courierExitDecision(battle) : null, [siege,historicalReplay,busy,battle]);
@@ -1059,15 +1096,15 @@ export function BattleScreen() {
     .map(unit => [unit.id, nearestOpponent(unit, units)] as const)), [units, identity, equippedArt]);
 
   // Same legal reachability results feed the board and HOLD warning; no duplicate BFS.
-  const legalMoves = useMemo(() => moveCellsNow(), [units, activeId, mode, busy, actionSkillId]);
+  const legalMoves = useMemo(() => rtMap?[]:moveCellsNow(), [units, activeId, mode, busy, actionSkillId,rtMap]);
   const moves = useMemo(() => new Set(legalMoves.map(c=>cellKey(c.c,c.r))), [legalMoves]);
   const holdMoveWarnings = useMemo(() => !historicalReplay && !lastHowl && mission?.activity === "FIELD_OP" && !busy
     ? holdProgressMoveWarnings(battle,legalMoves) : new Map<string,number>(), [historicalReplay,lastHowl,mission,busy,battle,legalMoves]);
   // The grid is static for a selected ruleset. Preserve its React nodes across turn updates.
-  const planningGrid=useMemo(()=>Array.from({length:GRID_COLS*GRID_ROWS},(_,i)=>{
-    const c=i%GRID_COLS,r=Math.floor(i/GRID_COLS),pos=fieldPercent(c,r);
-    return <i key={`g-${c}-${r}`} style={{left:`${pos.x}%`,top:`${pos.y}%`}}/>;
-  }),[GRID_COLS,GRID_ROWS]);
+  const planningGrid=useMemo(()=>Array.from({length:gridCols*gridRows},(_,i)=>{
+    const c=i%gridCols,r=Math.floor(i/gridCols),pos=projectCell(c,r);
+    return <i key={`g-${c}-${r}`} style={{left:`${pos.x}%`,top:`${pos.y}%`,...(rtMap?{width:5,height:5,opacity:.40}:{})}}/>;
+  }),[gridCols,gridRows,projectCell,rtMap]);
   const holdMoveLoss = holdMoveWarnings.values().next().value ?? 0;
   const training = onboardingEnabled && !mission && !lastHowl && !siege && !squadDefense;
   const presentation = deriveBattlePresentation({ battle, deadAirPhase:deadAir?.phase, activeRulesetVersion, busy, threats: pendingThreats, combatMoment, combatFx, consequences, floats, banner, mission, onboardingStageId: training ? onboardingStageId : null });
@@ -1080,8 +1117,8 @@ export function BattleScreen() {
   const focusedUnit = presentation.mode === "READ" && inspectId !== actor?.id
     ? units.find(unit => unit.id === inspectId && !unit.defeated && unit.hp > 0) : null;
   const { trace, clearTrace } = useMoveTrace(actor, battle.unitTurn);
-  const moveFrom = trace && fieldPercent(trace.from.c, trace.from.r);
-  const moveTo = trace && fieldPercent(trace.to.c, trace.to.r);
+  const moveFrom = trace && projectCell(trace.from.c, trace.from.r);
+  const moveTo = trace && projectCell(trace.to.c, trace.to.r);
   const activeSkill = actionSkillId ? getSkill(actionSkillId) : null;
   const aimedSkill = actor && actionSkillId ? availableSkills(battle, actor).find(skill => skill.id === actionSkillId) : null;
   const targetingFeedback = !presentation.targeting ? null
@@ -1097,11 +1134,11 @@ export function BattleScreen() {
   const impactPresentation = impactSkill ? getActionPresentation(impactSkill) : null;
   const allyTurn = presentation.interactive;
   const impact = units.find((u) => u.id === impactId);
-  const impactPos = impact ? fieldPercent(impact.c, impact.r) : null;
+  const impactPos = impact ? projectUnit(impact) : null;
   const feelB=!!deadAir&&deadAttempt?.mode==="CANONICAL"&&deadAttempt.planId==="staged-approach"&&deadAirFeelEnabled();
   const feelDamage=feelB&&impactKey>0 ? floats.find(f=>f.unitId===impactId&&f.kind==="dmg") : null;
   const feelFrom=feelDamage&&impact ? combatFx.find(f=>f.targetId===impactId)?.from ?? enemyScene?.from : null;
-  const feelOrigin=feelFrom ? fieldPercent(feelFrom.c,feelFrom.r) : null;
+  const feelOrigin=feelFrom ? projectCell(feelFrom.c,feelFrom.r) : null;
   const feelAngle=feelOrigin&&impactPos ? Math.atan2((impactPos.y-feelOrigin.y)*1.42,impactPos.x-feelOrigin.x)*180/Math.PI : -20;
   // One accent at a time, using the accepted event's existing cleanup clock.
   // Frozen replays retain their shipped view. Dead Air uses the same cue
@@ -1109,9 +1146,9 @@ export function BattleScreen() {
   const accent = !historicalReplay
     ? [...floats].reverse().find(f=>f.confirmedBeat) : undefined;
   const accentUnit = accent && units.find(u=>u.id===accent.unitId);
-  const accentTarget = accentUnit && fieldPercent(accentUnit.c,accentUnit.r);
+  const accentTarget = accentUnit && projectUnit(accentUnit);
   const accentFrom = accent?.confirmedBeat?.from;
-  const accentOrigin = accentFrom && fieldPercent(accentFrom.c,accentFrom.r);
+  const accentOrigin = accentFrom && projectCell(accentFrom.c,accentFrom.r);
   const accentAngle = accentOrigin&&accentTarget
     ? Math.atan2((accentTarget.y-accentOrigin.y)*1.35,accentTarget.x-accentOrigin.x)*180/Math.PI : 0;
   const fxThreatKey = threats.map(t => t.id).join("|");
@@ -1153,6 +1190,7 @@ export function BattleScreen() {
       data-relay-art={relit || undefined}
       data-tactical-hybrid={hybrid||undefined}
       data-projection="relay-overhead-v1"
+      data-realtime-defense={rtMap?.id}
       data-impact-kind={impactPresentation?.effectClass || "damage"}
       data-decision={presentation.mode}
       data-accepted-threats={presentation.threats.length || undefined}
@@ -1164,7 +1202,7 @@ export function BattleScreen() {
         {!lastHowl ? <ObjectiveChip holdMoveLoss={holdMoveLoss}/> : null}
         <StatusStrip historical={historicalReplay} />
         {lastHowl ? <LastHowlHud view={lastHowl} /> : null}
-        {fxV2Mode !== "off" ? <InitiativeStrip /> : null}
+        {!rtMap&&fxV2Mode !== "off" ? <InitiativeStrip /> : null}
       </header>
       <div className="t-field-wrap">
         <div
@@ -1188,7 +1226,8 @@ export function BattleScreen() {
           <div className="t-field-grade" />
           <div className="t-vignette" />
           <div className={`t-command-cue${combatMoment ? " t-master-moment-cue" : ""}`} role="status" aria-live="polite" aria-atomic="true">
-            <p><strong><span className="t-hud-v3-state" aria-hidden="true" />{squadDefense?(isSetup?"PLACE DEFENDERS":squadDefense.phase==="paused"?"PAUSED":"AUTO DEFENSE"):siege&&presentation.mode==="READ"?"DEFEND RELAY":presentation.title}</strong><span>{squadDefense?(isSetup?"Tap a highlighted legal cell. Dashed lanes are enemy routes.":ticker||"Defenders hold position and attack automatically."):siege&&presentation.mode==="READ"?"Stop runners before they reach the marked relay. Escorts are optional.":presentation.mode === "REACT" ? presentation.detail : targetingFeedback ?? presentation.detail}</span></p>
+            <p><strong><span className="t-hud-v3-state" aria-hidden="true" />{squadDefense?(isSetup?"PLACE DEFENDERS":squadDefense.phase==="paused"?"PAUSED":rtMap?"REAL-TIME DEFENSE":"AUTO DEFENSE"):siege&&presentation.mode==="READ"?"DEFEND RELAY":presentation.title}</strong><span>{squadDefense?(isSetup?"Tap a highlighted legal cell. Dashed lanes are enemy routes.":ticker||"Defenders hold position and attack automatically."):siege&&presentation.mode==="READ"?"Stop runners before they reach the marked relay. Escorts are optional.":presentation.mode === "REACT" ? presentation.detail : targetingFeedback ?? presentation.detail}</span></p>
+            {nextIncoming?<small aria-label="Next wave incoming lanes">{nextIncoming}</small>:null}
             {presentation.mode === "REACT" && targetingFeedback ? <small>{targetingFeedback}</small> : null}
             {focusedUnit ? <small className="t-inspected-relation">
               {focusedUnit.name} · {battleUnitLabel(focusedUnit, focusedUnit.id === presentation.objectiveUnitId).text}
@@ -1200,14 +1239,14 @@ export function BattleScreen() {
           </div>
           <div className="t-grid" aria-hidden="true">{planningGrid}</div>
           {courierEscape && courierEscape.route.length>1 ? <svg className="t-courier-open-route" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="One shortest currently free route from the courier to its exit; other routes may exist" data-courier-route-state={courierEscape.state}>
-            <polyline points={courierEscape.route.map(cell=>{const p=fieldPercent(cell.c,cell.r);return `${p.x},${p.y}`}).join(" ")} />
+            <polyline points={courierEscape.route.map(cell=>{const p=projectCell(cell.c,cell.r);return `${p.x},${p.y}`}).join(" ")} />
           </svg> : null}
           {lastHowl?.eliteEntries.map(({ c, r }) => {
-            const pos = fieldPercent(c, r);
+            const pos = projectCell(c, r);
             return <span key={cellKey(c, r)} className="t-last-howl-entry" aria-hidden="true" style={{ left: `${pos.x}%`, top: `${pos.y}%` }} />;
           })}
           {lastHowl?.reserveEntry ? (() => {
-            const pos = fieldPercent(lastHowl.reserveEntry.c, lastHowl.reserveEntry.r);
+            const pos = projectCell(lastHowl.reserveEntry.c, lastHowl.reserveEntry.r);
             return <span className="t-last-howl-entry is-reserve" aria-label="Hound reinforcement entry" style={{ left: `${pos.x}%`, top: `${pos.y}%` }} />;
           })() : null}
           {moveFrom && moveTo && !presentation.targeting && !busy ? <svg className="t-move-trace" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" onAnimationEnd={clearTrace}>
@@ -1219,10 +1258,10 @@ export function BattleScreen() {
               const enemy = units.find(u => u.id === threat.enemyId && !u.defeated);
               const tiles = threat.impactTiles;
               if (!enemy || !tiles.length) return null;
-              const from = fieldPercent(enemy.c, enemy.r);
+              const from = projectCell(enemy.c, enemy.r);
               const destination = threat.targetTile ?? (threat.targetUnitId ? units.find(u => u.id === threat.targetUnitId) : null) ??
                 { c: tiles.reduce((sum, tile) => sum + tile.c, 0) / tiles.length, r: tiles.reduce((sum, tile) => sum + tile.r, 0) / tiles.length };
-              const to = fieldPercent(destination.c, destination.r);
+              const to = projectCell(destination.c, destination.r);
               if (from.x === to.x && from.y === to.y) return null;
               return <g key={threat.id} className="t-threat-tether" data-threat-index={index + 1}>
                 <line className="t-threat-tether-halo" x1={from.x} y1={from.y} x2={to.x} y2={to.y} />
@@ -1232,61 +1271,62 @@ export function BattleScreen() {
             })}
           </svg> : null}
           {threats.flatMap((threat, index) => threat.impactTiles.map((cell, i) => {
-            const pos = fieldPercent(cell.c, cell.r);
+            const pos = projectCell(cell.c, cell.r);
             return <div key={threat.id + ":" + i} className="t-threat-tile t-threat-tile-v2" data-threat-index={index + 1} style={{ left: pos.x + "%", top: pos.y + "%", ...cellTouchStyle(cell.r, GRID_COLS, GRID_ROWS) } as CSSProperties} aria-hidden="true"><i className="t-threat-corner tl" /><i className="t-threat-corner tr" /><i className="t-threat-corner bl" /><i className="t-threat-corner br" /><span>{index + 1}</span></div>;
           }))}
           {presentation.sources.map(source => {
             const unit = units.find(u => u.id === source.id); if (!unit) return null;
-            const pos = fieldPercent(unit.c, unit.r);
+            const pos = projectCell(unit.c, unit.r);
             const counter= !historicalReplay && presentation.aimedInterruptTargets.includes(source.id);
             return <span key={source.id} className="t-threat-source" data-counter-target={counter || undefined} style={{left: `${pos.x}%`, top: `${pos.y}%`}} aria-label={`Threat ${source.label}: ${source.name}, ${source.effect}${counter ? ". Can interrupt if control lands" : ""}`}>{source.label}</span>;
           })}
           {objective?.type === "HOLD" && objective.terminal ? Array.from({ length: GRID_COLS * GRID_ROWS }, (_, i) => ({ c: i % GRID_COLS, r: Math.floor(i / GRID_COLS) })).filter((cell) => Math.abs(cell.c - objective.terminal!.c) + Math.abs(cell.r - objective.terminal!.r) <= (objective.radius ?? 0)).map((cell) => {
-            const pos = fieldPercent(cell.c, cell.r);
+            const pos = projectCell(cell.c, cell.r);
             const anchor = objective.holderRadius === 0;
             const center = cell.c === objective.terminal!.c && cell.r === objective.terminal!.r;
             return <div key={`hold-${cell.c}-${cell.r}`} className={`t-hold-cell ${anchor ? center ? "is-lockdown-anchor" : "is-contest-zone" : "is-hold-area"}${center ? " is-hold-center" : ""}`} style={{ left: `${pos.x}%`, top: `${pos.y}%` }} aria-label={anchor ? center ? "Required relay holder tile" : "Enemy contest area" : "Hold area"}>{!center ? "" : objective.relayRoute ? `R${Math.min(objective.progress + 1, objective.duration)}` : "HOLD"}</div>;
           }) : null}
           {objective?.type === "HOLD" && objective.relayPressure?.flank ? (() => {
             const { tile, activeRound } = objective.relayPressure.flank;
-            const pos = fieldPercent(tile.c, tile.r);
+            const pos = projectCell(tile.c, tile.r);
             return <div className="t-hold-cell is-lockdown-anchor is-hold-center" style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
               aria-label={`Flank relay, required from round ${activeRound}`}>FLANK</div>;
           })() : null}
           {deadMarker?(()=>{
-            const pos=fieldPercent(deadMarker.c,deadMarker.r);
+            const pos=projectCell(deadMarker.c,deadMarker.r);
             const label=deadAir?.phase==="inspect"?"TERMINAL":deadAir?.phase==="pickup"?"KEY":"EXTRACTION";
             return <div className="t-terminal" style={{left:`${pos.x}%`,top:`${pos.y}%`}} role="img" aria-label={`Mission objective: ${label.toLowerCase()}`}><img className="t-objective-marker-art" src={PRESENTATION.signalRecovery} alt=""/><span>{label}</span></div>;
           })():null}
           {!squadDefense&&!deadAir&&objective?.type === "RECOVER" ? (() => {
-            const pos = fieldPercent(objective.terminal.c, objective.terminal.r);
+            const pos = projectCell(objective.terminal.c, objective.terminal.r);
             return <div className={`t-terminal ${objective.completed ? "complete" : ""}`} style={{ left: `${pos.x}%`, top: `${pos.y}%` }} role="img" aria-label="Mission objective: relay terminal"><img className="t-objective-marker-art" src={PRESENTATION.signalRecovery} alt="" /><span>RELAY</span><small>{objective.completed ? "RECOVERED" : "RECOVER"}</small></div>;
           })() : null}
           {objective?.type === "INTERCEPT" ? (() => {
-            const pos = fieldPercent(objective.exit.c, objective.exit.r);
+            const pos = projectCell(objective.exit.c, objective.exit.r);
             if(siege)return <div className="t-terminal" style={{left:`${pos.x}%`,top:`${pos.y}%`}} role="img" aria-label="Defend relay"><img className="t-objective-marker-art" src={PRESENTATION.signalRecovery} alt=""/><span>RELAY</span><small>{siege.integrity}/2</small></div>;
             return <div className="t-terminal is-courier-exit" data-courier-route-state={courierEscape?.state} style={{ left: `${pos.x}%`, top: `${pos.y}%` }} role="img" aria-label={`Mission objective: courier escape exit${courierEscape ? ". " + courierEscape.summary : ""}`}><LogOut aria-hidden="true" /><span>EXIT</span></div>;
           })() : null}
           {siege?.nextEntry?(()=>{
-            const pos=fieldPercent(siege.nextEntry.c,siege.nextEntry.r);
+            const pos=projectCell(siege.nextEntry.c,siege.nextEntry.r);
             return <div className="t-reinforcement-marker" style={{left:`${pos.x}%`,top:`${pos.y}%`}}><img className="t-objective-marker-art" src={PRESENTATION.reinforcementWarning} alt=""/><span>INCOMING</span><small>ROUND {siege.nextRound}</small></div>;
           })():null}
           {reinforcement?.telegraphed && !reinforcement.spawned ? (() => {
-            const pos = fieldPercent(reinforcement.spawn.c, reinforcement.spawn.r);
+            const pos = projectCell(reinforcement.spawn.c, reinforcement.spawn.r);
             return <div className="t-reinforcement-marker" style={{ left: `${pos.x}%`, top: `${pos.y}%` }}><img className="t-objective-marker-art" src={PRESENTATION.reinforcementWarning} alt="" /><span>HOUND INCOMING!</span><small>ROUND {reinforcement.triggerRound}</small></div>;
           })() : null}
           {squadDefense?<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Authored incoming enemy lanes" style={{position:"absolute",inset:0,width:"100%",height:"100%",pointerEvents:"none",zIndex:3}}>
-            {Object.entries(DEFENSE_MAP.paths).map(([lane,path])=><polyline key={lane} points={path.map(p=>{const x=fieldPercent(p.c,p.r);return x.x+","+x.y}).join(" ")} fill="none" stroke="#ff9a55" strokeWidth="0.45" strokeDasharray="1.2 0.8" opacity=".8"/>)}
+            {laneLines.map(({lane,points})=><polyline key={lane} points={points} fill="none" stroke="#ff9a55" strokeWidth="0.45" strokeDasharray="1.2 0.8" opacity=".8"/>)}
+            {rtMap?laneLines.map(({lane,entry})=><g key={lane+"-entry"} opacity={nextLanes.includes(lane)?1:.55}><circle cx={entry.x} cy={entry.y} r={1.25} fill="#ffb479" stroke="#2a1820" strokeWidth=".35"/><text x={entry.x-2} y={entry.y-1.1} fill="#ffe4c9" fontSize="2.4" textAnchor="end">{lane.slice(0,1).toUpperCase()}</text></g>):null}
           </svg>:null}
-          {squadDefense?(()=>{const pos=fieldPercent(DEFENSE_MAP.relay.c,DEFENSE_MAP.relay.r);return <div className="t-terminal" style={{left:`${pos.x}%`,top:`${pos.y}%`}} role="img" aria-label="Squad Defense relay"><img className="t-objective-marker-art" src={PRESENTATION.signalRecovery} alt=""/><span>RELAY</span><small>{squadDefense.view?.integrity??DEFENSE_MAP.integrity}/{DEFENSE_MAP.integrity}</small></div>})():null}
-          {coverage?.cells.map(p=>{const pos=fieldPercent(p.c,p.r);return <span key={cellKey(p.c,p.r)} data-defense-coverage={coverage.support?"support":"attack"} aria-hidden="true" style={{position:"absolute",left:`${pos.x}%`,top:`${pos.y}%`,transform:"translate(-50%,-50%)",width:"6%",height:"5%",background:coverage.support?"#4de89f44":"#f3cc4944",border:`1px solid ${coverage.support?"#4de89f":"#efcc49"}`,pointerEvents:"none",zIndex:4,borderRadius:3}}/>})}
-          {isSetup?DEFENSE_CELLS.filter(p=>legalPlacement(squadDefense!.placement,squadDefense!.selected,p)).map(p=>{const pos=fieldPercent(p.c,p.r);return <button key={cellKey(p.c,p.r)} className="t-cell move" type="button" aria-label={`Deploy ${selectedDefender?.name} at ${p.c},${p.r}`} style={{left:`${pos.x}%`,top:`${pos.y}%`,...cellTouchStyle(p.r,GRID_COLS,GRID_ROWS)} as CSSProperties} onClick={e=>{e.stopPropagation();useBattleStore.getState().placeDefenseUnit(p.c,p.r);}}/>}):null}
-          {Array.from({ length: GRID_COLS * GRID_ROWS }, (_, i) => {
+          {squadDefense?(()=>{const pos=projectCell(defenseMap.relay.c,defenseMap.relay.r);return <div className="t-terminal" style={{left:`${pos.x}%`,top:`${pos.y}%`}} role="img" aria-label="Squad Defense relay"><img className="t-objective-marker-art" src={PRESENTATION.signalRecovery} alt=""/><span>RELAY</span><small>{squadDefense.view?.integrity??defenseMap.integrity}/{defenseMap.integrity}</small></div>})():null}
+          {coverage?.cells.map(p=>{const pos=projectCell(p.c,p.r);return <span key={cellKey(p.c,p.r)} data-defense-coverage={coverage.support?"support":"attack"} aria-hidden="true" style={{position:"absolute",left:`${pos.x}%`,top:`${pos.y}%`,transform:"translate(-50%,-50%)",width:rtMap?`${90/(gridCols-1)*.8}%`:"6%",height:rtMap?`${65/(gridRows-1)*.8}%`:"5%",background:coverage.support?"#4de89f44":"#f3cc4944",border:`1px solid ${coverage.support?"#4de89f":"#efcc49"}`,pointerEvents:"none",zIndex:4,borderRadius:3}}/>})}
+          {isSetup?legalDefenseCells.map(p=>{const pos=projectCell(p.c,p.r);return <button key={cellKey(p.c,p.r)} className="t-cell move" type="button" aria-label={`Deploy ${selectedDefender?.name} at ${p.c},${p.r}`} style={{left:`${pos.x}%`,top:`${pos.y}%`,...(rtMap?realtimeTouchStyle(rtMap):cellTouchStyle(p.r,GRID_COLS,GRID_ROWS))} as CSSProperties} onClick={e=>{e.stopPropagation();useBattleStore.getState().placeDefenseUnit(p.c,p.r);}}/>}):null}
+          {!rtMap&&Array.from({ length: GRID_COLS * GRID_ROWS }, (_, i) => {
             const c = i % GRID_COLS;
             const r = Math.floor(i / GRID_COLS);
             const key = cellKey(c, r);
             if (squadDefense || !presentation.interactive || !moves.has(key)) return null;
-            const pos = fieldPercent(c, r);
+            const pos = projectCell(c, r);
             const holdReset = holdMoveWarnings.get(key);
             return (
               <button
@@ -1309,8 +1349,8 @@ export function BattleScreen() {
             .slice()
             .sort((a, b) => a.r - b.r || a.c - b.c)
             .map((u) => {
-              const confirmedCast = busy ? combatFx.find(f=>f.actorId===u.id && (["cnc_thrust","cnc_lunge","cnc_pressure","cnc_interrupt","shadow_mend","shadow_pack_def_only","shadow_pack_heal_def","shadow_pack_guard"].includes(f.name))) : undefined;
-              const actionFx = busy ? combatFx.find(f => f.actorId === u.id &&
+              const confirmedCast = busy || rtMap ? combatFx.find(f=>f.actorId===u.id && (["cnc_thrust","cnc_lunge","cnc_pressure","cnc_interrupt","shadow_mend","shadow_pack_def_only","shadow_pack_heal_def","shadow_pack_guard"].includes(f.name))) : undefined;
+              const actionFx = busy || rtMap ? combatFx.find(f => f.actorId === u.id &&
                 (f.terminal || (f.targetId && f.targetId !== u.id))) : undefined;
               const facingTarget = enemyScene?.actorId === u.id ? enemyScene.to
                 : actionFx?.terminal ?? units.find(target => target.id === actionFx?.targetId);
@@ -1329,13 +1369,14 @@ export function BattleScreen() {
                 <Token
                   key={u.id}
                   unit={u}
+                  realtimeGrid={rtMap} realtimePosition={rtView?.positions[u.id]} realtimePaused={squadDefense?.phase==="paused"}
                   presence={bodyPresence.get(u.id)}
                   raisedCaption={raisedCaptions.has(u.id)} captionNudge={enemyCaptionNudge(u,captionActive)} relit={relit} hybrid={hybrid} breathe={standardHybrid&&!v3Animated&&!busy}
-                  selected={isSetup?u.id===squadDefense?.selected:u.id === activeId}
+                  selected={isSetup||rtMap?u.id===squadDefense?.selected:u.id === activeId}
                   threatened={presentation.threatenedAllyIds.includes(u.id)}
                   validTarget={presentation.targetIds.includes(u.id)}
                   targeting={presentation.targeting}
-                  attacking={u.id === attackingId || enemyScene?.actorId === u.id}
+                  attacking={u.id === attackingId || enemyScene?.actorId === u.id || (!!rtMap&&combatFx.some(fx=>fx.actorId===u.id))}
                   hitReacting={u.id === impactId && impactKey > 0}
                   shownHp={displayHp[u.id]}
                   travelGhost={travelActors.has(u.id)}
@@ -1365,7 +1406,7 @@ export function BattleScreen() {
               );
             })}
           {enemyScene && (() => {
-            const from=fieldPercent(enemyScene.from.c,enemyScene.from.r),to=fieldPercent(enemyScene.to.c,enemyScene.to.r);
+            const from=projectCell(enemyScene.from.c,enemyScene.from.r),to=projectCell(enemyScene.to.c,enemyScene.to.r);
             const actor=units.find(u=>u.id===enemyScene.actorId);
             const facing=facingToward(enemyScene.from,enemyScene.to,"front");
             const pose=actor ? houndAttackPose(actor,enemyScene.style,facing) : null;
@@ -1394,7 +1435,7 @@ export function BattleScreen() {
           {castFx.map(effect => {
             const caster = units.find(unit => unit.id === effect.actorId);
             if (!caster || !effect.from) return null;
-            const origin = fieldPercent(effect.from.c, effect.from.r);
+            const origin = projectCell(effect.from.c, effect.from.r);
             return <div key={`cast-${effect.id}`} className={`t-skill-cast fx-affinity-${affinityFor(caster)}`} data-cast-name={effect.name} data-living-physical={combatFxTravelKind(effect.name)!=="none"||undefined}
               style={{ left: `${origin.x}%`, top: `${origin.y}%`, "--cast-ms": `${effect.durationMs}ms` } as CSSProperties}
               aria-hidden="true"><i className="t-skill-cast-core"/><i className="t-skill-cast-ring"/></div>;
@@ -1403,13 +1444,13 @@ export function BattleScreen() {
             const performer=effect.actorId ? units.find(u=>u.id===effect.actorId) : null;
             const receiver=effect.terminal || units.find(u=>u.id===effect.targetId);
             if(!performer || !effect.from || !receiver || (effect.from.c===receiver.c && effect.from.r===receiver.r))return null;
-            const from=fieldPercent(effect.from.c,effect.from.r),to=fieldPercent(receiver.c,receiver.r);
+            const from=projectCell(effect.from.c,effect.from.r),to=projectUnit(receiver);
             const travelKind=combatFxTravelKind(effect.name);
-            if(travelKind==="none")return null;
+            if(travelKind==="none"||rtMap&&travelKind==="dash")return null;
             const ranged=travelKind==="beam";
             const skinnedAttack = equippedArt && isPlayerVisualSlot(performer) &&
               (effect.name === "alpha_strike" || effect.name === "alpha_rend");
-            const contact=ranged ? {x:to.x+"%",y:to.y+"%"} : meleeContactPosition(performer,effect.from,receiver,bodyPresence.get(performer.id));
+            const contact=ranged || rtMap ? {x:to.x+"%",y:to.y+"%"} : meleeContactPosition(performer,effect.from,receiver,bodyPresence.get(performer.id));
             const dx=to.x-from.x,dy=(to.y-from.y)*1.35, length=Math.hypot(dx,dy)||1;
             return <div key={"travel-"+effect.id} className={`t-choreo-travel ${ranged?"ranged":"melee"}`} data-living-skill={effect.name}
               style={{"--from-x":from.x+"%","--from-y":from.y+"%","--to-x":contact.x,"--to-y":contact.y, "--travel-ms":effect.durationMs+"ms", "--approach-x":dx/length, "--approach-y":dy/length} as CSSProperties} aria-hidden="true">
@@ -1438,23 +1479,23 @@ export function BattleScreen() {
             const traveling = combatFxTravelKind(effect.name) !== "none";
             if (traveling && pendingContactFxId === combatFx[0]?.id) return null;
             // Travel keeps its original budget; the target atlas uses the time left after contact.
-            const impactDuration = traveling ? effect.durationMs - combatFxContactMs(combatFx) : effect.durationMs;
+            const impactDuration = traveling && !rtMap ? effect.durationMs - combatFxContactMs(combatFx) : effect.durationMs;
             if(effect.confirmedCueSibling)return null;
             const cue=effect.confirmedCue;
             // Keep the shipped Howl renderer and fallback; the confirmed crescent is Standard-only.
-            if(cue?.kind==="howl")return <ConfirmedSkillFx key={effect.id} cue={cue} units={units} project={fieldPercent} ms={impactDuration} premiumHowl lunarSignature={!historicalReplay}/>;
+            if(cue?.kind==="howl")return <ConfirmedSkillFx key={effect.id} cue={cue} units={units} project={projectCell} ms={impactDuration} premiumHowl lunarSignature={!historicalReplay}/>;
             // Low-motion/low-bandwidth modes keep the shipped lightweight cue,
             // rather than substituting a heavier legacy contact sheet.
             if(!mayLoadLivingAtlas()&&(cue?.kind==="pack"||cue?.kind==="suppression"))
-              return <ConfirmedSkillFx key={effect.id} cue={cue} units={units} project={fieldPercent} ms={impactDuration}/>;
-            const marks=cue&&<ConfirmedSkillFx cue={cue} units={units} project={fieldPercent} ms={impactDuration} marksOnly/>;
+              return <ConfirmedSkillFx key={effect.id} cue={cue} units={units} project={projectCell} ms={impactDuration}/>;
+            const marks=cue&&<ConfirmedSkillFx cue={cue} units={units} project={projectCell} ms={impactDuration} marksOnly/>;
             // One authored contact atlas per confirmed target. Marks/threads
             // remain independent, but no competing decorative impact layer.
             return <Fragment key={effect.id}>{marks}{livingImpactAtlases(effect).flatMap(impact=>{
               const anchor=impact.terminal||units.find(u=>u.id===impact.targetId);
               if(!anchor)return [];
-              const pos=fieldPercent(anchor.c,anchor.r);
-              const origin=effect.from ? fieldPercent(effect.from.c,effect.from.r) : pos;
+              const pos=projectUnit(anchor);
+              const origin=effect.from ? projectCell(effect.from.c,effect.from.r) : pos;
               const facing=directionalLivingAtlas(impact.name)
                 ? Math.atan2((pos.y-origin.y)*1.35, pos.x-origin.x)*180/Math.PI : 0;
               return [<div key={impact.name+":"+impact.targetId} className={`t-sprite-fx ${impact.name==="alpha_howl"?"fx-area fx-support":""} ${combatFxVisualClasses(impact.name)}`}
@@ -1474,7 +1515,7 @@ export function BattleScreen() {
           {combatMoment && presentation.showFallbackMasterFx && (() => {
             const target = units.find(u => u.id === combatMoment.targetId);
             if (!target) return null;
-            const pos = fieldPercent(target.c, target.r);
+            const pos = projectCell(target.c, target.r);
             return <div key={combatMoment.id} className={`t-master-fx fx-affinity-${combatMoment.affinity} fx-tier-${combatMoment.tier} fx-mode-${combatMoment.mode}`} style={{ left: `${pos.x}%`, top: `${pos.y}%` }} aria-hidden="true">
               <i className="t-master-fx-ring" /><i className="t-master-fx-core" />
             </div>;
@@ -1483,21 +1524,21 @@ export function BattleScreen() {
             // A confirmed mastery/rank consequence appears *after* contact.
             const target = units.find(unit => unit.id === combatMoment.targetId);
             if (!target) return null;
-            const pos = fieldPercent(target.c, target.r);
+            const pos = projectCell(target.c, target.r);
             return <div key={`mastery-${combatMoment.id}`} className={`t-skill-mastery-impact fx-affinity-${combatMoment.affinity} fx-tier-${combatMoment.tier} fx-mode-${combatMoment.mode}`}
               style={{left:`${pos.x}%`,top:`${pos.y}%`}} aria-hidden="true"><i/><i/></div>;
           })()}
           {consequences.map(item=>{
             const u=units.find(u=>u.id===item.unitId);
             if(!u)return null;
-            const pos=fieldPercent(u.c,u.r);
+            const pos=projectUnit(u);
             return <div key={item.id} className={`t-consequence t-consequence-${item.kind}`}
               style={{left:`clamp(82px, ${pos.x}%, calc(100% - 82px))`,top:`clamp(24px, ${pos.y-14}%, calc(100% - 32px))`}} aria-hidden="true">{item.label}</div>;
           })}
           {floats.map((f) => {
             const u = units.find((x) => x.id === f.unitId);
             if (!u) return null;
-            const pos = fieldPercent(u.c, u.r);
+            const pos = projectUnit(u);
             return (
               <div key={f.id} className={`t-float ${f.kind}`} style={{ left: `${pos.x}%`, top: `${pos.y - 6}%` }}>
                 {f.text}
@@ -1548,7 +1589,7 @@ export function BattleScreen() {
         <div style={{display:"flex",gap:4}}>{selectedSkills.map((sk,i)=><button key={sk.id} className="t-btn" style={{padding:"5px 2px",fontSize:10,flex:1,minWidth:0,borderColor:i===squadDefense.skillIndex?"#e5bb59":undefined}} aria-pressed={i===squadDefense.skillIndex} onClick={()=>useBattleStore.getState().selectDefenseSkill(i)}>{sk.name}</button>)}</div>
         <small style={{fontSize:10,color:"#d5eaff",textAlign:"center"}}>{coverage?coverage.support?`${coverage.name} · ${squadDefense.kit.filter(u=>{const p=squadDefense.placement[u.id as keyof typeof squadDefense.placement];return p&&coverage.cells.some(c=>c.c===p.c&&c.r===p.r)}).length} placed allies in aura`:`${coverage.name} · ${coverage.pathCells} lane cells in range`:"Tap a legal cell to preview skill range."}{wholeCoverage?<><br/>Squad covers {wholeCoverage.covered}/{wholeCoverage.total} lane cells</>:null}</small>
         <div style={{display:"flex",gap:4}}><button className="t-btn" style={{flex:1,padding:6}} onClick={()=>useBattleStore.getState().closeSquadDefense()}>BACK</button><button className="t-btn t-btn-primary" style={{flex:2,padding:6}} disabled={!DEFENDERS.every(id=>squadDefense.placement[id])} onClick={()=>{unlockAudio();useBattleStore.getState().startSquadDefense()}}>START DEFENSE</button></div></>:<><div style={{display:"flex",gap:4}}>{DEFENDERS.map(id=>{const u=squadDefense.kit.find(x=>x.id===id)!;return <button key={id} className="t-btn" style={{flex:1,padding:"4px 2px",fontSize:10,minWidth:0,borderColor:id===squadDefense.selected?"#e5bb59":undefined}} aria-pressed={id===squadDefense.selected} onClick={()=>useBattleStore.getState().selectDefenseUnit(id)}>{u.name}</button>})}</div>
-        <small aria-label="Selected defender cooldowns" style={{fontSize:10,color:"#d5eaff",textAlign:"center"}}>{observedDefenseUnit?.defeated?"DOWN":observedDefenseUnit?unitSkills(observedDefenseUnit).map(sk=>sk.name+" "+((observedDefenseUnit.cooldowns[sk.id]??0)>0?"CD "+observedDefenseUnit.cooldowns[sk.id]:"READY")).join(" · "):"—"}</small>
+        <small aria-label="Selected defender cooldowns" style={{fontSize:10,color:"#d5eaff",textAlign:"center"}}>{observedDefenseUnit?.defeated?"DOWN":observedDefenseUnit?unitSkills(observedDefenseUnit).map(sk=>sk.name+" "+((observedDefenseUnit.cooldowns[sk.id]??0)>0?"CD "+observedDefenseUnit.cooldowns[sk.id]+(rtMap?"s":""):"READY")).join(" · "):"—"}</small>
         <div style={{display:"flex",gap:4}}>
         <button className="t-btn" style={{flex:1,padding:6}} onClick={()=>useBattleStore.getState().closeSquadDefense()}>EXIT</button>
         <button className="t-btn" style={{flex:1,padding:6}} onClick={()=>useBattleStore.getState().redeploySquadDefense()}>REDEPLOY</button>

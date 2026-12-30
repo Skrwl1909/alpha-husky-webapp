@@ -93,7 +93,7 @@ export function fx(name:string,id:number,targetId?:string,terminal?:{c:number;r:
  if (!(name in DURATIONS)) throw Error("Unknown combat FX "+name);
  return {id,name,targetId,terminal,durationMs:DURATIONS[name]};
 }
-export function spriteEvents(actor:CombatUnit,skillId:string,events:readonly BattleEvent[],id:number,interrupted:boolean):CombatFx[] {
+export function spriteEvents(actor:CombatUnit,skillId:string,events:readonly BattleEvent[],id:number,interrupted:boolean,grid?:{cols:number;rows:number}):CombatFx[] {
  const canonical=canonicalGrowthSkillId(skillId);
  const realAmount=(amount:unknown)=>typeof amount==="number"&&Number.isFinite(amount)&&amount>0;
  const status=(label:string)=>events.some(e=>e.type==="status" && (e.text||"").toUpperCase()===label);
@@ -127,7 +127,7 @@ export function spriteEvents(actor:CombatUnit,skillId:string,events:readonly Bat
  if(cue&&list.length){
    const lead=list.find(e=>e.name==="cnc_interrupt")??list[0];
    const resolved = actor.skillIds && (cue.kind==="howl"||cue.kind==="pack") ? unitSkills(actor).find(skill=>skill.id===skillId) : undefined;
-   const display = resolved?.targetType==="ALLY_AOE" ? withSkillCueFootprint(cue,resolved.radius,GRID_COLS,GRID_ROWS) : cue;
+   const display = resolved?.targetType==="ALLY_AOE" ? withSkillCueFootprint(cue,resolved.radius,grid?.cols??GRID_COLS,grid?.rows??GRID_ROWS) : cue;
    for(const e of list){if(e===lead){e.confirmedCue=display;if(cue.kind==="suppression")e.targetId=cue.targets[0].id;}else e.confirmedCueSibling=true;}
  }
  return list;

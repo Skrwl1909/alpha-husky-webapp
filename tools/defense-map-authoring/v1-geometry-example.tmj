@@ -1,0 +1,403 @@
+{
+  "type": "map",
+  "orientation": "orthogonal",
+  "infinite": false,
+  "width": 10,
+  "height": 7,
+  "tilewidth": 32,
+  "tileheight": 32,
+  "renderorder": "right-down",
+  "version": "1.10",
+  "tiledversion": "1.12.2",
+  "properties": [
+    {
+      "name": "id",
+      "type": "string",
+      "value": "v1-geometry-example"
+    },
+    {
+      "name": "integrity",
+      "type": "int",
+      "value": 3
+    }
+  ],
+  "layers": [
+    {
+      "name": "Relay",
+      "type": "objectgroup",
+      "objects": [
+        {
+          "name": "relay",
+          "point": true,
+          "x": 48,
+          "y": 112,
+          "rotation": 0,
+          "properties": [],
+          "id": 1,
+          "visible": true,
+          "width": 0,
+          "height": 0
+        }
+      ],
+      "id": 1,
+      "visible": true,
+      "opacity": 1,
+      "x": 0,
+      "y": 0,
+      "draworder": "topdown"
+    },
+    {
+      "name": "Paths",
+      "type": "objectgroup",
+      "objects": [
+        {
+          "name": "north",
+          "x": 304,
+          "y": 16,
+          "polyline": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 32
+            },
+            {
+              "x": -256,
+              "y": 32
+            },
+            {
+              "x": -256,
+              "y": 64
+            }
+          ],
+          "rotation": 0,
+          "id": 2,
+          "visible": true,
+          "width": 0,
+          "height": 0
+        },
+        {
+          "name": "center",
+          "x": 304,
+          "y": 112,
+          "polyline": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": -224,
+              "y": 0
+            }
+          ],
+          "rotation": 0,
+          "id": 3,
+          "visible": true,
+          "width": 0,
+          "height": 0
+        },
+        {
+          "name": "south",
+          "x": 304,
+          "y": 208,
+          "polyline": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": -32
+            },
+            {
+              "x": -256,
+              "y": -32
+            },
+            {
+              "x": -256,
+              "y": -64
+            }
+          ],
+          "rotation": 0,
+          "id": 4,
+          "visible": true,
+          "width": 0,
+          "height": 0
+        }
+      ],
+      "id": 2,
+      "visible": true,
+      "opacity": 1,
+      "x": 0,
+      "y": 0,
+      "draworder": "topdown"
+    },
+    {
+      "name": "Placement",
+      "type": "objectgroup",
+      "objects": [
+        {
+          "name": "zone",
+          "x": 64,
+          "y": 0,
+          "width": 224,
+          "height": 32,
+          "rotation": 0,
+          "id": 5,
+          "visible": true
+        },
+        {
+          "name": "zone",
+          "x": 64,
+          "y": 64,
+          "width": 224,
+          "height": 32,
+          "rotation": 0,
+          "id": 6,
+          "visible": true
+        },
+        {
+          "name": "zone",
+          "x": 64,
+          "y": 128,
+          "width": 224,
+          "height": 32,
+          "rotation": 0,
+          "id": 7,
+          "visible": true
+        },
+        {
+          "name": "zone",
+          "x": 64,
+          "y": 192,
+          "width": 224,
+          "height": 32,
+          "rotation": 0,
+          "id": 8,
+          "visible": true
+        }
+      ],
+      "id": 3,
+      "visible": true,
+      "opacity": 1,
+      "x": 0,
+      "y": 0,
+      "draworder": "topdown"
+    },
+    {
+      "name": "Arrivals",
+      "type": "objectgroup",
+      "objects": [
+        {
+          "name": "sd-1",
+          "point": true,
+          "x": 304,
+          "y": 16,
+          "rotation": 0,
+          "properties": [
+            {
+              "name": "lane",
+              "type": "string",
+              "value": "north"
+            },
+            {
+              "name": "atMs",
+              "type": "int",
+              "value": 0
+            },
+            {
+              "name": "wave",
+              "type": "int",
+              "value": 1
+            },
+            {
+              "name": "kind",
+              "type": "string",
+              "value": "runner"
+            }
+          ],
+          "id": 9,
+          "visible": true,
+          "width": 0,
+          "height": 0
+        },
+        {
+          "name": "sd-2",
+          "point": true,
+          "x": 304,
+          "y": 208,
+          "rotation": 0,
+          "properties": [
+            {
+              "name": "lane",
+              "type": "string",
+              "value": "south"
+            },
+            {
+              "name": "atMs",
+              "type": "int",
+              "value": 0
+            },
+            {
+              "name": "wave",
+              "type": "int",
+              "value": 1
+            },
+            {
+              "name": "kind",
+              "type": "string",
+              "value": "runner"
+            }
+          ],
+          "id": 10,
+          "visible": true,
+          "width": 0,
+          "height": 0
+        },
+        {
+          "name": "sd-3",
+          "point": true,
+          "x": 304,
+          "y": 112,
+          "rotation": 0,
+          "properties": [
+            {
+              "name": "lane",
+              "type": "string",
+              "value": "center"
+            },
+            {
+              "name": "atMs",
+              "type": "int",
+              "value": 4000
+            },
+            {
+              "name": "wave",
+              "type": "int",
+              "value": 2
+            },
+            {
+              "name": "kind",
+              "type": "string",
+              "value": "skirmisher"
+            }
+          ],
+          "id": 11,
+          "visible": true,
+          "width": 0,
+          "height": 0
+        },
+        {
+          "name": "sd-4",
+          "point": true,
+          "x": 304,
+          "y": 16,
+          "rotation": 0,
+          "properties": [
+            {
+              "name": "lane",
+              "type": "string",
+              "value": "north"
+            },
+            {
+              "name": "atMs",
+              "type": "int",
+              "value": 4000
+            },
+            {
+              "name": "wave",
+              "type": "int",
+              "value": 2
+            },
+            {
+              "name": "kind",
+              "type": "string",
+              "value": "runner"
+            }
+          ],
+          "id": 12,
+          "visible": true,
+          "width": 0,
+          "height": 0
+        },
+        {
+          "name": "sd-5",
+          "point": true,
+          "x": 304,
+          "y": 208,
+          "rotation": 0,
+          "properties": [
+            {
+              "name": "lane",
+              "type": "string",
+              "value": "south"
+            },
+            {
+              "name": "atMs",
+              "type": "int",
+              "value": 8000
+            },
+            {
+              "name": "wave",
+              "type": "int",
+              "value": 3
+            },
+            {
+              "name": "kind",
+              "type": "string",
+              "value": "disruptor"
+            }
+          ],
+          "id": 13,
+          "visible": true,
+          "width": 0,
+          "height": 0
+        },
+        {
+          "name": "sd-6",
+          "point": true,
+          "x": 304,
+          "y": 112,
+          "rotation": 0,
+          "properties": [
+            {
+              "name": "lane",
+              "type": "string",
+              "value": "center"
+            },
+            {
+              "name": "atMs",
+              "type": "int",
+              "value": 8000
+            },
+            {
+              "name": "wave",
+              "type": "int",
+              "value": 3
+            },
+            {
+              "name": "kind",
+              "type": "string",
+              "value": "runner"
+            }
+          ],
+          "id": 14,
+          "visible": true,
+          "width": 0,
+          "height": 0
+        }
+      ],
+      "id": 4,
+      "visible": true,
+      "opacity": 1,
+      "x": 0,
+      "y": 0,
+      "draworder": "topdown"
+    }
+  ],
+  "nextlayerid": 6,
+  "nextobjectid": 15,
+  "tilesets": []
+}

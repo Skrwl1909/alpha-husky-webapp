@@ -1,0 +1,302 @@
+/** Real-time Squad Defense is an isolated training session, not a second combat
+ * ruleset. Uses canonical roster, skills, targeting, effects and damage. No
+ * initiative queue, backend commands, settlement, or persistent state.
+ *
+ * One fixed 100 ms simulation quantum; every mover progresses independently in
+ * integer milli-cells and every ready actor may cast once in the same quantum.
+ * Exact tie ordering: existing status expiry/DOT, spawn, movement, allied casts
+ * (stable roster order), hostile casts (stable arrival order), breach resolution.
+ * A lethal hit cancels a later tied cast; no per-render iteration or random input.
+ */
+import {applySkill,unitSkills,skillReady} from "./skills";
+import {resolveSkillTargets,skillNeedsTargetPick} from "./targeting";
+import {effectiveSpd,getStatusSequence,resetStatusSeq,STATUS_LABEL} from "./effects";
+import {chebyshev,cellKey} from "./movement";
+import type {BattleState,BattleEvent,Cell,CombatUnit,SkillDef,UnitDef} from "./types";
+import {UNIT_DEFS} from "../data/units";
+import {tacticalPetDef} from "../data/companion";
+import {archetypeUnitDef,type EnemyArchetype} from "./enemyArchetypes";
+import {DEFENDERS,type DefenderId,type DefensePlacement,type DefenseCoverage,type DefenseFrame} from "./squadDefense";
+import {growthHero,validateGrowthSnapshot} from "../data/playerGrowth";
+import smallMap from "../data/maps/relay-rt-10x7.json";
+import largeMap from "../data/maps/relay-rt-14x11.json";
+
+export const REALTIME_DEFENSE_ID="relay-siege-realtime-defense";
+export const RT_TICK_MS=100;
+export function realtimeDefenseEnabled(){return typeof window==="undefined"||(window as Window&{__AH_REALTIME_DEFENSE_V1__?:boolean}).__AH_REALTIME_DEFENSE_V1__!==false;}
+
+// Authored personal turn -> one simulated second for cooldown/status duration.
+// Action interval itself is independent and depends on current effective SPD.
+// Skill application remains the canonical applySkill routine.
+const SECOND=1000;
+export type RTKind="runner"|"skirmisher"|"disruptor"|"bulwark";
+export type RTArrival={id:string;lane:string;atMs:number;wave:number;kind:RTKind};
+export type RTMap={id:string;cols:number;rows:number;relay:Cell;integrity:number;placementCells:Cell[];paths:Record<string,Cell[]>;arrivals:RTArrival[];artKey?:string};
+export type RTDefenseView={
+ revision:number;status:"ACTIVE"|"VICTORY"|"DEFEAT";battle:BattleState;wave:number;integrity:number;stopped:number;breaches:number;total:number;arrived:number;remaining:number;contributions:Record<string,RTContribution>;placement:DefensePlacement;reason:string|null;nextWave:number|null;nextRound:number|null;nextWaveMs:number|null;elapsedMs:number;positions:Record<string,Cell>;frames?:DefenseFrame[];waveResults:RTWaveResult[];
+};
+export type RTContribution={casts:Record<string,number>;directDamage:number;statusApplications:number;directStops:number};
+export type RTWaveResult={wave:number;total:number;stopped:number;breaches:number};
+const K=(p:Cell)=>cellKey(p.c,p.r);
+const same=(a:Cell,b:Cell)=>a.c===b.c&&a.r===b.r;
+const manhattan=(a:Cell,b:Cell)=>Math.abs(a.c-b.c)+Math.abs(a.r-b.r);
+const inMap=(map:Pick<RTMap,"cols"|"rows">,p:Cell)=>Number.isInteger(p.c)&&Number.isInteger(p.r)&&p.c>=0&&p.r>=0&&p.c<map.cols&&p.r<map.rows;
+
+// Canonical, data-driven maps are plain checked-in JSON. The level editor is
+// an offline authoring convenience only; gameplay never depends on its runtime.
+const p=(c:number,r:number)=>({c,r});
+export const RT_MAP_SMALL=smallMap as RTMap;
+export const RT_MAP_LARGE=largeMap as RTMap;
+export function validateRTMap(map:RTMap):void{
+ if(!map.id||map.cols<3||map.rows<3||!Number.isInteger(map.cols)||!Number.isInteger(map.rows)||map.cols*map.rows>1000||
+   !inMap(map,map.relay)||!Number.isInteger(map.integrity)||map.integrity<1)throw Error("invalid_realtime_map");
+ const pathKeys=new Set<string>();
+ for(const [lane,path] of Object.entries(map.paths)){
+  if(!lane||path.length<2||manhattan(path[path.length-1],map.relay)!==1)throw Error("invalid_realtime_lane");
+  const keys=new Set<string>();
+  for(let i=0;i<path.length;i++){
+   const q=path[i];
+   if(!inMap(map,q)||same(q,map.relay)||keys.has(K(q))||(i&&manhattan(q,path[i-1])!==1))throw Error("invalid_realtime_path");
+   pathKeys.add(K(q));keys.add(K(q));
+  }
+ }
+ const cells=new Set<string>();
+ for(const q of map.placementCells){
+  if(!inMap(map,q)||same(q,map.relay)||pathKeys.has(K(q))||cells.has(K(q)))throw Error("invalid_realtime_deployment");
+  cells.add(K(q));
+ }
+ if(cells.size<DEFENDERS.length)throw Error("insufficient_realtime_deployment");
+ const ids=new Set<string>(DEFENDERS);
+ for(const a of map.arrivals){
+  if(!a.id||ids.has(a.id)||!map.paths[a.lane]||!Number.isInteger(a.atMs)||a.atMs<0||a.atMs%RT_TICK_MS!==0||
+    !Number.isInteger(a.wave)||a.wave<1||!["runner","skirmisher","disruptor","bulwark"].includes(a.kind))throw Error("invalid_realtime_arrival");
+  ids.add(a.id);
+ }
+ if(!map.arrivals.length)throw Error("empty_realtime_arrivals");
+}
+validateRTMap(RT_MAP_SMALL);validateRTMap(RT_MAP_LARGE);
+
+const pup=tacticalPetDef({id:"siege-defense-pup",name:"PUP",img:"/images/pet_progression/v1/defaultpup.webp"});
+const growth=validateGrowthSnapshot({version:2,revision:0,heroes:[{heroId:"alpha",discipline:"vanguard",ranks:{}},{heroId:"ally-02",discipline:null,ranks:{}},{heroId:"ally-03",discipline:null,ranks:{}}]});
+function combatUnit(id:string,def:UnitDef,at:Cell,archetype?:EnemyArchetype):CombatUnit{
+ const u:CombatUnit={id,defId:def.defId,name:def.name,team:def.team,role:def.role,hp:def.hp,maxHp:def.hp,atk:def.atk,def:def.def,spd:def.spd,move:def.move,recoverRange:def.recoverRange,...at,
+ statuses:[],cooldowns:Object.fromEntries(def.skillIds.map(k=>[k,0])),meter:0,hasMoved:false,hasActed:false,defeated:false,
+ sprite:def.sprite,attackSprite:def.attackSprite,portrait:def.portrait,skillIds:[...def.skillIds],...(archetype?{archetype}:{}),...(def.gearImpactV31?{gearImpactV31:{...def.gearImpactV31},gearOffenseCarryV31:0,gearGuardCarryV31:0}:{})};
+ const g=u.team==="ally"?growthHero(growth,u.defId):undefined;
+ return g?{...u,growth:g}:u;
+}
+export function rtDefenseKit():CombatUnit[]{
+ return [combatUnit("alpha",UNIT_DEFS.alpha,p(0,0)),combatUnit("ally-02",UNIT_DEFS["ally-02"],p(0,0)),combatUnit(pup.defId,pup,p(0,0))];
+}
+export const rtBlankPlacement=():DefensePlacement=>Object.fromEntries(DEFENDERS.map(id=>[id,null])) as DefensePlacement;
+export function rtLegalPlacement(map:RTMap,placement:DefensePlacement,id:DefenderId,cell:Cell):boolean{
+ return DEFENDERS.includes(id)&&map.placementCells.some(q=>same(q,cell))&&DEFENDERS.every(k=>k===id||!placement[k]||!same(placement[k]!,cell));
+}
+const emptyBattle=(units:CombatUnit[],map:RTMap):BattleState=>({units,activeId:null,inspectId:null,actionSkillId:null,mode:"locked",round:1,unitTurn:0,actionsLeftInRound:0,outcome:"ongoing",damageTaken:0,healingActions:0,hostilesEliminated:0,results:null,objective:{type:"RECOVER",terminal:map.relay,completed:false},reinforcement:null,signalCarrierId:null,directive:null,routingTraceAcquired:false,seed:1});
+export function rtSetupBattle(map:RTMap,placement:DefensePlacement,kit:CombatUnit[]=rtDefenseKit()):BattleState{
+ return emptyBattle(kit.filter(u=>placement[u.id as DefenderId]).map(u=>({...structuredClone(u),...placement[u.id as DefenderId]!})),map);
+}
+export function rtDefenseCoverage(map:RTMap,unit:CombatUnit,at:Cell):DefenseCoverage[]{
+ const paths=new Set(Object.values(map.paths).flat().map(K));
+ return unitSkills(unit).map(skill=>{
+  const support=skill.targetType==="ALLY_AOE"||skill.targetType==="ALLY_SINGLE"||skill.targetType==="SELF";
+  const cells=Array.from({length:map.cols*map.rows},(_,i)=>p(i%map.cols,Math.floor(i/map.cols))).filter(q=>{
+   const d=chebyshev(at,q);
+   return skill.targetType==="ALLY_AOE"||skill.targetType==="ENEMY_AOE"?d<=skill.radius:skill.targetType==="SELF"?d===0:
+      skill.targetType==="AREA_RADIUS"?d<=skill.maxRange+skill.radius:d>=skill.minRange&&d<=skill.maxRange;
+  });
+  return {id:skill.id,name:skill.name,slot:skill.slot,support,cells,pathCells:support?0:cells.filter(q=>paths.has(K(q))).length};
+ });
+}
+export function rtSquadLaneCoverage(map:RTMap,kit:CombatUnit[],placement:DefensePlacement){
+ const paths=new Set(Object.values(map.paths).flat().map(K)),covered=new Set<string>();
+ for(const u of kit){const at=placement[u.id as DefenderId];if(!at)continue;for(const sk of rtDefenseCoverage(map,u,at))if(!sk.support)for(const q of sk.cells)if(paths.has(K(q)))covered.add(K(q));}
+ return {covered:covered.size,total:paths.size};
+}
+const arch:Record<RTKind,EnemyArchetype>={runner:"COURIER",skirmisher:"SKIRMISHER",disruptor:"DISRUPTOR",bulwark:"BULWARK"};
+// Cells per second in milli-cells. Archetype variation is spatial, not HP inflation.
+const movement:Record<RTKind,number>={runner:1450,skirmisher:1150,disruptor:900,bulwark:700};
+const spawnEnemy=(a:RTArrival,map:RTMap)=>combatUnit(a.id,archetypeUnitDef(a.kind==="runner"?{...UNIT_DEFS.hostile,defId:"signal-courier",name:"HOUND RUNNER"}:UNIT_DEFS.hostile,arch[a.kind]),map.paths[a.lane][0],arch[a.kind]);
+const movementStep=(speed:number,unit:CombatUnit)=>Math.max(1,Math.round(speed*effectiveSpd(unit)/unit.spd*RT_TICK_MS/SECOND));
+const actionInterval=(u:CombatUnit)=>Math.max(7,Math.round((u.team==="ally"?140:210)/effectiveSpd(u))); // steps; roughly 1-1.5s ally, 1.5-2s enemy
+const quant=(n:number)=>Math.max(0,Math.round(n*10-1)/10);
+const damageScore=(sk:SkillDef)=>sk.effects.reduce((n,e)=>n+(e.kind==="damage"?(e.multiplier??1):0),0);
+const hasEffect=(sk:SkillDef,status:string)=>sk.effects.some(e=>e.kind==="status"&&e.status===status);
+const living=(u:CombatUnit)=>!u.defeated;
+const direct=(sk:SkillDef)=>sk.targetType==="ENEMY_SINGLE"&&damageScore(sk)>0;
+type RTChoice={skill:SkillDef,target?:string};
+export class RealtimeDefense{
+ private battle:BattleState;private revision=0;private integrity:number;private status:RTDefenseView["status"]="ACTIVE";private reason:string|null=null;
+ private elapsedMs=0;private stopped=0;private breaches=0;private wave=1;private frames:DefenseFrame[]=[];
+ private readonly schedule:RTArrival[];private readonly byId:Map<string,RTArrival>;private readonly arrived=new Set<string>();private readonly resolved=new Set<string>();
+ private readonly progress=new Map<string,number>();private readonly nextAction=new Map<string,number>();
+ private readonly contributions:Record<string,RTContribution>;private readonly waveResults:RTWaveResult[];
+ private statusSeq=1;
+ private readonly map:RTMap;private readonly placement:DefensePlacement;
+ constructor(map:RTMap,placement:DefensePlacement,kit:CombatUnit[]=rtDefenseKit()){
+  validateRTMap(map);this.map=structuredClone(map);this.placement=structuredClone(placement);this.integrity=map.integrity;
+  if(kit.length!==DEFENDERS.length||!DEFENDERS.every(id=>kit.some(u=>u.id===id&&u.team==="ally")&&placement[id]&&rtLegalPlacement(map,placement,id,placement[id]!)))throw Error("illegal_realtime_placement");
+  this.battle=rtSetupBattle(map,this.placement,kit);
+  this.schedule=[...this.map.arrivals].sort((a,b)=>a.atMs-b.atMs||a.id.localeCompare(b.id));this.byId=new Map(this.schedule.map(a=>[a.id,a]));
+  this.contributions=Object.fromEntries(DEFENDERS.map(id=>[id,{casts:{},directDamage:0,statusApplications:0,directStops:0}]));
+  this.waveResults=Array.from(new Set(this.schedule.map(a=>a.wave))).sort((a,b)=>a-b).map(wave=>({wave,total:this.schedule.filter(a=>a.wave===wave).length,stopped:0,breaches:0}));
+  for(const id of DEFENDERS)this.nextAction.set(id,0);
+  this.arrive();
+ }
+ private position(id:string):Cell|undefined{
+  const a=this.byId.get(id),progress=this.progress.get(id);
+  if(!a||progress===undefined)return undefined;
+  const route=this.map.paths[a.lane],i=Math.min(route.length-1,Math.floor(progress/1000)),t=(progress%1000)/1000;
+  const q=route[i],next=route[Math.min(route.length-1,i+1)];
+  return {c:q.c+(next.c-q.c)*t,r:q.r+(next.r-q.r)*t};
+ }
+ view(frames=false):RTDefenseView{
+  const next=this.schedule.find(a=>!this.arrived.has(a.id)),positions=Object.fromEntries(this.battle.units.map(u=>[u.id,this.position(u.id)??p(u.c,u.r)]));
+  return {revision:this.revision,status:this.status,battle:this.battle,wave:this.wave,integrity:this.integrity,stopped:this.stopped,breaches:this.breaches,total:this.schedule.length,arrived:this.arrived.size,remaining:this.schedule.length-this.resolved.size,contributions:structuredClone(this.contributions),placement:this.placement,reason:this.reason,nextWave:next?.wave??null,nextRound:null,nextWaveMs:next?.atMs??null,elapsedMs:this.elapsedMs,positions,waveResults:structuredClone(this.waveResults),...(frames?{frames:this.frames}:{})};
+ }
+ private record(before:BattleState,events:BattleEvent[],actor?:CombatUnit,skillId?:string){
+  if(events.length||skillId)this.frames.push({before,battle:this.battle,events,actorId:actor?.id,skillId});
+  if(actor?.team==="ally"&&skillId){
+   const c=this.contributions[actor.id];c.casts[skillId]=(c.casts[skillId]??0)+1;
+   for(const e of events){const target=before.units.find(u=>u.id===e.unitId);if(e.type==="damage"&&target?.team==="enemy")c.directDamage+=Math.min(e.amount??0,target.hp);if(e.type==="status")c.statusApplications++;if(e.type==="defeat"&&target?.team==="enemy")c.directStops++;}
+  }
+ }
+ private arrive(){
+  for(const a of this.schedule){
+   if(this.arrived.has(a.id)||a.atMs>this.elapsedMs)continue;
+   const before=this.battle,unit=spawnEnemy(a,this.map);
+   this.arrived.add(a.id);this.progress.set(a.id,0);this.nextAction.set(a.id,this.revision);this.wave=Math.max(this.wave,a.wave);
+   this.battle={...before,units:[...before.units,unit]};
+   this.record(before,[{type:"ticker",text:"WAVE "+a.wave+" · "+a.lane.toUpperCase()+" INBOUND"}],unit);
+  }
+ }
+ private remaining(u:CombatUnit){const a=this.byId.get(u.id);return a?(this.map.paths[a.lane].length-1)*1000-(this.progress.get(u.id)??0):Number.MAX_SAFE_INTEGER;}
+ private tickTimers(){
+  const before=this.battle,events:BattleEvent[]=[];let hostilesEliminated=before.hostilesEliminated,damageTaken=before.damageTaken;
+  const units=before.units.map(u=>{
+   if(u.defeated)return u;
+   let hp=u.hp,defeated=false;
+   const statuses=u.statuses.flatMap(s=>{
+    if(defeated)return [];
+    const duration=quant(s.duration);
+    if(s.type==="BLEED"&&Math.ceil(duration)<Math.ceil(s.duration)){
+      const amount=Math.max(1,Math.round(s.value));hp=Math.max(0,hp-amount);if(u.team==="ally")damageTaken+=amount;
+      events.push({type:"damage",unitId:u.id,amount,text:"-"+amount,kind:"dmg"},{type:"ticker",text:u.name+"  ·  BLEED"});
+      if(!hp){defeated=true;if(u.team==="enemy")hostilesEliminated++;events.push({type:"defeat",unitId:u.id,text:"DOWN",kind:"info"});return [];}
+    }
+    if(duration<=0){events.push({type:"expire",unitId:u.id,text:STATUS_LABEL[s.type]+" ended",kind:"info"});return [];}
+    return [{...s,duration}];
+   });
+   return {...u,hp,defeated,statuses:defeated?[]:statuses,cooldowns:Object.fromEntries(Object.entries(u.cooldowns).map(([k,v])=>[k,quant(v)])),hasMoved:false,hasActed:false};
+  });
+  this.battle={...before,units,hostilesEliminated,damageTaken};
+  this.record(before,events);
+ }
+ private moveAll(){
+  // Integer cell gameplay: round to nearest authored tile, while view positions
+  // interpolate within each segment for smooth display. Overlap is allowed on
+  // paths; enemies do not obstruct one another or enter defender placements.
+  const before=this.battle,events:BattleEvent[]=[];
+  const units=before.units.map(u=>{
+   const a=this.byId.get(u.id);if(!a||u.defeated)return u;
+   const n=(this.map.paths[a.lane].length-1)*1000;
+   this.progress.set(u.id,Math.min(n,(this.progress.get(u.id)??0)+movementStep(movement[a.kind],u)));
+   const q=this.position(u.id)!;const cell=p(Math.round(q.c),Math.round(q.r));
+   if(same(cell,u))return {...u,hasMoved:true};
+   events.push({type:"move",unitId:u.id});
+   return {...u,...cell,hasMoved:true};
+  });
+  this.battle={...before,units};this.record(before,events);
+ }
+ private chooseAlly(actor:CombatUnit):RTChoice|null{
+  const foes=this.battle.units.filter(u=>u.team==="enemy"&&living(u)).sort((a,b)=>this.remaining(a)-this.remaining(b)||a.hp-b.hp||a.id.localeCompare(b.id));
+  const skills=unitSkills(actor).filter(s=>skillReady(actor,s)),hits=(sk:SkillDef,target?:string)=>resolveSkillTargets(this.battle.units,actor,sk,target);
+  const lead=foes.find(f=>skills.some(sk=>sk.targetType==="ENEMY_SINGLE"&&hits(sk,f.id).length>0));
+  const directChoices=lead?skills.filter(sk=>direct(sk)&&hits(sk,lead.id).length>0).sort((a,b)=>damageScore(b)-damageScore(a)||a.slot.localeCompare(b.slot)):[];
+  // Only support threatened/engaged allies, never spend HOWL into an empty lane.
+  for(const sk of skills.filter(s=>s.targetType==="ALLY_AOE"||s.targetType==="ALLY_SINGLE"||s.targetType==="SELF")){
+   const targets=sk.targetType==="ALLY_SINGLE"?this.battle.units.filter(u=>u.team==="ally"&&living(u)).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp):[actor];
+   for(const target of targets){
+    const allies=hits(sk,sk.targetType==="ALLY_SINGLE"?target.id:undefined);
+    if(sk.effects.some(e=>e.kind==="heal")&&allies.some(u=>u.hp/u.maxHp<0.65))return{skill:sk,target:sk.targetType==="ALLY_SINGLE"?target.id:undefined};
+    if(hasEffect(sk,"ATK_UP")&&(!lead||this.remaining(lead)>3000)&&allies.some(u=>u.id!==actor.id&&!u.statuses.some(s=>s.type==="ATK_UP")&&foes.some(f=>unitSkills(u).some(s=>s.targetType==="ENEMY_SINGLE"&&resolveSkillTargets(this.battle.units,u,s,f.id).length))))return{skill:sk};
+    if(hasEffect(sk,"GUARD")&&allies.some(u=>u.hp/u.maxHp<0.65&&!u.statuses.some(s=>s.type==="GUARD")&&foes.some(f=>chebyshev(f,u)<=2)))return{skill:sk,target:sk.targetType==="ALLY_SINGLE"?target.id:undefined};
+   }
+  }
+  for(const sk of skills.filter(s=>s.targetType==="ENEMY_AOE"||s.targetType==="AREA_RADIUS")){
+   const target=sk.targetType==="AREA_RADIUS"?foes.find(f=>hits(sk,f.id).length>=2):undefined;
+   if(hits(sk,target?.id).length>=2&&damageScore(sk)>0)return{skill:sk,target:target?.id};
+  }
+  if(!lead)return null;
+  const slow=skills.find(sk=>hasEffect(sk,"SPD_DOWN")&&hits(sk,lead.id).length&&!lead.statuses.some(s=>s.type==="SPD_DOWN"));
+  if(slow&&this.remaining(lead)>0&&lead.hp>12)return{skill:slow,target:lead.id};
+  const weak=skills.find(sk=>hasEffect(sk,"ATK_DOWN")&&hits(sk,lead.id).length&&!lead.statuses.some(s=>s.type==="ATK_DOWN"));
+  if(weak&&lead.hp>25&&this.remaining(lead)>3000&&directChoices[0]?.cooldownMax===0&&this.battle.units.some(u=>u.team==="ally"&&living(u)&&chebyshev(u,lead)<=1))return{skill:weak,target:lead.id};
+  return directChoices.length?{skill:directChoices[0],target:lead.id}:null;
+ }
+ private chooseEnemy(actor:CombatUnit):RTChoice|null{
+  const allies=this.battle.units.filter(u=>u.team==="ally"&&living(u)).sort((a,b)=>a.hp-b.hp||a.id.localeCompare(b.id));
+  const skills=unitSkills(actor).filter(sk=>skillReady(actor,sk)).sort((a,b)=>b.slot.localeCompare(a.slot));
+  for(const sk of skills){
+   if(sk.targetType==="SELF"){if(actor.hp<actor.maxHp*.8&&!actor.statuses.some(s=>s.type==="GUARD")&&hasEffect(sk,"GUARD"))return{skill:sk};continue;}
+   if(sk.targetType!=="ENEMY_SINGLE")continue;
+   const target=allies.find(u=>resolveSkillTargets(this.battle.units,actor,sk,u.id).length>0);
+   if(target)return{skill:sk,target:target.id};
+  }
+  return null;
+ }
+ private cast(actor:CombatUnit,choice:RTChoice){
+  const before=this.battle;
+  // Canonical function needs an active actor as an argument carrier. It does
+  // not perform initiative advancement; immediately restore neutral activeId.
+  const input={...before,activeId:actor.id,units:before.units.map(u=>u.id===actor.id?{...u,hasActed:false}:u)};
+  const previousSeq=getStatusSequence();resetStatusSeq(this.statusSeq);
+  let result:ReturnType<typeof applySkill>;
+  try{result=applySkill(input,choice.skill.id,choice.target);}finally{this.statusSeq=getStatusSequence();resetStatusSeq(previousSeq);}
+  if(!result.ok)throw Error("illegal_realtime_skill:"+choice.skill.id+":"+result.reason);
+  this.battle={...result.state,activeId:null,mode:"locked",unitTurn:before.unitTurn+1};
+  const current=this.battle.units.find(u=>u.id===actor.id)!;
+  this.nextAction.set(actor.id,this.revision+actionInterval(current));
+  this.record(before,result.events,actor,choice.skill.id);
+ }
+ private reconcileKills(){
+  for(const u of this.battle.units){
+   if(u.team!=="enemy"||!u.defeated||this.resolved.has(u.id))continue;
+   this.resolved.add(u.id);this.stopped++;this.waveResults.find(w=>w.wave===this.byId.get(u.id)!.wave)!.stopped++;
+  }
+ }
+ private breachAll(){
+  const arriving=this.battle.units.filter(u=>u.team==="enemy"&&!u.defeated&&!this.resolved.has(u.id)&&this.remaining(u)<=0);
+  for(const u of arriving){
+   if(this.integrity<=0)break;
+   const before=this.battle;this.integrity--;this.breaches++;this.resolved.add(u.id);
+   const a=this.byId.get(u.id)!;this.waveResults.find(w=>w.wave===a.wave)!.breaches++;
+   this.battle={...before,units:before.units.filter(q=>q.id!==u.id)};
+   this.record(before,[{type:"ticker",text:"RELAY BREACHED · "+a.lane.toUpperCase()+" "+a.kind.toUpperCase()+" · "+this.integrity+"/"+this.map.integrity}],u);
+  }
+ }
+ private finish(status:"VICTORY"|"DEFEAT",reason:string){
+  this.status=status;this.reason=reason;const before=this.battle,victory=status==="VICTORY";
+  this.battle={...before,activeId:null,actionSkillId:null,mode:"locked",outcome:victory?"victory":"defeat",results:{victory,turns:Math.ceil(this.elapsedMs/SECOND),hostilesEliminated:before.hostilesEliminated,squadStanding:before.units.filter(u=>u.team==="ally"&&!u.defeated).length,squadDeployed:DEFENDERS.length,damageTaken:before.damageTaken,bonesRecovered:0,objectiveComplete:victory}};
+  this.record(before,[{type:"ticker",text:reason.toUpperCase()}]);
+ }
+ step():RTDefenseView{
+  if(this.status!=="ACTIVE")return this.view();
+  this.frames=[];this.revision++;this.elapsedMs=this.revision*RT_TICK_MS;
+  this.battle={...this.battle,round:Math.floor(this.elapsedMs/SECOND)+1};
+  this.tickTimers();this.reconcileKills();this.arrive();this.moveAll();
+  const ordered=this.battle.units.map(u=>u.id); // allies, then authored arrival order
+  for(const id of ordered){
+   const u=this.battle.units.find(x=>x.id===id)!;
+   if(u.defeated||(this.nextAction.get(id)??0)>this.revision)continue;
+   const choice=u.team==="ally"?this.chooseAlly(u):this.chooseEnemy(u);
+   if(choice)this.cast(u,choice);
+  }
+  this.reconcileKills();this.breachAll();
+  if(this.integrity<=0)this.finish("DEFEAT","Relay breached");
+  else if(!this.battle.units.some(u=>u.team==="ally"&&!u.defeated))this.finish("DEFEAT","Squad defeated");
+  else if(this.resolved.size===this.schedule.length)this.finish("VICTORY","All attacks resolved");
+  else if(this.revision>=1800)this.finish("DEFEAT","Defense time limit reached"); // fail closed pathological imported level
+  return this.view(true);
+ }
+}

@@ -1,0 +1,613 @@
+{
+  "type": "map",
+  "orientation": "orthogonal",
+  "infinite": false,
+  "width": 14,
+  "height": 11,
+  "tilewidth": 32,
+  "tileheight": 32,
+  "renderorder": "right-down",
+  "version": "1.10",
+  "tiledversion": "1.12.2",
+  "properties": [
+    {
+      "name": "id",
+      "type": "string",
+      "value": "relay-rt-14x11"
+    },
+    {
+      "name": "integrity",
+      "type": "int",
+      "value": 3
+    },
+    {
+      "name": "artKey",
+      "type": "string",
+      "value": "field-relay-recovery"
+    }
+  ],
+  "layers": [
+    {
+      "id": 1,
+      "name": "Relay",
+      "type": "objectgroup",
+      "visible": true,
+      "opacity": 1,
+      "x": 0,
+      "y": 0,
+      "draworder": "topdown",
+      "objects": [
+        {
+          "id": 1,
+          "name": "relay",
+          "x": 48,
+          "y": 176,
+          "width": 0,
+          "height": 0,
+          "visible": true,
+          "rotation": 0,
+          "point": true
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Paths",
+      "type": "objectgroup",
+      "visible": true,
+      "opacity": 1,
+      "x": 0,
+      "y": 0,
+      "draworder": "topdown",
+      "objects": [
+        {
+          "id": 2,
+          "name": "north",
+          "x": 432,
+          "y": 16,
+          "width": 0,
+          "height": 0,
+          "visible": true,
+          "rotation": 0,
+          "polyline": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 32
+            },
+            {
+              "x": -128,
+              "y": 32
+            },
+            {
+              "x": -128,
+              "y": 64
+            },
+            {
+              "x": -192,
+              "y": 64
+            },
+            {
+              "x": -192,
+              "y": 32
+            },
+            {
+              "x": -288,
+              "y": 32
+            },
+            {
+              "x": -288,
+              "y": 96
+            },
+            {
+              "x": -384,
+              "y": 96
+            },
+            {
+              "x": -384,
+              "y": 128
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "name": "center",
+          "x": 432,
+          "y": 176,
+          "width": 0,
+          "height": 0,
+          "visible": true,
+          "rotation": 0,
+          "polyline": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": -96,
+              "y": 0
+            },
+            {
+              "x": -96,
+              "y": -96
+            },
+            {
+              "x": -192,
+              "y": -96
+            },
+            {
+              "x": -192,
+              "y": 0
+            },
+            {
+              "x": -352,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "name": "south",
+          "x": 432,
+          "y": 336,
+          "width": 0,
+          "height": 0,
+          "visible": true,
+          "rotation": 0,
+          "polyline": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": -32
+            },
+            {
+              "x": -224,
+              "y": -32
+            },
+            {
+              "x": -224,
+              "y": -64
+            },
+            {
+              "x": -288,
+              "y": -64
+            },
+            {
+              "x": -288,
+              "y": -96
+            },
+            {
+              "x": -384,
+              "y": -96
+            },
+            {
+              "x": -384,
+              "y": -128
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Placement",
+      "type": "objectgroup",
+      "visible": true,
+      "opacity": 1,
+      "x": 0,
+      "y": 0,
+      "draworder": "topdown",
+      "objects": [
+        {
+          "id": 5,
+          "name": "placement",
+          "x": 64,
+          "y": 0,
+          "width": 352,
+          "height": 32,
+          "visible": true,
+          "rotation": 0
+        },
+        {
+          "id": 6,
+          "name": "placement",
+          "x": 64,
+          "y": 32,
+          "width": 64,
+          "height": 32,
+          "visible": true,
+          "rotation": 0
+        },
+        {
+          "id": 7,
+          "name": "placement",
+          "x": 256,
+          "y": 32,
+          "width": 32,
+          "height": 32,
+          "visible": true,
+          "rotation": 0
+        },
+        {
+          "id": 8,
+          "name": "placement",
+          "x": 64,
+          "y": 64,
+          "width": 64,
+          "height": 32,
+          "visible": true,
+          "rotation": 0
+        },
+        {
+          "id": 9,
+          "name": "placement",
+          "x": 160,
+          "y": 64,
+          "width": 64,
+          "height": 32,
+          "visible": true,
+          "rotation": 0
+        },
+        {
+          "id": 10,
+          "name": "placement",
+          "x": 352,
+          "y": 64,
+          "width": 64,
+          "height": 32,
+          "visible": true,
+          "rotation": 0
+        },
+        {
+          "id": 11,
+          "name": "placement",
+          "x": 160,
+          "y": 96,
+          "width": 64,
+          "height": 32,
+          "visible": true,
+          "rotation": 0
+        },
+        {
+          "id": 12,
+          "name": "placement",
+          "x": 256,
+          "y": 96,
+          "width": 64,
+          "height": 32,
+          "visible": true,
+          "rotation": 0
+        },
+        {
+          "id": 13,
+          "name": "placement",
+          "x": 352,
+          "y": 96,
+          "width": 64,
+          "height": 32,
+          "visible": true,
+          "rotation": 0
+        },
+        {
+          "id": 14,
+          "name": "placement",
+          "x": 64,
+          "y": 128,
+          "width": 160,
+          "height": 32,
+          "visible": true,
+          "rotation": 0
+        },
+        {
+          "id": 15,
+          "name": "placement",
+          "x": 256,
+          "y": 128,
+          "width": 64,
+          "height": 32,
+          "visible": true,
+          "rotation": 0
+        },
+        {
+          "id": 16,
+          "name": "placement",
+          "x": 352,
+          "y": 128,
+          "width": 64,
+          "height": 32,
+          "visible": true,
+          "rotation": 0
+        },
+        {
+          "id": 17,
+          "name": "placement",
+          "x": 256,
+          "y": 160,
+          "width": 64,
+          "height": 32,
+          "visible": true,
+          "rotation": 0
+        },
+        {
+          "id": 18,
+          "name": "placement",
+          "x": 64,
+          "y": 192,
+          "width": 352,
+          "height": 32,
+          "visible": true,
+          "rotation": 0
+        },
+        {
+          "id": 19,
+          "name": "placement",
+          "x": 160,
+          "y": 224,
+          "width": 256,
+          "height": 32,
+          "visible": true,
+          "rotation": 0
+        },
+        {
+          "id": 20,
+          "name": "placement",
+          "x": 64,
+          "y": 256,
+          "width": 64,
+          "height": 32,
+          "visible": true,
+          "rotation": 0
+        },
+        {
+          "id": 21,
+          "name": "placement",
+          "x": 224,
+          "y": 256,
+          "width": 192,
+          "height": 32,
+          "visible": true,
+          "rotation": 0
+        },
+        {
+          "id": 22,
+          "name": "placement",
+          "x": 64,
+          "y": 288,
+          "width": 128,
+          "height": 32,
+          "visible": true,
+          "rotation": 0
+        },
+        {
+          "id": 23,
+          "name": "placement",
+          "x": 64,
+          "y": 320,
+          "width": 352,
+          "height": 32,
+          "visible": true,
+          "rotation": 0
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Arrivals",
+      "type": "objectgroup",
+      "visible": true,
+      "opacity": 1,
+      "x": 0,
+      "y": 0,
+      "draworder": "topdown",
+      "objects": [
+        {
+          "id": 24,
+          "name": "rt-1-runner",
+          "x": 432,
+          "y": 16,
+          "width": 0,
+          "height": 0,
+          "visible": true,
+          "rotation": 0,
+          "point": true,
+          "properties": [
+            {
+              "name": "lane",
+              "type": "string",
+              "value": "north"
+            },
+            {
+              "name": "atMs",
+              "type": "int",
+              "value": 0
+            },
+            {
+              "name": "wave",
+              "type": "int",
+              "value": 1
+            },
+            {
+              "name": "kind",
+              "type": "string",
+              "value": "runner"
+            }
+          ]
+        },
+        {
+          "id": 25,
+          "name": "rt-2-runner",
+          "x": 432,
+          "y": 336,
+          "width": 0,
+          "height": 0,
+          "visible": true,
+          "rotation": 0,
+          "point": true,
+          "properties": [
+            {
+              "name": "lane",
+              "type": "string",
+              "value": "south"
+            },
+            {
+              "name": "atMs",
+              "type": "int",
+              "value": 400
+            },
+            {
+              "name": "wave",
+              "type": "int",
+              "value": 1
+            },
+            {
+              "name": "kind",
+              "type": "string",
+              "value": "runner"
+            }
+          ]
+        },
+        {
+          "id": 26,
+          "name": "rt-3-skirmisher",
+          "x": 432,
+          "y": 176,
+          "width": 0,
+          "height": 0,
+          "visible": true,
+          "rotation": 0,
+          "point": true,
+          "properties": [
+            {
+              "name": "lane",
+              "type": "string",
+              "value": "center"
+            },
+            {
+              "name": "atMs",
+              "type": "int",
+              "value": 3500
+            },
+            {
+              "name": "wave",
+              "type": "int",
+              "value": 2
+            },
+            {
+              "name": "kind",
+              "type": "string",
+              "value": "skirmisher"
+            }
+          ]
+        },
+        {
+          "id": 27,
+          "name": "rt-4-runner",
+          "x": 432,
+          "y": 16,
+          "width": 0,
+          "height": 0,
+          "visible": true,
+          "rotation": 0,
+          "point": true,
+          "properties": [
+            {
+              "name": "lane",
+              "type": "string",
+              "value": "north"
+            },
+            {
+              "name": "atMs",
+              "type": "int",
+              "value": 3900
+            },
+            {
+              "name": "wave",
+              "type": "int",
+              "value": 2
+            },
+            {
+              "name": "kind",
+              "type": "string",
+              "value": "runner"
+            }
+          ]
+        },
+        {
+          "id": 28,
+          "name": "rt-5-disruptor",
+          "x": 432,
+          "y": 336,
+          "width": 0,
+          "height": 0,
+          "visible": true,
+          "rotation": 0,
+          "point": true,
+          "properties": [
+            {
+              "name": "lane",
+              "type": "string",
+              "value": "south"
+            },
+            {
+              "name": "atMs",
+              "type": "int",
+              "value": 7000
+            },
+            {
+              "name": "wave",
+              "type": "int",
+              "value": 3
+            },
+            {
+              "name": "kind",
+              "type": "string",
+              "value": "disruptor"
+            }
+          ]
+        },
+        {
+          "id": 29,
+          "name": "rt-6-runner",
+          "x": 432,
+          "y": 176,
+          "width": 0,
+          "height": 0,
+          "visible": true,
+          "rotation": 0,
+          "point": true,
+          "properties": [
+            {
+              "name": "lane",
+              "type": "string",
+              "value": "center"
+            },
+            {
+              "name": "atMs",
+              "type": "int",
+              "value": 7400
+            },
+            {
+              "name": "wave",
+              "type": "int",
+              "value": 3
+            },
+            {
+              "name": "kind",
+              "type": "string",
+              "value": "runner"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tilesets": [],
+  "nextlayerid": 5,
+  "nextobjectid": 30
+}
