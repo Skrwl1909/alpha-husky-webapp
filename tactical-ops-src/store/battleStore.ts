@@ -1,3 +1,4 @@
+import {RelaySiegePractice,relaySiegePracticeEnabled,RELAY_SIEGE_PRACTICE_ID,type RelaySiegeView,type SiegeFormation} from "../combat/relaySiegePractice";
 import {emitAcceptedCombatV3} from "../ui/combatFxV3/receipt";
 import { queueLootBeat, queueRewardBeat } from "../ui/rewardPresentation";
 import {commandOp03Replay,finishOp03Replay,readReplayBinding,resumeOp03Replay,startOp03Replay,type ReplayBinding,type ReplayPick,type ReplayOutcome,type ReplayReceipt} from "../host/campaignReplay";
@@ -74,7 +75,7 @@ import { relayPressureMission } from "../data/relayPressure";
 import { SIGNAL_TRIAL_RULESET, signalTrialRevision, type SignalTrialResult } from "../data/signalTrials";
 import { applyFoundationCombatProfile, applyRunCombatProfile } from "../combat/combatProfileV3";
 import { TACTICAL_VNEXT_ENABLED, TACTICAL_VNEXT_RULESET, selectAcceptedIntentRules, type IntentPlan } from "../combat/intentContract";
-import { selectAcceptedBattleRules } from "../combat/types";
+import { BATTLEFIELD_VNEXT_PREVIEW, selectAcceptedBattleRules } from "../combat/types";
 import { emptyThreatCycle, markAlliedReaction, pruneInvalidThreats, queueEnemyThreat, resolveEnemyThreat, interruptLockedThreatAfterControl, type ThreatCycle } from "../combat/intentScheduler";
 import type { KodaSidegrade } from "../data/kodaSidegrade";
 import { withTeammateSidegrades, type ShadowSidegrade } from "../data/shadowSidegrade";
@@ -125,6 +126,9 @@ interface UiBattle {
   lastVictoryKey: string | null;
   currentRunKey: string | null;
   lastHowl: LastHowlView | null;
+  siegePractice: RelaySiegeView | null;
+  openRelaySiegePractice: (formation:SiegeFormation)=>void;
+  closeRelaySiegePractice: ()=>void;
   openLastHowl: (action: "start" | "state", runId: string | null) => Promise<void>;
   abandonLastHowl: () => Promise<void>;
   progression: FoundationProgressionState | null;
@@ -517,6 +521,8 @@ export const useBattleStore = create<Store>((set, get) => {
 
   let threatCycle: ThreatCycle = emptyThreatCycle();
   let recoverView: RecoverView | null = null;
+  let localSiege:RelaySiegePractice|null=null;
+  let siegePriorGrid=false,siegePriorIntent=false;
   // Resumed VNext Intercept/Commander runs can retain a legacy ID after explicit online reattachment.
   const isOnlineAuthorityRun = (runId: string | null | undefined): boolean =>
     isDeadAirRun(runId) || isColdRun(runId) || isRecoverAuthorityRun(runId) || (typeof runId === "string" && recoverView?.runId === runId);
@@ -601,8 +607,42 @@ export const useBattleStore = create<Store>((set, get) => {
     }
   };
 
-  const submitAuthority = (command: RecoverCommand) => get().lastHowl
-    ? submitLastHowl(command) : submitRecover(command);
+  const submitSiegePractice = async (command:RecoverCommand) => {
+    const current=get();
+    if(!localSiege||current.busy||current.screen!=="battle"||current.siegePractice?.status!=="ACTIVE")return;
+    const g=++runGen;set({busy:true});
+    let accepted:RelaySiegeView|null;
+    try{accepted=localSiege.command(command);}catch{get().closeRelaySiegePractice();set({progressionError:"Relay Siege training interrupted. Start again from the War Table."});return;}
+    if(!accepted){set({busy:false,ticker:"Action rejected. Check legal targets."});return;}
+    const reducedMotion=typeof matchMedia!=="undefined"&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Logical activation frames with no presentation event need not repaint the field.
+    // Keep the previous logical frame for contact/HP, and always render the final state.
+    let previous=get().battle;
+    for(const frame of reducedMotion?[]:accepted.frames??[]){
+      const before=previous,actor=activeUnit(before),battle=frame.battle;
+      previous=battle;
+      if(!frame.skillId && frame.events.length===0)continue;
+      stageHp(before,frame.events);
+      set({battle,queue:refreshQueue(battle),threats:frame.threats});
+      let howl=false;
+      if(actor&&frame.skillId){
+        const effects=spriteEvents(actor,frame.skillId,frame.events,impactSeq++,Boolean(frame.interrupted));
+        publishFx(effects,g);
+        howl=effects.some(fx=>fx.confirmedCue?.kind==="howl"&&!!fx.confirmedCue.area);
+        if(!(await waitForContact(effects,g)))return;
+      }
+      await playEvents(frame.events,g,undefined,howl,actor&&frame.skillId?{skillId:frame.skillId,from:actor,hostile:actor.team==="enemy"}:undefined);
+      if(g!==runGen)return;
+    }
+    if(g!==runGen)return;
+    const {frames,...view}=accepted;
+    if(reducedMotion)for(const frame of frames??[])frame.events.forEach(showBloodScent);
+    set({siegePractice:view,battle:view.battle,queue:refreshQueue(view.battle),threats:view.threats,
+      screen:view.status==="ACTIVE"?"battle":"results",busy:false,attackingId:null,combatMoment:null,combatFx:[],enemyScene:null,pendingContactFxId:null,displayHp:{}});
+    if(view.status!=="ACTIVE")sfx(view.status==="VICTORY"?"win":"lose");
+  };
+  const submitAuthority = (command: RecoverCommand) => get().siegePractice
+    ? submitSiegePractice(command) : get().lastHowl ? submitLastHowl(command) : submitRecover(command);
 
   const submitRecover = async (command: C11Command) => {
     const current = get();
@@ -1130,6 +1170,33 @@ export const useBattleStore = create<Store>((set, get) => {
     },
     screen: "hub",
     lastHowl: null,
+    siegePractice:null,
+    openRelaySiegePractice:(formation)=>{
+      const current=get();
+      if(!relaySiegePracticeEnabled()||current.busy||current.progressionCommitPending||(!current.siegePractice&&(current.screen!=="war-table"||!current.foundationCompleted||current.progressionStatus!=="ready"||unresolvedOperation(current.progression)||current.progression?.activeRunId)))return;
+      if(!localSiege){siegePriorGrid=BATTLEFIELD_VNEXT_PREVIEW;siegePriorIntent=TACTICAL_VNEXT_ENABLED;}
+      runGen++;recoverView=null;
+      try{localSiege=new RelaySiegePractice(formation);}catch{
+        localSiege=null;selectAcceptedBattleRules(siegePriorGrid?{rulesetVersion:TACTICAL_VNEXT_RULESET}:null);
+        selectAcceptedIntentRules(siegePriorIntent?{rulesetVersion:TACTICAL_VNEXT_RULESET}:null);
+        set({siegePractice:null,screen:"war-table",busy:false,battle:emptyBattle(),currentRunKey:null,selectedMissionId:null,progressionError:"Relay Siege could not start. Try again."});return;
+      }
+      const view=localSiege.view();
+      set({siegePractice:view,screen:"battle",battle:view.battle,queue:refreshQueue(view.battle),threats:view.threats,
+        currentRunKey:RELAY_SIEGE_PRACTICE_ID,selectedMissionId:RELAY_SIEGE_PRACTICE_ID,selectedSquadIds:[],
+        activeRulesetVersion:TACTICAL_VNEXT_RULESET,lastHowl:null,chapterMode:false,selectedTrialLevel:null,
+        busy:false,banner:null,ticker:null,floats:[],consequences:[],attackingId:null,lastActionSkillId:null,impactId:null,
+        combatMoment:null,s3CombatProof:null,combatFx:[],enemyScene:null,pendingContactFxId:null,displayHp:{},currentFieldContext:null});
+    },
+    closeRelaySiegePractice:()=>{
+      if(!localSiege)return;
+      runGen++;localSiege=null;recoverView=null;
+      selectAcceptedBattleRules(siegePriorGrid?{rulesetVersion:TACTICAL_VNEXT_RULESET}:null);
+      selectAcceptedIntentRules(siegePriorIntent?{rulesetVersion:TACTICAL_VNEXT_RULESET}:null);
+      set({siegePractice:null,screen:"war-table",battle:emptyBattle(),queue:[],threats:[],currentRunKey:null,selectedMissionId:null,
+        activeRulesetVersion:null,busy:false,banner:null,ticker:null,floats:[],consequences:[],attackingId:null,combatMoment:null,
+        combatFx:[],enemyScene:null,pendingContactFxId:null,displayHp:{}});
+    },
     openLastHowl: async (action, runId) => {
       const summary = get().progression?.lastHowl;
       if (get().busy || !summary || (action === "start" && summary.newStartsEnabled === false)) return;
@@ -1257,7 +1324,7 @@ export const useBattleStore = create<Store>((set, get) => {
           return;
         }
         applyCanonicalProgression(progression);
-        if (!get().lastHowl && !((isColdRun(get().currentRunKey)||isDeadAirRun(get().currentRunKey)) && ["battle","results"].includes(get().screen)) && progression.completed && progression.operations?.["broken-signal"]) set({ screen: "war-table" });
+        if (!get().siegePractice && !get().lastHowl && !((isColdRun(get().currentRunKey)||isDeadAirRun(get().currentRunKey)) && ["battle","results"].includes(get().screen)) && progression.completed && progression.operations?.["broken-signal"]) set({ screen: "war-table" });
       } catch (error) {
         const reason = error instanceof FoundationProgressionError ? error.code : "progression_request_failed";
         const canonical = error instanceof FoundationProgressionError ? error.state : null;
@@ -1685,6 +1752,7 @@ export const useBattleStore = create<Store>((set, get) => {
     },
     backToHub: () => {
       const current = get();
+      if(current.siegePractice){current.closeRelaySiegePractice();return;}
       if (current.progressionCommitPending) return;
       if (current.screen==="results" && campaignObjective(current.currentRunKey) && !current.campaignResult) { void current.saveCampaignResult(); return; }
       if (current.screen === "results" && current.battle.outcome === "victory" &&
@@ -1958,7 +2026,7 @@ export const useBattleStore = create<Store>((set, get) => {
       }
       const actor = activeUnit(battle);
       if (!actor || actor.team !== "ally" || actor.hasMoved || actor.hasActed) return;
-      if (get().lastHowl || isOnlineAuthorityRun(get().currentRunKey)) { void submitAuthority({ type: "move", c, r }); return; }
+      if (get().siegePractice || get().lastHowl || isOnlineAuthorityRun(get().currentRunKey)) { void submitAuthority({ type: "move", c, r }); return; }
       const res = tryMove(battle, c, r);
       if (!res.ok) return;
       sfx("move");
@@ -1983,7 +2051,7 @@ export const useBattleStore = create<Store>((set, get) => {
       }
       sfx("select");
       if (!skillNeedsTargetPick(skill)) {
-        if (get().lastHowl || isOnlineAuthorityRun(get().currentRunKey)) { void submitAuthority({ type: "skill", skillId }); return; }
+        if (get().siegePractice || get().lastHowl || isOnlineAuthorityRun(get().currentRunKey)) { void submitAuthority({ type: "skill", skillId }); return; }
         const g = ++runGen;
         set({ busy: true, attackingId: actor.id, lastActionSkillId: skillId });
         const res = trySkill(battle, skillId);
@@ -2031,7 +2099,7 @@ export const useBattleStore = create<Store>((set, get) => {
         set({ ticker: skillFailureGuidance("invalid-target") });
         return;
       }
-      if (get().lastHowl || isOnlineAuthorityRun(get().currentRunKey)) { void submitAuthority({ type: "skill", skillId: battle.actionSkillId, targetId: id }); return; }
+      if (get().siegePractice || get().lastHowl || isOnlineAuthorityRun(get().currentRunKey)) { void submitAuthority({ type: "skill", skillId: battle.actionSkillId, targetId: id }); return; }
       const g = ++runGen;
       const selectedSkillId = battle.actionSkillId;
       set({ busy: true, attackingId: actor.id, lastActionSkillId: selectedSkillId });
@@ -2072,7 +2140,7 @@ export const useBattleStore = create<Store>((set, get) => {
       if (busy) return;
       const actor = activeUnit(battle);
       if (!actor || actor.team !== "ally" || actor.hasActed || actor.defeated) return;
-      if (get().lastHowl || isOnlineAuthorityRun(get().currentRunKey)) { void submitAuthority({ type: "recover" }); return; }
+      if (get().siegePractice || get().lastHowl || isOnlineAuthorityRun(get().currentRunKey)) { void submitAuthority({ type: "recover" }); return; }
       const res = tryRecover(battle);
       if (!res.ok) {
         set({ ticker: `${actor.name}  Ă‚Â·  move adjacent to the relay terminal` });
@@ -2134,7 +2202,7 @@ export const useBattleStore = create<Store>((set, get) => {
         set({ ticker: "Skip unavailable. Wait for an active ally who has not acted." });
         return;
       }
-      if (get().lastHowl || isOnlineAuthorityRun(get().currentRunKey)) { void submitAuthority({ type: "skip" }); return; }
+      if (get().siegePractice || get().lastHowl || isOnlineAuthorityRun(get().currentRunKey)) { void submitAuthority({ type: "skip" }); return; }
       const g = ++runGen;
       const res = trySkip(battle);
       if (!res.ok) { set({ ticker: "Skip not accepted. This unit may have already acted; check whose turn it is." }); return; }

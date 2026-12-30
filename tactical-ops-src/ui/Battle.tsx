@@ -199,6 +199,7 @@ export function Token({
   inspecting,
   signalCarrier,
   interceptTarget = false,
+  siegeRunner=false,
   missionTarget = false,
   arriving = false,
   hitReacting = false,
@@ -229,6 +230,7 @@ export function Token({
   inspecting: boolean;
   signalCarrier: boolean;
   interceptTarget?: boolean;
+  siegeRunner?: boolean;
   missionTarget?: boolean;
   arriving?: boolean;
   hitReacting?: boolean;
@@ -278,7 +280,7 @@ export function Token({
     : null;
   const keyPoseUrl = useHoundKeyPose(keyPoseKind, relit);
   const [moving, setMoving] = useState(false);
-  const fieldLabel = interceptTarget ? "COURIER" : signalCarrier ? "TRACE TARGET" : unit.role === "leader" ? "COMMANDER" : unit.archetype;
+  const fieldLabel = siegeRunner ? "RUNNER" : interceptTarget ? "COURIER" : signalCarrier ? "TRACE TARGET" : unit.role === "leader" ? "COMMANDER" : unit.archetype;
   const className = [
     "t-token",
     unit.team,
@@ -569,6 +571,7 @@ function StatusStrip({historical}:{historical:boolean}) {
   const units = useBattleStore((s) => s.battle.units);
   const displayHp = useBattleStore((s) => s.displayHp);
   const identity = useBattleStore((s) => s.identity);
+  const practice=useBattleStore(s=>!!s.siegePractice);
   const equippedPet = useBattleStore((s) => s.progression?.equippedPet);
   const progression = useBattleStore((s) => s.progression);
   const currentRunKey = useBattleStore((s) => s.currentRunKey);
@@ -584,8 +587,8 @@ function StatusStrip({historical}:{historical:boolean}) {
   const power = confirmedRunCombatPower(progression, currentRunKey);
   const acceptedStats = isAlpha ? power?.profile.alpha :
     power?.petDeployed && power.profile.pet && unit.id === `pet:${power.profile.pet.id}` ? power.profile.pet : null;
-  const level = isAlpha && !historical ? readHostLevel() : null;
-  const kit = isAlpha && !historical ? [level != null ? `Lv ${level}` : null, identity.skinName || identity.armorLabel || identity.weaponLabel].filter(Boolean).join(" · ") : "";
+  const level = isAlpha && !historical && !practice ? readHostLevel() : null;
+  const kit = practice&&isAlpha?"STANDARD TRAINING KIT":isAlpha && !historical ? [level != null ? `Lv ${level}` : null, identity.skinName || identity.armorLabel || identity.weaponLabel].filter(Boolean).join(" · ") : "";
   const atk = effectiveAtk(unit);
   const defn = effectiveDef(unit);
   const primaryStatus = unit.statuses.find(status => !isBuff(status.type)) ?? unit.statuses[0];
@@ -595,7 +598,7 @@ function StatusStrip({historical}:{historical:boolean}) {
   const detail = `${acceptedText}${inspected && inspected.id !== unit.id ? `${inspectedText} · ${displayHp[inspected.id] ?? inspected.hp}/${inspected.maxHp} HP · ` : ""}${statusNames ? `${statusNames} · ` : ""}LIVE ATK ${atk} · DEF ${defn} · SPD ${effectiveSpd(unit)} · MOV ${unit.move}${kit ? ` · ${kit}` : ""}`;
   return (
     <button type="button" title={expanded ? detail : undefined} className={`t-status t-hud-card ${expanded ? "is-expanded" : ""} ${unit.team}${isAlpha ? " is-alpha" : ""}`} onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} aria-label={`${activeId === unit.id ? "Acting unit" : "Squad"}: ${unit.name}. ${affiliation.text}. ${hp} of ${unit.maxHp} HP. ${!expanded && inspectedText ? `Inspecting: ${inspectedText}. ` : ""}${expanded ? detail + ". Tap to close details" : `${acceptedStats ? `Server-confirmed ${powerLabel} power. ` : ""}${statusNames ? statusNames + ". " : ""}Toggle combat details`}`}>
-      <HudPortrait key={unit.id} unit={unit} historical={historical} />
+      <HudPortrait key={unit.id} unit={unit} historical={historical||practice} />
       <div className="t-status-main">
         <small className="t-hud-v3-kicker">{activeId === unit.id ? "Active" : "Squad"} · {affiliation.short}</small>
         <div className="t-status-head">
@@ -603,7 +606,7 @@ function StatusStrip({historical}:{historical:boolean}) {
           {objectiveUnitId === unit.id && <Target className="t-hud-objective-glyph" aria-label="Mission target" />}
           {acceptedStats ? <span className="t-run-power-chip" title={`Server-frozen ${powerLabel} for this accepted run`}>{powerLabel}</span> : null}
           {primaryStatus ? <span className={`t-chip t-status-effect ${isBuff(primaryStatus.type) ? "buff" : "debuff"}`}>{STATUS_SHORT[primaryStatus.type]}</span> : null}
-          {isAlpha && !historical && equippedPet ? <span className="t-status-pet" title={equippedPet.name}><PawPrint className="t-ico" aria-hidden="true" /></span> : null}
+          {isAlpha && !historical && !practice && equippedPet ? <span className="t-status-pet" title={equippedPet.name}><PawPrint className="t-ico" aria-hidden="true" /></span> : null}
         </div>
         {combatIdentityLabel(unit) ? <span className={`t-combat-identity t-identity-${affinityFor(unit)}`}>{tacticalEmblemFor(unit.defId, unit.growth?.discipline) ? <img className="t-combat-emblem" src={tacticalEmblemFor(unit.defId, unit.growth?.discipline)!} alt="" onError={e => { e.currentTarget.style.display = "none"; }} /> : null}{combatIdentityLabel(unit)}</span> : null}
         {kit ? <div className="t-status-kit">{kit}</div> : null}
@@ -658,7 +661,7 @@ function useNoHealGoal(battle: ReturnType<typeof useBattleStore.getState>["battl
   const field = useBattleStore(s=>s.progression?.fieldOps);
   const context = useBattleStore(s=>s.currentFieldContext);
   const runId = useBattleStore(s=>s.currentRunKey);
-  const practice = useBattleStore(s=>s.chapterMode || s.selectedTrialLevel!==null || !!s.replayRun || !!s.lastHowl);
+  const practice = useBattleStore(s=>s.chapterMode || s.selectedTrialLevel!==null || !!s.replayRun || !!s.lastHowl || !!s.siegePractice);
   return noHealDecision(battle,getMissionDef(missionId),field,context,runId,practice);
 }
 
@@ -688,6 +691,16 @@ function ObjectiveChip({ holdMoveLoss = 0 }: { holdMoveLoss?: number }) {
     !activeHound.spawned && acceptedWindow.actualRound === activeHound.triggerRound);
   const deadAir=useBattleStore(s=>s.c11Objective);
   const deadRun=useBattleStore(s=>s.selectedMissionId===DEAD_AIR_ID);
+  const siege=useBattleStore(s=>s.siegePractice);
+  if(siege){
+    const summary=`RELAY ${siege.integrity}/2 · STOP ${siege.stopped}/3`;
+    const detail="Each runner reaching the relay or an adjacent side spends its action breaching it. Stop all three assaults; two breaches fail.";
+    return <button type="button" className={`t-obj-chip t-hud-card ${expanded?"is-expanded":""}`} onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded} aria-label={`Defend relay. ${summary}. ${detail}`}>
+      <span className="t-hud-v3-kicker">RELAY SIEGE · TRAINING</span><strong>DEFEND RELAY</strong>
+      <span className="t-objective-summary">{summary}</span><span className="t-objective-detail">{detail}</span>
+      <ChevronDown className="t-hud-v3-chevron" aria-hidden="true"/>
+    </button>;
+  }
   if(deadRun&&deadAir){
     const goal={inspect:"Inspect the terminal",pickup:"Recover the key",extract:"Extract the bearer",extracted:"Bearer extracted"}[deadAir.phase];
     const bearer=deadAir.carrierId?battle.units.find(u=>u.id===deadAir.carrierId):null;
@@ -927,6 +940,7 @@ function useMoveTrace(actor: CombatUnit | undefined, turn: number) {
 
 export function BattleScreen() {
   const lastHowl = useBattleStore(s => s.lastHowl);
+  const siege=useBattleStore(s=>s.siegePractice);
   const battle = useBattleStore((s) => s.battle);
   const activeRulesetVersion = useBattleStore(s => s.activeRulesetVersion);
   const units = battle.units;
@@ -977,10 +991,10 @@ export function BattleScreen() {
   },[selectedMission,presentationRun,presentationMotion.enabled]);
   const mission = selectedMission===DEAD_AIR_ID?DEAD_AIR_DISPLAY:selectedMission===COLD_ID?COLD_APPROACH_DISPLAY:getMissionDef(selectedMission);
   const relit = !lastHowl && selectedMission === "dead-relay-courier";
-  const fieldArt = missionBattlefield(mission).art;
+  const fieldArt = missionBattlefield(siege?getMissionDef("field-relay-recovery"):mission).art;
   const sceneArt = deadRelayArt(fieldArt, relit);
   const historicalReplay=useBattleStore(s=>!!s.replayRun);
-  const courierEscape = useMemo(() => !historicalReplay && !busy ? courierExitDecision(battle) : null, [historicalReplay,busy,battle]);
+  const courierEscape = useMemo(() => !siege && !historicalReplay && !busy ? courierExitDecision(battle) : null, [siege,historicalReplay,busy,battle]);
   const hybrid=!historicalReplay&&tacticalHybridEnabled();
   const standardHybrid=useTacticalMotionPolicy(hybrid);
   const tacticalField=useRef<HTMLDivElement>(null);
@@ -1020,14 +1034,18 @@ export function BattleScreen() {
     .filter(unit => !unit.defeated && (allowDirectional(unit, identity) || (equippedArt && isPlayerVisualSlot(unit)) || houndView(unit, "front") || unit.sprite==="/images/tactical_ops/cnc_map_unit.webp" || unit.sprite==="/images/tactical_ops/ally03.png"))
     .map(unit => [unit.id, nearestOpponent(unit, units)] as const)), [units, identity, equippedArt]);
 
-  const moves = useMemo(
-    () => new Set(moveCellsNow().map((c) => cellKey(c.c, c.r))),
-    [units, activeId, mode, busy, actionSkillId],
-  );
+  // Same legal reachability results feed the board and HOLD warning; no duplicate BFS.
+  const legalMoves = useMemo(() => moveCellsNow(), [units, activeId, mode, busy, actionSkillId]);
+  const moves = useMemo(() => new Set(legalMoves.map(c=>cellKey(c.c,c.r))), [legalMoves]);
   const holdMoveWarnings = useMemo(() => !historicalReplay && !lastHowl && mission?.activity === "FIELD_OP" && !busy
-    ? holdProgressMoveWarnings(battle,moveCellsNow()) : new Map<string,number>(), [historicalReplay,lastHowl,mission,busy,battle]);
+    ? holdProgressMoveWarnings(battle,legalMoves) : new Map<string,number>(), [historicalReplay,lastHowl,mission,busy,battle,legalMoves]);
+  // The grid is static for a selected ruleset. Preserve its React nodes across turn updates.
+  const planningGrid=useMemo(()=>Array.from({length:GRID_COLS*GRID_ROWS},(_,i)=>{
+    const c=i%GRID_COLS,r=Math.floor(i/GRID_COLS),pos=fieldPercent(c,r);
+    return <i key={`g-${c}-${r}`} style={{left:`${pos.x}%`,top:`${pos.y}%`}}/>;
+  }),[GRID_COLS,GRID_ROWS]);
   const holdMoveLoss = holdMoveWarnings.values().next().value ?? 0;
-  const training = onboardingEnabled && !mission && !lastHowl;
+  const training = onboardingEnabled && !mission && !lastHowl && !siege;
   const presentation = deriveBattlePresentation({ battle, deadAirPhase:deadAir?.phase, activeRulesetVersion, busy, threats: pendingThreats, combatMoment, combatFx, consequences, floats, banner, mission, onboardingStageId: training ? onboardingStageId : null });
   // One visual wind-up per confirmed caster, even when a support skill
   // produces several recipient FX. Never invent a cast from selected skills.
@@ -1135,7 +1153,7 @@ export function BattleScreen() {
         >
           {lastHowl
             ? <img className="t-field-art" src={missionBattlefield(getMissionDef("field-relay-recovery")).art} alt="" />
-            : !relit ? <img key={fieldArt} className="t-field-art" src={missionBattlefield(mission).art} alt="" onLoad={e=>setTacticalArtReady(e.currentTarget.getAttribute("src")===fieldArt?fieldArt:null)} onError={()=>setTacticalArtReady(null)} />
+            : !relit ? <img key={fieldArt} className="t-field-art" src={fieldArt} alt="" onLoad={e=>setTacticalArtReady(e.currentTarget.getAttribute("src")===fieldArt?fieldArt:null)} onError={()=>setTacticalArtReady(null)} />
             : <img key={sceneArt} className="t-field-art" src={sceneArt} alt="" onLoad={e=>setTacticalArtReady(e.currentTarget.getAttribute("src")===sceneArt&&!e.currentTarget.dataset.canonicalFallback?sceneArt:null)} onError={e => {
             if (sceneArt !== fieldArt && e.currentTarget.getAttribute("src") === sceneArt) {
               setTacticalArtReady(null);
@@ -1146,7 +1164,7 @@ export function BattleScreen() {
           <div className="t-field-grade" />
           <div className="t-vignette" />
           <div className={`t-command-cue${combatMoment ? " t-master-moment-cue" : ""}`} role="status" aria-live="polite" aria-atomic="true">
-            <p><strong><span className="t-hud-v3-state" aria-hidden="true" />{presentation.title}</strong><span>{presentation.mode === "REACT" ? presentation.detail : targetingFeedback ?? presentation.detail}</span></p>
+            <p><strong><span className="t-hud-v3-state" aria-hidden="true" />{siege&&presentation.mode==="READ"?"DEFEND RELAY":presentation.title}</strong><span>{siege&&presentation.mode==="READ"?"Stop runners before they reach the marked relay. Escorts are optional.":presentation.mode === "REACT" ? presentation.detail : targetingFeedback ?? presentation.detail}</span></p>
             {presentation.mode === "REACT" && targetingFeedback ? <small>{targetingFeedback}</small> : null}
             {focusedUnit ? <small className="t-inspected-relation">
               {focusedUnit.name} · {battleUnitLabel(focusedUnit, focusedUnit.id === presentation.objectiveUnitId).text}
@@ -1156,14 +1174,7 @@ export function BattleScreen() {
             {presentation.targeting && aimedEffect ? <small>{[aimedEffect.geometry, ...aimedEffect.effects].join(" · ")}</small> : null}
             {presentation.mode === "REACT" && presentation.result ? <small className="t-command-confirmation">{presentation.result}</small> : null}
           </div>
-          <div className="t-grid" aria-hidden="true">
-            {Array.from({ length: GRID_COLS * GRID_ROWS }, (_, i) => {
-              const c = i % GRID_COLS;
-              const r = Math.floor(i / GRID_COLS);
-              const pos = fieldPercent(c, r);
-              return <i key={`g-${c}-${r}`} style={{ left: `${pos.x}%`, top: `${pos.y}%` }} />;
-            })}
-          </div>
+          <div className="t-grid" aria-hidden="true">{planningGrid}</div>
           {courierEscape && courierEscape.route.length>1 ? <svg className="t-courier-open-route" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="One shortest currently free route from the courier to its exit; other routes may exist" data-courier-route-state={courierEscape.state}>
             <polyline points={courierEscape.route.map(cell=>{const p=fieldPercent(cell.c,cell.r);return `${p.x},${p.y}`}).join(" ")} />
           </svg> : null}
@@ -1229,8 +1240,13 @@ export function BattleScreen() {
           })() : null}
           {objective?.type === "INTERCEPT" ? (() => {
             const pos = fieldPercent(objective.exit.c, objective.exit.r);
+            if(siege)return <div className="t-terminal" style={{left:`${pos.x}%`,top:`${pos.y}%`}} role="img" aria-label="Defend relay"><img className="t-objective-marker-art" src={PRESENTATION.signalRecovery} alt=""/><span>RELAY</span><small>{siege.integrity}/2</small></div>;
             return <div className="t-terminal is-courier-exit" data-courier-route-state={courierEscape?.state} style={{ left: `${pos.x}%`, top: `${pos.y}%` }} role="img" aria-label={`Mission objective: courier escape exit${courierEscape ? ". " + courierEscape.summary : ""}`}><LogOut aria-hidden="true" /><span>EXIT</span></div>;
           })() : null}
+          {siege?.nextEntry?(()=>{
+            const pos=fieldPercent(siege.nextEntry.c,siege.nextEntry.r);
+            return <div className="t-reinforcement-marker" style={{left:`${pos.x}%`,top:`${pos.y}%`}}><img className="t-objective-marker-art" src={PRESENTATION.reinforcementWarning} alt=""/><span>INCOMING</span><small>ROUND {siege.nextRound}</small></div>;
+          })():null}
           {reinforcement?.telegraphed && !reinforcement.spawned ? (() => {
             const pos = fieldPercent(reinforcement.spawn.c, reinforcement.spawn.r);
             return <div className="t-reinforcement-marker" style={{ left: `${pos.x}%`, top: `${pos.y}%` }}><img className="t-objective-marker-art" src={PRESENTATION.reinforcementWarning} alt="" /><span>HOUND INCOMING!</span><small>ROUND {reinforcement.triggerRound}</small></div>;
@@ -1296,7 +1312,7 @@ export function BattleScreen() {
                   hitFrom={hitFrom}
                   attackPose={rangedPose}
                   attackPoseMirrored={!!rangedPose && enemyFacing === "left"}
-                  battleSkin={isPlayerVisualSlot(u) ? equippedArt : null}
+                  battleSkin={!siege && isPlayerVisualSlot(u) ? equippedArt : null}
                   unifiedHound={unifiedHound}
                   houndAttack={enemyAction?.style}
                   confirmedPulse={!!enemyAction?.houndPulse && !!enemyAction.contactReleased}
@@ -1310,7 +1326,8 @@ export function BattleScreen() {
                   inspecting={u.id === inspectId}
                   signalCarrier={u.id === signalCarrierId}
                   missionTarget={u.id === presentation.objectiveUnitId}
-                  interceptTarget={objective?.type === "INTERCEPT" && u.id === objective.targetId}
+                  interceptTarget={siege?false:objective?.type === "INTERCEPT" && u.id === objective.targetId}
+                  siegeRunner={!!siege&&siege.activeRunners.includes(u.id)}
                   arriving={!!reinforcement?.spawned && u.id === reinforcement.spawn.id}
                   facingTarget={facingTarget}
                   idleTarget={idleTargets.get(u.id)}
