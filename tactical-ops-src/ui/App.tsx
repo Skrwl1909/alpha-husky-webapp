@@ -1,3 +1,4 @@
+import {personalDefenseEnabled} from "../host/realtimePersonalLoadout";
 import {DEFENSE_MAP,DEFENDERS,squadDefenseEnabled} from "../combat/squadDefense";
 import {realtimeDefenseEnabled,RT_MAP_LARGE} from "../combat/realtimeDefense";
 import {relaySiegePracticeEnabled} from "../combat/relaySiegePractice";
@@ -307,13 +308,16 @@ type CareerReturn={unitId:string; view:"overview"|"mastery"};
 function SquadDefenseCard(){
   const blocked=useBattleStore(s=>s.busy||s.progressionCommitPending||s.progressionStatus!=="ready"||!s.foundationCompleted||!!s.progression?.activeRunId||!!unresolvedOperation(s.progression));
   const open=useBattleStore(s=>s.openSquadDefense),openRealtime=useBattleStore(s=>s.openRealtimeDefense);
+  const openPersonal=useBattleStore(s=>s.openPersonalDefense),personalError=useBattleStore(s=>s.personalDefenseError);
+  const personal=useBattleStore(s=>s.progression?.personalSquadDefenseV1===true)&&personalDefenseEnabled();
   const realtime=realtimeDefenseEnabled(),baseline=squadDefenseEnabled();
   if(!baseline&&!realtime)return null;
   return <section className="t-panel t-wt-section" aria-label="Relay Siege Squad Defense">
     <span className="t-kicker">SPECIAL OPS · TRAINING · NO REWARDS</span><h2 className="t-title">RELAY SIEGE · SQUAD DEFENSE</h2>
     {realtime?<><p>Plan your defense, hold positions and watch the squad fight together in real time.</p>
     <p>Standard loan kit · {RT_MAP_LARGE.cols}×{RT_MAP_LARGE.rows} battlefield · Session only</p>
-    <button className="t-btn t-btn-primary" disabled={blocked} onClick={openRealtime}>PLAN REAL-TIME DEFENSE</button></>:null}
+    {personal?<><button className="t-btn t-btn-primary" disabled={blocked} onClick={openPersonal}>DEPLOY YOUR SQUAD</button><p>Current hero, gear, mastery and equipped pet · No rewards</p>{personalError?<p role="alert">{personalError}</p>:null}</>:null}
+    <button className={`t-btn ${personal?"":"t-btn-primary"}`} disabled={blocked} onClick={openRealtime}>PLAN REAL-TIME DEFENSE</button></>:null}
     {baseline?realtime?<button className="t-btn" disabled={blocked} onClick={open}>PLAN SQUAD DEFENSE · V1</button>:<><p>Place Alpha, CNC and Pup on defensive cells. They hold their positions and fight automatically as three enemy lanes approach the relay.</p><p>Standard loan kit · Three waves · Session only</p><button className="t-btn t-btn-primary" disabled={blocked} onClick={open}>PLAN SQUAD DEFENSE</button></>:null}
     {blocked?<p role="status">Finish or resolve your active operation first.</p>:null}
   </section>;
@@ -324,10 +328,10 @@ function SquadDefenseResults(){
   const rtMap=session?.mode==="realtime"?session.map:undefined;
   const rtView=rtMap&&"elapsedMs" in v?v:undefined;
   return <div className="t-fill"><Background dim={0.6}/><div className="t-overlay t-results-overlay"><section className="t-modal t-panel t-results" aria-label="Squad Defense debrief" style={{maxHeight:"90%",overflowY:"auto"}}>
-    <span className="t-kicker">{rtMap?"REAL-TIME DEFENSE":"SQUAD DEFENSE"} · NO REWARDS</span><h2 className="t-title">{v.status==="VICTORY"?"RELAY SECURED":"DEFENSE LOST"}</h2>
+    <span className="t-kicker">{session?.personal?"YOUR SQUAD":rtMap?"REAL-TIME DEFENSE":"SQUAD DEFENSE"} · NO REWARDS</span><h2 className="t-title">{v.status==="VICTORY"?"RELAY SECURED":"DEFENSE LOST"}</h2>
     <p>{v.reason} · Relay {v.integrity}/{(rtMap??DEFENSE_MAP).integrity} · Stopped {v.stopped}/{v.total} · Breaches {v.breaches}{rtView?` · ${Math.floor(rtView.elapsedMs/60000)}:${String(Math.floor(rtView.elapsedMs/1000)%60).padStart(2,"0")}`:""}</p>
     {rtView?<p aria-label="Wave breakdown">{rtView.waveResults.map(w=>`W${w.wave}: ${w.stopped}/${w.total} stopped · ${w.breaches} breaches`).join("  |  ")}</p>:null}
-    {DEFENDERS.map(id=>{const u=session!.kit.find(x=>x.id===id)!,c=v.contributions[id];return <div key={id} style={{borderTop:"1px solid #345",padding:"6px 0"}}><strong>{u.name}</strong><div>{c.directDamage} direct damage · {c.directStops} direct stops · {c.statusApplications} status applications</div><small>{Object.entries(c.casts).map(([skill,n])=>getSkill(skill).name+" ×"+n).join(" · ")||"No attacks in range"}</small></div>})}
+    {session!.kit.map(u=>{const id=u.id,c=v.contributions[id];return <div key={id} style={{borderTop:"1px solid #345",padding:"6px 0"}}><strong>{u.name}</strong><div>{c.directDamage} direct damage · {c.directStops} direct stops · {c.statusApplications} status applications</div><small>{Object.entries(c.casts).map(([skill,n])=>getSkill(skill).name+" ×"+n).join(" · ")||"No attacks in range"}</small></div>})}
     <small style={{display:"block",margin:"6px 0"}}>Direct stops exclude damage-over-time eliminations. No account progress or loot recorded.</small>
     <div style={{display:"grid",gap:6,marginTop:8}}><button className="t-btn t-btn-primary" onClick={retry}>REDEPLOY SQUAD</button><button className="t-btn" onClick={close}>WAR TABLE</button></div>
   </section></div></div>;

@@ -1,5 +1,6 @@
 import {SquadDefense,SQUAD_DEFENSE_ID,squadDefenseEnabled,DEFENDERS,blankPlacement,legalPlacement,defenseSetupBattle,defenseKit,type DefenderId,type DefensePlacement,type DefenseView} from "../combat/squadDefense";
-import {RealtimeDefense,REALTIME_DEFENSE_ID,realtimeDefenseEnabled,RT_MAP_LARGE,RT_TICK_MS,rtBlankPlacement,rtLegalPlacement,rtDefenseKit,rtSetupBattle,type RTMap,type RTDefenseView} from "../combat/realtimeDefense";
+import {RealtimeDefense,REALTIME_DEFENSE_ID,realtimeDefenseEnabled,RT_MAP_LARGE,RT_TICK_MS,rtBlankPlacement,rtLegalPlacement,rtDefenseKit,rtSetupBattle,type RTMap,type RTDefenseView,type RTPlacement} from "../combat/realtimeDefense";
+import {loadPersonalDefense,personalDefenseEnabled,type PersonalDefense} from "../host/realtimePersonalLoadout";
 import {RelaySiegePractice,relaySiegePracticeEnabled,RELAY_SIEGE_PRACTICE_ID,type RelaySiegeView,type SiegeFormation} from "../combat/relaySiegePractice";
 import {emitAcceptedCombatV3} from "../ui/combatFxV3/receipt";
 import { queueLootBeat, queueRewardBeat } from "../ui/rewardPresentation";
@@ -95,7 +96,7 @@ export interface FloatText {
   confirmedBeat?: ConfirmedBeat;
 }
 
-export type SquadDefenseSession={mode:"v1"|"realtime";map?:RTMap;phase:"setup"|"running"|"paused"|"result";placement:DefensePlacement;selected:DefenderId;skillIndex:number;kit:CombatUnit[];view:DefenseView|RTDefenseView|null};
+export type SquadDefenseSession={mode:"v1"|"realtime";map?:RTMap;personal?:PersonalDefense;phase:"setup"|"running"|"paused"|"result";placement:RTPlacement;selected:string;skillIndex:number;kit:CombatUnit[];view:DefenseView|RTDefenseView|null};
 interface UiBattle {
   counterstrikeRadio:string[];
   counterstrikeResult:CounterstrikeResult|null;
@@ -133,7 +134,10 @@ interface UiBattle {
   squadDefense:SquadDefenseSession|null;
   openSquadDefense:()=>void;
   openRealtimeDefense:()=>void;
-  selectDefenseUnit:(id:DefenderId)=>void;
+  openPersonalDefense:()=>Promise<void>;
+  selectPersonalSquad:(ids:string[])=>void;
+  personalDefenseError:string|null;
+  selectDefenseUnit:(id:string)=>void;
   selectDefenseSkill:(index:number)=>void;
   placeDefenseUnit:(c:number,r:number)=>void;
   startSquadDefense:()=>void;
@@ -1341,25 +1345,57 @@ export const useBattleStore = create<Store>((set, get) => {
         currentRunKey:REALTIME_DEFENSE_ID,selectedMissionId:REALTIME_DEFENSE_ID,selectedSquadIds:[],activeRulesetVersion:TACTICAL_VNEXT_RULESET,
         lastHowl:null,chapterMode:false,selectedTrialLevel:null,currentFieldContext:null,busy:false,banner:null,ticker:null,floats:[],consequences:[],attackingId:null,lastActionSkillId:null,impactId:null,combatMoment:null,s3CombatProof:null,combatFx:[],enemyScene:null,pendingContactFxId:null,displayHp:{}});
     },
-    selectDefenseUnit:(id)=>{const current=get().squadDefense;if(current&&current.phase!=="result"&&DEFENDERS.includes(id))set({squadDefense:{...current,selected:id,skillIndex:0}});},
+    personalDefenseError:null,
+    openPersonalDefense:async()=>{
+      const initial=get();
+      if(!personalDefenseEnabled()||!realtimeDefenseEnabled()||!initial.progression?.personalSquadDefenseV1||
+        initial.busy||initial.progressionCommitPending||initial.siegePractice||initial.squadDefense||
+        initial.screen!=="war-table"||!initial.foundationCompleted||initial.progressionStatus!=="ready"||unresolvedOperation(initial.progression)||initial.progression?.activeRunId)return;
+      const g=++runGen,account=typeof window!=="undefined"?(window as any).__ahAlphaAccountSession:null;
+      set({busy:true,personalDefenseError:null});
+      try{
+        const personal=await loadPersonalDefense(initial.identity),current=get();
+        if(g!==runGen)return;
+        if(current.screen!=="war-table"||!current.foundationCompleted||unresolvedOperation(current.progression)||current.progression?.activeRunId||
+           (typeof window!=="undefined"&&(window as any).__ahAlphaAccountSession!==account)){set({busy:false});return;}
+        defensePriorGrid=BATTLEFIELD_VNEXT_PREVIEW;defensePriorIntent=TACTICAL_VNEXT_ENABLED;
+        clearDefenseTimer();recoverView=null;localDefense=null;localRealtime=null;clearRealtimePresentation();
+        const map=RT_MAP_LARGE,kit=[personal.available[0],personal.available[1],personal.available[3]||personal.available[2]];
+        const placement=rtBlankPlacement(kit),battle=rtSetupBattle(map,placement,kit);
+        set({squadDefense:{mode:"realtime",map,personal,phase:"setup",placement,selected:kit[0].id,skillIndex:0,kit,view:null},
+          screen:"battle",battle,queue:[],threats:[],currentRunKey:REALTIME_DEFENSE_ID,selectedMissionId:REALTIME_DEFENSE_ID,selectedSquadIds:[],
+          activeRulesetVersion:TACTICAL_VNEXT_RULESET,lastHowl:null,chapterMode:false,selectedTrialLevel:null,currentFieldContext:null,busy:false,banner:null,ticker:null,
+          floats:[],consequences:[],attackingId:null,lastActionSkillId:null,impactId:null,combatMoment:null,s3CombatProof:null,combatFx:[],enemyScene:null,pendingContactFxId:null,displayHp:{}});
+      }catch{if(g===runGen)set({busy:false,personalDefenseError:"Your current loadout is unavailable. Retry or use the standard training squad."});}
+    },
+    selectPersonalSquad:(ids)=>{
+      const current=get().squadDefense;
+      if(current?.phase!=="setup"||!current.personal||!current.map||ids.length!==3||ids[0]!=="alpha"||new Set(ids).size!==3||
+        !ids.every(id=>current.personal!.available.some(u=>u.id===id)))return;
+      if(ids.every((id,i)=>current.kit[i]?.id===id))return;
+      const kit=ids.map(id=>current.personal!.available.find(u=>u.id===id)!);
+      const placement=Object.fromEntries(kit.map(u=>[u.id,current.placement[u.id]??null]));
+      set({squadDefense:{...current,kit,placement,selected:kit[0].id,skillIndex:0},battle:rtSetupBattle(current.map,placement,kit),queue:[]});
+    },
+    selectDefenseUnit:(id)=>{const current=get().squadDefense;if(current&&current.phase!=="result"&&current.kit.some(u=>u.id===id))set({squadDefense:{...current,selected:id,skillIndex:0}});},
     selectDefenseSkill:(index)=>{const current=get().squadDefense;if(current?.phase==="setup"&&index>=0&&index<(current.kit.find(u=>u.id===current.selected)?.skillIds.length??0))set({squadDefense:{...current,skillIndex:index}});},
     placeDefenseUnit:(c,r)=>{
       const current=get().squadDefense;if(current?.phase!=="setup")return;
       const map=current.mode==="realtime"?current.map:undefined;
-      if(!(map?rtLegalPlacement(map,current.placement,current.selected,{c,r}):legalPlacement(current.placement,current.selected,{c,r})))return;
-      const placement={...current.placement,[current.selected]:{c,r}},battle=map?rtSetupBattle(map,placement,current.kit):defenseSetupBattle(placement);
+      if(!(map?rtLegalPlacement(map,current.placement,current.selected,{c,r}):legalPlacement(current.placement as DefensePlacement,current.selected as DefenderId,{c,r})))return;
+      const placement={...current.placement,[current.selected]:{c,r}},battle=map?rtSetupBattle(map,placement,current.kit):defenseSetupBattle(placement as DefensePlacement);
       set({squadDefense:{...current,placement},battle,queue:[]});
     },
     startSquadDefense:()=>{
-      const current=get().squadDefense;if(current?.phase!=="setup"||!DEFENDERS.every(id=>current.placement[id]))return;
+      const current=get().squadDefense;if(current?.phase!=="setup"||!current.kit.every(u=>current.placement[u.id]))return;
       try{
         if(current.mode==="realtime"&&current.map){
-          clearRealtimePresentation();localRealtime=new RealtimeDefense(current.map,current.placement,current.kit);
+          clearRealtimePresentation();localRealtime=new RealtimeDefense(current.map,current.placement,current.kit,!!current.personal);
           const view=localRealtime.view();runGen++;
           set({squadDefense:{...current,phase:"running",view},battle:view.battle,queue:[],busy:false,ticker:null});
           scheduleRealtime(true);return;
         }
-        localDefense=new SquadDefense(current.placement);
+        localDefense=new SquadDefense(current.placement as DefensePlacement);
       }catch{set({ticker:"Invalid deployment. Check placement."});return;}
       runGen++;set({squadDefense:{...current,phase:"running",view:localDefense.view()},battle:localDefense.view().battle,queue:refreshQueue(localDefense.view().battle),busy:false,ticker:null});
       scheduleDefense(100);
@@ -1383,7 +1419,7 @@ export const useBattleStore = create<Store>((set, get) => {
     redeploySquadDefense:()=>{
       const current=get().squadDefense;if(!current)return;
       clearDefenseTimer();clearRealtimePresentation();runGen++;localDefense=null;localRealtime=null;
-      set({squadDefense:{...current,phase:"setup",view:null,skillIndex:0},screen:"battle",battle:current.mode==="realtime"&&current.map?rtSetupBattle(current.map,current.placement,current.kit):defenseSetupBattle(current.placement),busy:false,queue:[],ticker:null,floats:[],consequences:[],attackingId:null,combatFx:[],pendingContactFxId:null,displayHp:{}});
+      set({squadDefense:{...current,phase:"setup",view:null,skillIndex:0},screen:"battle",battle:current.mode==="realtime"&&current.map?rtSetupBattle(current.map,current.placement,current.kit):defenseSetupBattle(current.placement as DefensePlacement),busy:false,queue:[],ticker:null,floats:[],consequences:[],attackingId:null,combatFx:[],pendingContactFxId:null,displayHp:{}});
     },
     siegePractice:null,
     openRelaySiegePractice:(formation)=>{
@@ -2212,7 +2248,7 @@ export const useBattleStore = create<Store>((set, get) => {
       })();
     },
     inspectUnit: (id: string) => {
-      if(get().squadDefense){if(DEFENDERS.includes(id as DefenderId))get().selectDefenseUnit(id as DefenderId);return;}
+      if(get().squadDefense){get().selectDefenseUnit(id);return;}
       const { battle, busy, screen } = get();
       if (busy || screen !== "battle") return;
       const unit = battle.units.find((u) => u.id === id);

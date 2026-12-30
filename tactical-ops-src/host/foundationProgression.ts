@@ -34,6 +34,7 @@ export type FoundationStage =
 
 export interface FoundationProgressionState {
   tacticalArenaV1?: true;
+  personalSquadDefenseV1?: true;
   campaignC1Preview?: {version:1;activeRunId:string|null};
   operationAuthority?: {version:1;missionIds:string[]};
   activeTacticalProfile?: TacticalProfile;
@@ -320,6 +321,7 @@ export function parseState(raw: unknown): FoundationProgressionState | null {
     ...(parseCounterstrike(value.counterstrike) ? {counterstrike:parseCounterstrike(value.counterstrike)} : {}),
     vnextStartAvailable: value.vnextStartAvailable === true,
     ...(value.tacticalArenaV1 === true ? {tacticalArenaV1:true as const} : {}),
+    ...(value.personalSquadDefenseV1 === true ? {personalSquadDefenseV1:true as const} : {}),
     ...(value.packLinkCostV1 === 1 ? { packLinkCostV1: 1 as const } : {}),
     ...(value.bloodScentCostV1 === 1 ? { bloodScentCostV1: 1 as const } : {}),
     ...(value.lungeDoctrineAvailable === true ? { lungeDoctrineAvailable: true } : {}),

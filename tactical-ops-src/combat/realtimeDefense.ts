@@ -16,8 +16,8 @@ import type {BattleState,BattleEvent,Cell,CombatUnit,SkillDef,UnitDef} from "./t
 import {UNIT_DEFS} from "../data/units";
 import {tacticalPetDef} from "../data/companion";
 import {archetypeUnitDef,type EnemyArchetype} from "./enemyArchetypes";
-import {DEFENDERS,type DefenderId,type DefensePlacement,type DefenseCoverage,type DefenseFrame} from "./squadDefense";
-import {growthHero,validateGrowthSnapshot} from "../data/playerGrowth";
+import {DEFENDERS,type DefenseCoverage,type DefenseFrame} from "./squadDefense";
+import {growthHero,validateGrowthSnapshot,type GrowthSnapshot} from "../data/playerGrowth";
 import smallMap from "../data/maps/relay-rt-10x7.json";
 import largeMap from "../data/maps/relay-rt-14x11.json";
 
@@ -32,8 +32,9 @@ const SECOND=1000;
 export type RTKind="runner"|"skirmisher"|"disruptor"|"bulwark";
 export type RTArrival={id:string;lane:string;atMs:number;wave:number;kind:RTKind};
 export type RTMap={id:string;cols:number;rows:number;relay:Cell;integrity:number;placementCells:Cell[];paths:Record<string,Cell[]>;arrivals:RTArrival[];artKey?:string};
+export type RTPlacement=Record<string,Cell|null>;
 export type RTDefenseView={
- revision:number;status:"ACTIVE"|"VICTORY"|"DEFEAT";battle:BattleState;wave:number;integrity:number;stopped:number;breaches:number;total:number;arrived:number;remaining:number;contributions:Record<string,RTContribution>;placement:DefensePlacement;reason:string|null;nextWave:number|null;nextRound:number|null;nextWaveMs:number|null;elapsedMs:number;positions:Record<string,Cell>;frames?:DefenseFrame[];waveResults:RTWaveResult[];
+ revision:number;status:"ACTIVE"|"VICTORY"|"DEFEAT";battle:BattleState;wave:number;integrity:number;stopped:number;breaches:number;total:number;arrived:number;remaining:number;contributions:Record<string,RTContribution>;placement:RTPlacement;reason:string|null;nextWave:number|null;nextRound:number|null;nextWaveMs:number|null;elapsedMs:number;positions:Record<string,Cell>;frames?:DefenseFrame[];waveResults:RTWaveResult[];
 };
 export type RTContribution={casts:Record<string,number>;directDamage:number;statusApplications:number;directStops:number};
 export type RTWaveResult={wave:number;total:number;stopped:number;breaches:number};
@@ -78,23 +79,23 @@ validateRTMap(RT_MAP_SMALL);validateRTMap(RT_MAP_LARGE);
 
 const pup=tacticalPetDef({id:"siege-defense-pup",name:"PUP",img:"/images/pet_progression/v1/defaultpup.webp"});
 const growth=validateGrowthSnapshot({version:2,revision:0,heroes:[{heroId:"alpha",discipline:"vanguard",ranks:{}},{heroId:"ally-02",discipline:null,ranks:{}},{heroId:"ally-03",discipline:null,ranks:{}}]});
-function combatUnit(id:string,def:UnitDef,at:Cell,archetype?:EnemyArchetype):CombatUnit{
+export function rtCombatUnit(id:string,def:UnitDef,at:Cell,archetype?:EnemyArchetype,roster:GrowthSnapshot=growth):CombatUnit{
  const u:CombatUnit={id,defId:def.defId,name:def.name,team:def.team,role:def.role,hp:def.hp,maxHp:def.hp,atk:def.atk,def:def.def,spd:def.spd,move:def.move,recoverRange:def.recoverRange,...at,
  statuses:[],cooldowns:Object.fromEntries(def.skillIds.map(k=>[k,0])),meter:0,hasMoved:false,hasActed:false,defeated:false,
- sprite:def.sprite,attackSprite:def.attackSprite,portrait:def.portrait,skillIds:[...def.skillIds],...(archetype?{archetype}:{}),...(def.gearImpactV31?{gearImpactV31:{...def.gearImpactV31},gearOffenseCarryV31:0,gearGuardCarryV31:0}:{})};
- const g=u.team==="ally"?growthHero(growth,u.defId):undefined;
+ sprite:def.sprite,attackSprite:def.attackSprite,portrait:def.portrait,skillIds:[...def.skillIds],...(def.combatMastery?{combatMastery:{...def.combatMastery}}:{}),...(archetype?{archetype}:{}),...(def.gearImpactV31?{gearImpactV31:{...def.gearImpactV31},gearOffenseCarryV31:0,gearGuardCarryV31:0}:{})};
+ const g=u.team==="ally"?growthHero(roster,u.defId):undefined;
  return g?{...u,growth:g}:u;
 }
 export function rtDefenseKit():CombatUnit[]{
- return [combatUnit("alpha",UNIT_DEFS.alpha,p(0,0)),combatUnit("ally-02",UNIT_DEFS["ally-02"],p(0,0)),combatUnit(pup.defId,pup,p(0,0))];
+ return [rtCombatUnit("alpha",UNIT_DEFS.alpha,p(0,0)),rtCombatUnit("ally-02",UNIT_DEFS["ally-02"],p(0,0)),rtCombatUnit(pup.defId,pup,p(0,0))];
 }
-export const rtBlankPlacement=():DefensePlacement=>Object.fromEntries(DEFENDERS.map(id=>[id,null])) as DefensePlacement;
-export function rtLegalPlacement(map:RTMap,placement:DefensePlacement,id:DefenderId,cell:Cell):boolean{
- return DEFENDERS.includes(id)&&map.placementCells.some(q=>same(q,cell))&&DEFENDERS.every(k=>k===id||!placement[k]||!same(placement[k]!,cell));
+export const rtBlankPlacement=(kit:CombatUnit[]=rtDefenseKit()):RTPlacement=>Object.fromEntries(kit.map(u=>[u.id,null]));
+export function rtLegalPlacement(map:RTMap,placement:RTPlacement,id:string,cell:Cell):boolean{
+ return Object.hasOwn(placement,id)&&map.placementCells.some(q=>same(q,cell))&&Object.keys(placement).every(k=>k===id||!placement[k]||!same(placement[k]!,cell));
 }
 const emptyBattle=(units:CombatUnit[],map:RTMap):BattleState=>({units,activeId:null,inspectId:null,actionSkillId:null,mode:"locked",round:1,unitTurn:0,actionsLeftInRound:0,outcome:"ongoing",damageTaken:0,healingActions:0,hostilesEliminated:0,results:null,objective:{type:"RECOVER",terminal:map.relay,completed:false},reinforcement:null,signalCarrierId:null,directive:null,routingTraceAcquired:false,seed:1});
-export function rtSetupBattle(map:RTMap,placement:DefensePlacement,kit:CombatUnit[]=rtDefenseKit()):BattleState{
- return emptyBattle(kit.filter(u=>placement[u.id as DefenderId]).map(u=>({...structuredClone(u),...placement[u.id as DefenderId]!})),map);
+export function rtSetupBattle(map:RTMap,placement:RTPlacement,kit:CombatUnit[]=rtDefenseKit()):BattleState{
+ return emptyBattle(kit.filter(u=>placement[u.id]).map(u=>({...structuredClone(u),...placement[u.id]!})),map);
 }
 export function rtDefenseCoverage(map:RTMap,unit:CombatUnit,at:Cell):DefenseCoverage[]{
  const paths=new Set(Object.values(map.paths).flat().map(K));
@@ -108,15 +109,15 @@ export function rtDefenseCoverage(map:RTMap,unit:CombatUnit,at:Cell):DefenseCove
   return {id:skill.id,name:skill.name,slot:skill.slot,support,cells,pathCells:support?0:cells.filter(q=>paths.has(K(q))).length};
  });
 }
-export function rtSquadLaneCoverage(map:RTMap,kit:CombatUnit[],placement:DefensePlacement){
+export function rtSquadLaneCoverage(map:RTMap,kit:CombatUnit[],placement:RTPlacement){
  const paths=new Set(Object.values(map.paths).flat().map(K)),covered=new Set<string>();
- for(const u of kit){const at=placement[u.id as DefenderId];if(!at)continue;for(const sk of rtDefenseCoverage(map,u,at))if(!sk.support)for(const q of sk.cells)if(paths.has(K(q)))covered.add(K(q));}
+ for(const u of kit){const at=placement[u.id];if(!at)continue;for(const sk of rtDefenseCoverage(map,u,at))if(!sk.support)for(const q of sk.cells)if(paths.has(K(q)))covered.add(K(q));}
  return {covered:covered.size,total:paths.size};
 }
 const arch:Record<RTKind,EnemyArchetype>={runner:"COURIER",skirmisher:"SKIRMISHER",disruptor:"DISRUPTOR",bulwark:"BULWARK"};
 // Cells per second in milli-cells. Archetype variation is spatial, not HP inflation.
 const movement:Record<RTKind,number>={runner:1450,skirmisher:1150,disruptor:900,bulwark:700};
-const spawnEnemy=(a:RTArrival,map:RTMap)=>combatUnit(a.id,archetypeUnitDef(a.kind==="runner"?{...UNIT_DEFS.hostile,defId:"signal-courier",name:"HOUND RUNNER"}:UNIT_DEFS.hostile,arch[a.kind]),map.paths[a.lane][0],arch[a.kind]);
+const spawnEnemy=(a:RTArrival,map:RTMap)=>rtCombatUnit(a.id,archetypeUnitDef(a.kind==="runner"?{...UNIT_DEFS.hostile,defId:"signal-courier",name:"HOUND RUNNER"}:UNIT_DEFS.hostile,arch[a.kind]),map.paths[a.lane][0],arch[a.kind]);
 const movementStep=(speed:number,unit:CombatUnit)=>Math.max(1,Math.round(speed*effectiveSpd(unit)/unit.spd*RT_TICK_MS/SECOND));
 const actionInterval=(u:CombatUnit)=>Math.max(7,Math.round((u.team==="ally"?140:210)/effectiveSpd(u))); // steps; roughly 1-1.5s ally, 1.5-2s enemy
 const quant=(n:number)=>Math.max(0,Math.round(n*10-1)/10);
@@ -130,17 +131,23 @@ export class RealtimeDefense{
  private elapsedMs=0;private stopped=0;private breaches=0;private wave=1;private frames:DefenseFrame[]=[];
  private readonly schedule:RTArrival[];private readonly byId:Map<string,RTArrival>;private readonly arrived=new Set<string>();private readonly resolved=new Set<string>();
  private readonly progress=new Map<string,number>();private readonly nextAction=new Map<string,number>();
+ private readonly resolvedSkills=new Map<string,SkillDef[]>();
  private readonly contributions:Record<string,RTContribution>;private readonly waveResults:RTWaveResult[];
  private statusSeq=1;
- private readonly map:RTMap;private readonly placement:DefensePlacement;
- constructor(map:RTMap,placement:DefensePlacement,kit:CombatUnit[]=rtDefenseKit()){
+ private readonly map:RTMap;private readonly placement:RTPlacement;private readonly defenderIds:string[];
+ constructor(map:RTMap,placement:RTPlacement,kit:CombatUnit[]=rtDefenseKit(),private readonly personal=false){
   validateRTMap(map);this.map=structuredClone(map);this.placement=structuredClone(placement);this.integrity=map.integrity;
-  if(kit.length!==DEFENDERS.length||!DEFENDERS.every(id=>kit.some(u=>u.id===id&&u.team==="ally")&&placement[id]&&rtLegalPlacement(map,placement,id,placement[id]!)))throw Error("illegal_realtime_placement");
+  this.defenderIds=kit.map(u=>u.id);
+  if(kit.length!==3||this.defenderIds[0]!=="alpha"||new Set(this.defenderIds).size!==kit.length||
+     kit.some(u=>u.team!=="ally"||u.id!==u.defId||!["alpha","ally-02","ally-03"].includes(u.id)&&!/^pet:[^\s]+$/.test(u.id))||
+     kit.filter(u=>u.id.startsWith("pet:")).length>1||map.arrivals.some(a=>this.defenderIds.includes(a.id))||
+     Object.keys(placement).length!==kit.length||!this.defenderIds.every(id=>placement[id]&&rtLegalPlacement(map,placement,id,placement[id]!)))
+    throw Error("illegal_realtime_placement");
   this.battle=rtSetupBattle(map,this.placement,kit);
   this.schedule=[...this.map.arrivals].sort((a,b)=>a.atMs-b.atMs||a.id.localeCompare(b.id));this.byId=new Map(this.schedule.map(a=>[a.id,a]));
-  this.contributions=Object.fromEntries(DEFENDERS.map(id=>[id,{casts:{},directDamage:0,statusApplications:0,directStops:0}]));
+  this.contributions=Object.fromEntries(this.defenderIds.map(id=>[id,{casts:{},directDamage:0,statusApplications:0,directStops:0}]));
   this.waveResults=Array.from(new Set(this.schedule.map(a=>a.wave))).sort((a,b)=>a-b).map(wave=>({wave,total:this.schedule.filter(a=>a.wave===wave).length,stopped:0,breaches:0}));
-  for(const id of DEFENDERS)this.nextAction.set(id,0);
+  for(const id of this.defenderIds)this.nextAction.set(id,0);
   this.arrive();
  }
  private position(id:string):Cell|undefined{
@@ -208,9 +215,15 @@ export class RealtimeDefense{
   });
   this.battle={...before,units};this.record(before,events);
  }
+ private skillsFor(actor:CombatUnit):SkillDef[]{
+  if(!this.personal)return unitSkills(actor); // preserve the exact accepted training path
+  let skills=this.resolvedSkills.get(actor.id);
+  if(!skills){skills=unitSkills(actor);this.resolvedSkills.set(actor.id,skills);}
+  return skills;
+ }
  private chooseAlly(actor:CombatUnit):RTChoice|null{
   const foes=this.battle.units.filter(u=>u.team==="enemy"&&living(u)).sort((a,b)=>this.remaining(a)-this.remaining(b)||a.hp-b.hp||a.id.localeCompare(b.id));
-  const skills=unitSkills(actor).filter(s=>skillReady(actor,s)),hits=(sk:SkillDef,target?:string)=>resolveSkillTargets(this.battle.units,actor,sk,target);
+  const skills=this.skillsFor(actor).filter(s=>skillReady(actor,s)),hits=(sk:SkillDef,target?:string)=>resolveSkillTargets(this.battle.units,actor,sk,target);
   const lead=foes.find(f=>skills.some(sk=>sk.targetType==="ENEMY_SINGLE"&&hits(sk,f.id).length>0));
   const directChoices=lead?skills.filter(sk=>direct(sk)&&hits(sk,lead.id).length>0).sort((a,b)=>damageScore(b)-damageScore(a)||a.slot.localeCompare(b.slot)):[];
   // Only support threatened/engaged allies, never spend HOWL into an empty lane.
@@ -219,15 +232,25 @@ export class RealtimeDefense{
    for(const target of targets){
     const allies=hits(sk,sk.targetType==="ALLY_SINGLE"?target.id:undefined);
     if(sk.effects.some(e=>e.kind==="heal")&&allies.some(u=>u.hp/u.maxHp<0.65))return{skill:sk,target:sk.targetType==="ALLY_SINGLE"?target.id:undefined};
-    if(hasEffect(sk,"ATK_UP")&&(!lead||this.remaining(lead)>3000)&&allies.some(u=>u.id!==actor.id&&!u.statuses.some(s=>s.type==="ATK_UP")&&foes.some(f=>unitSkills(u).some(s=>s.targetType==="ENEMY_SINGLE"&&resolveSkillTargets(this.battle.units,u,s,f.id).length))))return{skill:sk};
-    if(hasEffect(sk,"GUARD")&&allies.some(u=>u.hp/u.maxHp<0.65&&!u.statuses.some(s=>s.type==="GUARD")&&foes.some(f=>chebyshev(f,u)<=2)))return{skill:sk,target:sk.targetType==="ALLY_SINGLE"?target.id:undefined};
+    if(hasEffect(sk,"ATK_UP")&&(!lead||this.remaining(lead)>3000)&&allies.some(u=>u.id!==actor.id&&!u.statuses.some(s=>s.type==="ATK_UP")&&foes.some(f=>this.skillsFor(u).some(s=>s.targetType==="ENEMY_SINGLE"&&resolveSkillTargets(this.battle.units,u,s,f.id).length))))return{skill:sk,...(this.personal&&sk.targetType==="ALLY_SINGLE"?{target:target.id}:{})};
+    if(hasEffect(sk,"GUARD")&&allies.some(u=>u.hp/u.maxHp<(this.personal ? .8 : .65)&&!u.statuses.some(s=>s.type==="GUARD")&&foes.some(f=>chebyshev(f,u)<=2)))return{skill:sk,target:sk.targetType==="ALLY_SINGLE"?target.id:undefined};
+    if(this.personal&&hasEffect(sk,"DEF_UP")&&allies.some(u=>!u.statuses.some(s=>s.type==="DEF_UP")&&foes.some(f=>chebyshev(f,u)<=2)&&(u.hp/u.maxHp<.9||foes.filter(f=>chebyshev(f,u)<=2).length>=2)))return{skill:sk,target:sk.targetType==="ALLY_SINGLE"?target.id:undefined};
    }
   }
   for(const sk of skills.filter(s=>s.targetType==="ENEMY_AOE"||s.targetType==="AREA_RADIUS")){
    const target=sk.targetType==="AREA_RADIUS"?foes.find(f=>hits(sk,f.id).length>=2):undefined;
-   if(hits(sk,target?.id).length>=2&&damageScore(sk)>0)return{skill:sk,target:target?.id};
+   if(this.personal&&sk.targetType==="AREA_RADIUS"&&!target)continue;
+   const areaTargets=hits(sk,target?.id);
+   if(areaTargets.length>=2&&damageScore(sk)>0)return{skill:sk,target:target?.id};
+   if(this.personal&&areaTargets.length>=2&&sk.effects.some(e=>e.kind==="status"&&["SPD_DOWN","ATK_DOWN","DEF_DOWN"].includes(e.status??"")&&areaTargets.some(f=>!f.statuses.some(s=>s.type===e.status))))return{skill:sk,target:target?.id};
   }
   if(!lead)return null;
+  if(this.personal){
+    const protection=skills.find(sk=>sk.targetType==="ENEMY_SINGLE"&&hasEffect(sk,"GUARD")&&hits(sk,lead.id).length);
+    if(protection&&actor.hp/actor.maxHp<.8&&!actor.statuses.some(s=>s.type==="GUARD")&&this.remaining(lead)>2000&&foes.some(f=>chebyshev(f,actor)<=1))return{skill:protection,target:lead.id};
+    const fracture=skills.find(sk=>sk.targetType==="ENEMY_SINGLE"&&hasEffect(sk,"DEF_DOWN")&&hits(sk,lead.id).length&&!lead.statuses.some(s=>s.type==="DEF_DOWN"));
+    if(fracture&&lead.hp>24&&this.remaining(lead)>1800&&this.battle.units.some(u=>u.team==="ally"&&u.id!==actor.id&&living(u)&&this.skillsFor(u).some(sk=>direct(sk)&&resolveSkillTargets(this.battle.units,u,sk,lead.id).length)))return{skill:fracture,target:lead.id};
+  }
   const slow=skills.find(sk=>hasEffect(sk,"SPD_DOWN")&&hits(sk,lead.id).length&&!lead.statuses.some(s=>s.type==="SPD_DOWN"));
   if(slow&&this.remaining(lead)>0&&lead.hp>12)return{skill:slow,target:lead.id};
   const weak=skills.find(sk=>hasEffect(sk,"ATK_DOWN")&&hits(sk,lead.id).length&&!lead.statuses.some(s=>s.type==="ATK_DOWN"));
@@ -236,7 +259,7 @@ export class RealtimeDefense{
  }
  private chooseEnemy(actor:CombatUnit):RTChoice|null{
   const allies=this.battle.units.filter(u=>u.team==="ally"&&living(u)).sort((a,b)=>a.hp-b.hp||a.id.localeCompare(b.id));
-  const skills=unitSkills(actor).filter(sk=>skillReady(actor,sk)).sort((a,b)=>b.slot.localeCompare(a.slot));
+  const skills=this.skillsFor(actor).filter(sk=>skillReady(actor,sk)).sort((a,b)=>b.slot.localeCompare(a.slot));
   for(const sk of skills){
    if(sk.targetType==="SELF"){if(actor.hp<actor.maxHp*.8&&!actor.statuses.some(s=>s.type==="GUARD")&&hasEffect(sk,"GUARD"))return{skill:sk};continue;}
    if(sk.targetType!=="ENEMY_SINGLE")continue;
@@ -277,7 +300,7 @@ export class RealtimeDefense{
  }
  private finish(status:"VICTORY"|"DEFEAT",reason:string){
   this.status=status;this.reason=reason;const before=this.battle,victory=status==="VICTORY";
-  this.battle={...before,activeId:null,actionSkillId:null,mode:"locked",outcome:victory?"victory":"defeat",results:{victory,turns:Math.ceil(this.elapsedMs/SECOND),hostilesEliminated:before.hostilesEliminated,squadStanding:before.units.filter(u=>u.team==="ally"&&!u.defeated).length,squadDeployed:DEFENDERS.length,damageTaken:before.damageTaken,bonesRecovered:0,objectiveComplete:victory}};
+  this.battle={...before,activeId:null,actionSkillId:null,mode:"locked",outcome:victory?"victory":"defeat",results:{victory,turns:Math.ceil(this.elapsedMs/SECOND),hostilesEliminated:before.hostilesEliminated,squadStanding:before.units.filter(u=>u.team==="ally"&&!u.defeated).length,squadDeployed:this.defenderIds.length,damageTaken:before.damageTaken,bonesRecovered:0,objectiveComplete:victory}};
   this.record(before,[{type:"ticker",text:reason.toUpperCase()}]);
  }
  step():RTDefenseView{

@@ -289,7 +289,7 @@ export function Token({
   const inspectUnit = useBattleStore((s) => s.inspectUnit);
   const selectTarget = useBattleStore((s) => s.selectTarget);
   const busy = useBattleStore((s) => s.busy);
-  const identity = useBattleStore((s) => s.identity);
+  const identity = useBattleStore((s) => s.squadDefense?.personal?.identity??s.identity);
   const directionalAlpha = !arena && allowDirectional(unit, identity);
   const directionalHound = !!houndView(unit, "front");
   const [artFailed, setArtFailed] = useState(false);
@@ -591,7 +591,7 @@ function StatusStrip({historical}:{historical:boolean}) {
   const activeId = useBattleStore((s) => s.battle.activeId);
   const units = useBattleStore((s) => s.battle.units);
   const displayHp = useBattleStore((s) => s.displayHp);
-  const identity = useBattleStore((s) => s.identity);
+  const identity = useBattleStore((s) => s.squadDefense?.personal?.identity??s.identity);
   const practice=useBattleStore(s=>!!s.siegePractice||!!s.squadDefense);
   const realtimeSelected=useBattleStore(s=>s.squadDefense?.mode==="realtime"?s.squadDefense.selected:null);
   const equippedPet = useBattleStore((s) => s.progression?.equippedPet);
@@ -722,7 +722,7 @@ function ObjectiveChip({ holdMoveLoss = 0 }: { holdMoveLoss?: number }) {
     const waveCount=Math.max(...map.arrivals.map(a=>a.wave));
     const detail=squadDefense.phase==="setup"?"Select a defender, then a legal tile. Select a skill to see its true footprint.":"Defenders attack automatically without moving. Enemies follow the marked lanes.";
     return <button type="button" className={`t-obj-chip t-hud-card ${expanded?"is-expanded":""}`} onClick={()=>setExpanded(x=>!x)} aria-expanded={expanded} aria-label="Squad defense status">
-      <span className="t-hud-v3-kicker">{rtMap?"REAL-TIME DEFENSE":"SQUAD DEFENSE"} · TRAINING</span><strong>{v?`RELAY ${v.integrity}/${map.integrity}${rtView?` · ${defenseTime(rtView.elapsedMs)}`:""}`:"DEPLOY SQUAD"}</strong><span className="t-objective-summary">{v?`WAVE ${v.wave}/${waveCount} · STOP ${v.stopped}/${v.total}`:`PLACED ${DEFENDERS.filter(id=>squadDefense.placement[id]).length}/3${rtMap?` · ${rtMap.cols}×${rtMap.rows}`:""}`}</span><span className="t-objective-detail">{detail}</span><ChevronDown className="t-hud-v3-chevron" aria-hidden="true"/>
+      <span className="t-hud-v3-kicker">{squadDefense.personal?"YOUR SQUAD":rtMap?"REAL-TIME DEFENSE":"SQUAD DEFENSE"} · TRAINING</span><strong>{v?`RELAY ${v.integrity}/${map.integrity}${rtView?` · ${defenseTime(rtView.elapsedMs)}`:""}`:"DEPLOY SQUAD"}</strong><span className="t-objective-summary">{v?`WAVE ${v.wave}/${waveCount} · STOP ${v.stopped}/${v.total}`:`PLACED ${squadDefense.kit.filter(u=>squadDefense.placement[u.id]).length}/3${rtMap?` · ${rtMap.cols}×${rtMap.rows}`:""}`}</span><span className="t-objective-detail">{detail}</span><ChevronDown className="t-hud-v3-chevron" aria-hidden="true"/>
     </button>;
   }
   if(siege){
@@ -987,9 +987,9 @@ export function BattleScreen() {
     ? (rtMap?rtDefenseCoverage(rtMap,selectedDefender,selectedCell):defenseCoverage(selectedDefender,selectedCell))[squadDefense.skillIndex]:null,
     [selectedDefender,selectedCell,isSetup,rtMap,squadDefense?.skillIndex]);
   const selectedSkills=selectedDefender?unitSkills(selectedDefender):[];
-  const wholeCoverage=useMemo(()=>isSetup&&squadDefense?(rtMap?rtSquadLaneCoverage(rtMap,squadDefense.kit,squadDefense.placement):squadLaneCoverage(squadDefense.kit,squadDefense.placement)):null,[isSetup,rtMap,squadDefense?.kit,squadDefense?.placement]);
+  const wholeCoverage=useMemo(()=>isSetup&&squadDefense?(rtMap?rtSquadLaneCoverage(rtMap,squadDefense.kit,squadDefense.placement):squadLaneCoverage(squadDefense.kit,squadDefense.placement as import("../combat/squadDefense").DefensePlacement)):null,[isSetup,rtMap,squadDefense?.kit,squadDefense?.placement]);
   const deploymentCells=rtMap?.placementCells??DEFENSE_CELLS;
-  const legalDefenseCells=useMemo(()=>isSetup&&squadDefense?deploymentCells.filter(p=>rtMap?rtLegalPlacement(rtMap,squadDefense.placement,squadDefense.selected,p):legalPlacement(squadDefense.placement,squadDefense.selected,p)):[],[isSetup,rtMap,deploymentCells,squadDefense?.selected,squadDefense?.placement]);
+  const legalDefenseCells=useMemo(()=>isSetup&&squadDefense?deploymentCells.filter(p=>rtMap?rtLegalPlacement(rtMap,squadDefense.placement,squadDefense.selected,p):legalPlacement(squadDefense.placement as import("../combat/squadDefense").DefensePlacement,squadDefense.selected as import("../combat/squadDefense").DefenderId,p)):[],[isSetup,rtMap,deploymentCells,squadDefense?.selected,squadDefense?.placement]);
   const laneLines=useMemo(()=>squadDefense?Object.entries(defenseMap.paths).map(([lane,path])=>({lane,entry:projectCell(path[0].c,path[0].r),points:path.map(p=>{const x=projectCell(p.c,p.r);return x.x+","+x.y}).join(" ")})):[],[!!squadDefense,defenseMap,projectCell]);
   const nextWave=rtMap?(rtView?rtView.nextWave:1):null;
   const nextLanes=useMemo(()=>rtMap&&nextWave!==null?[...new Set(rtMap.arrivals.filter(a=>a.wave===nextWave).map(a=>a.lane))]:[],[rtMap,nextWave]);
@@ -1072,7 +1072,7 @@ export function BattleScreen() {
   const onboardingStageId = useBattleStore((s) => s.onboardingStageId);
   const reinforcement = useBattleStore((s) => s.battle.reinforcement);
   const signalCarrierId = useBattleStore((s) => s.battle.signalCarrierId);
-  const identity = useBattleStore((s) => s.identity);
+  const identity = useBattleStore((s) => s.squadDefense?.personal?.identity??s.identity);
 
   const equippedArt = useBattleSkinArt(identity,standardHybrid&&!historicalReplay,
     !busy&&!combatFx.length&&!enemyScene&&!actionSkillId);
@@ -1383,7 +1383,7 @@ export function BattleScreen() {
                   hitFrom={hitFrom}
                   attackPose={rangedPose}
                   attackPoseMirrored={!!rangedPose && enemyFacing === "left"}
-                  battleSkin={!siege && !squadDefense && isPlayerVisualSlot(u) ? equippedArt : null}
+                  battleSkin={!siege && (!squadDefense||!!squadDefense.personal&&squadDefense.personal.identity.equippedBattleSkinKey!=="default") && isPlayerVisualSlot(u) ? equippedArt : null}
                   unifiedHound={unifiedHound}
                   houndAttack={enemyAction?.style}
                   confirmedPulse={!!enemyAction?.houndPulse && !!enemyAction.contactReleased}
@@ -1585,10 +1585,13 @@ export function BattleScreen() {
           : ticker && /not accepted|not confirmed|unavailable|cancelled|not legal|cannot act|not available|cooling down|Choose a highlighted|rejected/i.test(ticker) ? ticker : null}
       </div>
       {squadDefense?<div className="t-dock" aria-label="Squad Defense controls" style={{gridTemplateColumns:"minmax(0,1fr)",paddingTop:6,paddingBottom:"calc(6px + var(--t-battle-safe-bottom, 0px))",paddingLeft:"max(6px, var(--ah-safe-left, 0px))",paddingRight:"max(6px, var(--ah-safe-right, 0px))",background:"#091521",display:"grid",gap:4,flexShrink:0}}>
-        {isSetup?<><div style={{display:"flex",gap:4}}>{DEFENDERS.map(id=>{const u=squadDefense.kit.find(x=>x.id===id)!;return <button key={id} className={`t-btn ${id===squadDefense.selected?"t-btn-primary":""}`} style={{flex:1,padding:"6px 3px",minWidth:0,fontSize:10}} aria-pressed={id===squadDefense.selected} onClick={()=>useBattleStore.getState().selectDefenseUnit(id)}>{u.name} {squadDefense.placement[id]?"✓":"＋"}</button>})}</div>
+        {isSetup?<>{squadDefense.personal&&squadDefense.personal.available.length===4?<div role="group" aria-label="Select your squad" style={{display:"flex",gap:3}}>
+          {[[0,1,3],[0,2,3],[0,1,2]].map(indices=>{const ids=indices.map(i=>squadDefense.personal!.available[i].id);const active=ids.every((id,i)=>squadDefense.kit[i]?.id===id);
+            return <button key={ids.join("|")} className={`t-btn ${active?"t-btn-primary":""}`} aria-pressed={active} style={{flex:1,padding:"4px 2px",fontSize:10,minWidth:0}} onClick={()=>useBattleStore.getState().selectPersonalSquad(ids)}>{indices.slice(1).map(i=>i===3?"PET":squadDefense.personal!.available[i].name).join(" + ")}</button>})}
+        </div>:null}<div style={{display:"flex",gap:4}}>{squadDefense.kit.map(u=>{const id=u.id;return <button key={id} className={`t-btn ${id===squadDefense.selected?"t-btn-primary":""}`} style={{flex:1,padding:"6px 3px",minWidth:0,fontSize:10}} aria-pressed={id===squadDefense.selected} onClick={()=>useBattleStore.getState().selectDefenseUnit(id)}>{u.name} {squadDefense.placement[id]?"✓":"＋"}</button>})}</div>
         <div style={{display:"flex",gap:4}}>{selectedSkills.map((sk,i)=><button key={sk.id} className="t-btn" style={{padding:"5px 2px",fontSize:10,flex:1,minWidth:0,borderColor:i===squadDefense.skillIndex?"#e5bb59":undefined}} aria-pressed={i===squadDefense.skillIndex} onClick={()=>useBattleStore.getState().selectDefenseSkill(i)}>{sk.name}</button>)}</div>
-        <small style={{fontSize:10,color:"#d5eaff",textAlign:"center"}}>{coverage?coverage.support?`${coverage.name} · ${squadDefense.kit.filter(u=>{const p=squadDefense.placement[u.id as keyof typeof squadDefense.placement];return p&&coverage.cells.some(c=>c.c===p.c&&c.r===p.r)}).length} placed allies in aura`:`${coverage.name} · ${coverage.pathCells} lane cells in range`:"Tap a legal cell to preview skill range."}{wholeCoverage?<><br/>Squad covers {wholeCoverage.covered}/{wholeCoverage.total} lane cells</>:null}</small>
-        <div style={{display:"flex",gap:4}}><button className="t-btn" style={{flex:1,padding:6}} onClick={()=>useBattleStore.getState().closeSquadDefense()}>BACK</button><button className="t-btn t-btn-primary" style={{flex:2,padding:6}} disabled={!DEFENDERS.every(id=>squadDefense.placement[id])} onClick={()=>{unlockAudio();useBattleStore.getState().startSquadDefense()}}>START DEFENSE</button></div></>:<><div style={{display:"flex",gap:4}}>{DEFENDERS.map(id=>{const u=squadDefense.kit.find(x=>x.id===id)!;return <button key={id} className="t-btn" style={{flex:1,padding:"4px 2px",fontSize:10,minWidth:0,borderColor:id===squadDefense.selected?"#e5bb59":undefined}} aria-pressed={id===squadDefense.selected} onClick={()=>useBattleStore.getState().selectDefenseUnit(id)}>{u.name}</button>})}</div>
+        <small style={{fontSize:10,color:"#d5eaff",textAlign:"center"}}>{squadDefense.personal&&selectedDefender?<>{selectedDefender.hp} HP · {selectedDefender.atk} ATK · {selectedDefender.def} DEF · {selectedDefender.spd} SPD{selectedDefender.id==="alpha"?" · Lv "+squadDefense.personal.alphaLevel+(squadDefense.personal.gearSummary?" · Gear "+squadDefense.personal.gearSummary:""):selectedDefender.id.startsWith("pet:")?" · "+squadDefense.personal.petRole?.toUpperCase():""}<br/></>:null}{coverage?coverage.support?`${coverage.name} · ${squadDefense.kit.filter(u=>{const p=squadDefense.placement[u.id as keyof typeof squadDefense.placement];return p&&coverage.cells.some(c=>c.c===p.c&&c.r===p.r)}).length} placed allies in aura`:`${coverage.name} · ${coverage.pathCells} lane cells in range`:"Tap a legal cell to preview skill range."}{wholeCoverage?<><br/>Squad covers {wholeCoverage.covered}/{wholeCoverage.total} lane cells</>:null}</small>
+        <div style={{display:"flex",gap:4}}><button className="t-btn" style={{flex:1,padding:6}} onClick={()=>useBattleStore.getState().closeSquadDefense()}>BACK</button><button className="t-btn t-btn-primary" style={{flex:2,padding:6}} disabled={!squadDefense.kit.every(u=>squadDefense.placement[u.id])} onClick={()=>{unlockAudio();useBattleStore.getState().startSquadDefense()}}>START DEFENSE</button></div></>:<><div style={{display:"flex",gap:4}}>{squadDefense.kit.map(u=>{const id=u.id;return <button key={id} className="t-btn" style={{flex:1,padding:"4px 2px",fontSize:10,minWidth:0,borderColor:id===squadDefense.selected?"#e5bb59":undefined}} aria-pressed={id===squadDefense.selected} onClick={()=>useBattleStore.getState().selectDefenseUnit(id)}>{u.name}</button>})}</div>
         <small aria-label="Selected defender cooldowns" style={{fontSize:10,color:"#d5eaff",textAlign:"center"}}>{observedDefenseUnit?.defeated?"DOWN":observedDefenseUnit?unitSkills(observedDefenseUnit).map(sk=>sk.name+" "+((observedDefenseUnit.cooldowns[sk.id]??0)>0?"CD "+observedDefenseUnit.cooldowns[sk.id]+(rtMap?"s":""):"READY")).join(" · "):"—"}</small>
         <div style={{display:"flex",gap:4}}>
         <button className="t-btn" style={{flex:1,padding:6}} onClick={()=>useBattleStore.getState().closeSquadDefense()}>EXIT</button>
