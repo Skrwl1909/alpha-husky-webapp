@@ -1,3 +1,4 @@
+import { relaySiegeStrategyEnabled } from "./relaySiegeStrategy";
 import {TacticalArenaEntry,TacticalArena} from "./TacticalArena";
 import type {ArenaState} from "../host/tacticalArena";
 import { LegacyChapterRecovery } from "./LegacyChapterRecovery";
@@ -1108,6 +1109,36 @@ function variantPreview(skill: ReturnType<typeof getSkill>) {
   return loadoutRange(skill);
 }
 
+/** Reorder the existing accepted deployment slots, never
+ * change a roster, combat rules, or an already accepted operation. */
+function relaySiegeDraft(state: ReturnType<typeof useBattleStore.getState>): string[] | null {
+  const strategy=relaySiegeStrategyEnabled();
+  if (typeof window === "undefined" ||
+      (!strategy && (window as Window & {__AH_RELAY_SIEGE_FORMATION_DEV_V1__?: boolean}).__AH_RELAY_SIEGE_FORMATION_DEV_V1__ !== true) ||
+      state.screen !== "brief" || !state.onboardingEnabled || !state.foundationCompleted || state.progressionStatus !== "ready" ||
+      state.busy || state.progressionCommitPending || state.kodaSavePending || state.shadowSavePending || state.fieldRendSavePending ||
+      state.selectedMissionId !== "field-relay-hold" || state.selectedTrialLevel !== null ||
+      state.chapterMode || state.replayPick || state.replayRun || state.selectedCarrierJam || state.selectedVeteranChallenge ||
+      state.selectedApproach !== "standard" || !authoritySupported(state.progression,"field-relay-hold") ||
+      state.progression?.activeRunId || state.currentRunKey || unresolvedOperation(state.progression)) return null;
+  const field=state.progression?.fieldOps;
+  const practice=state.selectedMasteryChallenge === "relay-lockdown-v1";
+  if (practice ? !strategy || state.selectedDirectiveTier!=="advanced" || !field?.lockdownPlansAvailable ||
+      field.masteryPath?.unlockedChallenge !== "relay-lockdown-v1" ||
+      !["anchor","crosslink"].includes(state.selectedLockdownPlan)
+    : state.selectedMasteryChallenge || state.selectedDirectiveTier !== "standard" ||
+      field?.board?.reportVersion !== 3 || field.board.nextRotationAt * 1000 <= Date.now() ||
+      !field.board.activeMissionIds.includes("field-relay-hold")) return null;
+  const pet = state.progression?.equippedPet;
+  const ids = state.selectedSquadIds;
+  if (!pet || pet.name !== "Husky Pup" || (!practice && pet.relayHoldRole !== "feral") || ids.length !== 3 || ids[0] !== "alpha" ||
+      !ids.includes("ally-02") || !ids.includes(`pet:${pet.id}`)) return null;
+  const mission = getMissionDef(state.selectedMissionId);
+  const swapped = [ids[0],ids[2],ids[1]];
+  return mission && missionSpawnsForSquad(mission,ids,pet,"standard") &&
+    missionSpawnsForSquad(mission,swapped,pet,"standard") ? swapped : null;
+}
+
 function Brief({careerOrigin,onCareerBack,onReviewMastery}:{careerOrigin:CareerReturn|null;onCareerBack:()=>void;onReviewMastery:(unitId:string)=>void}) {
   const briefEntry = useBattleStore(s => s.briefEntry);
   const [briefTab, setBriefTab] = useState<"mission" | "squad" | "loadout" | "intel">(briefEntry === "alpha-a2" ? "loadout" : briefEntry === "squad" ? "squad" : "mission");
@@ -1327,6 +1358,13 @@ function Brief({careerOrigin,onCareerBack,onReviewMastery}:{careerOrigin:CareerR
       .find(def => def.defId === id);
     return unit ? squadChoiceEffect(unit, previewGrowth,missionPetRole) : null;
   }
+  const siegeSwap = selectedMissionId === "field-relay-hold" && (briefTab === "mission" || briefTab === "squad")
+    ? relaySiegeDraft(useBattleStore.getState()) : null;
+  const siegeSlots = siegeSwap ? [selectedSquadIds[1],selectedSquadIds[0],selectedSquadIds[2]] : [];
+  const swapSiegeCompanions = () => {
+    const next = relaySiegeDraft(useBattleStore.getState());
+    if (next) useBattleStore.setState({selectedSquadIds:next});
+  };
   const trainingSteps = !mission && onboardingEnabled ? encounter.steps : [];
   const rewardTruth = purpose?.rewardEligibility;
   // Approach selection already lives in Intel. Surface the distinction before
@@ -1362,6 +1400,27 @@ function Brief({careerOrigin,onCareerBack,onReviewMastery}:{careerOrigin:CareerR
           art={mission ? <OperationScene mission={mission} fallback={missionVisual.art} eager /> : <img src={missionVisual.art} alt="" aria-hidden="true" />}
           badge={<span className="t-wt-brief-emblem" aria-hidden="true">{mission ? <MissionEmblem mission={mission} /> : null}</span>}/>
         <MissionPreparation current={briefTab} onSelect={setBriefTab}/>
+        {siegeSwap ? <section className="t-panel" aria-label="Starting formation" data-relay-siege-formation="v1">
+          <div className="t-kicker">STARTING FORMATION · STANDARD</div>
+          <small style={{display:"block",fontSize:"10px",lineHeight:"13px",color:"#b0d6df"}}>{selectedMasteryChallenge ? selectedLockdownPlan==="crosslink" ? "NORTH → EAST → SOUTH" : "HOLD EXACT RELAY TILE" : "RELAY CENTRE · THREATS EAST"}</small>
+          <div aria-live="polite" style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:"4px",margin:"6px 0"}}>
+            {siegeSlots.map((id,index)=>{
+              const def=allies.find(unit=>unit.defId===id);
+              const hint=def && id!=="alpha" ? squadChoiceEffect(def,previewGrowth,missionPetRole) : null;
+              return <div key={index} data-formation-lane={["north","center","south"][index]} data-formation-unit={id}
+                style={{padding:"5px",border:"1px solid #456375",borderRadius:"5px",background:"#0c2230",minWidth:0,textAlign:"center",overflowWrap:"anywhere"}}>
+                <small style={{display:"block",color:"#a9c7d5",fontSize:"10px"}}>{["NORTH","CENTRE","SOUTH"][index]}</small>
+                <strong style={{display:"block",fontSize:"12px",lineHeight:"15px"}}>{id==="alpha"?"ALPHA":id==="ally-02"?"CNC":"PUP"}</strong>
+                <small style={{display:"block",fontSize:"10px",lineHeight:"12px",color:"#b0d6df"}}>{id==="alpha"?"FIXED":hint ?? "Companion"}</small>
+              </div>;
+            })}
+          </div>
+          <button type="button" className="t-btn t-btn-ghost" data-relay-siege-swap="true"
+            onClick={swapSiegeCompanions} style={{width:"100%",minHeight:"44px"}}>
+            SWAP NORTH ↔ SOUTH
+          </button>
+        </section> : null}
+
         {briefTab === "mission" ? <div className="t-command-pane t-deploy-command-pane" aria-label="Mission objective and rewards">
         {recruitMoment ? <div className="t-recruit-moment">{recruitMoment}</div> : null}
 
