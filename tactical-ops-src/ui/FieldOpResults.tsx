@@ -135,6 +135,14 @@ export function FieldOpResults({ victory, missionName, plate, receipt, milestone
   const masteryGain = receipt?.masteryChanges?.some(change => change.gained > 0);
   const missionImpact = receipt ? recordedImpact(receipt, consequence) : null;
   const impact = award ? null : missionImpact;
+  const confirmedPressureDelta = receipt?.victory === true && impact?.kind === "world" && receipt.regionalApplied &&
+    Number.isInteger(receipt.pressureBefore) && Number.isInteger(receipt.pressureAfter) &&
+    receipt.pressureBefore >= 0 && receipt.pressureAfter >= 0 && receipt.pressureBefore !== receipt.pressureAfter;
+  // The dedicated before/after tiles already show this exact confirmed pair.
+  // Keep the gameplay effect sentence, without printing the pressure values twice.
+  const pressurePrefix = confirmedPressureDelta && receipt ? `Pressure ${receipt.pressureBefore} → ${receipt.pressureAfter}. ` : null;
+  const impactDetail = pressurePrefix && impact?.detail.startsWith(pressurePrefix)
+    ? impact.detail.slice(pressurePrefix.length) : impact?.detail;
   const achievement = receipt?.veteranCareer?.unlocked ? "VETERAN EARNED"
     : rankAdvance ? `RANK ${receipt.rankAfter} EARNED`
     : masteryMilestone ? (masteryMilestoneName ? `${masteryMilestoneName} · ${masteryMilestone.veteran?.unlocked ? "VETERAN" : `STAGE ${masteryMilestone.stage}`}` : "MASTERY RECORD UPDATED")
@@ -208,19 +216,16 @@ export function FieldOpResults({ victory, missionName, plate, receipt, milestone
     </section> : null}
     {majorUnlock && !award && !impact ? <div className="t-fr-major-unlock">{majorUnlock}</div> : null}
     {receipt && impact ? <section className="t-fr-consequence t-fr-impact" data-impact-kind={impact.kind} data-impact-beat={impact.beat} aria-label="Confirmed gameplay consequence">
-      <span className="t-fr-impact-overline">OPERATION CONSEQUENCE</span>
+      <span className="t-fr-impact-overline">{confirmedPressureDelta ? "FIELD OPS IMPACT" : "OPERATION CONSEQUENCE"}</span>
       <strong className="t-fr-impact-title">{progressOnly ? achievement : impact.title}</strong>
-      {receipt.victory && impact.kind === "world" && receipt.regionalApplied &&
-        Number.isInteger(receipt.pressureBefore) && Number.isInteger(receipt.pressureAfter) &&
-        receipt.pressureBefore >= 0 && receipt.pressureAfter >= 0 &&
-        receipt.pressureBefore !== receipt.pressureAfter ?
+      {confirmedPressureDelta ?
         <div className="t-fr-pressure-change" data-confirmed-pressure="true"
           aria-label={`Confirmed pressure ${receipt.pressureBefore} to ${receipt.pressureAfter}`}>
           <span><small>PRESSURE · BEFORE</small><strong>{receipt.pressureBefore}</strong></span>
           <ArrowRight aria-hidden="true" />
           <span><small>PRESSURE · AFTER</small><strong>{receipt.pressureAfter}</strong></span>
         </div> : null}
-      <p>{progressOnly ? "Saved in your mission record." : impact.detail}</p>
+      <p>{progressOnly ? "Saved in your mission record." : impactDetail}</p>
       {impact.kind === "world" ? <small>Your Field Ops PvE pressure · separate from faction influence and territory control.</small> : null}
     </section> : null}
     {receipt ? sectorForMission(receipt.missionId) ? <FrontierOperationImpact key={receipt.runId} receipt={receipt} /> : <p className="t-fr-eligibility">This Field Op is outside the four Shattered Front sector objectives. Personal mission progression is separate.</p> : null}

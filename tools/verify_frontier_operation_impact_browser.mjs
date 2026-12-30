@@ -65,7 +65,7 @@ try{
  await p.waitForFunction(s=>document.querySelector('.t-fr-world-impact')?.dataset.contribution===s,status);
  const trace=await p.evaluate(()=>impactTrace);
  assert(trace.length>0);assert(trace.every(frame=>frame.length===1),'exactly one consequence at every observed mutation');
- assert(trace.every(([card])=>card.heading==='Faction consequence'&&card.actions.filter(x=>x==='VIEW WORLD IMPACT').length<=1));
+ assert(trace.every(([card])=>card.heading==='FACTION INFLUENCE'&&card.actions.filter(x=>x==='VIEW WORLD IMPACT').length<=1));
  assert(trace.every(([card])=>['recorded','not_recorded'].includes(card.status)||!card.actions.includes('VIEW WORLD IMPACT')),'no world CTA before an authoritative outcome');
  assert.equal(trace[0][0].status,'checking','never render an error before an authenticated request completes');
  if(status==='recorded')assert.match(await impact.innerText(),/contribution recorded/);
@@ -74,6 +74,14 @@ try{
  if(scenario==='zero'){assert.match(await impact.innerText(),/0\/2/);assert.match(await impact.innerText(),/No influence recorded here/);}
  if(scenario==='limit')assert.match(await impact.innerText(),/one faction contribution for this window was already recorded/);
  if(scenario==='switch'){await p.waitForTimeout(900);assert.equal(await impact.getAttribute('data-contribution'),'unknown');}
+ const pressure=panel.locator('[data-confirmed-pressure="true"]');
+ if(await pressure.count()) {
+  assert.equal(await pressure.count(),1);
+  const block=panel.getByRole('region',{name:'Confirmed gameplay consequence'});
+  assert.match(await block.innerText(),/FIELD OPS IMPACT/);
+  assert.doesNotMatch(await block.locator('p').innerText(),/^Pressure [0-9]+ → [0-9]+\. /,'pressure numbers already appear in before/after tiles');
+ }
+ assert.equal(await impact.getByText('FACTION INFLUENCE',{exact:true}).count(),1);
  assert(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
  await impact.scrollIntoViewIfNeeded();
  if(width===390&&['recorded','threshold','limit','unknown'].includes(scenario))await p.screenshot({path:out+'/after-'+scenario+'-390.png'});
@@ -89,6 +97,10 @@ try{
   const respond=(i,action)=>p.evaluate(({i,action})=>fixture.responses[i][action](),{i,action});
   await waitStatus('checking');await waitReads(1);
   const initialHeight=await impact.evaluate(el=>el.getBoundingClientRect().height);
+  assert(initialHeight<=120,'pending faction impact is a compact state');
+  assert.equal(await impact.getByText('Checking faction impact…',{exact:true}).count(),1);
+  assert.equal(await impact.locator('.t-fr-world-window,.t-fr-world-personal,.t-fr-world-actions').count(),0,'no unconfirmed shared placeholder or empty result rows');
+
   await p.evaluate(()=>fixture.repeatReceipt());
   await waitReads(1);
   assert.equal(await impact.getByRole('button',{name:'VIEW WORLD IMPACT'}).count(),0);
@@ -110,7 +122,7 @@ try{
   }else{await respond(1,'resolve');await waitStatus('recorded');}
   const confirmedReads=width===390?3:2;
   const finalHeight=await impact.evaluate(el=>el.getBoundingClientRect().height);
-  assert(Math.abs(initialHeight-finalHeight)<=32,'bounded receipt movement '+initialHeight+' → '+finalHeight);
+  assert(finalHeight>initialHeight,'confirmed shared influence and actions appear only after confirmation '+initialHeight+' → '+finalHeight);
   await p.evaluate(()=>fixture.repeatReceipt());
   await waitReads(confirmedReads);
   assert.equal(await impact.getByRole('button',{name:'VIEW WORLD IMPACT'}).count(),1);
@@ -131,7 +143,7 @@ try{
   assert.equal(await impact.getByRole('button',{name:'VIEW WORLD IMPACT'}).count(),0);
   const trace=await p.evaluate(()=>impactTrace);
   assert(trace.every(frame=>frame.length===1),'no duplicate receipts during callbacks, retries, remounts, session change');
-  assert(trace.every(([card])=>card.heading==='Faction consequence'&&card.actions.filter(x=>x==='VIEW WORLD IMPACT').length<=1));
+  assert(trace.every(([card])=>card.heading==='FACTION INFLUENCE'&&card.actions.filter(x=>x==='VIEW WORLD IMPACT').length<=1));
   assert(trace.every(([card])=>['recorded','not_recorded'].includes(card.status)||!card.actions.includes('VIEW WORLD IMPACT')));
   assert.equal(trace[0][0].status,'checking');
   // Stable node identity across each uninterrupted render: only deliberate
