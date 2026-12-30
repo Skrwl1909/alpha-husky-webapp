@@ -1,3 +1,4 @@
+import {SquadDefense,SQUAD_DEFENSE_ID,squadDefenseEnabled,DEFENDERS,blankPlacement,legalPlacement,defenseSetupBattle,defenseKit,type DefenderId,type DefensePlacement,type DefenseView} from "../combat/squadDefense";
 import {RelaySiegePractice,relaySiegePracticeEnabled,RELAY_SIEGE_PRACTICE_ID,type RelaySiegeView,type SiegeFormation} from "../combat/relaySiegePractice";
 import {emitAcceptedCombatV3} from "../ui/combatFxV3/receipt";
 import { queueLootBeat, queueRewardBeat } from "../ui/rewardPresentation";
@@ -93,6 +94,7 @@ export interface FloatText {
   confirmedBeat?: ConfirmedBeat;
 }
 
+export type SquadDefenseSession={phase:"setup"|"running"|"paused"|"result";placement:DefensePlacement;selected:DefenderId;skillIndex:number;kit:CombatUnit[];view:DefenseView|null};
 interface UiBattle {
   counterstrikeRadio:string[];
   counterstrikeResult:CounterstrikeResult|null;
@@ -127,6 +129,16 @@ interface UiBattle {
   currentRunKey: string | null;
   lastHowl: LastHowlView | null;
   siegePractice: RelaySiegeView | null;
+  squadDefense:SquadDefenseSession|null;
+  openSquadDefense:()=>void;
+  selectDefenseUnit:(id:DefenderId)=>void;
+  selectDefenseSkill:(index:number)=>void;
+  placeDefenseUnit:(c:number,r:number)=>void;
+  startSquadDefense:()=>void;
+  pauseSquadDefense:()=>void;
+  resumeSquadDefense:()=>void;
+  closeSquadDefense:()=>void;
+  redeploySquadDefense:()=>void;
   openRelaySiegePractice: (formation:SiegeFormation)=>void;
   closeRelaySiegePractice: ()=>void;
   openLastHowl: (action: "start" | "state", runId: string | null) => Promise<void>;
@@ -350,10 +362,12 @@ export const useBattleStore = create<Store>((set, get) => {
     set(st=>({consequences:[...st.consequences,item].slice(-4)}));
     void wait(1050).then(()=>{set(st=>({consequences:st.consequences.filter(x=>x.id!==item.id)}));});
   };
-  const pushFloat = (unitId: string, text: string, kind: string, defeatText?: string, beat?: ConfirmedBeat) => {
+  const pushFloat = (unitId: string, text: string, kind: string, defeatText?: string, beat?: ConfirmedBeat, compact=false) => {
     const id = floatSeq++;
     set((s) => ({ floats: [...s.floats, { id, unitId, text, kind, defeatText, ...(beat ? {confirmedBeat:beat} : {}) }] }));
-    void wait(900).then(() => {
+    // The automatic defense owns each short presentation beat; clear its
+    // transient numbers together at the next visible action, no timer per hit.
+    if(!compact)void wait(900).then(() => {
       set((s) => ({ floats: s.floats.filter((f) => f.id !== id) }));
     });
   };
@@ -367,7 +381,7 @@ export const useBattleStore = create<Store>((set, get) => {
     if (alpha) pushFloat(alpha.id, event.text, "info");
   }
 
-  const playEvents = async (events: BattleEvent[], g: number, experimentalContact?: CombatFrameKey, confirmedHowl = false, action?: {skillId:string; from?:Cell; hostile?:boolean}) => {
+  const playEvents = async (events: BattleEvent[], g: number, experimentalContact?: CombatFrameKey, confirmedHowl = false, action?: {skillId:string; from?:Cell; hostile?:boolean}, compact=false) => {
     if (g !== runGen) return;
     set(s => ({ s3CombatProof: recordFieldcraft(s.s3CombatProof,events) }));
     const pressure = confirmedHowl && howlMotionAllowed();
@@ -388,7 +402,7 @@ export const useBattleStore = create<Store>((set, get) => {
       if (ev.type === "damage" || ev.type === "heal" || ev.type === "status") releaseContactFx();
       if (ev.type === "ticker" && ev.text) {
         set({ ticker: ev.text });
-        showBloodScent(ev);
+        if(!compact)showBloodScent(ev);
       }
       if (ev.type === "banner" && ev.text) {
         set({ banner: ev.text });
@@ -399,7 +413,7 @@ export const useBattleStore = create<Store>((set, get) => {
       }
       if (ev.type === "damage" && ev.unitId && ev.text) {
         if (experimentalContact) confirmCombatPresentationContact(experimentalContact, ev.unitId);
-        showConsequence(confirmedHitConsequence(ev,get().battle.units,get().displayHp),g);
+        if(!compact)showConsequence(confirmedHitConsequence(ev,get().battle.units,get().displayHp),g);
         revealHp(ev);
         const impact = !contactTonePlayed && contactEffect?.targetId === ev.unitId ? contactEffect.name : undefined;
         const hostile = !contactTonePlayed && hostileContact === ev.unitId;
@@ -417,33 +431,33 @@ export const useBattleStore = create<Store>((set, get) => {
         pushFloat(ev.unitId, ev.text, ev.kind ?? "dmg", defeatText, confirmedBeat(ev,{
           hasHowl:confirmedHowl, skillId:action?.skillId, hostile:hostile || action?.hostile, bleed, defeat:death?.type==="defeat" && death.unitId===ev.unitId,
           from:bleed ? undefined : action?.from ?? (hostile ? hostileScene?.from : impact ? contactEffect?.from : undefined)
-        }));
-        await wait(360);
+        }),compact);
+        await wait(compact?120:360);
         if (g !== runGen) return;
         set((current) => current.impactId === ev.unitId ? { impactId: null } : {});
       }
       if (ev.type === "heal" && ev.unitId && ev.text) {
         revealHp(ev);
         sfx("heal");
-        pushFloat(ev.unitId, ev.text, "heal", undefined, confirmedBeat(ev,{hasHowl:confirmedHowl}));
-        await wait(240);
+        pushFloat(ev.unitId, ev.text, "heal", undefined, confirmedBeat(ev,{hasHowl:confirmedHowl}),compact);
+        await wait(compact?100:240);
       }
       if (ev.type === "status" && ev.unitId && ev.text) {
         if (pressure && /^(ATK UP|SPD UP|GUARD|PACK LINK · GUARD)$/i.test(ev.text)) {
           if(!didHowlSound){sfx("howl");didHowlSound=true;}
         } else sfx("status");
-        pushFloat(ev.unitId, ev.text, ev.kind ?? "status", undefined, confirmedBeat(ev,{hasHowl:confirmedHowl}));
-        await wait(180);
+        pushFloat(ev.unitId, ev.text, ev.kind ?? "status", undefined, confirmedBeat(ev,{hasHowl:confirmedHowl}),compact);
+        if(!compact)await wait(180);
       }
       if (ev.type === "expire" && ev.unitId && ev.text) {
-        pushFloat(ev.unitId, ev.text, "info");
+        pushFloat(ev.unitId, ev.text, "info",undefined,undefined,compact);
       }
       if (ev.type === "defeat" && ev.unitId) {
         const previous = events[index - 1];
         // Damage already carried the confirmed defeat in the same visual beat.
         if (previous?.type === "damage" && previous.unitId === ev.unitId && previous.text) continue;
-        pushFloat(ev.unitId, ev.text ?? "DOWN", "info");
-        await wait(260);
+        pushFloat(ev.unitId, ev.text ?? "DOWN", "info",undefined,undefined,compact);
+        await wait(compact?80:260);
       }
       if (ev.type === "move") sfx("move");
     }
@@ -522,6 +536,11 @@ export const useBattleStore = create<Store>((set, get) => {
   let threatCycle: ThreatCycle = emptyThreatCycle();
   let recoverView: RecoverView | null = null;
   let localSiege:RelaySiegePractice|null=null;
+  let localDefense:SquadDefense|null=null;
+  let defenseTimer:ReturnType<typeof setTimeout>|null=null;
+  let defensePriorGrid=false,defensePriorIntent=false;
+  const clearDefenseTimer=()=>{if(defenseTimer!==null){clearTimeout(defenseTimer);defenseTimer=null;}};
+
   let siegePriorGrid=false,siegePriorIntent=false;
   // Resumed VNext Intercept/Commander runs can retain a legacy ID after explicit online reattachment.
   const isOnlineAuthorityRun = (runId: string | null | undefined): boolean =>
@@ -640,6 +659,68 @@ export const useBattleStore = create<Store>((set, get) => {
     set({siegePractice:view,battle:view.battle,queue:refreshQueue(view.battle),threats:view.threats,
       screen:view.status==="ACTIVE"?"battle":"results",busy:false,attackingId:null,combatMoment:null,combatFx:[],enemyScene:null,pendingContactFxId:null,displayHp:{}});
     if(view.status!=="ACTIVE")sfx(view.status==="VICTORY"?"win":"lose");
+  };
+  // Exactly one autoplay timer. Pausing/closing invalidates outstanding visual
+  // awaits and publishes the already resolved snapshot, never an extra command.
+  const acceptDefenseView=(view:DefenseView)=>{
+    const current=get().squadDefense;if(!current)return;
+    const {frames,...plain}=view;
+    set({squadDefense:{...current,view:plain,phase:view.status==="ACTIVE"?current.phase:"result"},battle:view.battle,
+      queue:refreshQueue(view.battle),threats:[],screen:view.status==="ACTIVE"?"battle":"results",
+      busy:false,attackingId:null,impactId:null,combatFx:[],pendingContactFxId:null,enemyScene:null,displayHp:{},combatMoment:null});
+  };
+  const scheduleDefense=(delay=80)=>{
+    clearDefenseTimer();
+    if(get().squadDefense?.phase!=="running"||!localDefense)return;
+    if(typeof document!=="undefined"&&document.hidden){get().pauseSquadDefense();return;}
+    defenseTimer=setTimeout(()=>{defenseTimer=null;void playDefense();},delay);
+  };
+  const playDefense=async()=>{
+    if(!localDefense||get().squadDefense?.phase!=="running")return;
+    if(typeof document!=="undefined"&&document.hidden){get().pauseSquadDefense();return;}
+    const g=runGen;
+    try{
+      let view:DefenseView|null=null;
+      for(let n=0;n<12;n++){
+        if(g!==runGen)return;
+        view=localDefense.step();
+        const meaningful=(view.frames??[]).filter(frame=>frame.skillId||frame.events.some(e=>e.type==="move"||e.type==="damage"||e.type==="defeat"||e.type==="ticker"&&(/WAVE |RELAY BREACHED|RESOLVED|DEFEATED/i.test(e.text??""))));
+        if(!meaningful.length&&view.status==="ACTIVE")continue;
+        const reduced=typeof matchMedia!=="undefined"&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const lite=typeof document!=="undefined"&&(document.documentElement.classList.contains("ah-perf-lite")||document.body?.classList.contains("ah-perf-lite"));
+        for(const frame of meaningful){
+          if(g!==runGen)return;
+          const actor=frame.before.units.find(u=>u.id===frame.actorId),battle=frame.battle;
+          // Automatic defense has no manual contact input to unlock. On the existing
+          // lite profile publish each accepted beat atomically instead of several
+          // React updates and per-hit timers. Same canonical sprites, HP and events.
+          if(lite&&!reduced){
+            const effects=actor&&frame.skillId?spriteEvents(actor,frame.skillId,frame.events,impactSeq++,false).slice(0,5):[];
+            const damage=frame.events.find(e=>e.type==="damage"&&e.unitId);
+            const moved=frame.events.some(e=>e.type==="move");
+            const floats:FloatText[]=frame.events.filter(e=>e.unitId&&e.text&&["damage","heal","status","defeat"].includes(e.type)).slice(0,5).map(e=>({id:floatSeq++,unitId:e.unitId!,text:e.text!,kind:e.kind??(e.type==="damage"?"dmg":e.type==="heal"?"heal":"info"),confirmedBeat:confirmedBeat(e,{hasHowl:frame.skillId==="alpha-howl",skillId:frame.skillId,hostile:actor?.team==="enemy",from:actor,defeat:frame.events.some(d=>d.type==="defeat"&&d.unitId===e.unitId)})}));
+            const ticker=[...frame.events].reverse().find(e=>e.type==="ticker"&&e.text)?.text??get().ticker;
+            set({battle,queue:refreshQueue(battle),threats:[],busy:true,attackingId:actor?.id??null,lastActionSkillId:frame.skillId??null,combatFx:effects,pendingContactFxId:null,displayHp:{},floats,consequences:[],ticker,impactId:damage?.unitId??null,impactKey:damage?impactSeq++:get().impactKey});
+            if(damage)sfx("hit");else if(moved)sfx("move");else if(frame.events.some(e=>e.type==="status"))sfx("status");
+            await wait(effects.length?Math.min(600,Math.max(240,...effects.map(x=>x.durationMs))):moved?180:150);
+            if(g!==runGen)return;
+            continue;
+          }
+          if(!reduced)stageHp(frame.before,frame.events);
+          set({battle,queue:refreshQueue(battle),threats:[],busy:true,attackingId:actor?.id??null,lastActionSkillId:frame.skillId??null,floats:[],consequences:[]});
+          if(!reduced){
+            if(actor&&frame.skillId){const effects=spriteEvents(actor,frame.skillId,frame.events,impactSeq++,false);publishFx(effects,g);if(!(await waitForContact(effects,g)))return;}
+            await playEvents(frame.events,g,undefined,frame.skillId==="alpha-howl",actor&&frame.skillId?{skillId:frame.skillId,from:actor,hostile:actor.team==="enemy"}:undefined,true);
+          }
+          if(g!==runGen)return;
+        }
+        break;
+      }
+      if(g!==runGen||!view)return;
+      acceptDefenseView(view);
+      if(view.status==="ACTIVE")scheduleDefense(220);
+      else sfx(view.status==="VICTORY"?"win":"lose");
+    }catch{get().closeSquadDefense();set({progressionError:"Squad Defense interrupted. You may deploy again."});}
   };
   const submitAuthority = (command: RecoverCommand) => get().siegePractice
     ? submitSiegePractice(command) : get().lastHowl ? submitLastHowl(command) : submitRecover(command);
@@ -1170,6 +1251,50 @@ export const useBattleStore = create<Store>((set, get) => {
     },
     screen: "hub",
     lastHowl: null,
+    squadDefense:null,
+    openSquadDefense:()=>{
+      const current=get();
+      if(!squadDefenseEnabled()||current.busy||current.progressionCommitPending||current.siegePractice||current.screen!=="war-table"||!current.foundationCompleted||current.progressionStatus!=="ready"||unresolvedOperation(current.progression)||current.progression?.activeRunId)return;
+      defensePriorGrid=BATTLEFIELD_VNEXT_PREVIEW;defensePriorIntent=TACTICAL_VNEXT_ENABLED;
+      clearDefenseTimer();runGen++;recoverView=null;localDefense=null;
+      const placement=blankPlacement(),kit=defenseKit(),battle=defenseSetupBattle(placement);
+      set({squadDefense:{phase:"setup",placement,selected:DEFENDERS[0],skillIndex:0,kit,view:null},screen:"battle",battle,queue:[],threats:[],
+        currentRunKey:SQUAD_DEFENSE_ID,selectedMissionId:SQUAD_DEFENSE_ID,selectedSquadIds:[],activeRulesetVersion:TACTICAL_VNEXT_RULESET,
+        lastHowl:null,chapterMode:false,selectedTrialLevel:null,currentFieldContext:null,busy:false,banner:null,ticker:null,floats:[],consequences:[],attackingId:null,lastActionSkillId:null,impactId:null,combatMoment:null,s3CombatProof:null,combatFx:[],enemyScene:null,pendingContactFxId:null,displayHp:{}});
+    },
+    selectDefenseUnit:(id)=>{const current=get().squadDefense;if(current&&current.phase!=="result"&&DEFENDERS.includes(id))set({squadDefense:{...current,selected:id,skillIndex:0}});},
+    selectDefenseSkill:(index)=>{const current=get().squadDefense;if(current?.phase==="setup"&&index>=0&&index<(current.kit.find(u=>u.id===current.selected)?.skillIds.length??0))set({squadDefense:{...current,skillIndex:index}});},
+    placeDefenseUnit:(c,r)=>{
+      const current=get().squadDefense;if(current?.phase!=="setup"||!legalPlacement(current.placement,current.selected,{c,r}))return;
+      const placement={...current.placement,[current.selected]:{c,r}},battle=defenseSetupBattle(placement);
+      set({squadDefense:{...current,placement},battle,queue:[]});
+    },
+    startSquadDefense:()=>{
+      const current=get().squadDefense;if(current?.phase!=="setup"||!DEFENDERS.every(id=>current.placement[id]))return;
+      try{localDefense=new SquadDefense(current.placement);}catch{set({ticker:"Invalid deployment. Check placement."});return;}
+      runGen++;set({squadDefense:{...current,phase:"running",view:localDefense.view()},battle:localDefense.view().battle,queue:refreshQueue(localDefense.view().battle),busy:false,ticker:null});
+      scheduleDefense(100);
+    },
+    pauseSquadDefense:()=>{
+      const current=get().squadDefense;if(current?.phase!=="running"||!localDefense)return;
+      clearDefenseTimer();runGen++;set({squadDefense:{...current,phase:"paused"},floats:[],consequences:[]});acceptDefenseView(localDefense.view());
+    },
+    resumeSquadDefense:()=>{
+      const current=get().squadDefense;if(current?.phase!=="paused"||!localDefense||typeof document!=="undefined"&&document.hidden)return;
+      runGen++;set({squadDefense:{...current,phase:"running"}});scheduleDefense();
+    },
+    closeSquadDefense:()=>{
+      if(!get().squadDefense)return;
+      clearDefenseTimer();runGen++;localDefense=null;recoverView=null;
+      selectAcceptedBattleRules(defensePriorGrid?{rulesetVersion:TACTICAL_VNEXT_RULESET}:null);
+      selectAcceptedIntentRules(defensePriorIntent?{rulesetVersion:TACTICAL_VNEXT_RULESET}:null);
+      set({squadDefense:null,screen:"war-table",battle:emptyBattle(),queue:[],threats:[],currentRunKey:null,selectedMissionId:null,activeRulesetVersion:null,busy:false,banner:null,ticker:null,floats:[],consequences:[],attackingId:null,combatMoment:null,combatFx:[],enemyScene:null,pendingContactFxId:null,displayHp:{}});
+    },
+    redeploySquadDefense:()=>{
+      const current=get().squadDefense;if(!current)return;
+      clearDefenseTimer();runGen++;localDefense=null;
+      set({squadDefense:{...current,phase:"setup",view:null,skillIndex:0},screen:"battle",battle:defenseSetupBattle(current.placement),busy:false,queue:[],ticker:null,floats:[],consequences:[],attackingId:null,combatFx:[],pendingContactFxId:null,displayHp:{}});
+    },
     siegePractice:null,
     openRelaySiegePractice:(formation)=>{
       const current=get();
@@ -1324,7 +1449,7 @@ export const useBattleStore = create<Store>((set, get) => {
           return;
         }
         applyCanonicalProgression(progression);
-        if (!get().siegePractice && !get().lastHowl && !((isColdRun(get().currentRunKey)||isDeadAirRun(get().currentRunKey)) && ["battle","results"].includes(get().screen)) && progression.completed && progression.operations?.["broken-signal"]) set({ screen: "war-table" });
+        if (!get().squadDefense && !get().siegePractice && !get().lastHowl && !((isColdRun(get().currentRunKey)||isDeadAirRun(get().currentRunKey)) && ["battle","results"].includes(get().screen)) && progression.completed && progression.operations?.["broken-signal"]) set({ screen: "war-table" });
       } catch (error) {
         const reason = error instanceof FoundationProgressionError ? error.code : "progression_request_failed";
         const canonical = error instanceof FoundationProgressionError ? error.state : null;
@@ -1752,6 +1877,7 @@ export const useBattleStore = create<Store>((set, get) => {
     },
     backToHub: () => {
       const current = get();
+      if(current.squadDefense){current.closeSquadDefense();return;}
       if(current.siegePractice){current.closeRelaySiegePractice();return;}
       if (current.progressionCommitPending) return;
       if (current.screen==="results" && campaignObjective(current.currentRunKey) && !current.campaignResult) { void current.saveCampaignResult(); return; }
@@ -1996,6 +2122,7 @@ export const useBattleStore = create<Store>((set, get) => {
       })();
     },
     inspectUnit: (id: string) => {
+      if(get().squadDefense){if(DEFENDERS.includes(id as DefenderId))get().selectDefenseUnit(id as DefenderId);return;}
       const { battle, busy, screen } = get();
       if (busy || screen !== "battle") return;
       const unit = battle.units.find((u) => u.id === id);
@@ -2013,6 +2140,7 @@ export const useBattleStore = create<Store>((set, get) => {
       });
     },
     selectCell: (c: number, r: number) => {
+      if(get().squadDefense)return;
       const { battle, busy, screen } = get();
       if (busy || screen !== "battle") return;
       const occupant = battle.units.find((u) => !u.defeated && u.c === c && u.r === r);
@@ -2038,6 +2166,7 @@ export const useBattleStore = create<Store>((set, get) => {
       }
     },
     selectSkill: (skillId: string) => {
+      if(get().squadDefense)return;
       const { battle, busy } = get();
       if (busy) return;
       const actor = activeUnit(battle);
@@ -2090,6 +2219,7 @@ export const useBattleStore = create<Store>((set, get) => {
       set({ ticker: skillFailureGuidance("need-target") });
     },
     selectTarget: (id: string) => {
+      if(get().squadDefense)return;
       const { battle, busy } = get();
       if (busy || battle.mode !== "targeting" || !battle.actionSkillId) return;
       const actor = activeUnit(battle);
@@ -2135,6 +2265,7 @@ export const useBattleStore = create<Store>((set, get) => {
       })();
     },
     selectRecover: () => {
+      if(get().squadDefense)return;
       if(isDeadAirRun(get().currentRunKey)||get().replayRun?.missionId===DEAD_AIR_ID&&get().replayRun?.runId===get().currentRunKey)return;
       const { battle, busy } = get();
       if (busy) return;
@@ -2195,6 +2326,7 @@ export const useBattleStore = create<Store>((set, get) => {
       set({ selectedSquadIds: ["alpha", unitId], progressionError: null });
     },
     skipTurn: () => {
+      if(get().squadDefense)return;
       const { battle, busy } = get();
       if (busy) return;
       const actor = activeUnit(battle);

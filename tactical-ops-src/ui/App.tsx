@@ -1,3 +1,4 @@
+import {DEFENSE_MAP,DEFENDERS,squadDefenseEnabled} from "../combat/squadDefense";
 import {relaySiegePracticeEnabled} from "../combat/relaySiegePractice";
 import { relaySiegeStrategyEnabled } from "./relaySiegeStrategy";
 import {TacticalArenaEntry,TacticalArena} from "./TacticalArena";
@@ -302,6 +303,29 @@ function holdBrief(progression: FoundationProgressionState | null) {
 
 type WarTableReturn = "replay" | "challenges" | "squad" | null;
 type CareerReturn={unitId:string; view:"overview"|"mastery"};
+function SquadDefenseCard(){
+  const blocked=useBattleStore(s=>s.busy||s.progressionCommitPending||s.progressionStatus!=="ready"||!s.foundationCompleted||!!s.progression?.activeRunId||!!unresolvedOperation(s.progression));
+  const open=useBattleStore(s=>s.openSquadDefense);
+  if(!squadDefenseEnabled())return null;
+  return <section className="t-panel t-wt-section" aria-label="Relay Siege Squad Defense">
+    <span className="t-kicker">SPECIAL OPS · TRAINING · NO REWARDS</span><h2 className="t-title">RELAY SIEGE · SQUAD DEFENSE</h2>
+    <p>Place Alpha, CNC and Pup on defensive cells. They hold their positions and fight automatically as three enemy lanes approach the relay.</p>
+    <p>Standard loan kit · Three waves · Session only</p>
+    <button className="t-btn t-btn-primary" disabled={blocked} onClick={open}>PLAN SQUAD DEFENSE</button>
+    {blocked?<p role="status">Finish or resolve your active operation first.</p>:null}
+  </section>;
+}
+function SquadDefenseResults(){
+  const session=useBattleStore(s=>s.squadDefense),retry=useBattleStore(s=>s.redeploySquadDefense),close=useBattleStore(s=>s.closeSquadDefense);
+  const v=session?.view;if(!v)return null;
+  return <div className="t-fill"><Background dim={0.6}/><div className="t-overlay t-results-overlay"><section className="t-modal t-panel t-results" aria-label="Squad Defense debrief" style={{maxHeight:"90%",overflowY:"auto"}}>
+    <span className="t-kicker">SQUAD DEFENSE · NO REWARDS</span><h2 className="t-title">{v.status==="VICTORY"?"RELAY SECURED":"DEFENSE LOST"}</h2>
+    <p>{v.reason} · Relay {v.integrity}/{DEFENSE_MAP.integrity} · Stopped {v.stopped}/{v.total} · Breaches {v.breaches}</p>
+    {DEFENDERS.map(id=>{const u=session!.kit.find(x=>x.id===id)!,c=v.contributions[id];return <div key={id} style={{borderTop:"1px solid #345",padding:"6px 0"}}><strong>{u.name}</strong><div>{c.directDamage} direct damage · {c.directStops} direct stops · {c.statusApplications} status applications</div><small>{Object.entries(c.casts).map(([skill,n])=>getSkill(skill).name+" ×"+n).join(" · ")||"No attacks in range"}</small></div>})}
+    <small style={{display:"block",margin:"6px 0"}}>Direct stops exclude damage-over-time eliminations. No account progress or loot recorded.</small>
+    <div style={{display:"grid",gap:6,marginTop:8}}><button className="t-btn t-btn-primary" onClick={retry}>REDEPLOY SQUAD</button><button className="t-btn" onClick={close}>WAR TABLE</button></div>
+  </section></div></div>;
+}
 function RelaySiegePracticeCard(){
   const blocked=useBattleStore(s=>s.busy||s.progressionCommitPending||s.progressionStatus!=="ready"||!s.foundationCompleted||!!s.progression?.activeRunId||!!unresolvedOperation(s.progression));
   const start=useBattleStore(s=>s.openRelaySiegePractice);
@@ -749,7 +773,7 @@ function WarTable({openArena, returnTarget,careerReturn,onCareerBrief}:{openAren
         })() : <p role="status">{careerEmptyReason(progression)}</p>}
         </> : null}
         <WarTableCategories onBrowse={browseCategory} />
-        <RelaySiegePracticeCard/>
+        <><SquadDefenseCard/><RelaySiegePracticeCard/></>
         <TacticalArenaEntry key="arena-command" capable={progression?.tacticalArenaV1===true} command onOpen={openArena}/>
         {progression?.equippedPet && getHost().openPetArena ? <section className="t-panel t-field-contract" aria-label="Equipped companion">
           <div className="t-kicker">EQUIPPED COMPANION</div>
@@ -836,7 +860,7 @@ function WarTable({openArena, returnTarget,careerReturn,onCareerBrief}:{openAren
         {deckTab === "missions" ? <div className="t-command-pane" aria-label="Operations and field missions">
         {operationCategory ? <WarTableCategoryHeading category={operationCategory} onBack={() => browseCategory(null)} />
           : <WarTableCategories onBrowse={browseCategory} destination />}
-        {!operationCategory?<RelaySiegePracticeCard/>:null}
+        {!operationCategory?<><SquadDefenseCard/><RelaySiegePracticeCard/></>:null}
         {showCampaign ? <>
         {operationCategory === "campaign" && !operation && !deadRelay && !acceptedChapter && !offer ? <p className="t-wtv2-empty" role="status">Campaign status is unavailable. Refresh the War Table to try again.</p> : null}
         {operation ? <section className="t-panel t-wt-section" aria-label="Broken Signal story campaign">
@@ -2292,6 +2316,7 @@ export function TacticalApp({defense,arenaEntry}:{defense?:{state:ArenaState; id
   const replayOp03=useBattleStore(s=>s.replayRun?.operationId==="op03"&&s.replayRun.runId===s.currentRunKey);
   const lastHowl = useBattleStore((s) => s.lastHowl);
   const siegePractice=useBattleStore(s=>s.siegePractice);
+  const squadDefense=useBattleStore(s=>s.squadDefense);
   const selectSkill = useBattleStore((s) => s.selectSkill);
   const skipTurn = useBattleStore((s) => s.skipTurn);
   const muted = useBattleStore((s) => s.muted);
@@ -2336,7 +2361,7 @@ export function TacticalApp({defense,arenaEntry}:{defense?:{state:ArenaState; id
       {screen === "brief" ? useBattleStore.getState().selectedMissionId===COUNTERSTRIKE_ID ? <CounterstrikeBrief/> : <Brief careerOrigin={careerOrigin} onCareerBack={backToCareer} onReviewMastery={reviewUnitMastery}/> : null}
       {screen === "battle" ? <><BattleScreen />{!replayOp03?<><DeadAirArrival key={"dead:"+useBattleStore.getState().currentRunKey}/><C1ArrivalCinematic key={useBattleStore.getState().currentRunKey}/></>:null}</> : null}
       {screen === "sector" ? <Sector /> : null}
-      {screen === "results" ? siegePractice ? <RelaySiegePracticeResults/> : replayOp03 ? <Op03ReplayResult returnToReplay={returnToReplay}/> : isDeadAirRun(useBattleStore.getState().currentRunKey) ? <DeadAirResults/> : isColdRun(useBattleStore.getState().currentRunKey) ? <C1CampaignResults/> : useBattleStore.getState().selectedMissionId===COUNTERSTRIKE_ID ? <CounterstrikeResults reviewSpecialOps={reviewSpecialOps}/> : lastHowl ? <LastHowlResults view={lastHowl} reviewSpecialOps={reviewSpecialOps} /> : <Results reviewSpecialOps={reviewSpecialOps} reviewDevelopment={reviewDevelopment}/> : null}
+      {screen === "results" ? squadDefense ? <SquadDefenseResults/> : siegePractice ? <RelaySiegePracticeResults/> : replayOp03 ? <Op03ReplayResult returnToReplay={returnToReplay}/> : isDeadAirRun(useBattleStore.getState().currentRunKey) ? <DeadAirResults/> : isColdRun(useBattleStore.getState().currentRunKey) ? <C1CampaignResults/> : useBattleStore.getState().selectedMissionId===COUNTERSTRIKE_ID ? <CounterstrikeResults reviewSpecialOps={reviewSpecialOps}/> : lastHowl ? <LastHowlResults view={lastHowl} reviewSpecialOps={reviewSpecialOps} /> : <Results reviewSpecialOps={reviewSpecialOps} reviewDevelopment={reviewDevelopment}/> : null}
       {screen === "defeat" ? <Defeat /> : null}
       </>}
     </div>
