@@ -1,6 +1,10 @@
 import {SquadDefense,SQUAD_DEFENSE_ID,squadDefenseEnabled,DEFENDERS,blankPlacement,legalPlacement,defenseSetupBattle,defenseKit,type DefenderId,type DefensePlacement,type DefenseView} from "../combat/squadDefense";
-import {RealtimeDefense,REALTIME_DEFENSE_ID,realtimeDefenseEnabled,RT_MAP_LARGE,RT_TICK_MS,rtBlankPlacement,rtLegalPlacement,rtDefenseKit,rtSetupBattle,type RTMap,type RTDefenseView,type RTPlacement} from "../combat/realtimeDefense";
+import {RealtimeDefense,REALTIME_DEFENSE_ID,realtimeDefenseEnabled,RT_MAP_LARGE,RT_TICK_MS,rtBlankPlacement,rtLegalPlacement,rtDefenseKit,rtCombatUnit,rtSetupBattle,type RTMap,type RTDefenseView,type RTPlacement} from "../combat/realtimeDefense";
 import {loadPersonalDefense,personalDefenseEnabled,personalDefenseErrorMessage,type PersonalDefense} from "../host/realtimePersonalLoadout";
+import {applyTrainingVariants,trainingVariantsFor,type TrainingVariantId,type TrainingVariantChoices} from "../data/trainingSkillVariants";
+import {tacticalPetDef} from "../data/companion";
+import {withTacticalPetArchetype} from "../data/tacticalPetArchetypes";
+import {UNIT_DEFS} from "../data/units";
 import {defenseChallengeEnabled,stages as challengeStages,challengeProgress,nextChallengeCursor,type DefenseChallengeCursor} from "../data/defenseChallenge";
 import {RelaySiegePractice,relaySiegePracticeEnabled,RELAY_SIEGE_PRACTICE_ID,type RelaySiegeView,type SiegeFormation} from "../combat/relaySiegePractice";
 import {emitAcceptedCombatV3} from "../ui/combatFxV3/receipt";
@@ -24,7 +28,7 @@ import { fieldReport, type DeploymentApproach, type DirectiveTier, type FieldCon
 import { create } from "zustand";
 import type { BattleEvent, BattleState, Cell, CombatUnit, Screen } from "../combat/types";
 import { a1Range, planAi, applyAi, previewQueue, reachableCells, startBattle, tryMove, trySkill, trySkip, tryRecover, advanceToNext } from "../combat";
-import { availableSkills } from "../combat/skills";
+import { availableSkills, unitSkills } from "../combat/skills";
 import { skillNeedsTargetPick, validTargetIds } from "../combat/targeting";
 import { getSkill } from "../data/skills";
 import { howlMotionAllowed } from "../ui/howlPressure";
@@ -98,7 +102,19 @@ export interface FloatText {
   confirmedBeat?: ConfirmedBeat;
 }
 
-export type SquadDefenseSession={mode:"v1"|"realtime";map?:RTMap;personal?:PersonalDefense;phase:"setup"|"running"|"paused"|"result";placement:RTPlacement;selected:string;skillIndex:number;kit:CombatUnit[];view:DefenseView|RTDefenseView|null;challenge?:DefenseChallengeCursor};
+/** Explicit, session-local research loadout. No selection is written to progression. */
+export type SkillTrainingSession={baseKit:CombatUnit[];available:CombatUnit[];choices:TrainingVariantChoices;petRole:string|null;classicFormation?:SiegeFormation};
+export function skillTrainingEnabled(){return typeof window==="undefined"||(window as Window&{__AH_SKILL_TRAINING_V1__?:boolean}).__AH_SKILL_TRAINING_V1__!==false;}
+const selectedTrainingChoices=(baseKit:readonly CombatUnit[],choices:TrainingVariantChoices):TrainingVariantChoices=>Object.fromEntries(baseKit.filter(u=>choices[u.id]!==undefined).map(u=>[u.id,choices[u.id]]));
+function skillTrainingLoanRoster():CombatUnit[]{
+  const [alpha,cnc]=rtDefenseKit(),shadow=rtCombatUnit("ally-03",UNIT_DEFS["ally-03"],{c:0,r:0});
+  // Existing Icy Wolf species is Mystic in the canonical pet catalog. This is
+  // a labeled loan companion with standard tactical pet stats, never an owned pet.
+  const def=tacticalPetDef({id:"training-mystic",name:"ICY WOLF (LOAN)",img:"/images/pet_progression/v1/icywolf_alpha.webp"});
+  const mystic=withTacticalPetArchetype([{id:def.defId,defId:def.defId,c:0,r:0,unitDef:def}],"mystic")[0].unitDef!;
+  return [alpha,cnc,shadow,rtCombatUnit(mystic.defId,mystic,{c:0,r:0})];
+}
+export type SquadDefenseSession={mode:"v1"|"realtime";map?:RTMap;personal?:PersonalDefense;phase:"setup"|"running"|"paused"|"result";placement:RTPlacement;selected:string;skillIndex:number;kit:CombatUnit[];view:DefenseView|RTDefenseView|null;challenge?:DefenseChallengeCursor;training?:SkillTrainingSession};
 interface UiBattle {
   counterstrikeRadio:string[];
   counterstrikeResult:CounterstrikeResult|null;
@@ -138,6 +154,10 @@ interface UiBattle {
   openRealtimeDefense:()=>void;
   openPersonalDefense:()=>Promise<void>;
   selectPersonalSquad:(ids:string[])=>void;
+  openSkillTraining:(owned:boolean)=>Promise<void>;
+  selectTrainingVariant:(unitId:string,choice?:TrainingVariantId)=>void;
+  openTrainingTurnBased:()=>void;
+  changeTrainingBuild:()=>void;
   personalDefenseError:string|null;
   selectDefenseUnit:(id:string)=>void;
   selectDefenseSkill:(index:number)=>void;
@@ -548,6 +568,9 @@ export const useBattleStore = create<Store>((set, get) => {
   let threatCycle: ThreatCycle = emptyThreatCycle();
   let recoverView: RecoverView | null = null;
   let localSiege:RelaySiegePractice|null=null;
+  let localSiegeTrainingKit:CombatUnit[]|null=null;
+  let localSiegeTrainingSetup:SquadDefenseSession|null=null;
+  let localSiegeTrainingAccount:unknown=null;
   let localDefense:SquadDefense|null=null;
   let localRealtime:RealtimeDefense|null=null;
   let rtDueAt=0;
@@ -1374,14 +1397,74 @@ export const useBattleStore = create<Store>((set, get) => {
           floats:[],consequences:[],attackingId:null,lastActionSkillId:null,impactId:null,combatMoment:null,s3CombatProof:null,combatFx:[],enemyScene:null,pendingContactFxId:null,displayHp:{}});
       }catch(error){if(g===runGen)set({busy:false,personalDefenseError:personalDefenseErrorMessage(error)});}
     },
+    openSkillTraining:async(owned)=>{
+      const before=get();
+      if(!skillTrainingEnabled()||!realtimeDefenseEnabled()||before.busy||before.progressionCommitPending||before.squadDefense||before.siegePractice||before.screen!=="war-table")return;
+      // Reuse the normal read-only admission path. No server mutation is added.
+      if(owned)await get().openPersonalDefense();else get().openRealtimeDefense();
+      const current=get().squadDefense;
+      if(!skillTrainingEnabled()||current?.mode!=="realtime"||current.phase!=="setup"||!current.map||current.challenge||current.training||Boolean(current.personal)!==owned)return;
+      const available=structuredClone(current.personal?.available??skillTrainingLoanRoster());
+      const baseKit=owned?structuredClone(current.kit):[available[0],available[1],available[3]];
+      const training:SkillTrainingSession={baseKit,available,choices:{},petRole:owned?(current.personal?.petRole??null):"mystic"};
+      const kit=applyTrainingVariants(baseKit,training.choices,training.petRole),placement=rtBlankPlacement(kit);
+      set({squadDefense:{...current,training,kit,placement,selected:kit[0].id,skillIndex:0},battle:rtSetupBattle(current.map,placement,kit),queue:[]});
+    },
+    selectTrainingVariant:(unitId,choice)=>{
+      const current=get().squadDefense,training=current?.training;
+      if(!skillTrainingEnabled()||current?.phase!=="setup"||!current.map||!training||current.challenge||current.selected!==unitId)return;
+      const base=training.baseKit.find(u=>u.id===unitId);
+      if(!base||choice!==undefined&&!trainingVariantsFor(base,training.petRole).some(option=>option.id===choice)||training.choices[unitId]===choice)return;
+      const choices={...training.choices,[unitId]:choice};
+      const oldChoice=trainingVariantsFor(base,training.petRole).find(option=>option.id===training.choices[unitId]);
+      const targetSlot=trainingVariantsFor(base,training.petRole).find(option=>option.id===choice)?.slot??oldChoice?.slot;
+      try{
+        const kit=applyTrainingVariants(training.baseKit,selectedTrainingChoices(training.baseKit,choices),training.petRole);
+        const idx=unitSkills(kit.find(u=>u.id===unitId)!).findIndex(sk=>sk.slot===targetSlot);
+        set({squadDefense:{...current,kit,training:{...training,choices},skillIndex:Math.max(0,idx)},battle:rtSetupBattle(current.map,current.placement,kit),queue:[]});
+      }catch{set({ticker:"Training variant unavailable."});}
+    },
+    openTrainingTurnBased:()=>{
+      const state=get(),current=state.squadDefense;
+      if(!skillTrainingEnabled()||!relaySiegePracticeEnabled()||!current?.training||current.phase!=="setup"||current.challenge||state.busy||state.progressionCommitPending||!state.foundationCompleted||state.progressionStatus!=="ready"||unresolvedOperation(state.progression)||state.progression?.activeRunId)return;
+      // A local exercise can reuse the selected kit without persisting or
+      // conferring real unlocks. Ordinary accepted Tactical Ops never see it.
+      const kit=structuredClone(current.kit),setup=structuredClone(current);
+      state.closeSquadDefense();
+      localSiegeTrainingKit=kit;
+      localSiegeTrainingSetup=setup;
+      localSiegeTrainingAccount=setup.personal&&typeof window!=="undefined"?(window as any).__ahAlphaAccountSession:null;
+      get().openRelaySiegePractice(current.training.classicFormation??"north");
+      if(!get().siegePractice){localSiegeTrainingKit=null;localSiegeTrainingSetup=null;localSiegeTrainingAccount=null;}
+    },
+    changeTrainingBuild:()=>{
+      const current=get(),setup=localSiegeTrainingSetup;
+      if(!skillTrainingEnabled()||!realtimeDefenseEnabled()||!current.siegePractice?.skillTraining||current.screen!=="results"||
+        !setup?.training||!setup.map||current.busy||current.progressionCommitPending||!current.foundationCompleted||current.progressionStatus!=="ready"||
+        unresolvedOperation(current.progression)||current.progression?.activeRunId||
+        (setup.personal&&typeof window!=="undefined"&&(window as any).__ahAlphaAccountSession!==localSiegeTrainingAccount))return;
+      // Only memory from this explicitly entered training attempt survives.
+      // Native close restores the ordinary rules before entering identical setup.
+      const saved=structuredClone(setup);
+      current.closeRelaySiegePractice();
+      if(get().screen!=="war-table")return;
+      defensePriorGrid=BATTLEFIELD_VNEXT_PREVIEW;defensePriorIntent=TACTICAL_VNEXT_ENABLED;
+      clearDefenseTimer();clearRealtimePresentation();runGen++;localDefense=null;localRealtime=null;recoverView=null;
+      set({squadDefense:{...saved,phase:"setup",view:null},screen:"battle",battle:rtSetupBattle(saved.map!,saved.placement,saved.kit),queue:[],threats:[],
+        currentRunKey:REALTIME_DEFENSE_ID,selectedMissionId:REALTIME_DEFENSE_ID,selectedSquadIds:[],activeRulesetVersion:TACTICAL_VNEXT_RULESET,
+        lastHowl:null,chapterMode:false,selectedTrialLevel:null,currentFieldContext:null,busy:false,banner:null,ticker:null,floats:[],consequences:[],attackingId:null,lastActionSkillId:null,impactId:null,combatMoment:null,s3CombatProof:null,combatFx:[],enemyScene:null,pendingContactFxId:null,displayHp:{}});
+    },
     selectPersonalSquad:(ids)=>{
       const current=get().squadDefense;
-      if(current?.phase!=="setup"||!current.personal||!current.map||(current.challenge?.stageIndex??0)>0||ids.length!==3||ids[0]!=="alpha"||new Set(ids).size!==3||
-        !ids.every(id=>current.personal!.available.some(u=>u.id===id)))return;
+      const roster=current?.training?.available??current?.personal?.available;
+      if(current?.phase!=="setup"||!roster||!current.map||(current.training&&!skillTrainingEnabled())||(current.challenge?.stageIndex??0)>0||ids.length!==3||ids[0]!=="alpha"||new Set(ids).size!==3||
+        !ids.every(id=>roster.some(u=>u.id===id)))return;
       if(ids.every((id,i)=>current.kit[i]?.id===id))return;
-      const kit=ids.map(id=>current.personal!.available.find(u=>u.id===id)!);
+      const baseKit=ids.map(id=>roster.find(u=>u.id===id)!);
+      const training=current.training?{...current.training,baseKit}:undefined;
+      const kit=training?applyTrainingVariants(baseKit,selectedTrainingChoices(baseKit,training.choices),training.petRole):baseKit;
       const placement=Object.fromEntries(kit.map(u=>[u.id,current.placement[u.id]??null]));
-      set({squadDefense:{...current,kit,placement,selected:kit[0].id,skillIndex:0},battle:rtSetupBattle(current.map,placement,kit),queue:[]});
+      set({squadDefense:{...current,kit,placement,selected:kit[0].id,skillIndex:0,...(training?{training}:{})},battle:rtSetupBattle(current.map,placement,kit),queue:[]});
     },
     selectDefenseUnit:(id)=>{const current=get().squadDefense;if(current&&current.phase!=="result"&&current.kit.some(u=>u.id===id))set({squadDefense:{...current,selected:id,skillIndex:0}});},
     selectDefenseSkill:(index)=>{const current=get().squadDefense;if(current?.phase==="setup"&&index>=0&&index<(current.kit.find(u=>u.id===current.selected)?.skillIds.length??0))set({squadDefense:{...current,skillIndex:index}});},
@@ -1393,7 +1476,7 @@ export const useBattleStore = create<Store>((set, get) => {
       set({squadDefense:{...current,placement},battle,queue:[]});
     },
     startSquadDefense:()=>{
-      const current=get().squadDefense;if(current?.phase!=="setup"||!current.kit.every(u=>current.placement[u.id]))return;
+      const current=get().squadDefense;if(current?.phase!=="setup"||current.training&&!skillTrainingEnabled()||!current.kit.every(u=>current.placement[u.id]))return;
       try{
         if(current.mode==="realtime"&&current.map){
           clearRealtimePresentation();localRealtime=new RealtimeDefense(current.map,current.placement,current.kit,!!current.personal);
@@ -1424,7 +1507,7 @@ export const useBattleStore = create<Store>((set, get) => {
     },
     enableSquadDefenseChallenge:()=>{
       const current=get().squadDefense;
-      if(!defenseChallengeEnabled()||current?.mode!=="realtime"||current.phase!=="setup"||current.challenge||current.map?.id!==RT_MAP_LARGE.id)return;
+      if(!defenseChallengeEnabled()||current?.mode!=="realtime"||current.phase!=="setup"||current.challenge||current.training||current.map?.id!==RT_MAP_LARGE.id)return;
       // Exact Stage 1: no accepted map/kit change. One local challenge identity.
       set({squadDefense:{...current,challenge:{stageIndex:0,bank:0,best:0}}});
     },
@@ -1463,12 +1546,13 @@ export const useBattleStore = create<Store>((set, get) => {
       if(!relaySiegePracticeEnabled()||current.busy||current.progressionCommitPending||(!current.siegePractice&&(current.screen!=="war-table"||!current.foundationCompleted||current.progressionStatus!=="ready"||unresolvedOperation(current.progression)||current.progression?.activeRunId)))return;
       if(!localSiege){siegePriorGrid=BATTLEFIELD_VNEXT_PREVIEW;siegePriorIntent=TACTICAL_VNEXT_ENABLED;}
       runGen++;recoverView=null;
-      try{localSiege=new RelaySiegePractice(formation);}catch{
-        localSiege=null;selectAcceptedBattleRules(siegePriorGrid?{rulesetVersion:TACTICAL_VNEXT_RULESET}:null);
+      try{localSiege=new RelaySiegePractice(formation,localSiegeTrainingKit??undefined);}catch{
+        localSiege=null;localSiegeTrainingKit=null;localSiegeTrainingSetup=null;localSiegeTrainingAccount=null;selectAcceptedBattleRules(siegePriorGrid?{rulesetVersion:TACTICAL_VNEXT_RULESET}:null);
         selectAcceptedIntentRules(siegePriorIntent?{rulesetVersion:TACTICAL_VNEXT_RULESET}:null);
         set({siegePractice:null,screen:"war-table",busy:false,battle:emptyBattle(),currentRunKey:null,selectedMissionId:null,progressionError:"Relay Siege could not start. Try again."});return;
       }
       const view=localSiege.view();
+      if(view.skillTraining&&localSiegeTrainingSetup?.training) localSiegeTrainingSetup={...localSiegeTrainingSetup,training:{...localSiegeTrainingSetup.training,classicFormation:formation}};
       set({siegePractice:view,screen:"battle",battle:view.battle,queue:refreshQueue(view.battle),threats:view.threats,
         currentRunKey:RELAY_SIEGE_PRACTICE_ID,selectedMissionId:RELAY_SIEGE_PRACTICE_ID,selectedSquadIds:[],
         activeRulesetVersion:TACTICAL_VNEXT_RULESET,lastHowl:null,chapterMode:false,selectedTrialLevel:null,
@@ -1477,7 +1561,7 @@ export const useBattleStore = create<Store>((set, get) => {
     },
     closeRelaySiegePractice:()=>{
       if(!localSiege)return;
-      runGen++;localSiege=null;recoverView=null;
+      runGen++;localSiege=null;localSiegeTrainingKit=null;localSiegeTrainingSetup=null;localSiegeTrainingAccount=null;recoverView=null;
       selectAcceptedBattleRules(siegePriorGrid?{rulesetVersion:TACTICAL_VNEXT_RULESET}:null);
       selectAcceptedIntentRules(siegePriorIntent?{rulesetVersion:TACTICAL_VNEXT_RULESET}:null);
       set({siegePractice:null,screen:"war-table",battle:emptyBattle(),queue:[],threats:[],currentRunKey:null,selectedMissionId:null,

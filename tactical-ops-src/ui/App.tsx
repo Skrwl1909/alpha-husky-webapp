@@ -57,7 +57,7 @@ import { missionDirectives } from "../data/directives";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { firstSession, type FirstResultReceipt } from "../host/firstSession";
 import { ChevronRight, PawPrint, RotateCcw } from "lucide-react";
-import { useBattleStore } from "../store/battleStore";
+import { useBattleStore, skillTrainingEnabled } from "../store/battleStore";
 import { BATTLEFIELD_LAB_KEY } from "../combat/types";
 import { firstRewardOpportunity } from "./firstRewardOpportunity";
 import { rewardLine } from "../../js/campaign_ladder_model.js";
@@ -315,6 +315,7 @@ function SquadDefenseSelection(){
   const busy=useBattleStore(s=>s.busy);
   const open=useBattleStore(s=>s.openSquadDefense),openRealtime=useBattleStore(s=>s.openRealtimeDefense);
   const openPersonal=useBattleStore(s=>s.openPersonalDefense),personalError=useBattleStore(s=>s.personalDefenseError);
+  const openSkillTraining=useBattleStore(s=>s.openSkillTraining);
   const personal=useBattleStore(s=>s.progression?.personalSquadDefenseV1===true)&&personalDefenseEnabled();
   const realtime=realtimeDefenseEnabled(),baseline=squadDefenseEnabled(),challenge=defenseChallengeEnabled(),classicRelay=relaySiegePracticeEnabled();
   const [trainingOpen,setTrainingOpen]=useState(!personal);
@@ -338,6 +339,13 @@ function SquadDefenseSelection(){
         <p>One battlefield · Test your formation.</p>
         {personalError?<p role="alert">{personalError}</p>:null}
       </>:<p role="status">Your account squad is unavailable for defense right now. You can use a training squad below.</p>}
+    </section>:null}
+    {realtime&&skillTrainingEnabled()?<section className="t-panel t-wt-section" aria-label="Specialization Training">
+      <span className="t-kicker">SESSION-ONLY PRACTICE</span><h2 className="t-title">SPECIALIZATION TRAINING</h2>
+      <p>Try experimental skills with fixed prototype values. Compare real-time defense and turn-based practice. Your saved skills, progress and equipment stay unchanged. No rewards.</p>
+      {personal?<button className="t-btn t-btn-primary" disabled={blocked} onClick={()=>void openSkillTraining(true)}>TRAIN WITH YOUR SQUAD</button>:null}
+      <button className="t-btn" disabled={blocked} onClick={()=>void openSkillTraining(false)}>TRAIN WITH LOAN SQUAD</button>
+      <p>Loan roster includes Alpha, CNC, Shadow and a training Mystic Icy Wolf. Your equipped pet never changes.</p>
     </section>:null}
     {realtime?<details className="t-panel t-wt-section t-detail" aria-label="Training squad options" open={trainingOpen} onToggle={e=>setTrainingOpen(e.currentTarget.open)}>
       <summary style={{minHeight:44,paddingBlock:12,cursor:"pointer",boxSizing:"border-box"}}>USE A TRAINING SQUAD</summary>
@@ -364,11 +372,11 @@ function SquadDefenseResults(){
   if(defenseResultsV2Enabled()&&rtView&&rtMap&&session){
     const primary=progress?(progress.terminal?{label:"PLAY AGAIN · STAGE 1",onClick:()=>useBattleStore.getState().restartSquadDefenseChallenge()}:{label:"NEXT STAGE · "+defenseChallengeStages[session.challenge!.stageIndex+1].name.toUpperCase(),onClick:()=>useBattleStore.getState().advanceSquadDefenseChallenge()}):{label:"REDEPLOY SQUAD",onClick:retry};
     const secondary={label:progress?"END RUN · WAR TABLE":"WAR TABLE",onClick:close};
-    return <div className="t-fill"><Background dim={0.6}/><style data-ah-defense-results-css>{DEFENSE_RESULTS_CSS}</style><div className="dr-app-scroll"><DefenseResultsExperience view={rtView} kit={session.kit} integrityMax={rtMap.integrity} label={session.personal?"YOUR SQUAD · REAL-TIME DEFENSE":"REAL-TIME DEFENSE · TRAINING"} progress={progress??undefined} bestLabel="SESSION BEST" primary={primary} secondary={secondary}/></div></div>;
+    return <div className="t-fill"><Background dim={0.6}/><style data-ah-defense-results-css>{DEFENSE_RESULTS_CSS}</style><div className="dr-app-scroll"><DefenseResultsExperience view={rtView} kit={session.kit} integrityMax={rtMap.integrity} label={session.training?"SPECIALIZATION TRAINING · SESSION ONLY":session.personal?"YOUR SQUAD · REAL-TIME DEFENSE":"REAL-TIME DEFENSE · TRAINING"} progress={progress??undefined} bestLabel="SESSION BEST" primary={primary} secondary={secondary}/></div></div>;
   }
 
   return <div className="t-fill"><Background dim={0.6}/><div className="t-overlay t-results-overlay"><section className="t-modal t-panel t-results" aria-label="Squad Defense debrief" style={{maxHeight:"90%",overflowY:"auto"}}>
-    <span className="t-kicker">{session?.personal?"YOUR SQUAD":rtMap?"REAL-TIME DEFENSE":"SQUAD DEFENSE"} · NO REWARDS</span><h2 className="t-title">{v.status==="VICTORY"?"RELAY SECURED":"DEFENSE LOST"}</h2>
+    <span className="t-kicker">{session?.training?"SPECIALIZATION TRAINING":session?.personal?"YOUR SQUAD":rtMap?"REAL-TIME DEFENSE":"SQUAD DEFENSE"} · NO REWARDS</span><h2 className="t-title">{v.status==="VICTORY"?"RELAY SECURED":"DEFENSE LOST"}</h2>
     {progress?<p>STAGE {progress.stage}/{progress.total} · SCORE {progress.score.toLocaleString("en-US")} · SESSION BEST {progress.best.toLocaleString("en-US")}</p>:null}
     <p>{v.reason} · Relay {v.integrity}/{(rtMap??DEFENSE_MAP).integrity} · Stopped {v.stopped}/{v.total} · Breaches {v.breaches}{rtView?` · ${Math.floor(rtView.elapsedMs/60000)}:${String(Math.floor(rtView.elapsedMs/1000)%60).padStart(2,"0")}`:""}</p>
     {rtView?<p aria-label="Wave breakdown">{rtView.waveResults.map(w=>`W${w.wave}: ${w.stopped}/${w.total} stopped · ${w.breaches} breaches`).join("  |  ")}</p>:null}
@@ -390,15 +398,17 @@ function RelaySiegePracticeCard(){
 function RelaySiegePracticeResults(){
   const view=useBattleStore(s=>s.siegePractice);
   const restart=useBattleStore(s=>s.openRelaySiegePractice),close=useBattleStore(s=>s.closeRelaySiegePractice);
+  const changeBuild=useBattleStore(s=>s.changeTrainingBuild);
   if(!view)return null;
   return <div className="t-fill"><Background dim={0.6}/><div className="t-overlay t-results-overlay"><section className="t-modal t-panel t-results" aria-label="Relay Siege debrief">
-    <span className="t-kicker">TRAINING · NO REWARDS</span>
+    <span className="t-kicker">{view.skillTraining?"SPECIALIZATION TRAINING · NO REWARDS":"TRAINING · NO REWARDS"}</span>
     <h2 className="t-title">{view.status==="VICTORY"?"RELAY SECURED":"RELAY DEFENSE LOST"}</h2>
     <p>Relay integrity: {view.integrity}/2 · Runners stopped: {view.stopped}/3 · Breaches: {view.breaches}</p>
     <p>Squad standing: {view.battle.units.filter(u=>u.team==="ally"&&!u.defeated).length}/3 · Damage taken: {view.battle.damageTaken}</p>
     <p>No rewards or account progress recorded.</p>
-    <button className="t-btn t-btn-primary" onClick={()=>restart(view.formation)}>RETRY SAME FORMATION</button>
-    <button className="t-btn" onClick={()=>restart(view.formation==="north"?"south":"north")}>SWAP CNC / PUP</button>
+    {view.skillTraining?<button className="t-btn t-btn-primary" disabled={!skillTrainingEnabled()||!realtimeDefenseEnabled()} onClick={changeBuild}>CHANGE BUILD</button>:null}
+    <button className={`t-btn ${view.skillTraining?"":"t-btn-primary"}`} onClick={()=>restart(view.formation)}>RETRY SAME FORMATION</button>
+    <button className="t-btn" onClick={()=>restart(view.formation==="north"?"south":"north")}>{view.skillTraining?"SWAP DEFENDER POSITIONS":"SWAP CNC / PUP"}</button>
     <button className="t-btn" onClick={close}>WAR TABLE</button>
   </section></div></div>;
 }

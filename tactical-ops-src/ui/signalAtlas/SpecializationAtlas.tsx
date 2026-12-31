@@ -13,6 +13,7 @@ import {ATLAS_SECTORS,hasActiveGrowthRun,HERO_TITLES,HERO_SUBTITLES,PATH_EXPLANA
 import css from './specializationAtlas.css?raw';
 import {LivingNeuralChamber} from './LivingNeuralChamber';
 import {TreeEquipmentBranches} from "./TreeEquipmentBranches";
+import {SkillTreeTrainingLink} from "./SkillTreeTrainingLink";
 const root='/images/tactical_ops/signal_atlas/v3/runtime/';
 type Props={onClose:()=>void;onOpenLoadout?:(hero:HeroId)=>void;onOpenMastery?:(hero?:HeroId)=>void;target?:ReturnType<typeof availableAtlasUpgrade>;initialHero?:HeroId;embedded?:boolean;readOnly?:boolean};
 type Node={id:string;title:string;family:string;x:number;y:number;requires:string[];skillId?:string;rank?:0|1|2;discipline?:Discipline;cost:number;description:string;talent?:AtlasNode;variant?:"blood"|"link"|"heavy"|"wide"};
@@ -192,6 +193,7 @@ function NetworkAtlas({onClose,onOpenLoadout,onOpenMastery,target,initialHero,em
   <div className="sav3-buildbar"><div><strong>{hero.discipline?.toUpperCase()??'CHOOSE YOUR DOCTRINE'}</strong><span>{HERO_SUBTITLES[heroId]} · {earned} talents recorded{pathTalents.length?` · ${pathTalents.filter(n=>owned(n)).length}/${pathTalents.length} doctrine talents`:''}</span></div>{onOpenMastery&&<button type="button" className="sav3-mastery-link" onClick={()=>onOpenMastery(heroId)}>Pack Mastery</button>}<button className="sav3-icon-button" aria-label="Build options" aria-expanded={optionsOpen} onClick={()=>{setInspectorOpen(true);setOptionsOpen(v=>!v);setConfirmReset(false);}}>···</button></div>
   {!embedded&&<div className="sav3-lunge-entry" aria-label="CNC Lunge specializations"><div><strong>CNC · LUNGE SPECIALIZATIONS</strong><small>Pursuer · Lunge Rank I · 0 points to switch</small></div><div className="sav3-lunge-links">{(['heavy','wide'] as const).map(v=><button key={v} type="button" data-lunge-jump={v} aria-pressed={heroId==='ally-02'&&selected==='variant:'+v} disabled={busy||pending} onClick={()=>openLungeVariant(v==='heavy'?'variant:heavy':'variant:wide')}><strong>{v==='heavy'?'Heavy Lunge':'Wide Lunge'}</strong><small>{variantBadge(v)}</small></button>)}</div></div>}
   <TreeEquipmentBranches key={heroId} heroId={heroId} readOnly={readOnly}/>
+  <SkillTreeTrainingLink key={"training:"+heroId} heroId={heroId} readOnly={readOnly}/>
   {locked&&<p className="sav3-alert">Mission in progress · finish it to change your build.</p>}
   <div className="sav3-workspace"><div className="sav3-graph">
     <div className="sav3-scroll" ref={scroll} tabIndex={0} aria-label="Scrollable specialization network"

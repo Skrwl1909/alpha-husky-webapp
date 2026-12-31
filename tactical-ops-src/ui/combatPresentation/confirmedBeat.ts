@@ -5,7 +5,7 @@ export type BeatKind = "frost" | "steel" | "precision" | "claw" | "machine" | "k
 export type ConfirmedBeat = {kind: BeatKind; grade: "normal" | "decisive"; from?: Cell};
 // Keys are executable skill families, not atlas IDs, missions, unit IDs, or skins.
 const direct: Readonly<Record<string, BeatKind>> = {
-  "alpha-strike":"frost", "alpha-rend":"steel", "u02-shot":"precision", "u02-burst":"precision",
+  "alpha-strike":"frost", "alpha-rend":"steel", "alpha-frostfang-sweep-training-v1":"frost", "alpha-snare-rend-training-v1":"steel", "u02-shot":"precision", "u02-burst":"precision",
   "u02-suppress":"precision", "u03-tap":"kinetic",
   "pet-bite":"claw", "pet-hamstring":"claw", "pet-brace":"claw", "pet-dampen":"claw",
   "hound-pulse":"machine", "hound-aim":"machine", "hound-interference":"machine",

@@ -1,3 +1,6 @@
+import {relaySiegePracticeEnabled} from "../combat/relaySiegePractice";
+import {trainingVariantsFor} from "../data/trainingSkillVariants";
+import {TrainingSkillPreview,TrainingCombatCue} from "./TrainingSkillPreview";
 import {unitSkills} from "../combat/skills";
 import {DEFENDERS,DEFENSE_MAP,DEFENSE_CELLS,legalPlacement,defenseCoverage,squadLaneCoverage} from "../combat/squadDefense";
 import {rtLegalPlacement,rtDefenseCoverage,rtSquadLaneCoverage} from "../combat/realtimeDefense";
@@ -24,10 +27,10 @@ import { resolveCurrentEncounter } from "../data/onboarding";
 import { foundationBattleGuidance } from "./playerGuidance";
 import { Fragment, Profiler, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { Axe, ChevronDown, ChevronsRight, Crosshair, HeartPulse, Radio, LogOut, PawPrint, Shield, Slash, Swords, Target, UserRound, Volume2, VolumeX } from "lucide-react";
-import { useBattleStore, moveCellsNow, skillFailureGuidance } from "../store/battleStore";
+import { useBattleStore, moveCellsNow, skillFailureGuidance, skillTrainingEnabled } from "../store/battleStore";
 import { fieldPercent, fieldPercentForGrid, cellKey, chebyshev } from "../combat/movement";
 import { availableSkills } from "../combat/skills";
-import { resolveSkillTargets } from "../combat/targeting";
+import { resolveSkillTargets, skillGeometryCells } from "../combat/targeting";
 import { getSkill } from "../data/skills";
 import { getActionPresentation, RECOVER_PRESENTATION, type ActionArchetype } from "./actionPresentation";
 import { affinityFor, combatIdentityLabel, combatTier, skillRankLabel } from "./combatIdentity";
@@ -69,6 +72,10 @@ const PRESENTATION = {
   reinforcementWarning: "/images/tactical_ops/presentation/tactical_ops_reinforcement_warning.png",
 } as const;
 
+const MANUAL_PREVIEW_IDS=new Set([
+  "alpha-frostfang-sweep-training-v1","cnc-frostlock-training-v1",
+  "shadow-sanctuary-pulse-training-v1","pet-fracture-cascade-training-v1",
+]);
 type Facing = "front" | "back" | "left" | "right";
 type FacingCell = { c: number; r: number };
 type RealTimeGrid = { cols:number; rows:number };
@@ -237,7 +244,7 @@ export function Token({
   traversal,
   confirmedCast, presence=0, relit=false, hybrid=false, breathe=false, raisedCaption=false, captionNudge,
   allyFactory=false, allyMendBeat, allyMendTarget, allyHitStable=true,
-  arena, realtimeGrid, realtimePosition, realtimePaused=false,
+  arena, realtimeGrid, realtimePosition, realtimePaused=false, onTargetAnchor,
 }: {
   unit: CombatUnit;
   selected: boolean;
@@ -281,6 +288,7 @@ export function Token({
   realtimeGrid?:RealTimeGrid;
   realtimePosition?:FacingCell;
   realtimePaused?:boolean;
+  onTargetAnchor?:(id:string)=>void;
 }) {
   const tokenRef=useRef<HTMLDivElement>(null);
   const pos = realtimeGrid ? realtimeFieldPercent(realtimePosition?.c??unit.c,realtimePosition?.r??unit.r,realtimeGrid) : arena ? fieldPercentForGrid(unit.c,unit.r,arena.cols,arena.rows) : fieldPercent(unit.c, unit.r);
@@ -567,7 +575,7 @@ export function Token({
           e.stopPropagation();
           unlockAudio();
           if(arena){arena.onTap?.();return;}
-          if (targeting) selectTarget(unit.id);
+          if (targeting) (onTargetAnchor??selectTarget)(unit.id);
           else inspectUnit(unit.id);
         }}
       /> : null}
@@ -722,14 +730,14 @@ function ObjectiveChip({ holdMoveLoss = 0 }: { holdMoveLoss?: number }) {
     const waveCount=Math.max(...map.arrivals.map(a=>a.wave));
     const detail=squadDefense.phase==="setup"?"Select a defender, then a legal tile. Select a skill to see its true footprint.":"Defenders attack automatically without moving. Enemies follow the marked lanes.";
     return <button type="button" className={`t-obj-chip t-hud-card ${expanded?"is-expanded":""}`} onClick={()=>setExpanded(x=>!x)} aria-expanded={expanded} aria-label="Squad defense status">
-      <span className="t-hud-v3-kicker">{squadDefense.challenge?`STAGE ${squadDefense.challenge.stageIndex+1}/10 · ${(squadDefense.challenge.bank+(v?.stopped??0)*100).toLocaleString("en-US")} PTS`:(squadDefense.personal?"YOUR SQUAD":rtMap?"REAL-TIME DEFENSE":"SQUAD DEFENSE")+" · TRAINING"}</span><strong>{v?`RELAY ${v.integrity}/${map.integrity}${rtView?` · ${defenseTime(rtView.elapsedMs)}`:""}`:"DEPLOY SQUAD"}</strong><span className="t-objective-summary">{v?`WAVE ${v.wave}/${waveCount} · STOP ${v.stopped}/${v.total}`:`PLACED ${squadDefense.kit.filter(u=>squadDefense.placement[u.id]).length}/3${rtMap?` · ${rtMap.cols}×${rtMap.rows}`:""}`}</span><span className="t-objective-detail">{detail}</span><ChevronDown className="t-hud-v3-chevron" aria-hidden="true"/>
+      <span className="t-hud-v3-kicker">{squadDefense.challenge?`STAGE ${squadDefense.challenge.stageIndex+1}/10 · ${(squadDefense.challenge.bank+(v?.stopped??0)*100).toLocaleString("en-US")} PTS`:squadDefense.training?"SPECIALIZATION TRAINING":(squadDefense.personal?"YOUR SQUAD":rtMap?"REAL-TIME DEFENSE":"SQUAD DEFENSE")+" · TRAINING"}</span><strong>{v?`RELAY ${v.integrity}/${map.integrity}${rtView?` · ${defenseTime(rtView.elapsedMs)}`:""}`:"DEPLOY SQUAD"}</strong><span className="t-objective-summary">{v?`WAVE ${v.wave}/${waveCount} · STOP ${v.stopped}/${v.total}`:`PLACED ${squadDefense.kit.filter(u=>squadDefense.placement[u.id]).length}/3${rtMap?` · ${rtMap.cols}×${rtMap.rows}`:""}`}</span><span className="t-objective-detail">{detail}</span><ChevronDown className="t-hud-v3-chevron" aria-hidden="true"/>
     </button>;
   }
   if(siege){
     const summary=`RELAY ${siege.integrity}/2 · STOP ${siege.stopped}/3`;
     const detail="Each runner reaching the relay or an adjacent side spends its action breaching it. Stop all three assaults; two breaches fail.";
     return <button type="button" className={`t-obj-chip t-hud-card ${expanded?"is-expanded":""}`} onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded} aria-label={`Defend relay. ${summary}. ${detail}`}>
-      <span className="t-hud-v3-kicker">RELAY SIEGE · TRAINING</span><strong>DEFEND RELAY</strong>
+      <span className="t-hud-v3-kicker">{siege.skillTraining?"SPECIALIZATION TRAINING":"RELAY SIEGE · TRAINING"}</span><strong>DEFEND RELAY</strong>
       <span className="t-objective-summary">{summary}</span><span className="t-objective-detail">{detail}</span>
       <ChevronDown className="t-hud-v3-chevron" aria-hidden="true"/>
     </button>;
@@ -987,6 +995,14 @@ export function BattleScreen() {
     ? (rtMap?rtDefenseCoverage(rtMap,selectedDefender,selectedCell):defenseCoverage(selectedDefender,selectedCell))[squadDefense.skillIndex]:null,
     [selectedDefender,selectedCell,isSetup,rtMap,squadDefense?.skillIndex]);
   const selectedSkills=selectedDefender?unitSkills(selectedDefender):[];
+  const trainingSession=squadDefense?.training;
+  const setupRoster=trainingSession?.available??squadDefense?.personal?.available;
+  const trainingBase=isSetup&&trainingSession?.baseKit.find(u=>u.id===squadDefense?.selected);
+  const variants=trainingBase?trainingVariantsFor(trainingBase,trainingSession?.petRole):[];
+  const chosenVariant=variants.find(v=>v.id===trainingSession?.choices[trainingBase?trainingBase.id:""]);
+  const baseReplacementSkill=trainingBase&&variants.length?unitSkills(trainingBase).find(sk=>sk.slot===variants[0].slot):undefined;
+  const previewTrainingSkill=chosenVariant?selectedSkills.find(sk=>sk.id===chosenVariant.id):baseReplacementSkill;
+
   const wholeCoverage=useMemo(()=>isSetup&&squadDefense?(rtMap?rtSquadLaneCoverage(rtMap,squadDefense.kit,squadDefense.placement):squadLaneCoverage(squadDefense.kit,squadDefense.placement as import("../combat/squadDefense").DefensePlacement)):null,[isSetup,rtMap,squadDefense?.kit,squadDefense?.placement]);
   const deploymentCells=rtMap?.placementCells??DEFENSE_CELLS;
   const legalDefenseCells=useMemo(()=>isSetup&&squadDefense?deploymentCells.filter(p=>rtMap?rtLegalPlacement(rtMap,squadDefense.placement,squadDefense.selected,p):legalPlacement(squadDefense.placement as import("../combat/squadDefense").DefensePlacement,squadDefense.selected as import("../combat/squadDefense").DefenderId,p)):[],[isSetup,rtMap,deploymentCells,squadDefense?.selected,squadDefense?.placement]);
@@ -1121,6 +1137,35 @@ export function BattleScreen() {
   const moveTo = trace && projectCell(trace.to.c, trace.to.r);
   const activeSkill = actionSkillId ? getSkill(actionSkillId) : null;
   const aimedSkill = actor && actionSkillId ? availableSkills(battle, actor).find(skill => skill.id === actionSkillId) : null;
+  // Only the four experimental multi-target manual abilities require an
+  // explicit preview/confirm step. Normal skills and the RT policy are untouched.
+  const manualAimScope=siege?.skillTraining&&presentation.targeting&&!busy&&actor&&aimedSkill&&MANUAL_PREVIEW_IDS.has(aimedSkill.id)
+    ? `${siege.revision}|${battle.unitTurn}|${actor.id}|${aimedSkill.id}` : null;
+  const [trainingAim,setTrainingAim]=useState<{scope:string;id:string}|null>(null);
+  useEffect(()=>{setTrainingAim(previous=>previous?.scope===manualAimScope?previous:null);},[manualAimScope]);
+  const trainingAimPlan=useMemo(()=>{
+    if(!manualAimScope||trainingAim?.scope!==manualAimScope||!actor||!aimedSkill)return null;
+    const anchor=units.find(u=>u.id===trainingAim.id);
+    if(!anchor||!presentation.targetIds.includes(anchor.id))return null;
+    const targets=resolveSkillTargets(units,actor,aimedSkill,anchor.id);
+    if(!targets.length)return null;
+    const cells=skillGeometryCells(actor,aimedSkill,anchor,units,anchor.id)
+      .filter(cell=>cell.c>=0&&cell.c<gridCols&&cell.r>=0&&cell.r<gridRows);
+    return {anchor,targets,cells,chain:aimedSkill.geometry?.shape==="chain",support:aimedSkill.targetType==="ALLY_SINGLE"};
+  },[manualAimScope,trainingAim,actor,aimedSkill,units,presentation.targetIds,gridCols,gridRows]);
+  const selectManualAnchor=(id:string)=>{
+    if(!manualAimScope){useBattleStore.getState().selectTarget(id);return;}
+    if(!presentation.targetIds.includes(id)){
+      setTrainingAim(null);useBattleStore.getState().selectTarget(id);return;
+    }
+    if(trainingAimPlan?.anchor.id===id){setTrainingAim(null);useBattleStore.getState().selectTarget(id);return;}
+    setTrainingAim({scope:manualAimScope,id});
+  };
+  const trainingAimCue=manualAimScope
+    ? trainingAimPlan?`${trainingAimPlan.targets.length} ${trainingAimPlan.support?"ally":"enemy"} ${trainingAimPlan.targets.length===1?"target":"targets"} · Tap ${trainingAimPlan.anchor.name} again to cast.`
+      :"Tap a legal target to preview the actual effect."
+    : null;
+
   const targetingFeedback = !presentation.targeting ? null
     : ticker === skillFailureGuidance("need-target") || ticker === skillFailureGuidance("invalid-target")
       ? presentation.targetIds.length
@@ -1192,20 +1237,23 @@ export function BattleScreen() {
       data-projection="relay-overhead-v1"
       data-realtime-defense={rtMap?.id}
       data-defense-challenge={squadDefense?.challenge?true:undefined}
+      data-skill-training={trainingSession?true:undefined}
       data-impact-kind={impactPresentation?.effectClass || "damage"}
       data-decision={presentation.mode}
       data-accepted-threats={presentation.threats.length || undefined}
       data-tactical-fx-v2={fxV2Mode === "off" ? undefined : fxV2Mode}
       data-initiative-count={fxV2Mode === "off" ? undefined : initiativeQueue.length || undefined}
     >
-      {squadDefense?.challenge?<style>{`#tacticalOpsRoot .t-battle[data-defense-challenge] .t-command-cue{max-height:none;left:6px;right:6px;width:auto;top:4px;padding:2px 6px;gap:0;background:#071622e8;border:1px solid #678494;border-radius:3px}
-#tacticalOpsRoot .t-battle[data-defense-challenge] .t-command-cue p{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:400 10px/13px system-ui,sans-serif}
-#tacticalOpsRoot .t-battle[data-defense-challenge] .t-command-cue small{font:600 10px/12px system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#tacticalOpsRoot .t-battle[data-defense-challenge] .t-command-cue small:not([aria-label="Next wave incoming lanes"]){display:none}
-@media(max-height:650px){#tacticalOpsRoot .t-battle[data-defense-challenge] .t-dock[aria-label="Squad Defense controls"] .t-btn{min-height:38px!important;max-height:40px;font-size:10px!important}
-#tacticalOpsRoot .t-battle[data-defense-challenge] .t-dock[aria-label="Squad Defense controls"]{gap:3px!important;padding-block:4px!important}
-#tacticalOpsRoot .t-battle[data-defense-challenge] .t-terminal[aria-label="Squad Defense relay"]{width:34px;min-width:34px;max-width:34px;padding:0}
-#tacticalOpsRoot .t-battle[data-defense-challenge] .t-terminal[aria-label="Squad Defense relay"] img{max-width:32px;height:auto}}
+      {squadDefense?.challenge||trainingSession?<style>{`#tacticalOpsRoot .t-battle:is([data-defense-challenge],[data-skill-training]) .t-command-cue{max-height:none;left:6px;right:6px;width:auto;top:4px;padding:2px 6px;gap:0;background:#071622e8;border:1px solid #678494;border-radius:3px}
+#tacticalOpsRoot .t-battle:is([data-defense-challenge],[data-skill-training]) .t-command-cue p{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:400 10px/13px system-ui,sans-serif}
+#tacticalOpsRoot .t-battle:is([data-defense-challenge],[data-skill-training]) .t-command-cue small{font:600 10px/12px system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tacticalOpsRoot .t-battle:is([data-defense-challenge],[data-skill-training]) .t-command-cue small:not([aria-label="Next wave incoming lanes"]){display:none}
+@media(max-height:650px){#tacticalOpsRoot .t-battle:is([data-defense-challenge],[data-skill-training]) .t-dock[aria-label="Squad Defense controls"] .t-btn{min-height:38px!important;max-height:40px;font-size:10px!important}
+#tacticalOpsRoot .t-battle:is([data-defense-challenge],[data-skill-training]) .t-dock[aria-label="Squad Defense controls"]{gap:3px!important;padding-block:4px!important}
+#tacticalOpsRoot .t-battle:is([data-defense-challenge],[data-skill-training]) .t-terminal[aria-label="Squad Defense relay"]{width:34px;min-width:34px;max-width:34px;padding:0}
+#tacticalOpsRoot .t-battle:is([data-defense-challenge],[data-skill-training]) .t-terminal[aria-label="Squad Defense relay"] img{max-width:32px;height:auto}
+#tacticalOpsRoot .t-battle[data-skill-training] .t-dock[aria-label="Squad Defense controls"]{min-height:0;max-height:calc(100dvh - 212px);overflow-y:auto;overscroll-behavior-y:contain}
+#tacticalOpsRoot .t-battle[data-skill-training] .t-dock [data-training-skill-preview] svg{width:52px;height:52px}}
 `}</style>:null}
       <CounterstrikeSignal/>
       <header className="t-top t-battle-hud-rail" data-last-howl={lastHowl ? "true" : undefined} aria-label="Battle status and mission">
@@ -1236,7 +1284,7 @@ export function BattleScreen() {
           <div className="t-field-grade" />
           <div className="t-vignette" />
           <div className={`t-command-cue${combatMoment ? " t-master-moment-cue" : ""}`} role="status" aria-live="polite" aria-atomic="true">
-            <p><strong><span className="t-hud-v3-state" aria-hidden="true" />{squadDefense?(isSetup?"PLACE DEFENDERS":squadDefense.phase==="paused"?"PAUSED":rtMap?"REAL-TIME DEFENSE":"AUTO DEFENSE"):siege&&presentation.mode==="READ"?"DEFEND RELAY":presentation.title}</strong><span>{squadDefense?(isSetup?(squadDefense.challenge?"Tap a defender, then a tile.":"Tap a highlighted legal cell. Dashed lanes are enemy routes."):ticker||(squadDefense.challenge?"Auto-attacking in range.":"Defenders hold position and attack automatically.")):siege&&presentation.mode==="READ"?"Stop runners before they reach the marked relay. Escorts are optional.":presentation.mode === "REACT" ? presentation.detail : targetingFeedback ?? presentation.detail}</span></p>
+            <p><strong><span className="t-hud-v3-state" aria-hidden="true" />{squadDefense?(isSetup?"PLACE DEFENDERS":squadDefense.phase==="paused"?"PAUSED":rtMap?"REAL-TIME DEFENSE":"AUTO DEFENSE"):siege&&presentation.mode==="READ"?"DEFEND RELAY":presentation.title}</strong><span>{squadDefense?(isSetup?(squadDefense.training?"Choose a skill variant, then a tile.":squadDefense.challenge?"Tap a defender, then a tile.":"Tap a highlighted legal cell. Dashed lanes are enemy routes."):ticker||(squadDefense.challenge?"Auto-attacking in range.":"Defenders hold position and attack automatically.")):siege&&presentation.mode==="READ"?"Stop runners before they reach the marked relay. Escorts are optional.":trainingAimCue ?? (presentation.mode === "REACT" ? presentation.detail : targetingFeedback ?? presentation.detail)}</span></p>
             {nextIncoming?<small aria-label="Next wave incoming lanes">{nextIncoming}</small>:null}
             {presentation.mode === "REACT" && targetingFeedback ? <small>{targetingFeedback}</small> : null}
             {focusedUnit ? <small className="t-inspected-relation">
@@ -1244,6 +1292,7 @@ export function BattleScreen() {
             </small> : null}
             {presentation.mode === "REACT" && presentation.threatenedAllyNames.length
               ? <small className="t-p2-threat-readout">AT RISK · {presentation.threatenedAllyNames.join(" / ")}</small> : null}
+            {manualAimScope?<small data-training-aim-cue>{trainingAimPlan?"Tap a different highlighted target to change the plan.":"Tap the same target again to confirm."}</small>:null}
             {presentation.targeting && aimedEffect ? <small>{[aimedEffect.geometry, ...aimedEffect.effects].join(" · ")}</small> : null}
             {presentation.mode === "REACT" && presentation.result ? <small className="t-command-confirmation">{presentation.result}</small> : null}
           </div>
@@ -1329,6 +1378,17 @@ export function BattleScreen() {
             {rtMap?laneLines.map(({lane,entry})=><g key={lane+"-entry"} opacity={nextLanes.includes(lane)?1:.55}><circle cx={entry.x} cy={entry.y} r={1.25} fill="#ffb479" stroke="#2a1820" strokeWidth=".35"/><text x={entry.x-2} y={entry.y-1.1} fill="#ffe4c9" fontSize="2.4" textAnchor="end">{lane.slice(0,1).toUpperCase()}</text></g>):null}
           </svg>:null}
           {squadDefense?(()=>{const pos=projectCell(defenseMap.relay.c,defenseMap.relay.r);return <div className="t-terminal" style={{left:`${pos.x}%`,top:`${pos.y}%`}} role="img" aria-label="Squad Defense relay"><img className="t-objective-marker-art" src={PRESENTATION.signalRecovery} alt=""/><span>RELAY</span><small>{squadDefense.view?.integrity??defenseMap.integrity}/{defenseMap.integrity}</small></div>})():null}
+          {trainingAimPlan?<svg data-training-aim={aimedSkill?.id} data-training-aim-anchor={trainingAimPlan.anchor.id} data-training-aim-count={trainingAimPlan.targets.length}
+            viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false" style={{position:"absolute",inset:0,width:"100%",height:"100%",pointerEvents:"none",zIndex:19}}>
+            {trainingAimPlan.cells.map(cell=>{const pos=projectCell(cell.c,cell.r),w=76/Math.max(1,gridCols-1)*.74,h=58/Math.max(1,gridRows-1)*.74;
+              return <rect key={cellKey(cell.c,cell.r)} data-training-aim-cell={cellKey(cell.c,cell.r)} x={pos.x-w/2} y={pos.y-h/2} width={w} height={h} rx=".45" fill={trainingAimPlan.support?"#69dcb9":"#f8ca74"} fillOpacity=".19" stroke={trainingAimPlan.support?"#92f8c8":"#ffd89f"} strokeWidth=".25" />;})}
+            {trainingAimPlan.chain&&trainingAimPlan.targets.length>1?<polyline points={trainingAimPlan.targets.map(target=>{const p=projectCell(target.c,target.r);return p.x+","+p.y;}).join(" ")} fill="none" stroke="#e5acff" strokeWidth=".5" strokeDasharray="1.5 .8"/>:null}
+            {trainingAimPlan.targets.map((target,i)=>{const pos=projectCell(target.c,target.r),anchor=target.id===trainingAimPlan.anchor.id;
+              return <g key={target.id} data-training-aim-target={target.id} data-training-aim-hop={trainingAimPlan.chain?i+1:undefined}>
+                <circle cx={pos.x} cy={pos.y} r={anchor?3:2.55} fill="none" stroke={anchor?"#fff":trainingAimPlan.support?"#92f8c8":"#ffd89f"} strokeWidth=".6" strokeDasharray={anchor?undefined:"1.2 .6"}/>
+                {trainingAimPlan.chain?<text x={pos.x+2.6} y={pos.y-2.35} fontSize="2.7" fill="#fff" stroke="#28172d" strokeWidth=".18" paintOrder="stroke">{i+1}</text>:null}
+              </g>;})}
+          </svg>:null}
           {coverage?.cells.map(p=>{const pos=projectCell(p.c,p.r);return <span key={cellKey(p.c,p.r)} data-defense-coverage={coverage.support?"support":"attack"} aria-hidden="true" style={{position:"absolute",left:`${pos.x}%`,top:`${pos.y}%`,transform:"translate(-50%,-50%)",width:rtMap?`${90/(gridCols-1)*.8}%`:"6%",height:rtMap?`${65/(gridRows-1)*.8}%`:"5%",background:coverage.support?"#4de89f44":"#f3cc4944",border:`1px solid ${coverage.support?"#4de89f":"#efcc49"}`,pointerEvents:"none",zIndex:4,borderRadius:3}}/>})}
           {isSetup?legalDefenseCells.map(p=>{const pos=projectCell(p.c,p.r);return <button key={cellKey(p.c,p.r)} className="t-cell move" type="button" aria-label={`Deploy ${selectedDefender?.name} at ${p.c},${p.r}`} style={{left:`${pos.x}%`,top:`${pos.y}%`,...(rtMap?realtimeTouchStyle(rtMap):cellTouchStyle(p.r,GRID_COLS,GRID_ROWS))} as CSSProperties} onClick={e=>{e.stopPropagation();useBattleStore.getState().placeDefenseUnit(p.c,p.r);}}/>}):null}
           {!rtMap&&Array.from({ length: GRID_COLS * GRID_ROWS }, (_, i) => {
@@ -1386,6 +1446,7 @@ export function BattleScreen() {
                   threatened={presentation.threatenedAllyIds.includes(u.id)}
                   validTarget={presentation.targetIds.includes(u.id)}
                   targeting={presentation.targeting}
+                  onTargetAnchor={manualAimScope?selectManualAnchor:undefined}
                   attacking={u.id === attackingId || enemyScene?.actorId === u.id || (!!rtMap&&combatFx.some(fx=>fx.actorId===u.id))}
                   hitReacting={u.id === impactId && impactKey > 0}
                   shownHp={displayHp[u.id]}
@@ -1442,6 +1503,7 @@ export function BattleScreen() {
               />:<svg viewBox="0 0 100 100" preserveAspectRatio="none"><line x1={from.x} y1={from.y} x2={to.x} y2={to.y}/></svg>}
             </div>;
           })()}
+          {trainingSession||siege?.skillTraining?combatFx.map(effect=>effect.trainingCue&&(!!rtMap||pendingContactFxId!==combatFx[0]?.id)?<TrainingCombatCue key={"training-"+effect.id} effect={effect} units={units} project={projectCell}/>:null):null}
           {castFx.map(effect => {
             const caster = units.find(unit => unit.id === effect.actorId);
             if (!caster || !effect.from) return null;
@@ -1561,9 +1623,10 @@ export function BattleScreen() {
               const unit = units.find(u => u.id === id)!;
               const relation = battleUnitLabel(unit, id === presentation.objectiveUnitId);
               const counter = !historicalReplay && presentation.aimedInterruptTargets.includes(id);
-              return <button key={id} type="button" data-counter-target={counter || undefined}
-                aria-label={`${unit.name}. ${relation.text}. Legal target. ${unit.hp}/${unit.maxHp} HP.${counter ? " Can interrupt if control lands." : ""}`}
-                onClick={e => { e.stopPropagation(); unlockAudio(); useBattleStore.getState().selectTarget(id); }}>
+              return <button key={id} type="button" data-counter-target={counter || undefined} data-training-anchor-id={manualAimScope?id:undefined}
+                aria-label={`${unit.name}. ${relation.text}. Legal target. ${unit.hp}/${unit.maxHp} HP.${counter ? " Can interrupt if control lands." : ""}${manualAimScope&&trainingAimPlan?.anchor.id===id?" Preview selected. Tap again to cast.":""}`}
+                aria-pressed={manualAimScope?trainingAimPlan?.anchor.id===id:undefined}
+                onClick={e => { e.stopPropagation(); unlockAudio(); selectManualAnchor(id); }}>
                 {counter ? <Radio aria-hidden="true"/> : <OwnershipGlyph kind={relation.kind}/>}
                 <span>{unit.name}<small>{relation.short}{id === presentation.objectiveUnitId ? " · Goal" : ""} · {unit.hp}/{unit.maxHp}</small></span>
               </button>;
@@ -1595,13 +1658,21 @@ export function BattleScreen() {
           : ticker && /not accepted|not confirmed|unavailable|cancelled|not legal|cannot act|not available|cooling down|Choose a highlighted|rejected/i.test(ticker) ? ticker : null}
       </div>
       {squadDefense?<div className="t-dock" aria-label="Squad Defense controls" style={{gridTemplateColumns:"minmax(0,1fr)",paddingTop:6,paddingBottom:"calc(6px + var(--t-battle-safe-bottom, 0px))",paddingLeft:"max(6px, var(--ah-safe-left, 0px))",paddingRight:"max(6px, var(--ah-safe-right, 0px))",background:"#091521",display:"grid",gap:4,flexShrink:0}}>
-        {isSetup?<>{squadDefense.personal&&squadDefense.personal.available.length===4&&(!squadDefense.challenge||squadDefense.challenge.stageIndex===0)?<div role="group" aria-label="Select your squad" style={{display:"flex",gap:3}}>
-          {[[0,1,3],[0,2,3],[0,1,2]].map(indices=>{const ids=indices.map(i=>squadDefense.personal!.available[i].id);const active=ids.every((id,i)=>squadDefense.kit[i]?.id===id);
-            return <button key={ids.join("|")} className={`t-btn ${active?"t-btn-primary":""}`} aria-pressed={active} style={{flex:1,padding:"4px 2px",fontSize:10,minWidth:0}} onClick={()=>useBattleStore.getState().selectPersonalSquad(ids)}>{indices.slice(1).map(i=>i===3?"PET":squadDefense.personal!.available[i].name).join(" + ")}</button>})}
+        {isSetup?<>{setupRoster?.length===4&&(!squadDefense.challenge||squadDefense.challenge.stageIndex===0)?<div role="group" aria-label={trainingSession&&!squadDefense.personal?"Select loan training squad":"Select your squad"} style={{display:"flex",gap:3}}>
+          {[[0,1,3],[0,2,3],[0,1,2]].map(indices=>{const ids=indices.map(i=>setupRoster[i].id);const active=ids.every((id,i)=>squadDefense.kit[i]?.id===id);
+            return <button key={ids.join("|")} className={`t-btn ${active?"t-btn-primary":""}`} aria-pressed={active} style={{flex:1,padding:"4px 2px",fontSize:10,minWidth:0}} onClick={()=>useBattleStore.getState().selectPersonalSquad(ids)}>{indices.slice(1).map(i=>i===3?(trainingSession&&!squadDefense.personal?"MYSTIC LOAN":"PET"):setupRoster[i].name).join(" + ")}</button>})}
         </div>:null}<div style={{display:"flex",gap:4}}>{squadDefense.kit.map(u=>{const id=u.id;return <button key={id} className={`t-btn ${id===squadDefense.selected?"t-btn-primary":""}`} style={{flex:1,padding:"6px 3px",minWidth:0,fontSize:10}} aria-pressed={id===squadDefense.selected} onClick={()=>useBattleStore.getState().selectDefenseUnit(id)}>{u.name} {squadDefense.placement[id]?"✓":"＋"}</button>})}</div>
         <div style={{display:"flex",gap:4}}>{selectedSkills.map((sk,i)=><button key={sk.id} className="t-btn" style={{padding:"5px 2px",fontSize:10,flex:1,minWidth:0,borderColor:i===squadDefense.skillIndex?"#e5bb59":undefined}} aria-pressed={i===squadDefense.skillIndex} onClick={()=>useBattleStore.getState().selectDefenseSkill(i)}>{sk.name}</button>)}</div>
+        {trainingSession&&trainingBase?<div aria-label="Training specialization choices" style={{display:"grid",gap:2,minWidth:0}}>
+          {variants.length?<><div role="group" aria-label="Choose training skill variant" style={{display:"flex",gap:3}}>
+            <button className={`t-btn ${!chosenVariant?"t-btn-primary":""}`} style={{flex:1,minWidth:0,padding:"3px",fontSize:10}} aria-pressed={!chosenVariant} disabled={!skillTrainingEnabled()} onClick={()=>useBattleStore.getState().selectTrainingVariant(trainingBase.id)}>KEEP BASE</button>
+            {variants.map(v=><button key={v.id} data-training-variant={v.id} className={`t-btn ${chosenVariant?.id===v.id?"t-btn-primary":""}`} style={{flex:1,minWidth:0,padding:"3px",fontSize:10,letterSpacing:".02em"}} aria-pressed={chosenVariant?.id===v.id} disabled={!skillTrainingEnabled()} onClick={()=>useBattleStore.getState().selectTrainingVariant(trainingBase.id,v.id)}>{v.name}</button>)}
+          </div>
+          <small style={{fontSize:10,lineHeight:"13px",textAlign:"center",color:"#d5eaff"}}>{chosenVariant?chosenVariant.tradeoff:`Keep ${baseReplacementSkill?.name??"your base skill"}. Select a training alternative to compare.`}</small>
+          {previewTrainingSkill?<details key={previewTrainingSkill.id} style={{fontSize:10,textAlign:"center",color:"#d5eaff"}}><summary style={{cursor:"pointer",minHeight:24}}>SKILL FOOTPRINT &amp; EFFECTS</summary><TrainingSkillPreview skill={previewTrainingSkill} compact/></details>:null}</>:<small style={{fontSize:10,textAlign:"center",color:"#d5eaff"}}>{trainingBase.id.startsWith("pet:")?"Fracture Cascade requires a Mystic companion. This companion retains its base skills.":"No experimental variant for this unit. Your base skills are retained."}</small>}
+        </div>:null}
         <small style={{fontSize:10,color:"#d5eaff",textAlign:"center"}}>{squadDefense.personal&&selectedDefender?<>{selectedDefender.hp} HP · {selectedDefender.atk} ATK · {selectedDefender.def} DEF · {selectedDefender.spd} SPD{selectedDefender.id==="alpha"?" · Lv "+squadDefense.personal.alphaLevel+(squadDefense.personal.gearSummary?" · Gear "+squadDefense.personal.gearSummary:""):selectedDefender.id.startsWith("pet:")?" · "+squadDefense.personal.petRole?.toUpperCase():""}<br/></>:null}{coverage?coverage.support?`${coverage.name} · ${squadDefense.kit.filter(u=>{const p=squadDefense.placement[u.id as keyof typeof squadDefense.placement];return p&&coverage.cells.some(c=>c.c===p.c&&c.r===p.r)}).length} placed allies in aura`:`${coverage.name} · ${coverage.pathCells} lane cells in range`:"Tap a legal cell to preview skill range."}{wholeCoverage?<><br/>Squad covers {wholeCoverage.covered}/{wholeCoverage.total} lane cells</>:null}</small>
-        <div style={{display:"flex",gap:4}}><button className="t-btn" style={{flex:1,padding:6}} onClick={()=>useBattleStore.getState().closeSquadDefense()}>BACK</button><button className="t-btn t-btn-primary" style={{flex:2,padding:6}} disabled={!squadDefense.kit.every(u=>squadDefense.placement[u.id])} onClick={()=>{unlockAudio();useBattleStore.getState().startSquadDefense()}}>START DEFENSE</button></div></>:<><div style={{display:"flex",gap:4}}>{squadDefense.kit.map(u=>{const id=u.id;return <button key={id} className="t-btn" style={{flex:1,padding:"4px 2px",fontSize:10,minWidth:0,borderColor:id===squadDefense.selected?"#e5bb59":undefined}} aria-pressed={id===squadDefense.selected} onClick={()=>useBattleStore.getState().selectDefenseUnit(id)}>{u.name}</button>})}</div>
+        <div style={{display:"flex",gap:4}}><button className="t-btn" style={{flex:1,padding:6}} onClick={()=>useBattleStore.getState().closeSquadDefense()}>BACK</button>{trainingSession&&relaySiegePracticeEnabled()?<button className="t-btn" aria-label="TEST IN TURN-BASED PRACTICE" style={{flex:2,padding:3,minWidth:0,fontSize:10,letterSpacing:".02em"}} disabled={!skillTrainingEnabled()} onClick={()=>useBattleStore.getState().openTrainingTurnBased()}>TURN-BASED TEST</button>:null}<button className="t-btn t-btn-primary" style={{flex:2,padding:6}} disabled={!squadDefense.kit.every(u=>squadDefense.placement[u.id])||!!trainingSession&&!skillTrainingEnabled()} onClick={()=>{unlockAudio();useBattleStore.getState().startSquadDefense()}}>START DEFENSE</button></div></>:<><div style={{display:"flex",gap:4}}>{squadDefense.kit.map(u=>{const id=u.id;return <button key={id} className="t-btn" style={{flex:1,padding:"4px 2px",fontSize:10,minWidth:0,borderColor:id===squadDefense.selected?"#e5bb59":undefined}} aria-pressed={id===squadDefense.selected} onClick={()=>useBattleStore.getState().selectDefenseUnit(id)}>{u.name}</button>})}</div>
         <small aria-label="Selected defender cooldowns" style={{fontSize:10,color:"#d5eaff",textAlign:"center"}}>{observedDefenseUnit?.defeated?"DOWN":observedDefenseUnit?unitSkills(observedDefenseUnit).map(sk=>sk.name+" "+((observedDefenseUnit.cooldowns[sk.id]??0)>0?"CD "+observedDefenseUnit.cooldowns[sk.id]+(rtMap?"s":""):"READY")).join(" · "):"—"}</small>
         <div style={{display:"flex",gap:4}}>
         <button className="t-btn" style={{flex:1,padding:6}} onClick={()=>useBattleStore.getState().closeSquadDefense()}>EXIT</button>

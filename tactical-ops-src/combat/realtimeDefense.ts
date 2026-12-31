@@ -9,8 +9,9 @@
  * A lethal hit cancels a later tied cast; no per-render iteration or random input.
  */
 import {applySkill,unitSkills,skillReady} from "./skills";
-import {resolveSkillTargets,skillNeedsTargetPick} from "./targeting";
-import {effectiveSpd,getStatusSequence,resetStatusSeq,STATUS_LABEL} from "./effects";
+import {resolveSkillTargets,skillNeedsTargetPick,skillGeometryCells} from "./targeting";
+import {effectiveAtk,effectiveSpd,getStatusSequence,resetStatusSeq,STATUS_LABEL} from "./effects";
+import {mitigatedDamage} from "./damage";
 import {chebyshev,cellKey} from "./movement";
 import type {BattleState,BattleEvent,Cell,CombatUnit,SkillDef,UnitDef} from "./types";
 import {UNIT_DEFS} from "../data/units";
@@ -101,7 +102,12 @@ export function rtDefenseCoverage(map:RTMap,unit:CombatUnit,at:Cell):DefenseCove
  const paths=new Set(Object.values(map.paths).flat().map(K));
  return unitSkills(unit).map(skill=>{
   const support=skill.targetType==="ALLY_AOE"||skill.targetType==="ALLY_SINGLE"||skill.targetType==="SELF";
-  const cells=Array.from({length:map.cols*map.rows},(_,i)=>p(i%map.cols,Math.floor(i/map.cols))).filter(q=>{
+  const mapCells=Array.from({length:map.cols*map.rows},(_,i)=>p(i%map.cols,Math.floor(i/map.cols)));
+  // Preview all possible anchor footprints, not an invented expanded radius.
+  // A chain is enemy-dependent: with no actual targets, preview initial aim only.
+  const footprint=trainingSkillIds.has(skill.id)&&skill.geometry?.shape!=="chain"?new Set((support?map.placementCells:mapCells.filter(q=>paths.has(K(q)))).filter(q=>{const d=chebyshev(at,q);return d>=skill.minRange&&d<=skill.maxRange;}).flatMap(q=>skillGeometryCells(at,skill,q)).filter(q=>inMap(map,q)).map(K)):null;
+  const cells=mapCells.filter(q=>{
+   if(footprint)return footprint.has(K(q));
    const d=chebyshev(at,q);
    return skill.targetType==="ALLY_AOE"||skill.targetType==="ENEMY_AOE"?d<=skill.radius:skill.targetType==="SELF"?d===0:
       skill.targetType==="AREA_RADIUS"?d<=skill.maxRange+skill.radius:d>=skill.minRange&&d<=skill.maxRange;
@@ -126,6 +132,10 @@ const hasEffect=(sk:SkillDef,status:string)=>sk.effects.some(e=>e.kind==="status
 const living=(u:CombatUnit)=>!u.defeated;
 const direct=(sk:SkillDef)=>sk.targetType==="ENEMY_SINGLE"&&damageScore(sk)>0;
 type RTChoice={skill:SkillDef,target?:string};
+// Explicitly scoped to this training pack; never absorb future/authoritative IDs accidentally.
+const trainingSkillIds=new Set(["alpha-frostfang-sweep-training-v1","alpha-snare-rend-training-v1","cnc-frostlock-training-v1","shadow-sanctuary-pulse-training-v1","pet-fracture-cascade-training-v1"]);
+const trainingSkill=(sk:SkillDef)=>trainingSkillIds.has(sk.id);
+const hasStatus=(u:CombatUnit,status:string)=>u.statuses.some(s=>s.type===status&&s.duration>0);
 export class RealtimeDefense{
  private battle:BattleState;private revision=0;private integrity:number;private status:RTDefenseView["status"]="ACTIVE";private reason:string|null=null;
  private elapsedMs=0;private stopped=0;private breaches=0;private wave=1;private frames:DefenseFrame[]=[];
@@ -135,9 +145,11 @@ export class RealtimeDefense{
  private readonly contributions:Record<string,RTContribution>;private readonly waveResults:RTWaveResult[];
  private statusSeq=1;
  private readonly map:RTMap;private readonly placement:RTPlacement;private readonly defenderIds:string[];
+ private readonly trainingPack:boolean;
  constructor(map:RTMap,placement:RTPlacement,kit:CombatUnit[]=rtDefenseKit(),private readonly personal=false){
   validateRTMap(map);this.map=structuredClone(map);this.placement=structuredClone(placement);this.integrity=map.integrity;
   this.defenderIds=kit.map(u=>u.id);
+  this.trainingPack=kit.some(u=>u.skillIds.some(id=>trainingSkillIds.has(id)));
   if(kit.length!==3||this.defenderIds[0]!=="alpha"||new Set(this.defenderIds).size!==kit.length||
      kit.some(u=>u.team!=="ally"||u.id!==u.defId||!["alpha","ally-02","ally-03"].includes(u.id)&&!/^pet:[^\s]+$/.test(u.id))||
      kit.filter(u=>u.id.startsWith("pet:")).length>1||map.arrivals.some(a=>this.defenderIds.includes(a.id))||
@@ -216,14 +228,100 @@ export class RealtimeDefense{
   this.battle={...before,units};this.record(before,events);
  }
  private skillsFor(actor:CombatUnit):SkillDef[]{
-  if(!this.personal)return unitSkills(actor); // preserve the exact accepted training path
+  if(!this.personal&&!this.trainingPack)return unitSkills(actor); // preserve the exact accepted training path
   let skills=this.resolvedSkills.get(actor.id);
   if(!skills){skills=unitSkills(actor);this.resolvedSkills.set(actor.id,skills);}
   return skills;
  }
+ private secondsToRelay(foe:CombatUnit){
+  const a=this.byId.get(foe.id);return a?this.remaining(foe)/(movement[a.kind]*effectiveSpd(foe)/foe.spd):Infinity;
+ }
+ private hasFollowUp(actor:CombatUnit,foe:CombatUnit,windowSeconds:number){
+  return this.battle.units.some(u=>u.team===actor.team&&u.id!==actor.id&&living(u)&&
+   (this.nextAction.get(u.id)??0)-this.revision<windowSeconds*SECOND/RT_TICK_MS&&this.skillsFor(u).some(sk=>direct(sk)&&
+   (u.cooldowns[sk.id]??0)<windowSeconds&&resolveSkillTargets(this.battle.units,u,sk,foe.id).some(h=>h.id===foe.id)));
+ }
+ private chooseTrainingAbility(actor:CombatUnit,foes:CombatUnit[],skills:SkillDef[]):RTChoice|null{
+  const pack=skills.filter(trainingSkill);if(!pack.length||!foes.length)return null;
+  const units=this.battle.units,hits=(sk:SkillDef,target:string)=>resolveSkillTargets(units,actor,sk,target);
+  const allies=units.filter(u=>u.team===actor.team&&living(u));
+  const urgent=(foe:CombatUnit)=>1+Math.max(0,5-this.secondsToRelay(foe))/5;
+  const damage=(sk:SkillDef,foe:CombatUnit)=>Math.min(foe.hp,mitigatedDamage(effectiveAtk(actor),damageScore(sk),foe));
+  const bestAnchor=(sk:SkillDef,anchors:CombatUnit[],score:(h:CombatUnit[],anchor:CombatUnit)=>number):RTChoice|null=>{
+   // Anchor input is deterministically sorted; exact ties retain the first anchor.
+   let best:number=0,target:string|undefined;
+   for(const anchor of anchors){const affected=hits(sk,anchor.id);if(!affected.length)continue;
+    const n=score(affected,anchor);if(n>best){best=n;target=anchor.id;}}
+   return target?{skill:sk,target}:null;
+  };
+  for(const sk of pack){
+   const id=sk.id;let choice:RTChoice|null=null;
+   if(id==="alpha-frostfang-sweep-training-v1"){
+    const basics=skills.filter(s=>!trainingSkill(s)&&direct(s));
+    choice=bestAnchor(sk,foes,(affected)=>{
+     if(affected.length<2)return 0;
+     const total=affected.reduce((n,f)=>n+damage(sk,f),0);
+     const normal=foes.reduce((m,f)=>Math.max(m,...basics.filter(s=>hits(s,f.id).length).map(s=>damage(s,f))),0);
+     if(total<=normal*1.15)return 0;
+     return affected.reduce((n,f)=>n+damage(sk,f)*urgent(f),0);
+    });
+   }else if(id==="alpha-snare-rend-training-v1"){
+    const basics=skills.filter(s=>!trainingSkill(s)&&direct(s));
+    choice=bestAnchor(sk,foes,(affected,anchor)=>{
+     if(affected.length!==1||hasStatus(anchor,"SPD_DOWN")||this.remaining(anchor)<=0)return 0;
+     const normal=Math.max(0,...basics.filter(s=>hits(s,anchor.id).length).map(s=>damage(s,anchor)));
+     if(anchor.hp<=normal)return 0; // a basic kill is more valuable than a slow
+     const time=this.secondsToRelay(anchor);
+     const runner=this.byId.get(anchor.id)?.kind==="runner";
+     const follow=this.hasFollowUp(actor,anchor,2);
+     if(!runner&&!follow&&time>4)return 0;
+     return urgent(anchor)*(runner?2:1)+(follow?2:0)+Math.min(anchor.hp,100)/100;
+    });
+   }else if(id==="cnc-frostlock-training-v1"){
+    choice=bestAnchor(sk,foes,(affected)=>{
+     if(affected.some(f=>hasStatus(f,"SPD_DOWN")))return 0; // never overwrite a stronger slow
+     const useful=affected.filter(f=>this.remaining(f)>0&&f.hp>12);
+     return useful.length>=2?useful.reduce((n,f)=>n+urgent(f),0):0;
+    });
+   }else if(id==="shadow-sanctuary-pulse-training-v1"){
+    // Predict the actual existing hostile choice while it is still possible to
+    // act before the calibrated guard expires. This works at full ally HP too.
+    const windowSeconds=(sk.effects.find(e=>e.status==="GUARD")?.duration??1)*(sk.realtime?.durationScale??1);
+    const incoming=new Map<string,number>();
+    for(const foe of foes){if((this.nextAction.get(foe.id)??0)-this.revision>=windowSeconds*SECOND/RT_TICK_MS)continue;
+     const next=this.chooseEnemy(foe);if(!next?.target||damageScore(next.skill)<=0)continue;
+     const target=allies.find(u=>u.id===next.target);if(!target)continue;
+     const expected=mitigatedDamage(effectiveAtk(foe),damageScore(next.skill),target);
+     incoming.set(target.id,(incoming.get(target.id)??0)+expected);
+    }
+    choice=bestAnchor(sk,allies.slice().sort((a,b)=>a.id.localeCompare(b.id)),(affected)=>{
+     if(affected.some(a=>hasStatus(a,"GUARD")))return 0; // do not replace a stronger guard
+     return affected.reduce((sum,a)=>{const pressure=incoming.get(a.id)??0;
+      if(pressure<Math.max(8,a.maxHp*.12))return sum;
+      return sum+Math.min(pressure,a.hp)*(pressure>=a.hp?2:1);},0);
+    });
+   }else if(id==="pet-fracture-cascade-training-v1"){
+    const windowSeconds=(sk.effects.find(e=>e.status==="DEF_DOWN")?.duration??1)*(sk.realtime?.durationScale??1);
+    choice=bestAnchor(sk,foes,(affected)=>{
+     if(affected.some(f=>hasStatus(f,"DEF_DOWN")))return 0;
+     const useful=affected.filter(f=>f.hp>16&&this.hasFollowUp(actor,f,windowSeconds));
+     return useful.length>=2?useful.reduce((n,f)=>n+urgent(f),0):0;
+    });
+   }
+   if(choice)return choice;
+  }
+  return null;
+ }
  private chooseAlly(actor:CombatUnit):RTChoice|null{
   const foes=this.battle.units.filter(u=>u.team==="enemy"&&living(u)).sort((a,b)=>this.remaining(a)-this.remaining(b)||a.hp-b.hp||a.id.localeCompare(b.id));
-  const skills=this.skillsFor(actor).filter(s=>skillReady(actor,s)),hits=(sk:SkillDef,target?:string)=>resolveSkillTargets(this.battle.units,actor,sk,target);
+  let skills=this.skillsFor(actor).filter(s=>skillReady(actor,s));
+  if(this.trainingPack&&skills.some(trainingSkill)){
+   const training=this.chooseTrainingAbility(actor,foes,skills);if(training)return training;
+   // A reserved ability cannot accidentally fall through to the old single-
+   // target damage/slow or support heuristics when its own policy declines.
+   skills=skills.filter(s=>!trainingSkill(s));
+  }
+  const hits=(sk:SkillDef,target?:string)=>resolveSkillTargets(this.battle.units,actor,sk,target);
   const lead=foes.find(f=>skills.some(sk=>sk.targetType==="ENEMY_SINGLE"&&hits(sk,f.id).length>0));
   const directChoices=lead?skills.filter(sk=>direct(sk)&&hits(sk,lead.id).length>0).sort((a,b)=>damageScore(b)-damageScore(a)||a.slot.localeCompare(b.slot)):[];
   // Only support threatened/engaged allies, never spend HOWL into an empty lane.
@@ -275,7 +373,7 @@ export class RealtimeDefense{
   const input={...before,activeId:actor.id,units:before.units.map(u=>u.id===actor.id?{...u,hasActed:false}:u)};
   const previousSeq=getStatusSequence();resetStatusSeq(this.statusSeq);
   let result:ReturnType<typeof applySkill>;
-  try{result=applySkill(input,choice.skill.id,choice.target);}finally{this.statusSeq=getStatusSequence();resetStatusSeq(previousSeq);}
+  try{result=trainingSkill(choice.skill)?applySkill(input,choice.skill.id,choice.target,undefined,"realtime"):applySkill(input,choice.skill.id,choice.target);}finally{this.statusSeq=getStatusSequence();resetStatusSeq(previousSeq);}
   if(!result.ok)throw Error("illegal_realtime_skill:"+choice.skill.id+":"+result.reason);
   this.battle={...result.state,activeId:null,mode:"locked",unitTurn:before.unitTurn+1};
   const current=this.battle.units.find(u=>u.id===actor.id)!;

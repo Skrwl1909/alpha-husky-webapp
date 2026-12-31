@@ -3,7 +3,8 @@ import type { BattleEvent, BattleState, Cell, CombatUnit, SkillDef } from "./typ
 import { applyStatus, effectiveAtk, incomingDamageMultiplier, STATUS_LABEL } from "./effects";
 import { computeHeal, mitigatedDamage } from "./damage";
 import { applyGearOffense, applyGearGuard } from "./gearImpactV31";
-import { resolveSkillTargets, skillNeedsTargetPick, validTargetIds } from "./targeting";
+import { resolveSkillTargets, skillGeometryCells, skillNeedsTargetPick, validTargetIds } from "./targeting";
+import { inBounds } from "./movement";
 import { getSkill } from "../data/skills";
 import { canonicalGrowthSkillId, resolveGrowthSkill } from "../data/playerGrowth";
 
@@ -28,6 +29,7 @@ export function applySkill(
   skillId: string,
   targetId?: string | null,
   cell?: Cell | null,
+  mode?: "realtime",
 ): { state: BattleState; events: BattleEvent[]; ok: boolean; reason?: string } {
   const caster = state.units.find((u) => u.id === state.activeId);
   if (!caster || caster.defeated || caster.hasActed) {
@@ -36,7 +38,14 @@ export function applySkill(
   if (!caster.skillIds.includes(skillId)) {
     return { state, events: [], ok: false, reason: "unknown-skill" };
   }
-  const skill = resolveGrowthSkill(getSkill(skillId), caster.growth);
+  const authored = resolveGrowthSkill(getSkill(skillId), caster.growth);
+  const skill = mode === "realtime" && authored.realtime ? {
+    ...authored,
+    cooldownMax: authored.realtime.cooldown,
+    effects: authored.effects.map(spec => spec.kind === "status" ? {
+      ...spec, duration: Math.max(1, Math.round((spec.duration ?? 1) * authored.realtime!.durationScale * 10) / 10),
+    } : spec),
+  } : authored;
   if (!skillReady(caster, skill)) {
     return { state, events: [], ok: false, reason: "cooldown" };
   }
@@ -70,8 +79,20 @@ export function applySkill(
 
   const nameFor = (id: string) => units.find((u) => u.id === id)?.name ?? id;
   const targetLabel = primary ? nameFor(primary.id) : skill.targetType === "SELF" ? caster.name : "squad";
+  // Capture the genuine anchor used by targeting, not the first recipient.
+  // Only the three area training skills author this presentation-only payload.
+  // AREA_RADIUS uses the valid chosen cell before the target unit, exactly
+  // like its resolver. Grid clipping belongs to the presentation board.
+  const areaTraining = skillId==="alpha-frostfang-sweep-training-v1" ||
+    skillId==="cnc-frostlock-training-v1" || skillId==="shadow-sanctuary-pulse-training-v1";
+  const aim = areaTraining
+    ? skill.targetType==="AREA_RADIUS" && cell && inBounds(cell.c,cell.r)
+      ? {c:cell.c,r:cell.r}
+      : state.units.find(u=>u.id===targetId)
+    : undefined;
   events.push({
     type: "ticker",
+    ...(aim?{trainingFootprint:{aim:{c:aim.c,r:aim.r},cells:skillGeometryCells(caster,skill,aim)}}:{}),
     text: `${caster.name}  ·  ${skill.name}${targetLabel && targetLabel !== caster.name ? `  →  ${targetLabel}` : ""}`,
   });
 
@@ -86,6 +107,7 @@ export function applySkill(
     return hits.map((h) => units.find((u) => u.id === h.id)!).filter(Boolean);
   };
 
+  const chainScales = skill.geometry?.shape === "chain" ? skill.geometry.scales : null;
   for (const spec of skill.effects) {
     const rec = recipientsFor(spec.on ?? "hits").filter(Boolean);
     for (const raw of rec) {
@@ -95,8 +117,13 @@ export function applySkill(
       if (spec.condition === "stationary" && caster.hasMoved || spec.condition === "moved" && !caster.hasMoved) continue;
       if (spec.requiresStatus && !original.statuses.some(s => s.type === spec.requiresStatus && s.duration > 0)) continue;
       if (spec.maxHpRatio !== undefined && original.hp / original.maxHp > spec.maxHpRatio) continue;
+      // Geometry order comes from the immutable pre-cast state. A chain's
+      // first/second/third impact scales cannot depend on event order, deaths,
+      // or rendering. Self/non-chain recipients retain the original value.
+      const hop = chainScales ? hits.findIndex(h => h.id === current.id) : -1;
+      const effectScale = chainScales && hop >= 0 ? chainScales[hop] : 1;
       if (spec.kind === "damage") {
-        const mult = spec.multiplier ?? 1;
+        const mult = (spec.multiplier ?? 1) * effectScale;
         let dmg = mitigatedDamage(atk, mult, current);
         // Accrued from the server-frozen profile, never live inventory.
         const striker = units.find(u => u.id === caster.id)!;
@@ -129,7 +156,7 @@ export function applySkill(
             current.team === "ally" && withoutGuard > dmg ? { buildEvidence: `${current.name}: GUARD prevented ${withoutGuard - dmg} damage${withoutGuard >= current.hp && hp > 0 ? "; survived the blow" : ""}.` } : {}) });
         if (defeated) events.push({ type: "defeat", unitId: current.id, text: "DOWN", kind: "info" });
       } else if (spec.kind === "heal") {
-        const healed = computeHeal(spec.base ?? 0, spec.scale ?? 0, atk, current);
+        const healed = computeHeal((spec.base ?? 0) * effectScale, (spec.scale ?? 0) * effectScale, atk, current);
         if (healed > 0) {
           units = patch(units, current.id, (u) => ({ ...u, hp: Math.min(u.maxHp, u.hp + healed) }));
           events.push({ type: "heal", unitId: current.id, amount: healed, text: `+${healed}`, kind: "heal",
@@ -137,7 +164,7 @@ export function applySkill(
         }
       } else if (spec.kind === "status" && spec.status) {
         const dur = spec.duration ?? 1;
-        const val = spec.value ?? 0;
+        const val = (spec.value ?? 0) * effectScale;
         const res = applyStatus(current, spec.status, skill.id, dur, val);
         if (spec.status === "GUARD" && (caster.growth?.rulesVersion ?? 1) >= 2) {
           const existing = current.statuses.find(s => s.type === "GUARD");
@@ -151,7 +178,7 @@ export function applySkill(
           text: STATUS_LABEL[spec.status],
           kind: spec.status === "GUARD" ? "guard" : "status",
           ...(caster.team === "ally" && res.unit.statuses.some(s => s.source === skill.id && s.type === spec.status)
-            ? { buildEvidence: `${caster.name} ${skill.name}: ${STATUS_LABEL[spec.status]} applied to ${current.name} (${dur} personal turns).` } : {}),
+            ? { buildEvidence: `${caster.name} ${skill.name}: ${STATUS_LABEL[spec.status]} applied to ${current.name} (${dur} ${mode==="realtime"&&authored.realtime?"simulation seconds":"personal turns"}).` } : {}),
         });
       }
     }

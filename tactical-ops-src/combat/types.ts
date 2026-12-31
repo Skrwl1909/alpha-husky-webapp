@@ -70,7 +70,18 @@ export interface SkillEffectSpec {
   on?: "primary" | "aoe_allies" | "aoe_enemies" | "self" | "hits";
 }
 
+/** Optional authored footprint for training variants. The existing targetType
+ * still declares which unit may anchor the cast. Geometry modifies recipients,
+ * never team legality, range, or the action budget. */
+export type SkillGeometry =
+  | { shape: "cone"; length: number }
+  | { shape: "radius"; team: "ally" | "enemy" }
+  | { shape: "chain"; maxTargets: number; hopRange: number; scales: number[] };
+
 export interface SkillDef {
+  geometry?: SkillGeometry;
+  /** Mode-specific values only for explicitly authored variants. */
+  realtime?: { cooldown: number; durationScale: number };
   ignoreDisruption?: boolean;
   id: string;
   name: string;
@@ -171,6 +182,8 @@ export interface BattleEvent {
     | "cooldown"
     | "info";
   unitId?: string;
+  /** Confirmed local training area: actual resolved aim and effect cells only. */
+  trainingFootprint?: { aim: Cell; cells: Cell[] };
   /** Engine measurements for the current session, never persisted rewards. */
   buildEvidence?: string;
   text?: string;

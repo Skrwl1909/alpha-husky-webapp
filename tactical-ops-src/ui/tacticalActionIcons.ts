@@ -37,7 +37,13 @@ const SKILL_ASSET_ID: Record<string, keyof typeof ACTION_IMAGES> = {
   "u03-pack": "action_shadow_pack_support",
   "u03-pack-warden": "action_shadow_pack_support",
   "pet-bite": "action_pet_bite",
-  "pet-hamstring": "action_pet_hamstring"
+  "pet-hamstring": "action_pet_hamstring",
+  // Experimental training skills reuse the canonical action art.
+  "alpha-frostfang-sweep-training-v1": "action_alpha_rend",
+  "alpha-snare-rend-training-v1": "action_alpha_rend",
+  "cnc-frostlock-training-v1": "action_cnc_pressure",
+  "shadow-sanctuary-pulse-training-v1": "action_shadow_pack_support",
+  "pet-fracture-cascade-training-v1": "action_pet_hamstring"
 } as Record<string, keyof typeof ACTION_IMAGES>;
 
 export type TacticalActionImageId = keyof typeof ACTION_IMAGES;

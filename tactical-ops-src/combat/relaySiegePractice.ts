@@ -4,7 +4,7 @@ import { advanceToNext, applyAi, createBattle, deployHostiles, tryMove, trySkip 
 import { chooseAiAction } from "./ai";
 import { enemyActivation, legalAlliedAction, type RecoverCommand, type RecoverFrame } from "./recoverAuthority";
 import { planCoordinatedEnemy } from "./squadCoordination";
-import { selectAcceptedBattleRules, type BattleEvent, type BattleState, type Cell, type InterceptObjective } from "./types";
+import { selectAcceptedBattleRules, type BattleEvent, type BattleState, type Cell, type CombatUnit, type InterceptObjective } from "./types";
 import { selectAcceptedIntentRules, TACTICAL_VNEXT_RULESET } from "./intentContract";
 import { emptyThreatCycle, interruptLockedThreatAfterControl, markAlliedReaction, pruneInvalidThreats, type ThreatCycle } from "./intentScheduler";
 import { scaleCell } from "./battlefieldTopology";
@@ -41,7 +41,7 @@ function assault(wave:number):SpawnSpec[]{
 }
 export type RelaySiegeView={
   revision:number;wave:number;integrity:number;stopped:number;breaches:number;
-  formation:SiegeFormation;status:"ACTIVE"|"VICTORY"|"DEFEAT";battle:BattleState;
+  formation:SiegeFormation;skillTraining?:true;status:"ACTIVE"|"VICTORY"|"DEFEAT";battle:BattleState;
   threats:RecoverFrame["threats"]; nextEntry:Cell|null; nextRound:number|null; activeRunners:string[]; frames?:RecoverFrame[];
 };
 function localRules(){const rules={rulesetVersion:TACTICAL_VNEXT_RULESET};selectAcceptedBattleRules(rules);selectAcceptedIntentRules(rules);}
@@ -50,19 +50,37 @@ export class RelaySiegePractice {
   private wave=1;private integrity=SIEGE_MAX_INTEGRITY;private stopped=0;private breaches=0;
   private revision=0;private status:RelaySiegeView["status"]="ACTIVE";private frames:RecoverFrame[]=[];
   private resolved=new Set<string>();
-  constructor(private formation:SiegeFormation){
+  constructor(private formation:SiegeFormation,private trainingKit?:CombatUnit[]){
     if(formation!=="north"&&formation!=="south")throw Error("invalid_siege_formation");
     localRules();
     const allies:SpawnSpec[]=[{defId:"alpha",id:"alpha",c:2,r:2},
       {defId:"ally-02",id:"ally-02",c:2,r:formation==="north"?0:4},
       {defId:pet.defId,id:pet.defId,c:1,r:formation==="north"?4:0,unitDef:pet}];
-    this.battle=createBattle(null,[...allies,...assault(1)],{...objective(runnerId(1)),exit:relayLegacy},null,null,null,growth);
+    // The optional kit can only come from session-local specialization
+    // preparation. Keep the canonical personal snapshot and legacy board;
+    // no accepted operation, progression writer or reward API is involved.
+    if(trainingKit){
+      if(trainingKit.length!==3||trainingKit[0]?.id!=="alpha"||new Set(trainingKit.map(u=>u.id)).size!==3||
+        trainingKit.some(u=>u.team!=="ally"||u.defeated||!u.skillIds.length))throw Error("invalid_skill_training_kit");
+      this.trainingKit=structuredClone(trainingKit);
+      const deployments=trainingKit.map((u,i):SpawnSpec=>({id:u.id,defId:u.defId,c:allies[i].c,r:allies[i].r,
+        unitDef:{defId:u.defId,name:u.name,team:u.team,role:u.role,hp:u.maxHp,atk:u.atk,def:u.def,spd:u.spd,move:u.move,
+          sprite:u.sprite,attackSprite:u.attackSprite,portrait:u.portrait,skillIds:[...u.skillIds],recoverRange:u.recoverRange,
+          combatMastery:u.combatMastery,gearImpactV31:u.gearImpactV31}}));
+      this.battle=createBattle(null,[...deployments,...assault(1)],{...objective(runnerId(1)),exit:relayLegacy});
+      this.battle={...this.battle,units:this.battle.units.map(u=>{
+        const source=trainingKit.find(t=>t.id===u.id);
+        if(!source)return u;
+        return {...structuredClone(source),c:u.c,r:u.r,hp:source.maxHp,statuses:[],cooldowns:Object.fromEntries(source.skillIds.map(id=>[id,0])),
+          meter:0,hasMoved:false,hasActed:false,defeated:false,gearOffenseCarryV31:0,gearGuardCarryV31:0};
+      })};
+    }else this.battle=createBattle(null,[...allies,...assault(1)],{...objective(runnerId(1)),exit:relayLegacy},null,null,null,growth);
     this.advance();this.toPlayer();
   }
   private runners(){return this.battle.units.filter(u=>u.id.startsWith("siege-runner-")&&!u.defeated&&!this.resolved.has(u.id));}
   view(withFrames=false):RelaySiegeView{
     return {revision:this.revision,wave:this.wave,integrity:this.integrity,stopped:this.stopped,breaches:this.breaches,
-      formation:this.formation,status:this.status,battle:this.battle,threats:this.cycle.pending.map(x=>x.plan),
+      formation:this.formation,...(this.trainingKit?{skillTraining:true as const}:{}),status:this.status,battle:this.battle,threats:this.cycle.pending.map(x=>x.plan),
       activeRunners:this.runners().map(u=>u.id),nextEntry:this.wave<SIEGE_ASSAULTS?toBoard(entryLegacy[this.wave]):null,
       nextRound:this.wave<SIEGE_ASSAULTS?entryRounds[this.wave]:null,...(withFrames?{frames:this.frames}:{})};
   }

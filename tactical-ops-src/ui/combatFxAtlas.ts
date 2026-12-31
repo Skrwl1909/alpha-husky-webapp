@@ -1,5 +1,5 @@
 import { canonicalGrowthSkillId } from "../data/playerGrowth";
-import { GRID_COLS, GRID_ROWS, type BattleEvent, type CombatUnit } from "../combat/types";
+import { GRID_COLS, GRID_ROWS, type BattleEvent, type Cell, type CombatUnit } from "../combat/types";
 import { unitSkills } from "../combat/skills";
 import { confirmedSkillCue, withSkillCueFootprint, type SkillCue } from "./confirmedSkillCue";
 export const FX_ROOT = "/images/tactical_ops/combat_fx/v1/";
@@ -88,7 +88,16 @@ export function combatFxContactMs(effects: readonly CombatFx[]): number {
   if(!traveling)return 0;
   return Math.max(80,Math.round(traveling.durationMs*(combatFxTravelKind(traveling.name)==="beam"?.46:.37)));
 }
-export interface CombatFx { id:number; name:string; targetId?:string; terminal?:{c:number;r:number}; durationMs:number; actorId?:string; confirmedCue?:SkillCue; confirmedCueSibling?:boolean; from?:{c:number;r:number}; }
+export type TrainingCueKind = "sweep"|"snare"|"frostlock"|"sanctuary"|"cascade";
+export interface TrainingCue { kind:TrainingCueKind; targets:readonly string[]; footprint?:{aim:Cell;cells:readonly Cell[]}; }
+const TRAINING_CUES:Readonly<Record<string,{kind:TrainingCueKind;atlas:string;event:string}>>={
+ "alpha-frostfang-sweep-training-v1":{kind:"sweep",atlas:"alpha_rend",event:"damage"},
+ "alpha-snare-rend-training-v1":{kind:"snare",atlas:"alpha_rend",event:"SPD DOWN"},
+ "cnc-frostlock-training-v1":{kind:"frostlock",atlas:"cnc_pressure",event:"SPD DOWN"},
+ "shadow-sanctuary-pulse-training-v1":{kind:"sanctuary",atlas:"shadow_pack_guard",event:"GUARD"},
+ "pet-fracture-cascade-training-v1":{kind:"cascade",atlas:"cnc_pressure",event:"DEF DOWN"}
+};
+export interface CombatFx { id:number; name:string; targetId?:string; terminal?:{c:number;r:number}; durationMs:number; actorId?:string; confirmedCue?:SkillCue; confirmedCueSibling?:boolean; from?:{c:number;r:number}; trainingCue?:TrainingCue; }
 export function fx(name:string,id:number,targetId?:string,terminal?:{c:number;r:number}): CombatFx {
  if (!(name in DURATIONS)) throw Error("Unknown combat FX "+name);
  return {id,name,targetId,terminal,durationMs:DURATIONS[name]};
@@ -102,6 +111,25 @@ export function spriteEvents(actor:CombatUnit,skillId:string,events:readonly Bat
  const list:CombatFx[]=[];
  const add=(name:string,recipient?:string)=>list.push({ ...fx(name,id+list.length,recipient||actor.id), actorId:actor.id, from:{c:actor.c,r:actor.r} });
  const damage=recipients("damage").length>0, heal=recipients("heal").length>0;
+ // New training skills use one existing contact atlas plus a single lightweight
+ // SVG for their separately confirmed recipients. Never infer a hit from aim.
+ const training = Object.hasOwn(TRAINING_CUES,skillId)?TRAINING_CUES[skillId]:undefined;
+ if(training){
+   const targets = training.event==="damage" ? recipients("damage") :
+     [...new Set(events.filter(e=>e.type==="status"&&e.unitId&&(e.text||"").trim().toUpperCase()===training.event).map(e=>e.unitId!))];
+   // Snare's physical hit can still be confirmed even if the target is defeated
+   // before the slow was applied. The slow marker must not imply a status.
+   const physical = training.kind==="snare" ? recipients("damage") : [];
+   if(targets.length || physical.length){
+     add(training.atlas,targets[0]||physical[0]);
+     if(targets.length){
+       const footprint=events.find(e=>e.trainingFootprint)?.trainingFootprint;
+       const clipped=footprint?.cells.filter(c=>c.c>=0&&c.c<(grid?.cols??GRID_COLS)&&c.r>=0&&c.r<(grid?.rows??GRID_ROWS));
+       list[0].trainingCue={kind:training.kind,targets,...(footprint&&clipped?.length?{footprint:{aim:footprint.aim,cells:clipped}}:{})};
+     }
+   }
+   return list;
+ }
  switch(canonical){
  case "alpha-strike":if(damage)add("alpha_strike",target);break;
  case "alpha-rend":if(damage)add("alpha_rend",target);break;

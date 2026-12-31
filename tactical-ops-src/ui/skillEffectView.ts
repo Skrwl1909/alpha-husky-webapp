@@ -21,6 +21,8 @@ export function skillEffectView(skill: SkillDef, growth?: HeroGrowth, cooldown =
     : skill.targetType === "ALLY_AOE" || skill.targetType === "ENEMY_AOE" ? `Radius ${skill.radius}`
     : skill.targetType === "AREA_RADIUS" ? `Range ${skill.maxRange} · Radius ${skill.radius}`
     : `Range ${skill.minRange < skill.maxRange ? `${skill.minRange}–` : ""}${skill.maxRange}`;
+  const g = skill.geometry;
+  const shape = g?.shape === "cone" ? `Cone · ${g.length} cells` : g?.shape === "radius" ? `Target-centred ${g.team === "ally" ? "ally" : "enemy"} radius ${skill.radius}` : g?.shape === "chain" ? `Chain · ≤${g.maxTargets} enemies · hop ≤${g.hopRange} cells` : targetLabels[skill.targetType];
   const effects = skill.effects.flatMap(effect => {
     if (effect.kind === "heal") return ["Restores missing HP"];
     if (effect.kind !== "status" || !effect.status) return [];
@@ -32,7 +34,7 @@ export function skillEffectView(skill: SkillDef, growth?: HeroGrowth, cooldown =
     rank,
     discipline: growth?.discipline ?? null,
     version: growth?.rulesVersion ?? null,
-    geometry: [targetLabels[skill.targetType], reach, `Cooldown ${cooldown}T`].filter(Boolean).join(" · "),
+    geometry: [shape, reach, `Cooldown ${cooldown}T`].filter(Boolean).join(" · "),
     effects,
   };
 }
