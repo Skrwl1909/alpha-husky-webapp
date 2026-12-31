@@ -9,7 +9,7 @@ import {applyTrainingVariants,trainingVariantsFor,type TrainingVariantId,type Tr
 import {tacticalPetDef} from "../data/companion";
 import {withTacticalPetArchetype} from "../data/tacticalPetArchetypes";
 import {UNIT_DEFS} from "../data/units";
-import {defenseChallengeEnabled,stagesFor,frontierEnabled,restartChallengeCursor,challengeProgress,nextChallengeCursor,type DefenseChallengeCursor} from "../data/defenseChallenge";
+import {defenseChallengeEnabled,stageFor,challengeVersion,restartChallengeCursor,challengeProgress,nextChallengeCursor,mergeDefenseSessionRecord,newSessionChallengeCursor,type DefenseChallengeCursor,type DefenseSessionRecord,type CheckpointOrigin} from "../data/defenseChallenge";
 import {RelaySiegePractice,relaySiegePracticeEnabled,RELAY_SIEGE_PRACTICE_ID,type RelaySiegeView,type SiegeFormation} from "../combat/relaySiegePractice";
 import {emitAcceptedCombatV3} from "../ui/combatFxV3/receipt";
 import { queueLootBeat, queueRewardBeat } from "../ui/rewardPresentation";
@@ -171,9 +171,11 @@ interface UiBattle {
   resumeSquadDefense:()=>void;
   closeSquadDefense:()=>void;
   redeploySquadDefense:()=>void;
-  enableSquadDefenseChallenge:()=>void;
+  enableSquadDefenseChallenge:(origin?:CheckpointOrigin)=>void;
+  defenseSessionRecords:Partial<Record<"personal"|"loan",Record<number,DefenseSessionRecord>>>;
+  defenseRecordFor:(owned:boolean)=>DefenseSessionRecord|undefined;
   advanceSquadDefenseChallenge:()=>void;
-  restartSquadDefenseChallenge:(checkpoint?:boolean)=>void;
+  restartSquadDefenseChallenge:(checkpoint?:boolean|20|30|40|50)=>void;
   suspendedDefenseStage:number|null;
   suspendDefenseBuild:()=>void;
   resumeDefenseBuild:()=>Promise<void>;
@@ -354,8 +356,19 @@ export const useBattleStore = create<Store>((set, get) => {
   // The temporary cursor is not an accepted operation and never survives reload.
   const defenseAccountScope=()=>typeof window==="undefined"?null:(window as Window&{AHPlayerId?:{authScope?:()=>readonly unknown[]|null}}).AHPlayerId?.authScope?.()??null;
   let suspendedDefense:{challenge:DefenseChallengeCursor;ids:string[];scope:readonly unknown[]}|null=null;
+  let recordScope:readonly unknown[]|null=null;
   const sameDefenseScope=(scope:readonly unknown[])=>{const current=defenseAccountScope();return !!current&&scope[0]===current[0]&&scope[1]===current[1];};
 
+  const defenseRecordsCurrent=()=>{const scope=defenseAccountScope();return scope===null?recordScope===null:!!recordScope&&scope[0]===recordScope[0]&&scope[1]===recordScope[1];};
+  const syncDefenseRecords=()=>{if(!defenseRecordsCurrent()){recordScope=defenseAccountScope();set({defenseSessionRecords:{}});}};
+  const captureDefenseRecord=(session:SquadDefenseSession)=>{
+    if(!session.challenge)return;
+    // Never attribute a suspended/old identity's result to the new scope.
+    if(!defenseRecordsCurrent()){syncDefenseRecords();return;}
+    const key=session.personal?"personal":"loan",view=session.phase==="result"&&session.view&&"elapsedMs" in session.view?session.view:undefined;
+    const old=get().defenseSessionRecords,versionKey=session.challenge.version??1,mode=old[key]??{};
+    set({defenseSessionRecords:{...old,[key]:{...mode,[versionKey]:mergeDefenseSessionRecord(mode[versionKey],session.challenge,view)}}});
+  };
   const publishMoment = (moment: CombatMoment | null, generation: number) => {
     if (!moment || generation !== runGen) return;
     set({ combatMoment: moment });
@@ -1481,7 +1494,7 @@ export const useBattleStore = create<Store>((set, get) => {
     selectPersonalSquad:(ids)=>{
       const current=get().squadDefense;
       const roster=current?.training?.available??current?.personal?.available;
-      if(current?.phase!=="setup"||!roster||!current.map||(current.training&&!skillTrainingEnabled())||(current.challenge?.stageIndex??0)>0&&current.challenge?.version!==2||ids.length!==3||ids[0]!=="alpha"||new Set(ids).size!==3||
+      if(current?.phase!=="setup"||!roster||!current.map||(current.training&&!skillTrainingEnabled())||(current.challenge?.stageIndex??0)>0&&!current.challenge?.version||ids.length!==3||ids[0]!=="alpha"||new Set(ids).size!==3||
         !ids.every(id=>roster.some(u=>u.id===id)))return;
       if(ids.every((id,i)=>current.kit[i]?.id===id))return;
       const baseKit=ids.map(id=>roster.find(u=>u.id===id)!);
@@ -1523,16 +1536,19 @@ export const useBattleStore = create<Store>((set, get) => {
       runGen++;set({squadDefense:{...current,phase:"running"}});if(current.mode==="realtime")scheduleRealtime(true);else scheduleDefense();
     },
     closeSquadDefense:()=>{
-      if(!get().squadDefense)return;
+      const current=get().squadDefense;if(!current)return;
+      captureDefenseRecord(current);
       clearDefenseTimer();clearRealtimePresentation();runGen++;localDefense=null;localRealtime=null;recoverView=null;
       selectAcceptedBattleRules(defensePriorGrid?{rulesetVersion:TACTICAL_VNEXT_RULESET}:null);
       selectAcceptedIntentRules(defensePriorIntent?{rulesetVersion:TACTICAL_VNEXT_RULESET}:null);
       set({squadDefense:null,screen:"war-table",battle:emptyBattle(),queue:[],threats:[],currentRunKey:null,selectedMissionId:null,activeRulesetVersion:null,busy:false,banner:null,ticker:null,floats:[],consequences:[],attackingId:null,combatMoment:null,combatFx:[],enemyScene:null,pendingContactFxId:null,displayHp:{}});
     },
+    defenseSessionRecords:{},
+    defenseRecordFor:(owned)=>{const record=get().defenseSessionRecords[owned?"personal":"loan"]?.[challengeVersion()??1];return defenseRecordsCurrent()&&record?.version===challengeVersion()?record:undefined;},
     suspendedDefenseStage:null,
     suspendDefenseBuild:()=>{
       const s=get(),current=s.squadDefense,scope=defenseAccountScope();
-      if(!scope||!current?.personal||current.phase!=="setup"||current.challenge?.version!==2||!current.map||s.busy||s.progressionCommitPending||unresolvedOperation(s.progression)||s.progression?.activeRunId)return;
+      if(!scope||!current?.personal||current.phase!=="setup"||!current.challenge?.version||!current.map||s.busy||s.progressionCommitPending||unresolvedOperation(s.progression)||s.progression?.activeRunId)return;
       suspendedDefense={challenge:structuredClone(current.challenge),ids:current.kit.map(u=>u.id),scope};
       get().closeSquadDefense();
       set({suspendedDefenseStage:current.challenge.stageIndex+1});
@@ -1545,26 +1561,30 @@ export const useBattleStore = create<Store>((set, get) => {
       const current=get().squadDefense;
       if(!current?.personal||current.challenge||current.phase!=="setup")return;
       if(saved!==suspendedDefense||!sameDefenseScope(saved.scope)){get().closeSquadDefense();suspendedDefense=null;set({suspendedDefenseStage:null});return;}
-      const challenge=saved.challenge,map=stagesFor(challenge)[challenge.stageIndex].map;
+      const challenge=saved.challenge,map=stageFor(challenge)!.map;
       const roster=current.personal.available;
       const kit=saved.ids.every(id=>roster.some(u=>u.id===id))?saved.ids.map(id=>roster.find(u=>u.id===id)!):current.kit;
       const placement=rtBlankPlacement(kit);
       suspendedDefense=null;
       set({suspendedDefenseStage:null,squadDefense:{...current,challenge,map,kit,phase:"setup",view:null,placement,selected:kit[0].id,skillIndex:0},battle:rtSetupBattle(map,placement,kit),queue:[]});
     },
-    enableSquadDefenseChallenge:()=>{
+    enableSquadDefenseChallenge:(origin=0)=>{
       const current=get().squadDefense;
       if(!defenseChallengeEnabled()||current?.mode!=="realtime"||current.phase!=="setup"||current.challenge||current.training||current.map?.id!==RT_MAP_LARGE.id)return;
+      syncDefenseRecords();
+      const record=get().defenseRecordFor(!!current.personal),challenge=newSessionChallengeCursor(challengeVersion(),record,origin);
+      if(!challenge)return;
       suspendedDefense=null;set({suspendedDefenseStage:null});
-      // Exact Stage 1: no accepted map/kit change. One local challenge identity.
-      set({squadDefense:{...current,challenge:{stageIndex:0,bank:0,best:0,...(frontierEnabled()?{version:2 as const,origin:0 as const}: {})}}});
+      const map=stageFor(challenge)!.map,kit=current.kit,placement=rtBlankPlacement(kit);
+      set({squadDefense:{...current,challenge,map,kit,placement},battle:rtSetupBattle(map,placement,kit),queue:[]});
     },
     advanceSquadDefenseChallenge:()=>{
       const current=get().squadDefense,view=current?.view;
       if(!defenseChallengeEnabled()||current?.mode!=="realtime"||current.phase!=="result"||!current.challenge||!view||!("elapsedMs" in view)||view.status!=="VICTORY")return;
+      captureDefenseRecord(current);
       const challenge=nextChallengeCursor(current.challenge,view);
       if(!challenge)return;
-      const map=stagesFor(challenge)[challenge.stageIndex].map,kit=current.kit,placement=rtBlankPlacement(kit);
+      const map=stageFor(challenge)!.map,kit=current.kit,placement=rtBlankPlacement(kit);
       clearDefenseTimer();clearRealtimePresentation();runGen++;localDefense=null;localRealtime=null;
       // The exact frozen kit persists across stages; no repeat score.
       set({squadDefense:{...current,challenge,map,phase:"setup",view:null,placement,selected:kit[0].id,skillIndex:0},
@@ -1577,8 +1597,9 @@ export const useBattleStore = create<Store>((set, get) => {
       const progress=challengeProgress(current.challenge,view);
       if(!progress)return;
       // A new run discards bank; best is scoped to this in-memory practice.
+      captureDefenseRecord(current);
       const challenge=restartChallengeCursor(current.challenge,view,checkpoint);if(!challenge)return;
-      const map=stagesFor(challenge)[challenge.stageIndex].map,kit=current.kit,placement=rtBlankPlacement(kit);
+      const map=stageFor(challenge)!.map,kit=current.kit,placement=rtBlankPlacement(kit);
       clearDefenseTimer();clearRealtimePresentation();runGen++;localDefense=null;localRealtime=null;
       set({squadDefense:{...current,challenge,map,phase:"setup",view:null,placement,selected:kit[0].id,skillIndex:0},
         screen:"battle",battle:rtSetupBattle(map,placement,kit),busy:false,queue:[],ticker:null,floats:[],consequences:[],
@@ -1756,6 +1777,8 @@ export const useBattleStore = create<Store>((set, get) => {
       }
     },
     refreshIdentity: () => {
+      syncDefenseRecords();
+      if(suspendedDefense&&!sameDefenseScope(suspendedDefense.scope)){suspendedDefense=null;set({suspendedDefenseStage:null});}
       const identity = identityCache(resolvePlayerIdentity());
       set({ identity });
       const sessionAtRefresh = typeof window !== "undefined" ? (window as unknown as {__ahAlphaAccountSession?:unknown}).__ahAlphaAccountSession || null : null;

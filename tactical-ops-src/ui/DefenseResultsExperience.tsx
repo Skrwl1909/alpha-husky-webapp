@@ -7,11 +7,11 @@ import type {CombatUnit} from "../combat/types";
 import {getSkill} from "../data/skills";
 
 export const defenseResultsV2Enabled=()=>typeof window!=="undefined"&&(window as Window&{__AH_DEFENSE_RESULTS_V2__?:boolean}).__AH_DEFENSE_RESULTS_V2__!==false;
-export type DefenseResultsProgress={stage:number;total:number;cleared:number;name:string;score:number;best:number;stageScore:number;terminal:boolean;chapter?:string;checkpoint?:boolean};
+export type DefenseResultsProgress={stage:number;total:number;cleared:number;name:string;score:number;best:number;stageScore:number;terminal:boolean;chapter?:string;checkpoint?:boolean;checkpointOrigin?:number;endless?:boolean};
 type Action={label:string;onClick:()=>void;disabled?:boolean};
 export type DefenseResultsProps={
  view:RTDefenseView;kit:CombatUnit[];integrityMax:number;label:string;progress?:DefenseResultsProgress;
- primary:Action;secondary?:Action;checkpoint?:Action;fullGame?:boolean;bestLabel?:string;
+ primary:Action;secondary?:Action;checkpoint?:Action;strongholdCheckpoint?:Action;checkpoints?:Action[];fullGame?:boolean;bestLabel?:string;
 };
 const fmt=(n:number)=>n.toLocaleString("en-US");
 function classifyCasts(casts:Record<string,number>){
@@ -38,8 +38,8 @@ function debriefTip(view:RTDefenseView,kit:CombatUnit[]){
  return {title:"Adapt your formation",copy:"Inspect the wave report and move defenders toward the routes with the lowest stop rates."};
 }
 
-export function DefenseResultsExperience({view,kit,integrityMax,label,progress,primary,secondary,checkpoint,fullGame,bestLabel="PERSONAL BEST"}:DefenseResultsProps){
- const victory=view.status==="VICTORY",cleared=progress?.terminal&&progress.cleared===progress.total;
+export function DefenseResultsExperience({view,kit,integrityMax,label,progress,primary,secondary,checkpoint,strongholdCheckpoint,checkpoints,fullGame,bestLabel="PERSONAL BEST"}:DefenseResultsProps){
+ const victory=view.status==="VICTORY",cleared=victory&&progress?.terminal&&progress.cleared===progress.total;
  const tip=useMemo(()=>debriefTip(view,kit),[view,kit]);
  const [detailsOpen,setDetailsOpen]=useState(false);
  const title=cleared?"CHALLENGE CLEARED":victory?"RELAY SECURED":"DEFENSE LOST";
@@ -48,13 +48,13 @@ export function DefenseResultsExperience({view,kit,integrityMax,label,progress,p
  return <section className="dr-screen" data-outcome={victory?"victory":"defeat"} aria-label="Squad Defense debrief">
   <header className="dr-head">
    <div className="dr-emblem">{victory?<Shield aria-hidden="true" size={29}/>:<Swords aria-hidden="true" size={29}/>}</div>
-   <div className="dr-title"><span className="dr-kicker">{progress?("STAGE "+progress.stage+"/"+progress.total+" · "+progress.name+(progress.chapter?" · "+progress.chapter:"")):label}</span><h2>{title}</h2><p>{victory?"Relay defended":view.integrity<=0?"Relay breached":(view.reason??"Operation ended")} · {(view.elapsedMs/1000).toFixed(1)}s</p></div>
+   <div className="dr-title"><span className="dr-kicker">{progress?("STAGE "+progress.stage+"/"+(progress.endless?"∞":progress.total)+" · "+progress.name+(progress.chapter?" · "+progress.chapter:"")):label}</span><h2>{title}</h2><p>{victory?"Relay defended":view.integrity<=0?"Relay breached":(view.reason??"Operation ended")} · {(view.elapsedMs/1000).toFixed(1)}s</p></div>
   </header>
   {progress?<div className="dr-score">
    <div><span>{progress.checkpoint?"CHECKPOINT SCORE":"RUN SCORE"}</span><strong>{fmt(progress.score)}</strong><small>+{fmt(progress.stageScore)} this stage</small></div>
-   <div><span><Award aria-hidden="true" size={13}/> {bestLabel}</span><strong>{fmt(progress.best)}</strong><small>{progress.checkpoint?progress.cleared-10:progress.cleared}/{progress.checkpoint?progress.total-10:progress.total} stages cleared</small></div>
+   <div><span><Award aria-hidden="true" size={13}/> {bestLabel}</span><strong>{fmt(progress.best)}</strong><small>{progress.checkpoint?progress.cleared-(progress.checkpointOrigin??10):progress.cleared}{progress.endless?"":"/"+(progress.checkpoint?progress.total-(progress.checkpointOrigin??10):progress.total)} stages cleared</small></div>
   </div>:null}
-  {progress?<div className="dr-progress" aria-label={progress.cleared+" of "+progress.total+" stages cleared"}>{Array.from({length:progress.total},(_,i)=><i key={i} className={progress.checkpoint&&i<10?"":i<progress.cleared?"done":i===progress.stage-1&&progress.terminal?"failed":""}/>)}</div>:null}
+  {progress&&!progress.endless?<div className="dr-progress" aria-label={progress.cleared+" of "+progress.total+" stages cleared"}>{Array.from({length:progress.total},(_,i)=><i key={i} className={progress.checkpoint&&i<(progress.checkpointOrigin??10)?"":i<progress.cleared?"done":i===progress.stage-1&&progress.terminal?"failed":""}/>)}</div>:null}
   <div className="dr-totals">
    <div><span><Shield aria-hidden="true"/> RELAY</span><strong>{view.integrity}<small>/{integrityMax}</small></strong><div className="dr-track"><i style={{width:remainingPct+"%"}}/></div></div>
    <div><span><Crosshair aria-hidden="true"/> STOPPED</span><strong>{view.stopped}<small>/{view.total}</small></strong><div className="dr-track"><i style={{width:Math.max(0,Math.min(100,view.stopped/view.total*100))+"%"}}/></div></div>
@@ -78,6 +78,8 @@ export function DefenseResultsExperience({view,kit,integrityMax,label,progress,p
   <aside className="dr-tip"><strong>{tip.title}</strong><p>{tip.copy}</p></aside>
   <div className="dr-actions">
    <button className="t-btn t-btn-primary dr-continue" onClick={primary.onClick} disabled={primary.disabled}>{primary.label}<ArrowRight aria-hidden="true" size={19}/></button>
+   {checkpoints?.map(a=><button key={a.label} className="t-btn dr-secondary" onClick={a.onClick}>{a.label}</button>)}
+   {strongholdCheckpoint?<button className="t-btn dr-secondary" onClick={strongholdCheckpoint.onClick}>{strongholdCheckpoint.label}</button>:null}
    {checkpoint?<button className="t-btn dr-secondary" onClick={checkpoint.onClick}>{checkpoint.label}</button>:null}
    {secondary?<button className="t-btn dr-secondary" onClick={secondary.onClick} disabled={secondary.disabled}>{secondary.label}</button>:fullGame?<a className="t-btn dr-secondary dr-action-link" href="https://app.alphahusky.win" target="_blank" rel="noopener noreferrer" aria-label="Explore the full Alpha Husky">FULL GAME</a>:null}
   </div>
