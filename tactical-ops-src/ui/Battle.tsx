@@ -994,6 +994,8 @@ export function BattleScreen() {
   const rtView=rtMap&&squadDefense?.view&&"elapsedMs" in squadDefense.view?squadDefense.view:undefined;
   const gridCols=rtMap?.cols??GRID_COLS, gridRows=rtMap?.rows??GRID_ROWS;
   const projectCell=useMemo(()=>rtMap?(c:number,r:number)=>realtimeFieldPercent(c,r,rtMap):fieldPercent,[rtMap]);
+  const [squadCoverageVisible,setSquadCoverageVisible]=useState(false);
+  useEffect(()=>setSquadCoverageVisible(false),[isSetup,squadDefense?.selected,squadDefense?.skillIndex]);
   const selectedDefender=squadDefense?.kit.find(u=>u.id===squadDefense.selected);
   const selectedCell=squadDefense?.placement[squadDefense.selected];
   const coverage=useMemo(()=>selectedDefender&&selectedCell&&isSetup
@@ -1001,17 +1003,17 @@ export function BattleScreen() {
     [selectedDefender,selectedCell,isSetup,rtMap,squadDefense?.skillIndex]);
   const trainingSession=squadDefense?.training;
   const selectedSkill=isSetup&&selectedDefender?unitSkills(selectedDefender)[squadDefense.skillIndex]:undefined;
-  // The blue outline is legal geometric aim range; filled cells are only
-  // a possible footprint union, never a promise of simultaneous hits.
+  // Aimed skills show reach only: automated defense has no chosen target in setup.
+  // Untargeted skills have an exact self-centered footprint.
   const defensePreviewCells=useMemo(()=>{
     if(!coverage||!selectedDefender||!selectedCell||!selectedSkill)return [];
     const aimed=skillNeedsTargetPick(selectedSkill);
     const aimTarget={...selectedDefender,...selectedCell};
     const aim=aimed?Array.from({length:gridCols*gridRows},(_,i)=>({c:i%gridCols,r:Math.floor(i/gridCols)})).filter(cell=>inSkillRange(aimTarget,cell,selectedSkill)):[];
-    const showEffect=!aimed||selectedSkill.targetType==="AREA_RADIUS"||selectedSkill.geometry?.shape==="cone"||selectedSkill.geometry?.shape==="radius";
+    const showEffect=!aimed;
     const set=new Map<string,{c:number;r:number;aim:boolean;effect:boolean;coverage:boolean}>();
-    for(const cell of coverage.cells)set.set(cellKey(cell.c,cell.r),{...cell,aim:false,effect:showEffect,coverage:true});
-    for(const cell of aim){const key=cellKey(cell.c,cell.r),old=set.get(key);set.set(key,{...cell,aim:true,effect:old?.effect??false,coverage:old?.coverage??false});}
+    if(showEffect)for(const cell of coverage.cells)set.set(cellKey(cell.c,cell.r),{...cell,aim:false,effect:true,coverage:true});
+    for(const cell of aim){const key=cellKey(cell.c,cell.r),old=set.get(key);set.set(key,{...cell,aim:true,effect:old?.effect??false,coverage:true});}
     return [...set.values()];
   },[coverage,selectedDefender,selectedCell,selectedSkill,gridCols,gridRows]);
 
@@ -1400,8 +1402,11 @@ export function BattleScreen() {
                 {trainingAimPlan.chain||aimedSkill?.geometry?.shape==="line"?<text x={pos.x+2.6} y={pos.y-2.35} fontSize="2.7" fill="#fff" stroke="#28172d" strokeWidth=".18" paintOrder="stroke">{i+1}</text>:null}
               </g>;})}
           </svg>:null}
-          {defensePreviewCells.map(cell=>{const pos=projectCell(cell.c,cell.r);return <span key={cellKey(cell.c,cell.r)} data-defense-coverage={cell.coverage?(coverage?.support?"support":"attack"):undefined} data-defense-aim={cell.aim||undefined} data-defense-effect={cell.effect||undefined} aria-hidden="true" style={{position:"absolute",left:`${pos.x}%`,top:`${pos.y}%`,transform:"translate(-50%,-50%)",width:rtMap?`${90/(gridCols-1)*.8}%`:"6%",height:rtMap?`${65/(gridRows-1)*.8}%`:"5%",background:cell.effect?(coverage?.support?"#4de89f40":"#f3cc4940"):"transparent",border:`1px solid ${cell.aim?"#83cfe8":coverage?.support?"#4de89f":"#efcc49"}`,pointerEvents:"none",zIndex:4,borderRadius:3}}/>})}
-          {isSetup?legalDefenseCells.map(p=>{const pos=projectCell(p.c,p.r);return <button key={cellKey(p.c,p.r)} className="t-cell move" type="button" aria-label={`Deploy ${selectedDefender?.name} at ${p.c},${p.r}`} style={{left:`${pos.x}%`,top:`${pos.y}%`,...(rtMap?realtimeTouchStyle(rtMap):cellTouchStyle(p.r,GRID_COLS,GRID_ROWS))} as CSSProperties} onClick={e=>{e.stopPropagation();useBattleStore.getState().placeDefenseUnit(p.c,p.r);}}/>}):null}
+          {isSetup&&squadCoverageVisible&&wholeCoverage?<svg data-defense-squad-overlay viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" style={{position:"absolute",inset:0,width:"100%",height:"100%",pointerEvents:"none",zIndex:3}}>
+            {wholeCoverage.cells.map(cell=>{const pos=projectCell(cell.c,cell.r);return <circle key={cellKey(cell.c,cell.r)} data-defense-squad-cell cx={pos.x} cy={pos.y} r={1.15} fill="#c5a3ff" stroke="#43296d" strokeWidth=".35"/>})}
+          </svg>:null}
+          {!squadCoverageVisible&&defensePreviewCells.map(cell=>{const pos=projectCell(cell.c,cell.r);const tone=coverage?.support?"#88efb8":cell.effect?"#ff8585":"#ffcf65";return <span key={cellKey(cell.c,cell.r)} data-defense-coverage={cell.coverage?(coverage?.support?"support":"attack"):undefined} data-defense-aim={cell.aim||undefined} data-defense-effect={cell.effect||undefined} aria-hidden="true" style={{position:"absolute",left:`${pos.x}%`,top:`${pos.y}%`,transform:"translate(-50%,-50%)",width:rtMap?`${90/(gridCols-1)*.74}%`:"6%",height:rtMap?`${65/(gridRows-1)*.74}%`:"5%",boxSizing:"border-box",background:cell.effect?(coverage?.support?"#4de89f48":"#f35d6548"):"transparent",border:`1px ${cell.aim?"dashed":"solid"} ${tone}`,pointerEvents:"none",zIndex:4,borderRadius:3}}/>})}
+          {isSetup?legalDefenseCells.map(p=>{const pos=projectCell(p.c,p.r);return <button key={cellKey(p.c,p.r)} className="t-cell move" data-defense-deploy="true" type="button" aria-label={`Deploy ${selectedDefender?.name} at ${p.c},${p.r}`} style={{left:`${pos.x}%`,top:`${pos.y}%`,...(rtMap?realtimeTouchStyle(rtMap):cellTouchStyle(p.r,GRID_COLS,GRID_ROWS))} as CSSProperties} onClick={e=>{e.stopPropagation();useBattleStore.getState().placeDefenseUnit(p.c,p.r);}}/>}):null}
           {!rtMap&&Array.from({ length: GRID_COLS * GRID_ROWS }, (_, i) => {
             const c = i % GRID_COLS;
             const r = Math.floor(i / GRID_COLS);
@@ -1668,7 +1673,7 @@ export function BattleScreen() {
         {busy ? "Resolving action…" : presentation.targeting ? null
           : ticker && /not accepted|not confirmed|unavailable|cancelled|not legal|cannot act|not available|cooling down|Choose a highlighted|rejected/i.test(ticker) ? ticker : null}
       </div>
-      {squadDefense?<DefenseSquadDock session={squadDefense} coverage={coverage} wholeCoverage={wholeCoverage}/>:<footer className={`t-dock${objective?.type === "RECOVER" && !objective.completed ? " has-recovery" : ""}`} aria-label="Command dock">
+      {squadDefense?<DefenseSquadDock session={squadDefense} coverage={coverage} wholeCoverage={wholeCoverage} squadCoverageVisible={squadCoverageVisible} toggleSquadCoverage={()=>setSquadCoverageVisible(v=>!v)}/>:<footer className={`t-dock${objective?.type === "RECOVER" && !objective.completed ? " has-recovery" : ""}`} aria-label="Command dock">
         <button
           type="button"
           className="t-icon-btn"

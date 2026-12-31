@@ -73,7 +73,7 @@ export function squadLaneCoverage(kit:CombatUnit[],placement:DefensePlacement){
   for(const u of kit){const at=placement[u.id as DefenderId];if(!at)continue;
     for(const skill of defenseCoverage(u,at))if(!skill.support)for(const p of skill.cells){const key=cellKey(p.c,p.r);if(pathKeys.has(key))covered.add(key);}
   }
-  return {covered:covered.size,total:pathKeys.size};
+  return {covered:covered.size,total:pathKeys.size,cells:[...new Map(Object.values(DEFENSE_MAP.paths).flat().filter(q=>covered.has(cellKey(q.c,q.r))).map(q=>[cellKey(q.c,q.r),q])).values()]};
 }
 type Contribution={casts:Record<string,number>;directDamage:number;statusApplications:number;directStops:number};
 export type DefenseFrame={before:BattleState;battle:BattleState;events:BattleEvent[];skillId?:string;actorId?:string};

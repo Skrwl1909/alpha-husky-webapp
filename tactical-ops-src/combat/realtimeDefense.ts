@@ -119,7 +119,7 @@ export function rtDefenseCoverage(map:RTMap,unit:CombatUnit,at:Cell):DefenseCove
 export function rtSquadLaneCoverage(map:RTMap,kit:CombatUnit[],placement:RTPlacement){
  const paths=new Set(Object.values(map.paths).flat().map(K)),covered=new Set<string>();
  for(const u of kit){const at=placement[u.id];if(!at)continue;for(const sk of rtDefenseCoverage(map,u,at))if(!sk.support)for(const q of sk.cells)if(paths.has(K(q)))covered.add(K(q));}
- return {covered:covered.size,total:paths.size};
+ return {covered:covered.size,total:paths.size,cells:[...new Map(Object.values(map.paths).flat().filter(q=>covered.has(K(q))).map(q=>[K(q),q])).values()]};
 }
 const arch:Record<RTKind,EnemyArchetype>={runner:"COURIER",skirmisher:"SKIRMISHER",disruptor:"DISRUPTOR",bulwark:"BULWARK"};
 // Cells per second in milli-cells. Archetype variation is spatial, not HP inflation.

@@ -32,6 +32,17 @@ export function defenseEffectLabel(skill:SkillDef){
   return "Single target (1 per cast)";
 }
 const cssText=`
+#tacticalOpsRoot .sd-map-legend{display:flex;align-items:center;justify-content:space-between;gap:3px;color:#d7e6eb;font:600 10px/13px system-ui,sans-serif}
+#tacticalOpsRoot .sd-map-legend span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+#tacticalOpsRoot .sd-map-legend i{display:inline-block;width:10px;height:10px;box-sizing:border-box}
+#tacticalOpsRoot .sd-deploy-key{border:1px solid #8edcff;transform:rotate(45deg);width:7px!important;height:7px!important}
+#tacticalOpsRoot .sd-attack-key{border:1px dashed #ffcf65;background:#f3cc4922}
+#tacticalOpsRoot .sd-impact-key{border:1px solid #ff8585;background:#f35d6548}
+#tacticalOpsRoot .sd-support-key{border:1px dashed #88efb8;background:#4de89f22}
+#tacticalOpsRoot .sd-map-legend .sd-toggle[aria-pressed=true]{color:#e0c5ff;border-color:#c5a3ff}
+#tacticalOpsRoot .t-battle .t-cell[data-defense-deploy=true]::before{background:transparent!important;border:none!important;box-shadow:none!important}
+#tacticalOpsRoot .t-battle .t-cell[data-defense-deploy=true]::after{background:#0d273e!important;border:1px solid #8edcff!important;width:7px!important;height:7px!important;transform:translate(-50%,-50%) rotate(45deg)!important;box-shadow:0 0 0 1px #071b2d!important}
+
 #tacticalOpsRoot .t-defense-compact-dock {
   display:grid;grid-template-columns:minmax(0,1fr);gap:3px;min-width:0;
   padding:4px max(6px,var(--ah-safe-right,0px)) calc(4px + var(--t-battle-safe-bottom,0px)) max(6px,var(--ah-safe-left,0px));
@@ -128,7 +139,7 @@ const DefenseRow=memo(function DefenseRow({unit,skills,active,skillIndex,setup,p
  </div>;
 },(a,b)=>a.unit===b.unit&&a.skills===b.skills&&a.active===b.active&&a.skillIndex===b.skillIndex&&a.setup===b.setup&&a.placed===b.placed&&a.role===b.role&&a.hp===b.hp&&a.down===b.down&&a.rt===b.rt&&a.skills.every(sk=>Math.ceil(a.cd[sk.id]??0)===Math.ceil(b.cd[sk.id]??0)));
 
-export function DefenseSquadDock({session,coverage,wholeCoverage}:{session:SquadDefenseSession;coverage:DefenseCoverage|null|undefined;wholeCoverage:{covered:number;total:number}|null}){
+export function DefenseSquadDock({session,coverage,wholeCoverage,squadCoverageVisible,toggleSquadCoverage}:{session:SquadDefenseSession;coverage:DefenseCoverage|null|undefined;wholeCoverage:{covered:number;total:number}|null;squadCoverageVisible:boolean;toggleSquadCoverage:()=>void}){
  const setup=session.phase==="setup",training=session.training,rt=session.mode==="realtime";
  const [rosterOpen,setRosterOpen]=useState(false),[detailsOpen,setDetailsOpen]=useState(false);
  const roster=training?.available??session.personal?.available;
@@ -156,14 +167,15 @@ export function DefenseSquadDock({session,coverage,wholeCoverage}:{session:Squad
    </div>:null}
    {session.kit.map(unit=>{const observed=setup?undefined:session.view?.battle.units.find(u=>u.id===unit.id);
      return <DefenseRow key={unit.id} unit={unit} skills={skillsById.get(unit.id)??[]} active={session.selected===unit.id} skillIndex={session.selected===unit.id?session.skillIndex:-1} setup={setup} placed={!!session.placement[unit.id]} role={squadRoleLabel(unit,role)} hp={observed?.hp??unit.hp} cd={observed?.cooldowns??unit.cooldowns} down={!!observed?.defeated} rt={rt}/>;})}
+   {setup?<div className="sd-map-legend" aria-label="Battlefield legend"><span><i className="sd-deploy-key"/>Deploy</span><span><i className="sd-attack-key"/>Reach</span><span><i className="sd-impact-key"/>Impact</span><span><i className="sd-support-key"/>Support</span><button type="button" className="sd-toggle" aria-pressed={squadCoverageVisible} onClick={toggleSquadCoverage}>{squadCoverageVisible?"SKILL":"SQUAD MAP"}</button></div>:null}
    {setup&&selected&&skill?<div className="sd-summary">
      <div className="sd-summary-head"><strong>{skill.name}</strong>
        <button type="button" className="sd-toggle" aria-label={training?"Training variants and skill details":"Skill details"} aria-expanded={detailsOpen} onClick={()=>{setDetailsOpen(v=>!v);setRosterOpen(false);}}>{training?"VARIANTS / INFO":"SKILL INFO"}<Chevron open={detailsOpen}/></button>
      </div>
      <div className="sd-summary-copy">
-       <span className="sd-metric" data-defense-aim-label><span style={{color:"#83cfe8"}}>Aim</span> <b>{defenseAimLabel(skill)}</b> · <span style={{color:coverage?.support?"#93e0b7":"#f3cc76"}}>Effect</span> <b>{defenseEffectLabel(skill)}</b></span>
-       {coverage?<span className="sd-metric" data-defense-selected-reach>{coverage.support?"Possible ally reach "+allyHits+" placed":`Selected skill reach ${coverage.pathCells}${wholeCoverage?"/"+wholeCoverage.total:""} route tiles`}</span>:null}
-       {wholeCoverage?<span className="sd-metric" data-defense-squad-reach>Squad coverage <b>{wholeCoverage.covered}/{wholeCoverage.total}</b> possible route tiles</span>:null}
+       <span className="sd-metric" data-defense-aim-label><span style={{color:coverage?.support?"#93e0b7":"#ffcf65"}}>Aim</span> <b>{defenseAimLabel(skill)}</b> · <span style={{color:coverage?.support?"#93e0b7":"#ff8585"}}>Effect</span> <b>{defenseEffectLabel(skill)}</b></span>
+       {coverage?<span className="sd-metric" data-defense-selected-reach>{coverage.support?"Possible ally reach "+allyHits+" placed":`Possible route reach ${coverage.pathCells}${wholeCoverage?"/"+wholeCoverage.total:""} route tiles`}</span>:null}
+       {wholeCoverage?<span className="sd-metric" data-defense-squad-reach>Squad possible <b>{wholeCoverage.covered}/{wholeCoverage.total}</b> possible route tiles</span>:null}
      </div>
    </div>:null}
    {setup&&detailsOpen&&selected&&skill?<section className="sd-details" aria-label="Selected skill details">
