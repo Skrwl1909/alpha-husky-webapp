@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowLeft, ArrowRight, BookOpen, Check, Crosshair, LockKeyhole, Medal, RefreshCw, Shield, Swords, Users, Zap } from "lucide-react";
 import { useBattleStore } from "../store/battleStore";
-import { loadPersonalDefense, personalDefenseEnabled, type PersonalDefense } from "../host/realtimePersonalLoadout";
+import { loadPersonalDefense, personalDefenseEnabled, personalDefenseErrorMessage, type PersonalDefense } from "../host/realtimePersonalLoadout";
 import { canSelectLungeDoctrine, growthHero, WIDE_LUNGE, type LungeDoctrine } from "../data/playerGrowth";
 import { masteryDef, masteryRecord } from "../data/packMastery";
 import type { SquadGoal } from "./squadDevelopment";
@@ -187,8 +187,8 @@ export function CanonicalSquadManagement({initialUnit="alpha",onChoose,initialVi
       verification.current=null;
     }
     setSnapshot({roster,session});
-   }catch{
-    if(gen===generation.current&&mounted.current)setError("Confirmed account loadout unavailable. Refresh to retry.");
+   }catch(e){
+    if(gen===generation.current&&mounted.current)setError(personalDefenseErrorMessage(e));
    }finally{if(gen===generation.current&&mounted.current)setLoading(false);}
  },[]);
  useEffect(()=>{
@@ -265,7 +265,7 @@ export function CanonicalSquadManagement({initialUnit="alpha",onChoose,initialVi
   <header className="ssm-head"><div><span className="ssm-kicker">WAR TABLE / SQUAD</span><h2>Squad loadout</h2><p>{briefName?`Preparing: ${briefName}`:"Select your member and review saved abilities."}</p></div>
     {onBack&&<button className="ssm-back" aria-label={briefName?"Back to mission briefing":"Back to operations"} onClick={onBack}><ArrowLeft size={17}/><span>{briefName?"Briefing":"Operations"}</span></button>}
   </header>
-  <div className="ssm-notice"><Shield size={17}/><div><strong>Account loadout</strong><span>Saved skill choices apply to future eligible missions and your personal Squad Defense. Accepted runs keep their original confirmed loadout.</span></div></div>
+  <div className="ssm-notice"><Shield size={17}/><div><strong>Account loadout</strong><span>Skill Tree unlocks abilities and specialization paths. Mastery develops roles. Loadout equips confirmed choices for your next eligible mission. Accepted runs keep their saved build.</span></div></div>
   <nav className="ssm-roster" aria-label="Inspect squad member" style={{"--ssm-count":names.length} as CSSProperties}>
    {names.map(id=><button key={id} data-ssm-unit={id} aria-pressed={selected===id} onClick={()=>chooseUnit(id)}>
     <div className="ssm-portrait">{portraitFor(id)?<img src={portraitFor(id)} alt="" loading="lazy" onError={portraitFallback}/>:<Users size={32}/>}</div><strong>{nameFor(id)}</strong><span>{id==="alpha"?"Leader":id.startsWith("pet:")?"Equipped pet":id==="ally-02"?"Control":"Support"}</span></button>)}
@@ -283,7 +283,7 @@ export function CanonicalSquadManagement({initialUnit="alpha",onChoose,initialVi
     <div className="ssm-section-label"><strong>Saved abilities</strong><span>Personal combat profile</span></div>
     <div className="ssm-slots" aria-label="Equipped abilities">{skills.map(sk=><button key={sk.slot} data-ssm-skill={sk.id} aria-pressed={activeSkill?.slot===sk.slot} onClick={()=>setFocus(sk.slot)}>{tacticalActionImageForSkill(sk.id)?<img src={tacticalActionImageForSkill(sk.id)} alt="" loading="lazy" onError={e=>{e.currentTarget.hidden=true}}/>:<Crosshair size={23}/>}<small>{sk.slot}</small><strong>{sk.name}</strong></button>)}</div>
     {activeSkill&&<SkillDetails skill={activeSkill} unit={active}/>}
-    {alternatives.length?<div className="ssm-section-label"><strong>Saved specializations</strong><span>Native account choices</span></div>:null}
+    {alternatives.length?<div className="ssm-section-label"><strong>Saved specializations</strong><button type="button" className="ssm-refresh" onClick={()=>setView("skill-tree")}>VIEW SKILL TREE <ArrowRight size={13}/></button></div>:null}
     {alternatives.some(c=>c.kind==="lunge")?<div className="ssm-alternatives" aria-label="Lunge doctrine">{alternatives.filter(c=>c.kind==="lunge").map(c=><ChoiceCard key={c.kind+c.id} choice={c} unit={active} disabled={editBlocked} onChoose={()=>void saveChoice(c)}/>)}</div>:null}
     {alternatives.some(c=>c.kind==="mastery")?<><div className="ssm-section-label"><strong>Foundation Mastery</strong><span>One active choice</span></div><div className="ssm-alternatives" aria-label="Foundation mastery options">{alternatives.filter(c=>c.kind==="mastery").map(c=><ChoiceCard key={c.kind+c.id} choice={c} unit={active} disabled={editBlocked} onChoose={()=>void saveChoice(c)}/>)}</div></>:null}
     <p>Other member specializations, Field Rend, teammate sidegrades and advanced role choices remain in the existing Skill Tree, Mastery or mission briefing. Advanced Mastery can adapt the Foundation effects. The selected mission's confirmed profile is final.</p>
@@ -291,10 +291,10 @@ export function CanonicalSquadManagement({initialUnit="alpha",onChoose,initialVi
     {personalError?<p role="alert" className="ssm-lock">{personalError}</p>:null}
     <button type="button" className="ssm-refresh" onClick={refreshAccount} disabled={storePending||saving||loading||blockedRun}><RefreshCw size={15}/> Refresh confirmed account loadout</button>
    </>}
-  </>:view==="skill-tree"?<div className="ssm-embedded"><div className="ssm-section-label"><strong>Signal Atlas</strong><span>Existing progression</span></div>
+  </>:view==="skill-tree"?<div className="ssm-embedded"><div className="ssm-section-label"><strong>Signal Atlas</strong><span>Unlock & specialize</span></div>
     {editBlocked?<p className="ssm-readonly">Preview only until the account is ready and no operation is active.</p>:null}
-    {heroId&&progression?.playerGrowth?<SkillbookPanel key={heroId} initialHero={heroId} onClose={()=>setView("loadout")} onOpenMastery={id=>{if(id)chooseUnit(id);setView("mastery")}} embedded={false} readOnly={editBlocked}/>:heroId?<p className="ssm-empty">Confirmed Skill Tree unavailable. Refresh the War Table.</p>:<div className="ssm-empty"><strong>Companion career</strong><p>Companions develop through Pack Mastery.</p><button className="t-btn" onClick={()=>setView("mastery")}>VIEW MASTERY</button></div>}
-  </div>:<div className="ssm-embedded"><div className="ssm-section-label"><strong>Pack Mastery</strong><span>Existing career & unlocks</span></div>
+    {heroId&&progression?.playerGrowth?<SkillbookPanel key={heroId} initialHero={heroId} onClose={()=>setView("loadout")} onOpenLoadout={id=>{chooseUnit(id);if(id==="ally-02")setFocus("A2");setView("loadout")}} onOpenMastery={id=>{if(id)chooseUnit(id);setView("mastery")}} embedded={false} readOnly={editBlocked}/>:heroId?<p className="ssm-empty">Confirmed Skill Tree unavailable. Refresh the War Table.</p>:<div className="ssm-empty"><strong>Companion career</strong><p>Companions develop through Pack Mastery.</p><button className="t-btn" onClick={()=>setView("mastery")}>VIEW MASTERY</button></div>}
+  </div>:<div className="ssm-embedded"><div className="ssm-section-label"><strong>Pack Mastery</strong><span>Develop combat roles</span></div>
     {editBlocked?<p className="ssm-readonly">Preview only until the account is ready and no operation is active.</p>:null}
     {progression?<PackMasteryPanel key={selected} initialId={selected} embedded readOnly={editBlocked} onOpenGoal={!briefName&&!blockedRun?onOpenGoal:undefined} onBrowseFieldOps={!briefName&&!blockedRun?onBrowseFieldOps:undefined}/>:<p className="ssm-empty">Mastery records unavailable.</p>}
   </div>}

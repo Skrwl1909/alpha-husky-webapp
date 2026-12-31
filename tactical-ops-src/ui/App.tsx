@@ -4,7 +4,7 @@ import {DefenseResultsExperience,defenseResultsV2Enabled} from "./DefenseResults
 import DEFENSE_RESULTS_CSS from "./defenseResultsExperience.css?raw";
 import {personalDefenseEnabled} from "../host/realtimePersonalLoadout";
 import {DEFENSE_MAP,DEFENDERS,squadDefenseEnabled} from "../combat/squadDefense";
-import {realtimeDefenseEnabled,RT_MAP_LARGE} from "../combat/realtimeDefense";
+import {realtimeDefenseEnabled} from "../combat/realtimeDefense";
 import {relaySiegePracticeEnabled} from "../combat/relaySiegePractice";
 import { relaySiegeStrategyEnabled } from "./relaySiegeStrategy";
 import {TacticalArenaEntry,TacticalArena} from "./TacticalArena";
@@ -54,7 +54,7 @@ import { s3TrainingGoals, s3TrainingResults, observedBuildMoment } from "./s3Com
 import { deriveMissionPresentation, recordedResultMeaning } from "./missionPurpose";
 import { composeDirectives, supportCooldownExtra } from "../combat/missionRules";
 import { missionDirectives } from "../data/directives";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { firstSession, type FirstResultReceipt } from "../host/firstSession";
 import { ChevronRight, PawPrint, RotateCcw } from "lucide-react";
 import { useBattleStore } from "../store/battleStore";
@@ -307,24 +307,52 @@ function holdBrief(progression: FoundationProgressionState | null) {
   return { mission: resolved, copy: `${trace} · HOUND round ${round}. ${entry} entry.` };
 }
 
-type WarTableReturn = "replay" | "challenges" | "squad" | null;
+type WarTableReturn = "replay" | "challenges" | "squad" | "squad-defense" | null;
 type CareerReturn={unitId:string; view:"overview"|"mastery"};
-function SquadDefenseCard(){
+function SquadDefenseSelection(){
   const blocked=useBattleStore(s=>s.busy||s.progressionCommitPending||s.progressionStatus!=="ready"||!s.foundationCompleted||!!s.progression?.activeRunId||!!unresolvedOperation(s.progression));
+  const status=useBattleStore(s=>s.progressionStatus),foundation=useBattleStore(s=>s.foundationCompleted);
+  const busy=useBattleStore(s=>s.busy);
   const open=useBattleStore(s=>s.openSquadDefense),openRealtime=useBattleStore(s=>s.openRealtimeDefense);
   const openPersonal=useBattleStore(s=>s.openPersonalDefense),personalError=useBattleStore(s=>s.personalDefenseError);
   const personal=useBattleStore(s=>s.progression?.personalSquadDefenseV1===true)&&personalDefenseEnabled();
-  const realtime=realtimeDefenseEnabled(),baseline=squadDefenseEnabled(),challenge=defenseChallengeEnabled();
-  const openChallenge=async(owned:boolean)=>{if(!defenseChallengeEnabled())return;if(owned)await openPersonal();else openRealtime();useBattleStore.getState().enableSquadDefenseChallenge();};
-  if(!baseline&&!realtime)return null;
-  return <section className="t-panel t-wt-section" aria-label="Relay Siege Squad Defense">
-    <span className="t-kicker">SPECIAL OPS · TRAINING · NO REWARDS</span><h2 className="t-title">RELAY SIEGE · SQUAD DEFENSE</h2>
-    {realtime?<><p>Plan your defense, hold positions and watch the squad fight together in real time.</p>
-    <p>Standard loan kit · {RT_MAP_LARGE.cols}×{RT_MAP_LARGE.rows} battlefield · Session only</p>
-    {personal?<><button className="t-btn t-btn-primary" disabled={blocked} onClick={openPersonal}>DEPLOY YOUR SQUAD</button><p>Current hero, gear, mastery and equipped pet · No rewards</p>{personalError?<p role="alert">{personalError}</p>:null}</>:null}
-    <button className={`t-btn ${personal?"":"t-btn-primary"}`} disabled={blocked} onClick={openRealtime}>PLAN REAL-TIME DEFENSE</button>{challenge?<><p>Challenge practice · 5 battlefields · 10 stages · session score only</p><button className="t-btn" disabled={blocked} onClick={()=>void openChallenge(false)}>PLAN 10-STAGE CHALLENGE</button>{personal?<button className="t-btn" disabled={blocked} onClick={()=>void openChallenge(true)}>YOUR SQUAD CHALLENGE</button>:null}</>:null}</>:null}
-    {baseline?realtime?<button className="t-btn" disabled={blocked} onClick={open}>PLAN SQUAD DEFENSE · V1</button>:<><p>Place Alpha, CNC and Pup on defensive cells. They hold their positions and fight automatically as three enemy lanes approach the relay.</p><p>Standard loan kit · Three waves · Session only</p><button className="t-btn t-btn-primary" disabled={blocked} onClick={open}>PLAN SQUAD DEFENSE</button></>:null}
-    {blocked?<p role="status">Finish or resolve your active operation first.</p>:null}
+  const realtime=realtimeDefenseEnabled(),baseline=squadDefenseEnabled(),challenge=defenseChallengeEnabled(),classicRelay=relaySiegePracticeEnabled();
+  const [trainingOpen,setTrainingOpen]=useState(!personal);
+  const openChallenge=async(owned:boolean)=>{
+    if(!defenseChallengeEnabled())return;
+    const before=useBattleStore.getState();
+    if(before.busy||before.progressionCommitPending||before.screen!=="war-table"||before.squadDefense||before.siegePractice)return;
+    if(owned)await openPersonal();else openRealtime();
+    const state=useBattleStore.getState();
+    if(state.screen==="battle"&&state.squadDefense?.mode==="realtime"&&state.squadDefense.phase==="setup"&&Boolean(state.squadDefense.personal)===owned)
+      state.enableSquadDefenseChallenge();
+  };
+  return <section aria-label="Squad Defense mode selection">
+    {realtime?<section className="t-panel t-wt-section" aria-label="Your squad defense">
+      <span className="t-kicker">YOUR SQUAD</span><h2 className="t-title">DEFEND THE RELAY</h2>
+      <p>Lead your hero, squad and equipped companion. Plan the formation, then watch your team's abilities work together.</p>
+      <p>Session only · No rewards or account progress recorded.</p>
+      {personal?<>{challenge?<button className="t-btn t-btn-primary" disabled={blocked} onClick={()=>void openChallenge(true)}>YOUR SQUAD CHALLENGE</button>:null}
+        {challenge?<p>10 stages across 5 battlefields · Build your session score.</p>:null}
+        <button className={`t-btn ${challenge?"":"t-btn-primary"}`} disabled={blocked} onClick={openPersonal}>DEPLOY YOUR SQUAD</button>
+        <p>One battlefield · Test your formation.</p>
+        {personalError?<p role="alert">{personalError}</p>:null}
+      </>:<p role="status">Your account squad is unavailable for defense right now. You can use a training squad below.</p>}
+    </section>:null}
+    {realtime?<details className="t-panel t-wt-section t-detail" aria-label="Training squad options" open={trainingOpen} onToggle={e=>setTrainingOpen(e.currentTarget.open)}>
+      <summary style={{minHeight:44,paddingBlock:12,cursor:"pointer",boxSizing:"border-box"}}>USE A TRAINING SQUAD</summary>
+      <p>Practice with Alpha, CNC and Pup. Your account squad and progress stay unchanged.</p>
+      <button className="t-btn" disabled={blocked} onClick={openRealtime}>PLAN REAL-TIME DEFENSE</button>
+      {challenge?<button className="t-btn" disabled={blocked} onClick={()=>void openChallenge(false)}>PLAN 10-STAGE CHALLENGE</button>:null}
+    </details>:null}
+    {baseline||classicRelay?<details className="t-panel t-wt-section t-detail" aria-label="Classic defense exercises" open={!realtime||undefined}>
+      <summary style={{minHeight:44,paddingBlock:12,cursor:"pointer",boxSizing:"border-box"}}>CLASSIC DEFENSE EXERCISES</summary>
+      <p>Practice earlier defense rules with the training squad. No account progress or rewards.</p>
+      {baseline?<button className="t-btn" disabled={blocked} onClick={open}>PLAN SQUAD DEFENSE</button>:null}
+      {classicRelay?<RelaySiegePracticeCard/>:null}
+    </details>:null}
+    {!realtime&&!baseline&&!classicRelay?<p className="t-wtv2-empty" role="status">Squad Defense is not available right now.</p>:null}
+    {blocked?<p className="t-wtv2-empty" role="status">{status!=="ready"?"Confirm account state before deploying.":!foundation?"Complete Tactical Foundation to unlock deployment.":busy?"Preparing your squad…":"Finish or resolve your active operation first."}</p>:null}
   </section>;
 }
 function SquadDefenseResults(){
@@ -353,14 +381,11 @@ function RelaySiegePracticeCard(){
   const blocked=useBattleStore(s=>s.busy||s.progressionCommitPending||s.progressionStatus!=="ready"||!s.foundationCompleted||!!s.progression?.activeRunId||!!unresolvedOperation(s.progression));
   const start=useBattleStore(s=>s.openRelaySiegePractice);
   if(!relaySiegePracticeEnabled())return null;
-  return <section className="t-panel t-wt-section" aria-label="Relay Siege defense">
-    <span className="t-kicker">TRAINING · NO REWARDS</span><h2 className="t-title">RELAY SIEGE · DEFENSE</h2>
-    <p>Three incoming assaults. Stop runners before they reach the relay. Two breaches fail the defense.</p>
-    <p>Standard Alpha, CNC and Pup loan kit. Session only; no loot or progression.</p>
-    <button className="t-btn t-btn-primary" disabled={blocked} onClick={()=>start("north")}>DEPLOY · CNC NORTH</button>
-    <button className="t-btn" disabled={blocked} onClick={()=>start("south")}>DEPLOY · CNC SOUTH</button>
-    {blocked?<p role="status">Finish or resolve any active operation first.</p>:null}
-  </section>;
+  return <div aria-label="Formation practice">
+    <p>Formation practice · Stop runners before they reach the relay.</p>
+    <button className="t-btn" disabled={blocked} onClick={()=>start("north")}>CNC NORTH</button>
+    <button className="t-btn" disabled={blocked} onClick={()=>start("south")}>CNC SOUTH</button>
+  </div>;
 }
 function RelaySiegePracticeResults(){
   const view=useBattleStore(s=>s.siegePractice);
@@ -806,7 +831,6 @@ function WarTable({openArena, returnTarget,careerReturn,onCareerBrief}:{openAren
         })() : <p role="status">{careerEmptyReason(progression)}</p>}
         </> : null}
         <WarTableCategories onBrowse={browseCategory} />
-        <><SquadDefenseCard/><RelaySiegePracticeCard/></>
         <TacticalArenaEntry key="arena-command" capable={progression?.tacticalArenaV1===true} command onOpen={openArena}/>
         {progression?.equippedPet && getHost().openPetArena ? <section className="t-panel t-field-contract" aria-label="Equipped companion">
           <div className="t-kicker">EQUIPPED COMPANION</div>
@@ -893,7 +917,7 @@ function WarTable({openArena, returnTarget,careerReturn,onCareerBrief}:{openAren
         {deckTab === "missions" ? <div className="t-command-pane" aria-label="Operations and field missions">
         {operationCategory ? <WarTableCategoryHeading category={operationCategory} onBack={() => browseCategory(null)} />
           : <WarTableCategories onBrowse={browseCategory} destination />}
-        {!operationCategory?<><SquadDefenseCard/><RelaySiegePracticeCard/></>:null}
+        {operationCategory==="squad-defense"?<SquadDefenseSelection/>:null}
         {showCampaign ? <>
         {operationCategory === "campaign" && !operation && !deadRelay && !acceptedChapter && !offer ? <p className="t-wtv2-empty" role="status">Campaign status is unavailable. Refresh the War Table to try again.</p> : null}
         {operation ? <section className="t-panel t-wt-section" aria-label="Broken Signal story campaign">
@@ -2354,6 +2378,12 @@ export function TacticalApp({defense,arenaEntry}:{defense?:{state:ArenaState; id
   const lastHowl = useBattleStore((s) => s.lastHowl);
   const siegePractice=useBattleStore(s=>s.siegePractice);
   const squadDefense=useBattleStore(s=>s.squadDefense);
+  // The defense screen uses its existing close actions. On its next War Table
+  // mount, return to the mode selector without storing a new navigation route
+  // in the combat store or changing any accepted-operation behavior.
+  const previousDefenseScreen=useRef(false);
+  const inDefense=!!(squadDefense||siegePractice);
+  useLayoutEffect(()=>{previousDefenseScreen.current=inDefense&&(screen==="battle"||screen==="results");},[inDefense,screen]);
   const selectSkill = useBattleStore((s) => s.selectSkill);
   const skipTurn = useBattleStore((s) => s.skipTurn);
   const muted = useBattleStore((s) => s.muted);
@@ -2394,7 +2424,7 @@ export function TacticalApp({defense,arenaEntry}:{defense?:{state:ArenaState; id
       {receipt?.confirmed ? <RecordedFirstResult receipt={receipt} /> : <>
       {screen === "hub" ? <Hub /> : null}
       {screen === "war-table" ? arena ? <TacticalArena key={arena===defense?.state?defense.id:"arena"} initial={arena}
-        defense={arena===defense?.state?defense:undefined} onExit={()=>setArena(null)}/> : <WarTable openArena={setArena} returnTarget={returnTarget} careerReturn={careerReturn} onCareerBrief={setCareerOrigin}/> : null}
+        defense={arena===defense?.state?defense:undefined} onExit={()=>setArena(null)}/> : <WarTable openArena={setArena} returnTarget={returnTarget??(previousDefenseScreen.current?"squad-defense":null)} careerReturn={careerReturn} onCareerBrief={setCareerOrigin}/> : null}
       {screen === "brief" ? useBattleStore.getState().selectedMissionId===COUNTERSTRIKE_ID ? <CounterstrikeBrief/> : <Brief careerOrigin={careerOrigin} onCareerBack={backToCareer} onReviewMastery={reviewUnitMastery}/> : null}
       {screen === "battle" ? <><BattleScreen />{!replayOp03?<><DeadAirArrival key={"dead:"+useBattleStore.getState().currentRunKey}/><C1ArrivalCinematic key={useBattleStore.getState().currentRunKey}/></>:null}</> : null}
       {screen === "sector" ? <Sector /> : null}

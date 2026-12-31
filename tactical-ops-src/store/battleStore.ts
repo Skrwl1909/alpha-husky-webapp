@@ -1,6 +1,6 @@
 import {SquadDefense,SQUAD_DEFENSE_ID,squadDefenseEnabled,DEFENDERS,blankPlacement,legalPlacement,defenseSetupBattle,defenseKit,type DefenderId,type DefensePlacement,type DefenseView} from "../combat/squadDefense";
 import {RealtimeDefense,REALTIME_DEFENSE_ID,realtimeDefenseEnabled,RT_MAP_LARGE,RT_TICK_MS,rtBlankPlacement,rtLegalPlacement,rtDefenseKit,rtSetupBattle,type RTMap,type RTDefenseView,type RTPlacement} from "../combat/realtimeDefense";
-import {loadPersonalDefense,personalDefenseEnabled,type PersonalDefense} from "../host/realtimePersonalLoadout";
+import {loadPersonalDefense,personalDefenseEnabled,personalDefenseErrorMessage,type PersonalDefense} from "../host/realtimePersonalLoadout";
 import {defenseChallengeEnabled,stages as challengeStages,challengeProgress,nextChallengeCursor,type DefenseChallengeCursor} from "../data/defenseChallenge";
 import {RelaySiegePractice,relaySiegePracticeEnabled,RELAY_SIEGE_PRACTICE_ID,type RelaySiegeView,type SiegeFormation} from "../combat/relaySiegePractice";
 import {emitAcceptedCombatV3} from "../ui/combatFxV3/receipt";
@@ -1370,7 +1370,7 @@ export const useBattleStore = create<Store>((set, get) => {
           screen:"battle",battle,queue:[],threats:[],currentRunKey:REALTIME_DEFENSE_ID,selectedMissionId:REALTIME_DEFENSE_ID,selectedSquadIds:[],
           activeRulesetVersion:TACTICAL_VNEXT_RULESET,lastHowl:null,chapterMode:false,selectedTrialLevel:null,currentFieldContext:null,busy:false,banner:null,ticker:null,
           floats:[],consequences:[],attackingId:null,lastActionSkillId:null,impactId:null,combatMoment:null,s3CombatProof:null,combatFx:[],enemyScene:null,pendingContactFxId:null,displayHp:{}});
-      }catch{if(g===runGen)set({busy:false,personalDefenseError:"Your current loadout is unavailable. Retry or use the standard training squad."});}
+      }catch(error){if(g===runGen)set({busy:false,personalDefenseError:personalDefenseErrorMessage(error)});}
     },
     selectPersonalSquad:(ids)=>{
       const current=get().squadDefense;

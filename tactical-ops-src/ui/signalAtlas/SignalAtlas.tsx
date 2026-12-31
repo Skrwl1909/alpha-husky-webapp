@@ -88,7 +88,7 @@ function DoctrineFootprint({ wide, centered, range }: { wide: boolean; centered:
   </div>;
 }
 
-export function LegacySignalAtlas({ onClose, onOpenMastery, target, initialHero, embedded=false, readOnly=false }: { onClose: () => void; onOpenMastery?: (hero?:HeroId) => void; target?: ReturnType<typeof availableAtlasUpgrade>; initialHero?:HeroId;embedded?:boolean;readOnly?:boolean }) {
+export function LegacySignalAtlas({ onClose, onOpenLoadout, onOpenMastery, target, initialHero, embedded=false, readOnly=false }: { onClose: () => void; onOpenLoadout?: (hero:HeroId)=>void; onOpenMastery?: (hero?:HeroId) => void; target?: ReturnType<typeof availableAtlasUpgrade>; initialHero?:HeroId;embedded?:boolean;readOnly?:boolean }) {
   const progression = useBattleStore(s=>s.progression);
   const growth = progression?.playerGrowth;
   const progressionPending = useBattleStore(s=>s.progressionCommitPending);
@@ -142,7 +142,8 @@ export function LegacySignalAtlas({ onClose, onOpenMastery, target, initialHero,
   const lastHowlActive = progression?.lastHowl?.status === "ACTIVE";
   const growthLocked = activeRun || lastHowlActive;
   const doctrineLocked = growthLocked || readOnly;
-  const showDoctrine = heroId === "ally-02" && sector.id === "pursuit" && progression?.lungeDoctrineAvailable && hero;
+  const showDoctrine = heroId === "ally-02" && sector.id === "pursuit" && hero;
+  const doctrineSupported=progression?.lungeDoctrineAvailable===true;
   useEffect(()=>{if(doctrineStage && !showDoctrine)setDoctrineStage(false);},[doctrineStage,showDoctrine]);
   const doctrineEligible = canSelectLungeDoctrine(hero ?? undefined);
   const node=selection && sector.skillIds.includes(selection.skillId)
@@ -324,8 +325,13 @@ export function LegacySignalAtlas({ onClose, onOpenMastery, target, initialHero,
       setFeedback({kind:"error",text:"The reset receipt could not be verified. Check the refreshed build."});
     } finally {mutation.current=false;setSaving(false);}
   }
+  function openLungeSpecialization(){
+    if(unavailable)return;
+    changeHero("ally-02");setSectorId("pursuit");setView("sector");setDoctrineStage(true);
+    requestAnimationFrame(()=>doctrineRef.current?.scrollIntoView({block:"start",behavior:"instant"}));
+  }
   async function commitDoctrine(choice: LungeDoctrine) {
-    if(readOnly)return;
+    if(readOnly||!doctrineSupported||!doctrineEligible||doctrineLocked||unavailable||offline)return;
     setDoctrineFeedback("");
     const recorded = await saveDoctrine(choice);
     setDoctrineFeedback(recorded ? "Server recorded. Applies to the next accepted run."
@@ -377,7 +383,7 @@ export function LegacySignalAtlas({ onClose, onOpenMastery, target, initialHero,
         <h2>SIGNAL ATLAS</h2></div>
       <div className="tsa-header-actions">
         <div className="tsa-points" aria-label={!offline?`${points} unspent skill points`:"Points unavailable"}><strong>{offline?"—":points}</strong><small>POINTS<br/>AVAILABLE</small></div>
-        {!embedded&&<button type="button" className="tsa-immersive-close" onClick={onClose} disabled={unavailable} aria-label="Close Signal Atlas"><span aria-hidden="true">✕</span><small>EXIT</small></button>}
+        {!embedded&&<button type="button" className="tsa-immersive-close" onClick={()=>onOpenLoadout?onOpenLoadout(heroId):onClose()} disabled={unavailable} aria-label="Close Signal Atlas"><span aria-hidden="true">✕</span><small>{onOpenLoadout?"LOADOUT":"EXIT"}</small></button>}
       </div>
     </header>
     {!embedded&&!alpha && squad}
@@ -391,6 +397,7 @@ export function LegacySignalAtlas({ onClose, onOpenMastery, target, initialHero,
       {onOpenMastery && <button type="button" onClick={()=>onOpenMastery(heroId)} disabled={unavailable}>PACK MASTERY</button>}
       <button type="button" className="tsa-nav-sync" onClick={()=>void refresh()} disabled={unavailable} aria-label="Refresh Tactical Ops">↻ SYNC</button>
     </div>
+    {!embedded&&!doctrineStage&&<button type="button" className="tsa-doctrine-jump" data-lunge-jump="legacy" onClick={openLungeSpecialization} disabled={unavailable}><span><b>CNC · HEAVY / WIDE LUNGE</b><small>PURSUER · LUNGE RANK I · 0 POINTS TO SWITCH</small></span><span aria-hidden="true">↗</span></button>}
     {view==="atlas" && alpha ? <div className="tsa-alpha-overview" aria-label="Alpha Overview">
       {forge}
       <p className="tsa-path-explain">{PATH_EXPLANATIONS[chosenPath]} {hero?.discipline
@@ -537,18 +544,18 @@ export function LegacySignalAtlas({ onClose, onOpenMastery, target, initialHero,
         {doctrineStage && <button type="button" className="tsa-doctrine-back" disabled={unavailable} onClick={()=>setDoctrineStage(false)}>← BACK TO SKILL TREE</button>}
         <div className="tsa-doctrine-heading"><div><span className="tsa-eyebrow">PURSUIT / A2 LUNGE</span><h3>LUNGE FIELD DOCTRINE</h3><p>Two tactics. One saved choice. <strong>0 skill points</strong> to switch.</p></div><span className="tsa-doctrine-insignia" aria-hidden="true">⌁</span></div>
         <p className="tsa-doctrine-requirement">{doctrineEligible ? "✓ PURSUER LUNGE RANK I UNLOCKED" : "◈ REQUIRES PURSUER LUNGE RANK I"} <span>· Applies to your next accepted run</span></p>
-        {doctrineLocked && <p role="status">Finish the active run to switch.</p>}
+        {!doctrineSupported?<p role="status">Specialization switching is not available for this account.</p>:doctrineLocked?<p role="status">{readOnly?"Read-only preview. Return to War Table to change your build.":"Finish the active run to switch."}</p>:null}
         <div className="tsa-doctrine-choices">
         {(["heavy", WIDE_LUNGE] as const).map(choice => {
-          const selected = (hero.lungeDoctrine ?? "heavy") === choice;
-          const previewHero = { ...hero, discipline: "pursuer" as const,
+          const selected = doctrineEligible && (hero.lungeDoctrine ?? "heavy") === choice;
+          const previewHero = { ...hero, rulesVersion:Math.max(2,hero.rulesVersion??1) as 2|3, discipline: "pursuer" as const,
             ranks: { ...hero.ranks, "u02-burst": hero.ranks["u02-burst"] || 1 },
             lungeDoctrine: choice === WIDE_LUNGE ? WIDE_LUNGE : undefined };
           const skill = resolveGrowthSkill(growthPreviewBase("u02-burst", progression), previewHero);
           const damage = skill.effects.find(item => item.kind === "damage")?.multiplier;
           const wide = choice === WIDE_LUNGE;
           const centered = wide && skill.targetType === "ENEMY_AOE";
-          const locked = !doctrineEligible || doctrineLocked || unavailable || offline;
+          const locked = !doctrineSupported || !doctrineEligible || doctrineLocked || unavailable || offline;
           const title = wide ? "Wide Lunge" : "Heavy Lunge";
           return <div className={`tsa-doctrine-option ${wide ? "is-wide" : "is-heavy"} ${selected ? "is-selected" : ""}`} key={choice}>
             <button type="button" className="tsa-doctrine-card" aria-label={`${title}${selected ? " · Selected" : ""}`} aria-pressed={selected}
@@ -557,7 +564,7 @@ export function LegacySignalAtlas({ onClose, onOpenMastery, target, initialHero,
               <span className="tsa-doctrine-specs"><span>{wide ? centered ? "AROUND CNC" : "ADJACENT AIM" : `RANGE ${skill.maxRange}`}</span><span>{typeof damage === "number" ? `${Math.round(damage*100)}%` : "—"} · {wide ? "AREA" : "SINGLE"}</span></span>
               <DoctrineFootprint wide={wide} centered={centered} range={skill.maxRange}/>
               <span className="tsa-doctrine-card-desc">{wide ? skill.desc : "Hit one priority enemy harder. Trade away the area coverage of Wide Lunge."}</span>
-              <span className="tsa-doctrine-card-footer">{selected ? "CURRENTLY SAVED" : !doctrineEligible ? "UNLOCK WITH PURSUER LUNGE RANK I" : doctrineLocked ? "COMPLETE CURRENT RUN TO SWITCH" : unavailable ? "WAITING FOR SERVER" : "SELECT DOCTRINE · FREE"}</span>
+              <span className="tsa-doctrine-card-footer">{selected ? "CURRENTLY SAVED" : !doctrineSupported ? "UNAVAILABLE FOR THIS ACCOUNT" : !doctrineEligible ? "UNLOCK WITH PURSUER LUNGE RANK I" : doctrineLocked ? "COMPLETE CURRENT RUN TO SWITCH" : unavailable ? "WAITING FOR SERVER" : "SELECT DOCTRINE · FREE"}</span>
             </button>
           </div>;
         })}

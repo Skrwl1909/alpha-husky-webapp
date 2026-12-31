@@ -1,7 +1,7 @@
 /** Versioned authenticated read-only loadout for session-local practice.
  * Never derive combat power from the DOM, stale progression or an accepted mission.
  */
-import {request} from "./foundationProgression";
+import {request,FoundationProgressionError} from "./foundationProgression";
 import {parseCombatProfileV2} from "../combat/combatProfile";
 import {applyRunCombatProfile,parseCombatProfileV3} from "../combat/combatProfileV3";
 import {parseFrozenPower,workerProfile} from "../combat/frozenPowerWorker";
@@ -62,6 +62,43 @@ export function parsePersonalDefense(raw:unknown,baseIdentity:PlayerIdentity):Pe
  const gearNames={strength:"STR",agility:"AGI",defense:"DEF",vitality:"VIT",intelligence:"INT",luck:"LCK"};
  const gearSummary=Object.entries(v2.alpha.gear).filter(([,n])=>n!==0).map(([k,n])=>(n>0?"+":"")+n+" "+gearNames[k as keyof typeof gearNames]).join(" · ");
  return{available,identity,petRole:role??null,alphaLevel:v2.alpha.level,gearSummary,accountRevision:growth.revision};
+}
+/** Show only known reason codes. Never expose a response body, account ID,
+ * equipment values, server message or stack in a player-facing diagnostic. */
+export function personalDefenseFailureCode(error:unknown):string {
+ const code=error instanceof FoundationProgressionError?error.code:
+  error instanceof Error?error.message:"";
+ switch(code){
+  case "mission_run_active":case "growth_run_active":case "mastery_run_active":
+  case "mission_locked":case "tactical_settlement_pending":case "strict_v2_unavailable":
+  case "pet_unavailable":case "personal_defense_unavailable":case "progression_unavailable":
+  case "unauthorized":case "http_401":case "http_403":case "http_404":case "http_409":
+  case "http_500":case "http_502":case "http_503":case "http_504":case "invalid_request":
+  case "internal_error":case "progression_request_failed":case "invalid_progression_response":
+  case "progression_state_malformed":case "invalid_personal_loadout":case "invalid_personal_profile":
+  case "invalid_personal_roster":case "invalid_personal_pet_role":case "invalid_personal_identity":
+  case "invalid_personal_art":case "invalid_personal_field_rend":case "invalid_personal_commander_option":
+  case "invalid_personal_sidegrade":case "invalid_combat_profile_v2":case "invalid_combat_profile_v3":
+  case "invalid_frozen_power":case "invalid_power_initiative":case "combat_profile_version_mismatch":
+  case "combat_pet_mismatch":case "combat_squad_mismatch":case "invalid_growth_snapshot":
+  case "invalid_growth_hero":case "invalid_growth_discipline":case "invalid_growth_ranks":
+  case "invalid_growth_respec":case "invalid_growth_rank":case "invalid_pack_link":
+  case "invalid_blood_scent":case "invalid_lunge_doctrine":case "invalid_atlas_nodes":
+   return code;
+  default:return "projection_error";
+ }
+}
+export function personalDefenseErrorMessage(error:unknown):string {
+ const code=personalDefenseFailureCode(error);
+ const reason=code==="mission_run_active"||code==="growth_run_active"||code==="mastery_run_active"?
+  "Finish or resolve your active operation first.":
+  code==="tactical_settlement_pending"?"Finish the pending operation settlement first.":
+  code==="mission_locked"?"Complete Foundation to access your account loadout.":
+  code==="pet_unavailable"?"The equipped companion could not be confirmed by the server.":
+  ["unauthorized","http_401","http_403"].includes(code)?"Reopen the app to restore your account session.":
+  code==="strict_v2_unavailable"?"The server cannot confirm your saved account right now.":
+  "Refresh to retry.";
+ return "Confirmed account loadout unavailable. "+reason+" ["+code+"]";
 }
 export async function loadPersonalDefense(baseIdentity:PlayerIdentity):Promise<PersonalDefense>{
  const response=await request("/webapp/tactical-foundation/realtime-personal-loadout");
