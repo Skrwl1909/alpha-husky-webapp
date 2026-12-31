@@ -88,7 +88,7 @@ export function combatFxContactMs(effects: readonly CombatFx[]): number {
   if(!traveling)return 0;
   return Math.max(80,Math.round(traveling.durationMs*(combatFxTravelKind(traveling.name)==="beam"?.46:.37)));
 }
-export type TrainingCueKind = "sweep"|"snare"|"frostlock"|"sanctuary"|"cascade";
+export type TrainingCueKind = "sweep"|"snare"|"frostlock"|"sanctuary"|"cascade"|"dominance"|"piercing"|"spirit-link"|"guardian-ready"|"guardian-hit";
 export interface TrainingCue { kind:TrainingCueKind; targets:readonly string[]; footprint?:{aim:Cell;cells:readonly Cell[]}; }
 const TRAINING_CUES:Readonly<Record<string,{kind:TrainingCueKind;atlas:string;event:string}>>={
  "alpha-frostfang-sweep-training-v1":{kind:"sweep",atlas:"alpha_rend",event:"damage"},
@@ -100,7 +100,15 @@ const TRAINING_CUES:Readonly<Record<string,{kind:TrainingCueKind;atlas:string;ev
  "shadow-sanctuary-pulse-training-v1":{kind:"sanctuary",atlas:"shadow_pack_guard",event:"GUARD"},
  "shadow-sanctuary-pulse-v1":{kind:"sanctuary",atlas:"shadow_pack_guard",event:"GUARD"},
  "pet-fracture-cascade-training-v1":{kind:"cascade",atlas:"cnc_pressure",event:"DEF DOWN"},
- "pet-fracture-cascade-v1":{kind:"cascade",atlas:"cnc_pressure",event:"DEF DOWN"}
+ "pet-fracture-cascade-v1":{kind:"cascade",atlas:"cnc_pressure",event:"DEF DOWN"},
+ "alpha-dominance-v1":{kind:"dominance",atlas:"alpha_howl",event:"ATK DOWN"},
+ "alpha-dominance-training-v1":{kind:"dominance",atlas:"alpha_howl",event:"ATK DOWN"},
+ "cnc-piercing-advance-v1":{kind:"piercing",atlas:"cnc_lunge",event:"damage"},
+ "cnc-piercing-advance-training-v1":{kind:"piercing",atlas:"cnc_lunge",event:"damage"},
+ "shadow-spirit-link-v1":{kind:"spirit-link",atlas:"shadow_mend",event:"heal"},
+ "shadow-spirit-link-training-v1":{kind:"spirit-link",atlas:"shadow_mend",event:"heal"},
+ "pet-pack-guardian-v1":{kind:"guardian-ready",atlas:"shadow_pack_guard",event:"guardian-prepared"},
+ "pet-pack-guardian-training-v1":{kind:"guardian-ready",atlas:"shadow_pack_guard",event:"guardian-prepared"}
 };
 export interface CombatFx { id:number; name:string; targetId?:string; terminal?:{c:number;r:number}; durationMs:number; actorId?:string; confirmedCue?:SkillCue; confirmedCueSibling?:boolean; from?:{c:number;r:number}; trainingCue?:TrainingCue; }
 export function fx(name:string,id:number,targetId?:string,terminal?:{c:number;r:number}): CombatFx {
@@ -121,6 +129,8 @@ export function spriteEvents(actor:CombatUnit,skillId:string,events:readonly Bat
  const training = Object.hasOwn(TRAINING_CUES,skillId)?TRAINING_CUES[skillId]:undefined;
  if(training){
    const targets = training.event==="damage" ? recipients("damage") :
+     training.event==="heal"?recipients("heal"):
+     training.event==="guardian-prepared"?[...new Set(events.filter(e=>e.type==="status"&&e.unitId&&e.guardianReaction==="prepared"&&e.guardianSourceId===actor.id).map(e=>e.unitId!))]:
      [...new Set(events.filter(e=>e.type==="status"&&e.unitId&&(e.text||"").trim().toUpperCase()===training.event).map(e=>e.unitId!))];
    // Snare's physical hit can still be confirmed even if the target is defeated
    // before the slow was applied. The slow marker must not imply a status.
@@ -162,6 +172,12 @@ export function spriteEvents(actor:CombatUnit,skillId:string,events:readonly Bat
    const resolved = actor.skillIds && (cue.kind==="howl"||cue.kind==="pack") ? unitSkills(actor).find(skill=>skill.id===skillId) : undefined;
    const display = resolved?.targetType==="ALLY_AOE" ? withSkillCueFootprint(cue,resolved.radius,grid?.cols??GRID_COLS,grid?.rows??GRID_ROWS) : cue;
    for(const e of list){if(e===lead){e.confirmedCue=display;if(cue.kind==="suppression")e.targetId=cue.targets[0].id;}else e.confirmedCueSibling=true;}
+ }
+ // One-use Guardian can be consumed during a hostile's cast. Display only
+ // its confirmed saving receipt, and never fabricate a second pet cast.
+ const protectedIds=[...new Set(events.filter(e=>e.type==="status"&&e.guardianReaction==="consumed"&&e.unitId&&realAmount(e.amount)).map(e=>e.unitId!))];
+ if(protectedIds.length){
+  list.push({...fx("shadow_pack_guard",id+list.length,protectedIds[0]),trainingCue:{kind:"guardian-hit",targets:protectedIds}});
  }
  return list;
 }

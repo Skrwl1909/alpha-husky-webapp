@@ -55,6 +55,7 @@ export function settlementGuidance(code: string) {
   if (["mission_run_active","trial_run_active","tactical_ruleset_mismatch"].includes(code)) return "An accepted operation is unresolved. Resume it and record its server result before deploying another mission.";
   if (code === "tactical_authority_unavailable") return "Online combat is unavailable for this mission (tactical_authority_unavailable). Refresh the War Table and resume any accepted encounter.";
   if (code === "victory_authority_required") return "The server has not confirmed this result (victory_authority_required). Resume the accepted encounter; local victories cannot be rewarded.";
+  if (code === "specialization_wave2_unavailable") return "Wave II is paused. Restore Base in the affected loadout slot before deployment; your unlocked skills are retained.";
   if (code === "specialization_uncertified_cohort") return "This operation variant still uses its original skill rules. Restore Base in your Loadout before starting it; your unlocked skills stay owned.";
   if (code === "tactical_client_upgrade_required") return "A newer combat client is required (tactical_client_upgrade_required). Reopen the updated game and resume the accepted encounter.";
   if (["run_not_active","run_already_committed"].includes(code)) return "Reload canonical operation state and its recorded receipt. Start a fresh deployment after the prior result is confirmed.";

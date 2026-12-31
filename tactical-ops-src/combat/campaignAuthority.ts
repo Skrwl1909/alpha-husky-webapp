@@ -1,4 +1,4 @@
-import {validatePermanentBattle,withPermanentSpecializations} from "../data/permanentSkillSpecializations";
+import {validatePermanentBattle,withPermanentSpecializations,frozenSpecializationPetRole} from "../data/permanentSkillSpecializations";
 import { withTacticalPetArchetype, type TacticalPetArchetype } from "../data/tacticalPetArchetypes";
 import { advanceToNext, startBattle } from "./battle";
 import { applyRunCombatProfile } from "./combatProfileV3";
@@ -22,6 +22,9 @@ interface Snapshot {
 
 const CAMPAIGN_MISSIONS = new Set(["broken-signal-breach","broken-signal-recover","dead-relay-courier","dead-relay-hold","dead-relay-guardian"]);
 function configure(run: Encounter, petRole?: TacticalPetArchetype) {
+  const frozenRole=frozenSpecializationPetRole(run.skillSpecializationsV1);
+  if(frozenRole&&petRole&&frozenRole!==petRole)throw Error("permanent_skill_pet_role_mismatch");
+  petRole=petRole??frozenRole;
   const contract=run.rulesContract;
   const revisionAllowed=contract?.missionRevision===1 || (run.missionId==="dead-relay-hold" && contract?.missionRevision===2);
   if(!CAMPAIGN_MISSIONS.has(run.missionId) || !revisionAllowed || contract?.missionId!==run.missionId ||

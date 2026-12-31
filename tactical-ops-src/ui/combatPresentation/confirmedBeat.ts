@@ -5,7 +5,7 @@ export type BeatKind = "frost" | "steel" | "precision" | "claw" | "machine" | "k
 export type ConfirmedBeat = {kind: BeatKind; grade: "normal" | "decisive"; from?: Cell};
 // Keys are executable skill families, not atlas IDs, missions, unit IDs, or skins.
 const direct: Readonly<Record<string, BeatKind>> = {
-  "alpha-strike":"frost", "alpha-rend":"steel", "alpha-frostfang-sweep-training-v1":"frost", "alpha-snare-rend-training-v1":"steel", "u02-shot":"precision", "u02-burst":"precision",
+  "alpha-strike":"frost", "alpha-rend":"steel", "alpha-frostfang-sweep-training-v1":"frost", "alpha-snare-rend-training-v1":"steel", "cnc-piercing-advance-v1":"precision","cnc-piercing-advance-training-v1":"precision","u02-shot":"precision", "u02-burst":"precision",
   "alpha-frostfang-sweep-v1":"frost", "alpha-snare-rend-v1":"steel",
   "u02-suppress":"precision", "u03-tap":"kinetic",
   "pet-bite":"claw", "pet-hamstring":"claw", "pet-brace":"claw", "pet-dampen":"claw",
@@ -28,6 +28,7 @@ export function confirmedBeat(event: BattleEvent, context: {
   }
   if(event.type==="heal" && positive(event.amount)) return {kind:"mend",grade:"normal"};
   if(event.type!=="status") return;
+  if(event.guardianReaction==="prepared"||event.guardianReaction==="consumed"&&positive(event.amount))return {kind:"guard",grade:"normal"};
   switch(event.text?.trim().toUpperCase()) {
     case "GUARD":case "DEF UP":case "PACK LINK · GUARD":return {kind:"guard",grade:"normal"};
     case "BLEED":return {kind:"bleed",grade:"normal"};

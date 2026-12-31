@@ -37,6 +37,7 @@ export type StatusType =
   | "DEF_UP"
   | "SPD_UP"
   | "GUARD"
+  | "PACK_GUARDIAN"
   | "BLEED"
   | "ATK_DOWN"
   | "DEF_DOWN"
@@ -47,6 +48,8 @@ export type FloatKind = "dmg" | "heal" | "guard" | "info" | "status";
 export interface StatusEffect {
   /** V2 authored reduction; absent preserves legacy 50% GUARD. */
   guardReduction?: number;
+  /** One-use Pack Guardian reaction author; absent for legacy statuses. */
+  guardianSourceId?: string;
   id: string;
   type: StatusType;
   source: string;
@@ -76,7 +79,8 @@ export interface SkillEffectSpec {
 export type SkillGeometry =
   | { shape: "cone"; length: number }
   | { shape: "radius"; team: "ally" | "enemy" }
-  | { shape: "chain"; maxTargets: number; hopRange: number; scales: number[] };
+  | { shape: "line"; length: number; scales: number[] }
+  | { shape: "chain"; maxTargets: number; hopRange: number; scales: number[]; team?: "ally" | "enemy"; woundedOnly?: boolean };
 
 export interface SkillDef {
   geometry?: SkillGeometry;
@@ -184,6 +188,9 @@ export interface BattleEvent {
   unitId?: string;
   /** Confirmed local training area: actual resolved aim and effect cells only. */
   trainingFootprint?: { aim: Cell; cells: Cell[] };
+  /** Reaction cue on the confirmed receipt; never inferred from a cast. */
+  guardianReaction?: "prepared" | "consumed" | "canceled";
+  guardianSourceId?: string;
   /** Engine measurements for the current session, never persisted rewards. */
   buildEvidence?: string;
   text?: string;

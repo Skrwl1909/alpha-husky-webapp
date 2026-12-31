@@ -180,3 +180,9 @@
 @media(min-width:390px){#tacticalOpsRoot .ssm-row-skills button{width:54px;max-width:54px}}
 #tacticalOpsRoot .ssm-row-skills button,#tacticalOpsRoot .ssm-direct-icon{position:relative}
 #tacticalOpsRoot .ssm-variant-badge{position:absolute;top:1px;right:1px;padding:1px;display:grid;place-items:center;background:#132b3b;border:1px solid #d4bb85;border-radius:4px;color:#f4dfae;pointer-events:none}
+/* Wave II: keep complete slot names accessible; use canonical compact aliases. */
+#tacticalOpsRoot .ssm-slot-name{font-size:9px;line-height:1.12;overflow-wrap:normal;word-break:normal;hyphens:none;white-space:normal}
+#tacticalOpsRoot .ssm-direct-choice-wrap{display:grid;min-width:0;gap:3px}
+#tacticalOpsRoot .ssm-direct-choice-wrap>.ssm-direct-choice{width:100%;min-width:0}
+#tacticalOpsRoot .ssm-unlock-link{justify-self:end;min-height:44px;padding:4px 9px;background:#172b37;color:#f0d49c;border:1px solid #54707a;border-radius:5px;font-size:11px}
+@media(max-width:359px){#tacticalOpsRoot .ssm-row-skills button{width:46px;max-width:46px}#tacticalOpsRoot .ssm-slot-name{font-size:8px}#tacticalOpsRoot .ssm-roster-row .ssm-portrait{width:38px;flex-basis:38px}}

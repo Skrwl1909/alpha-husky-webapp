@@ -21,11 +21,13 @@ export function defenseAimLabel(skill:SkillDef){
 }
 export function defenseEffectLabel(skill:SkillDef){
   const geometry=skill.geometry;
+  if(geometry?.shape==="line")return "Line · "+geometry.length+" tiles";
   if(geometry?.shape==="cone")return "Cone · "+geometry.length+" tiles";
-  if(geometry?.shape==="chain")return "Chain ≤"+geometry.maxTargets+" targets · hop ≤"+geometry.hopRange;
+  if(geometry?.shape==="chain")return "Chain ≤"+geometry.maxTargets+(skill.targetType==="ALLY_SINGLE"?" wounded allies":" enemies")+" · hop ≤"+geometry.hopRange;
   if(geometry?.shape==="radius")return "Radius "+skill.radius+" · "+(geometry.team==="ally"?"allies":"enemies");
   if(skill.targetType==="AREA_RADIUS")return "Radius "+skill.radius+" · enemies";
   if(skill.targetType==="ALLY_AOE"||skill.targetType==="ENEMY_AOE")return "Radius "+skill.radius+" · "+(skill.targetType==="ALLY_AOE"?"allies":"enemies");
+  if(skill.effects.some(e=>e.status==="PACK_GUARDIAN"))return "One ally · next hit";
   if(skill.targetType==="SELF")return "Self";
   return "Single target (1 per cast)";
 }

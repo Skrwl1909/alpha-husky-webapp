@@ -21,7 +21,7 @@ function classifyCasts(casts:Record<string,number>){
   if(!skill)continue;
   if(skill.effects.some(e=>e.kind==="damage"||e.status==="BLEED"))offense+=count;
   if(skill.effects.some(e=>e.status==="ATK_DOWN"||e.status==="DEF_DOWN"||e.status==="SPD_DOWN"))control+=count;
-  if(skill.effects.some(e=>e.kind==="heal"||e.status==="ATK_UP"||e.status==="DEF_UP"||e.status==="SPD_UP"||e.status==="GUARD"))support+=count;
+  if(skill.effects.some(e=>e.kind==="heal"||e.status==="ATK_UP"||e.status==="DEF_UP"||e.status==="SPD_UP"||(e.status==="GUARD"||e.status==="PACK_GUARDIAN")))support+=count;
  }
  return {control,support,offense};
 }

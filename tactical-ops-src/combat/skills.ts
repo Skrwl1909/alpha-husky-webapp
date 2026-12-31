@@ -1,7 +1,7 @@
 import {prototypeBehaviorId} from "../data/permanentSkillCatalog";
 import { supportCooldownExtra } from "./missionRules";
 import type { BattleEvent, BattleState, Cell, CombatUnit, SkillDef } from "./types";
-import { applyStatus, effectiveAtk, incomingDamageMultiplier, STATUS_LABEL } from "./effects";
+import { applyStatus, effectiveAtk, incomingDamageMultiplier, STATUS_LABEL, cancelInvalidGuardian } from "./effects";
 import { computeHeal, mitigatedDamage } from "./damage";
 import { applyGearOffense, applyGearGuard } from "./gearImpactV31";
 import { resolveSkillTargets, skillGeometryCells, skillNeedsTargetPick, validTargetIds } from "./targeting";
@@ -86,9 +86,9 @@ export function applySkill(
   // like its resolver. Grid clipping belongs to the presentation board.
   const behaviorId=prototypeBehaviorId(skillId);
   const areaTraining = behaviorId==="alpha-frostfang-sweep-training-v1" ||
-    behaviorId==="cnc-frostlock-training-v1" || behaviorId==="shadow-sanctuary-pulse-training-v1";
+    behaviorId==="cnc-frostlock-training-v1" || behaviorId==="shadow-sanctuary-pulse-training-v1" || behaviorId==="cnc-piercing-advance-training-v1" || behaviorId==="alpha-dominance-training-v1";
   const aim = areaTraining
-    ? skill.targetType==="AREA_RADIUS" && cell && inBounds(cell.c,cell.r)
+    ? skill.targetType==="ENEMY_AOE" ? caster : skill.targetType==="AREA_RADIUS" && cell && inBounds(cell.c,cell.r)
       ? {c:cell.c,r:cell.r}
       : state.units.find(u=>u.id===targetId)
     : undefined;
@@ -109,7 +109,7 @@ export function applySkill(
     return hits.map((h) => units.find((u) => u.id === h.id)!).filter(Boolean);
   };
 
-  const chainScales = skill.geometry?.shape === "chain" ? skill.geometry.scales : null;
+  const chainScales = skill.geometry?.shape === "chain" || skill.geometry?.shape === "line" ? skill.geometry.scales : null;
   for (const spec of skill.effects) {
     const rec = recipientsFor(spec.on ?? "hits").filter(Boolean);
     for (const raw of rec) {
@@ -123,9 +123,10 @@ export function applySkill(
       // first/second/third impact scales cannot depend on event order, deaths,
       // or rendering. Self/non-chain recipients retain the original value.
       const hop = chainScales ? hits.findIndex(h => h.id === current.id) : -1;
-      const effectScale = chainScales && hop >= 0 ? chainScales[hop] : 1;
+      const effectScale = chainScales && hop >= 0 ? chainScales[Math.min(hop,chainScales.length-1)] : 1;
       if (spec.kind === "damage") {
-        const mult = (spec.multiplier ?? 1) * effectScale;
+        const scaledMultiplier = (spec.multiplier ?? 1) * effectScale;
+        const mult=skill.geometry?.shape==="line"?Number(scaledMultiplier.toFixed(12)):scaledMultiplier;
         let dmg = mitigatedDamage(atk, mult, current);
         // Accrued from the server-frozen profile, never live inventory.
         const striker = units.find(u => u.id === caster.id)!;
@@ -135,7 +136,24 @@ export function applySkill(
           units = patch(units, caster.id, u => ({...u, gearOffenseCarryV31: offense.carry}));
         }
         const withoutGuard = dmg;
-        dmg = Math.max(1, Math.round(dmg * incomingDamageMultiplier(current)));
+        const normalGuard=incomingDamageMultiplier(current);
+        // Only direct hostile damage that actually gains mitigation qualifies.
+        // Guard and the prepared reaction do not multiply; a stronger/equal
+        // ordinary Guard leaves the reaction ready until expiry.
+        const guardian=current.statuses.find(s=>s.type==="PACK_GUARDIAN"&&s.duration>0&&
+          units.some(src=>src.id===s.guardianSourceId&&!src.defeated&&src.team===current.team&&src.id!==current.id));
+        const normalDmg=Math.max(1,Math.round(dmg*normalGuard));
+        const protectedDmg=guardian?Math.max(1,Math.round(dmg*Math.min(normalGuard,1-Math.min(.5,Math.max(0,guardian.value))))):normalDmg;
+        const actualSaved=guardian&&caster.team!==current.team&&protectedDmg<normalDmg?
+          applyGearGuard(normalDmg,current).damage-applyGearGuard(protectedDmg,current).damage:0;
+        const consumed=actualSaved>0;
+        dmg=consumed?protectedDmg:normalDmg;
+        if(consumed&&guardian){
+          units=patch(units,current.id,u=>({...u,statuses:u.statuses.filter(s=>s.id!==guardian.id)}));
+          events.push({type:"status",unitId:current.id,amount:actualSaved,text:"PACK GUARDIAN · BLOCKED",kind:"guard",
+            guardianReaction:"consumed",guardianSourceId:guardian.guardianSourceId,
+            buildEvidence:`PACK GUARDIAN prevented ${actualSaved} damage to ${current.name}.`});
+        }
         const guard = applyGearGuard(dmg, current);
         dmg = guard.damage;
         if (guard.carry !== undefined) {
@@ -156,7 +174,10 @@ export function applySkill(
           ...(offense.bonus > 0 && caster.defId === "alpha" ? {buildEvidence: `ALPHA equipment impact dealt +${offense.bonus} damage.`} :
             guard.saved > 0 && current.defId === "alpha" ? {buildEvidence: `ALPHA equipment impact prevented ${guard.saved} damage.`} :
             current.team === "ally" && withoutGuard > dmg ? { buildEvidence: `${current.name}: GUARD prevented ${withoutGuard - dmg} damage${withoutGuard >= current.hp && hp > 0 ? "; survived the blow" : ""}.` } : {}) });
-        if (defeated) events.push({ type: "defeat", unitId: current.id, text: "DOWN", kind: "info" });
+        if (defeated) {
+          if(guardian&&!consumed)events.push({type:"expire",unitId:current.id,text:"PACK GUARDIAN canceled",kind:"info",guardianReaction:"canceled",guardianSourceId:guardian.guardianSourceId});
+          events.push({ type: "defeat", unitId: current.id, text: "DOWN", kind: "info" });
+        }
       } else if (spec.kind === "heal") {
         const healed = computeHeal((spec.base ?? 0) * effectScale, (spec.scale ?? 0) * effectScale, atk, current);
         if (healed > 0) {
@@ -167,6 +188,18 @@ export function applySkill(
       } else if (spec.kind === "status" && spec.status) {
         const dur = spec.duration ?? 1;
         const val = (spec.value ?? 0) * effectScale;
+        if(spec.status==="PACK_GUARDIAN"){
+          // Never refresh or stack a reaction. Target validation rejects it
+          // before a turn is spent; keep the same guard in effect execution.
+          if(current.statuses.some(s=>s.type==="PACK_GUARDIAN"&&s.duration>0))continue;
+          const result=applyStatus(current,"PACK_GUARDIAN",skill.id,dur,Math.min(.5,Math.max(0,val)));
+          const prepared={...result.unit,statuses:result.unit.statuses.map(s=>s.id===result.applied.id?{...s,guardianSourceId:caster.id}:s)};
+          units=patch(units,current.id,()=>prepared);
+          events.push({type:"status",unitId:current.id,text:"PACK GUARDIAN · READY",kind:"guard",guardianReaction:"prepared",guardianSourceId:caster.id});
+          continue;
+        }
+        // A new 25% roar cannot weaken or extend a stronger existing Pressure.
+        if(behaviorId==="alpha-dominance-training-v1"&&spec.status==="ATK_DOWN"&&current.statuses.some(s=>s.type==="ATK_DOWN"&&s.duration>0&&s.value>val))continue;
         const res = applyStatus(current, spec.status, skill.id, dur, val);
         if (spec.status === "GUARD" && (caster.growth?.rulesVersion ?? 1) >= 2) {
           const existing = current.statuses.find(s => s.type === "GUARD");
@@ -223,6 +256,7 @@ export function applySkill(
       events.push({ type: "info", buildEvidence: `${caster.name} ${skill.name}: reached ${target.name} beyond the unranked ${skill.targetType === "ALLY_AOE" ? "radius" : "range"} (${Math.max(Math.abs(caster.c-target.c), Math.abs(caster.r-target.r))} cells).` });
     }
   }
+  if(events.some(e=>e.type==="defeat"))units = cancelInvalidGuardian(units,events);
   units = patch(units, caster.id, (u) => ({
     ...u,
     hasActed: true,

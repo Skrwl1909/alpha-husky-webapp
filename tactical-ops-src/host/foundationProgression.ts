@@ -37,6 +37,8 @@ export interface FoundationProgressionState {
   skillSpecializationsV1?: PermanentProjection;
   skillSpecializationsAvailable?: true;
   skillSpecializationsProtocolVersion?: 1;
+  skillSpecializationsWave2ProtocolVersion?:2;
+  skillSpecializationsWave2Available?:true;
   tacticalArenaV1?: true;
   personalSquadDefenseV1?: true;
   campaignC1Preview?: {version:1;activeRunId:string|null};
@@ -328,6 +330,8 @@ export function parseState(raw: unknown): FoundationProgressionState | null {
     ...(value.tacticalArenaV1 === true ? {tacticalArenaV1:true as const} : {}),
     ...(value.skillSpecializationsProtocolVersion === 1 ? {skillSpecializationsProtocolVersion:1 as const} : {}),
     ...(value.skillSpecializationsAvailable === true ? {skillSpecializationsAvailable:true as const} : {}),
+    ...(value.skillSpecializationsWave2ProtocolVersion===2?{skillSpecializationsWave2ProtocolVersion:2 as const}:{}),
+    ...(value.skillSpecializationsWave2Available===true?{skillSpecializationsWave2Available:true as const}:{}),
     ...(value.personalSquadDefenseV1 === true ? {personalSquadDefenseV1:true as const} : {}),
     ...(value.packLinkCostV1 === 1 ? { packLinkCostV1: 1 as const } : {}),
     ...(value.bloodScentCostV1 === 1 ? { bloodScentCostV1: 1 as const } : {}),
@@ -747,10 +751,10 @@ export async function startOperationMission(
   missionRevision?: 2,
   campaignReplay?: import('./campaignReplay').ReplayPick,
   evergreenClient: boolean|3|4 = false,
-  specializationProtocol=false,
+  specializationProtocol:boolean|1|2=false,
 ): Promise<{ state: FoundationProgressionState; run: OperationMissionRun; campaignReplay?: unknown }> {
   const response = await request(chapterMode ? "/webapp/tactical-foundation/chapter/mission/start" : "/webapp/tactical-foundation/mission/start",
-    { requestId, expectedRevision, missionId, ...(specializationProtocol?{skillSpecializationsVersion:1}:{}), ...(!chapterMode && campaignReplay ? {campaignReplay} : {}), ...(missionRevision ? {missionRevision} : {}), ...(masteryVersion ? {masteryVersion} : {}), ...(squadIds ? { squadIds } : {}),
+    { requestId, expectedRevision, missionId, ...(specializationProtocol?{skillSpecializationsVersion:specializationProtocol===2?2:1}:{}), ...(!chapterMode && campaignReplay ? {campaignReplay} : {}), ...(missionRevision ? {missionRevision} : {}), ...(masteryVersion ? {masteryVersion} : {}), ...(squadIds ? { squadIds } : {}),
       ...(fieldOptions ? { fieldOptions } : {}), ...(rulesetVersion ? { rulesetVersion } : {}),
       ...(!chapterMode && chapterIntelVersion ? {chapterIntelVersion} : {}),
       ...(!chapterMode && ONLINE_OBJECTIVE[missionId] ? {recoverAuthorityVersion: 1, ...(campaignReplay ? {} : {coreGameplayVersion: evergreenClient===4?4:evergreenClient===3?3:evergreenClient?2:1})} : {}) });
@@ -783,13 +787,13 @@ export function isRecoverAuthorityRun(runId: string | null | undefined): boolean
   return typeof runId === "string" && (!!campaignObjective(runId) || runId.startsWith("field_recover_v1_") || runId.startsWith("field_verified_v1_") || runId.startsWith("mission_verified_v1_") || runId.startsWith(COUNTERSTRIKE_PREFIX));
 }
 
-async function recoverRequest(path: "state" | "command", runId: string, body: Record<string, unknown>, objectiveHint?: string,specializationProtocol=false) {
+async function recoverRequest(path: "state" | "command", runId: string, body: Record<string, unknown>, objectiveHint?: string,specializationProtocol:boolean|1|2=false) {
   const isCounterstrike=runId.startsWith(COUNTERSTRIKE_PREFIX);
   const expectedObjective = campaignObjective(runId) || (isCounterstrike ? "HOLD" : runId.startsWith("field_verified_v1_") ? "INTERCEPT" : runId.startsWith("mission_verified_v1_") ? "BOSS" : runId.startsWith("field_recover_v1_") ? "RECOVER" : (objectiveHint && ["RECOVER", "INTERCEPT", "BOSS", "HOLD", "SURVIVE"].includes(objectiveHint) ? objectiveHint : undefined));
   // Legacy accepted VNext Intercept/Commander run IDs are not self-describing.
   // Require the caller's accepted mission/saved server view; never infer proof from the local battle.
   if (!expectedObjective) throw new FoundationProgressionError("invalid_progression_response");
-  const response = await request("/webapp/tactical-foundation/"+(isCounterstrike?"counterstrike":"recover")+"/"+path, { runId, ...body, ...(specializationProtocol?{skillSpecializationsVersion:1}:{}) });
+  const response = await request("/webapp/tactical-foundation/"+(isCounterstrike?"counterstrike":"recover")+"/"+path, { runId, ...body, ...(specializationProtocol?{skillSpecializationsVersion:specializationProtocol===2?2:1}:{}) });
   const view = response.recover as RecoverView | undefined;
   if (view?.runId !== runId || !Number.isSafeInteger(view.revision) || typeof view.token !== "string" ||
       !view.battle || (view.battle.objective?.type || (view.battle.objective===null?"ELIMINATE":undefined)) !== expectedObjective || !Array.isArray(view.battle.units) || !Array.isArray(view.threats)) {
@@ -798,8 +802,8 @@ async function recoverRequest(path: "state" | "command", runId: string, body: Re
   return view;
 }
 
-export async function startCounterstrike(requestId:string,expectedRevision:number,squadIds:string[],specializationProtocol=false) {
-  const response=await request("/webapp/tactical-foundation/counterstrike/start",{requestId,expectedRevision,squadIds,...(specializationProtocol?{skillSpecializationsVersion:1}:{})});
+export async function startCounterstrike(requestId:string,expectedRevision:number,squadIds:string[],specializationProtocol:boolean|1|2=false) {
+  const response=await request("/webapp/tactical-foundation/counterstrike/start",{requestId,expectedRevision,squadIds,...(specializationProtocol?{skillSpecializationsVersion:specializationProtocol===2?2:1}:{})});
   const view=response.recover as RecoverView;
   if(!view || !view.runId.startsWith(COUNTERSTRIKE_PREFIX) || view.battle?.objective?.type!=="HOLD" ||
     !Number.isSafeInteger(view.revision) || typeof view.token!=="string" || !Array.isArray(view.threats) ||
@@ -807,11 +811,11 @@ export async function startCounterstrike(requestId:string,expectedRevision:numbe
   return {state:responseState(response),view};
 }
 
-export function loadRecoverBattle(runId: string, missionId?: string,specializationProtocol=false) {
+export function loadRecoverBattle(runId: string, missionId?: string,specializationProtocol:boolean|1|2=false) {
   return recoverRequest("state", runId, {}, missionId ? ONLINE_OBJECTIVE[missionId] : undefined,specializationProtocol);
 }
 
-export async function sendRecoverCommand(view: RecoverView, command: RecoverCommand,specializationProtocol=false) {
+export async function sendRecoverCommand(view: RecoverView, command: RecoverCommand,specializationProtocol:boolean|1|2=false) {
   const next = await recoverRequest("command", view.runId, { ...(view.runId.startsWith(COUNTERSTRIKE_PREFIX)?{requestId:createFoundationRequestId("counterstrike-command")} : {}), expectedRevision: view.revision, token: view.token, command }, view.battle.objective?.type,specializationProtocol);
   if (next.revision !== view.revision + 1 || !Array.isArray(next.frames)) {
     throw new FoundationProgressionError("invalid_progression_response");

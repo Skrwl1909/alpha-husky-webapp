@@ -32,6 +32,14 @@ function coneCells(caster: Cell, aim: Cell, length: number): Cell[] {
   return cells;
 }
 
+/** A strict cardinal/diagonal ray. A nonaligned target is not legal, so
+ * preview and execution cannot choose different rays. Existing tactical boards
+ * have no line-of-sight terrain obstacles; units on the line are pierced. */
+function lineCells(caster:Cell,aim:Cell,length:number):Cell[]{
+ const dx=aim.c-caster.c,dy=aim.r-caster.r;
+ if(!Number.isInteger(length)||length<1||!dx&&!dy||dx&&dy&&Math.abs(dx)!==Math.abs(dy))return [];
+ return Array.from({length},(_,i)=>({c:caster.c+Math.sign(dx)*(i+1),r:caster.r+Math.sign(dy)*(i+1)}));
+}
 function radiusCells(center:Cell,radius:number):Cell[]{
   if (!Number.isInteger(radius) || radius < 0) return [];
   const cells:Cell[]=[];
@@ -49,13 +57,17 @@ function chainTargets(units:CombatUnit[],caster:CombatUnit,skill:SkillDef,anchor
   if(geometry?.shape!=="chain"||!Number.isInteger(geometry.maxTargets)||geometry.maxTargets<1||
      !Number.isInteger(geometry.hopRange)||geometry.hopRange<0||geometry.scales.length<geometry.maxTargets||
      geometry.scales.slice(0,geometry.maxTargets).some(s=>!Number.isFinite(s)||s<=0||s>1))return [];
-  if(anchor.defeated||anchor.team===caster.team||!inSkillRange(caster,anchor,skill))return [];
-  const foes=living(units,caster.team==="ally"?"enemy":"ally");
+  const allyChain=geometry.team==="ally";
+  if(anchor.defeated||(anchor.team===caster.team)!==allyChain||!inSkillRange(caster,anchor,skill)||
+     geometry.woundedOnly&&anchor.hp>=anchor.maxHp)return [];
+  const foes=living(units,allyChain?caster.team:caster.team==="ally"?"enemy":"ally")
+    .filter(u=>!geometry.woundedOnly||u.hp<u.maxHp);
   const hits=[anchor],seen=new Set([anchor.id]);
   while(hits.length<geometry.maxTargets){
     const previous=hits[hits.length-1];
     const next=foes.filter(u=>!seen.has(u.id)&&chebyshev(previous,u)<=geometry.hopRange)
-      .sort((a,b)=>chebyshev(previous,a)-chebyshev(previous,b)||(a.id<b.id?-1:a.id>b.id?1:0))[0];
+      .sort((a,b)=>(allyChain&&geometry.woundedOnly?(b.maxHp-b.hp)-(a.maxHp-a.hp):0)||
+        chebyshev(previous,a)-chebyshev(previous,b)||(a.id<b.id?-1:a.id>b.id?1:0))[0];
     if(!next)break;
     hits.push(next);seen.add(next.id);
   }
@@ -73,10 +85,11 @@ export function skillGeometryCells(caster: Cell, skill: SkillDef, aim: Cell, uni
   }
   const g=skill.geometry;
   if(g?.shape==="cone")return coneCells(caster,aim,g.length);
+  if(g?.shape==="line")return lineCells(caster,aim,g.length);
   if(g?.shape==="radius")return radiusCells(aim,skill.radius);
   if(g?.shape==="chain"){
     if(units && "team" in caster && "id" in caster){
-      const anchor=targetId?units.find(u=>u.id===targetId):units.filter(u=>!u.defeated&&u.team!==(caster as CombatUnit).team&&sameCell(aim,u))
+      const anchor=targetId?units.find(u=>u.id===targetId):units.filter(u=>!u.defeated&&(u.team===(caster as CombatUnit).team)===(g.team==="ally")&&(!g.woundedOnly||u.hp<u.maxHp)&&sameCell(aim,u))
         .sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)[0];
       return anchor&&sameCell(aim,anchor)?chainTargets(units,caster as CombatUnit,skill,anchor).map(({c,r})=>({c,r})):[];
     }
@@ -96,12 +109,19 @@ function geometryTargets(units:CombatUnit[],caster:CombatUnit,skill:SkillDef,tar
   if(!g||!anchor||anchor.defeated||!inSkillRange(caster,anchor,skill))return [];
   if(skill.targetType!=="ALLY_SINGLE"&&skill.targetType!=="ENEMY_SINGLE")return [];
   if((skill.targetType==="ALLY_SINGLE")!==(anchor.team===caster.team))return [];
-  if(g.shape==="chain")return skill.targetType==="ENEMY_SINGLE"?chainTargets(units,caster,skill,anchor):[];
+  if(g.shape==="chain")return (skill.targetType==="ALLY_SINGLE")===(g.team==="ally")?chainTargets(units,caster,skill,anchor):[];
   const targetTeam=g.shape==="radius"&&g.team==="ally"?caster.team:caster.team==="ally"?"enemy":"ally";
   if(anchor.team!==targetTeam)return [];
   const cells=skillGeometryCells(caster,skill,anchor);
   if(!cells.some(c=>sameCell(c,anchor)))return [];
-  return living(units,targetTeam).filter(u=>cells.some(c=>sameCell(c,u)));
+  const affected=living(units,targetTeam).filter(u=>cells.some(c=>sameCell(c,u)));
+  if(g.shape==="line")return affected.sort((a,b)=>chebyshev(caster,a)-chebyshev(caster,b)||(a.id<b.id?-1:a.id>b.id?1:0));
+  return affected;
+}
+
+function guardianTargetAllowed(caster:CombatUnit,target:CombatUnit,skill:SkillDef):boolean{
+ if(!skill.effects.some(e=>e.status==="PACK_GUARDIAN"))return true;
+ return target.id!==caster.id&&!target.statuses.some(st=>st.duration>0&&(st.type==="PACK_GUARDIAN"||st.type==="GUARD"&&(st.guardReduction??.5)>=.5));
 }
 
 export function resolveSkillTargets(
@@ -117,7 +137,7 @@ export function resolveSkillTargets(
       return caster.defeated ? [] : [caster];
     case "ALLY_SINGLE": {
       const t = units.find((u) => u.id === targetId);
-      if (!t || t.defeated || t.team !== caster.team) return [];
+      if (!t || t.defeated || t.team !== caster.team || !guardianTargetAllowed(caster,t,skill)) return [];
       if (!inSkillRange(caster, t, skill)) return [];
       return [t];
     }
@@ -162,7 +182,7 @@ export function validTargetIds(units: CombatUnit[], caster: CombatUnit, skill: S
       return [caster.id];
     case "ALLY_SINGLE":
       return living(units, caster.team)
-        .filter((u) => inSkillRange(caster, u, skill))
+        .filter((u) => guardianTargetAllowed(caster,u,skill)&&inSkillRange(caster, u, skill))
         .map((u) => u.id);
     case "ENEMY_SINGLE":
       return living(units, caster.team === "ally" ? "enemy" : "ally")

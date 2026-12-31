@@ -1,4 +1,4 @@
-import {parseFrozenPermanentSkills,parsePermanentProjection,withPermanentSpecializations} from "../data/permanentSkillSpecializations";
+import {parseFrozenPermanentSkills,parsePermanentProjection,withPermanentSpecializations,hasWave2Selections} from "../data/permanentSkillSpecializations";
 /** Versioned authenticated read-only loadout for session-local practice.
  * Never derive combat power from the DOM, stale progression or an accepted mission.
  */
@@ -17,7 +17,7 @@ import {rtCombatUnit} from "../combat/realtimeDefense";
 import type {CombatUnit} from "../combat/types";
 import type {PlayerIdentity} from "./identity";
 
-export type PersonalDefense={available:CombatUnit[];identity:PlayerIdentity;petRole:string|null;alphaLevel:number;gearSummary:string;accountRevision:number};
+export type PersonalDefense={available:CombatUnit[];identity:PlayerIdentity;petRole:string|null;alphaLevel:number;gearSummary:string;accountRevision:number;specializationsPaused?:true};
 export function personalDefenseEnabled(){return typeof window==="undefined"||(window as Window&{__AH_REALTIME_PERSONAL_DEFENSE_V1__?:boolean}).__AH_REALTIME_PERSONAL_DEFENSE_V1__!==false;}
 const obj=(v:unknown):Record<string,unknown>=>{if(!v||typeof v!=="object"||Array.isArray(v))throw Error("invalid_personal_loadout");return v as Record<string,unknown>};
 const choice=(v:unknown)=>{if(v===null||v===undefined)return null;if(v==="A"||v==="B")return v;throw Error("invalid_personal_sidegrade");};
@@ -67,7 +67,7 @@ export function parsePersonalDefense(raw:unknown,baseIdentity:PlayerIdentity):Pe
  });
  const gearNames={strength:"STR",agility:"AGI",defense:"DEF",vitality:"VIT",intelligence:"INT",luck:"LCK"};
  const gearSummary=Object.entries(v2.alpha.gear).filter(([,n])=>n!==0).map(([k,n])=>(n>0?"+":"")+n+" "+gearNames[k as keyof typeof gearNames]).join(" · ");
- return{available,identity,petRole:role??null,alphaLevel:v2.alpha.level,gearSummary,accountRevision:growth.revision};
+ return{available,identity,petRole:role??null,alphaLevel:v2.alpha.level,gearSummary,accountRevision:growth.revision,...(pending?.version===2&&hasWave2Selections(pending)?{specializationsPaused:true as const}:{})};
 }
 /** Show only known reason codes. Never expose a response body, account ID,
  * equipment values, server message or stack in a player-facing diagnostic. */
@@ -75,6 +75,7 @@ export function personalDefenseFailureCode(error:unknown):string {
  const code=error instanceof FoundationProgressionError?error.code:
   error instanceof Error?error.message:"";
  switch(code){
+  case "specialization_wave2_paused":
   case "mission_run_active":case "growth_run_active":case "mastery_run_active":
   case "mission_locked":case "tactical_settlement_pending":case "strict_v2_unavailable":
   case "pet_unavailable":case "personal_defense_unavailable":case "progression_unavailable":
@@ -96,7 +97,7 @@ export function personalDefenseFailureCode(error:unknown):string {
 }
 export function personalDefenseErrorMessage(error:unknown):string {
  const code=personalDefenseFailureCode(error);
- const reason=code==="mission_run_active"||code==="growth_run_active"||code==="mastery_run_active"?
+ const reason=code==="specialization_wave2_paused"?"Wave II is paused. Restore Base in the selected slot before starting a personal defense.":code==="mission_run_active"||code==="growth_run_active"||code==="mastery_run_active"?
   "Finish or resolve your active operation first.":
   code==="tactical_settlement_pending"?"Finish the pending operation settlement first.":
   code==="mission_locked"?"Complete Foundation to access your account loadout.":
@@ -106,7 +107,7 @@ export function personalDefenseErrorMessage(error:unknown):string {
   "Refresh to retry.";
  return "Confirmed account loadout unavailable. "+reason+" ["+code+"]";
 }
-export async function loadPersonalDefense(baseIdentity:PlayerIdentity,specializations=false):Promise<PersonalDefense>{
- const response=await request("/webapp/tactical-foundation/realtime-personal-loadout",specializations?{skillSpecializationsVersion:1}:{});
+export async function loadPersonalDefense(baseIdentity:PlayerIdentity,specializations:boolean|1|2=false):Promise<PersonalDefense>{
+ const response=await request("/webapp/tactical-foundation/realtime-personal-loadout",specializations?{skillSpecializationsVersion:specializations===2?2:1}:{});
  return parsePersonalDefense(response.loadout,baseIdentity);
 }

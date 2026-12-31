@@ -1,4 +1,6 @@
-import {permanentSkillsEnabled,confirmedPermanentAction,type PermanentAction,type PermanentChoice} from "../data/permanentSkillSpecializations";
+import {permanentSkill} from "../data/permanentSkillCatalog";
+import type {SkillSlot} from "../combat/types";
+import {permanentSkillsEnabled,confirmedPermanentAction,permanentProtocol,permanentSelectionAtSlot,permanentSelectedForUnit,type PermanentAction,type PermanentChoice} from "../data/permanentSkillSpecializations";
 import {loadPermanentSkillProjection,savePermanentSkillChoice} from "../host/permanentSkillAuthority";
 import {SquadDefense,SQUAD_DEFENSE_ID,squadDefenseEnabled,DEFENDERS,blankPlacement,legalPlacement,defenseSetupBattle,defenseKit,type DefenderId,type DefensePlacement,type DefenseView} from "../combat/squadDefense";
 import {RealtimeDefense,REALTIME_DEFENSE_ID,realtimeDefenseEnabled,RT_MAP_LARGE,RT_TICK_MS,rtBlankPlacement,rtLegalPlacement,rtDefenseKit,rtCombatUnit,rtSetupBattle,type RTMap,type RTDefenseView,type RTPlacement} from "../combat/realtimeDefense";
@@ -301,7 +303,7 @@ interface Store extends UiBattle {
   respecGrowth: (heroId: "alpha" | "ally-02" | "ally-03") => Promise<void>;
   selectLungeDoctrine: (choice: LungeDoctrine) => Promise<boolean>;
   readPermanentSkillChoices:()=>Promise<boolean>;
-  selectPermanentSkill:(action:PermanentAction,unitId:string,choice:PermanentChoice)=>Promise<boolean>;
+  selectPermanentSkill:(action:PermanentAction,unitId:string,choice:PermanentChoice,slot?:SkillSlot)=>Promise<boolean>;
   selectTreeEquipment: (hero:HeroId, choice:TreeEquipmentChoice) => Promise<boolean>;
   saveFieldResult: () => Promise<void>;
   saveCampaignResult: () => Promise<void>;
@@ -850,23 +852,23 @@ export const useBattleStore = create<Store>((set, get) => {
     }
     try {
       if(replay){
-        const next=await commandOp03Replay(replay,view,command,current.progression?.skillSpecializationsProtocolVersion===1);
+        const next=await commandOp03Replay(replay,view,command,permanentProtocol(current.progression));
         accepted=next;replayObjective=next.replayObjective;
       }else if(isDead){
-        deadAir=await commandC11(view as C11Combat,command,current.progression?.skillSpecializationsProtocolVersion===1);
+        deadAir=await commandC11(view as C11Combat,command,permanentProtocol(current.progression));
         accepted=deadAir.view;
-      }else accepted=await (isColdRun(view.runId) ? sendC1Command(view,command as RecoverCommand,current.progression?.skillSpecializationsProtocolVersion===1) : sendRecoverCommand(view,command as RecoverCommand,current.progression?.skillSpecializationsProtocolVersion===1));
+      }else accepted=await (isColdRun(view.runId) ? sendC1Command(view,command as RecoverCommand,permanentProtocol(current.progression)) : sendRecoverCommand(view,command as RecoverCommand,permanentProtocol(current.progression)));
       acceptedCommandResponse=true;
     } catch {
       // A lost response can hide a committed action. Reload the confirmed snapshot.
       try {
         if(replay){
-          const next=await resumeOp03Replay(replay,current.progression?.skillSpecializationsProtocolVersion===1);
+          const next=await resumeOp03Replay(replay,permanentProtocol(current.progression));
           accepted=next;replayObjective=next.replayObjective;
         }else if(isDead){
-          deadAir=await loadC11Combat(view.runId,current.progression?.skillSpecializationsProtocolVersion===1);
+          deadAir=await loadC11Combat(view.runId,permanentProtocol(current.progression));
           accepted=deadAir.view;
-        }else accepted=await (isColdRun(view.runId) ? loadC1Combat(view.runId,current.progression?.skillSpecializationsProtocolVersion===1) : loadRecoverBattle(view.runId,current.selectedMissionId??undefined,current.progression?.skillSpecializationsProtocolVersion===1));
+        }else accepted=await (isColdRun(view.runId) ? loadC1Combat(view.runId,permanentProtocol(current.progression)) : loadRecoverBattle(view.runId,current.selectedMissionId??undefined,permanentProtocol(current.progression)));
       } catch {
         if (g === runGen) {
           if(replay||isDead||isColdRun(view.runId)){
@@ -1121,6 +1123,8 @@ export const useBattleStore = create<Store>((set, get) => {
     const prior=get().progression;
     if(!fullState&&progression.skillSpecializationsProtocolVersion===undefined&&prior?.skillSpecializationsProtocolVersion===1)
       progression={...progression,skillSpecializationsProtocolVersion:1,...(prior.skillSpecializationsAvailable?{skillSpecializationsAvailable:true as const}:{})};
+    if(!fullState&&progression.skillSpecializationsWave2ProtocolVersion===undefined&&prior?.skillSpecializationsWave2ProtocolVersion===2)
+      progression={...progression,skillSpecializationsWave2ProtocolVersion:2,...(prior.skillSpecializationsWave2Available?{skillSpecializationsWave2Available:true as const}:{})};
     const stage = stageFromProgression(progression);
     set({
       progression,
@@ -1225,8 +1229,8 @@ export const useBattleStore = create<Store>((set, get) => {
         const squads=["alpha","ally-02","ally-03"];
         const state=await loadFoundationProgression();
         if(g!==runGen)return;
-        const result=resumed?{state,run:resumed,view:await resumeOp03Replay(resumed,state.skillSpecializationsProtocolVersion===1)}:
-          await startOp03Replay(state.revision,missionId,squads,pick!,state.skillSpecializationsProtocolVersion===1);
+        const result=resumed?{state,run:resumed,view:await resumeOp03Replay(resumed,permanentProtocol(state))}:
+          await startOp03Replay(state.revision,missionId,squads,pick!,permanentProtocol(state));
         if(g!==runGen)return;
         applyCanonicalProgression(result.state);
         set({replayPick:null,replayRun:result.run,replayOutcome:null,replayReceipt:null,selectedMissionId:missionId,
@@ -1244,7 +1248,7 @@ export const useBattleStore = create<Store>((set, get) => {
       const g=runGen;
       set({busy:true,c1Error:null});
       try{
-        const result=await finishOp03Replay(run,"settle",s.progression.revision,s.progression.skillSpecializationsProtocolVersion===1);
+        const result=await finishOp03Replay(run,"settle",s.progression.revision,permanentProtocol(s.progression));
         if(g!==runGen)return;
         applyCanonicalProgression(result.state);
         set({busy:false,replayOutcome:result.outcome,replayReceipt:result.receipt});
@@ -1263,7 +1267,7 @@ export const useBattleStore = create<Store>((set, get) => {
       const g=runGen;
       set({busy:true,progressionError:null});
       try{
-        const result=await finishOp03Replay(run,"abandon",s.progression.revision,s.progression.skillSpecializationsProtocolVersion===1);
+        const result=await finishOp03Replay(run,"abandon",s.progression.revision,permanentProtocol(s.progression));
         if(g===runGen){applyCanonicalProgression(result.state);set({busy:false,replayRun:null});}
       }catch(error){if(g===runGen)set({busy:false,progressionError:c1Error(error)});}
     },
@@ -1275,8 +1279,8 @@ export const useBattleStore = create<Store>((set, get) => {
       set({busy:true,c1Error:null,c11Receipt:null,c11ArrivalRunId:null,replayPick:null,replayRun:null,replayOutcome:null,replayReceipt:null});
       try{
         const squads=["alpha","ally-02","ally-03"];
-        const result=state.activeAttempt?await loadC11Combat(state.activeAttempt.runId,get().progression?.skillSpecializationsProtocolVersion===1):
-          await startC11(state,selection!.planId,selection!.mode,squads,get().progression?.skillSpecializationsProtocolVersion===1);
+        const result=state.activeAttempt?await loadC11Combat(state.activeAttempt.runId,permanentProtocol(get().progression)):
+          await startC11(state,selection!.planId,selection!.mode,squads,permanentProtocol(get().progression));
         if(g!==runGen)return;
         set({c11State:result.state,c11Objective:result.view.objective,
           c11ArrivalRunId:!state.activeAttempt&&selection?.mode==="CANONICAL"?result.view.runId:null,
@@ -1297,7 +1301,7 @@ export const useBattleStore = create<Store>((set, get) => {
       const g=runGen;
       set({busy:true,c1Error:null});
       try{
-        const result=await finishC11(s.c11State,"settle",a,s.progression?.skillSpecializationsProtocolVersion===1);
+        const result=await finishC11(s.c11State,"settle",a,permanentProtocol(s.progression));
         if(g===runGen)set({c11State:result.state,c11Receipt:result.receipt,busy:false});
       }catch(error){
         if(g===runGen)set({busy:false,c1Error:c1Error(error)});
@@ -1316,7 +1320,7 @@ export const useBattleStore = create<Store>((set, get) => {
       const g=++runGen;
       set({busy:true,c1Receipt:null,c1Error:null,c1ArrivalRunId:null,replayPick:null,replayRun:null,replayOutcome:null,replayReceipt:null});
       try{
-        const result = preview.resumeRunId ? {preview,view:await loadC1Combat(preview.resumeRunId,get().progression?.skillSpecializationsProtocolVersion===1)} : await startC1Combat(preview,get().progression?.skillSpecializationsProtocolVersion===1);
+        const result = preview.resumeRunId ? {preview,view:await loadC1Combat(preview.resumeRunId,permanentProtocol(get().progression))} : await startC1Combat(preview,permanentProtocol(get().progression));
         if(g!==runGen)return;
         set({c1Preview:result.preview,c1ArrivalRunId:preview.resumeRunId?null:result.view.runId,selectedMissionId:COLD_ID,selectedSquadIds:["alpha","ally-02","ally-03"],
           lastHowl:null,chapterMode:false,selectedTrialLevel:null,progressionError:null});
@@ -1334,7 +1338,7 @@ export const useBattleStore = create<Store>((set, get) => {
       const g=runGen;
       set({busy:true,c1Error:null});
       try{
-        const res=await finishC1(s.c1Preview,"settle",s.currentRunKey,s.progression?.skillSpecializationsProtocolVersion===1);
+        const res=await finishC1(s.c1Preview,"settle",s.currentRunKey,permanentProtocol(s.progression));
         if(g!==runGen)return;
         set({c1Preview:res.preview,c1Receipt:res.receipt,busy:false});
       }catch(e){
@@ -1354,7 +1358,7 @@ export const useBattleStore = create<Store>((set, get) => {
       if(current.busy || !current.progression?.counterstrike || current.screen!=="brief")return;
       const g=++runGen;set({busy:true,progressionError:null});
       try{
-        const accepted=await startCounterstrike(createFoundationRequestId("counterstrike-start"),current.progression.revision,current.selectedSquadIds,current.progression.skillSpecializationsProtocolVersion===1);
+        const accepted=await startCounterstrike(createFoundationRequestId("counterstrike-start"),current.progression.revision,current.selectedSquadIds,permanentProtocol(current.progression));
         if(g!==runGen)return;
         applyCanonicalProgression(accepted.state);
         set({counterstrikeRadio:accepted.view.counterstrike?.radio??[],counterstrikeResult:accepted.view.counterstrike?.result??null,lastHowl:null});
@@ -1394,7 +1398,8 @@ export const useBattleStore = create<Store>((set, get) => {
       const g=++runGen,account=typeof window!=="undefined"?(window as any).__ahAlphaAccountSession:null;
       set({busy:true,personalDefenseError:null});
       try{
-        const personal=await loadPersonalDefense(initial.identity,includeSpecializations&&initial.progression.skillSpecializationsAvailable===true),current=get();
+        const personal=await loadPersonalDefense(initial.identity,includeSpecializations&&initial.progression.skillSpecializationsAvailable===true?permanentProtocol(initial.progression):false),current=get();
+        if(includeSpecializations&&personal.specializationsPaused)throw Error("specialization_wave2_paused");
         if(g!==runGen)return;
         if(current.screen!=="war-table"||!current.foundationCompleted||personal.accountRevision!==current.progression?.revision||unresolvedOperation(current.progression)||current.progression?.activeRunId||
            (typeof window!=="undefined"&&(window as any).__ahAlphaAccountSession!==account)){set({busy:false});return;}
@@ -1822,35 +1827,37 @@ export const useBattleStore = create<Store>((set, get) => {
       const scope=scopeGetter?.();
       const sameScope=()=>{const next=scopeGetter?.();return !!scope&&!!next&&scope[0]===next[0]&&scope[1]===next[1]};
       if(!permanentSkillsEnabled(state)||!scope||!state||!["war-table","brief"].includes(before.screen)||before.progressionStatus!=="ready"||before.progressionCommitPending||before.busy)return false;
-      if(state.skillSpecializationsV1?.revision===state.revision)return true;
+      const protocol=permanentProtocol(state);
+      if(state.skillSpecializationsV1?.revision===state.revision&&state.skillSpecializationsV1.version===(protocol||1))return true;
       if(permanentRead?.state===state&&permanentRead.scope[0]===scope[0]&&permanentRead.scope[1]===scope[1])return permanentRead.promise;
       const promise=(async()=>{
        try{
-        const projection=await loadPermanentSkillProjection();
-        if(!sameScope()||get().progression!==state||get().progressionCommitPending||!["war-table","brief"].includes(get().screen)||get().busy||projection.revision!==state.revision)return false;
+        const projection=await loadPermanentSkillProjection(protocol);
+        if(!sameScope()||get().progression!==state||get().progressionCommitPending||!["war-table","brief"].includes(get().screen)||get().busy||projection.revision!==state.revision||projection.version!==(protocol||1))return false;
         applyCanonicalProgression({...state,skillSpecializationsV1:projection});return true
        }catch{return false}
       })();
       permanentRead={state,scope,promise};
       try{return await promise}finally{if(permanentRead?.promise===promise)permanentRead=null}
     },
-    selectPermanentSkill:async(action,unitId,choice)=>{
-      const before=get(),state=before.progression,projection=state?.skillSpecializationsV1;
+    selectPermanentSkill:async(action,unitId,choice,slot)=>{
+      const before=get(),state=before.progression,projection=state?.skillSpecializationsV1,protocol=permanentProtocol(state);
+      const selectedSlot=choice==="base"?slot:permanentSkill(choice)?.slot;
       const scopeGetter=typeof window!=="undefined"?(window as Window&{AHPlayerId?:{authScope?:()=>readonly unknown[]|null}}).AHPlayerId?.authScope:undefined;
       const scope=scopeGetter?.();
       const sameScope=()=>{const next=scopeGetter?.();return !!scope&&!!next&&scope[0]===next[0]&&scope[1]===next[1]};
       const idle=(s:Store)=>["war-table","brief"].includes(s.screen)&&s.screen===before.screen&&s.foundationCompleted&&s.progressionStatus==="ready"&&!s.progressionError&&!s.busy&&!s.kodaSavePending&&!s.shadowSavePending&&!s.fieldRendSavePending&&!s.squadDefense&&!s.siegePractice&&!s.lastHowl&&!s.progression?.activeRunId&&!s.progression?.tacticalChapter?.activeRunId&&!unresolvedOperation(s.progression)&&!s.replayRun;
-      if(!permanentSkillsEnabled(state)||!scope||!state||!projection||projection.revision!==state.revision||before.progressionCommitPending||!idle(before)||!confirmedPermanentAction(projection,action,unitId,choice))return false;
+      if(!permanentSkillsEnabled(state)||!scope||!state||!projection||projection.revision!==state.revision||before.progressionCommitPending||!idle(before)||projection.version!==(protocol||1)||!confirmedPermanentAction(projection,action,unitId,choice,selectedSlot))return false;
       const revision=state.revision;
       set({progressionCommitPending:true,progressionError:null});
       try {
-        const fresh=await loadPermanentSkillProjection();
-        if(!sameScope()||!idle(get())||get().progression!==state||fresh.revision!==revision||!confirmedPermanentAction(fresh,action,unitId,choice))throw Error("permanent_skill_context_changed");
-        const receipt=await savePermanentSkillChoice(action,unitId,choice,revision,createFoundationRequestId("skill-specialization"));
-        const canonical=await loadFoundationProgression(),confirmed=await loadPermanentSkillProjection();
+        const fresh=await loadPermanentSkillProjection(protocol);
+        if(!sameScope()||!idle(get())||get().progression!==state||fresh.revision!==revision||!confirmedPermanentAction(fresh,action,unitId,choice,selectedSlot))throw Error("permanent_skill_context_changed");
+        const receipt=await savePermanentSkillChoice(action,unitId,choice,revision,createFoundationRequestId("skill-specialization"),protocol,selectedSlot);
+        const canonical=await loadFoundationProgression(),confirmed=await loadPermanentSkillProjection(protocol);
         const row=confirmed.entries.find(e=>e.unitId===unitId&&e.skillId===choice);
-        const selected=confirmed.equipped[unitId];
-        const matches=action==="unlock"?row?.owned===true:choice==="base"?selected===undefined:!!row?.owned&&row.equipped&&selected===choice;
+        const selected=selectedSlot?permanentSelectionAtSlot(confirmed,unitId,selectedSlot):undefined;
+        const matches=action==="unlock"?row?.owned===true:choice==="base"?(selectedSlot?selected===undefined:permanentSelectedForUnit(confirmed,unitId).length===0):!!row?.owned&&row.equipped&&selected===choice;
         if(!sameScope()||!idle(get())||get().progression!==state||canonical.revision!==receipt.revision||confirmed.revision!==receipt.revision||!matches)throw Error("permanent_skill_receipt_unconfirmed");
         applyCanonicalProgression({...canonical,skillSpecializationsV1:confirmed},true);return true
       }catch{
@@ -2338,7 +2345,7 @@ export const useBattleStore = create<Store>((set, get) => {
                 !existing && persisted.replayPick?.missionId===mission.missionId ? {
                   mode:persisted.replayPick.mode,targetSlot:persisted.replayPick.targetSlot} : undefined,
                 mission.activity==="FIELD_OP"&&(canonical.fieldOps?.rosterFrameworkAvailable===true||existing?.acceptedFrameworkVersion===4)?4:mission.activity==="FIELD_OP" && (canonical.fieldOps?.masteryFrameworkAvailable===true || Object.values(existing?.packMastery||{}).some(x=>!!x.fieldMastery?.framework)) ? 3 : mission.activity === "FIELD_OP" && (canonical.fieldOps?.fieldMasteryAvailable===true || Object.values(existing?.packMastery||{}).some(x=>!!x.fieldMastery)),
-                canonical.skillSpecializationsProtocolVersion===1,
+                permanentProtocol(canonical),
               );
               if (g !== runGen) return;
               const replayRun=readReplayBinding(started.campaignReplay,started.run);
@@ -2362,7 +2369,7 @@ export const useBattleStore = create<Store>((set, get) => {
               if(needsOnlineAuthority&&!acceptedOnline)
                 throw new FoundationProgressionError("tactical_authority_unavailable",started.state);
               const authoritative=acceptedOnline
-                ? await loadRecoverBattle(started.run.runId,started.run.missionId,canonical.skillSpecializationsProtocolVersion===1||!!started.run.skillSpecializationsV1)
+                ? await loadRecoverBattle(started.run.runId,started.run.missionId,permanentProtocol(canonical)||started.run.skillSpecializationsV1?.version||false)
                 : undefined;
               if (g !== runGen) return;
               beginBattle(

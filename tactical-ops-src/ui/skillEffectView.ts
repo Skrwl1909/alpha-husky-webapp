@@ -22,11 +22,12 @@ export function skillEffectView(skill: SkillDef, growth?: HeroGrowth, cooldown =
     : skill.targetType === "AREA_RADIUS" ? `Range ${skill.maxRange} · Radius ${skill.radius}`
     : `Range ${skill.minRange < skill.maxRange ? `${skill.minRange}–` : ""}${skill.maxRange}`;
   const g = skill.geometry;
-  const shape = g?.shape === "cone" ? `Cone · ${g.length} cells` : g?.shape === "radius" ? `Target-centred ${g.team === "ally" ? "ally" : "enemy"} radius ${skill.radius}` : g?.shape === "chain" ? `Chain · ≤${g.maxTargets} enemies · hop ≤${g.hopRange} cells` : targetLabels[skill.targetType];
+  const shape = g?.shape === "line" ? `Line · ${g.length} cells` : g?.shape === "cone" ? `Cone · ${g.length} cells` : g?.shape === "radius" ? `Target-centred ${g.team === "ally" ? "ally" : "enemy"} radius ${skill.radius}` : g?.shape === "chain" ? `Chain · ≤${g.maxTargets} ${skill.targetType==="ALLY_SINGLE"?"wounded allies":"enemies"} · hop ≤${g.hopRange} cells` : targetLabels[skill.targetType];
   const effects = skill.effects.flatMap(effect => {
-    if (effect.kind === "heal") return ["Restores missing HP"];
+    if (effect.kind === "heal") return [skill.geometry?.shape==="chain"?"Heal wounded allies · "+skill.geometry.scales.map(v=>Math.round(v*100)+"%").join(" / "):"Restores missing HP"];
     if (effect.kind !== "status" || !effect.status) return [];
     const turns = effect.duration ?? 1;
+    if(effect.status==="PACK_GUARDIAN")return [`One-use protection · ${Math.round((effect.value??0)*100)}% next hit · ${turns}T`];
     const condition = effect.maxHpRatio ? ` at ≤${effect.maxHpRatio * 100}% HP before healing` : "";
     return [`${STATUS_LABEL[effect.status]} ${turns}T${condition}`];
   });

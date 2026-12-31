@@ -1,5 +1,5 @@
 import {withTacticalPetArchetype} from "../data/tacticalPetArchetypes";
-import {validatePermanentBattle,withPermanentSpecializations} from "../data/permanentSkillSpecializations";
+import {validatePermanentBattle,withPermanentSpecializations,parseFrozenPermanentSkills,permanentSelectionPairs} from "../data/permanentSkillSpecializations";
 /** OP03 Cold Approach, isolated graybox worker. Uses the unchanged Tactical Core.
  * This is a new mission identity, not an alias for Breach or an existing payout path.
  */
@@ -19,7 +19,7 @@ export const COLD_CONTEXT = { version:1, definitionRevision:1, operationId:"sile
 type Snapshot = {battle:BattleState; cycle:ThreatCycle; statusSequence:number};
 
 function configure(run: any) {
-  if(run.specializationPetRole!==undefined&&(run.specializationPetRole!=="mystic"||!Object.entries(run.skillSpecializationsV1?.equipped??{}).some(([k,v])=>k.startsWith("pet:")&&v==="pet-fracture-cascade-v1")))throw Error("invalid_permanent_pet_role");
+  if(run.specializationPetRole!==undefined){const frozen=parseFrozenPermanentSkills(run.skillSpecializationsV1);const expected=run.specializationPetRole==="mystic"?"pet-fracture-cascade-v1":run.specializationPetRole==="feral"&&frozen?.version===2?"pet-pack-guardian-v1":null;if(!expected||!permanentSelectionPairs(frozen).some(([id,skill])=>id.startsWith("pet:")&&skill===expected))throw Error("invalid_permanent_pet_role");}
   const r=run.rulesContract;
   const ctx=run.campaignExtensionContext;
   if (run.missionId !== COLD_ID || !/^campaign_c1_cold_[a-f0-9]{32}$/.test(run.runId)

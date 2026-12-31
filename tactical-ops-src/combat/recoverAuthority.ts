@@ -1,4 +1,4 @@
-import {validatePermanentBattle,withPermanentSpecializations} from "../data/permanentSkillSpecializations";
+import {validatePermanentBattle,withPermanentSpecializations,frozenSpecializationPetRole} from "../data/permanentSkillSpecializations";
 import { withTacticalPetArchetype, type TacticalPetArchetype } from "../data/tacticalPetArchetypes";
 import { resolvesOrdinaryContact, type HoundsCadence } from "./houndsCadence";
 import { advanceToNext, applyAi, planAi, startBattle, tryMove, tryRecover, trySkill, trySkip } from "./battle";
@@ -55,6 +55,9 @@ type EnemyPlanner = typeof planAi;
 type WorkerAi = { planner?: EnemyPlanner; houndsCadence?: HoundsCadence; petRole?: TacticalPetArchetype; family?: "verified-field" };
 
 function configure(run: Encounter, power?: FrozenPower, family?: WorkerAi["family"], petRole?: TacticalPetArchetype) {
+  const frozenRole=frozenSpecializationPetRole(run.skillSpecializationsV1);
+  if(frozenRole&&petRole&&frozenRole!==petRole)throw Error("permanent_skill_pet_role_mismatch");
+  petRole=petRole??frozenRole;
   const contract = run.rulesContract;
   const commander = run.missionId === "broken-signal-commander";
   const sharedField = power || family === "verified-field";

@@ -1,5 +1,5 @@
 import {withTacticalPetArchetype} from "../data/tacticalPetArchetypes";
-import {validatePermanentBattle,withPermanentSpecializations} from "../data/permanentSkillSpecializations";
+import {validatePermanentBattle,withPermanentSpecializations,parseFrozenPermanentSkills,permanentSelectionPairs} from "../data/permanentSkillSpecializations";
 /** OP03 C1.1 isolated worker. The encounter and snapshot are supplied by the
  * strict-store server adapter, never by the browser. Each interaction consumes
  * the active ally's action and returns an authoritative objective projection.
@@ -35,7 +35,7 @@ const living = (u:CombatUnit) => !u.defeated && u.hp>0;
 const eligible = (u:CombatUnit) => u.team==="ally" && !u.id.startsWith("pet:") && living(u);
 
 function configure(run:any) {
-  if(run.specializationPetRole!==undefined&&(run.specializationPetRole!=="mystic"||!Object.entries(run.skillSpecializationsV1?.equipped??{}).some(([k,v])=>k.startsWith("pet:")&&v==="pet-fracture-cascade-v1")))throw Error("invalid_permanent_pet_role");
+  if(run.specializationPetRole!==undefined){const frozen=parseFrozenPermanentSkills(run.skillSpecializationsV1);const expected=run.specializationPetRole==="mystic"?"pet-fracture-cascade-v1":run.specializationPetRole==="feral"&&frozen?.version===2?"pet-pack-guardian-v1":null;if(!expected||!permanentSelectionPairs(frozen).some(([id,skill])=>id.startsWith("pet:")&&skill===expected))throw Error("invalid_permanent_pet_role");}
   const rules = run.rulesContract, context = run.campaignExtensionContext;
   if (run.missionId !== DEAD_AIR_ID || typeof run.runId!=="string"
       || !/^campaign_c11_dead_[a-f0-9]{32}$/.test(run.runId)

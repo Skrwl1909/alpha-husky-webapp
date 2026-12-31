@@ -1,3 +1,4 @@
+import {permanentSelectedForUnit,isWave2PermanentSkill} from "../data/permanentSkillSpecializations";
 import {usePermanentSkillProjection} from "./signalAtlas/PermanentSkillControls";
 import {permanentSkill} from "../data/permanentSkillCatalog";
 import {SquadBriefLineup} from "./DefenseSquadDock";
@@ -1418,12 +1419,11 @@ function Brief({careerOrigin,onCareerBack,onReviewMastery}:{careerOrigin:CareerR
     if(!replayPick&&progressionStatus==="ready"&&!progressionError)try{
       // Frozen choices are definitive for a resumed compatible encounter.
       // Draft choices are account preferences, not admission receipts.
-      const choice=resuming?acceptedBuild?.skillSpecializationsV1?.equipped[def.defId]:
-       selectedTrialLevel===null&&permanentProjection?.entries.find(e=>e.unitId===def.defId&&e.eligible&&e.owned&&e.equipped)?.skillId;
-      const variant=choice?permanentSkill(choice):undefined;
+      const choices=resuming?permanentSelectedForUnit(acceptedBuild?.skillSpecializationsV1,def.defId):
+       selectedTrialLevel===null?(permanentProjection?.entries.filter(e=>e.unitId===def.defId&&e.eligible&&e.owned&&e.equipped).map(e=>e.skillId)??[]):[];
       if(!resuming||acceptedBuild?.skillSpecializationsV1)skills=def.skillIds.map(id=>{
-       const original=getSkill(id);
-       return variant?.slot===original.slot?variant.skill:resolveGrowthSkill(original,growthHero(previewGrowth,def.defId));
+       const original=getSkill(id);const variant=choices.map(permanentSkill).find(v=>v?.slot===original.slot);
+       return variant?variant.skill:resolveGrowthSkill(original,growthHero(previewGrowth,def.defId));
       });
     }catch{skills=undefined;}
     return {unit:def,skills};
@@ -1442,12 +1442,13 @@ function Brief({careerOrigin,onCareerBack,onReviewMastery}:{careerOrigin:CareerR
   // are not a guaranteed authority admission; resumed runs use only their
   // immutable accepted marker, never the current account's selection.
   const loadoutAllies=loadoutBaseAllies.map(def=>{
-    const selected=resuming?acceptedBuild?.skillSpecializationsV1?.equipped[def.defId]:
-      selectedTrialLevel===null&&!replayPick&&validSelectedSpawns&&permanentProjection?.entries.find(e=>e.unitId===def.defId&&e.owned&&e.eligible&&e.equipped)?.skillId;
-    const variant=permanentSkill(selected);if(!variant)return def;
-    return {...def,skillIds:def.skillIds.map(id=>getSkill(id).slot===variant.slot?variant.id:id)};
+    const choices=resuming?permanentSelectedForUnit(acceptedBuild?.skillSpecializationsV1,def.defId):
+      selectedTrialLevel===null&&!replayPick&&validSelectedSpawns?(permanentProjection?.entries.filter(e=>e.unitId===def.defId&&e.owned&&e.eligible&&e.equipped).map(e=>e.skillId)??[]):[];
+    if(!choices.length)return def;
+    return {...def,skillIds:def.skillIds.map(id=>choices.map(permanentSkill).find(v=>v?.slot===getSkill(id).slot)?.id??id)};
   });
   const directLoadout=canonicalSquadManagerEnabled()&&progression?.personalSquadDefenseV1===true;
+  const wave2Paused=!resuming&&progression?.skillSpecializationsWave2ProtocolVersion===2&&progression?.skillSpecializationsWave2Available!==true&&!!briefRosterIds?.some(id=>permanentSelectedForUnit(permanentProjection,id).some(isWave2PermanentSkill));
   const unit = loadoutAllies.find(def => def.defId === loadoutUnit) || loadoutAllies[0];
   const loadoutBuild = unit ? buildIdentity(unit, growthHero(previewGrowth, unit.defId), mission?.objectiveType === "RECOVER") : "";
   const showFieldRend = !directLoadout && unit?.defId === "alpha" && fieldLoadout &&
@@ -1545,7 +1546,7 @@ function Brief({careerOrigin,onCareerBack,onReviewMastery}:{careerOrigin:CareerR
       {chapterRecovery ? <LegacyChapterRecovery /> : recoverChoiceRequired ? <button type="button" className="t-btn t-btn-primary" onClick={() => setBriefTab("squad")} disabled={busy || fieldRendSavePending || kodaSavePending || shadowSavePending || briefTab === "squad"}>
         {briefTab === "squad" ? "SELECT ONE TEAMMATE" : "CHOOSE TEAMMATE"}
         <ChevronRight className="t-ico" />
-      </button> : <button type="button" className="t-btn t-btn-primary" onClick={deploy} disabled={busy || fieldRendSavePending || kodaSavePending || shadowSavePending || (Boolean(mission) && !missionSpawnsForSquad(mission!, selectedSquadIds, rosterPet))}>
+      </button> : <button type="button" className="t-btn t-btn-primary" onClick={deploy} disabled={busy || briefProgressionPending || !!wave2Paused || fieldRendSavePending || kodaSavePending || shadowSavePending || (Boolean(mission) && !missionSpawnsForSquad(mission!, selectedSquadIds, rosterPet))}>
         {selectedTrialLevel!==null ? (trialRun ? "RESUME TRIAL" : "DEPLOY TRIAL") : mission?.missionId==="field-relay-intercept" && !resuming ? "LOCK SQUAD · REVIEW FORMATION" : resuming && mission?.missionId==="field-squad-survival" ? "RESUME SQUAD SURVIVAL" : "DEPLOY SQUAD"}
         <ChevronRight className="t-ico" />
       </button>}
@@ -1561,7 +1562,7 @@ function Brief({careerOrigin,onCareerBack,onReviewMastery}:{careerOrigin:CareerR
           title={title} large
           art={mission ? <OperationScene mission={mission} fallback={missionVisual.art} eager /> : <img src={missionVisual.art} alt="" aria-hidden="true" />}
           badge={<span className="t-wt-brief-emblem" aria-hidden="true">{mission ? <MissionEmblem mission={mission} /> : null}</span>}/>
-        <MissionPreparation current={briefTab} onSelect={setBriefTab}/>
+        <MissionPreparation current={briefTab} onSelect={setBriefTab}/>{wave2Paused?<p className="t-loadout-readiness" role="status">Wave II paused. Restore Base in affected slots before deploying.</p>:null}
         {canonicalSquadManagerEnabled()&&progression?.personalSquadDefenseV1===true&&briefTab==="loadout"?<button type="button" className="t-btn t-btn-ghost" onClick={()=>setAccountLoadoutOpen(true)}>{resuming?"VIEW ACCOUNT LOADOUT":"EDIT ACCOUNT LOADOUT"} <ChevronRight className="t-ico"/></button>:null}
         {siegeSwap ? <section className="t-panel" aria-label="Starting formation" data-relay-siege-formation="v1">
           <div className="t-kicker">STARTING FORMATION · STANDARD</div>

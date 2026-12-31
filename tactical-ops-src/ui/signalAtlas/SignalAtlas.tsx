@@ -1,3 +1,4 @@
+import {permanentSkill,type PermanentSkillId} from "../../data/permanentSkillCatalog";
 import {PermanentSkillLane} from "./PermanentSkillControls";
 import { growthPreviewBase, savedGrowthHero, DOCTRINE_TRADEOFF } from "../../data/buildPreview";
 import { canSelectLungeDoctrine, canonicalGrowthSkillId, resolveGrowthSkill, WIDE_LUNGE, type LungeDoctrine } from "../../data/playerGrowth";
@@ -90,7 +91,7 @@ function DoctrineFootprint({ wide, centered, range }: { wide: boolean; centered:
   </div>;
 }
 
-export function LegacySignalAtlas({ onClose, onOpenLoadout, onOpenMastery, target, initialHero, embedded=false, readOnly=false }: { onClose: () => void; onOpenLoadout?: (hero:HeroId)=>void; onOpenMastery?: (hero?:HeroId) => void; target?: ReturnType<typeof availableAtlasUpgrade>; initialHero?:HeroId;embedded?:boolean;readOnly?:boolean }) {
+export function LegacySignalAtlas({ onClose, onOpenLoadout, onOpenMastery, target, initialHero, initialPermanentSkill, embedded=false, readOnly=false }: { onClose: () => void; onOpenLoadout?: (hero:HeroId)=>void; onOpenMastery?: (hero?:HeroId) => void; target?: ReturnType<typeof availableAtlasUpgrade>; initialHero?:HeroId;initialPermanentSkill?:PermanentSkillId;embedded?:boolean;readOnly?:boolean }) {
   const progression = useBattleStore(s=>s.progression);
   const growth = progression?.playerGrowth;
   const progressionPending = useBattleStore(s=>s.progressionCommitPending);
@@ -105,10 +106,10 @@ export function LegacySignalAtlas({ onClose, onOpenLoadout, onOpenMastery, targe
   const [scentError, setScentError] = useState(false);
   const [scentPending, setScentPending] = useState(false);
   const [heroId,setHeroId] = useState<HeroId>(target?.heroId ?? initialHero ?? "alpha");
-  const [view,setView] = useState<"atlas"|"sector">(target ? "sector" : "atlas");
+  const [view,setView] = useState<"atlas"|"sector">(target||initialPermanentSkill ? "sector" : "atlas");
   const [sectorId,setSectorId] = useState(() => target
     ? ATLAS_SECTORS[target.heroId].find(sector => sector.skillIds.includes(target.skillId))?.id ?? ""
-    : "assault");
+    : initialPermanentSkill?ATLAS_SECTORS[heroId].find(sector=>sector.skillIds.includes(permanentSkill(initialPermanentSkill)?.baseId??""))?.id??"assault":"assault");
   const [sectorPage,setSectorPage] = useState(0);
   const [pathPreview,setPathPreview] = useState<Discipline>(() => savedGrowthHero(growth, heroId)?.discipline ?? HERO_PATHS[heroId][0]);
   const [selection,setSelection] = useState<Selection | null>(target ?? null);
@@ -133,6 +134,7 @@ export function LegacySignalAtlas({ onClose, onOpenLoadout, onOpenMastery, targe
   const sectorPageCount=Math.ceil(sectors.length/3);
   const visibleSectors=sectors.slice(sectorPage*3,(sectorPage+1)*3);
   const sector=sectors.find(s=>s.id===sectorId) || sectors[0];
+  useEffect(()=>{if(initialPermanentSkill)requestAnimationFrame(()=>document.querySelector<HTMLElement>('[data-permanent-skill="'+initialPermanentSkill+'"]')?.scrollIntoView({block:"center"}));},[initialPermanentSkill]);
   const hero=savedGrowthHero(growth,heroId) || null;
   const chosenPath=pathPreview;
   useEffect(()=>{setPathPreview(hero?.discipline || HERO_PATHS[heroId][0]);},[heroId,hero?.discipline]);

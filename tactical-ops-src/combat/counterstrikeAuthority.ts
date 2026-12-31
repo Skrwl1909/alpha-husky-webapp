@@ -1,3 +1,5 @@
+import {frozenSpecializationPetRole} from "../data/permanentSkillSpecializations";
+import {withTacticalPetArchetype} from "../data/tacticalPetArchetypes";
 import {parseFrozenPermanentSkills,validatePermanentBattle,withPermanentSpecializations} from "../data/permanentSkillSpecializations";
 import {advanceToNext,deployHostiles,startBattle} from "./battle";
 import {applyRunCombatProfile} from "./combatProfileV3";
@@ -26,7 +28,7 @@ export function stepCounterstrike(run:CounterstrikeRun,saved?:Snapshot,command?:
  const spawns=[...squad.slice(0,3).map((u,i)=>({...u,...[{c:2,r:2},{c:1,r:1},{c:1,r:3}][i]})),
   {defId:"hostile",id:"false-relay-patrol-north",c:5,r:1},
   {defId:"hostile",id:"false-relay-patrol-south",c:6,r:3}];
- const roster=applyRunCombatProfile(withPermanentSpecializations(withTeammateSidegrades(spawns,run as Parameters<typeof withTeammateSidegrades>[1]),frozen),workerProfile(run.combatProfileV3,power),run.combatProfileV2);
+ const roster=applyRunCombatProfile(withPermanentSpecializations(withTeammateSidegrades(withTacticalPetArchetype(spawns,frozenSpecializationPetRole(frozen)),run as Parameters<typeof withTeammateSidegrades>[1]),frozen,frozenSpecializationPetRole(frozen)),workerProfile(run.combatProfileV3,power),run.combatProfileV2);
  if(saved){validatePermanentBattle(saved.battle,frozen);resetStatusSeq(saved.statusSequence);}
  const initial=saved?null:startBattle(null,roster,structuredClone(COUNTERSTRIKE_MISSION.objective!),null,null,structuredClone(COUNTERSTRIKE_MISSION.directive!),run.playerGrowth);
  let battle=saved?.battle??initial!.state, cycle=saved?.cycle??emptyThreatCycle(),entered=saved?.entered??0;

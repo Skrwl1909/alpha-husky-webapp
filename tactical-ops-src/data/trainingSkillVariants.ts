@@ -1,4 +1,5 @@
 import type { CombatUnit } from "../combat/types";
+import { PERMANENT_SKILL_VARIANTS } from "./permanentSkillCatalog";
 import { canonicalGrowthSkillId } from "./playerGrowth";
 import { getSkill } from "./skills";
 import { TRAINING_SKILL_VARIANTS, type TrainingVariantId, type TrainingSkillVariant } from "./trainingSkillCatalog";
@@ -13,22 +14,19 @@ function slotIds(unit: CombatUnit, slot: TrainingSkillVariant["slot"]):string[] 
  return unit.skillIds.filter(id=>getSkill(id).slot===slot);
 }
 
-/** Explicit Mystic role alone is not proof: the base kit must contain the
+/** Explicit companion role alone is not proof: the base kit must contain the
  * canonical Mystic pet skill, including its native mastery wrapper. */
 export function trainingVariantsFor(unit:CombatUnit,petRole?:string|null):readonly TrainingSkillVariant[]{
  if(unit.team!=="ally"||unit.id!==unit.defId)return [];
  const pet=unit.id.startsWith("pet:")&&unit.role==="companion";
  return TRAINING_SKILL_VARIANTS.filter(variant=>{
-  if(variant.owner==="mystic-pet"){
-   if(!pet||petRole!=="mystic")return false;
-   const a2=slotIds(unit,"A2");
-   return a2.length===1&&a2[0].split(":mastery:")[0]==="pet-dampen";
-  }
-  if(unit.defId!==variant.owner)return false;
+  const spec=PERMANENT_SKILL_VARIANTS.find(v=>v.trainingId===variant.id);
+  if(!spec)return false;
+  if(variant.owner==="mystic-pet"||variant.owner==="feral-pet"){
+   if(!pet||petRole!==(variant.owner==="mystic-pet"?"mystic":"feral"))return false;
+  }else if(unit.defId!==variant.owner)return false;
   const slot=slotIds(unit,variant.slot);
-  if(slot.length!==1)return false;
-  const expected=variant.owner==="alpha"?"alpha-rend":variant.owner==="ally-02"?"u02-suppress":"u03-pack";
-  return canonicalGrowthSkillId(slot[0])===expected;
+  return slot.length===1&&canonicalGrowthSkillId(slot[0])===spec.baseId;
  });
 }
 

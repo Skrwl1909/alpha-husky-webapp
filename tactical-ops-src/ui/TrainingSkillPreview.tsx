@@ -8,6 +8,7 @@ import type {CombatFx,TrainingCueKind} from "./combatFxAtlas";
 const same=(a:Cell,b:Cell)=>a.c===b.c&&a.r===b.r;
 function shapeLabel(skill:SkillDef){
  const g=skill.geometry;
+ if(g?.shape==="line")return "Line · "+g.length+" cells";
  if(g?.shape==="cone")return "Cone · "+g.length+" cells";
  if(g?.shape==="chain")return "Chain · ≤"+g.maxTargets+" targets · hop ≤"+g.hopRange;
  if(g?.shape==="radius")return (g.team==="ally"?"Ally":"Enemy")+" radius "+skill.radius+" around target";
@@ -15,15 +16,15 @@ function shapeLabel(skill:SkillDef){
  if(skill.targetType.endsWith("AOE"))return "Radius "+skill.radius+" around caster";
  return skill.targetType==="SELF"?"Self":"One target";
 }
-const roleUnit=(id:string,cell:Cell,team:"ally"|"enemy")=>({id,...cell,team,defeated:false,hp:1} as CombatUnit);
+const roleUnit=(id:string,cell:Cell,team:"ally"|"enemy")=>({id,...cell,team,defeated:false,hp:1,maxHp:2} as CombatUnit);
 const percent=(amount:number)=>Math.round(amount*100)+"%";
 function describeEffect(skill:SkillDef,mode:"classic"|"realtime"){
  return skill.effects.map(e=>{
-   if(e.kind==="damage")return percent(e.multiplier??1)+" ATK";
+   if(e.kind==="damage")return (skill.geometry?.shape==="line"?skill.geometry.scales.map(v=>percent(v*(e.multiplier??1))).join(" / "):percent(e.multiplier??1))+" ATK";
    if(e.kind==="heal")return [e.base?e.base+" HP":null,e.scale?percent(e.scale)+" ATK":null].filter(Boolean).join(" + ")+" heal";
    const v=e.value??0;
    const duration=Math.round((e.duration??1)*(mode==="realtime"?(skill.realtime?.durationScale??1):1)*10)/10;
-   const label=e.status?STATUS_LABEL[e.status]:"Status";
+   const label=e.status==="PACK_GUARDIAN"?"One-use protection":e.status?STATUS_LABEL[e.status]:"Status";
    return label+" "+(e.status==="BLEED"?v+" HP/tick":percent(v))+" · "+duration+(mode==="realtime"?"s":"T");
  }).join(" · ");
 }
@@ -36,7 +37,7 @@ export const TrainingSkillPreview=memo(function TrainingSkillPreview({skill,comp
  const aimed=skillNeedsTargetPick(skill);
  const aim={c:aimed?skill.maxRange:0,r:0};
  const chain=skill.geometry?.shape==="chain"?skill.geometry:null;
- const units=chain?[caster,...Array.from({length:chain.maxTargets},(_,i)=>roleUnit("example:"+i,{c:aim.c+i,r:i%2},"enemy"))]:undefined;
+ const units=chain?[caster,...Array.from({length:chain.maxTargets},(_,i)=>roleUnit("example:"+i,{c:aim.c+i,r:i%2},skill.targetType==="ALLY_SINGLE"?"ally":"enemy"))]:undefined;
  const cells=skillGeometryCells(caster,skill,aim,units,"example:0");
  const span=Math.max(2,skill.maxRange,skill.radius,...cells.map(c=>Math.max(Math.abs(c.c),Math.abs(c.r))));
  const side=span*2+1,dim=side*10;
@@ -66,7 +67,7 @@ export const TrainingSkillPreview=memo(function TrainingSkillPreview({skill,comp
  </div>;
 });
 
-const cueColors:Record<TrainingCueKind,string>={sweep:"#c7edff",snare:"#85c8ff",frostlock:"#78cfff",sanctuary:"#77e7c8",cascade:"#dca4ff"};
+const cueColors:Record<TrainingCueKind,string>={sweep:"#c7edff",snare:"#85c8ff",frostlock:"#78cfff",sanctuary:"#77e7c8",cascade:"#dca4ff",dominance:"#edbd69",piercing:"#c9f1ff","spirit-link":"#8ce5cf","guardian-ready":"#dfbc77","guardian-hit":"#ffe1a0"};
 type Point={x:number;y:number};
 type Projection=(c:number,r:number)=>Point;
 const point=(p:Point)=>p.x+" "+p.y;
@@ -104,13 +105,13 @@ function sweepArc(caster:Cell,aim:Cell,cells:readonly Cell[],project:Projection)
  * guessed centre). Unit marks require actual positive damage or status. */
 export function TrainingCombatCue({effect,units,project}:{effect:CombatFx;units:readonly CombatUnit[];project:(c:number,r:number)=>{x:number;y:number}}){
  const cue=effect.trainingCue;
- if(!cue||!effect.from)return null;
+ if(!cue)return null;
  const targets=cue.targets.flatMap(id=>{const u=units.find(q=>q.id===id);return u?[{id,...project(u.c,u.r)}]:[];});
  if(!targets.length)return null;
- const from=project(effect.from.c,effect.from.r),color=cueColors[cue.kind];
+ const from=effect.from?project(effect.from.c,effect.from.r):targets[0],color=cueColors[cue.kind];
  const area=cue.footprint?areaPaths(cue.footprint.cells,project):null;
- const path=cue.kind==="cascade"?"M"+[from,...targets].map(point).join("L")
-   :cue.kind==="sweep"&&cue.footprint?sweepArc(effect.from,cue.footprint.aim,cue.footprint.cells,project):"";
+ const path=cue.kind==="cascade"||cue.kind==="spirit-link"||cue.kind==="piercing"||cue.kind==="guardian-ready"?"M"+[from,...targets].map(point).join("L")
+   :cue.kind==="sweep"&&cue.footprint&&effect.from?sweepArc(effect.from,cue.footprint.aim,cue.footprint.cells,project):"";
  const anchor=cue.footprint?project(cue.footprint.aim.c,cue.footprint.aim.r):null;
  const duration=Math.min(540,effect.durationMs);
  return <svg data-training-combat-cue={cue.kind} data-confirmed-recipients={targets.length} data-confirmed-area-cells={cue.footprint?.cells.length}
@@ -127,19 +128,23 @@ export function TrainingCombatCue({effect,units,project}:{effect:CombatFx;units:
       </path>
       {anchor&&cue.kind!=="sweep"&&<circle cx={anchor.x} cy={anchor.y} r="1.8" vectorEffect="non-scaling-stroke" strokeWidth="1.5" fill={color} fillOpacity=".5"/>}
     </>}
+    {cue.kind==="dominance"&&!area?<circle cx={from.x} cy={from.y} r="4" strokeWidth="2" vectorEffect="non-scaling-stroke">
+      <animate attributeName="r" values="1;8;12" dur={duration+"ms"} fill="freeze"/>
+    </circle>:null}
     {!!path&&<>
       {cue.kind==="sweep"&&<path d={path} strokeWidth="7" strokeOpacity=".28" vectorEffect="non-scaling-stroke"/>}
-      <path d={path} strokeWidth={cue.kind==="cascade"?2.5:4} vectorEffect="non-scaling-stroke" strokeDasharray={cue.kind==="cascade"?"5 2":undefined}/>
+      <path d={path} strokeWidth={cue.kind==="cascade"||cue.kind==="spirit-link"?2.5:cue.kind==="guardian-ready"?1.5:4} vectorEffect="non-scaling-stroke" strokeDasharray={cue.kind==="cascade"||cue.kind==="guardian-ready"?"5 2":undefined}/>
     </>}
     {targets.map(({id,x,y},i)=><g key={id} vectorEffect="non-scaling-stroke">
-      {cue.kind==="sanctuary"?<>
+      {cue.kind==="sanctuary"||cue.kind==="guardian-ready"||cue.kind==="guardian-hit"?<>
         <path d={`M${x} ${y-4}l3 1.4v3l-3 2.8-3-2.8v-3z`} strokeWidth="1.4" vectorEffect="non-scaling-stroke" fill="#123a3e" fillOpacity=".48"/>
-        <path d={`M${x-1.3} ${y+.5}h2.6M${x} ${y-1}v3`} strokeWidth="1.6" vectorEffect="non-scaling-stroke"/>
-      </>:cue.kind==="frostlock"||cue.kind==="snare"?<>
+        {cue.kind==="guardian-hit"?<><circle cx={x} cy={y} r="5" strokeWidth="2.4" vectorEffect="non-scaling-stroke"/><path d={`M${x-2} ${y}l1.2 1.5 2.8-3`} strokeWidth="1.8" vectorEffect="non-scaling-stroke"/></>:cue.kind==="guardian-ready"?<path d={`M${x} ${y-1.5}v3.5M${x-1.3} ${y-.4}l1.3-1.1 1.3 1.1`} strokeWidth="1.6" vectorEffect="non-scaling-stroke"/>:<path d={`M${x-1.3} ${y+.5}h2.6M${x} ${y-1}v3`} strokeWidth="1.6" vectorEffect="non-scaling-stroke"/>}
+      </>:cue.kind==="frostlock"||cue.kind==="snare"||cue.kind==="dominance"?<>
         <circle cx={x} cy={y} r="2.8" strokeWidth="1.6" strokeDasharray="2 1" vectorEffect="non-scaling-stroke"/>
         <path d={`M${x-1.8} ${y-1.8}l1.8 3.6 1.8-3.6`} strokeWidth="1.9" vectorEffect="non-scaling-stroke"/>
       </>:<>
-        <circle cx={x} cy={y} r={cue.kind==="cascade"?Math.max(1.7,3-i*.5):2.6} strokeWidth="1.8" vectorEffect="non-scaling-stroke"/>
+        <circle cx={x} cy={y} r={cue.kind==="cascade"||cue.kind==="spirit-link"?Math.max(1.7,3-i*.5):2.6} strokeWidth="1.8" vectorEffect="non-scaling-stroke"/>
+        {cue.kind==="spirit-link"?<path d={`M${x-1.2} ${y}h2.4M${x} ${y-1.2}v2.4`} strokeWidth="1.6" vectorEffect="non-scaling-stroke"/>:null}
         {cue.kind==="sweep"&&<path d={`M${x-2} ${y+1.7}l4-3.4`} strokeWidth="2" vectorEffect="non-scaling-stroke"/>}
       </>}
     </g>)}

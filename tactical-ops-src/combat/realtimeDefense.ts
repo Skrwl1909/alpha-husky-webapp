@@ -11,8 +11,8 @@ import {prototypeBehaviorId} from "../data/permanentSkillCatalog";
  */
 import {applySkill,unitSkills,skillReady} from "./skills";
 import {resolveSkillTargets,skillNeedsTargetPick,skillGeometryCells} from "./targeting";
-import {effectiveAtk,effectiveSpd,getStatusSequence,resetStatusSeq,STATUS_LABEL} from "./effects";
-import {mitigatedDamage} from "./damage";
+import {effectiveAtk,effectiveSpd,getStatusSequence,resetStatusSeq,STATUS_LABEL,cancelInvalidGuardian,incomingDamageMultiplier} from "./effects";
+import {mitigatedDamage,computeHeal} from "./damage";
 import {chebyshev,cellKey} from "./movement";
 import type {BattleState,BattleEvent,Cell,CombatUnit,SkillDef,UnitDef} from "./types";
 import {UNIT_DEFS} from "../data/units";
@@ -106,7 +106,7 @@ export function rtDefenseCoverage(map:RTMap,unit:CombatUnit,at:Cell):DefenseCove
   const mapCells=Array.from({length:map.cols*map.rows},(_,i)=>p(i%map.cols,Math.floor(i/map.cols)));
   // Preview all possible anchor footprints, not an invented expanded radius.
   // A chain is enemy-dependent: with no actual targets, preview initial aim only.
-  const footprint=trainingSkillIds.has(prototypeBehaviorId(skill.id))&&skill.geometry?.shape!=="chain"?new Set((support?map.placementCells:mapCells.filter(q=>paths.has(K(q)))).filter(q=>{const d=chebyshev(at,q);return d>=skill.minRange&&d<=skill.maxRange;}).flatMap(q=>skillGeometryCells(at,skill,q)).filter(q=>inMap(map,q)).map(K)):null;
+  const footprint=trainingSkillIds.has(prototypeBehaviorId(skill.id))&&skill.geometry?.shape!=="chain"?new Set((skillNeedsTargetPick(skill)?(support?map.placementCells:mapCells.filter(q=>paths.has(K(q)))):[at]).filter(q=>{const d=chebyshev(at,q);return d>=skill.minRange&&d<=skill.maxRange;}).flatMap(q=>skillGeometryCells(at,skill,q)).filter(q=>inMap(map,q)).map(K)):null;
   const cells=mapCells.filter(q=>{
    if(footprint)return footprint.has(K(q));
    const d=chebyshev(at,q);
@@ -134,7 +134,7 @@ const living=(u:CombatUnit)=>!u.defeated;
 const direct=(sk:SkillDef)=>sk.targetType==="ENEMY_SINGLE"&&damageScore(sk)>0;
 type RTChoice={skill:SkillDef,target?:string};
 // Explicitly scoped to this training pack; never absorb future/authoritative IDs accidentally.
-const trainingSkillIds=new Set(["alpha-frostfang-sweep-training-v1","alpha-snare-rend-training-v1","cnc-frostlock-training-v1","shadow-sanctuary-pulse-training-v1","pet-fracture-cascade-training-v1"]);
+const trainingSkillIds=new Set(["alpha-frostfang-sweep-training-v1","alpha-snare-rend-training-v1","cnc-frostlock-training-v1","shadow-sanctuary-pulse-training-v1","pet-fracture-cascade-training-v1","alpha-dominance-training-v1","cnc-piercing-advance-training-v1","shadow-spirit-link-training-v1","pet-pack-guardian-training-v1"]);
 const trainingSkill=(sk:SkillDef)=>trainingSkillIds.has(prototypeBehaviorId(sk.id));
 const hasStatus=(u:CombatUnit,status:string)=>u.statuses.some(s=>s.type===status&&s.duration>0);
 export class RealtimeDefense{
@@ -193,7 +193,7 @@ export class RealtimeDefense{
  private remaining(u:CombatUnit){const a=this.byId.get(u.id);return a?(this.map.paths[a.lane].length-1)*1000-(this.progress.get(u.id)??0):Number.MAX_SAFE_INTEGER;}
  private tickTimers(){
   const before=this.battle,events:BattleEvent[]=[];let hostilesEliminated=before.hostilesEliminated,damageTaken=before.damageTaken;
-  const units=before.units.map(u=>{
+  let units=before.units.map(u=>{
    if(u.defeated)return u;
    let hp=u.hp,defeated=false;
    const statuses=u.statuses.flatMap(s=>{
@@ -202,13 +202,16 @@ export class RealtimeDefense{
     if(s.type==="BLEED"&&Math.ceil(duration)<Math.ceil(s.duration)){
       const amount=Math.max(1,Math.round(s.value));hp=Math.max(0,hp-amount);if(u.team==="ally")damageTaken+=amount;
       events.push({type:"damage",unitId:u.id,amount,text:"-"+amount,kind:"dmg"},{type:"ticker",text:u.name+"  ·  BLEED"});
-      if(!hp){defeated=true;if(u.team==="enemy")hostilesEliminated++;events.push({type:"defeat",unitId:u.id,text:"DOWN",kind:"info"});return [];}
+      if(!hp){defeated=true;if(u.team==="enemy")hostilesEliminated++;events.push({type:"defeat",unitId:u.id,text:"DOWN",kind:"info"});
+       for(const guard of u.statuses.filter(s=>s.type==="PACK_GUARDIAN"))if(!events.some(e=>e.unitId===u.id&&e.guardianReaction==="canceled"&&e.guardianSourceId===guard.guardianSourceId))events.push({type:"expire",unitId:u.id,text:"PACK GUARDIAN canceled",kind:"info",guardianReaction:"canceled",guardianSourceId:guard.guardianSourceId});
+       return [];}
     }
-    if(duration<=0){events.push({type:"expire",unitId:u.id,text:STATUS_LABEL[s.type]+" ended",kind:"info"});return [];}
+    if(duration<=0){events.push({type:"expire",unitId:u.id,text:STATUS_LABEL[s.type]+" ended",kind:"info",...(s.type==="PACK_GUARDIAN"?{guardianReaction:"canceled" as const,guardianSourceId:s.guardianSourceId}:{})});return [];}
     return [{...s,duration}];
    });
    return {...u,hp,defeated,statuses:defeated?[]:statuses,cooldowns:Object.fromEntries(Object.entries(u.cooldowns).map(([k,v])=>[k,quant(v)])),hasMoved:false,hasActed:false};
   });
+  if(events.some(e=>e.type==="defeat"))units=cancelInvalidGuardian(units,events);
   this.battle={...before,units,hostilesEliminated,damageTaken};
   this.record(before,events);
  }
@@ -243,7 +246,7 @@ export class RealtimeDefense{
    (u.cooldowns[sk.id]??0)<windowSeconds&&resolveSkillTargets(this.battle.units,u,sk,foe.id).some(h=>h.id===foe.id)));
  }
  private chooseTrainingAbility(actor:CombatUnit,foes:CombatUnit[],skills:SkillDef[]):RTChoice|null{
-  const pack=skills.filter(trainingSkill);if(!pack.length||!foes.length)return null;
+  const pack=skills.filter(trainingSkill);if(!pack.length||!foes.length&&!pack.some(s=>prototypeBehaviorId(s.id)==="shadow-spirit-link-training-v1"))return null;
   const units=this.battle.units,hits=(sk:SkillDef,target:string)=>resolveSkillTargets(units,actor,sk,target);
   const allies=units.filter(u=>u.team===actor.team&&living(u));
   const urgent=(foe:CombatUnit)=>1+Math.max(0,5-this.secondsToRelay(foe))/5;
@@ -307,6 +310,66 @@ export class RealtimeDefense{
      if(affected.some(f=>hasStatus(f,"DEF_DOWN")))return 0;
      const useful=affected.filter(f=>f.hp>16&&this.hasFollowUp(actor,f,windowSeconds));
      return useful.length>=2?useful.reduce((n,f)=>n+urgent(f),0):0;
+    });
+   }else if(id==="alpha-dominance-training-v1"){
+    const affected=resolveSkillTargets(units,actor,sk);
+    const window=(sk.effects[0].duration??2)*(sk.realtime?.durationScale??1);
+    const basics=skills.filter(s=>!trainingSkill(s)&&direct(s));
+    const pressure: {target:CombatUnit;raw:number;saved:number}[]=[];
+    for(const f of affected){
+     const existing=f.statuses.find(s=>s.type==="ATK_DOWN"&&s.duration>0)?.value??0;
+     if(existing>=.25||(this.nextAction.get(f.id)??0)-this.revision>=window*SECOND/RT_TICK_MS)continue;
+     // A reachable basic kill removes all pressure instead of debuffing.
+     if(basics.some(b=>hits(b,f.id).length&&damage(b,f)>=f.hp))continue;
+     const next=this.chooseEnemy(f),target=allies.find(u=>u.id===next?.target);
+     if(!next||!target||damageScore(next.skill)<=0)continue;
+     const raw=mitigatedDamage(effectiveAtk(f),damageScore(next.skill),target)*incomingDamageMultiplier(target);
+     const saved=raw*(.25-existing)/Math.max(.4,1-existing);
+     if(saved>0)pressure.push({target,raw,saved});
+    }
+    const damageSaved=pressure.reduce((sum,x)=>sum+x.saved,0);
+    if(pressure.length>=2&&damageSaved>=6||pressure.some(x=>x.raw>=x.target.hp&&x.raw-x.saved<x.target.hp))choice={skill:sk};
+   }else if(id==="cnc-piercing-advance-training-v1"){
+    const basics=skills.filter(s=>!trainingSkill(s)&&direct(s));
+    const bestBasic=foes.reduce((m,f)=>Math.max(m,...basics.filter(s=>hits(s,f.id).length).map(s=>damage(s,f))),0);
+    choice=bestAnchor(sk,foes,(affected)=>{
+     const figures=affected.map((f,i)=>Math.min(f.hp,mitigatedDamage(effectiveAtk(actor),i?0.7:1.1,f)));
+     const total=figures.reduce((n,d)=>n+d,0);
+     const moreUsefulSingle=affected.length===1&&figures[0]>=affected[0].hp&&!basics.some(b=>hits(b,affected[0].id).length&&damage(b,affected[0])>=affected[0].hp);
+     if(!moreUsefulSingle&&(affected.length<2||total<=bestBasic*1.15))return 0;
+     return affected.reduce((n,f,i)=>n+figures[i]*urgent(f),0);
+    });
+   }else if(id==="shadow-spirit-link-training-v1"){
+    choice=bestAnchor(sk,allies.slice().sort((a,b)=>(b.maxHp-b.hp)-(a.maxHp-a.hp)||a.id.localeCompare(b.id)),(affected)=>{
+     const effect=sk.effects[0],geometry=sk.geometry;
+     if(geometry?.shape!=="chain")return 0;
+     const amounts=affected.map((u,i)=>computeHeal((effect.base??0)*geometry.scales[i],(effect.scale??0)*geometry.scales[i],effectiveAtk(actor),u));
+     const total=amounts.reduce((sum,a)=>sum+a,0);
+     if(total<6||!affected.some(u=>u.hp/u.maxHp<.85)&&total<20)return 0;
+     return affected.reduce((sum,u,i)=>sum+amounts[i]*(u.hp/u.maxHp<.4?1.6:1),0);
+    });
+   }else if(id==="pet-pack-guardian-training-v1"){
+    const window=(sk.effects[0].duration??2)*(sk.realtime?.durationScale??1);
+    const basics=skills.filter(s=>!trainingSkill(s)&&direct(s));
+    const incoming=new Map<string,number>();
+    for(const f of foes.slice().sort((a,b)=>(this.nextAction.get(a.id)??0)-(this.nextAction.get(b.id)??0)||units.indexOf(a)-units.indexOf(b))){
+     if((this.nextAction.get(f.id)??0)-this.revision>=window*SECOND/RT_TICK_MS)continue;
+     if(basics.some(b=>hits(b,f.id).length&&damage(b,f)>=f.hp))continue;
+     const next=this.chooseEnemy(f);
+     if(!next?.target||damageScore(next.skill)<=0)continue;
+     const target=allies.find(u=>u.id===next.target);
+     if(!target)continue;
+     // Use only the next strike, not the aggregate group damage: the reaction
+     // is consumed by exactly one hit. Foes are sorted by actual action order.
+     const raw=mitigatedDamage(effectiveAtk(f),damageScore(next.skill),target);
+     const existing=incoming.get(target.id);
+     if(existing===undefined)incoming.set(target.id,raw);
+    }
+    choice=bestAnchor(sk,allies.slice().sort((a,b)=>a.id.localeCompare(b.id)),(affected)=>{
+     const a=affected[0],raw=incoming.get(a.id)??0;
+     const normal=raw*incomingDamageMultiplier(a),saved=normal-raw*.5;
+     if(saved<Math.max(4,a.maxHp*.04)||normal<8)return 0;
+     return saved*(normal>=a.hp&&normal-saved<a.hp?3:1);
     });
    }
    if(choice)return choice;

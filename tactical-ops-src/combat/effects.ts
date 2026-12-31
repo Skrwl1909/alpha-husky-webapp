@@ -1,4 +1,4 @@
-import type { CombatUnit, StatusEffect, StatusType } from "./types";
+import type { BattleEvent, CombatUnit, StatusEffect, StatusType } from "./types";
 
 let statusSeq = 1;
 
@@ -79,6 +79,7 @@ export const STATUS_LABEL: Record<StatusType, string> = {
   DEF_UP: "DEF UP",
   SPD_UP: "SPD UP",
   GUARD: "GUARD",
+  PACK_GUARDIAN: "PACK GUARDIAN",
   BLEED: "BLEED",
   ATK_DOWN: "ATK DOWN",
   DEF_DOWN: "DEF DOWN",
@@ -90,8 +91,23 @@ export const STATUS_SHORT: Record<StatusType, string> = {
   DEF_UP: "DEF+",
   SPD_UP: "SPD+",
   GUARD: "GRD",
+  PACK_GUARDIAN: "PGD",
   BLEED: "BLD",
   ATK_DOWN: "ATK-",
   DEF_DOWN: "DEF-",
   SPD_DOWN: "SPD-",
 };
+
+/** Remove any invalid prepared reaction before it could apply. This is a
+ * no-op (same array) for old snapshots and skills. Range is checked at
+ * preparation, not tethered after movement; source and target must stay alive
+ * and on the same team. */
+export function cancelInvalidGuardian(units:CombatUnit[],events:BattleEvent[]):CombatUnit[]{
+ if(!units.some(u=>u.statuses.some(s=>s.type==="PACK_GUARDIAN")))return units;
+ return units.map(u=>{
+  const invalid=u.statuses.filter(s=>s.type==="PACK_GUARDIAN"&&(
+    u.defeated||!units.some(src=>src.id===s.guardianSourceId&&!src.defeated&&src.team===u.team&&src.id!==u.id)));
+  for(const s of invalid)events.push({type:"expire",unitId:u.id,text:"PACK GUARDIAN canceled",kind:"info",guardianReaction:"canceled",guardianSourceId:s.guardianSourceId});
+  return invalid.length?{...u,statuses:u.statuses.filter(s=>!invalid.includes(s))}:u;
+ });
+}

@@ -14,7 +14,7 @@ import type {
   UnitDef,
 } from "./types";
 import { BROKEN_SIGNAL_SPAWNS, UNIT_DEFS, type SpawnSpec } from "../data/units";
-import { resetStatusSeq, STATUS_LABEL } from "./effects";
+import { resetStatusSeq, STATUS_LABEL, cancelInvalidGuardian } from "./effects";
 import { consumeMeter, pickReadyId, tickUntilReady } from "./initiative";
 import { canOccupy, reachableCells } from "./movement";
 import { BATTLEFIELD_VNEXT_PREVIEW, GRID_COLS, GRID_ROWS } from "./types";
@@ -240,13 +240,14 @@ export function beginUnitTurn(state: BattleState, unitId: string): { state: Batt
         events.push({ type: "ticker", text: `${cur.name}  ·  BLEED` });
         if (defeated) {
           events.push({ type: "defeat", unitId: cur.id, text: "DOWN", kind: "info" });
+          for(const guard of cur.statuses.filter(s=>s.type==="PACK_GUARDIAN"))if(!events.some(e=>e.unitId===cur.id&&e.guardianReaction==="canceled"&&e.guardianSourceId===guard.guardianSourceId))events.push({type:"expire",unitId:cur.id,text:"PACK GUARDIAN canceled",kind:"info",guardianReaction:"canceled",guardianSourceId:guard.guardianSourceId});
           return { ...cur, hp, defeated: true, statuses: [] };
         }
         cur = { ...cur, hp };
       }
       const duration = st.duration - 1;
       if (duration <= 0) {
-        events.push({ type: "expire", unitId: cur.id, text: `${STATUS_LABEL[st.type]} ended`, kind: "info" });
+        events.push({ type: "expire", unitId: cur.id, text: `${STATUS_LABEL[st.type]} ended`, kind: "info", ...(st.type==="PACK_GUARDIAN"?{guardianReaction:"canceled" as const,guardianSourceId:st.guardianSourceId}:{}) });
       } else {
         nextStatuses.push({ ...st, duration });
       }
@@ -254,6 +255,7 @@ export function beginUnitTurn(state: BattleState, unitId: string): { state: Batt
     return { ...cur, statuses: nextStatuses, hasMoved: false, hasActed: false };
   });
 
+  if(events.some(e=>e.type==="defeat"))units=cancelInvalidGuardian(units,events);
   let next: BattleState = {
     ...state,
     units,

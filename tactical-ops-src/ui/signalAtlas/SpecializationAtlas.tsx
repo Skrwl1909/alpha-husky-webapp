@@ -18,9 +18,10 @@ import {LivingNeuralChamber} from './LivingNeuralChamber';
 import {TreeEquipmentBranches} from "./TreeEquipmentBranches";
 import {SkillTreeTrainingLink} from "./SkillTreeTrainingLink";
 const root='/images/tactical_ops/signal_atlas/v3/runtime/';
-type Props={onClose:()=>void;onOpenLoadout?:(hero:HeroId)=>void;onOpenMastery?:(hero?:HeroId)=>void;target?:ReturnType<typeof availableAtlasUpgrade>;initialHero?:HeroId;embedded?:boolean;readOnly?:boolean};
+type Props={onClose:()=>void;onOpenLoadout?:(hero:HeroId)=>void;onOpenMastery?:(hero?:HeroId)=>void;target?:ReturnType<typeof availableAtlasUpgrade>;initialHero?:HeroId;initialPermanentSkill?:PermanentSkillId;embedded?:boolean;readOnly?:boolean};
 type Node={id:string;title:string;family:string;x:number;y:number;requires:string[];skillId?:string;rank?:0|1|2;discipline?:Discipline;cost:number;description:string;talent?:AtlasNode;variant?:"blood"|"link"|"heavy"|"wide";permanent?:PermanentSkillId};
-export function specializationLayout(heroId:HeroId, talents:AtlasNode[]=ATLAS_CATALOG.nodes, compact=false, permanent=false):Node[]{
+const WAVE2_IDS=new Set<string>(["alpha-dominance-v1","cnc-piercing-advance-v1","shadow-spirit-link-v1","pet-pack-guardian-v1"]);
+export function specializationLayout(heroId:HeroId, talents:AtlasNode[]=ATLAS_CATALOG.nodes, compact=false, permanent=false, wave2=false):Node[]{
  const nodes:Node[]=[{id:'core',title:'COMBAT CORE',family:'core',x:compact?180:380,y:70,requires:[],cost:0,description:'Master three combat actions, shape a specialization and unlock new tactical effects for future missions.'}];
  HERO_SKILLS[heroId].forEach((id,i)=>{
   const x=compact?60+i*120:180+i*200;
@@ -28,11 +29,15 @@ export function specializationLayout(heroId:HeroId, talents:AtlasNode[]=ATLAS_CA
   for(const rank of [1,2] as const){const u=UPGRADES.find(u=>u.skillId===id&&u.rank===rank)!;
    nodes.push({id:id+':'+rank,skillId:id,rank,title:u.label,family:'upgrade',x,y:190+rank*110,requires:[id+':'+(rank-1)],cost:1,description:u.description});}
  });
- const pathOffset=permanent?150:0;
- if(permanent)PERMANENT_SKILL_VARIANTS.filter(v=>v.owner===heroId).forEach((v,i,items)=>{
+ const pathOffset=permanent?(wave2?260:150):0;
+ if(permanent)PERMANENT_SKILL_VARIANTS.filter(v=>v.owner===heroId&&(wave2||!WAVE2_IDS.has(v.id))).forEach((v,i,items)=>{
   const x=heroId==="alpha"?(compact?180:380):(compact?300:580);
   const offset=items.length>1?(i===0?-(compact?65:100):(compact?65:100)):0;
-  nodes.push({id:v.id,permanent:v.id,skillId:v.id,title:v.name,family:"mutation",x:x+offset,y:540,requires:[v.baseId+":"+v.rank],description:v.desc,cost:0});
+  const col=HERO_SKILLS[heroId].indexOf(v.baseId);
+  const row=items.slice(0,i).filter(other=>other.slot===v.slot).length;
+  nodes.push({id:v.id,permanent:v.id,skillId:v.id,title:v.name,family:"mutation",
+    x:wave2?(compact?60+Math.max(0,col)*120:180+Math.max(0,col)*200):x+offset,
+    y:540+(wave2?row*105:0),requires:[v.id==="shadow-spirit-link-v1"?v.baseId+":0":v.baseId+":"+v.rank],description:v.desc,cost:0});
  });
  HERO_PATHS[heroId].forEach((path,i)=>{
   const x=compact?90+i*180:190+i*380;
@@ -72,9 +77,9 @@ export function SpecializationAtlas(props:Props){
  const progression=useBattleStore(s=>s.progression);
  return progression?.signalAtlasV3 ? <NetworkAtlas {...props}/> : <LegacySignalAtlas {...props}/>;
 }
-function NetworkAtlas({onClose,onOpenLoadout,onOpenMastery,target,initialHero,embedded=false,readOnly=false}:Props){
+function NetworkAtlas({onClose,onOpenLoadout,onOpenMastery,target,initialHero,initialPermanentSkill,embedded=false,readOnly=false}:Props){
  const state=useBattleStore(s=>s.progression)!;
- const permanentProjection=usePermanentSkillProjection(),showPermanent=permanentSkillsEnabled(state);
+ const permanentProjection=usePermanentSkillProjection(),showPermanent=permanentSkillsEnabled(state),showWave2=state.skillSpecializationsWave2Available===true||permanentProjection?.entries.some(e=>WAVE2_IDS.has(e.skillId))===true;
  const status=useBattleStore(s=>s.progressionStatus);
  const pending=useBattleStore(s=>s.progressionCommitPending);
  const error=useBattleStore(s=>s.progressionError);
@@ -83,10 +88,10 @@ function NetworkAtlas({onClose,onOpenLoadout,onOpenMastery,target,initialHero,em
  const [heroId,setHero]=useState<HeroId>(target?.heroId??initialHero??'alpha');
  const hero=savedGrowthHero(state.playerGrowth,heroId)!;
  const [preview,setPreview]=useState<Discipline>(hero.discipline??HERO_PATHS[heroId][0]);
- const [selected,setSelected]=useState(target?target.skillId+':'+target.rank:'core');
+ const [selected,setSelected]=useState(initialPermanentSkill??(target?target.skillId+':'+target.rank:'core'));
  const [busy,setBusy]=useState(false),[feedback,setFeedback]=useState('');
  const [confirmReset,setConfirmReset]=useState(false);
- const [inspectorOpen,setInspectorOpen]=useState(Boolean(target));
+ const [inspectorOpen,setInspectorOpen]=useState(Boolean(target||initialPermanentSkill));
  const [optionsOpen,setOptionsOpen]=useState(false);
  const [viewportWidth,setViewportWidth]=useState(360);
  const [zoom,setZoom]=useState(1);
@@ -103,7 +108,7 @@ function NetworkAtlas({onClose,onOpenLoadout,onOpenMastery,target,initialHero,em
  const scale=Math.max(.75,Math.min(1.35,fit*zoom));
  useEffect(()=>{const el=scroll.current;if(!el)return;const observer=new ResizeObserver(()=>setViewportWidth(el.clientWidth));observer.observe(el);setViewportWidth(el.clientWidth);return()=>observer.disconnect();},[]);
  useEffect(()=>()=>{if(pulseTimer.current)clearTimeout(pulseTimer.current);},[]);
- const nodes=specializationLayout(heroId,ATLAS_CATALOG.nodes,compact,showPermanent),mapHeight=Math.max(...nodes.map(n=>n.y))+110,node=nodes.find(n=>n.id===selected)??nodes[0];
+ const nodes=specializationLayout(heroId,ATLAS_CATALOG.nodes,compact,showPermanent,showWave2),mapHeight=Math.max(...nodes.map(n=>n.y))+110,node=nodes.find(n=>n.id===selected)??nodes[0];
  const points=state.playerGrowth!.earnedPoints-state.playerGrowth!.spentPoints;
  const repeatable=state.growthRespecRepeatable===true;
  const refund=Object.values(hero.ranks).reduce((a,b)=>a+b,0)+atlasCost(hero)+(hero.packLink?1:0)+(hero.bloodScent?1:0);
@@ -117,7 +122,7 @@ function NetworkAtlas({onClose,onOpenLoadout,onOpenMastery,target,initialHero,em
  function inspect(n:Node){setSelected(n.id);if(n.discipline)setPreview(n.discipline);setFeedback('');setInspectorOpen(true);setOptionsOpen(false);setConfirmReset(false);
   requestAnimationFrame(()=>{const el=scroll.current;if(!el)return;const y=n.y*scale;if(y<el.scrollTop+42||y>el.scrollTop+el.clientHeight-64)jumpTo(n);});
  }
- useEffect(()=>{if(target&&scroll.current)requestAnimationFrame(()=>jumpTo(node));},[]);
+ useEffect(()=>{if((target||initialPermanentSkill)&&scroll.current)requestAnimationFrame(()=>jumpTo(node));},[]);
  // The actual graph nodes are deep under the rank/doctrine network. Expose a
  // direct path to inspect them, including on the Alpha overview. No extra selector.
  function openLungeVariant(id:'variant:heavy'|'variant:wide'){
@@ -213,7 +218,7 @@ function NetworkAtlas({onClose,onOpenLoadout,onOpenMastery,target,initialHero,em
      onPointerUp={()=>{drag.current=null;}} onPointerCancel={()=>{drag.current=null;}} onLostPointerCapture={()=>{drag.current=null;}}>
      <div className="sav3-map-space" style={{width:mapWidth*scale,height:mapHeight*scale}}><div className={`sav3-map ${compact?"compact":""}`} style={{width:mapWidth,height:mapHeight,transform:`scale(${scale})`}}>
        <LivingNeuralChamber width={mapWidth} height={mapHeight} scale={scale} compact={compact} heroId={heroId} nodes={nodes.map(n=>({...n,state:statusFor(n),selected:selected===n.id,acquired:acquired===n.id&&owned(n)}))}/>
-       {ATLAS_SECTORS[heroId].map((sector,i)=><div key={sector.id} className="sav3-sector" style={{left:compact?90+i*180:190+i*380,top:487+(showPermanent?150:0)}}><img src={sector.emblemSrc} alt=""/>{sector.title}</div>)}
+       {ATLAS_SECTORS[heroId].map((sector,i)=><div key={sector.id} className="sav3-sector" style={{left:compact?90+i*180:190+i*380,top:487+(showPermanent?(showWave2?260:150):0)}}><img src={sector.emblemSrc} alt=""/>{sector.title}</div>)}
        <svg width={mapWidth} height={mapHeight} aria-hidden="true">{nodes.flatMap(n=>n.requires.map(id=>{const p=nodes.find(p=>p.id===id);return p?<path key={n.id+id} d={`M ${p.x} ${p.y} C ${p.x} ${(p.y+n.y)/2}, ${n.x} ${(p.y+n.y)/2}, ${n.x} ${n.y}`} className={`${owned(n)&&owned(p)?'owned':statusFor(n)==='available'&&owned(p)?'available':''} ${route.has(n.id)&&route.has(id)?'route':''} ${acquired===n.id&&owned(n)?'acquired':''}`}/>:null;}))}</svg>
        {nodes.map(n=>{const st=statusFor(n);return <button key={n.id} data-atlas-node={n.id} className={`sav3-node ${n.family} ${st} ${selected===n.id?'selected':''} ${route.has(n.id)?'route-node':''} ${acquired===n.id&&owned(n)?'acquired':''}`} style={{left:n.x,top:n.y,backgroundImage:`url("${root+(n.family==='core'?'frames/atlas_combat_core_bezel_v2.webp':'frames/atlas_node_'+familyFile[n.family]+'_v1.webp')}")`} as CSSProperties}
         aria-label={`${n.title}: ${reason(n)}`} aria-pressed={selected===n.id} onClick={()=>inspect(n)}>

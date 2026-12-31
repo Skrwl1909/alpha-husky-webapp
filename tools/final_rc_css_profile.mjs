@@ -9,7 +9,7 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 const PROFILE={
   "tactical-ops-src/ui/defenseResultsExperience.css":{"sha256":"29b6e48dcc3ad192caf7b0048c2f448c13782c72706cf367510042fae79eeaf5","eol":"LF"},
   "tactical-ops-src/ui/signalAtlas/specializationAtlas.css":{"sha256":"f956612ca9746ca39e21dd96abe5e00e94c750ffecbb387be8ea670a624023af","eol":"LF"},
-  "tactical-ops-src/ui/canonicalSquadManagement.css":{"sha256":"174246bee921834e7a9cfaaecb8387d481e4a5c6fcc8e4b84b4837911bb87d14","eol":"LF"},
+  "tactical-ops-src/ui/canonicalSquadManagement.css":{"sha256":"951251b3f3093a5645c7e0fe3771a98ea0ac2f6d7c0ac47ebee4003235f8b06e","eol":"LF"},
   "tactical-ops-src/ui/combatFxV2/tacticalFxV2.css":{"sha256":"1d730832630da7c5c512dca74fd4f62eb01d132b6e379ce1f4482e6352120be9","eol":"LF"},
   "tactical-ops-src/ui/battlefieldPresence.css": {"sha256":"17a50bb7f32d7bf3da4407cf5ab8085ee782ff06ae2a211e2a80baafc6350175","eol":"LF"},
   "tactical-ops-src/ui/intentCounterChoice.css": {"sha256":"0a0c195e4b8587ca9056cc40881111b08cd43ad3f38acd1e2f28e52bf1a29484","eol":"LF"},

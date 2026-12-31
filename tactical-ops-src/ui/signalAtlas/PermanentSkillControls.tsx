@@ -1,7 +1,7 @@
 import {useEffect,useState} from "react";
 import {useBattleStore} from "../../store/battleStore";
 import {PERMANENT_SKILL_VARIANTS,permanentSkill,type PermanentSkillId} from "../../data/permanentSkillCatalog";
-import {confirmedPermanentAction,permanentSkillsEnabled,type PermanentAction,type PermanentChoice,type PermanentEntry} from "../../data/permanentSkillSpecializations";
+import {confirmedPermanentAction,permanentSkillsEnabled,permanentProtocol,type PermanentAction,type PermanentChoice,type PermanentEntry} from "../../data/permanentSkillSpecializations";
 import {hasActiveGrowthRun} from "./model";
 import {tacticalActionImageForSkill} from "../tacticalActionIcons";
 import {skillEffectView} from "../skillEffectView";
@@ -14,10 +14,10 @@ export function permanentNodeState(entry:PermanentEntry|undefined):string{
 }
 export function usePermanentSkillProjection(){
  const state=useBattleStore(s=>s.progression),read=useBattleStore(s=>s.readPermanentSkillChoices);
- const enabled=permanentSkillsEnabled(state),revision=state?.revision;
+ const enabled=permanentSkillsEnabled(state),revision=state?.revision,protocol=permanentProtocol(state)||1;
  const p=state?.skillSpecializationsV1;
- useEffect(()=>{if(enabled&&revision!==undefined&&p?.revision!==revision)void read()},[enabled,revision,p?.revision,read]);
- return enabled&&p?.revision===revision?p:undefined
+ useEffect(()=>{if(enabled&&revision!==undefined&&(p?.revision!==revision||p.version!==protocol))void read()},[enabled,revision,p?.revision,p?.version,protocol,read]);
+ return enabled&&p&&p.revision===revision&&p.version===protocol?p:undefined
 }
 /** Native graph inspector or existing skill lane; no new modal or progression panel. */
 export function PermanentSkillControls({unitId,skillId,readOnly=false,inline=false}:{unitId:string;skillId:PermanentSkillId;readOnly?:boolean;inline?:boolean}){
@@ -27,11 +27,12 @@ export function PermanentSkillControls({unitId,skillId,readOnly=false,inline=fal
  if(!permanentSkillsEnabled(state))return null;
  const data=permanentSkill(skillId);if(!data)return null;
  const row=projection?.entries.find(e=>e.unitId===unitId&&e.skillId===skillId);
+ if(!row&&!state?.skillSpecializationsWave2Available&&data.wave===2)return null;
  const blocked=readOnly||pending||hasActiveGrowthRun(state)||state?.lastHowl?.status==="ACTIVE"||!projection;
  const direct=state?.personalSquadDefenseV1===true&&(window as Window&{__AH_CANONICAL_SQUAD_MANAGER_V1__?:boolean}).__AH_CANONICAL_SQUAD_MANAGER_V1__!==false;
  const action:PermanentAction=row?.owned?"equip":"unlock";
- const can=!blocked&&!!projection&&confirmedPermanentAction(projection,action,unitId,skillId);
- const choose=async(a:PermanentAction,c:PermanentChoice)=>setFeedback(await select(a,unitId,c)?"Account loadout saved.":"Change not confirmed.");
+ const can=!blocked&&!!projection&&confirmedPermanentAction(projection,action,unitId,skillId,data.slot);
+ const choose=async(a:PermanentAction,c:PermanentChoice)=>setFeedback(await select(a,unitId,c,data.slot)?"Account loadout saved.":"Change not confirmed.");
  const description=skillEffectView(data.skill,undefined);
  return <div data-permanent-skill={skillId} aria-label={data.name+" specialization"} style={{padding:6,border:"1px solid #3b5764",borderRadius:5,display:"grid",gap:5,minWidth:0,overflowWrap:"anywhere"}}>
   {inline&&<strong><img src={tacticalActionImageForSkill(skillId)||""} alt="" width={24} height={24}/>{data.name}</strong>}
@@ -39,13 +40,13 @@ export function PermanentSkillControls({unitId,skillId,readOnly=false,inline=fal
   <p style={{margin:0}}>{data.tradeoff}</p><div className="sav3-deltas"><span>{description.geometry}</span><span>Cooldown {data.skill.cooldownMax} turns / {data.skill.realtime?.cooldown}s</span></div>
   <small>Replaces {data.slot}. Base restores your previous upgrade choices.</small>
   <small>Applies to compatible operations started with this loadout.</small>
-  {row?.owned&&direct?<small>{row.equipped?"Equipped · change from Squad Loadout.":"Unlocked · equip from the matching Squad Loadout slot."}</small>:row?.equipped?<button type="button" className="t-btn" disabled={blocked} onClick={()=>void choose("equip","base")}>RESTORE BASE</button>:<button type="button" className="t-btn" disabled={!can} onClick={()=>void choose(action,skillId)}>{row?.owned?"EQUIP":"UNLOCK"}</button>}
+  {row?.owned&&!row.eligible?<small>Owned · currently unavailable. Your unlock is retained.</small>:row?.owned&&direct?<small>{row.equipped?"Equipped · change from Squad Loadout.":"Unlocked · equip from the matching Squad Loadout slot."}</small>:row?.equipped?<button type="button" className="t-btn" disabled={blocked} onClick={()=>void choose("equip","base")}>RESTORE BASE</button>:<button type="button" className="t-btn" disabled={!can} onClick={()=>void choose(action,skillId)}>{row?.owned?"EQUIP":"UNLOCK"}</button>}
   {feedback&&<small role="status">{feedback}</small>}
  </div>
 }
 export function PermanentSkillLane({unitId,baseId,readOnly=false}:{unitId:string;baseId:string;readOnly?:boolean}){
  const state=useBattleStore(s=>s.progression);
  if(!permanentSkillsEnabled(state))return null;
- const matches=PERMANENT_SKILL_VARIANTS.filter(v=>v.baseId===baseId&&(v.owner===unitId||v.owner==="mystic-pet"&&unitId.startsWith("pet:")));
+ const matches=PERMANENT_SKILL_VARIANTS.filter(v=>v.baseId===baseId&&(v.owner===unitId||(v.owner==="mystic-pet"||v.owner==="feral-pet")&&unitId.startsWith("pet:")));
  return <>{matches.map(v=><PermanentSkillControls key={v.id} unitId={unitId} skillId={v.id} readOnly={readOnly} inline/>)}</>
 }

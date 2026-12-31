@@ -76,6 +76,7 @@ const MANUAL_PREVIEW_IDS=new Set([
   "alpha-frostfang-sweep-v1","cnc-frostlock-v1",
   "shadow-sanctuary-pulse-training-v1","pet-fracture-cascade-training-v1",
   "shadow-sanctuary-pulse-v1","pet-fracture-cascade-v1",
+  "cnc-piercing-advance-v1","cnc-piercing-advance-training-v1","shadow-spirit-link-v1","shadow-spirit-link-training-v1",
 ]);
 type Facing = "front" | "back" | "left" | "right";
 type FacingCell = { c: number; r: number };
@@ -129,7 +130,7 @@ function readHostLevel(): number | null {
 }
 
 function isBuff(t: StatusType): boolean {
-  return t === "ATK_UP" || t === "DEF_UP" || t === "SPD_UP" || t === "GUARD";
+  return t === "ATK_UP" || t === "DEF_UP" || t === "SPD_UP" || t === "GUARD" || t === "PACK_GUARDIAN";
 }
 
 function roleClass(unit: CombatUnit): string {
@@ -470,6 +471,7 @@ export function Token({
       data-living-look={staticFacing?facing:undefined}
       data-living-cast={!arena?confirmedCast:undefined}
       data-living-aura={liveAura}
+      data-pack-guardian-ready={!unit.defeated&&unit.statuses.some(st=>st.type==="PACK_GUARDIAN")||undefined}
       data-stack={arena?.stacked||undefined}
       data-strike={arena?.strike||undefined}
       data-compact={arena?.compact||undefined}
@@ -483,6 +485,7 @@ export function Token({
       {arena?.motion && <span className="t-duel-sheet" aria-hidden><img key={arena.motion} src={arena.motion} alt=""
         onLoad={e=>e.currentTarget.dataset.ready="true"} /></span>}
       {liveAura?<i aria-hidden="true" className="t-living-status-ground"/>:null}
+      {!unit.defeated&&unit.statuses.some(st=>st.type==="PACK_GUARDIAN")?<span title="Pack Guardian · next hit protected" aria-label="Pack Guardian ready" style={{position:"absolute",right:0,top:0,zIndex:2,background:"#172736",border:"1px solid #e6c98b",borderRadius:3,padding:1,color:"#f3db9b",lineHeight:1,pointerEvents:"none"}}><Shield size={12}/></span>:null}
       {relit && !travelGhost && !unit.defeated ? <i className="t-relay-cast-shadow" aria-hidden="true" /> : null}
       <Ring selected={selected} guarding={unit.statuses.some((s) => s.type === "GUARD") && !unit.defeated} />
       {/* A travel ghost or confirmed reaction does not have a stable place for
@@ -892,13 +895,14 @@ function SkillHud({ actionStates, usedSkillId, counters, historicalReplay }: { h
         const reason = sk && sk.id === usedSkillId ? "USED" : actionStates.find(state => state.id === sk?.id)?.reason || "WAIT";
         // Ally auras cast immediately. Reuse the engine geometry on the accepted
         // board so players can see the opportunity before committing the action.
-        const coverage = !historicalReplay && allyTurn && reason === "READY" && actor && sk?.targetType === "ALLY_AOE" &&
-          sk.effects.some(e => e.kind === "status" && e.on === "aoe_allies")
+        const coverage = !historicalReplay && allyTurn && reason === "READY" && actor && sk && ((sk.targetType === "ALLY_AOE" && sk.effects.some(e => e.kind === "status" && e.on === "aoe_allies"))||
+          (sk.targetType==="ENEMY_AOE"&&(sk.id==="alpha-dominance-v1"||sk.id==="alpha-dominance-training-v1")))
           ? resolveSkillTargets(battle.units, actor, sk) : null;
         const teammates = coverage?.filter(u => u.id !== actor?.id).map(u => u.name) ?? [];
-        const coverageText = coverage ? (teammates.length ? `In range: you and ${teammates.join(", ")}` : "Only you in range") : null;
+        const enemyAura=sk?.targetType==="ENEMY_AOE";
+        const coverageText = coverage ? (enemyAura?(coverage.length?"Enemies in range: "+teammates.join(", "):"No enemies in range"):(teammates.length ? `In range: you and ${teammates.join(", ")}` : "Only you in range")) : null;
         const noHealCost = !historicalReplay && allyTurn && (reason === "READY" || reason === "CANCEL") && breaksNoHealGoal(noHealGoal,sk);
-        const caption = noHealCost ? "NO-HEAL ✕" : coverage ? (coverage.length === 1 ? "SELF" : `${coverage.length} UNITS`) : reason === "CANCEL" ? "AIMING" : reason;
+        const caption = noHealCost ? "NO-HEAL ✕" : coverage ? (enemyAura?`${coverage.length} ENEMIES`:coverage.length === 1 ? "SELF" : `${coverage.length} UNITS`) : reason === "CANCEL" ? "AIMING" : reason;
         const tier = sk && actor ? combatTier(actor, sk.id) : "base";
         const rankLabel = sk && actor ? skillRankLabel(actor, sk.id) : null;
         const effect = sk && actor ? skillEffectView(sk, actor.growth,
@@ -1146,8 +1150,8 @@ export function BattleScreen() {
   const aimedSkill = actor && actionSkillId ? availableSkills(battle, actor).find(skill => skill.id === actionSkillId) : null;
   // Only the four experimental multi-target manual abilities require an
   // explicit preview/confirm step. Normal skills and the RT policy are untouched.
-  const manualAimScope=siege?.skillTraining&&presentation.targeting&&!busy&&actor&&aimedSkill&&MANUAL_PREVIEW_IDS.has(aimedSkill.id)
-    ? `${siege.revision}|${battle.unitTurn}|${actor.id}|${aimedSkill.id}` : null;
+  const manualAimScope=!historicalReplay&&!squadDefense&&presentation.targeting&&!busy&&actor&&aimedSkill&&MANUAL_PREVIEW_IDS.has(aimedSkill.id)
+    ? `${presentationRun??siege?.revision??battle.round}|${battle.unitTurn}|${actor.id}|${aimedSkill.id}` : null;
   const [trainingAim,setTrainingAim]=useState<{scope:string;id:string}|null>(null);
   useEffect(()=>{setTrainingAim(previous=>previous?.scope===manualAimScope?previous:null);},[manualAimScope]);
   const trainingAimPlan=useMemo(()=>{
@@ -1391,9 +1395,9 @@ export function BattleScreen() {
               return <rect key={cellKey(cell.c,cell.r)} data-training-aim-cell={cellKey(cell.c,cell.r)} x={pos.x-w/2} y={pos.y-h/2} width={w} height={h} rx=".45" fill={trainingAimPlan.support?"#69dcb9":"#f8ca74"} fillOpacity=".19" stroke={trainingAimPlan.support?"#92f8c8":"#ffd89f"} strokeWidth=".25" />;})}
             {trainingAimPlan.chain&&trainingAimPlan.targets.length>1?<polyline points={trainingAimPlan.targets.map(target=>{const p=projectCell(target.c,target.r);return p.x+","+p.y;}).join(" ")} fill="none" stroke="#e5acff" strokeWidth=".5" strokeDasharray="1.5 .8"/>:null}
             {trainingAimPlan.targets.map((target,i)=>{const pos=projectCell(target.c,target.r),anchor=target.id===trainingAimPlan.anchor.id;
-              return <g key={target.id} data-training-aim-target={target.id} data-training-aim-hop={trainingAimPlan.chain?i+1:undefined}>
+              return <g key={target.id} data-training-aim-target={target.id} data-training-aim-hop={trainingAimPlan.chain||aimedSkill?.geometry?.shape==="line"?i+1:undefined}>
                 <circle cx={pos.x} cy={pos.y} r={anchor?3:2.55} fill="none" stroke={anchor?"#fff":trainingAimPlan.support?"#92f8c8":"#ffd89f"} strokeWidth=".6" strokeDasharray={anchor?undefined:"1.2 .6"}/>
-                {trainingAimPlan.chain?<text x={pos.x+2.6} y={pos.y-2.35} fontSize="2.7" fill="#fff" stroke="#28172d" strokeWidth=".18" paintOrder="stroke">{i+1}</text>:null}
+                {trainingAimPlan.chain||aimedSkill?.geometry?.shape==="line"?<text x={pos.x+2.6} y={pos.y-2.35} fontSize="2.7" fill="#fff" stroke="#28172d" strokeWidth=".18" paintOrder="stroke">{i+1}</text>:null}
               </g>;})}
           </svg>:null}
           {defensePreviewCells.map(cell=>{const pos=projectCell(cell.c,cell.r);return <span key={cellKey(cell.c,cell.r)} data-defense-coverage={cell.coverage?(coverage?.support?"support":"attack"):undefined} data-defense-aim={cell.aim||undefined} data-defense-effect={cell.effect||undefined} aria-hidden="true" style={{position:"absolute",left:`${pos.x}%`,top:`${pos.y}%`,transform:"translate(-50%,-50%)",width:rtMap?`${90/(gridCols-1)*.8}%`:"6%",height:rtMap?`${65/(gridRows-1)*.8}%`:"5%",background:cell.effect?(coverage?.support?"#4de89f40":"#f3cc4940"):"transparent",border:`1px solid ${cell.aim?"#83cfe8":coverage?.support?"#4de89f":"#efcc49"}`,pointerEvents:"none",zIndex:4,borderRadius:3}}/>})}
@@ -1510,7 +1514,7 @@ export function BattleScreen() {
               />:<svg viewBox="0 0 100 100" preserveAspectRatio="none"><line x1={from.x} y1={from.y} x2={to.x} y2={to.y}/></svg>}
             </div>;
           })()}
-          {trainingSession||siege?.skillTraining?combatFx.map(effect=>effect.trainingCue&&(!!rtMap||pendingContactFxId!==combatFx[0]?.id)?<TrainingCombatCue key={"training-"+effect.id} effect={effect} units={units} project={projectCell}/>:null):null}
+          {!historicalReplay?combatFx.map(effect=>effect.trainingCue&&(!!rtMap||pendingContactFxId!==combatFx[0]?.id)?<TrainingCombatCue key={"training-"+effect.id} effect={effect} units={units} project={projectCell}/>:null):null}
           {castFx.map(effect => {
             const caster = units.find(unit => unit.id === effect.actorId);
             if (!caster || !effect.from) return null;

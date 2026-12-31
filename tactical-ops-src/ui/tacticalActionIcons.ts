@@ -5,6 +5,10 @@
  * Return null for unknown skill ids and render the existing fallback.
  */
 const ACTION_IMAGES = {
+  "action_alpha_dominance": "/images/tactical_ops/actions/action_alpha_dominance.svg",
+  "action_cnc_piercing_advance": "/images/tactical_ops/actions/action_cnc_piercing_advance.svg",
+  "action_shadow_spirit_link": "/images/tactical_ops/actions/action_shadow_spirit_link.svg",
+  "action_pet_pack_guardian": "/images/tactical_ops/actions/action_pet_pack_guardian.svg",
   "action_alpha_strike": "/images/tactical_ops/actions/action_alpha_strike.png",
   "action_alpha_rend": "/images/tactical_ops/actions/action_alpha_rend.png",
   "action_alpha_howl": "/images/tactical_ops/actions/action_alpha_howl.png",
@@ -38,6 +42,14 @@ const SKILL_ASSET_ID: Record<string, keyof typeof ACTION_IMAGES> = {
   "u03-pack-warden": "action_shadow_pack_support",
   "pet-bite": "action_pet_bite",
   "pet-hamstring": "action_pet_hamstring",
+  "alpha-dominance-v1": "action_alpha_dominance",
+  "alpha-dominance-training-v1": "action_alpha_dominance",
+  "cnc-piercing-advance-v1": "action_cnc_piercing_advance",
+  "cnc-piercing-advance-training-v1": "action_cnc_piercing_advance",
+  "shadow-spirit-link-v1": "action_shadow_spirit_link",
+  "shadow-spirit-link-training-v1": "action_shadow_spirit_link",
+  "pet-pack-guardian-v1": "action_pet_pack_guardian",
+  "pet-pack-guardian-training-v1": "action_pet_pack_guardian",
   // Experimental training skills reuse the canonical action art.
   "alpha-frostfang-sweep-training-v1": "action_alpha_rend",
   "alpha-frostfang-sweep-v1": "action_alpha_rend",
