@@ -1,0 +1,90 @@
+#tacticalOpsRoot .ssm{--ssm-line:#355566;--ssm-cyan:#9be4e8;--ssm-gold:#e9c687;--ssm-muted:#9ab2bf;display:grid;gap:10px;min-width:0;max-width:100%;color:#e0edf4;overflow-wrap:anywhere}
+#tacticalOpsRoot .ssm *{box-sizing:border-box}
+#tacticalOpsRoot .ssm button,#tacticalOpsRoot .ssm select{max-width:100%;min-width:0;min-height:44px;font-family:inherit;touch-action:manipulation}
+#tacticalOpsRoot .ssm-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:14px;background:linear-gradient(115deg,#182f3f,#081923);border:1px solid #446677;border-radius:8px;box-shadow:inset 0 1px #89d7ed20}
+#tacticalOpsRoot .ssm h2,#tacticalOpsRoot .ssm h3,#tacticalOpsRoot .ssm h4,#tacticalOpsRoot .ssm p{margin:0}
+#tacticalOpsRoot .ssm h2{font-size:23px;color:#e9d4a5;font-weight:800;line-height:1.1;letter-spacing:.005em}
+#tacticalOpsRoot .ssm h3{font-size:19px;color:#ecf7fb}
+#tacticalOpsRoot .ssm h4{font-size:15px;color:#e8cf9a}
+#tacticalOpsRoot .ssm p{font-size:12px;line-height:1.45;color:#b4cbd6}
+#tacticalOpsRoot .ssm-head p{margin-top:5px}
+#tacticalOpsRoot .ssm-kicker{font-size:9px;letter-spacing:.12em;text-transform:uppercase;font-weight:800;color:#9acdda}
+#tacticalOpsRoot .ssm-back{display:grid;place-items:center;gap:2px;border:1px solid var(--ssm-line);background:#0b1e2b;color:#d7edf3;border-radius:5px;padding:5px 7px;font-size:9px;white-space:nowrap}
+#tacticalOpsRoot .ssm-notice{display:flex;align-items:start;gap:9px;padding:8px 10px;background:#15282b;border-left:2px solid #71b7b6;border-radius:4px}
+#tacticalOpsRoot .ssm-notice svg{flex:none;color:#8de0d7;margin-top:2px}
+#tacticalOpsRoot .ssm-notice div{display:grid;gap:2px}
+#tacticalOpsRoot .ssm-notice strong{font-size:11px;color:#b7e8df;letter-spacing:.035em}
+#tacticalOpsRoot .ssm-notice span{font-size:10px;color:#acc9ca;line-height:1.3}
+#tacticalOpsRoot .ssm-roster{display:grid;grid-template-columns:repeat(var(--ssm-count),minmax(0,1fr));gap:4px}
+#tacticalOpsRoot .ssm-roster button{display:grid;justify-items:center;align-content:start;gap:3px;padding:5px 3px;background:linear-gradient(180deg,#162c3a,#0a1723);border:1px solid #3d5a6b;border-radius:5px;color:#c9e0e8}
+#tacticalOpsRoot .ssm-roster button[aria-pressed=true]{border-color:#e0c08a;box-shadow:inset 0 0 0 1px #cda96c50}
+#tacticalOpsRoot .ssm-portrait{aspect-ratio:1;width:min(100%,63px);overflow:hidden;border-radius:4px;display:grid;place-items:center;background:#182d3b}
+#tacticalOpsRoot .ssm-portrait img{width:100%;height:100%;display:block;object-fit:cover}
+#tacticalOpsRoot .ssm-roster strong{font-size:11px;line-height:1.15;text-align:center;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tacticalOpsRoot .ssm-roster button>span{font-size:9px;color:#8fb6c2;line-height:1.1;white-space:nowrap}
+#tacticalOpsRoot .ssm-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:3px;background:#081622;border:1px solid #304a58;border-radius:5px}
+#tacticalOpsRoot .ssm-tabs button{display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px;border:1px solid transparent;border-radius:4px;color:#91afbf;font-size:10px;font-weight:850;letter-spacing:.04em;background:transparent;padding:4px}
+#tacticalOpsRoot .ssm-tabs button[aria-pressed=true]{color:#e9d199;border-color:#94784f;background:linear-gradient(140deg,#314247,#182d35)}
+#tacticalOpsRoot .ssm-lock,#tacticalOpsRoot .ssm-feedback,#tacticalOpsRoot .ssm-readonly{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#30281c;border:1px solid #796143;border-radius:5px;font-size:11px;color:#f1d4a1}
+#tacticalOpsRoot .ssm-lock svg{flex:none}
+#tacticalOpsRoot .ssm-feedback{background:#102c31;color:#afe5df;border-color:#406f70}
+#tacticalOpsRoot .ssm-empty{padding:14px;border:1px solid #3a596a;border-radius:6px;background:#0b1a26}
+#tacticalOpsRoot .ssm-empty p{margin-top:4px}
+#tacticalOpsRoot .ssm-empty button{margin-top:8px;width:100%;display:flex;align-items:center;justify-content:center;gap:5px}
+#tacticalOpsRoot .ssm-unit{display:grid;gap:8px;padding:10px;background:linear-gradient(135deg,#162735,#0c1c28);border:1px solid var(--ssm-line);border-radius:6px}
+#tacticalOpsRoot .ssm-unit header{display:flex;justify-content:space-between;align-items:start;gap:6px}
+#tacticalOpsRoot .ssm-pill{font-size:8px;font-weight:800;letter-spacing:.06em;border:1px solid #426b71;background:#153138;padding:4px 5px;border-radius:3px;color:#abd8d8;text-align:center}
+#tacticalOpsRoot .ssm-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+#tacticalOpsRoot .ssm-stats div{padding:5px 2px;background:#081823;display:grid;justify-items:center;gap:1px;border:1px solid #274451;border-radius:3px}
+#tacticalOpsRoot .ssm-stats small{font-size:9px;color:#8fb4c5}
+#tacticalOpsRoot .ssm-stats strong{color:#eef8fa;font-variant-numeric:tabular-nums;font-size:16px}
+#tacticalOpsRoot .ssm-unit>small{font-size:10px;color:var(--ssm-muted)}
+#tacticalOpsRoot .ssm-section-label{display:flex;align-items:baseline;justify-content:space-between;gap:5px;border-bottom:1px solid #355566;padding:1px 1px 5px}
+#tacticalOpsRoot .ssm-section-label strong{font-size:13px;color:#d7e8ee}
+#tacticalOpsRoot .ssm-section-label span{font-size:10px;color:var(--ssm-muted);text-align:right}
+#tacticalOpsRoot .ssm-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+#tacticalOpsRoot .ssm-slots button{display:grid;justify-items:center;align-content:start;position:relative;gap:3px;padding:7px 3px;background:#102331;border:1px solid var(--ssm-line);border-radius:5px;color:#c8dfe9;min-height:72px}
+#tacticalOpsRoot .ssm-slots button[aria-pressed=true]{background:#253b41;border-color:#dfbf85}
+#tacticalOpsRoot .ssm-slots img{width:29px;height:29px;object-fit:contain}
+#tacticalOpsRoot .ssm-slots small{font-size:9px;color:#9cbaca}
+#tacticalOpsRoot .ssm-slots strong{font-size:10px;line-height:1.1;text-align:center}
+#tacticalOpsRoot .ssm-skill-detail{padding:9px;display:grid;gap:8px;border:1px solid var(--ssm-line);background:linear-gradient(140deg,#172d3a,#0c1b25);border-radius:6px}
+#tacticalOpsRoot .ssm-skill-detail-head{display:flex;align-items:center;gap:7px}
+#tacticalOpsRoot .ssm-skill-detail-head>img{width:35px;height:35px;object-fit:contain}
+#tacticalOpsRoot .ssm-skill-detail-head>div{flex:1;min-width:0}
+#tacticalOpsRoot .ssm-skill-detail-head>div>span{display:block;font-size:10px;color:#a9c0cc;line-height:1.3;margin-top:3px}
+#tacticalOpsRoot .ssm-skill-detail-body{display:grid;grid-template-columns:minmax(85px,108px) minmax(0,1fr);gap:9px;align-items:start}
+#tacticalOpsRoot .ssm-skill-detail-body p{line-height:1.35}
+#tacticalOpsRoot .ssm-skill-detail-body small{display:block;font-size:10px;color:#94adb9;line-height:1.35;margin-top:4px}
+#tacticalOpsRoot .ssm-tile-grid{display:block;width:100%;height:auto;aspect-ratio:1;background:#081621;padding:2px;border:1px solid #31515e;border-radius:4px;overflow:hidden}
+#tacticalOpsRoot .ssm-key{display:flex;gap:4px 7px;flex-wrap:wrap;margin-top:4px;color:#acc8d3;font-size:9px;line-height:1.15}
+#tacticalOpsRoot .ssm-key span{display:flex;align-items:center;gap:3px;white-space:nowrap}
+#tacticalOpsRoot .ssm-key i{width:7px;height:7px;background:#c9e3ed;display:block;border-radius:1px}
+#tacticalOpsRoot .ssm-key i.ssm-key-reach{background:#397da7}
+#tacticalOpsRoot .ssm-key i.ssm-key-hit{background:#bf9e66}
+#tacticalOpsRoot .ssm-key i.ssm-key-support{background:#79b9ad}
+#tacticalOpsRoot .ssm-effect-list{display:flex;gap:3px;flex-wrap:wrap;margin-top:4px}
+#tacticalOpsRoot .ssm-effect-list span{border:1px solid #426267;border-radius:3px;background:#153640;color:#bce5e5;padding:3px 4px;font-size:10px}
+#tacticalOpsRoot .ssm-alternatives{display:grid;gap:4px}
+#tacticalOpsRoot .ssm-alternatives button{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:7px;text-align:left;padding:8px 7px;min-height:56px;background:#112432;border:1px solid var(--ssm-line);border-radius:5px;color:#c8deea}
+#tacticalOpsRoot .ssm-alternatives button.is-picked{background:#23383b;border-color:#bd9e68;opacity:1}
+#tacticalOpsRoot .ssm-alternatives button:disabled:not(.is-picked){opacity:.69}
+#tacticalOpsRoot .ssm-alternative-icon{width:28px;height:28px;background:#183e49;border:1px solid #426a71;border-radius:4px;display:grid;place-items:center;color:#9dd4d5}
+#tacticalOpsRoot .ssm-alternatives button>span:nth-child(2){display:grid;gap:3px;min-width:0}
+#tacticalOpsRoot .ssm-alternatives button strong{font-size:13px;line-height:1.15}
+#tacticalOpsRoot .ssm-alternatives button small{font-size:10px;color:#9fbccc;line-height:1.25}
+#tacticalOpsRoot .ssm-alternatives button em{font-size:10px;color:#adc5c9;font-style:normal;line-height:1.25}
+#tacticalOpsRoot .ssm-choice-state{font-size:10px;color:#9be1df;border:1px solid #43666d;padding:4px 5px;border-radius:3px}
+#tacticalOpsRoot .ssm-alternatives button.is-picked .ssm-choice-state{color:#e9cf97;border-color:#9b8055}
+#tacticalOpsRoot .ssm-deploy{display:grid;gap:6px}
+#tacticalOpsRoot .ssm-deploy button{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;font-size:11px;white-space:normal;line-height:1.2}
+#tacticalOpsRoot .ssm-deploy small{font-size:10px;color:#9bb2be;text-align:center}
+#tacticalOpsRoot .ssm-refresh{display:flex;gap:5px;align-items:center;justify-content:center;border:1px solid var(--ssm-line);color:#a2bdca;padding:4px 7px;border-radius:4px;background:#10222c;font-size:11px}
+#tacticalOpsRoot .ssm-embedded{min-width:0;display:grid;gap:7px}
+#tacticalOpsRoot .ssm-embedded .sav3-embedded{position:relative!important;inset:auto!important;z-index:auto;width:100%;height:clamp(480px,76vh,720px);padding:0;border:1px solid #43636c;border-radius:6px}
+#tacticalOpsRoot .ssm-embedded .tsa-root.tsa-immersive.tsa-embedded{position:relative!important;inset:auto!important;z-index:auto;width:100%;height:auto!important;min-height:unset!important;max-height:none!important;padding:0 0 8px;overflow:auto}
+#tacticalOpsRoot .ssm-embedded .tsa-embedded .tsa-squad{display:none}
+@media(max-width:340px){#tacticalOpsRoot .ssm-head{padding:10px}#tacticalOpsRoot .ssm h2{font-size:21px}#tacticalOpsRoot .ssm-tabs button{font-size:9px;gap:3px}#tacticalOpsRoot .ssm-tabs button svg{width:13px;height:13px}#tacticalOpsRoot .ssm-skill-detail-body{grid-template-columns:minmax(70px,88px) minmax(0,1fr);gap:7px}}
+#tacticalOpsRoot .ssm-embedded .tsa-embedded .tsa-points{min-width:68px}
+#tacticalOpsRoot .ssm-embedded .tsa-embedded .tsa-points small{overflow-wrap:normal;font-size:8px;letter-spacing:.05em}
+#tacticalOpsRoot .ssm :is(.ssm-head,.ssm-skill-detail,.ssm-unit,.ssm-alternatives,.ssm-embedded){scroll-margin-top:64px}

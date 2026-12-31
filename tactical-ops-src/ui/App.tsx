@@ -1,3 +1,7 @@
+import {CanonicalSquadManagement,canonicalSquadManagerEnabled} from "./CanonicalSquadManagement";
+import {defenseChallengeEnabled,challengeProgress,stages as defenseChallengeStages} from "../data/defenseChallenge";
+import {DefenseResultsExperience,defenseResultsV2Enabled} from "./DefenseResultsExperience";
+import DEFENSE_RESULTS_CSS from "./defenseResultsExperience.css?raw";
 import {personalDefenseEnabled} from "../host/realtimePersonalLoadout";
 import {DEFENSE_MAP,DEFENDERS,squadDefenseEnabled} from "../combat/squadDefense";
 import {realtimeDefenseEnabled,RT_MAP_LARGE} from "../combat/realtimeDefense";
@@ -310,14 +314,15 @@ function SquadDefenseCard(){
   const open=useBattleStore(s=>s.openSquadDefense),openRealtime=useBattleStore(s=>s.openRealtimeDefense);
   const openPersonal=useBattleStore(s=>s.openPersonalDefense),personalError=useBattleStore(s=>s.personalDefenseError);
   const personal=useBattleStore(s=>s.progression?.personalSquadDefenseV1===true)&&personalDefenseEnabled();
-  const realtime=realtimeDefenseEnabled(),baseline=squadDefenseEnabled();
+  const realtime=realtimeDefenseEnabled(),baseline=squadDefenseEnabled(),challenge=defenseChallengeEnabled();
+  const openChallenge=async(owned:boolean)=>{if(!defenseChallengeEnabled())return;if(owned)await openPersonal();else openRealtime();useBattleStore.getState().enableSquadDefenseChallenge();};
   if(!baseline&&!realtime)return null;
   return <section className="t-panel t-wt-section" aria-label="Relay Siege Squad Defense">
     <span className="t-kicker">SPECIAL OPS · TRAINING · NO REWARDS</span><h2 className="t-title">RELAY SIEGE · SQUAD DEFENSE</h2>
     {realtime?<><p>Plan your defense, hold positions and watch the squad fight together in real time.</p>
     <p>Standard loan kit · {RT_MAP_LARGE.cols}×{RT_MAP_LARGE.rows} battlefield · Session only</p>
     {personal?<><button className="t-btn t-btn-primary" disabled={blocked} onClick={openPersonal}>DEPLOY YOUR SQUAD</button><p>Current hero, gear, mastery and equipped pet · No rewards</p>{personalError?<p role="alert">{personalError}</p>:null}</>:null}
-    <button className={`t-btn ${personal?"":"t-btn-primary"}`} disabled={blocked} onClick={openRealtime}>PLAN REAL-TIME DEFENSE</button></>:null}
+    <button className={`t-btn ${personal?"":"t-btn-primary"}`} disabled={blocked} onClick={openRealtime}>PLAN REAL-TIME DEFENSE</button>{challenge?<><p>Challenge practice · 5 battlefields · 10 stages · session score only</p><button className="t-btn" disabled={blocked} onClick={()=>void openChallenge(false)}>PLAN 10-STAGE CHALLENGE</button>{personal?<button className="t-btn" disabled={blocked} onClick={()=>void openChallenge(true)}>YOUR SQUAD CHALLENGE</button>:null}</>:null}</>:null}
     {baseline?realtime?<button className="t-btn" disabled={blocked} onClick={open}>PLAN SQUAD DEFENSE · V1</button>:<><p>Place Alpha, CNC and Pup on defensive cells. They hold their positions and fight automatically as three enemy lanes approach the relay.</p><p>Standard loan kit · Three waves · Session only</p><button className="t-btn t-btn-primary" disabled={blocked} onClick={open}>PLAN SQUAD DEFENSE</button></>:null}
     {blocked?<p role="status">Finish or resolve your active operation first.</p>:null}
   </section>;
@@ -327,13 +332,21 @@ function SquadDefenseResults(){
   const v=session?.view;if(!v)return null;
   const rtMap=session?.mode==="realtime"?session.map:undefined;
   const rtView=rtMap&&"elapsedMs" in v?v:undefined;
+  const progress=defenseChallengeEnabled()&&session?.challenge&&rtView?challengeProgress(session.challenge,rtView):undefined;
+  if(defenseResultsV2Enabled()&&rtView&&rtMap&&session){
+    const primary=progress?(progress.terminal?{label:"PLAY AGAIN · STAGE 1",onClick:()=>useBattleStore.getState().restartSquadDefenseChallenge()}:{label:"NEXT STAGE · "+defenseChallengeStages[session.challenge!.stageIndex+1].name.toUpperCase(),onClick:()=>useBattleStore.getState().advanceSquadDefenseChallenge()}):{label:"REDEPLOY SQUAD",onClick:retry};
+    const secondary={label:progress?"END RUN · WAR TABLE":"WAR TABLE",onClick:close};
+    return <div className="t-fill"><Background dim={0.6}/><style data-ah-defense-results-css>{DEFENSE_RESULTS_CSS}</style><div className="dr-app-scroll"><DefenseResultsExperience view={rtView} kit={session.kit} integrityMax={rtMap.integrity} label={session.personal?"YOUR SQUAD · REAL-TIME DEFENSE":"REAL-TIME DEFENSE · TRAINING"} progress={progress??undefined} bestLabel="SESSION BEST" primary={primary} secondary={secondary}/></div></div>;
+  }
+
   return <div className="t-fill"><Background dim={0.6}/><div className="t-overlay t-results-overlay"><section className="t-modal t-panel t-results" aria-label="Squad Defense debrief" style={{maxHeight:"90%",overflowY:"auto"}}>
     <span className="t-kicker">{session?.personal?"YOUR SQUAD":rtMap?"REAL-TIME DEFENSE":"SQUAD DEFENSE"} · NO REWARDS</span><h2 className="t-title">{v.status==="VICTORY"?"RELAY SECURED":"DEFENSE LOST"}</h2>
+    {progress?<p>STAGE {progress.stage}/{progress.total} · SCORE {progress.score.toLocaleString("en-US")} · SESSION BEST {progress.best.toLocaleString("en-US")}</p>:null}
     <p>{v.reason} · Relay {v.integrity}/{(rtMap??DEFENSE_MAP).integrity} · Stopped {v.stopped}/{v.total} · Breaches {v.breaches}{rtView?` · ${Math.floor(rtView.elapsedMs/60000)}:${String(Math.floor(rtView.elapsedMs/1000)%60).padStart(2,"0")}`:""}</p>
     {rtView?<p aria-label="Wave breakdown">{rtView.waveResults.map(w=>`W${w.wave}: ${w.stopped}/${w.total} stopped · ${w.breaches} breaches`).join("  |  ")}</p>:null}
     {session!.kit.map(u=>{const id=u.id,c=v.contributions[id];return <div key={id} style={{borderTop:"1px solid #345",padding:"6px 0"}}><strong>{u.name}</strong><div>{c.directDamage} direct damage · {c.directStops} direct stops · {c.statusApplications} status applications</div><small>{Object.entries(c.casts).map(([skill,n])=>getSkill(skill).name+" ×"+n).join(" · ")||"No attacks in range"}</small></div>})}
     <small style={{display:"block",margin:"6px 0"}}>Direct stops exclude damage-over-time eliminations. No account progress or loot recorded.</small>
-    <div style={{display:"grid",gap:6,marginTop:8}}><button className="t-btn t-btn-primary" onClick={retry}>REDEPLOY SQUAD</button><button className="t-btn" onClick={close}>WAR TABLE</button></div>
+    <div style={{display:"grid",gap:6,marginTop:8}}><button className="t-btn t-btn-primary" onClick={progress?(progress.terminal?useBattleStore.getState().restartSquadDefenseChallenge:useBattleStore.getState().advanceSquadDefenseChallenge):retry}>{progress?(progress.terminal?"PLAY AGAIN · STAGE 1":"NEXT STAGE · "+defenseChallengeStages[session!.challenge!.stageIndex+1].name.toUpperCase()):"REDEPLOY SQUAD"}</button><button className="t-btn" onClick={close}>{progress?"END RUN · WAR TABLE":"WAR TABLE"}</button></div>
   </section></div></div>;
 }
 function RelaySiegePracticeCard(){
@@ -429,6 +442,15 @@ function WarTable({openArena, returnTarget,careerReturn,onCareerBrief}:{openAren
   const showFieldOps = operationCategory === "field-ops";
   const [petArenaLink, setPetArenaLink] = useState<"idle" | "loading" | "error">("idle");
   const [squadView, setSquadView] = useState<"overview" | "skillbook" | "mastery">(returnTarget==="squad"&&careerReturn?careerReturn.view:"overview");
+  const [legacySquadOverview,setLegacySquadOverview]=useState(false);
+  // Native selector receipts omit read-route capability metadata. Keep this UI
+  // mounted only in the same host account so it can re-read the canonical state;
+  // the manager itself refuses reads/writes until the capability is reconfirmed.
+  const managerSession=(window as Window&{__ahAlphaAccountSession?:unknown}).__ahAlphaAccountSession;
+  const managerAdmission=useRef<{session:unknown;offered:boolean}>({session:managerSession,offered:false});
+  if(managerAdmission.current.session!==managerSession)managerAdmission.current={session:managerSession,offered:false};
+  if(progression?.personalSquadDefenseV1===true)managerAdmission.current.offered=true;
+  const managerAvailable=canonicalSquadManagerEnabled()&&managerAdmission.current.offered;
   const [atlasHero, setAtlasHero] = useState<HeroId>("alpha");
   const [squadUnit,setSquadUnit]=useState(returnTarget==="squad"?careerReturn?.unitId??"alpha":"alpha");
   const [masteryUnit, setMasteryUnit] = useState(returnTarget==="squad"?careerReturn?.unitId??"ally-02":"ally-02");
@@ -627,6 +649,7 @@ function WarTable({openArena, returnTarget,careerReturn,onCareerBrief}:{openAren
     browseCategory("field-ops");
   };
   const reviewSquadBuild = () => {
+    setLegacySquadOverview(false);
     setAtlasTarget(null);
     setSquadView("overview");
     setDeckTab("squad");
@@ -1037,6 +1060,8 @@ function WarTable({openArena, returnTarget,careerReturn,onCareerBrief}:{openAren
         </div> : null}
         </div> : null}
         {deckTab === "squad" ? <div className="t-command-pane" aria-label="Character progression and mastery">
+        {managerAvailable&&squadView==="overview"&&!legacySquadOverview?<CanonicalSquadManagement initialUnit={squadUnit} onChoose={setSquadUnit} onBack={()=>setDeckTab("missions")} onOverview={()=>setLegacySquadOverview(true)} onOpenGoal={openSquadGoal} onBrowseFieldOps={reviewFieldBoard}/>:<>
+        {managerAvailable&&<button className="t-btn" onClick={()=>{setAtlasTarget(null);setSquadView("overview");setLegacySquadOverview(false);}}>MANAGE ACCOUNT LOADOUT <ChevronRight className="t-ico"/></button>}
         {squadView!=="overview"?<WarTablePlate plate="squad" />:null}
         {squadView!=="overview"&&contracts?.enabled && contracts.sidegrade ? <section className="t-panel t-field-contract" aria-label="Field loadout">
           <div className="t-kicker">ALPHA · FIELD LOADOUT</div>
@@ -1055,8 +1080,7 @@ function WarTable({openArena, returnTarget,careerReturn,onCareerBrief}:{openAren
           <SkillbookPanel initialHero={atlasHero} onClose={() => {setAtlasTarget(null);setSquadView("overview");}}
             onOpenMastery={hero => {setAtlasTarget(null);setMasteryUnit(hero??atlasHero);setSquadUnit(hero??atlasHero);setSquadView("mastery");}} target={atlasTarget} /></>}
         </>}
-
-
+        </>}
         </div> : null}
         {deckTab === "archive" ? <div className="t-command-pane" aria-label="Legacy records">
         <WarTablePlate plate="legacy" />
@@ -1205,6 +1229,7 @@ function relaySiegeDraft(state: ReturnType<typeof useBattleStore.getState>): str
 }
 
 function Brief({careerOrigin,onCareerBack,onReviewMastery}:{careerOrigin:CareerReturn|null;onCareerBack:()=>void;onReviewMastery:(unitId:string)=>void}) {
+  const [accountLoadoutOpen,setAccountLoadoutOpen]=useState(false);
   const briefEntry = useBattleStore(s => s.briefEntry);
   const [briefTab, setBriefTab] = useState<"mission" | "squad" | "loadout" | "intel">(briefEntry === "alpha-a2" ? "loadout" : briefEntry === "squad" ? "squad" : "mission");
   const a2Heading = useRef<HTMLHeadingElement>(null);
@@ -1455,6 +1480,7 @@ function Brief({careerOrigin,onCareerBack,onReviewMastery}:{careerOrigin:CareerR
       </button>}
     </div>
   );
+  if(canonicalSquadManagerEnabled()&&progression?.personalSquadDefenseV1===true&&accountLoadoutOpen)return <div className="t-fill"><Background dim={0.58}/><div className="t-brief t-deployment"><CanonicalSquadManagement initialUnit={loadoutUnit} briefName={title} onBack={()=>setAccountLoadoutOpen(false)}/></div></div>;
   return (
     <div className="t-fill">
       <Background dim={0.58} />
@@ -1465,6 +1491,7 @@ function Brief({careerOrigin,onCareerBack,onReviewMastery}:{careerOrigin:CareerR
           art={mission ? <OperationScene mission={mission} fallback={missionVisual.art} eager /> : <img src={missionVisual.art} alt="" aria-hidden="true" />}
           badge={<span className="t-wt-brief-emblem" aria-hidden="true">{mission ? <MissionEmblem mission={mission} /> : null}</span>}/>
         <MissionPreparation current={briefTab} onSelect={setBriefTab}/>
+        {canonicalSquadManagerEnabled()&&progression?.personalSquadDefenseV1===true&&briefTab==="loadout"?<button type="button" className="t-btn t-btn-ghost" onClick={()=>setAccountLoadoutOpen(true)}>VIEW ACCOUNT LOADOUT <ChevronRight className="t-ico"/></button>:null}
         {siegeSwap ? <section className="t-panel" aria-label="Starting formation" data-relay-siege-formation="v1">
           <div className="t-kicker">STARTING FORMATION · STANDARD</div>
           <small style={{display:"block",fontSize:"10px",lineHeight:"13px",color:"#b0d6df"}}>{selectedMasteryChallenge ? selectedLockdownPlan==="crosslink" ? "NORTH → EAST → SOUTH" : "HOLD EXACT RELAY TILE" : "RELAY CENTRE · THREATS EAST"}</small>

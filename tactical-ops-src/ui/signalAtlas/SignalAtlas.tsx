@@ -88,7 +88,7 @@ function DoctrineFootprint({ wide, centered, range }: { wide: boolean; centered:
   </div>;
 }
 
-export function LegacySignalAtlas({ onClose, onOpenMastery, target, initialHero }: { onClose: () => void; onOpenMastery?: (hero?:HeroId) => void; target?: ReturnType<typeof availableAtlasUpgrade>; initialHero?:HeroId }) {
+export function LegacySignalAtlas({ onClose, onOpenMastery, target, initialHero, embedded=false, readOnly=false }: { onClose: () => void; onOpenMastery?: (hero?:HeroId) => void; target?: ReturnType<typeof availableAtlasUpgrade>; initialHero?:HeroId;embedded?:boolean;readOnly?:boolean }) {
   const progression = useBattleStore(s=>s.progression);
   const growth = progression?.playerGrowth;
   const progressionPending = useBattleStore(s=>s.progressionCommitPending);
@@ -141,7 +141,7 @@ export function LegacySignalAtlas({ onClose, onOpenMastery, target, initialHero 
   const activeRun=hasActiveGrowthRun(progression);
   const lastHowlActive = progression?.lastHowl?.status === "ACTIVE";
   const growthLocked = activeRun || lastHowlActive;
-  const doctrineLocked = growthLocked;
+  const doctrineLocked = growthLocked || readOnly;
   const showDoctrine = heroId === "ally-02" && sector.id === "pursuit" && progression?.lungeDoctrineAvailable && hero;
   useEffect(()=>{if(doctrineStage && !showDoctrine)setDoctrineStage(false);},[doctrineStage,showDoctrine]);
   const doctrineEligible = canSelectLungeDoctrine(hero ?? undefined);
@@ -153,7 +153,7 @@ export function LegacySignalAtlas({ onClose, onOpenMastery, target, initialHero 
     : !scentCost ? "FUTURE" : scentError ? "ERROR"
     : growthLocked || !hero?.ranks["alpha-rend"] || points < scentCost ? "LOCKED" : "AVAILABLE";
   async function buyScent() {
-    if (mutation.current || scentState !== "AVAILABLE" || !hero?.discipline || unavailable) return;
+    if (readOnly || mutation.current || scentState !== "AVAILABLE" || !hero?.discipline || unavailable) return;
     mutation.current = true;
     setScentPending(true);
     try {
@@ -170,7 +170,7 @@ export function LegacySignalAtlas({ onClose, onOpenMastery, target, initialHero 
     : !linkCost ? "FUTURE" : linkError ? "ERROR"
     : growthLocked || !hero?.ranks["alpha-howl"] || points < linkCost ? "LOCKED" : "AVAILABLE";
   async function buyLink() {
-    if (mutation.current || linkState !== "AVAILABLE" || !hero?.discipline || unavailable) return;
+    if (readOnly || mutation.current || linkState !== "AVAILABLE" || !hero?.discipline || unavailable) return;
     mutation.current = true;
     setLinkPending(true);
     try {
@@ -195,10 +195,11 @@ export function LegacySignalAtlas({ onClose, onOpenMastery, target, initialHero 
   const after = activeReceipt?.after ?? resolvedNext;
   const nextRank = node?.rank === 1 && activeReceipt && hero
     ? getNodeView(heroId,node.skillId,2,hero,chosenPath,points,baseSkill ?? undefined,growthLocked) : null;
-  const canBuy=Boolean(node?.state==="available" && !unavailable && !offline && growth);
-  const canRespec=Boolean(hero?.discipline && !hero.respecUsed && Object.keys(hero.ranks).length>0 && !unavailable && !offline && !growthLocked);
+  const canBuy=Boolean(!readOnly && node?.state==="available" && !unavailable && !offline && growth);
+  const canRespec=Boolean(!readOnly && hero?.discipline && !hero.respecUsed && Object.keys(hero.ranks).length>0 && !unavailable && !offline && !growthLocked);
   const purchased=hero?.ranks || {};
   useEffect(()=>{
+    if(embedded)return;
     const previousOverflow=document.body.style.overflow;
     const previouslyFocused=document.activeElement as HTMLElement | null;
     const host=document.querySelector<HTMLElement>("#tacticalOpsRoot .t-fill");
@@ -220,7 +221,7 @@ export function LegacySignalAtlas({ onClose, onOpenMastery, target, initialHero 
       document.body.style.overflow=previousOverflow;
       if(previouslyFocused?.isConnected)previouslyFocused.focus({preventScroll:true});
     };
-  },[]);
+  },[embedded]);
   useEffect(()=>{
     if(!activation)return;
     const timer=window.setTimeout(()=>setActivation(null),1400);
@@ -324,6 +325,7 @@ export function LegacySignalAtlas({ onClose, onOpenMastery, target, initialHero 
     } finally {mutation.current=false;setSaving(false);}
   }
   async function commitDoctrine(choice: LungeDoctrine) {
+    if(readOnly)return;
     setDoctrineFeedback("");
     const recorded = await saveDoctrine(choice);
     setDoctrineFeedback(recorded ? "Server recorded. Applies to the next accepted run."
@@ -368,17 +370,17 @@ export function LegacySignalAtlas({ onClose, onOpenMastery, target, initialHero 
     </div>
   </section>;
 
-  const content = <section ref={atlasRef} className={`tsa-root tsa-immersive tsa-v3 ${alpha ? "tsa-alpha" : ""}`} data-atlas-view={view} style={alpha ? alphaAtlasArt : atlasArt} inert={Boolean(confirm)} aria-busy={unavailable} aria-label="Signal Atlas character Skillbook" data-tactical-escape-owner tabIndex={-1}
-    onKeyDown={event=>{if(event.key!=="Escape"||confirm)return;event.preventDefault();event.stopPropagation();onClose();}}>
+  const content = <section ref={atlasRef} className={`tsa-root tsa-immersive tsa-v3 ${embedded?"tsa-embedded":""} ${alpha ? "tsa-alpha" : ""}`} data-atlas-view={view} style={alpha ? alphaAtlasArt : atlasArt} inert={Boolean(confirm)} aria-busy={unavailable} aria-label="Signal Atlas character Skillbook" data-tactical-escape-owner={embedded?undefined:true} tabIndex={-1}
+    onKeyDown={event=>{if(embedded||event.key!=="Escape"||confirm)return;event.preventDefault();event.stopPropagation();onClose();}}>
     <header className="tsa-header">
       <div><span className="tsa-eyebrow">{alpha ? "ALPHA / PACK LEADER" : "SQUAD / CHARACTER DEVELOPMENT"}</span>
         <h2>SIGNAL ATLAS</h2></div>
       <div className="tsa-header-actions">
         <div className="tsa-points" aria-label={!offline?`${points} unspent skill points`:"Points unavailable"}><strong>{offline?"—":points}</strong><small>POINTS<br/>AVAILABLE</small></div>
-        <button type="button" className="tsa-immersive-close" onClick={onClose} disabled={unavailable} aria-label="Close Signal Atlas"><span aria-hidden="true">✕</span><small>EXIT</small></button>
+        {!embedded&&<button type="button" className="tsa-immersive-close" onClick={onClose} disabled={unavailable} aria-label="Close Signal Atlas"><span aria-hidden="true">✕</span><small>EXIT</small></button>}
       </div>
     </header>
-    {!alpha && squad}
+    {!embedded&&!alpha && squad}
     {offline && <p className="tsa-banner" role="status"><strong>OFFLINE</strong> · Skillbook progression is unavailable. <button type="button" disabled={unavailable} onClick={()=>void refresh()}>REFRESH</button></p>}
     {growthLocked?<p className="tsa-banner" role="status" id="tsa-active-run"><strong>{lastHowlActive ? "LAST HOWL RUN ACTIVE" : "ACTIVE RUN · COMPLETE CURRENT MISSION"}</strong><br/>{lastHowlActive
       ? "Return to COMMAND → LAST HOWL → RESUME. Finish or abandon that run to unlock upgrades. Your points are preserved."
@@ -501,7 +503,7 @@ export function LegacySignalAtlas({ onClose, onOpenMastery, target, initialHero 
           <p>Requires Pack Echo I. Applies on your next accepted Relay Recovery or Last Howl run.</p>
           <p>{linkCost ? `Cost: ${linkCost} skill point · ${points} available` : "Purchase unavailable"}
             {growthLocked && " · Complete your active run first."}</p>
-          <div className="tsa-inspector-bottom">{linkState === "AVAILABLE" && <button type="button" disabled={unavailable} onClick={buyLink}>CONFIRM PACK LINK · 1 POINT</button>}
+          <div className="tsa-inspector-bottom">{linkState === "AVAILABLE" && <button type="button" disabled={readOnly||unavailable} onClick={buyLink}>CONFIRM PACK LINK · 1 POINT</button>}
           {linkState === "ERROR" && <button type="button" disabled={unavailable} onClick={async()=>{await refresh();setLinkError(false);}}>REFRESH SAVED BUILD</button>}</div>
         </> : inspectingScent ? <><span className="tsa-eyebrow">FANG / REND</span><h3 className="tsa-v3-variant-heading"><img src={atlasV3.variant.scent} onError={hideArt} alt=""/>BLOOD SCENT</h3>
           <strong aria-live="polite">{scentState}</strong>
@@ -509,7 +511,7 @@ export function LegacySignalAtlas({ onClose, onOpenMastery, target, initialHero 
           <p>Requires Deep Cut I. Applies on your next accepted Relay Recovery or Last Howl run.</p>
           <p>{scentCost ? `Cost: ${scentCost} skill point · ${points} available` : "Purchase unavailable"}
             {growthLocked && " · Complete your active run first."}</p>
-          <div className="tsa-inspector-bottom">{scentState === "AVAILABLE" && <button type="button" disabled={unavailable} onClick={buyScent}>CONFIRM BLOOD SCENT · 1 POINT</button>}
+          <div className="tsa-inspector-bottom">{scentState === "AVAILABLE" && <button type="button" disabled={readOnly||unavailable} onClick={buyScent}>CONFIRM BLOOD SCENT · 1 POINT</button>}
           {scentState === "ERROR" && <button type="button" disabled={unavailable} onClick={async()=>{await refresh();setScentError(false);}}>REFRESH SAVED BUILD</button>}</div>
         </> : node ? <><span className="tsa-eyebrow">{getSkill(node.skillId).name} / {node.rank===0?"BASE":`RANK ${node.rank===1?"I":"II"}`}</span>
           <h3>{node.title}</h3><div className="tsa-saved-rank">SAVED RANK {purchased[node.skillId]||0} / 2 · {node.rank===0?"BASE ACTION":`INSPECTING RANK ${node.rank}`}</div><p>{node.reason}</p>
@@ -525,7 +527,7 @@ export function LegacySignalAtlas({ onClose, onOpenMastery, target, initialHero 
             {[nextSkill.geometry, ...nextSkill.effects].join(" · ")}<br/>{DOCTRINE_TRADEOFF[chosenPath]}</p> : null}
           {!alpha && node.changes.length?<div className="tsa-deltas">{node.changes.map(c=><strong key={c}>{c}</strong>)}</div>:null}
           <div className="tsa-inspector-bottom"><span>{alpha ? <>{offline ? "POINTS UNAVAILABLE" : `${points} POINTS AVAILABLE`}{canBuy && " · COST 1"}</> : node.rank===0?"ALREADY OWNED":node.state==="recorded"||node.state==="maxed"?"SERVER RECORDED":node.changes.length?"COST: 1 SKILL POINT":""}</span>
-          <button type="button" disabled={!canBuy} aria-describedby={growthLocked?"tsa-active-run":undefined} onClick={()=>setConfirm("upgrade")}>{saving?"SYNCING…":node.state==="active-run"?"COMPLETE CURRENT MISSION":node.state==="available"?"REVIEW UPGRADE":"UNAVAILABLE"}</button></div>
+          <button type="button" disabled={!canBuy} aria-describedby={growthLocked?"tsa-active-run":undefined} onClick={()=>setConfirm("upgrade")}>{readOnly?"READ-ONLY PREVIEW":saving?"SYNCING…":node.state==="active-run"?"COMPLETE CURRENT MISSION":node.state==="available"?"REVIEW UPGRADE":"UNAVAILABLE"}</button></div>
           {alpha && notice}
           {nextRank?.state === "available" && <button type="button" className="tsa-alpha-next" disabled={unavailable || offline}
             onClick={()=>inspect(nextRank.skillId,nextRank.rank)}><small>NEXT RANK</small><b>{nextRank.title}</b><span>{nextRank.changes.join(" · ")}</span></button>}
@@ -583,7 +585,7 @@ export function LegacySignalAtlas({ onClose, onOpenMastery, target, initialHero 
   </section>;
   // A dedicated screen inside Tactical Ops: host navigation stays mounted beneath it.
   // SSR keeps inline markup for deterministic prerendering and existing inspection tools.
-  return typeof document!=="undefined"
+  return !embedded && typeof document!=="undefined"
     ? createPortal(content,document.getElementById("tacticalOpsRoot") || document.body)
     : content;
 }

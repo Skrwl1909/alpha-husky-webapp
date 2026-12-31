@@ -16,7 +16,7 @@ import {rtCombatUnit} from "../combat/realtimeDefense";
 import type {CombatUnit} from "../combat/types";
 import type {PlayerIdentity} from "./identity";
 
-export type PersonalDefense={available:CombatUnit[];identity:PlayerIdentity;petRole:string|null;alphaLevel:number;gearSummary:string};
+export type PersonalDefense={available:CombatUnit[];identity:PlayerIdentity;petRole:string|null;alphaLevel:number;gearSummary:string;accountRevision:number};
 export function personalDefenseEnabled(){return typeof window==="undefined"||(window as Window&{__AH_REALTIME_PERSONAL_DEFENSE_V1__?:boolean}).__AH_REALTIME_PERSONAL_DEFENSE_V1__!==false;}
 const obj=(v:unknown):Record<string,unknown>=>{if(!v||typeof v!=="object"||Array.isArray(v))throw Error("invalid_personal_loadout");return v as Record<string,unknown>};
 const choice=(v:unknown)=>{if(v===null||v===undefined)return null;if(v==="A"||v==="B")return v;throw Error("invalid_personal_sidegrade");};
@@ -61,7 +61,7 @@ export function parsePersonalDefense(raw:unknown,baseIdentity:PlayerIdentity):Pe
  });
  const gearNames={strength:"STR",agility:"AGI",defense:"DEF",vitality:"VIT",intelligence:"INT",luck:"LCK"};
  const gearSummary=Object.entries(v2.alpha.gear).filter(([,n])=>n!==0).map(([k,n])=>(n>0?"+":"")+n+" "+gearNames[k as keyof typeof gearNames]).join(" · ");
- return{available,identity,petRole:role??null,alphaLevel:v2.alpha.level,gearSummary};
+ return{available,identity,petRole:role??null,alphaLevel:v2.alpha.level,gearSummary,accountRevision:growth.revision};
 }
 export async function loadPersonalDefense(baseIdentity:PlayerIdentity):Promise<PersonalDefense>{
  const response=await request("/webapp/tactical-foundation/realtime-personal-loadout");

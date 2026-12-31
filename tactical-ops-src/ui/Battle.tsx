@@ -722,7 +722,7 @@ function ObjectiveChip({ holdMoveLoss = 0 }: { holdMoveLoss?: number }) {
     const waveCount=Math.max(...map.arrivals.map(a=>a.wave));
     const detail=squadDefense.phase==="setup"?"Select a defender, then a legal tile. Select a skill to see its true footprint.":"Defenders attack automatically without moving. Enemies follow the marked lanes.";
     return <button type="button" className={`t-obj-chip t-hud-card ${expanded?"is-expanded":""}`} onClick={()=>setExpanded(x=>!x)} aria-expanded={expanded} aria-label="Squad defense status">
-      <span className="t-hud-v3-kicker">{squadDefense.personal?"YOUR SQUAD":rtMap?"REAL-TIME DEFENSE":"SQUAD DEFENSE"} · TRAINING</span><strong>{v?`RELAY ${v.integrity}/${map.integrity}${rtView?` · ${defenseTime(rtView.elapsedMs)}`:""}`:"DEPLOY SQUAD"}</strong><span className="t-objective-summary">{v?`WAVE ${v.wave}/${waveCount} · STOP ${v.stopped}/${v.total}`:`PLACED ${squadDefense.kit.filter(u=>squadDefense.placement[u.id]).length}/3${rtMap?` · ${rtMap.cols}×${rtMap.rows}`:""}`}</span><span className="t-objective-detail">{detail}</span><ChevronDown className="t-hud-v3-chevron" aria-hidden="true"/>
+      <span className="t-hud-v3-kicker">{squadDefense.challenge?`STAGE ${squadDefense.challenge.stageIndex+1}/10 · ${(squadDefense.challenge.bank+(v?.stopped??0)*100).toLocaleString("en-US")} PTS`:(squadDefense.personal?"YOUR SQUAD":rtMap?"REAL-TIME DEFENSE":"SQUAD DEFENSE")+" · TRAINING"}</span><strong>{v?`RELAY ${v.integrity}/${map.integrity}${rtView?` · ${defenseTime(rtView.elapsedMs)}`:""}`:"DEPLOY SQUAD"}</strong><span className="t-objective-summary">{v?`WAVE ${v.wave}/${waveCount} · STOP ${v.stopped}/${v.total}`:`PLACED ${squadDefense.kit.filter(u=>squadDefense.placement[u.id]).length}/3${rtMap?` · ${rtMap.cols}×${rtMap.rows}`:""}`}</span><span className="t-objective-detail">{detail}</span><ChevronDown className="t-hud-v3-chevron" aria-hidden="true"/>
     </button>;
   }
   if(siege){
@@ -1191,12 +1191,22 @@ export function BattleScreen() {
       data-tactical-hybrid={hybrid||undefined}
       data-projection="relay-overhead-v1"
       data-realtime-defense={rtMap?.id}
+      data-defense-challenge={squadDefense?.challenge?true:undefined}
       data-impact-kind={impactPresentation?.effectClass || "damage"}
       data-decision={presentation.mode}
       data-accepted-threats={presentation.threats.length || undefined}
       data-tactical-fx-v2={fxV2Mode === "off" ? undefined : fxV2Mode}
       data-initiative-count={fxV2Mode === "off" ? undefined : initiativeQueue.length || undefined}
     >
+      {squadDefense?.challenge?<style>{`#tacticalOpsRoot .t-battle[data-defense-challenge] .t-command-cue{max-height:none;left:6px;right:6px;width:auto;top:4px;padding:2px 6px;gap:0;background:#071622e8;border:1px solid #678494;border-radius:3px}
+#tacticalOpsRoot .t-battle[data-defense-challenge] .t-command-cue p{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:400 10px/13px system-ui,sans-serif}
+#tacticalOpsRoot .t-battle[data-defense-challenge] .t-command-cue small{font:600 10px/12px system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tacticalOpsRoot .t-battle[data-defense-challenge] .t-command-cue small:not([aria-label="Next wave incoming lanes"]){display:none}
+@media(max-height:650px){#tacticalOpsRoot .t-battle[data-defense-challenge] .t-dock[aria-label="Squad Defense controls"] .t-btn{min-height:38px!important;max-height:40px;font-size:10px!important}
+#tacticalOpsRoot .t-battle[data-defense-challenge] .t-dock[aria-label="Squad Defense controls"]{gap:3px!important;padding-block:4px!important}
+#tacticalOpsRoot .t-battle[data-defense-challenge] .t-terminal[aria-label="Squad Defense relay"]{width:34px;min-width:34px;max-width:34px;padding:0}
+#tacticalOpsRoot .t-battle[data-defense-challenge] .t-terminal[aria-label="Squad Defense relay"] img{max-width:32px;height:auto}}
+`}</style>:null}
       <CounterstrikeSignal/>
       <header className="t-top t-battle-hud-rail" data-last-howl={lastHowl ? "true" : undefined} aria-label="Battle status and mission">
         {!lastHowl ? <ObjectiveChip holdMoveLoss={holdMoveLoss}/> : null}
@@ -1226,7 +1236,7 @@ export function BattleScreen() {
           <div className="t-field-grade" />
           <div className="t-vignette" />
           <div className={`t-command-cue${combatMoment ? " t-master-moment-cue" : ""}`} role="status" aria-live="polite" aria-atomic="true">
-            <p><strong><span className="t-hud-v3-state" aria-hidden="true" />{squadDefense?(isSetup?"PLACE DEFENDERS":squadDefense.phase==="paused"?"PAUSED":rtMap?"REAL-TIME DEFENSE":"AUTO DEFENSE"):siege&&presentation.mode==="READ"?"DEFEND RELAY":presentation.title}</strong><span>{squadDefense?(isSetup?"Tap a highlighted legal cell. Dashed lanes are enemy routes.":ticker||"Defenders hold position and attack automatically."):siege&&presentation.mode==="READ"?"Stop runners before they reach the marked relay. Escorts are optional.":presentation.mode === "REACT" ? presentation.detail : targetingFeedback ?? presentation.detail}</span></p>
+            <p><strong><span className="t-hud-v3-state" aria-hidden="true" />{squadDefense?(isSetup?"PLACE DEFENDERS":squadDefense.phase==="paused"?"PAUSED":rtMap?"REAL-TIME DEFENSE":"AUTO DEFENSE"):siege&&presentation.mode==="READ"?"DEFEND RELAY":presentation.title}</strong><span>{squadDefense?(isSetup?(squadDefense.challenge?"Tap a defender, then a tile.":"Tap a highlighted legal cell. Dashed lanes are enemy routes."):ticker||(squadDefense.challenge?"Auto-attacking in range.":"Defenders hold position and attack automatically.")):siege&&presentation.mode==="READ"?"Stop runners before they reach the marked relay. Escorts are optional.":presentation.mode === "REACT" ? presentation.detail : targetingFeedback ?? presentation.detail}</span></p>
             {nextIncoming?<small aria-label="Next wave incoming lanes">{nextIncoming}</small>:null}
             {presentation.mode === "REACT" && targetingFeedback ? <small>{targetingFeedback}</small> : null}
             {focusedUnit ? <small className="t-inspected-relation">
@@ -1585,7 +1595,7 @@ export function BattleScreen() {
           : ticker && /not accepted|not confirmed|unavailable|cancelled|not legal|cannot act|not available|cooling down|Choose a highlighted|rejected/i.test(ticker) ? ticker : null}
       </div>
       {squadDefense?<div className="t-dock" aria-label="Squad Defense controls" style={{gridTemplateColumns:"minmax(0,1fr)",paddingTop:6,paddingBottom:"calc(6px + var(--t-battle-safe-bottom, 0px))",paddingLeft:"max(6px, var(--ah-safe-left, 0px))",paddingRight:"max(6px, var(--ah-safe-right, 0px))",background:"#091521",display:"grid",gap:4,flexShrink:0}}>
-        {isSetup?<>{squadDefense.personal&&squadDefense.personal.available.length===4?<div role="group" aria-label="Select your squad" style={{display:"flex",gap:3}}>
+        {isSetup?<>{squadDefense.personal&&squadDefense.personal.available.length===4&&(!squadDefense.challenge||squadDefense.challenge.stageIndex===0)?<div role="group" aria-label="Select your squad" style={{display:"flex",gap:3}}>
           {[[0,1,3],[0,2,3],[0,1,2]].map(indices=>{const ids=indices.map(i=>squadDefense.personal!.available[i].id);const active=ids.every((id,i)=>squadDefense.kit[i]?.id===id);
             return <button key={ids.join("|")} className={`t-btn ${active?"t-btn-primary":""}`} aria-pressed={active} style={{flex:1,padding:"4px 2px",fontSize:10,minWidth:0}} onClick={()=>useBattleStore.getState().selectPersonalSquad(ids)}>{indices.slice(1).map(i=>i===3?"PET":squadDefense.personal!.available[i].name).join(" + ")}</button>})}
         </div>:null}<div style={{display:"flex",gap:4}}>{squadDefense.kit.map(u=>{const id=u.id;return <button key={id} className={`t-btn ${id===squadDefense.selected?"t-btn-primary":""}`} style={{flex:1,padding:"6px 3px",minWidth:0,fontSize:10}} aria-pressed={id===squadDefense.selected} onClick={()=>useBattleStore.getState().selectDefenseUnit(id)}>{u.name} {squadDefense.placement[id]?"✓":"＋"}</button>})}</div>
@@ -1595,7 +1605,7 @@ export function BattleScreen() {
         <small aria-label="Selected defender cooldowns" style={{fontSize:10,color:"#d5eaff",textAlign:"center"}}>{observedDefenseUnit?.defeated?"DOWN":observedDefenseUnit?unitSkills(observedDefenseUnit).map(sk=>sk.name+" "+((observedDefenseUnit.cooldowns[sk.id]??0)>0?"CD "+observedDefenseUnit.cooldowns[sk.id]+(rtMap?"s":""):"READY")).join(" · "):"—"}</small>
         <div style={{display:"flex",gap:4}}>
         <button className="t-btn" style={{flex:1,padding:6}} onClick={()=>useBattleStore.getState().closeSquadDefense()}>EXIT</button>
-        <button className="t-btn" style={{flex:1,padding:6}} onClick={()=>useBattleStore.getState().redeploySquadDefense()}>REDEPLOY</button>
+        {!squadDefense.challenge?<button className="t-btn" style={{flex:1,padding:6}} onClick={()=>useBattleStore.getState().redeploySquadDefense()}>REDEPLOY</button>:null}
         <button className="t-btn t-btn-primary" style={{flex:1,padding:6}} onClick={()=>squadDefense.phase==="paused"?useBattleStore.getState().resumeSquadDefense():useBattleStore.getState().pauseSquadDefense()}>{squadDefense.phase==="paused"?"RESUME":"PAUSE"}</button>
         </div></>}
       </div>:<footer className={`t-dock${objective?.type === "RECOVER" && !objective.completed ? " has-recovery" : ""}`} aria-label="Command dock">
