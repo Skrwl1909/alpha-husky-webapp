@@ -38,7 +38,7 @@ export type RTPlacement=Record<string,Cell|null>;
 export type RTDefenseView={
  revision:number;status:"ACTIVE"|"VICTORY"|"DEFEAT";battle:BattleState;wave:number;integrity:number;stopped:number;breaches:number;total:number;arrived:number;remaining:number;contributions:Record<string,RTContribution>;placement:RTPlacement;reason:string|null;nextWave:number|null;nextRound:number|null;nextWaveMs:number|null;elapsedMs:number;positions:Record<string,Cell>;frames?:DefenseFrame[];waveResults:RTWaveResult[];
 };
-export type RTContribution={casts:Record<string,number>;directDamage:number;statusApplications:number;directStops:number};
+export type RTContribution={casts:Record<string,number>;directDamage:number;statusApplications:number;directStops:number;effectiveHeal?:number;guardianBlocked?:number;guardianSaved?:number;guardianCanceled?:number};
 export type RTWaveResult={wave:number;total:number;stopped:number;breaches:number};
 const K=(p:Cell)=>cellKey(p.c,p.r);
 const same=(a:Cell,b:Cell)=>a.c===b.c&&a.r===b.r;
@@ -178,7 +178,19 @@ export class RealtimeDefense{
   if(events.length||skillId)this.frames.push({before,battle:this.battle,events,actorId:actor?.id,skillId});
   if(actor?.team==="ally"&&skillId){
    const c=this.contributions[actor.id];c.casts[skillId]=(c.casts[skillId]??0)+1;
-   for(const e of events){const target=before.units.find(u=>u.id===e.unitId);if(e.type==="damage"&&target?.team==="enemy")c.directDamage+=Math.min(e.amount??0,target.hp);if(e.type==="status")c.statusApplications++;if(e.type==="defeat"&&target?.team==="enemy")c.directStops++;}
+   for(const e of events){const target=before.units.find(u=>u.id===e.unitId);if(e.type==="damage"&&target?.team==="enemy")c.directDamage+=Math.min(e.amount??0,target.hp);if(e.type==="status")c.statusApplications++;if(e.type==="defeat"&&target?.team==="enemy")c.directStops++;if(e.type==="heal"&&target?.team==="ally")c.effectiveHeal=(c.effectiveHeal??0)+(e.amount??0);}
+  }
+  // The confirmed consume receipt is emitted by the hostile attack, not the
+  // original support cast. Attribute only the already-resolved mitigation to
+  // its actual Guardian. Never infer a block from preparation or expiry.
+  for(const e of events){
+   if(!e.guardianSourceId)continue;
+   const c=this.contributions[e.guardianSourceId];
+   if(!c)continue;
+   if(e.guardianReaction==="consumed"&&(e.amount??0)>0){
+    c.guardianBlocked=(c.guardianBlocked??0)+1;
+    c.guardianSaved=(c.guardianSaved??0)+(e.amount??0);
+   }else if(e.guardianReaction==="canceled")c.guardianCanceled=(c.guardianCanceled??0)+1;
   }
  }
  private arrive(){

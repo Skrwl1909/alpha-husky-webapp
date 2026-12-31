@@ -150,7 +150,7 @@ export function DefenseSquadDock({session,coverage,wholeCoverage,squadCoverageVi
  const variants=base?trainingVariantsFor(base,training?.petRole):[];
  const chosen=variants.find(v=>v.id===training?.choices[base?.id??""]);
  const baseSkill=base&&variants.length?unitSkills(base).find(sk=>sk.slot===variants[0].slot):undefined;
- const canSwitch=setup&&roster?.length===4&&(!session.challenge||session.challenge.stageIndex===0);
+ const canSwitch=setup&&roster?.length===4&&(!session.challenge||session.challenge.stageIndex===0||session.challenge.version===2);
  const role=training?.petRole??session.personal?.petRole??null;
  const placed=session.kit.filter(u=>session.placement[u.id]).length;
  const allyHits=coverage?.support?session.kit.filter(u=>{const p=session.placement[u.id];return p&&coverage.cells.some(c=>c.c===p.c&&c.r===p.r)}).length:0;
@@ -189,6 +189,7 @@ export function DefenseSquadDock({session,coverage,wholeCoverage,squadCoverageVi
    </section>:null}
    <div className="sd-actions">
      {setup?<><button type="button" className="t-btn" onClick={()=>useBattleStore.getState().closeSquadDefense()}>BACK</button>
+       {session.personal&&session.challenge?.version===2?<button type="button" className="t-btn" aria-label="Edit build between stages" onClick={()=>useBattleStore.getState().suspendDefenseBuild()}>EDIT BUILD</button>:null}
        {training&&relaySiegePracticeEnabled()?<button type="button" className="t-btn" aria-label="TEST IN TURN-BASED PRACTICE" disabled={!skillTrainingEnabled()} onClick={()=>useBattleStore.getState().openTrainingTurnBased()}>TURN-BASED TEST</button>:null}
        <button type="button" className="t-btn t-btn-primary" disabled={placed!==session.kit.length||!!training&&!skillTrainingEnabled()} onClick={()=>{unlockAudio();useBattleStore.getState().startSquadDefense()}}>START DEFENSE</button></>
        :<><button type="button" className="t-btn" onClick={()=>useBattleStore.getState().closeSquadDefense()}>EXIT</button>{!session.challenge?<button type="button" className="t-btn" onClick={()=>{setDetailsOpen(false);setRosterOpen(false);useBattleStore.getState().redeploySquadDefense();}}>REDEPLOY</button>:null}<button type="button" className="t-btn t-btn-primary" onClick={()=>session.phase==="paused"?useBattleStore.getState().resumeSquadDefense():useBattleStore.getState().pauseSquadDefense()}>{session.phase==="paused"?"RESUME":"PAUSE"}</button></>}

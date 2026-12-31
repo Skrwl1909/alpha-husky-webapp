@@ -9,7 +9,7 @@ import {applyTrainingVariants,trainingVariantsFor,type TrainingVariantId,type Tr
 import {tacticalPetDef} from "../data/companion";
 import {withTacticalPetArchetype} from "../data/tacticalPetArchetypes";
 import {UNIT_DEFS} from "../data/units";
-import {defenseChallengeEnabled,stages as challengeStages,challengeProgress,nextChallengeCursor,type DefenseChallengeCursor} from "../data/defenseChallenge";
+import {defenseChallengeEnabled,stagesFor,frontierEnabled,restartChallengeCursor,challengeProgress,nextChallengeCursor,type DefenseChallengeCursor} from "../data/defenseChallenge";
 import {RelaySiegePractice,relaySiegePracticeEnabled,RELAY_SIEGE_PRACTICE_ID,type RelaySiegeView,type SiegeFormation} from "../combat/relaySiegePractice";
 import {emitAcceptedCombatV3} from "../ui/combatFxV3/receipt";
 import { queueLootBeat, queueRewardBeat } from "../ui/rewardPresentation";
@@ -173,7 +173,10 @@ interface UiBattle {
   redeploySquadDefense:()=>void;
   enableSquadDefenseChallenge:()=>void;
   advanceSquadDefenseChallenge:()=>void;
-  restartSquadDefenseChallenge:()=>void;
+  restartSquadDefenseChallenge:(checkpoint?:boolean)=>void;
+  suspendedDefenseStage:number|null;
+  suspendDefenseBuild:()=>void;
+  resumeDefenseBuild:()=>Promise<void>;
   openRelaySiegePractice: (formation:SiegeFormation)=>void;
   closeRelaySiegePractice: ()=>void;
   openLastHowl: (action: "start" | "state", runId: string | null) => Promise<void>;
@@ -348,6 +351,11 @@ function stageFromProgression(state: FoundationProgressionState): OnboardingEnco
 }
 
 export const useBattleStore = create<Store>((set, get) => {
+  // The temporary cursor is not an accepted operation and never survives reload.
+  const defenseAccountScope=()=>typeof window==="undefined"?null:(window as Window&{AHPlayerId?:{authScope?:()=>readonly unknown[]|null}}).AHPlayerId?.authScope?.()??null;
+  let suspendedDefense:{challenge:DefenseChallengeCursor;ids:string[];scope:readonly unknown[]}|null=null;
+  const sameDefenseScope=(scope:readonly unknown[])=>{const current=defenseAccountScope();return !!current&&scope[0]===current[0]&&scope[1]===current[1];};
+
   const publishMoment = (moment: CombatMoment | null, generation: number) => {
     if (!moment || generation !== runGen) return;
     set({ combatMoment: moment });
@@ -1473,7 +1481,7 @@ export const useBattleStore = create<Store>((set, get) => {
     selectPersonalSquad:(ids)=>{
       const current=get().squadDefense;
       const roster=current?.training?.available??current?.personal?.available;
-      if(current?.phase!=="setup"||!roster||!current.map||(current.training&&!skillTrainingEnabled())||(current.challenge?.stageIndex??0)>0||ids.length!==3||ids[0]!=="alpha"||new Set(ids).size!==3||
+      if(current?.phase!=="setup"||!roster||!current.map||(current.training&&!skillTrainingEnabled())||(current.challenge?.stageIndex??0)>0&&current.challenge?.version!==2||ids.length!==3||ids[0]!=="alpha"||new Set(ids).size!==3||
         !ids.every(id=>roster.some(u=>u.id===id)))return;
       if(ids.every((id,i)=>current.kit[i]?.id===id))return;
       const baseKit=ids.map(id=>roster.find(u=>u.id===id)!);
@@ -1521,31 +1529,56 @@ export const useBattleStore = create<Store>((set, get) => {
       selectAcceptedIntentRules(defensePriorIntent?{rulesetVersion:TACTICAL_VNEXT_RULESET}:null);
       set({squadDefense:null,screen:"war-table",battle:emptyBattle(),queue:[],threats:[],currentRunKey:null,selectedMissionId:null,activeRulesetVersion:null,busy:false,banner:null,ticker:null,floats:[],consequences:[],attackingId:null,combatMoment:null,combatFx:[],enemyScene:null,pendingContactFxId:null,displayHp:{}});
     },
+    suspendedDefenseStage:null,
+    suspendDefenseBuild:()=>{
+      const s=get(),current=s.squadDefense,scope=defenseAccountScope();
+      if(!scope||!current?.personal||current.phase!=="setup"||current.challenge?.version!==2||!current.map||s.busy||s.progressionCommitPending||unresolvedOperation(s.progression)||s.progression?.activeRunId)return;
+      suspendedDefense={challenge:structuredClone(current.challenge),ids:current.kit.map(u=>u.id),scope};
+      get().closeSquadDefense();
+      set({suspendedDefenseStage:current.challenge.stageIndex+1});
+    },
+    resumeDefenseBuild:async()=>{
+      const saved=suspendedDefense,s=get();
+      if(!saved||!sameDefenseScope(saved.scope)){suspendedDefense=null;set({suspendedDefenseStage:null});return;}
+      if(s.busy||s.progressionCommitPending||s.squadDefense||s.siegePractice||s.screen!=="war-table"||unresolvedOperation(s.progression)||s.progression?.activeRunId)return;
+      await get().openPersonalDefense();
+      const current=get().squadDefense;
+      if(!current?.personal||current.challenge||current.phase!=="setup")return;
+      if(saved!==suspendedDefense||!sameDefenseScope(saved.scope)){get().closeSquadDefense();suspendedDefense=null;set({suspendedDefenseStage:null});return;}
+      const challenge=saved.challenge,map=stagesFor(challenge)[challenge.stageIndex].map;
+      const roster=current.personal.available;
+      const kit=saved.ids.every(id=>roster.some(u=>u.id===id))?saved.ids.map(id=>roster.find(u=>u.id===id)!):current.kit;
+      const placement=rtBlankPlacement(kit);
+      suspendedDefense=null;
+      set({suspendedDefenseStage:null,squadDefense:{...current,challenge,map,kit,phase:"setup",view:null,placement,selected:kit[0].id,skillIndex:0},battle:rtSetupBattle(map,placement,kit),queue:[]});
+    },
     enableSquadDefenseChallenge:()=>{
       const current=get().squadDefense;
       if(!defenseChallengeEnabled()||current?.mode!=="realtime"||current.phase!=="setup"||current.challenge||current.training||current.map?.id!==RT_MAP_LARGE.id)return;
+      suspendedDefense=null;set({suspendedDefenseStage:null});
       // Exact Stage 1: no accepted map/kit change. One local challenge identity.
-      set({squadDefense:{...current,challenge:{stageIndex:0,bank:0,best:0}}});
+      set({squadDefense:{...current,challenge:{stageIndex:0,bank:0,best:0,...(frontierEnabled()?{version:2 as const,origin:0 as const}: {})}}});
     },
     advanceSquadDefenseChallenge:()=>{
       const current=get().squadDefense,view=current?.view;
       if(!defenseChallengeEnabled()||current?.mode!=="realtime"||current.phase!=="result"||!current.challenge||!view||!("elapsedMs" in view)||view.status!=="VICTORY")return;
       const challenge=nextChallengeCursor(current.challenge,view);
       if(!challenge)return;
-      const map=challengeStages[challenge.stageIndex].map,kit=current.kit,placement=rtBlankPlacement(kit);
+      const map=stagesFor(challenge)[challenge.stageIndex].map,kit=current.kit,placement=rtBlankPlacement(kit);
       clearDefenseTimer();clearRealtimePresentation();runGen++;localDefense=null;localRealtime=null;
       // The exact frozen kit persists across stages; no repeat score.
       set({squadDefense:{...current,challenge,map,phase:"setup",view:null,placement,selected:kit[0].id,skillIndex:0},
         screen:"battle",battle:rtSetupBattle(map,placement,kit),busy:false,queue:[],ticker:null,floats:[],consequences:[],
         attackingId:null,lastActionSkillId:null,impactId:null,combatMoment:null,combatFx:[],pendingContactFxId:null,enemyScene:null,displayHp:{}});
     },
-    restartSquadDefenseChallenge:()=>{
+    restartSquadDefenseChallenge:(checkpoint=false)=>{
       const current=get().squadDefense,view=current?.view;
       if(!defenseChallengeEnabled()||current?.mode!=="realtime"||current.phase!=="result"||!current.challenge||!view||!("elapsedMs" in view)||view.status==="ACTIVE")return;
       const progress=challengeProgress(current.challenge,view);
       if(!progress)return;
       // A new run discards bank; best is scoped to this in-memory practice.
-      const challenge={stageIndex:0,bank:0,best:progress.best},map=challengeStages[0].map,kit=current.kit,placement=rtBlankPlacement(kit);
+      const challenge=restartChallengeCursor(current.challenge,view,checkpoint);if(!challenge)return;
+      const map=stagesFor(challenge)[challenge.stageIndex].map,kit=current.kit,placement=rtBlankPlacement(kit);
       clearDefenseTimer();clearRealtimePresentation();runGen++;localDefense=null;localRealtime=null;
       set({squadDefense:{...current,challenge,map,phase:"setup",view:null,placement,selected:kit[0].id,skillIndex:0},
         screen:"battle",battle:rtSetupBattle(map,placement,kit),busy:false,queue:[],ticker:null,floats:[],consequences:[],

@@ -1,3 +1,4 @@
+import {stagesFor} from "../data/defenseChallenge";
 import {DefenseSquadDock} from "./DefenseSquadDock";
 import {TrainingCombatCue} from "./TrainingSkillPreview";
 import {unitSkills} from "../combat/skills";
@@ -734,7 +735,7 @@ function ObjectiveChip({ holdMoveLoss = 0 }: { holdMoveLoss?: number }) {
     const waveCount=Math.max(...map.arrivals.map(a=>a.wave));
     const detail=squadDefense.phase==="setup"?"Select a defender, then a legal tile. Select a skill to see its true footprint.":"Defenders attack automatically without moving. Enemies follow the marked lanes.";
     return <button type="button" className={`t-obj-chip t-hud-card ${expanded?"is-expanded":""}`} onClick={()=>setExpanded(x=>!x)} aria-expanded={expanded} aria-label="Squad defense status">
-      <span className="t-hud-v3-kicker">{squadDefense.challenge?`STAGE ${squadDefense.challenge.stageIndex+1}/10 · ${(squadDefense.challenge.bank+(v?.stopped??0)*100).toLocaleString("en-US")} PTS`:squadDefense.training?"SPECIALIZATION TRAINING":(squadDefense.personal?"YOUR SQUAD":rtMap?"REAL-TIME DEFENSE":"SQUAD DEFENSE")+" · TRAINING"}</span><strong>{v?`RELAY ${v.integrity}/${map.integrity}${rtView?` · ${defenseTime(rtView.elapsedMs)}`:""}`:"DEPLOY SQUAD"}</strong><span className="t-objective-summary">{v?`WAVE ${v.wave}/${waveCount} · STOP ${v.stopped}/${v.total}`:`PLACED ${squadDefense.kit.filter(u=>squadDefense.placement[u.id]).length}/3${rtMap?` · ${rtMap.cols}×${rtMap.rows}`:""}`}</span><span className="t-objective-detail">{detail}</span><ChevronDown className="t-hud-v3-chevron" aria-hidden="true"/>
+      <span className="t-hud-v3-kicker">{squadDefense.challenge?`STAGE ${squadDefense.challenge.stageIndex+1}/${stagesFor(squadDefense.challenge).length} · ${squadDefense.challenge.origin===10?"CHECKPOINT · ":""}${(squadDefense.challenge.bank+(v?.stopped??0)*100).toLocaleString("en-US")} PTS`:squadDefense.training?"SPECIALIZATION TRAINING":(squadDefense.personal?"YOUR SQUAD":rtMap?"REAL-TIME DEFENSE":"SQUAD DEFENSE")+" · TRAINING"}</span><strong>{v?`RELAY ${v.integrity}/${map.integrity}${rtView?` · ${defenseTime(rtView.elapsedMs)}`:""}`:"DEPLOY SQUAD"}</strong><span className="t-objective-summary">{v?`WAVE ${v.wave}/${waveCount} · STOP ${v.stopped}/${v.total}`:`PLACED ${squadDefense.kit.filter(u=>squadDefense.placement[u.id]).length}/3${rtMap?` · ${rtMap.cols}×${rtMap.rows}`:""}`}</span><span className="t-objective-detail">{detail}</span><ChevronDown className="t-hud-v3-chevron" aria-hidden="true"/>
     </button>;
   }
   if(siege){
@@ -1023,6 +1024,7 @@ export function BattleScreen() {
   const laneLines=useMemo(()=>squadDefense?Object.entries(defenseMap.paths).map(([lane,path])=>({lane,entry:projectCell(path[0].c,path[0].r),points:path.map(p=>{const x=projectCell(p.c,p.r);return x.x+","+x.y}).join(" ")})):[],[!!squadDefense,defenseMap,projectCell]);
   const nextWave=rtMap?(rtView?rtView.nextWave:1):null;
   const nextLanes=useMemo(()=>rtMap&&nextWave!==null?[...new Set(rtMap.arrivals.filter(a=>a.wave===nextWave).map(a=>a.lane))]:[],[rtMap,nextWave]);
+  const nextKinds=useMemo(()=>rtMap&&nextWave!==null?Object.entries(rtMap.arrivals.filter(a=>a.wave===nextWave).reduce<Record<string,number>>((m,a)=>(m[a.kind]=(m[a.kind]??0)+1,m),{})).map(([kind,n])=>n+" "+kind.toUpperCase()).join(" · "):"",[rtMap,nextWave]);
   const nextIncoming=rtMap&&nextWave!==null?`WAVE ${nextWave} · ${nextLanes.map(l=>l.toUpperCase()).join(" / ")}${rtView?.nextWaveMs!=null?` · ${Math.max(0,Math.ceil((rtView.nextWaveMs-rtView.elapsedMs)/1000))}s`:""}`:null;
   const projectUnit=(u:FacingCell&{id?:string})=>{const at=u.id&&rtView?.positions[u.id]||u;return projectCell(at.c,at.r);};
   useEffect(()=>{
@@ -1260,7 +1262,7 @@ export function BattleScreen() {
       {squadDefense?.challenge||trainingSession?<style>{`#tacticalOpsRoot .t-battle:is([data-defense-challenge],[data-skill-training]) .t-command-cue{max-height:none;left:6px;right:6px;width:auto;top:4px;padding:2px 6px;gap:0;background:#071622e8;border:1px solid #678494;border-radius:3px}
 #tacticalOpsRoot .t-battle:is([data-defense-challenge],[data-skill-training]) .t-command-cue p{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:400 10px/13px system-ui,sans-serif}
 #tacticalOpsRoot .t-battle:is([data-defense-challenge],[data-skill-training]) .t-command-cue small{font:600 10px/12px system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#tacticalOpsRoot .t-battle:is([data-defense-challenge],[data-skill-training]) .t-command-cue small:not([aria-label="Next wave incoming lanes"]){display:none}
+#tacticalOpsRoot .t-battle:is([data-defense-challenge],[data-skill-training]) .t-command-cue small:not([aria-label="Next wave incoming lanes"]):not([aria-label="Next wave enemy composition"]){display:none}
 @media(max-height:650px){#tacticalOpsRoot .t-battle:is([data-defense-challenge],[data-skill-training]) .t-dock[aria-label="Squad Defense controls"] .t-btn{min-height:38px!important;max-height:40px;font-size:10px!important}
 #tacticalOpsRoot .t-battle:is([data-defense-challenge],[data-skill-training]) .t-dock[aria-label="Squad Defense controls"]{gap:3px!important;padding-block:4px!important}
 #tacticalOpsRoot .t-battle:is([data-defense-challenge],[data-skill-training]) .t-terminal[aria-label="Squad Defense relay"]{width:34px;min-width:34px;max-width:34px;padding:0}
@@ -1298,7 +1300,7 @@ export function BattleScreen() {
           <div className="t-vignette" />
           <div className={`t-command-cue${combatMoment ? " t-master-moment-cue" : ""}`} role="status" aria-live="polite" aria-atomic="true">
             <p><strong><span className="t-hud-v3-state" aria-hidden="true" />{squadDefense?(isSetup?"PLACE DEFENDERS":squadDefense.phase==="paused"?"PAUSED":rtMap?"REAL-TIME DEFENSE":"AUTO DEFENSE"):siege&&presentation.mode==="READ"?"DEFEND RELAY":presentation.title}</strong><span>{squadDefense?(isSetup?(squadDefense.training?"Choose a skill variant, then a tile.":squadDefense.challenge?"Tap a defender, then a tile.":"Tap a highlighted legal cell. Dashed lanes are enemy routes."):ticker||(squadDefense.challenge?"Auto-attacking in range.":"Defenders hold position and attack automatically.")):siege&&presentation.mode==="READ"?"Stop runners before they reach the marked relay. Escorts are optional.":trainingAimCue ?? (presentation.mode === "REACT" ? presentation.detail : targetingFeedback ?? presentation.detail)}</span></p>
-            {nextIncoming?<small aria-label="Next wave incoming lanes">{nextIncoming}</small>:null}
+            {nextIncoming?<small aria-label="Next wave incoming lanes">{nextIncoming}</small>:null}{isSetup&&squadDefense?.challenge&&nextKinds?<small aria-label="Next wave enemy composition" style={{display:"block"}}>{nextKinds}</small>:null}
             {presentation.mode === "REACT" && targetingFeedback ? <small>{targetingFeedback}</small> : null}
             {focusedUnit ? <small className="t-inspected-relation">
               {focusedUnit.name} · {battleUnitLabel(focusedUnit, focusedUnit.id === presentation.objectiveUnitId).text}

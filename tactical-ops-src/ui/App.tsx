@@ -3,7 +3,7 @@ import {usePermanentSkillProjection} from "./signalAtlas/PermanentSkillControls"
 import {permanentSkill} from "../data/permanentSkillCatalog";
 import {SquadBriefLineup} from "./DefenseSquadDock";
 import {CanonicalSquadManagement,canonicalSquadManagerEnabled} from "./CanonicalSquadManagement";
-import {defenseChallengeEnabled,challengeProgress,stages as defenseChallengeStages} from "../data/defenseChallenge";
+import {defenseChallengeEnabled,challengeProgress,stagesFor,stageCount} from "../data/defenseChallenge";
 import {DefenseResultsExperience,defenseResultsV2Enabled} from "./DefenseResultsExperience";
 import DEFENSE_RESULTS_CSS from "./defenseResultsExperience.css?raw";
 import {personalDefenseEnabled} from "../host/realtimePersonalLoadout";
@@ -320,6 +320,7 @@ function SquadDefenseSelection(){
   const open=useBattleStore(s=>s.openSquadDefense),openRealtime=useBattleStore(s=>s.openRealtimeDefense);
   const openPersonal=useBattleStore(s=>s.openPersonalDefense),personalError=useBattleStore(s=>s.personalDefenseError);
   const openSkillTraining=useBattleStore(s=>s.openSkillTraining);
+  const suspendedStage=useBattleStore(s=>s.suspendedDefenseStage);
   const personal=useBattleStore(s=>s.progression?.personalSquadDefenseV1===true)&&personalDefenseEnabled();
   const realtime=realtimeDefenseEnabled(),baseline=squadDefenseEnabled(),challenge=defenseChallengeEnabled(),classicRelay=relaySiegePracticeEnabled();
   const [trainingOpen,setTrainingOpen]=useState(!personal);
@@ -337,8 +338,8 @@ function SquadDefenseSelection(){
       <span className="t-kicker">YOUR SQUAD</span><h2 className="t-title">DEFEND THE RELAY</h2>
       <p>Lead your hero, squad and equipped companion. Plan the formation, then watch your team's abilities work together.</p>
       <p>Session only · No rewards or account progress recorded.</p>
-      {personal?<>{challenge?<button className="t-btn t-btn-primary" disabled={blocked} onClick={()=>void openChallenge(true)}>YOUR SQUAD CHALLENGE</button>:null}
-        {challenge?<p>10 stages across 5 battlefields · Build your session score.</p>:null}
+      {personal?<>{suspendedStage!==null?<button className="t-btn t-btn-primary" disabled={blocked} onClick={()=>void useBattleStore.getState().resumeDefenseBuild()}>RESUME CHALLENGE · STAGE {suspendedStage}</button>:null}{challenge?<button className="t-btn t-btn-primary" disabled={blocked} onClick={()=>void openChallenge(true)}>YOUR SQUAD CHALLENGE</button>:null}
+        {challenge?<p>{stageCount()} stages {stageCount()===20?"· Outpost & Frontier":"across 5 battlefields"} · Session score.</p>:null}
         <button className={`t-btn ${challenge?"":"t-btn-primary"}`} disabled={blocked} onClick={openPersonal}>DEPLOY YOUR SQUAD</button>
         <p>One battlefield · Test your formation.</p>
         {personalError?<p role="alert">{personalError}</p>:null}
@@ -355,7 +356,7 @@ function SquadDefenseSelection(){
       <summary style={{minHeight:44,paddingBlock:12,cursor:"pointer",boxSizing:"border-box"}}>USE A TRAINING SQUAD</summary>
       <p>Practice with Alpha, CNC and Pup. Your account squad and progress stay unchanged.</p>
       <button className="t-btn" disabled={blocked} onClick={openRealtime}>PLAN REAL-TIME DEFENSE</button>
-      {challenge?<button className="t-btn" disabled={blocked} onClick={()=>void openChallenge(false)}>PLAN 10-STAGE CHALLENGE</button>:null}
+      {challenge?<button className="t-btn" disabled={blocked} onClick={()=>void openChallenge(false)}>PLAN {stageCount()}-STAGE CHALLENGE</button>:null}
     </details>:null}
     {baseline||classicRelay?<details className="t-panel t-wt-section t-detail" aria-label="Classic defense exercises" open={!realtime||undefined}>
       <summary style={{minHeight:44,paddingBlock:12,cursor:"pointer",boxSizing:"border-box"}}>CLASSIC DEFENSE EXERCISES</summary>
@@ -374,9 +375,10 @@ function SquadDefenseResults(){
   const rtView=rtMap&&"elapsedMs" in v?v:undefined;
   const progress=defenseChallengeEnabled()&&session?.challenge&&rtView?challengeProgress(session.challenge,rtView):undefined;
   if(defenseResultsV2Enabled()&&rtView&&rtMap&&session){
-    const primary=progress?(progress.terminal?{label:"PLAY AGAIN · STAGE 1",onClick:()=>useBattleStore.getState().restartSquadDefenseChallenge()}:{label:"NEXT STAGE · "+defenseChallengeStages[session.challenge!.stageIndex+1].name.toUpperCase(),onClick:()=>useBattleStore.getState().advanceSquadDefenseChallenge()}):{label:"REDEPLOY SQUAD",onClick:retry};
+    const primary=progress?(progress.terminal?{label:"PLAY AGAIN · STAGE 1",onClick:()=>useBattleStore.getState().restartSquadDefenseChallenge()}:{label:"NEXT STAGE · "+stagesFor(session.challenge!)[session.challenge!.stageIndex+1].name.toUpperCase(),onClick:()=>useBattleStore.getState().advanceSquadDefenseChallenge()}):{label:"REDEPLOY SQUAD",onClick:retry};
+    const checkpoint=progress?.terminal&&session.challenge?.version===2&&(session.challenge.frontierUnlocked||progress.cleared>=10)?{label:"RETRY FRONTIER · STAGE 11",onClick:()=>useBattleStore.getState().restartSquadDefenseChallenge(true)}:undefined;
     const secondary={label:progress?"END RUN · WAR TABLE":"WAR TABLE",onClick:close};
-    return <div className="t-fill"><Background dim={0.6}/><style data-ah-defense-results-css>{DEFENSE_RESULTS_CSS}</style><div className="dr-app-scroll"><DefenseResultsExperience view={rtView} kit={session.kit} integrityMax={rtMap.integrity} label={session.training?"SPECIALIZATION TRAINING · SESSION ONLY":session.personal?"YOUR SQUAD · REAL-TIME DEFENSE":"REAL-TIME DEFENSE · TRAINING"} progress={progress??undefined} bestLabel="SESSION BEST" primary={primary} secondary={secondary}/></div></div>;
+    return <div className="t-fill"><Background dim={0.6}/><style data-ah-defense-results-css>{DEFENSE_RESULTS_CSS}</style><div className="dr-app-scroll"><DefenseResultsExperience view={rtView} kit={session.kit} integrityMax={rtMap.integrity} label={session.training?"SPECIALIZATION TRAINING · SESSION ONLY":session.personal?"YOUR SQUAD · REAL-TIME DEFENSE":"REAL-TIME DEFENSE · TRAINING"} progress={progress??undefined} bestLabel={progress?.checkpoint?"CHECKPOINT BEST":"FULL RUN BEST"} primary={primary} secondary={secondary} checkpoint={checkpoint}/></div></div>;
   }
 
   return <div className="t-fill"><Background dim={0.6}/><div className="t-overlay t-results-overlay"><section className="t-modal t-panel t-results" aria-label="Squad Defense debrief" style={{maxHeight:"90%",overflowY:"auto"}}>
@@ -386,7 +388,7 @@ function SquadDefenseResults(){
     {rtView?<p aria-label="Wave breakdown">{rtView.waveResults.map(w=>`W${w.wave}: ${w.stopped}/${w.total} stopped · ${w.breaches} breaches`).join("  |  ")}</p>:null}
     {session!.kit.map(u=>{const id=u.id,c=v.contributions[id];return <div key={id} style={{borderTop:"1px solid #345",padding:"6px 0"}}><strong>{u.name}</strong><div>{c.directDamage} direct damage · {c.directStops} direct stops · {c.statusApplications} status applications</div><small>{Object.entries(c.casts).map(([skill,n])=>getSkill(skill).name+" ×"+n).join(" · ")||"No attacks in range"}</small></div>})}
     <small style={{display:"block",margin:"6px 0"}}>Direct stops exclude damage-over-time eliminations. No account progress or loot recorded.</small>
-    <div style={{display:"grid",gap:6,marginTop:8}}><button className="t-btn t-btn-primary" onClick={progress?(progress.terminal?useBattleStore.getState().restartSquadDefenseChallenge:useBattleStore.getState().advanceSquadDefenseChallenge):retry}>{progress?(progress.terminal?"PLAY AGAIN · STAGE 1":"NEXT STAGE · "+defenseChallengeStages[session!.challenge!.stageIndex+1].name.toUpperCase()):"REDEPLOY SQUAD"}</button><button className="t-btn" onClick={close}>{progress?"END RUN · WAR TABLE":"WAR TABLE"}</button></div>
+    <div style={{display:"grid",gap:6,marginTop:8}}><button className="t-btn t-btn-primary" onClick={progress?(progress.terminal?()=>useBattleStore.getState().restartSquadDefenseChallenge():useBattleStore.getState().advanceSquadDefenseChallenge):retry}>{progress?(progress.terminal?"PLAY AGAIN · STAGE 1":"NEXT STAGE · "+stagesFor(session!.challenge!)[session!.challenge!.stageIndex+1].name.toUpperCase()):"REDEPLOY SQUAD"}</button><button className="t-btn" onClick={close}>{progress?"END RUN · WAR TABLE":"WAR TABLE"}</button></div>
   </section></div></div>;
 }
 function RelaySiegePracticeCard(){
@@ -418,9 +420,10 @@ function RelaySiegePracticeResults(){
 }
 function WarTable({openArena, returnTarget,careerReturn,onCareerBrief}:{openArena:(state:ArenaState)=>void; returnTarget:WarTableReturn;careerReturn:CareerReturn|null;onCareerBrief:(context:CareerReturn)=>void}) {
   const replayReturn = returnTarget === "replay";
-  const [deckTab, setDeckTab] = useState<"command" | "missions" | "squad" | "archive">(returnTarget==="squad"?"squad":returnTarget?"missions":"command");
+  const suspendedStage=useBattleStore(s=>s.suspendedDefenseStage);
+  const [deckTab, setDeckTab] = useState<"command" | "missions" | "squad" | "archive">(suspendedStage!==null||returnTarget==="squad"?"squad":returnTarget?"missions":"command");
   // Category selection is presentation state only; it never starts or accepts a run.
-  const [operationCategory, setOperationCategory] = useState<WarTableCategory | null>(returnTarget==="replay"?"campaign":returnTarget==="squad"?null:returnTarget);
+  const [operationCategory, setOperationCategory] = useState<WarTableCategory | null>(suspendedStage!==null?null:returnTarget==="replay"?"campaign":returnTarget==="squad"?null:returnTarget);
   const deckRef = useRef<HTMLDivElement>(null);
   const categoryFocus = useRef(false);
   const campaignRewardFocus = useRef(false);
