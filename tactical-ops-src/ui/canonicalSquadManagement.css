@@ -151,3 +151,32 @@
 #tacticalOpsRoot .ssm-row-skills button[aria-pressed=true]{border-color:#dfbf85;background:#263d47;box-shadow:none}
 #tacticalOpsRoot .ssm-row-unknown{font-size:10px;color:#9ab2bf;text-align:right}
 @media(min-width:390px){#tacticalOpsRoot .ssm-roster-row .ssm-portrait{width:46px;flex-basis:46px}#tacticalOpsRoot .ssm-row-skills button{min-width:44px}#tacticalOpsRoot .ssm-row-skills img{width:31px;height:31px}}
+
+/* Slot-first loadout. No global overlay or combat-runtime updates. */
+#tacticalOpsRoot .ssm-direct{display:grid;gap:7px;border:1px solid #d9b87c;border-radius:7px;background:#102532;padding:8px;min-width:0;scroll-margin:8px}
+#tacticalOpsRoot .ssm-direct header{display:flex;justify-content:space-between;align-items:center;gap:6px}
+#tacticalOpsRoot .ssm-direct h3{font-size:16px;line-height:1.15;margin:2px 0;color:#e5d5b6}
+#tacticalOpsRoot .ssm-direct-close{min-width:44px;min-height:44px;font-size:22px;padding:0}
+#tacticalOpsRoot .ssm-direct-options{display:grid;gap:4px}
+#tacticalOpsRoot .ssm-direct-choice{min-height:52px;width:100%;display:grid;grid-template-columns:35px minmax(0,1fr) auto;gap:6px;align-items:center;text-align:left;padding:5px;background:#101d29;border:1px solid #355666;border-radius:5px;color:#dbe8e9;white-space:normal}
+#tacticalOpsRoot .ssm-direct-choice[aria-pressed=true]{border-color:#dfbf85;background:#293c45}
+#tacticalOpsRoot .ssm-direct-choice:disabled{opacity:1;cursor:default}
+#tacticalOpsRoot .ssm-direct-icon{display:grid;place-items:center;width:35px;height:35px}
+#tacticalOpsRoot .ssm-direct-icon img{max-width:34px;max-height:34px;object-fit:contain}
+#tacticalOpsRoot .ssm-direct-label{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+#tacticalOpsRoot .ssm-direct-label strong{font-size:12px;line-height:1.15}
+#tacticalOpsRoot .ssm-direct-label small{font-size:11px;line-height:1.25;color:#bed1d7}
+#tacticalOpsRoot .ssm-direct-state{font-size:10px;text-transform:uppercase;font-weight:700;align-self:start;padding-top:3px}
+#tacticalOpsRoot .ssm-direct-state.state-equipped{color:#e7cb8a}
+#tacticalOpsRoot .ssm-direct-state.state-available{color:#9de0cc}
+#tacticalOpsRoot .ssm-direct-state.state-locked{color:#b6c0c4}
+#tacticalOpsRoot .ssm-direct-compare{display:grid;gap:5px;min-width:0}
+#tacticalOpsRoot .ssm-direct-compare>div{display:grid;gap:3px;border-top:1px solid #44616c;padding-top:5px}
+#tacticalOpsRoot .ssm-direct-compare small{color:#eccd90;font-weight:700;font-size:10px}
+#tacticalOpsRoot .ssm-direct-compare span{font-size:11px;line-height:1.3;overflow-wrap:anywhere}
+#tacticalOpsRoot .ssm-direct-compare>button{min-height:44px;white-space:normal}
+#tacticalOpsRoot .ssm-row-skills button{width:48px;max-width:48px;min-width:44px;align-content:start}
+#tacticalOpsRoot .ssm-slot-name{display:block;width:100%;font-size:9px;line-height:1.05;text-align:center;white-space:normal;overflow-wrap:anywhere;color:#e2d2b5}
+@media(min-width:390px){#tacticalOpsRoot .ssm-row-skills button{width:54px;max-width:54px}}
+#tacticalOpsRoot .ssm-row-skills button,#tacticalOpsRoot .ssm-direct-icon{position:relative}
+#tacticalOpsRoot .ssm-variant-badge{position:absolute;top:1px;right:1px;padding:1px;display:grid;place-items:center;background:#132b3b;border:1px solid #d4bb85;border-radius:4px;color:#f4dfae;pointer-events:none}

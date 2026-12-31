@@ -28,6 +28,7 @@ export function PermanentSkillControls({unitId,skillId,readOnly=false,inline=fal
  const data=permanentSkill(skillId);if(!data)return null;
  const row=projection?.entries.find(e=>e.unitId===unitId&&e.skillId===skillId);
  const blocked=readOnly||pending||hasActiveGrowthRun(state)||state?.lastHowl?.status==="ACTIVE"||!projection;
+ const direct=state?.personalSquadDefenseV1===true&&(window as Window&{__AH_CANONICAL_SQUAD_MANAGER_V1__?:boolean}).__AH_CANONICAL_SQUAD_MANAGER_V1__!==false;
  const action:PermanentAction=row?.owned?"equip":"unlock";
  const can=!blocked&&!!projection&&confirmedPermanentAction(projection,action,unitId,skillId);
  const choose=async(a:PermanentAction,c:PermanentChoice)=>setFeedback(await select(a,unitId,c)?"Account loadout saved.":"Change not confirmed.");
@@ -38,7 +39,7 @@ export function PermanentSkillControls({unitId,skillId,readOnly=false,inline=fal
   <p style={{margin:0}}>{data.tradeoff}</p><div className="sav3-deltas"><span>{description.geometry}</span><span>Cooldown {data.skill.cooldownMax} turns / {data.skill.realtime?.cooldown}s</span></div>
   <small>Replaces {data.slot}. Base restores your previous upgrade choices.</small>
   <small>Applies to compatible operations started with this loadout.</small>
-  {row?.equipped?<button type="button" className="t-btn" disabled={blocked} onClick={()=>void choose("equip","base")}>RESTORE BASE</button>:<button type="button" className="t-btn" disabled={!can} onClick={()=>void choose(action,skillId)}>{row?.owned?"EQUIP":"UNLOCK"}</button>}
+  {row?.owned&&direct?<small>{row.equipped?"Equipped · change from Squad Loadout.":"Unlocked · equip from the matching Squad Loadout slot."}</small>:row?.equipped?<button type="button" className="t-btn" disabled={blocked} onClick={()=>void choose("equip","base")}>RESTORE BASE</button>:<button type="button" className="t-btn" disabled={!can} onClick={()=>void choose(action,skillId)}>{row?.owned?"EQUIP":"UNLOCK"}</button>}
   {feedback&&<small role="status">{feedback}</small>}
  </div>
 }

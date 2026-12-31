@@ -1785,7 +1785,7 @@ export const useBattleStore = create<Store>((set, get) => {
       const scopeGetter=typeof window!=="undefined"?(window as Window&{AHPlayerId?:{authScope?:()=>readonly unknown[]|null}}).AHPlayerId?.authScope:undefined;
       const scope=scopeGetter?.();
       const sameScope=()=>{const next=scopeGetter?.();return !!scope&&!!next&&scope[0]===next[0]&&scope[1]===next[1];};
-      const idle=(s:Store)=>s.screen==="war-table"&&s.foundationCompleted&&s.progressionStatus==="ready"&&
+      const idle=(s:Store)=>["war-table","brief"].includes(s.screen)&&s.screen===initial.screen&&s.foundationCompleted&&s.progressionStatus==="ready"&&
         !s.progressionError&&!s.busy&&!s.kodaSavePending&&!s.shadowSavePending&&!s.fieldRendSavePending&&!s.squadDefense&&!s.siegePractice&&!s.lastHowl&&
         !s.progression?.activeRunId&&!s.progression?.tacticalChapter?.activeRunId&&!unresolvedOperation(s.progression)&&!s.replayRun;
       if(!treeEquipmentEnabled()||!scope||!state||!state.personalSquadDefenseV1||!idle(initial)||initial.progressionCommitPending||
@@ -1839,7 +1839,7 @@ export const useBattleStore = create<Store>((set, get) => {
       const scopeGetter=typeof window!=="undefined"?(window as Window&{AHPlayerId?:{authScope?:()=>readonly unknown[]|null}}).AHPlayerId?.authScope:undefined;
       const scope=scopeGetter?.();
       const sameScope=()=>{const next=scopeGetter?.();return !!scope&&!!next&&scope[0]===next[0]&&scope[1]===next[1]};
-      const idle=(s:Store)=>s.screen==="war-table"&&s.foundationCompleted&&s.progressionStatus==="ready"&&!s.progressionError&&!s.busy&&!s.kodaSavePending&&!s.shadowSavePending&&!s.fieldRendSavePending&&!s.squadDefense&&!s.siegePractice&&!s.lastHowl&&!s.progression?.activeRunId&&!s.progression?.tacticalChapter?.activeRunId&&!unresolvedOperation(s.progression)&&!s.replayRun;
+      const idle=(s:Store)=>["war-table","brief"].includes(s.screen)&&s.screen===before.screen&&s.foundationCompleted&&s.progressionStatus==="ready"&&!s.progressionError&&!s.busy&&!s.kodaSavePending&&!s.shadowSavePending&&!s.fieldRendSavePending&&!s.squadDefense&&!s.siegePractice&&!s.lastHowl&&!s.progression?.activeRunId&&!s.progression?.tacticalChapter?.activeRunId&&!unresolvedOperation(s.progression)&&!s.replayRun;
       if(!permanentSkillsEnabled(state)||!scope||!state||!projection||projection.revision!==state.revision||before.progressionCommitPending||!idle(before)||!confirmedPermanentAction(projection,action,unitId,choice))return false;
       const revision=state.revision;
       set({progressionCommitPending:true,progressionError:null});
@@ -1862,7 +1862,7 @@ export const useBattleStore = create<Store>((set, get) => {
       const current = get();
       const progression = current.progression;
       const hero = growthHero(progression?.playerGrowth, "ally-02");
-      if (current.screen !== "war-table" || current.busy || current.progressionCommitPending ||
+      if (!["war-table","brief"].includes(current.screen) || current.busy || current.progressionCommitPending || current.replayRun || current.siegePractice || current.squadDefense || current.lastHowl || progression?.activeRunId || unresolvedOperation(progression) ||
           !progression?.lungeDoctrineAvailable || !canSelectLungeDoctrine(hero) ||
           (hero?.lungeDoctrine ?? "heavy") === choice) return false;
       const requestId = createFoundationRequestId("lunge-doctrine");

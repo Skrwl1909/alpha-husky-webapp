@@ -1,4 +1,12 @@
-import {PermanentSkillLane} from "./signalAtlas/PermanentSkillControls";
+import {usePermanentSkillProjection} from "./signalAtlas/PermanentSkillControls";
+import {PERMANENT_SKILL_VARIANTS,permanentSkill} from "../data/permanentSkillCatalog";
+import {confirmedPermanentAction,type PermanentChoice,type PermanentProjection} from "../data/permanentSkillSpecializations";
+import {TREE_EQUIPMENT_BRANCHES,treeEquipmentEnabled,treeEquipmentSelection,treeEquipmentUnlocked,type TreeEquipmentChoice} from "../data/skillTreeEquipment";
+import {withTeammateSidegrades} from "../data/shadowSidegrade";
+import {withFieldRend} from "../data/fieldContracts";
+import type {FieldRend} from "../data/fieldContracts";
+import type {KodaSidegrade} from "../data/kodaSidegrade";
+import type {SkillSlot} from "../combat/types";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, BookOpen, Check, Crosshair, HeartPulse, LockKeyhole, Medal, RefreshCw, Shield, Swords, Users, Zap } from "lucide-react";
 import { useBattleStore } from "../store/battleStore";
@@ -7,8 +15,7 @@ import { canSelectLungeDoctrine, canonicalGrowthSkillId, growthHero, WIDE_LUNGE,
 import { masteryDef, masteryRecord } from "../data/packMastery";
 import type { SquadGoal } from "./squadDevelopment";
 import { unitSkills } from "../combat/skills";
-import { chebyshev } from "../combat/movement";
-import { inSkillRange } from "../combat/targeting";
+import { inSkillRange,skillGeometryCells } from "../combat/targeting";
 import { STATUS_LABEL } from "../combat/effects";
 import { unresolvedOperation } from "../host/operationAuthority";
 import type { CombatUnit, SkillDef } from "../combat/types";
@@ -35,17 +42,18 @@ const role=(u:CombatUnit,petRole?:string|null)=>roleName[u.id]??(petRole?petRole
 // legend as V1; avoids laying out and reconciling an element per battlefield tile.
 const SkillFootprint=memo(function SkillFootprint({skill}:{skill:SkillDef}) {
  const aimed=skill.targetType==="AREA_RADIUS"||skill.targetType==="ENEMY_SINGLE"||skill.targetType==="ALLY_SINGLE";
- const zone=skill.targetType==="AREA_RADIUS"||skill.targetType==="ENEMY_AOE"||skill.targetType==="ALLY_AOE";
+ const zone=skill.geometry?.shape==="cone"||skill.geometry?.shape==="radius"||skill.targetType==="AREA_RADIUS"||skill.targetType==="ENEMY_AOE"||skill.targetType==="ALLY_AOE";
  const support=skill.targetType==="ALLY_SINGLE"||skill.targetType==="ALLY_AOE"||skill.targetType==="SELF";
- const span=Math.max(2,skill.maxRange+(skill.targetType==="AREA_RADIUS"?skill.radius:0),skill.radius);
+ const span=Math.max(2,skill.maxRange+(skill.targetType==="AREA_RADIUS"||skill.geometry?.shape==="radius"?skill.radius:0),skill.radius,skill.geometry?.shape==="cone"?skill.geometry.length:0);
  const side=span*2+1, extent=side*10;
  const caster={c:0,r:0} as CombatUnit, target={c:aimed?skill.maxRange:0,r:0};
+ const footprint=new Set(skillGeometryCells(caster,skill,target).map(q=>q.c+":"+q.r));
  const paths={neutral:[],reach:[],hit:[],support:[],origin:[]} as Record<string,string[]>;
  for(let i=0;i<side*side;i++){
   const q={c:i%side-span,r:Math.floor(i/side)-span};
   const origin=q.c===0&&q.r===0, aim=aimed&&q.c===target.c&&q.r===target.r;
   const reach=aimed&&inSkillRange(caster,q,skill);
-  const hit=zone?chebyshev(target,q)<=skill.radius:skill.targetType==="SELF"?origin:aim;
+  const hit=footprint.has(q.c+":"+q.r);
   const state=origin?"origin":hit?(support?"support":"hit"):reach?"reach":"neutral";
   paths[state].push(`M${(q.c+span)*10+.5} ${(q.r+span)*10+.5}h9v9h-9z`);
  }
@@ -58,7 +66,7 @@ const SkillFootprint=memo(function SkillFootprint({skill}:{skill:SkillDef}) {
    {aimed&&<><rect x={ax-4.5} y={cy-4.5} width="9" height="9" fill="none" stroke="#f7ead4" strokeWidth="0.75"/><path d={`M${ax} ${cy-2}l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z`} fill="#122c36"/></>}
   </svg>
   <div className="ssm-key" aria-hidden="true"><span><i className="ssm-key-origin"/>You</span>{aimed&&<span><i className="ssm-key-reach"/>Aim range</span>}<span><i className={support?"ssm-key-support":"ssm-key-hit"}/>{zone?"Effect area":skill.targetType==="SELF"?"Self":"Example target"}</span></div>
-  {aimed&&<small className="ssm-map-note">Target shown at max reach.</small>}
+  {aimed&&<small className="ssm-map-note">{skill.geometry?.shape==="chain"?"Anchor shown; hops depend on nearby enemies.":"Target shown at max reach."}</small>}
  </div>;
 });
 // The equipped SkillDef is resolved with saved growth/sidegrade/mastery. Its
@@ -105,6 +113,11 @@ function SkillFallbackIcon({skill,size}:{skill:SkillDef;size:number}){
   skill.effects.some(e=>e.kind==="status"&&e.status?.endsWith("_DOWN"))?Zap:Crosshair;
  return <Icon size={size} aria-hidden="true"/>;
 }
+function SkillVariantBadge({skill}:{skill:SkillDef}){
+ if(!permanentSkill(skill.id))return null;
+ const Icon=skill.geometry?.shape==="cone"?Swords:skill.geometry?.shape==="chain"?Crosshair:skill.effects.some(e=>e.status==="GUARD")?Shield:Zap;
+ return <span className="ssm-variant-badge" aria-hidden="true"><Icon size={12}/></span>;
+}
 const SkillDetails=memo(function SkillDetails({skill,unit}:{skill:SkillDef;unit:CombatUnit}){
  const picture=tacticalActionImageForSkill(skill.id);
  const area=["AREA_RADIUS","ALLY_AOE","ENEMY_AOE"].includes(skill.targetType);
@@ -140,7 +153,7 @@ type Store=ReturnType<typeof useBattleStore.getState>;
 type ReadSnapshot={roster:PersonalDefense;session:unknown};
 const sessionIdentity=()=>typeof window==="undefined"?null:(window as Window&{__ahAlphaAccountSession?:unknown}).__ahAlphaAccountSession??null;
 function activeRun(s:Store){
- return !!s.progression?.activeRunId||!!unresolvedOperation(s.progression)||!!s.squadDefense||!!s.siegePractice||!!s.lastHowl;
+ return !!s.progression?.activeRunId||!!unresolvedOperation(s.progression)||!!s.squadDefense||!!s.siegePractice||!!s.lastHowl||!!s.replayRun;
 }
 function pending(s:Store){
  return s.busy||s.progressionCommitPending||s.kodaSavePending||s.shadowSavePending||s.fieldRendSavePending;
@@ -150,7 +163,7 @@ function readable(s:Store){
    s.progressionStatus==="ready"&&!s.progressionError&&!pending(s)&&!activeRun(s)&&["war-table","brief"].includes(s.screen);
 }
 function writable(s:Store,snapshot:ReadSnapshot|null){
- return readable(s)&&s.screen==="war-table"&&!!snapshot&&snapshot.session===sessionIdentity()&&snapshot.roster.accountRevision===s.progression?.revision;
+ return readable(s)&&!!snapshot&&snapshot.session===sessionIdentity()&&snapshot.roster.accountRevision===s.progression?.revision;
 }
 function lungePreview(unit:CombatUnit,choice:LungeDoctrine){
  if(!unit.growth)return undefined;
@@ -169,7 +182,7 @@ function nativeChoices(unit:CombatUnit,s:Store):Choice[]{
   const eligible=p?.lungeDoctrineAvailable===true&&proof&&synchronized;
   for(const choice of ["heavy",WIDE_LUNGE] as const){
    const selected=(unit.growth?.lungeDoctrine??"heavy")===choice;
-   const skill=choice==="heavy"||eligible?lungePreview(unit,choice):undefined;
+   const skill=lungePreview(unit,choice);
    out.push({kind:"lunge",id:choice,title:choice==="heavy"?"HEAVY LUNGE":"WIDE LUNGE",selected,unlocked:eligible,
     skill,reason:!p?.lungeDoctrineAvailable?"Unavailable for this account.":!proof?"Requires Pursuer discipline and Lunge rank I.":!synchronized?"Current build not confirmed. Refresh to retry.":choice==="heavy"?"Focused attack against one target.":"Area attack. Trades focused damage for coverage."});
   }
@@ -195,6 +208,59 @@ function ChoiceCard({choice,unit,disabled,onChoose}:{choice:Choice;unit:CombatUn
   <span className="ssm-choice-state">{choice.selected?"Saved":choice.unlocked?"Equip":"Locked"}</span>
  </button>;
 }
+type DirectAction={kind:"permanent";id:PermanentChoice}|{kind:"tree";id:TreeEquipmentChoice;clearOverride?:true}|{kind:"native";choice:Choice};
+type DirectOption={key:string;title:string;skill:SkillDef;detail:string;status:"Equipped"|"Available"|"Locked";action?:DirectAction};
+// Alternative kits use the same canonical definitions, growth and mastery as
+// the confirmed base projection. Never infer permanent ownership from ranks.
+function directOptions(unit:CombatUnit,current:SkillDef,baseUnit:CombatUnit|undefined,projection:PermanentProjection|undefined,s:Store,petRole:string|null):DirectOption[]{
+ const p=s.progression,slot=current.slot,replacement=permanentSkill(current.id),base=baseUnit&&unitSkills(baseUnit).find(sk=>sk.slot===slot);
+ const result:DirectOption[]=[{key:"equipped",title:current.name,skill:current,detail:"Current confirmed ability",status:"Equipped"}];
+ if(replacement&&base&&projection?.equipped[unit.id]===replacement.id)result.push({key:"base",title:base.name,skill:base,detail:"Restore your saved base upgrades and mastery.",status:"Available",action:{kind:"permanent",id:"base"}});
+ if(p?.skillSpecializationsAvailable)for(const variant of PERMANENT_SKILL_VARIANTS){
+  if(variant.slot!==slot||variant.id===current.id||!(variant.owner===unit.id||variant.owner==="mystic-pet"&&unit.id.startsWith("pet:")&&petRole==="mystic"))continue;
+  const entry=projection?.entries.find(e=>e.unitId===unit.id&&e.skillId===variant.id),available=!!entry?.owned&&entry.eligible&&!entry.equipped;
+  result.push({key:variant.id,title:variant.name,skill:variant.skill,detail:available?variant.tradeoff:entry?.eligible?"Unlock in Skill Tree / Mastery · "+variant.requirement:variant.requirement,status:available?"Available":"Locked",action:available?{kind:"permanent",id:variant.id}:undefined});
+ }
+ if(isHero(unit.id)&&treeEquipmentEnabled()&&(unit.id==="alpha"?slot==="A2":slot==="A2"||slot==="A3")){
+  const h=unit.id,branch=TREE_EQUIPMENT_BRANCHES[h],choice=treeEquipmentSelection(p,h),clearOverride=!!replacement&&projection?.equipped[h]===replacement.id;
+  // The existing role kit is a shared account choice, not independent A2/A3
+  // picks. Its save may change the other slot; explain this explicitly.
+  for(const option of branch.options){
+   if(option.id===choice)continue;
+   let spawns=[{id:h,defId:h,c:0,r:0}];
+   const preview=withTeammateSidegrades(withFieldRend(spawns,h==="alpha"?option.id as FieldRend:p?.fieldOps?.fieldContracts?.selection),{
+    kodaSidegrade:h==="ally-02"?option.id as KodaSidegrade:p?.kodaSidegrade,
+    shadowSidegrade:h==="ally-03"?option.id as KodaSidegrade:p?.shadowSidegrade,packMastery:p?.packMastery
+   })[0];
+   const sk=unitSkills({...unit,skillIds:(preview.unitDef??UNIT_DEFS[h]).skillIds}).find(v=>v.slot===slot);
+   if(!sk||sk.id===(base??current).id)continue;
+   const unlocked=treeEquipmentUnlocked(p,h)&&(!replacement||clearOverride&&!!base);
+   const requirement=h==="alpha"&&p?.fieldOps?.fieldContracts?.sidegrade==="reach-rend"?"Refresh Field Contracts rotation.":branch.unlock;
+   result.push({key:"kit-"+option.id,title:sk.name,skill:sk,detail:!unlocked?(replacement&&(!clearOverride||!base)?"Checking confirmed base ability.":requirement):option.title+" · "+(h==="alpha"?"Field variant":"Changes the shared role kit")+(clearOverride?" · replaces current specialization; unlock retained":""),status:unlocked?"Available":"Locked",action:unlocked?{kind:"tree",id:option.id,...(clearOverride?{clearOverride:true as const}:{})}:undefined});
+  }
+ }
+ if(!replacement&&unit.id==="ally-02"&&slot==="A2")for(const c of nativeChoices(unit,s)){
+  if(c.kind!=="lunge"||c.selected||c.unlocked&&(!c.skill||c.skill.slot!==slot||JSON.stringify(c.skill)===JSON.stringify(current)))continue;
+  result.push({key:"lunge-"+c.id,title:c.title,skill:c.skill??current,detail:c.reason,status:c.unlocked?"Available":"Locked",action:c.unlocked?{kind:"native",choice:c}:undefined});
+ }
+ return result;
+}
+function DirectSkillSelector({unit,current,options,selection,onSelect,onEquip,onClose,blocked,basePending}:{unit:CombatUnit;current:SkillDef;options:DirectOption[];selection:string|null;onSelect:(key:string)=>void;onEquip:(option:DirectOption)=>void;onClose:()=>void;blocked:boolean;basePending:boolean}){
+ const candidate=options.find(o=>o.key===selection&&o.status==="Available");
+ const compareRef=useRef<HTMLDivElement>(null);
+ useEffect(()=>{if(candidate)requestAnimationFrame(()=>compareRef.current?.scrollIntoView({block:"nearest"}));},[candidate?.key]);
+ const summary=(skill:SkillDef)=>[skillEffectView(skill,unit.growth).geometry,...effectRows(skill,unit).slice(0,2).map(e=>e.title+" "+e.value)].join(" · ");
+ return <section className="ssm-direct" aria-label={`${label(unit)} ${current.slot} skill selector`}>
+  <header><div><span className="ssm-kicker">{label(unit)} · {current.slot}</span><h3>Choose ability</h3></div><button type="button" className="t-btn ssm-direct-close" onClick={onClose} aria-label="Close skill selector">×</button></header>
+  <div className="ssm-direct-options">{options.map(o=>{const icon=tacticalActionImageForSkill(o.skill.id);return <button type="button" key={o.key} data-direct-choice={o.key} className="ssm-direct-choice" aria-pressed={o.key===selection||!selection&&o.status==="Equipped"} onClick={()=>onSelect(o.key)} disabled={blocked||o.status!=="Available"}>
+   <span className="ssm-direct-icon">{icon?<img src={icon} alt="" onError={e=>{e.currentTarget.hidden=true}}/>:<SkillFallbackIcon skill={o.skill} size={22}/>}<SkillVariantBadge skill={o.skill}/></span>
+   <span className="ssm-direct-label"><strong>{o.title}</strong><small>{o.detail}</small></span><span className={'ssm-direct-state state-'+o.status.toLowerCase()}>{o.status}</span>
+  </button>})}</div>
+  {basePending?<small>Checking your saved base ability…</small>:options.length===1?<small>No other confirmed ability for this slot.</small>:null}
+  {candidate&&<div ref={compareRef} className="ssm-direct-compare" aria-label="Ability comparison"><div><small>EQUIPPED · {current.name}</small><span>{summary(current)}</span></div><div><small>SELECTED · {candidate.title}</small><span>{summary(candidate.skill)}</span></div><button className="t-btn t-btn-primary" data-direct-equip={candidate.key} disabled={blocked} onClick={()=>onEquip(candidate)}>EQUIP {candidate.title}</button></div>}
+  {blocked&&<small>Loadout changes are unavailable until the account is confirmed and no operation is active.</small>}
+ </section>;
+}
 export function CanonicalSquadManagement({initialUnit="alpha",onChoose,initialView="loadout",onBack,briefName,deployedIds,onOverview,onOpenGoal,onBrowseFieldOps}:{initialUnit?:string;onChoose?:(id:string)=>void;initialView?:View;onBack?:()=>void;briefName?:string;deployedIds?:readonly string[];onOverview?:()=>void;onOpenGoal?:(goal:SquadGoal)=>void;onBrowseFieldOps?:()=>void}){
  const progression=useBattleStore(s=>s.progression);
  const canRead=useBattleStore(readable);
@@ -214,10 +280,16 @@ export function CanonicalSquadManagement({initialUnit="alpha",onChoose,initialVi
  const [view,setView]=useState<View>(initialView);
  const [unitId,setUnitId]=useState(initialUnit);
  const [focus,setFocus]=useState<string>("A1");
+ const projection=usePermanentSkillProjection();
+ const [direct,setDirect]=useState<{unitId:string;slot:SkillSlot}|null>(null);
+ const [directSelection,setDirectSelection]=useState<string|null>(null);
+ const [baseSnapshot,setBaseSnapshot]=useState<ReadSnapshot|null>(null);
+ const [baseFailed,setBaseFailed]=useState(false);
+ const directRef=useRef<HTMLDivElement>(null);
  const skillDetailRef=useRef<HTMLDivElement>(null);
  const generation=useRef(0);
  const mutation=useRef(false);
- const verification=useRef<null|{kind:Choice["kind"];id:string;unitId:string;title:string;revision:number;session:unknown}>(null);
+ const verification=useRef<null|{kind:Choice["kind"]|"direct";id:string;unitId:string;title:string;revision:number;session:unknown}>(null);
  const mounted=useRef(true);
  const capabilityRefresh=useRef<{session:unknown;revision:number}|null>(null);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;generation.current++;};},[]);
@@ -239,7 +311,7 @@ export function CanonicalSquadManagement({initialUnit="alpha",onChoose,initialVi
     if(expected){
       if(expected.session===session&&expected.revision===rev){
         const actual=roster.available.find(u=>u.id===expected.unitId);
-        const confirmed=actual&&(expected.kind==="lunge"?(actual.growth?.lungeDoctrine??"heavy")===expected.id:actual.combatMastery?.selected===expected.id);
+        const confirmed=actual&&(expected.kind==="direct"?unitSkills(actual).some(sk=>sk.id===expected.id):expected.kind==="lunge"?(actual.growth?.lungeDoctrine??"heavy")===expected.id:actual.combatMastery?.selected===expected.id);
         if(!confirmed){setError("The confirmed account loadout does not match the selection receipt. Refresh before changing it.");return;}
         setFeedback(expected.title+" saved and verified.");
       }else if(expected.session!==session||expected.revision<rev){setFeedback("");}
@@ -266,25 +338,37 @@ export function CanonicalSquadManagement({initialUnit="alpha",onChoose,initialVi
  },[saving,briefName,blockedRun,storePending,progressionStatus,progressionError,progression?.personalSquadDefenseV1,revision,accountSession]);
  const actual=snapshot&&snapshot.session===accountSession&&snapshot.roster.accountRevision===revision?snapshot.roster:null;
  const fresh=!!actual&&canRead&&!loading&&!saving;
- const editBlocked=!fresh||!!briefName||storePending;
+ const editBlocked=!fresh||storePending;
  const available=actual?.available??[];
  const active=available.find(u=>u.id===unitId)??available[0];
  const selected=active?.id??unitId;
  const rosterSkills=useMemo(()=>new Map((actual?.available??[]).map(unit=>[unit.id,unitSkills(unit)])),[actual]);
  const skills=active?rosterSkills.get(active.id)??[]:[];
  const activeSkill=skills.find(sk=>sk.slot===focus)??skills[0];
- const alternatives=useMemo(()=>active?nativeChoices(active,useBattleStore.getState()):[],[active,progression]);
+ const directUnit=direct&&available.find(u=>u.id===direct.unitId);
+ const directSkill=directUnit&&rosterSkills.get(directUnit.id)?.find(sk=>sk.slot===direct?.slot);
+ const needsBase=!!permanentSkill(directSkill?.id);
+ const baseUnit=needsBase?baseSnapshot?.session===accountSession&&baseSnapshot?.roster.accountRevision===revision?baseSnapshot.roster.available.find(u=>u.id===directUnit?.id):undefined:directUnit;
+ const directRows=directUnit&&directSkill?directOptions(directUnit,directSkill,baseUnit,projection,useBattleStore.getState(),actual?.petRole??null):[];
+ useEffect(()=>{
+  if(!direct||!needsBase||!canRead||saving||revision===undefined)return;
+  let alive=true;const session=accountSession;setBaseFailed(false);
+  void loadPersonalDefense(useBattleStore.getState().identity,false).then(roster=>{
+   if(alive&&sessionIdentity()===session&&roster.accountRevision===revision&&useBattleStore.getState().progression?.revision===revision&&!activeRun(useBattleStore.getState()))setBaseSnapshot({roster,session});
+  }).catch(()=>{if(alive)setBaseFailed(true)});return()=>{alive=false};
+ },[direct,needsBase,canRead,saving,revision,accountSession]);
+ useEffect(()=>{if(direct&&view==="loadout")requestAnimationFrame(()=>directRef.current?.scrollIntoView({block:"start"}));},[direct,view]);
  const heroId=isHero(selected)?selected:null;
  const knownIds=["alpha","ally-02","ally-03",...(progression?.equippedPet?[("pet:"+progression.equippedPet.id)]:[])];
  const names=available.length?available.map(u=>u.id):knownIds;
  const nameFor=(id:string)=>available.find(u=>u.id===id)?label(available.find(u=>u.id===id)!):titles[id]??progression?.equippedPet?.name??"Companion";
  const portraitFor=(id:string)=>available.find(u=>u.id===id)?.portrait??(isHero(id)?UNIT_DEFS[id].portrait:progression?.equippedPet?.img);
- const chooseUnit=(id:string,slot="A1")=>{setUnitId(id);onChoose?.(id);setFocus(slot);};
+ const chooseUnit=(id:string,slot="A1")=>{setUnitId(id);onChoose?.(id);setFocus(slot);setDirect(null);setDirectSelection(null);};
  const shownDeployment=briefName&&deployedIds?.length?new Set(deployedIds):null;
- const viewActions=<nav className="ssm-tabs" aria-label="Selected member development">{VIEWS.map(({id,name,Icon})=><button key={id} aria-pressed={view===id} onClick={()=>setView(id)}><Icon aria-hidden size={16}/>{name}</button>)}</nav>;
+ const viewActions=<nav className="ssm-tabs" aria-label="Selected member development">{VIEWS.map(({id,name,Icon})=><button key={id} aria-pressed={view===id} onClick={()=>{setView(id);setDirect(null);setDirectSelection(null)}}><Icon aria-hidden size={16}/>{name}</button>)}</nav>;
  async function saveChoice(choice:Choice){
    const before=useBattleStore.getState(),rev=before.progression?.revision,session=sessionIdentity();
-   if(mutation.current||!writable(before,snapshot)||!active||briefName||rev===undefined)return;
+   if(mutation.current||!writable(before,snapshot)||!active||rev===undefined)return;
    // Re-check the account and current unlock proof at the time of the click.
    const unit=snapshot!.roster.available.find(u=>u.id===active.id);
    const confirmed=unit&&nativeChoices(unit,before).find(c=>c.kind===choice.kind&&c.id===choice.id);
@@ -321,11 +405,50 @@ export function CanonicalSquadManagement({initialUnit="alpha",onChoose,initialVi
     mutation.current=false;if(mounted.current)setSaving(false);
    }
  }
+ async function saveDirect(option:DirectOption){
+  if(!option.action||!direct||!directUnit||!directSkill)return;
+  if(option.action.kind==="native"){setDirectSelection(null);await saveChoice(option.action.choice);return;}
+  const before=useBattleStore.getState(),rev=before.progression?.revision,session=sessionIdentity();
+  if(mutation.current||!writable(before,snapshot)||rev===undefined||activeRun(before))return;
+  const unit=snapshot!.roster.available.find(u=>u.id===direct.unitId);
+  const now=unit&&unitSkills(unit).find(sk=>sk.slot===direct.slot);
+  const proof=unit&&now&&directOptions(unit,now,baseUnit,projection,before,actual?.petRole??null).find(o=>o.key===option.key&&o.status==="Available");
+  if(!proof?.action||proof.action.kind!==option.action.kind||proof.action.kind==="native")return;
+  const action=proof.action;
+  if(action.kind==="permanent"&&(!projection||projection.revision!==rev||!confirmedPermanentAction(projection,"equip",direct.unitId,action.id)))return;
+  if(action.kind==="tree"&&(!isHero(direct.unitId)||!treeEquipmentUnlocked(before.progression,direct.unitId)))return;
+  mutation.current=true;setSaving(true);setSnapshot(null);setFeedback("");setError("");setSaveError("");
+  try{
+   let ok=false;
+   if(action.kind==="permanent")ok=await before.selectPermanentSkill("equip",direct.unitId,action.id);
+   else{
+    // A legacy role kit and a permanent replacement have separate existing
+    // receipts. Restore Base first only when this exact slot is overridden.
+    // Never retry a write or claim an atomic result if the second save fails.
+    if(action.clearOverride){
+     if(!await before.selectPermanentSkill("equip",direct.unitId,"base")){setSaveError("Base change not confirmed. Refresh before retrying.");return;}
+     const cleared=useBattleStore.getState();
+     if(sessionIdentity()!==session||cleared.screen!==before.screen||cleared.progression?.revision!==rev+1||activeRun(cleared)||cleared.progressionError||cleared.progression?.skillSpecializationsV1?.equipped[direct.unitId]){
+      setSaveError("Base was restored; refresh to confirm before changing the role kit.");return;
+     }
+    }
+    ok=await useBattleStore.getState().selectTreeEquipment(direct.unitId as HeroId,action.id);
+    if(!ok&&action.clearOverride){setSaveError("Base restored; the requested role kit was not confirmed. Refresh to check the actual loadout.");return;}
+   }
+   const after=useBattleStore.getState();
+   if(!mounted.current)return;
+   if(ok&&sessionIdentity()===session&&after.progression&&after.progression.revision>rev&&!after.progressionError&&!activeRun(after)){
+    verification.current={kind:"direct",id:proof.skill.id,unitId:direct.unitId,title:proof.title,revision:after.progression.revision,session};
+    setFeedback(proof.title+" saved. Checking confirmed loadout.");setDirectSelection(null);
+   }else setSaveError(after.progressionError??"Change not confirmed. Refresh before retrying.");
+  }catch{if(mounted.current)setSaveError("Change not confirmed. Refresh before retrying.");}
+  finally{mutation.current=false;if(mounted.current)setSaving(false);}
+ }
  const refreshAccount=()=>{if(blockedRun||storePending||saving)return;setSaveError("");if(canRead)void refresh();else if(!briefName)void useBattleStore.getState().loadFoundationProgression();};
  return <section className="ssm" aria-label="Squad Management">
   <style>{css}</style>
   <header className="ssm-head"><div><span className="ssm-kicker">WAR TABLE</span><h2>Squad</h2><p>{briefName?`Preparing: ${briefName}`:"Manage your available fighters."}</p></div>
-    {onBack&&<button className="ssm-back" aria-label={briefName?"Back to mission briefing":"Back to operations"} onClick={onBack}><ArrowLeft size={17}/><span>{briefName?"Briefing":"Operations"}</span></button>}
+    {onBack&&<button className="ssm-back" aria-label={briefName?"Back to mission briefing":"Back to operations"} disabled={saving} onClick={onBack}><ArrowLeft size={17}/><span>{briefName?"Briefing":"Operations"}</span></button>}
   </header>
   <div className="ssm-section-label"><strong>{shownDeployment?"Mission squad":"Available roster"}</strong><span>{shownDeployment?shownDeployment.size+" selected":actual?available.length+" available":"Account roster"}</span></div>
   <nav className="ssm-roster" aria-label="Inspect squad member">
@@ -338,13 +461,14 @@ export function CanonicalSquadManagement({initialUnit="alpha",onChoose,initialVi
        </button>
        <div className="ssm-row-skills" aria-label={nameFor(id)+" confirmed equipped abilities"}>{unitAbilities?.length?unitAbilities.filter(sk=>["A1","A2","A3"].includes(sk.slot)).map(sk=>{
         const icon=tacticalActionImageForSkill(sk.id);
-        return <button type="button" key={sk.slot} data-ssm-roster-skill={sk.id} aria-label={nameFor(id)+" "+sk.slot+" "+sk.name} title={sk.name} aria-pressed={selected===id&&activeSkill?.slot===sk.slot&&view==="loadout"} onClick={()=>{chooseUnit(id,sk.slot);setView("loadout");requestAnimationFrame(()=>skillDetailRef.current?.scrollIntoView({block:"nearest"}));}}>{icon?<img src={icon} alt="" loading="lazy" onError={e=>{e.currentTarget.hidden=true}}/>:<SkillFallbackIcon skill={sk} size={20}/>}<small>{sk.slot}</small></button>
+        return <button type="button" key={sk.slot} data-ssm-roster-skill={sk.id} aria-label={nameFor(id)+" "+sk.slot+" "+sk.name} title={sk.name} aria-pressed={selected===id&&activeSkill?.slot===sk.slot&&view==="loadout"} onClick={()=>{chooseUnit(id,sk.slot);setView("loadout");setDirect({unitId:id,slot:sk.slot});setDirectSelection(null);}}>{icon?<img src={icon} alt="" loading="lazy" onError={e=>{e.currentTarget.hidden=true}}/>:<SkillFallbackIcon skill={sk} size={20}/>}<SkillVariantBadge skill={sk}/><small>{sk.slot}</small><span className="ssm-slot-name">{sk.name}</span></button>
        }):<span className="ssm-row-unknown">Unconfirmed</span>}</div>
      </div>;
    })}
   </nav>
+  {view==="loadout"&&direct&&directUnit&&directSkill&&<div ref={directRef}><DirectSkillSelector unit={directUnit} current={directSkill} options={directRows} selection={directSelection} onSelect={setDirectSelection} onEquip={o=>void saveDirect(o)} onClose={()=>{setDirect(null);setDirectSelection(null)}} blocked={editBlocked} basePending={needsBase&&!baseUnit&&!baseFailed}/>{needsBase&&baseFailed&&<p className="ssm-lock">Saved base preview unavailable. Refresh loadout to retry.</p>}</div>}
   {view==="loadout"?<>
-   {blockedRun?<p className="ssm-lock" role="status"><LockKeyhole size={16}/> Finish the accepted operation before changing loadout.</p>:briefName?<p className="ssm-lock" role="status"><LockKeyhole size={16}/> Review only in this briefing. Save account choices from War Table before deployment.</p>:null}
+   {blockedRun?<p className="ssm-lock" role="status"><LockKeyhole size={16}/> Finish the accepted operation before changing loadout.</p>:briefName?<p className="ssm-feedback" role="status">Edit skills before deploying. Accepted operations keep their original build.</p>:null}
    {saveError||error||progressionError?<p className="ssm-lock" role="alert">{saveError||error||progressionError}</p>:null}
    {feedback?<p className="ssm-feedback" role="status">{feedback}</p>:null}
    {!active||!actual?<><div>{viewActions}</div><div className="ssm-empty" role="status"><strong>{loading?"Loading confirmed squad":"Account loadout unavailable"}</strong><p>{blockedRun?"Finish or resolve the accepted operation first.":loading?"Checking your hero, equipment, mastery and pet.":saving?"Saving selected ability.":"Refresh the War Table or the account loadout."}</p><button type="button" className="t-btn" disabled={blockedRun||storePending||saving||loading||progressionStatus==="loading"||!!briefName&&!canRead} onClick={refreshAccount}><RefreshCw size={16}/> REFRESH LOADOUT</button></div></>:<>
@@ -354,20 +478,17 @@ export function CanonicalSquadManagement({initialUnit="alpha",onChoose,initialVi
     </article>
     {viewActions}
     {activeSkill&&<div ref={skillDetailRef}><SkillDetails skill={activeSkill} unit={active}/></div>}
-    {activeSkill&&(!selected.startsWith("pet:")||actual.petRole==="mystic")&&<PermanentSkillLane unitId={selected} baseId={activeSkill.slot==="A2"&&selected==="alpha"?"alpha-rend":activeSkill.slot==="A3"&&selected==="ally-02"?"u02-suppress":activeSkill.slot==="A3"&&selected==="ally-03"?"u03-pack":activeSkill.slot==="A2"&&selected.startsWith("pet:")?"pet-dampen":canonicalGrowthSkillId(activeSkill.id)} readOnly={editBlocked}/>}
-    {alternatives.length?<div className="ssm-section-label"><strong>Specializations</strong></div>:null}
-    {alternatives.some(c=>c.kind==="lunge")?<div className="ssm-alternatives" aria-label="Lunge doctrine">{alternatives.filter(c=>c.kind==="lunge").map(c=><ChoiceCard key={c.kind+c.id} choice={c} unit={active} disabled={editBlocked} onChoose={()=>void saveChoice(c)}/>)}</div>:null}
-    {alternatives.some(c=>c.kind==="mastery")?<><div className="ssm-section-label"><strong>Foundation Mastery</strong><span>One active choice</span></div><div className="ssm-alternatives" aria-label="Foundation mastery options">{alternatives.filter(c=>c.kind==="mastery").map(c=><ChoiceCard key={c.kind+c.id} choice={c} unit={active} disabled={editBlocked} onChoose={()=>void saveChoice(c)}/>)}</div></>:null}
+
     {!briefName?<div className="ssm-deploy"><button className="t-btn t-btn-primary" disabled={editBlocked} onClick={()=>void useBattleStore.getState().openPersonalDefense()}><Shield size={18}/> DEPLOY YOUR SQUAD <ArrowRight size={17}/></button><small>Defense practice · choose your mission squad.</small></div>:<div className="ssm-deploy"><button type="button" className="t-btn t-btn-primary" onClick={onBack}>RETURN TO MISSION BRIEFING <ArrowRight size={17}/></button></div>}
     {personalError?<p role="alert" className="ssm-lock">{personalError}</p>:null}
     <button type="button" className="ssm-refresh" onClick={refreshAccount} disabled={storePending||saving||loading||blockedRun}><RefreshCw size={15}/> Refresh confirmed account loadout</button>
    </>}
   </>:view==="skill-tree"?<div className="ssm-embedded">{viewActions}<div className="ssm-section-label"><strong>Signal Atlas</strong><span>Unlock & specialize</span></div>
-    {editBlocked?<p className="ssm-readonly">Preview only until the account is ready and no operation is active.</p>:null}
-    {heroId&&progression?.playerGrowth?<SkillbookPanel key={heroId} initialHero={heroId} onClose={()=>setView("loadout")} onOpenLoadout={id=>{chooseUnit(id);if(id==="ally-02")setFocus("A2");setView("loadout")}} onOpenMastery={id=>{if(id)chooseUnit(id);setView("mastery")}} embedded={false} readOnly={editBlocked}/>:heroId?<p className="ssm-empty">Confirmed Skill Tree unavailable. Refresh the War Table.</p>:<div className="ssm-empty"><strong>Companion career</strong><p>Companions develop through Pack Mastery.</p><button className="t-btn" onClick={()=>setView("mastery")}>VIEW MASTERY</button></div>}
+    {editBlocked||briefName?<p className="ssm-readonly">Preview only until the account is ready and no operation is active.</p>:null}
+    {heroId&&progression?.playerGrowth?<SkillbookPanel key={heroId} initialHero={heroId} onClose={()=>setView("loadout")} onOpenLoadout={id=>{chooseUnit(id);if(id==="ally-02")setFocus("A2");setView("loadout")}} onOpenMastery={id=>{if(id)chooseUnit(id);setView("mastery")}} embedded={false} readOnly={editBlocked||!!briefName}/>:heroId?<p className="ssm-empty">Confirmed Skill Tree unavailable. Refresh the War Table.</p>:<div className="ssm-empty"><strong>Companion career</strong><p>Companions develop through Pack Mastery.</p><button className="t-btn" onClick={()=>setView("mastery")}>VIEW MASTERY</button></div>}
   </div>:<div className="ssm-embedded">{viewActions}<div className="ssm-section-label"><strong>Pack Mastery</strong><span>Develop combat roles</span></div>
-    {editBlocked?<p className="ssm-readonly">Preview only until the account is ready and no operation is active.</p>:null}
-    {progression?<PackMasteryPanel key={selected} initialId={selected} embedded readOnly={editBlocked} onOpenGoal={!briefName&&!blockedRun?onOpenGoal:undefined} onBrowseFieldOps={!briefName&&!blockedRun?onBrowseFieldOps:undefined}/>:<p className="ssm-empty">Mastery records unavailable.</p>}
+    {editBlocked||briefName?<p className="ssm-readonly">Preview only until the account is ready and no operation is active.</p>:null}
+    {progression?<PackMasteryPanel key={selected} initialId={selected} embedded readOnly={editBlocked||!!briefName} onOpenGoal={!briefName&&!blockedRun?onOpenGoal:undefined} onBrowseFieldOps={!briefName&&!blockedRun?onBrowseFieldOps:undefined}/>:<p className="ssm-empty">Mastery records unavailable.</p>}
   </div>}
   {onOverview?<button type="button" className="ssm-refresh" onClick={onOverview}>VIEW CAREER OVERVIEW <ArrowRight size={15}/></button>:null}
  </section>;

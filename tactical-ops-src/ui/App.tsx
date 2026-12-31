@@ -1434,16 +1434,26 @@ function Brief({careerOrigin,onCareerBack,onReviewMastery}:{careerOrigin:CareerR
   const loadoutSpawns = briefTab === "loadout" && mission
     ? missionSpawnsForSquad(mission, selectedSquadIds, frozenPet || equippedPet, selectedApproach)
     : spawns;
-  const loadoutAllies = briefTab !== "loadout" || !loadoutSpawns ? [] : loadoutSpawns === spawns ? allies
+  const loadoutBaseAllies = briefTab !== "loadout" || !loadoutSpawns ? [] : loadoutSpawns === spawns ? allies
     : alliedBriefDefs(withTeammateSidegrades(withFieldRend(withTacticalPetArchetype(loadoutSpawns,missionPetRole), fieldRend), {
       kodaSidegrade, shadowSidegrade, packMastery: briefMastery,acceptedCommanderOption:commandOption,
     })).map(def => applyIdentityToAlpha(def, identity));
+  // Use the same confirmed choice as the Squad Manager. Draft preferences
+  // are not a guaranteed authority admission; resumed runs use only their
+  // immutable accepted marker, never the current account's selection.
+  const loadoutAllies=loadoutBaseAllies.map(def=>{
+    const selected=resuming?acceptedBuild?.skillSpecializationsV1?.equipped[def.defId]:
+      selectedTrialLevel===null&&!replayPick&&validSelectedSpawns&&permanentProjection?.entries.find(e=>e.unitId===def.defId&&e.owned&&e.eligible&&e.equipped)?.skillId;
+    const variant=permanentSkill(selected);if(!variant)return def;
+    return {...def,skillIds:def.skillIds.map(id=>getSkill(id).slot===variant.slot?variant.id:id)};
+  });
+  const directLoadout=canonicalSquadManagerEnabled()&&progression?.personalSquadDefenseV1===true;
   const unit = loadoutAllies.find(def => def.defId === loadoutUnit) || loadoutAllies[0];
   const loadoutBuild = unit ? buildIdentity(unit, growthHero(previewGrowth, unit.defId), mission?.objectiveType === "RECOVER") : "";
-  const showFieldRend = unit?.defId === "alpha" && fieldLoadout &&
+  const showFieldRend = !directLoadout && unit?.defId === "alpha" && fieldLoadout &&
     (Boolean(contracts?.enabled && contracts.sidegrade) || fieldRend === "reach-rend");
   const equippedRend = resuming ? fieldRend ?? "rend" : canEquipFieldRend ? fieldRend : undefined;
-  const variantOwner = mission && (unit?.defId === "ally-02" || unit?.defId === "ally-03") ? unit.defId : null;
+  const variantOwner = !directLoadout && mission && (unit?.defId === "ally-02" || unit?.defId === "ally-03") ? unit.defId : null;
   const isCnc = variantOwner === "ally-02";
   const savedVariant = isCnc ? kodaSidegrade : shadowSidegrade;
   const saveVariant = isCnc ? selectKodaSidegrade : selectShadowSidegrade;
@@ -1552,7 +1562,7 @@ function Brief({careerOrigin,onCareerBack,onReviewMastery}:{careerOrigin:CareerR
           art={mission ? <OperationScene mission={mission} fallback={missionVisual.art} eager /> : <img src={missionVisual.art} alt="" aria-hidden="true" />}
           badge={<span className="t-wt-brief-emblem" aria-hidden="true">{mission ? <MissionEmblem mission={mission} /> : null}</span>}/>
         <MissionPreparation current={briefTab} onSelect={setBriefTab}/>
-        {canonicalSquadManagerEnabled()&&progression?.personalSquadDefenseV1===true&&briefTab==="loadout"?<button type="button" className="t-btn t-btn-ghost" onClick={()=>setAccountLoadoutOpen(true)}>VIEW ACCOUNT LOADOUT <ChevronRight className="t-ico"/></button>:null}
+        {canonicalSquadManagerEnabled()&&progression?.personalSquadDefenseV1===true&&briefTab==="loadout"?<button type="button" className="t-btn t-btn-ghost" onClick={()=>setAccountLoadoutOpen(true)}>{resuming?"VIEW ACCOUNT LOADOUT":"EDIT ACCOUNT LOADOUT"} <ChevronRight className="t-ico"/></button>:null}
         {siegeSwap ? <section className="t-panel" aria-label="Starting formation" data-relay-siege-formation="v1">
           <div className="t-kicker">STARTING FORMATION · STANDARD</div>
           <small style={{display:"block",fontSize:"10px",lineHeight:"13px",color:"#b0d6df"}}>{selectedMasteryChallenge ? selectedLockdownPlan==="crosslink" ? "NORTH → EAST → SOUTH" : "HOLD EXACT RELAY TILE" : "RELAY CENTRE · THREATS EAST"}</small>
@@ -1787,6 +1797,7 @@ function Brief({careerOrigin,onCareerBack,onReviewMastery}:{careerOrigin:CareerR
                 </>}
               </section> : null}
               {loadoutBuild ? <p>{loadoutBuild}</p> : null}
+              {!resuming&&directLoadout&&selectedTrialLevel===null&&loadoutAllies.some(def=>def.skillIds.some(id=>permanentSkill(id)))?<small>Account loadout · compatibility confirmed when deploying.</small>:null}
               <div className={`t-loadout-slots${showFieldRend ? " t-loadout-slots-with-a2-picker" : ""}`} aria-label={`${loadoutName(unit)} equipped abilities`}>
                 {(["A1", "A2", "A3"] as const).map(slot => {
                   if (slot === "A2" && showFieldRend) return null;
