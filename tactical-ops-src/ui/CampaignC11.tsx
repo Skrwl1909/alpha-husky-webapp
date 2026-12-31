@@ -47,7 +47,7 @@ export function C11WarTable({state,selected,disabled}:{state:C11State;selected:P
     if(!a||pending||disabled)return;
     setPending(true);setAbandoned(false);
     try{
-      const result=await finishC11(state,"abandon",a);
+      const result=await finishC11(state,"abandon",a,useBattleStore.getState().progression?.skillSpecializationsProtocolVersion===1);
       useBattleStore.setState({c11State:result.state,c1Error:null});
       setConfirm(false);setAbandoned(true);
     }catch(error){

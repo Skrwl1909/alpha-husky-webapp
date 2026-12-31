@@ -1,3 +1,4 @@
+import {parseFrozenPermanentSkills,parsePermanentProjection,withPermanentSpecializations} from "../data/permanentSkillSpecializations";
 /** Versioned authenticated read-only loadout for session-local practice.
  * Never derive combat power from the DOM, stale progression or an accepted mission.
  */
@@ -31,6 +32,11 @@ export function parsePersonalDefense(raw:unknown,baseIdentity:PlayerIdentity):Pe
  if(JSON.stringify(x.squadIds)!==JSON.stringify(ids)||new Set(ids).size!==ids.length||
      (v2.pet&&!/^[^\s]{1,128}$/.test(v2.pet.id)))throw Error("invalid_personal_roster");
  const power=parseFrozenPower(x.power,v3),growth=validateGrowthSnapshot(x.playerGrowth);
+ const specializationWire=x.skillSpecializationsV1;
+ const pending=specializationWire&&typeof specializationWire==="object"&&(specializationWire as Record<string,unknown>).effective===false
+   ?parsePermanentProjection(specializationWire):undefined;
+ const specialization=pending?undefined:parseFrozenPermanentSkills(specializationWire);
+ if((pending??specialization)&&((pending??specialization)!.revision!==growth.revision))throw Error("permanent_skill_snapshot_revision_mismatch");
  const pack=parsePackMastery(x.packMastery),role=parseTacticalPetArchetype(x.petRole);
  if((v2.pet&&!role)||(!v2.pet&&x.petRole!==null))throw Error("invalid_personal_pet_role");
  const player=obj(x.playerIdentity),skinKey=text(player.skinKey),name=text(player.displayName).trim();
@@ -52,9 +58,9 @@ export function parsePersonalDefense(raw:unknown,baseIdentity:PlayerIdentity):Pe
  if(rend!=="rend"&&rend!=="reach-rend")throw Error("invalid_personal_field_rend");
  const commander=x.commanderOption;
  if(commander!==null&&commander!==undefined&&commander!=="directed-signal-v1")throw Error("invalid_personal_commander_option");
- const roster=applyRunCombatProfile(withTeammateSidegrades(withFieldRend(withTacticalPetArchetype(spawns,role),rend),{
+ const roster=applyRunCombatProfile(withPermanentSpecializations(withTeammateSidegrades(withFieldRend(withTacticalPetArchetype(spawns,role),rend),{
   packMastery:pack,kodaSidegrade:choice(x.kodaSidegrade),shadowSidegrade:choice(x.shadowSidegrade),...(commander==="directed-signal-v1"?{acceptedCommanderOption:commander}:{})
- }),workerProfile(v3,power),v2);
+ }),specialization,role),workerProfile(v3,power),v2);
  const available=roster.map(s=>{
   const def=s.unitDef||UNIT_DEFS[s.defId],u=rtCombatUnit(s.id,def,{c:0,r:0},undefined,growth);
   return s.id==="alpha"?{...u,name:identity.unitName,portrait:identity.portraitUrl,sprite:identity.spriteUrl,attackSprite:identity.attackSpriteUrl,identitySource:identity.source}:u;
@@ -100,7 +106,7 @@ export function personalDefenseErrorMessage(error:unknown):string {
   "Refresh to retry.";
  return "Confirmed account loadout unavailable. "+reason+" ["+code+"]";
 }
-export async function loadPersonalDefense(baseIdentity:PlayerIdentity):Promise<PersonalDefense>{
- const response=await request("/webapp/tactical-foundation/realtime-personal-loadout");
+export async function loadPersonalDefense(baseIdentity:PlayerIdentity,specializations=false):Promise<PersonalDefense>{
+ const response=await request("/webapp/tactical-foundation/realtime-personal-loadout",specializations?{skillSpecializationsVersion:1}:{});
  return parsePersonalDefense(response.loadout,baseIdentity);
 }

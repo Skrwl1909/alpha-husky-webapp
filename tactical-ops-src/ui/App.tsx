@@ -1,3 +1,5 @@
+import {usePermanentSkillProjection} from "./signalAtlas/PermanentSkillControls";
+import {permanentSkill} from "../data/permanentSkillCatalog";
 import {SquadBriefLineup} from "./DefenseSquadDock";
 import {CanonicalSquadManagement,canonicalSquadManagerEnabled} from "./CanonicalSquadManagement";
 import {defenseChallengeEnabled,challengeProgress,stages as defenseChallengeStages} from "../data/defenseChallenge";
@@ -1311,6 +1313,7 @@ function Brief({careerOrigin,onCareerBack,onReviewMastery}:{careerOrigin:CareerR
   const chapterMode = useBattleStore((s) => s.chapterMode);
   const chapterActive = useBattleStore((s) => s.progression?.chapterActiveMission);
   const progression = useBattleStore((s) => s.progression);
+  const permanentProjection=usePermanentSkillProjection();
   const campaignRun = progression?.operations?.[DEAD_RELAY.operationId]?.activeMissionRun;
   const hold = selectedMissionId === "dead-relay-hold" && !chapterMode ? holdBrief(progression) : null;
   const replayPick=useBattleStore(s=>s.replayPick);
@@ -1412,8 +1415,16 @@ function Brief({careerOrigin,onCareerBack,onReviewMastery}:{careerOrigin:CareerR
   const briefRosterUnits=briefRosterIds?briefRosterIds.flatMap(id=>{const def=allies.find(u=>u.defId===id);return def?[def]:[]}):[];
   const briefLineupRows=briefRosterIds&&briefRosterUnits.length===briefRosterIds.length?briefRosterUnits.map(def=>{
     let skills:ReturnType<typeof getSkill>[]|undefined;
-    if(!resuming&&!replayPick&&progressionStatus==="ready"&&!progressionError)try{
-      skills=def.skillIds.map(id=>resolveGrowthSkill(getSkill(id),growthHero(previewGrowth,def.defId)));
+    if(!replayPick&&progressionStatus==="ready"&&!progressionError)try{
+      // Frozen choices are definitive for a resumed compatible encounter.
+      // Draft choices are account preferences, not admission receipts.
+      const choice=resuming?acceptedBuild?.skillSpecializationsV1?.equipped[def.defId]:
+       selectedTrialLevel===null&&permanentProjection?.entries.find(e=>e.unitId===def.defId&&e.eligible&&e.owned&&e.equipped)?.skillId;
+      const variant=choice?permanentSkill(choice):undefined;
+      if(!resuming||acceptedBuild?.skillSpecializationsV1)skills=def.skillIds.map(id=>{
+       const original=getSkill(id);
+       return variant?.slot===original.slot?variant.skill:resolveGrowthSkill(original,growthHero(previewGrowth,def.defId));
+      });
     }catch{skills=undefined;}
     return {unit:def,skills};
   }):[];

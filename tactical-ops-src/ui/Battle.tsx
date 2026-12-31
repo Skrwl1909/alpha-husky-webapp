@@ -73,7 +73,9 @@ const PRESENTATION = {
 
 const MANUAL_PREVIEW_IDS=new Set([
   "alpha-frostfang-sweep-training-v1","cnc-frostlock-training-v1",
+  "alpha-frostfang-sweep-v1","cnc-frostlock-v1",
   "shadow-sanctuary-pulse-training-v1","pet-fracture-cascade-training-v1",
+  "shadow-sanctuary-pulse-v1","pet-fracture-cascade-v1",
 ]);
 type Facing = "front" | "back" | "left" | "right";
 type FacingCell = { c: number; r: number };

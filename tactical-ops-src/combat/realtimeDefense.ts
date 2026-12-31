@@ -1,3 +1,4 @@
+import {prototypeBehaviorId} from "../data/permanentSkillCatalog";
 /** Real-time Squad Defense is an isolated training session, not a second combat
  * ruleset. Uses canonical roster, skills, targeting, effects and damage. No
  * initiative queue, backend commands, settlement, or persistent state.
@@ -105,7 +106,7 @@ export function rtDefenseCoverage(map:RTMap,unit:CombatUnit,at:Cell):DefenseCove
   const mapCells=Array.from({length:map.cols*map.rows},(_,i)=>p(i%map.cols,Math.floor(i/map.cols)));
   // Preview all possible anchor footprints, not an invented expanded radius.
   // A chain is enemy-dependent: with no actual targets, preview initial aim only.
-  const footprint=trainingSkillIds.has(skill.id)&&skill.geometry?.shape!=="chain"?new Set((support?map.placementCells:mapCells.filter(q=>paths.has(K(q)))).filter(q=>{const d=chebyshev(at,q);return d>=skill.minRange&&d<=skill.maxRange;}).flatMap(q=>skillGeometryCells(at,skill,q)).filter(q=>inMap(map,q)).map(K)):null;
+  const footprint=trainingSkillIds.has(prototypeBehaviorId(skill.id))&&skill.geometry?.shape!=="chain"?new Set((support?map.placementCells:mapCells.filter(q=>paths.has(K(q)))).filter(q=>{const d=chebyshev(at,q);return d>=skill.minRange&&d<=skill.maxRange;}).flatMap(q=>skillGeometryCells(at,skill,q)).filter(q=>inMap(map,q)).map(K)):null;
   const cells=mapCells.filter(q=>{
    if(footprint)return footprint.has(K(q));
    const d=chebyshev(at,q);
@@ -134,7 +135,7 @@ const direct=(sk:SkillDef)=>sk.targetType==="ENEMY_SINGLE"&&damageScore(sk)>0;
 type RTChoice={skill:SkillDef,target?:string};
 // Explicitly scoped to this training pack; never absorb future/authoritative IDs accidentally.
 const trainingSkillIds=new Set(["alpha-frostfang-sweep-training-v1","alpha-snare-rend-training-v1","cnc-frostlock-training-v1","shadow-sanctuary-pulse-training-v1","pet-fracture-cascade-training-v1"]);
-const trainingSkill=(sk:SkillDef)=>trainingSkillIds.has(sk.id);
+const trainingSkill=(sk:SkillDef)=>trainingSkillIds.has(prototypeBehaviorId(sk.id));
 const hasStatus=(u:CombatUnit,status:string)=>u.statuses.some(s=>s.type===status&&s.duration>0);
 export class RealtimeDefense{
  private battle:BattleState;private revision=0;private integrity:number;private status:RTDefenseView["status"]="ACTIVE";private reason:string|null=null;
@@ -149,7 +150,7 @@ export class RealtimeDefense{
  constructor(map:RTMap,placement:RTPlacement,kit:CombatUnit[]=rtDefenseKit(),private readonly personal=false){
   validateRTMap(map);this.map=structuredClone(map);this.placement=structuredClone(placement);this.integrity=map.integrity;
   this.defenderIds=kit.map(u=>u.id);
-  this.trainingPack=kit.some(u=>u.skillIds.some(id=>trainingSkillIds.has(id)));
+  this.trainingPack=kit.some(u=>u.skillIds.some(id=>trainingSkillIds.has(prototypeBehaviorId(id))));
   if(kit.length!==3||this.defenderIds[0]!=="alpha"||new Set(this.defenderIds).size!==kit.length||
      kit.some(u=>u.team!=="ally"||u.id!==u.defId||!["alpha","ally-02","ally-03"].includes(u.id)&&!/^pet:[^\s]+$/.test(u.id))||
      kit.filter(u=>u.id.startsWith("pet:")).length>1||map.arrivals.some(a=>this.defenderIds.includes(a.id))||
@@ -255,7 +256,7 @@ export class RealtimeDefense{
    return target?{skill:sk,target}:null;
   };
   for(const sk of pack){
-   const id=sk.id;let choice:RTChoice|null=null;
+   const id=prototypeBehaviorId(sk.id);let choice:RTChoice|null=null;
    if(id==="alpha-frostfang-sweep-training-v1"){
     const basics=skills.filter(s=>!trainingSkill(s)&&direct(s));
     choice=bestAnchor(sk,foes,(affected)=>{

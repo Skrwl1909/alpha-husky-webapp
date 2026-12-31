@@ -1,3 +1,5 @@
+import {withTacticalPetArchetype} from "../data/tacticalPetArchetypes";
+import {validatePermanentBattle,withPermanentSpecializations} from "../data/permanentSkillSpecializations";
 /** OP03 C1.1 isolated worker. The encounter and snapshot are supplied by the
  * strict-store server adapter, never by the browser. Each interaction consumes
  * the active ally's action and returns an authoritative objective projection.
@@ -33,6 +35,7 @@ const living = (u:CombatUnit) => !u.defeated && u.hp>0;
 const eligible = (u:CombatUnit) => u.team==="ally" && !u.id.startsWith("pet:") && living(u);
 
 function configure(run:any) {
+  if(run.specializationPetRole!==undefined&&(run.specializationPetRole!=="mystic"||!Object.entries(run.skillSpecializationsV1?.equipped??{}).some(([k,v])=>k.startsWith("pet:")&&v==="pet-fracture-cascade-v1")))throw Error("invalid_permanent_pet_role");
   const rules = run.rulesContract, context = run.campaignExtensionContext;
   if (run.missionId !== DEAD_AIR_ID || typeof run.runId!=="string"
       || !/^campaign_c11_dead_[a-f0-9]{32}$/.test(run.runId)
@@ -52,9 +55,10 @@ function configure(run:any) {
   const squad = commanderSpawnsForSquad(run.squadIds,run.combatProfileV2?.pet);
   if (!squad) throw Error("invalid_dead_air_roster");
   const layout = DEAD_AIR_ENCOUNTERS[context.planId as DeadAirPlan];
-  const spawns = applyRunCombatProfile(withTeammateSidegrades([
+
+  const spawns = applyRunCombatProfile(withPermanentSpecializations(withTeammateSidegrades(withTacticalPetArchetype([
     ...squad.filter(spawn=>run.squadIds.includes(spawn.id)), ...layout.initial,
-  ],run),profile,run.combatProfileV2);
+  ],run.specializationPetRole),run),run.skillSpecializationsV1,run.specializationPetRole),profile,run.combatProfileV2);
   return {spawns, layout, terminal:point(layout.terminal), key:point(layout.key), exit:point(layout.exit)};
 }
 
@@ -88,6 +92,8 @@ export function stepDeadAir(run:any,saved?:Snapshot,command?:DeadAirCommand) {
     null,null,null,run.playerGrowth);
   if (saved) resetStatusSeq(saved.statusSequence);
   let battle = saved?.battle ?? initial!.state;
+  if(run.skillSpecializationsV1&&run.skillSpecializationsV1.revision!==run.playerGrowth?.revision)throw Error("permanent_skill_snapshot_revision_mismatch");
+  validatePermanentBattle(battle,run.skillSpecializationsV1);
   let cycle = saved?.cycle ?? emptyThreatCycle();
   let objective:DeadAirObjective = saved?.objective ?? {phase:"inspect",carrierId:null,terminal,key:null,extraction:null};
   if (!objective || !sameCell(objective.terminal,terminal)

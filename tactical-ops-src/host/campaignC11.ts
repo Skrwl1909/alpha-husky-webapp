@@ -108,30 +108,30 @@ function parseReceipt(raw:Record<string,unknown>,state:C11State,id:string,action
   return r as C11Receipt;
 }
 export async function loadC11State(){return parseState(await post("state"));}
-export async function loadC11Combat(runId:string){
-  const raw=await post("state",{runId}),state=parseState(raw);
+export async function loadC11Combat(runId:string,specializations=false){
+  const raw=await post("state",{runId,...(specializations?{skillSpecializationsVersion:1}:{})}),state=parseState(raw);
   if(state.activeAttempt?.runId!==runId)fail();
   return {state,view:parseCombat(raw,runId)};
 }
-export async function startC11(state:C11State,planId:Plan,mode:C11Mode,squadIds:string[]){
+export async function startC11(state:C11State,planId:Plan,mode:C11Mode,squadIds:string[],specializations=false){
   const requestId=requestKey("start",state.progressionRevision,[planId,mode,...squadIds].join(":"));
-  const raw=await post("start",{requestId,expectedRevision:state.progressionRevision,planId,mode,squadIds});
+  const raw=await post("start",{requestId,expectedRevision:state.progressionRevision,planId,mode,squadIds,...(specializations?{skillSpecializationsVersion:1}:{})});
   const next=parseState(raw),a=next.activeAttempt;
   if(!a||a.planId!==planId||a.mode!==mode)fail();
   parseReceipt(raw,next,requestId,["DEAD_AIR_START"],a!);
   return {state:next,view:parseCombat(raw,a!.runId)};
 }
-export async function commandC11(view:C11Combat,command:C11Command){
-  const raw=await post("command",{runId:view.runId,expectedCombatRevision:view.revision,token:view.token,command});
+export async function commandC11(view:C11Combat,command:C11Command,specializations=false){
+  const raw=await post("command",{runId:view.runId,expectedCombatRevision:view.revision,token:view.token,command,...(specializations?{skillSpecializationsVersion:1}:{})});
   const state=parseState(raw);
   if(state.activeAttempt?.runId!==view.runId)fail();
   const next=parseCombat(raw,view.runId);
   if(next.revision!==view.revision+1)fail();
   return {state,view:next};
 }
-export async function finishC11(state:C11State,action:"settle"|"abandon",attempt:C11Attempt){
+export async function finishC11(state:C11State,action:"settle"|"abandon",attempt:C11Attempt,specializations=false){
   const requestId=requestKey(action,state.progressionRevision,attempt.runId);
-  const raw=await post(action,{requestId,expectedRevision:state.progressionRevision,runId:attempt.runId});
+  const raw=await post(action,{requestId,expectedRevision:state.progressionRevision,runId:attempt.runId,...(specializations?{skillSpecializationsVersion:1}:{})});
   const next=parseState(raw);
   const result=parseReceipt(raw,next,requestId,action==="abandon"?["DEAD_AIR_ABANDON"]:
     attempt.mode==="CANONICAL"?["DEAD_AIR_CLEAR","DEAD_AIR_DEFEAT"]:["DEAD_AIR_SIMULATION_COMPLETE","DEAD_AIR_DEFEAT"],attempt);

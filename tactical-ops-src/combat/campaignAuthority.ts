@@ -1,3 +1,4 @@
+import {validatePermanentBattle,withPermanentSpecializations} from "../data/permanentSkillSpecializations";
 import { withTacticalPetArchetype, type TacticalPetArchetype } from "../data/tacticalPetArchetypes";
 import { advanceToNext, startBattle } from "./battle";
 import { applyRunCombatProfile } from "./combatProfileV3";
@@ -35,7 +36,7 @@ function configure(run: Encounter, petRole?: TacticalPetArchetype) {
   if (!spawns || (run.squadIds.some(id => id.startsWith("pet:")) && !pet)) throw Error("invalid_campaign_roster");
   // Re-register the frozen mastery skill definitions in a fresh worker before stepping.
   return {
-    spawns: applyRunCombatProfile(withTeammateSidegrades(withTacticalPetArchetype(spawns,petRole),run),run.combatProfileV3,run.combatProfileV2),
+    spawns: applyRunCombatProfile(withPermanentSpecializations(withTeammateSidegrades(withTacticalPetArchetype(spawns,petRole),run),run.skillSpecializationsV1,petRole),run.combatProfileV3,run.combatProfileV2),
     rules: applyChapterIntelToRules(missionBattleRules(mission,false,undefined,run.campaignContext),mission.missionId,run.chapterIntel),
   };
 }
@@ -45,6 +46,8 @@ export function stepCampaign(run: Encounter, saved?: Snapshot, command?: Recover
   const initial = saved ? null : startBattle(null, spawns, rules.objective, rules.reinforcement, run.missionId === "broken-signal-breach" ? "h1" : null, rules.directive, run.playerGrowth);
   if (saved) resetStatusSeq(saved.statusSequence);
   let battle = saved?.battle ?? initial!.state;
+  if(run.skillSpecializationsV1&&run.skillSpecializationsV1.revision!==run.playerGrowth?.revision)throw Error("permanent_skill_snapshot_revision_mismatch");
+  validatePermanentBattle(battle,run.skillSpecializationsV1);
   let cycle = saved?.cycle ?? emptyThreatCycle();
   const frames: RecoverFrame[] = [];
   const frame = (events: BattleEvent[], skillId?: string, interrupted?: boolean) => {

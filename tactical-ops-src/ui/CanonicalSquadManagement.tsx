@@ -1,3 +1,4 @@
+import {PermanentSkillLane} from "./signalAtlas/PermanentSkillControls";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, BookOpen, Check, Crosshair, HeartPulse, LockKeyhole, Medal, RefreshCw, Shield, Swords, Users, Zap } from "lucide-react";
 import { useBattleStore } from "../store/battleStore";
@@ -228,7 +229,7 @@ export function CanonicalSquadManagement({initialUnit="alpha",onChoose,initialVi
    const gen=++generation.current;
    setSnapshot(null);setLoading(true);setError("");
    try{
-    const roster=await loadPersonalDefense(s.identity);
+    const roster=await loadPersonalDefense(s.identity,s.progression?.skillSpecializationsAvailable===true);
     const current=useBattleStore.getState();
     if(gen!==generation.current||!mounted.current)return;
     if(session!==sessionIdentity()||current.progression?.revision!==rev||roster.accountRevision!==rev||!readable(current)){
@@ -353,6 +354,7 @@ export function CanonicalSquadManagement({initialUnit="alpha",onChoose,initialVi
     </article>
     {viewActions}
     {activeSkill&&<div ref={skillDetailRef}><SkillDetails skill={activeSkill} unit={active}/></div>}
+    {activeSkill&&(!selected.startsWith("pet:")||actual.petRole==="mystic")&&<PermanentSkillLane unitId={selected} baseId={activeSkill.slot==="A2"&&selected==="alpha"?"alpha-rend":activeSkill.slot==="A3"&&selected==="ally-02"?"u02-suppress":activeSkill.slot==="A3"&&selected==="ally-03"?"u03-pack":activeSkill.slot==="A2"&&selected.startsWith("pet:")?"pet-dampen":canonicalGrowthSkillId(activeSkill.id)} readOnly={editBlocked}/>}
     {alternatives.length?<div className="ssm-section-label"><strong>Specializations</strong></div>:null}
     {alternatives.some(c=>c.kind==="lunge")?<div className="ssm-alternatives" aria-label="Lunge doctrine">{alternatives.filter(c=>c.kind==="lunge").map(c=><ChoiceCard key={c.kind+c.id} choice={c} unit={active} disabled={editBlocked} onChoose={()=>void saveChoice(c)}/>)}</div>:null}
     {alternatives.some(c=>c.kind==="mastery")?<><div className="ssm-section-label"><strong>Foundation Mastery</strong><span>One active choice</span></div><div className="ssm-alternatives" aria-label="Foundation mastery options">{alternatives.filter(c=>c.kind==="mastery").map(c=><ChoiceCard key={c.kind+c.id} choice={c} unit={active} disabled={editBlocked} onChoose={()=>void saveChoice(c)}/>)}</div></>:null}

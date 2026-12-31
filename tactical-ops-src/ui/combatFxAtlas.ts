@@ -92,10 +92,15 @@ export type TrainingCueKind = "sweep"|"snare"|"frostlock"|"sanctuary"|"cascade";
 export interface TrainingCue { kind:TrainingCueKind; targets:readonly string[]; footprint?:{aim:Cell;cells:readonly Cell[]}; }
 const TRAINING_CUES:Readonly<Record<string,{kind:TrainingCueKind;atlas:string;event:string}>>={
  "alpha-frostfang-sweep-training-v1":{kind:"sweep",atlas:"alpha_rend",event:"damage"},
+ "alpha-frostfang-sweep-v1":{kind:"sweep",atlas:"alpha_rend",event:"damage"},
  "alpha-snare-rend-training-v1":{kind:"snare",atlas:"alpha_rend",event:"SPD DOWN"},
+ "alpha-snare-rend-v1":{kind:"snare",atlas:"alpha_rend",event:"SPD DOWN"},
  "cnc-frostlock-training-v1":{kind:"frostlock",atlas:"cnc_pressure",event:"SPD DOWN"},
+ "cnc-frostlock-v1":{kind:"frostlock",atlas:"cnc_pressure",event:"SPD DOWN"},
  "shadow-sanctuary-pulse-training-v1":{kind:"sanctuary",atlas:"shadow_pack_guard",event:"GUARD"},
- "pet-fracture-cascade-training-v1":{kind:"cascade",atlas:"cnc_pressure",event:"DEF DOWN"}
+ "shadow-sanctuary-pulse-v1":{kind:"sanctuary",atlas:"shadow_pack_guard",event:"GUARD"},
+ "pet-fracture-cascade-training-v1":{kind:"cascade",atlas:"cnc_pressure",event:"DEF DOWN"},
+ "pet-fracture-cascade-v1":{kind:"cascade",atlas:"cnc_pressure",event:"DEF DOWN"}
 };
 export interface CombatFx { id:number; name:string; targetId?:string; terminal?:{c:number;r:number}; durationMs:number; actorId?:string; confirmedCue?:SkillCue; confirmedCueSibling?:boolean; from?:{c:number;r:number}; trainingCue?:TrainingCue; }
 export function fx(name:string,id:number,targetId?:string,terminal?:{c:number;r:number}): CombatFx {

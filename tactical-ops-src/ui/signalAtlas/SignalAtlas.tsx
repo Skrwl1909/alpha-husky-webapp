@@ -1,3 +1,4 @@
+import {PermanentSkillLane} from "./PermanentSkillControls";
 import { growthPreviewBase, savedGrowthHero, DOCTRINE_TRADEOFF } from "../../data/buildPreview";
 import { canSelectLungeDoctrine, canonicalGrowthSkillId, resolveGrowthSkill, WIDE_LUNGE, type LungeDoctrine } from "../../data/playerGrowth";
 import type { SkillDef } from "../../combat/types";
@@ -496,6 +497,7 @@ export function LegacySignalAtlas({ onClose, onOpenLoadout, onOpenMastery, targe
                 </div>;
               })}
             </div>
+            <PermanentSkillLane unitId={heroId} baseId={skillId} readOnly={readOnly||growthLocked||unavailable}/>
             {alpha && skillId === "alpha-rend" && <button type="button" className="tsa-doctrine-jump"
               disabled={unavailable} aria-pressed={inspectingScent} onClick={()=>inspect("blood-scent-v1",1)}>
               <img className="tsa-v3-variant-icon" src={atlasV3.variant.scent} onError={hideArt} alt=""/><b>BLOOD SCENT</b><small>{scentState}</small></button>}

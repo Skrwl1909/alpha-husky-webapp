@@ -1,3 +1,4 @@
+import {prototypeBehaviorId} from "../data/permanentSkillCatalog";
 import { supportCooldownExtra } from "./missionRules";
 import type { BattleEvent, BattleState, Cell, CombatUnit, SkillDef } from "./types";
 import { applyStatus, effectiveAtk, incomingDamageMultiplier, STATUS_LABEL } from "./effects";
@@ -83,8 +84,9 @@ export function applySkill(
   // Only the three area training skills author this presentation-only payload.
   // AREA_RADIUS uses the valid chosen cell before the target unit, exactly
   // like its resolver. Grid clipping belongs to the presentation board.
-  const areaTraining = skillId==="alpha-frostfang-sweep-training-v1" ||
-    skillId==="cnc-frostlock-training-v1" || skillId==="shadow-sanctuary-pulse-training-v1";
+  const behaviorId=prototypeBehaviorId(skillId);
+  const areaTraining = behaviorId==="alpha-frostfang-sweep-training-v1" ||
+    behaviorId==="cnc-frostlock-training-v1" || behaviorId==="shadow-sanctuary-pulse-training-v1";
   const aim = areaTraining
     ? skill.targetType==="AREA_RADIUS" && cell && inBounds(cell.c,cell.r)
       ? {c:cell.c,r:cell.r}

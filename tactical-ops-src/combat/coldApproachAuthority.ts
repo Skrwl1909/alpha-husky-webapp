@@ -1,3 +1,5 @@
+import {withTacticalPetArchetype} from "../data/tacticalPetArchetypes";
+import {validatePermanentBattle,withPermanentSpecializations} from "../data/permanentSkillSpecializations";
 /** OP03 Cold Approach, isolated graybox worker. Uses the unchanged Tactical Core.
  * This is a new mission identity, not an alias for Breach or an existing payout path.
  */
@@ -17,6 +19,7 @@ export const COLD_CONTEXT = { version:1, definitionRevision:1, operationId:"sile
 type Snapshot = {battle:BattleState; cycle:ThreatCycle; statusSequence:number};
 
 function configure(run: any) {
+  if(run.specializationPetRole!==undefined&&(run.specializationPetRole!=="mystic"||!Object.entries(run.skillSpecializationsV1?.equipped??{}).some(([k,v])=>k.startsWith("pet:")&&v==="pet-fracture-cascade-v1")))throw Error("invalid_permanent_pet_role");
   const r=run.rulesContract;
   const ctx=run.campaignExtensionContext;
   if (run.missionId !== COLD_ID || !/^campaign_c1_cold_[a-f0-9]{32}$/.test(run.runId)
@@ -39,15 +42,18 @@ function configure(run: any) {
   const spawns=[...allies,
     {defId:"hostile",id:"cold-scout-west",c:4,r:1},
     {defId:"hostile",id:"cold-scout-east",c:6,r:3}];
-  return applyRunCombatProfile(withTeammateSidegrades(spawns,run),profile,run.combatProfileV2);
+  return applyRunCombatProfile(withPermanentSpecializations(withTeammateSidegrades(withTacticalPetArchetype(spawns,run.specializationPetRole),run),run.skillSpecializationsV1,run.specializationPetRole),profile,run.combatProfileV2);
 }
 
 export function stepColdApproach(run:any, saved?:Snapshot, command?:RecoverCommand) {
+
   const spawns=configure(run);
   if (!!saved!==!!command || (saved && saved.battle.outcome!=="ongoing")) return null;
   const initial=saved?null:startBattle(null,spawns,null,null,null,null,run.playerGrowth);
   if(saved) resetStatusSeq(saved.statusSequence);
   let battle=saved?.battle ?? initial!.state;
+  if(run.skillSpecializationsV1&&run.skillSpecializationsV1.revision!==run.playerGrowth?.revision)throw Error("permanent_skill_snapshot_revision_mismatch");
+  validatePermanentBattle(battle,run.skillSpecializationsV1);
   let cycle=saved?.cycle ?? emptyThreatCycle();
   const frames:RecoverFrame[]=[];
   const frame=(events:BattleEvent[],skillId?:string,interrupted?:boolean)=>{

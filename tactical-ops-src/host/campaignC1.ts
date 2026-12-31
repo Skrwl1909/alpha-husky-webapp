@@ -102,25 +102,25 @@ export async function openC1Preview(p: C1Preview) {
   ids.delete("open");
   return next;
 }
-export async function loadC1Combat(runId: string) { return parseCombat(await post(coldPath+"state",{runId}),runId); }
-export async function startC1Combat(p: C1Preview) {
+export async function loadC1Combat(runId: string,specializations=false) { return parseCombat(await post(coldPath+"state",{runId,...(specializations?{skillSpecializationsVersion:1}:{})}),runId); }
+export async function startC1Combat(p: C1Preview,specializations=false) {
   const id = requestId("cold_start",p);
-  const raw = await post(coldPath+"start",{requestId:id,expectedRevision:p.progressionRevision,squadIds:["alpha","ally-02","ally-03"]});
+  const raw = await post(coldPath+"start",{requestId:id,expectedRevision:p.progressionRevision,squadIds:["alpha","ally-02","ally-03"],...(specializations?{skillSpecializationsVersion:1}:{})});
   const next = parsePreview(raw), view = parseCombat(raw);
   receipt(raw,id,["COLD_START"],next,view.runId);
   if (next.resumeRunId !== view.runId) fail();
   ids.delete("cold_start");
   return {preview:next,view};
 }
-export async function sendC1Command(view: RecoverView, command: RecoverCommand) {
-  const next = parseCombat(await post(coldPath+"command",{runId:view.runId,expectedCombatRevision:view.revision,token:view.token,command}),view.runId);
+export async function sendC1Command(view: RecoverView, command: RecoverCommand,specializations=false) {
+  const next = parseCombat(await post(coldPath+"command",{runId:view.runId,expectedCombatRevision:view.revision,token:view.token,command,...(specializations?{skillSpecializationsVersion:1}:{})}),view.runId);
   if (next.revision !== view.revision + 1) fail();
   return next;
 }
-export async function finishC1(p: C1Preview, action: "settle"|"abandon"|"record", runId?: string) {
+export async function finishC1(p: C1Preview, action: "settle"|"abandon"|"record", runId?: string,specializations=false) {
   const key = action === "record" ? "record_ack" : "cold_"+action;
   const id = requestId(key,p,runId);
-  const raw = await post(coldPath+action,{requestId:id,expectedRevision:p.progressionRevision,...(runId?{runId}:{})});
+  const raw = await post(coldPath+action,{requestId:id,expectedRevision:p.progressionRevision,...(runId?{runId}:{}),...(specializations?{skillSpecializationsVersion:1}:{})});
   const next = parsePreview(raw);
   const confirmed = receipt(raw,id,action==="settle"?["COLD_CLEAR","COLD_DEFEAT"]:action==="abandon"?["COLD_ABANDON"]:["ACK_RECORD"],next,runId);
   ids.delete(key);

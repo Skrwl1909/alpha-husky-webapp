@@ -1,3 +1,4 @@
+import {parsePermanentProjection,parseFrozenPermanentSkills,type PermanentProjection,type FrozenPermanentSkills} from "../data/permanentSkillSpecializations";
 import { parseFramework,FRAMEWORK_PROOFS,parseFieldMasteryOpportunity, type FieldMasteryOpportunity } from "../data/fieldMastery";
 import { atlasCost, ATLAS_CATALOG } from "../data/atlas/rules";
 import {COUNTERSTRIKE_PREFIX,parseCounterstrike,type CounterstrikeSummary} from "../data/counterstrike";
@@ -33,6 +34,9 @@ export type FoundationStage =
   | "completed";
 
 export interface FoundationProgressionState {
+  skillSpecializationsV1?: PermanentProjection;
+  skillSpecializationsAvailable?: true;
+  skillSpecializationsProtocolVersion?: 1;
   tacticalArenaV1?: true;
   personalSquadDefenseV1?: true;
   campaignC1Preview?: {version:1;activeRunId:string|null};
@@ -218,6 +222,7 @@ export function parseGrowthProgression(raw: unknown, foundationRevision: number)
 export type MissionProgressionStatus = "locked" | "available" | "cleared";
 
 export interface OperationMissionRun {
+  skillSpecializationsV1?: FrozenPermanentSkills;
   acceptedPower?: AcceptedPower | null;
   acceptedFrameworkVersion?:4;
   acceptedCommanderOption?:"directed-signal-v1";
@@ -321,6 +326,8 @@ export function parseState(raw: unknown): FoundationProgressionState | null {
     ...(parseCounterstrike(value.counterstrike) ? {counterstrike:parseCounterstrike(value.counterstrike)} : {}),
     vnextStartAvailable: value.vnextStartAvailable === true,
     ...(value.tacticalArenaV1 === true ? {tacticalArenaV1:true as const} : {}),
+    ...(value.skillSpecializationsProtocolVersion === 1 ? {skillSpecializationsProtocolVersion:1 as const} : {}),
+    ...(value.skillSpecializationsAvailable === true ? {skillSpecializationsAvailable:true as const} : {}),
     ...(value.personalSquadDefenseV1 === true ? {personalSquadDefenseV1:true as const} : {}),
     ...(value.packLinkCostV1 === 1 ? { packLinkCostV1: 1 as const } : {}),
     ...(value.bloodScentCostV1 === 1 ? { bloodScentCostV1: 1 as const } : {}),
@@ -334,6 +341,7 @@ export function parseState(raw: unknown): FoundationProgressionState | null {
       typeof value.lastCompletedRunId === "string" && value.lastCompletedRunId ? value.lastCompletedRunId : null,
     updatedAt: Number.isFinite(Number(value.updatedAt)) ? Number(value.updatedAt) : 0,
   };
+  if(Object.hasOwn(value,"skillSpecializationsV1")){try{const skills=parsePermanentProjection(value.skillSpecializationsV1);if(skills.revision!==revision)return null;state.skillSpecializationsV1=skills}catch{return null}}
   if (Object.prototype.hasOwnProperty.call(value, "signalTrials")) {
     const trials = parseSignalTrials(value.signalTrials);
     if (!trials) return null;
@@ -479,6 +487,7 @@ export function parseState(raw: unknown): FoundationProgressionState | null {
         packMastery:parsePackMastery(active.packMastery),
         tacticalProfile:parseTacticalProfile(active.tacticalProfile),
         ...(active.playerGrowth!=null?{playerGrowth:requireRunGrowth(active.playerGrowth)}:{}),
+        ...(active.skillSpecializationsV1!==undefined?{skillSpecializationsV1:parseFrozenPermanentSkills(active.skillSpecializationsV1)}:{}),
         ...(active.combatProfileV2!=null?{combatProfileV2:parseCombatProfileV2(active.combatProfileV2)}:{}),
         ...parseMissionCombatProfileV3(active, contract),
         ...(parseCampaignContext(active.campaignContext)?{campaignContext:parseCampaignContext(active.campaignContext)!}:{}),
@@ -623,7 +632,7 @@ function parseOperations(raw: unknown): Record<string, OperationProgressionState
       const contract = parseRunRulesContract(activeValue.rulesContract);
       if (contract && (contract.missionId !== activeValue.missionId ||
           (contract.missionRevision === 2 && isSurviveMission(contract.missionId) && fieldContext?.reportVersion !== 3))) return null;
-      activeMissionRun = { runId: activeValue.runId, missionId: activeValue.missionId, squadIds, ...(parseAuthority(activeValue.authority,activeValue.runId,activeValue.missionId)?{authority:parseAuthority(activeValue.authority,activeValue.runId,activeValue.missionId)}:{}), ...(contract ? { rulesContract: contract } : {}), tacticalProfile: parseTacticalProfile(activeValue.tacticalProfile), packMastery: parsePackMastery(activeValue.packMastery), ...(activeValue.playerGrowth != null ? { playerGrowth: requireRunGrowth(activeValue.playerGrowth) } : {}), ...(Object.prototype.hasOwnProperty.call(activeValue, "combatProfileV2") ? { combatProfileV2: parseCombatProfileV2(activeValue.combatProfileV2) } : {}), ...parseMissionCombatProfileV3(activeValue, contract), ...(fieldContext ? { fieldContext } : {}), ...(parseCampaignContext(activeValue.campaignContext) ? { campaignContext: parseCampaignContext(activeValue.campaignContext)! } : {}), ...(parseChapterContext(activeValue.chapterContext) ? {chapterContext:parseChapterContext(activeValue.chapterContext)} : {}), ...(parseChapterIntel(activeValue.chapterIntel, activeValue.missionId as string) ? {chapterIntel:parseChapterIntel(activeValue.chapterIntel, activeValue.missionId as string)} : {}) };
+      activeMissionRun = { runId: activeValue.runId, missionId: activeValue.missionId, squadIds, ...(parseAuthority(activeValue.authority,activeValue.runId,activeValue.missionId)?{authority:parseAuthority(activeValue.authority,activeValue.runId,activeValue.missionId)}:{}), ...(contract ? { rulesContract: contract } : {}), tacticalProfile: parseTacticalProfile(activeValue.tacticalProfile), packMastery: parsePackMastery(activeValue.packMastery), ...(activeValue.playerGrowth != null ? { playerGrowth: requireRunGrowth(activeValue.playerGrowth) } : {}), ...(activeValue.skillSpecializationsV1!==undefined?{skillSpecializationsV1:parseFrozenPermanentSkills(activeValue.skillSpecializationsV1)}:{}), ...(Object.prototype.hasOwnProperty.call(activeValue, "combatProfileV2") ? { combatProfileV2: parseCombatProfileV2(activeValue.combatProfileV2) } : {}), ...parseMissionCombatProfileV3(activeValue, contract), ...(fieldContext ? { fieldContext } : {}), ...(parseCampaignContext(activeValue.campaignContext) ? { campaignContext: parseCampaignContext(activeValue.campaignContext)! } : {}), ...(parseChapterContext(activeValue.chapterContext) ? {chapterContext:parseChapterContext(activeValue.chapterContext)} : {}), ...(parseChapterIntel(activeValue.chapterIntel, activeValue.missionId as string) ? {chapterIntel:parseChapterIntel(activeValue.chapterIntel, activeValue.missionId as string)} : {}) };
     }
     parsed[operationId] = {
       status: value.status,
@@ -738,9 +747,10 @@ export async function startOperationMission(
   missionRevision?: 2,
   campaignReplay?: import('./campaignReplay').ReplayPick,
   evergreenClient: boolean|3|4 = false,
+  specializationProtocol=false,
 ): Promise<{ state: FoundationProgressionState; run: OperationMissionRun; campaignReplay?: unknown }> {
   const response = await request(chapterMode ? "/webapp/tactical-foundation/chapter/mission/start" : "/webapp/tactical-foundation/mission/start",
-    { requestId, expectedRevision, missionId, ...(!chapterMode && campaignReplay ? {campaignReplay} : {}), ...(missionRevision ? {missionRevision} : {}), ...(masteryVersion ? {masteryVersion} : {}), ...(squadIds ? { squadIds } : {}),
+    { requestId, expectedRevision, missionId, ...(specializationProtocol?{skillSpecializationsVersion:1}:{}), ...(!chapterMode && campaignReplay ? {campaignReplay} : {}), ...(missionRevision ? {missionRevision} : {}), ...(masteryVersion ? {masteryVersion} : {}), ...(squadIds ? { squadIds } : {}),
       ...(fieldOptions ? { fieldOptions } : {}), ...(rulesetVersion ? { rulesetVersion } : {}),
       ...(!chapterMode && chapterIntelVersion ? {chapterIntelVersion} : {}),
       ...(!chapterMode && ONLINE_OBJECTIVE[missionId] ? {recoverAuthorityVersion: 1, ...(campaignReplay ? {} : {coreGameplayVersion: evergreenClient===4?4:evergreenClient===3?3:evergreenClient?2:1})} : {}) });
@@ -766,20 +776,20 @@ export async function startOperationMission(
       (rulesContract.missionRevision === 2 && isSurviveMission(missionId) && fieldContext?.reportVersion !== 3))) {
     throw new FoundationProgressionError("invalid_run_rules_contract");
   }
-  return { state: responseState(response), campaignReplay:response.campaignReplay, run: { started:value.started===true, runId: value.runId, missionId: value.missionId, squadIds: responseSquadIds, ...(parseAuthority(value.authority,value.runId,value.missionId)?{authority:parseAuthority(value.authority,value.runId,value.missionId)}:{}), ...(rulesContract ? { rulesContract: rulesContract } : {}), tacticalProfile: parseTacticalProfile(value.tacticalProfile), packMastery: parsePackMastery(value.packMastery), ...(value.playerGrowth != null ? { playerGrowth: requireRunGrowth(value.playerGrowth) } : {}), ...(Object.prototype.hasOwnProperty.call(value, "combatProfileV2") ? { combatProfileV2: parseCombatProfileV2(value.combatProfileV2) } : {}), ...parseMissionCombatProfileV3(value, rulesContract), ...(fieldContext ? { fieldContext } : {}), ...(parseCampaignContext(value.campaignContext) ? { campaignContext: parseCampaignContext(value.campaignContext)! } : {}), ...(parseChapterContext(value.chapterContext) ? { chapterContext: parseChapterContext(value.chapterContext) } : {}), ...(parseChapterIntel(value.chapterIntel,value.missionId as string) ? {chapterIntel:parseChapterIntel(value.chapterIntel,value.missionId as string)} : {}) } };
+  return { state: responseState(response), campaignReplay:response.campaignReplay, run: { started:value.started===true, runId: value.runId, missionId: value.missionId, squadIds: responseSquadIds, ...(parseAuthority(value.authority,value.runId,value.missionId)?{authority:parseAuthority(value.authority,value.runId,value.missionId)}:{}), ...(rulesContract ? { rulesContract: rulesContract } : {}), tacticalProfile: parseTacticalProfile(value.tacticalProfile), packMastery: parsePackMastery(value.packMastery), ...(value.playerGrowth != null ? { playerGrowth: requireRunGrowth(value.playerGrowth) } : {}), ...(value.skillSpecializationsV1!==undefined?{skillSpecializationsV1:parseFrozenPermanentSkills(value.skillSpecializationsV1)}:{}), ...(Object.prototype.hasOwnProperty.call(value, "combatProfileV2") ? { combatProfileV2: parseCombatProfileV2(value.combatProfileV2) } : {}), ...parseMissionCombatProfileV3(value, rulesContract), ...(fieldContext ? { fieldContext } : {}), ...(parseCampaignContext(value.campaignContext) ? { campaignContext: parseCampaignContext(value.campaignContext)! } : {}), ...(parseChapterContext(value.chapterContext) ? { chapterContext: parseChapterContext(value.chapterContext) } : {}), ...(parseChapterIntel(value.chapterIntel,value.missionId as string) ? {chapterIntel:parseChapterIntel(value.chapterIntel,value.missionId as string)} : {}) } };
 }
 
 export function isRecoverAuthorityRun(runId: string | null | undefined): boolean {
   return typeof runId === "string" && (!!campaignObjective(runId) || runId.startsWith("field_recover_v1_") || runId.startsWith("field_verified_v1_") || runId.startsWith("mission_verified_v1_") || runId.startsWith(COUNTERSTRIKE_PREFIX));
 }
 
-async function recoverRequest(path: "state" | "command", runId: string, body: Record<string, unknown>, objectiveHint?: string) {
+async function recoverRequest(path: "state" | "command", runId: string, body: Record<string, unknown>, objectiveHint?: string,specializationProtocol=false) {
   const isCounterstrike=runId.startsWith(COUNTERSTRIKE_PREFIX);
   const expectedObjective = campaignObjective(runId) || (isCounterstrike ? "HOLD" : runId.startsWith("field_verified_v1_") ? "INTERCEPT" : runId.startsWith("mission_verified_v1_") ? "BOSS" : runId.startsWith("field_recover_v1_") ? "RECOVER" : (objectiveHint && ["RECOVER", "INTERCEPT", "BOSS", "HOLD", "SURVIVE"].includes(objectiveHint) ? objectiveHint : undefined));
   // Legacy accepted VNext Intercept/Commander run IDs are not self-describing.
   // Require the caller's accepted mission/saved server view; never infer proof from the local battle.
   if (!expectedObjective) throw new FoundationProgressionError("invalid_progression_response");
-  const response = await request("/webapp/tactical-foundation/"+(isCounterstrike?"counterstrike":"recover")+"/"+path, { runId, ...body });
+  const response = await request("/webapp/tactical-foundation/"+(isCounterstrike?"counterstrike":"recover")+"/"+path, { runId, ...body, ...(specializationProtocol?{skillSpecializationsVersion:1}:{}) });
   const view = response.recover as RecoverView | undefined;
   if (view?.runId !== runId || !Number.isSafeInteger(view.revision) || typeof view.token !== "string" ||
       !view.battle || (view.battle.objective?.type || (view.battle.objective===null?"ELIMINATE":undefined)) !== expectedObjective || !Array.isArray(view.battle.units) || !Array.isArray(view.threats)) {
@@ -788,8 +798,8 @@ async function recoverRequest(path: "state" | "command", runId: string, body: Re
   return view;
 }
 
-export async function startCounterstrike(requestId:string,expectedRevision:number,squadIds:string[]) {
-  const response=await request("/webapp/tactical-foundation/counterstrike/start",{requestId,expectedRevision,squadIds});
+export async function startCounterstrike(requestId:string,expectedRevision:number,squadIds:string[],specializationProtocol=false) {
+  const response=await request("/webapp/tactical-foundation/counterstrike/start",{requestId,expectedRevision,squadIds,...(specializationProtocol?{skillSpecializationsVersion:1}:{})});
   const view=response.recover as RecoverView;
   if(!view || !view.runId.startsWith(COUNTERSTRIKE_PREFIX) || view.battle?.objective?.type!=="HOLD" ||
     !Number.isSafeInteger(view.revision) || typeof view.token!=="string" || !Array.isArray(view.threats) ||
@@ -797,12 +807,12 @@ export async function startCounterstrike(requestId:string,expectedRevision:numbe
   return {state:responseState(response),view};
 }
 
-export function loadRecoverBattle(runId: string, missionId?: string) {
-  return recoverRequest("state", runId, {}, missionId ? ONLINE_OBJECTIVE[missionId] : undefined);
+export function loadRecoverBattle(runId: string, missionId?: string,specializationProtocol=false) {
+  return recoverRequest("state", runId, {}, missionId ? ONLINE_OBJECTIVE[missionId] : undefined,specializationProtocol);
 }
 
-export async function sendRecoverCommand(view: RecoverView, command: RecoverCommand) {
-  const next = await recoverRequest("command", view.runId, { ...(view.runId.startsWith(COUNTERSTRIKE_PREFIX)?{requestId:createFoundationRequestId("counterstrike-command")} : {}), expectedRevision: view.revision, token: view.token, command }, view.battle.objective?.type);
+export async function sendRecoverCommand(view: RecoverView, command: RecoverCommand,specializationProtocol=false) {
+  const next = await recoverRequest("command", view.runId, { ...(view.runId.startsWith(COUNTERSTRIKE_PREFIX)?{requestId:createFoundationRequestId("counterstrike-command")} : {}), expectedRevision: view.revision, token: view.token, command }, view.battle.objective?.type,specializationProtocol);
   if (next.revision !== view.revision + 1 || !Array.isArray(next.frames)) {
     throw new FoundationProgressionError("invalid_progression_response");
   }
@@ -910,7 +920,7 @@ export async function savePackMastery(requestId: string, expectedRevision: numbe
   return responseState(await request("/webapp/tactical-foundation/pack-mastery", { requestId, expectedRevision, unitId, choice }));
 }
 
-export function createFoundationRequestId(prefix: "start" | "continue" | "mission-start" | "mission-continue" | "chapter-choose" | "chapter-start" | "chapter-continue" | "chapter-abandon" | "koda-sidegrade" | "shadow-sidegrade" | "pack-mastery" | "growth-upgrade" | "growth-respec" | "lunge-doctrine" | "field-rend"): string {
+export function createFoundationRequestId(prefix: "start" | "continue" | "mission-start" | "mission-continue" | "chapter-choose" | "chapter-start" | "chapter-continue" | "chapter-abandon" | "koda-sidegrade" | "shadow-sidegrade" | "pack-mastery" | "growth-upgrade" | "growth-respec" | "lunge-doctrine" | "field-rend" | "skill-specialization"): string {
   const random = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
     ? crypto.randomUUID()
     : String(Date.now()) + "-" + Math.random().toString(36).slice(2);

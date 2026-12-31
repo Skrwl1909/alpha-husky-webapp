@@ -1,3 +1,4 @@
+import {validatePermanentBattle,withPermanentSpecializations} from "../data/permanentSkillSpecializations";
 import { withTacticalPetArchetype, type TacticalPetArchetype } from "../data/tacticalPetArchetypes";
 import { resolvesOrdinaryContact, type HoundsCadence } from "./houndsCadence";
 import { advanceToNext, applyAi, planAi, startBattle, tryMove, tryRecover, trySkill, trySkip } from "./battle";
@@ -69,7 +70,7 @@ function configure(run: Encounter, power?: FrozenPower, family?: WorkerAi["famil
   if (!spawns || (run.squadIds.some(id => id.startsWith("pet:")) && !pet)) throw Error("invalid_recover_roster");
   // Re-register the frozen mastery skill definitions in a fresh worker before stepping.
   return {
-    spawns: applyRunCombatProfile(withTeammateSidegrades(withFieldRend(withTacticalPetArchetype(spawns,petRole), run.fieldContext?.fieldRend), run),
+    spawns: applyRunCombatProfile(withPermanentSpecializations(withTeammateSidegrades(withFieldRend(withTacticalPetArchetype(spawns,petRole), run.fieldContext?.fieldRend), run),run.skillSpecializationsV1,petRole),
       workerProfile(run.combatProfileV3,power), run.combatProfileV2),
     rules: missionBattleRules(mission, commander && (run as Encounter & {routingTrace?:boolean}).routingTrace === true, run.fieldContext),
   };
@@ -151,6 +152,8 @@ export function stepRecover(run: Encounter, saved?: Snapshot, command?: RecoverC
   const initial = saved ? null : startBattle(null, spawns, rules.objective, rules.reinforcement, null, rules.directive, run.playerGrowth);
   if (saved) resetStatusSeq(saved.statusSequence);
   let battle = saved?.battle ?? initial!.state;
+  if(run.skillSpecializationsV1&&run.skillSpecializationsV1.revision!==run.playerGrowth?.revision)throw Error("permanent_skill_snapshot_revision_mismatch");
+  validatePermanentBattle(battle,run.skillSpecializationsV1);
   let cycle = saved?.cycle ?? emptyThreatCycle();
   const frames: RecoverFrame[] = [];
   const frame = (events: BattleEvent[], skillId?: string, interrupted?: boolean) => {

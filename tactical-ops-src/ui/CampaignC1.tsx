@@ -156,7 +156,7 @@ export function C1CampaignCard({ladderEnabled=false,replayResumeAvailable=false,
     if(!p||disabled)return;
     setPending(true);setPlan(null);setConfirm(false);update({busy:true,c1Error:null});
     try{
-      const next=action==="open"?await openC1Preview(p):(await finishC1(p,action,action==="abandon"?p.resumeRunId!:undefined)).preview;
+      const next=action==="open"?await openC1Preview(p):(await finishC1(p,action,action==="abandon"?p.resumeRunId!:undefined,useBattleStore.getState().progression?.skillSpecializationsProtocolVersion===1)).preview;
       update({c1Preview:next});
       await useBattleStore.getState().loadFoundationProgression();
     }catch(e){

@@ -45,24 +45,24 @@ function parseCombat(raw:Record<string,unknown>,run:ReplayBinding):ReplayCombat{
  if((objective.phase==="extracted")!==(b.outcome==="victory"))fail();
  return {...v,replayObjective:objective} as ReplayCombat;
 }
-export async function startOp03Replay(rev:number,missionId:string,squadIds:string[],pick:ReplayPick){
+export async function startOp03Replay(rev:number,missionId:string,squadIds:string[],pick:ReplayPick,specializations=false){
  const raw=await post("start",{requestId:requestId("start",[rev,missionId,...squadIds,pick.mode,pick.targetSlot].join(":")),
-  expectedRevision:rev,campaignVersion:1,missionId,squadIds,campaignReplay:pick});
+  expectedRevision:rev,campaignVersion:1,missionId,squadIds,campaignReplay:pick,...(specializations?{skillSpecializationsVersion:1}:{})});
  const state=parseState(raw.data),run=readReplayBinding(raw.campaignReplay);
  if(!state||!run||run.operationId!=="op03"||run.missionId!==missionId||run.targetSlot!==pick.targetSlot||run.mode!==pick.mode)fail();
  return {state,run,view:parseCombat(raw,run)};
 }
-export async function resumeOp03Replay(run:ReplayBinding){
- const raw=await post("combat",{runId:run.runId});
+export async function resumeOp03Replay(run:ReplayBinding,specializations=false){
+ const raw=await post("combat",{runId:run.runId,...(specializations?{skillSpecializationsVersion:1}:{})});
  return parseCombat(raw,run);
 }
-export async function commandOp03Replay(run:ReplayBinding,view:RecoverView,command:C11Command){
- const next=parseCombat(await post("command",{runId:run.runId,expectedCombatRevision:view.revision,token:view.token,command}),run);
+export async function commandOp03Replay(run:ReplayBinding,view:RecoverView,command:C11Command,specializations=false){
+ const next=parseCombat(await post("command",{runId:run.runId,expectedCombatRevision:view.revision,token:view.token,command,...(specializations?{skillSpecializationsVersion:1}:{})}),run);
  if(next.revision!==view.revision+1)fail();
  return next;
 }
-export async function finishOp03Replay(run:ReplayBinding,action:"settle"|"abandon",rev:number){
- const raw=await post(action,{runId:run.runId,requestId:requestId(action,run.runId+":"+rev),expectedRevision:rev});
+export async function finishOp03Replay(run:ReplayBinding,action:"settle"|"abandon",rev:number,specializations=false){
+ const raw=await post(action,{runId:run.runId,requestId:requestId(action,run.runId+":"+rev),expectedRevision:rev,...(specializations?{skillSpecializationsVersion:1}:{})});
  const state=parseState(raw.data),r=obj(raw.receipt);
  if(!state||r.runId!==run.runId||r.missionId!==run.missionId||r.mode!==run.mode||
    (action==="abandon"?r.outcome!=="abandoned":!["victory","defeat"].includes(r.outcome)))fail();

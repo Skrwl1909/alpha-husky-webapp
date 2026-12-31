@@ -1,9 +1,11 @@
 import { applyPetFrameworkSkill,applyDirectedSignalSkill, applyCloseWatchSkill, applyRemoteShelterSkill, applyFieldMasterySkill, fieldSkillSlot, type CareerKind } from "./fieldMastery";
 import type { SkillDef } from "../combat/types";
+import { PERMANENT_SKILL_DEFINITIONS } from "./permanentSkillCatalog";
 import { TRAINING_SKILL_DEFINITIONS } from "./trainingSkillCatalog";
 
 export const SKILLS: Record<string, SkillDef> = {
   ...TRAINING_SKILL_DEFINITIONS,
+  ...PERMANENT_SKILL_DEFINITIONS,
   "pet-bite": {
     id: "pet-bite", name: "BITE", desc: "Quick melee bite. Range 1.",
     slot: "A1", cooldownMax: 0, targetType: "ENEMY_SINGLE",

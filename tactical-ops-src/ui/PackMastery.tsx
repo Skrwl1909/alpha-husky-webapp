@@ -1,3 +1,4 @@
+import {PermanentSkillLane,usePermanentSkillProjection} from "./signalAtlas/PermanentSkillControls";
 import { FIELD_OPTIONS,frameworkUnlocked,frameworkDistinction,parseFieldMasteryOpportunity } from "../data/fieldMastery";
 import { useBattleStore } from "../store/battleStore";
 import { masteryDef, companionRunLocked, type PackMastery, type MasteryChange } from "../data/packMastery";
@@ -51,6 +52,7 @@ function AbilityTile({name,icon,state,effect,need,disabled,onClick}:{name:string
 }
 
 export function PackMasteryPanel({ snapshot, initialId, onOpenGoal,onSelectUnit,onBrowseFieldOps,embedded=false,readOnly=false }: { snapshot?: PackMastery; initialId?:string; onOpenGoal?:(goal:SquadGoal)=>void;onSelectUnit?:(id:string)=>void;onBrowseFieldOps?:()=>void;embedded?:boolean;readOnly?:boolean }) {
+ const permanentProjection=usePermanentSkillProjection();
  const progression = useBattleStore((s) => s.progression);
  const ready = useBattleStore(s=>s.progressionStatus==="ready"&&!s.progressionError&&!s.busy&&!s.progressionCommitPending);
  const pending = useBattleStore((s) => s.progressionCommitPending || s.busy);
@@ -123,6 +125,7 @@ export function PackMasteryPanel({ snapshot, initialId, onOpenGoal,onSelectUnit,
     {selectedPage==="foundation"?<>
       <div className="t-pm-stage-heading"><strong>01 · FOUNDATION · {m.progress}/8</strong><InfoCard label="Foundation mechanics"><p>{def.trained.name}: {def.trained.copy}</p>{(["A","B"] as const).map(c=><p key={c}>{def.options[c].name}: {kind==="SHADOW"&&c==="A"&&progression?.playerGrowth?.version===2?"MEND cooldown -1, floor 1. With MEDIC at the floor: +8 base healing instead.":kind==="PET"&&c==="A"?"Your companion's second ability reaches 1 cell farther.":def.options[c].copy}</p>)}<p>At 8 Mastery choose one of two specializations. Foundation remains when switching advanced options.</p>{m.stage>=3?<><p>{snapshot?"FROZEN":"SAVED"} {m.selected} → ALTERNATE {m.selected==="A"?"B":"A"}</p>{alternate.map(row=><p key={row}>{row}</p>)}</>:null}{proof?<><p>POWER PROOF · {proof.comparison}</p>{proof.changes.map(change=><p key={change}>{change}</p>)}</>:null}{locked?<p>Finish the accepted operation before changing specialization.</p>:null}</InfoCard></div>
       <div className="t-pm-foundation-path"><AbilityTile name={def.trained.name} icon={actionIcon()} state={m.stage>=2?"unlocked":"locked"} effect={m.stage>=2?compactEffect(def.trained):"3 Mastery"}/><div className="t-pm-fork"><span/></div><div className="t-pm-tiles">{(["A","B"] as const).map(c=><AbilityTile key={c} name={def.options[c].name} icon={actionIcon(c)} state={foundationState(c)} effect={m.stage>=3?compactEffect(def.options[c]):"8 Mastery"} disabled={readOnly||pending||locked} onClick={m.stage>=3?()=>void select(id,c):undefined}/>)}</div></div>
+      {kind==="PET"&&!snapshot&&permanentProjection?.entries.some(e=>e.unitId===id&&e.skillId==="pet-fracture-cascade-v1")&&<PermanentSkillLane unitId={id} baseId="pet-dampen" readOnly={readOnly||locked||pending}/>}
     </>:selectedPage==="veteran"?<>
      <div className="t-pm-stage-heading"><strong>02 · VETERAN · {m.veteran?.credits??0}/12</strong><InfoCard label="Veteran mechanics"><p>{m.veteran?veteranRequirement(m.veteran,kind):"Complete Foundation 8/8 to begin Veteran progression when available."}</p><p>{VETERAN_OPTIONS[kind].copy}</p><p>Unlock: 12 eligible rotation credits across both objective families. Participation, not verified skill-use proof.</p><p>One eligible rotation credit; win with this companion and all three allies standing. {currentGoal?.reason==="DIVERSITY_AVAILABLE"?"Diversity only, no extra credit.":""}</p><p>{actionableGoal&&actionableGoal.label.startsWith("Veteran")?actionableGoal.requirement:unavailable}</p><p>Replaces other optional advanced capability. Foundation A/B stays.</p></InfoCard></div>
      <small className="t-pm-chapter-explain">{m.stage<3?"Complete Foundation to begin.":"Earn eligible Advanced rotation credits. Unlock a role-specific alternative."}</small>
