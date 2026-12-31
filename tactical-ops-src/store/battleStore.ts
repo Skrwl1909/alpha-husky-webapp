@@ -16,7 +16,8 @@ import {startCounterstrike} from "../host/foundationProgression";
 import { companionRunLocked, masteryRecord } from "../data/packMastery";
 import { recordFieldcraft } from "../ui/fieldcraft";
 import { growthPreviewBase, rankChanges } from "../data/buildPreview";
-import { growthHero } from "../data/playerGrowth";
+import { growthHero,type HeroId } from "../data/playerGrowth";
+import {projectedTreeEquipment,treeEquipmentEnabled,treeEquipmentLegalChoice,treeEquipmentSelection,treeEquipmentUnlocked,type TreeEquipmentChoice} from "../data/skillTreeEquipment";
 import { canSelectLungeDoctrine, resolveGrowthSkill, type GrowthSnapshot, type LungeDoctrine } from "../data/playerGrowth";
 import { withFieldRend, type FieldRend } from "../data/fieldContracts";
 import { fieldReport, type DeploymentApproach, type DirectiveTier, type FieldContext, type FieldResult } from "../data/fieldOps";
@@ -277,6 +278,7 @@ interface Store extends UiBattle {
   upgradeGrowth: (heroId: "alpha" | "ally-02" | "ally-03", discipline: string, skillId: string, rank: 1 | 2) => Promise<void>;
   respecGrowth: (heroId: "alpha" | "ally-02" | "ally-03") => Promise<void>;
   selectLungeDoctrine: (choice: LungeDoctrine) => Promise<boolean>;
+  selectTreeEquipment: (hero:HeroId, choice:TreeEquipmentChoice) => Promise<boolean>;
   saveFieldResult: () => Promise<void>;
   saveCampaignResult: () => Promise<void>;
   leaveCommanderDefeat: (retry: boolean) => Promise<void>;
@@ -1680,6 +1682,44 @@ export const useBattleStore = create<Store>((set, get) => {
         if (canonical && canonical.revision >= (get().progression?.revision ?? 0)) applyCanonicalProgression(canonical);
         set({ progressionError: "Respec was not saved. Refresh your Skillbook and try again." });
       } finally { set({ progressionCommitPending: false }); }
+    },
+    selectTreeEquipment: async (hero,choice) => {
+      const initial=get(),state=initial.progression;
+      // Preserve the existing mission-brief selectors. This entry is idle War
+      // Table only and uses the same canonical save routes and receipt rules.
+      const scopeGetter=typeof window!=="undefined"?(window as Window&{AHPlayerId?:{authScope?:()=>readonly unknown[]|null}}).AHPlayerId?.authScope:undefined;
+      const scope=scopeGetter?.();
+      const sameScope=()=>{const next=scopeGetter?.();return !!scope&&!!next&&scope[0]===next[0]&&scope[1]===next[1];};
+      const idle=(s:Store)=>s.screen==="war-table"&&s.foundationCompleted&&s.progressionStatus==="ready"&&
+        !s.progressionError&&!s.busy&&!s.kodaSavePending&&!s.shadowSavePending&&!s.fieldRendSavePending&&!s.squadDefense&&!s.siegePractice&&!s.lastHowl&&
+        !s.progression?.activeRunId&&!s.progression?.tacticalChapter?.activeRunId&&!unresolvedOperation(s.progression)&&!s.replayRun;
+      if(!treeEquipmentEnabled()||!scope||!state||!state.personalSquadDefenseV1||!idle(initial)||initial.progressionCommitPending||
+         !treeEquipmentLegalChoice(hero,choice)||!treeEquipmentUnlocked(state,hero)||treeEquipmentSelection(state,hero)===choice)return false;
+      const revision=state.revision;
+      set({progressionCommitPending:true,progressionError:null});
+      try{
+        const before=await loadPersonalDefense(initial.identity),current=get();
+        if(!sameScope()||!idle(current)||current.progression?.revision!==revision||!current.progression?.personalSquadDefenseV1||
+           !treeEquipmentUnlocked(current.progression,hero)||before.accountRevision!==revision||
+           !projectedTreeEquipment(before,hero,treeEquipmentSelection(state,hero)))throw Error("selection_context_changed");
+        const receipt=hero==="alpha"
+          ?await saveFieldRend(createFoundationRequestId("field-rend"),revision,choice as FieldRend)
+          :await saveTeammateSidegrade(createFoundationRequestId(hero==="ally-02"?"koda-sidegrade":"shadow-sidegrade"),revision,hero==="ally-02"?"koda":"shadow",choice as KodaSidegrade);
+        if(!sameScope()||receipt.revision!==revision+1||treeEquipmentSelection(receipt,hero)!==choice)throw Error("selection_receipt_unconfirmed");
+        // Existing receipts do not promise read-route capability metadata.
+        // Re-read canonical state and executable preview, without replaying a
+        // write or changing screens, before displaying an equipped result.
+        const confirmed=await loadFoundationProgression();
+        if(!sameScope()||confirmed.revision!==receipt.revision||!confirmed.personalSquadDefenseV1||
+           !treeEquipmentUnlocked(confirmed,hero)||treeEquipmentSelection(confirmed,hero)!==choice)throw Error("selection_state_unconfirmed");
+        const after=await loadPersonalDefense(initial.identity);
+        if(!sameScope()||!idle(get())||get().progression?.revision!==revision||after.accountRevision!==confirmed.revision||
+           !projectedTreeEquipment(after,hero,choice))throw Error("selection_projection_unconfirmed");
+        applyCanonicalProgression(confirmed);return true;
+      }catch{
+        if(sameScope())set({progressionError:"Skill change not confirmed. Refresh the account before trying again."});
+        return false;
+      }finally{if(sameScope()||get().progression===state)set({progressionCommitPending:false});}
     },
     selectLungeDoctrine: async (choice) => {
       const current = get();

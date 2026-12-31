@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProper
 import { ArrowLeft, ArrowRight, BookOpen, Check, Crosshair, LockKeyhole, Medal, RefreshCw, Shield, Swords, Users, Zap } from "lucide-react";
 import { useBattleStore } from "../store/battleStore";
 import { loadPersonalDefense, personalDefenseEnabled, personalDefenseErrorMessage, type PersonalDefense } from "../host/realtimePersonalLoadout";
-import { canSelectLungeDoctrine, growthHero, WIDE_LUNGE, type LungeDoctrine } from "../data/playerGrowth";
+import { canSelectLungeDoctrine, canonicalGrowthSkillId, growthHero, WIDE_LUNGE, type LungeDoctrine } from "../data/playerGrowth";
 import { masteryDef, masteryRecord } from "../data/packMastery";
 import type { SquadGoal } from "./squadDevelopment";
 import { unitSkills } from "../combat/skills";
@@ -56,21 +56,70 @@ const SkillFootprint=memo(function SkillFootprint({skill}:{skill:SkillDef}) {
    <path d={`M${cx} ${cy-2}l2 2-2 2-2-2z`} fill="#245769"/>
    {aimed&&<><rect x={ax-4.5} y={cy-4.5} width="9" height="9" fill="none" stroke="#f7ead4" strokeWidth="0.75"/><path d={`M${ax} ${cy-2}l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z`} fill="#122c36"/></>}
   </svg>
-  <div className="ssm-key" aria-hidden="true"><span><i className="ssm-key-origin"/>Caster</span>{aimed&&<span><i className="ssm-key-reach"/>Reach</span>}<span><i className={support?"ssm-key-support":"ssm-key-hit"}/>{zone?"Affected tiles":skill.targetType==="SELF"?"Self":"One target"}</span></div>
+  <div className="ssm-key" aria-hidden="true"><span><i className="ssm-key-origin"/>You</span>{aimed&&<span><i className="ssm-key-reach"/>Aim range</span>}<span><i className={support?"ssm-key-support":"ssm-key-hit"}/>{zone?"Effect area":skill.targetType==="SELF"?"Self":"Example target"}</span></div>
+  {aimed&&<small className="ssm-map-note">Target shown at max reach.</small>}
  </div>;
 });
-const SkillDetails=memo(function SkillDetails({skill,unit}:{skill:SkillDef;unit:CombatUnit}){
- const effect=skillEffectView(skill,unit.growth);
- const data=skill.effects.flatMap(e=>{
-  if(e.kind==="damage")return [`${Math.round((e.multiplier??1)*100)}% attack damage${e.requiresStatus?" if "+STATUS_LABEL[e.requiresStatus]:""}`];
-  if(e.kind==="heal")return ["Healing"];
-  return [];
+// The equipped SkillDef is resolved with saved growth/sidegrade/mastery. Its
+// static desc may still quote the ORIGINAL range, cooldown and duration.
+// Render the actual values instead of guessing from the authored sentence.
+const targetCopy:Record<SkillDef["targetType"],string>={
+ SELF:"Yourself", ENEMY_SINGLE:"One enemy", ALLY_SINGLE:"One ally",
+ ALLY_AOE:"Allies around you", ENEMY_AOE:"Enemies around you", AREA_RADIUS:"Enemies near target",
+};
+const percent=(v:number)=>Math.round(v*100)+"%";
+const timeCopy=(n:number)=>n===0?"None":n+" turn"+(n===1?"":"s")+" / "+n+"s";
+function skillReachCopy(skill:SkillDef){
+ if(skill.targetType==="SELF")return "Self";
+ if(skill.targetType==="ENEMY_AOE"||skill.targetType==="ALLY_AOE")return skill.radius+"-cell radius";
+ const range=skill.minRange===skill.maxRange?String(skill.maxRange):skill.minRange+"–"+skill.maxRange;
+ const cells=range==="1"?" cell":" cells";
+ return range+cells+(skill.targetType==="AREA_RADIUS"?" + "+skill.radius+"-cell radius":"");
+}
+function effectRows(skill:SkillDef,unit:CombatUnit){
+ const rows=skill.effects.map(e=>{
+  const recipient=e.on==="self"?"Self":e.on==="aoe_allies"?"Allies in area":e.on==="aoe_enemies"?"Enemies in area":e.on==="primary"?"Selected target":skill.targetType==="SELF"?"Self":skill.targetType.endsWith("AOE")||skill.targetType==="AREA_RADIUS"?"Each valid target":"Selected target";
+  const conditions=[e.condition==="stationary"?"Before moving":e.condition==="moved"?"After moving":null,e.requiresStatus?"Target has "+STATUS_LABEL[e.requiresStatus]:null,e.maxHpRatio!==undefined?"At ≤"+percent(e.maxHpRatio)+" HP":null].filter(Boolean);
+  if(e.kind==="damage")return {title:"Damage",value:percent(e.multiplier??1)+" ATK",detail:[recipient,...conditions].join(" · "),kind:"damage"};
+  if(e.kind==="heal"){
+   const base=e.base??0,scale=e.scale??0;
+   const value=[base?base+" HP":null,scale?percent(scale)+" ATK":null].filter(Boolean).join(" + ")||"0 HP";
+   return {title:"Healing",value,detail:[recipient,"Up to missing HP",...conditions].join(" · "),kind:"heal"};
+  }
+  const duration=e.duration??1,val=e.value??0;
+  const names:Record<string,string>={ATK_UP:"Attack up",ATK_DOWN:"Attack down",DEF_UP:"Defense up",DEF_DOWN:"Defense down",SPD_UP:"Speed up",SPD_DOWN:"Slow",GUARD:"Guard",BLEED:"Bleed"};
+  const magnitude=e.status==="BLEED"?Math.max(1,Math.round(val))+" HP / tick":e.status==="GUARD"?percent((unit.growth?.rulesVersion??1)>=2?Math.min(.5,Math.max(0,val)):.5)+" less damage":(e.status?.endsWith("_DOWN")?"−":"+")+percent(val);
+  return {title:names[e.status??""]??"Status",value:magnitude,detail:[recipient,timeCopy(duration),...conditions].join(" · "),kind:"status"};
  });
+ const skillId=canonicalGrowthSkillId(skill.id);
+ if(unit.defId==="alpha"&&skillId==="alpha-strike"&&unit.growth?.bloodScent==="blood-scent-v1")rows.push({title:"Blood Scent",value:"REND cooldown −1",detail:"Once per fight · hit a bleeding enemy while REND cools down",kind:"status"});
+ if(unit.defId==="alpha"&&skillId==="alpha-howl"&&unit.growth?.packLink==="pack-link-v1")rows.push({title:"Pack Link",value:"25% Guard",detail:"Once per fight · allies hit within 1 cell · 1 turn / 1s",kind:"status"});
+ return rows;
+}
+const SkillDetails=memo(function SkillDetails({skill,unit}:{skill:SkillDef;unit:CombatUnit}){
  const picture=tacticalActionImageForSkill(skill.id);
  const area=["AREA_RADIUS","ALLY_AOE","ENEMY_AOE"].includes(skill.targetType);
+ const effects=effectRows(skill,unit);
+ const hasDamage=skill.effects.some(e=>e.kind==="damage");
+ const hasControl=skill.effects.some(e=>e.kind==="status"&&e.status?.endsWith("_DOWN"));
+ const hasBuff=skill.effects.some(e=>e.kind==="status"&&(e.status?.endsWith("_UP")||e.status==="GUARD"));
+ const supportive=skill.effects.some(e=>e.kind==="heal")||["SELF","ALLY_SINGLE","ALLY_AOE"].includes(skill.targetType);
+ const roleText=supportive?"Support":hasControl&&hasDamage?"Damage & control":hasControl?"Control":hasBuff&&hasDamage?"Damage & buff":hasDamage?"Damage":hasBuff?"Support":"Utility";
+ // Turn duration is the actual saved cooldown; RT uses one simulated second
+ // per personal turn. Action intervals and scenario modifiers still apply.
+ const unitRank=unit.growth?.ranks[canonicalGrowthSkillId(skill.id)]??0;
  return <section className="ssm-skill-detail" aria-label={skill.name+" geometry"}>
-  <div className="ssm-skill-detail-head">{picture?<img src={picture} alt="" loading="lazy" onError={e=>{e.currentTarget.hidden=true}}/>:<Crosshair size={25} aria-hidden/>}<div><h4>{skill.name}</h4><span>{skill.slot} · {effect.geometry}</span></div><span className="ssm-pill">{area?"MULTI-TARGET":"SINGLE"}</span></div>
-  <div className="ssm-skill-detail-body"><SkillFootprint skill={skill}/><div><p>{skill.desc}</p><div className="ssm-effect-list">{[...data,...effect.effects].map((item,i)=><span key={i}>{item}</span>)}</div><small>{area?"Valid targets in the marked area only.":skill.targetType==="SELF"?"Affects the caster only.":"Only the selected valid target is affected."} · Turn-based and real-time use their existing cooldown rules.</small></div></div>
+  <div className="ssm-skill-detail-head">{picture?<img src={picture} alt="" loading="lazy" onError={e=>{e.currentTarget.hidden=true}}/>:<Crosshair size={28} aria-hidden/>}<div><h4>{skill.name}</h4><span>{skill.slot} · {roleText}{unitRank?" · Rank "+unitRank:""}</span></div><span className="ssm-pill">{area?"MULTI-TARGET":skill.targetType==="SELF"?"SELF":"SINGLE"}</span></div>
+  <div className="ssm-skill-facts" aria-label="Resolved ability values">
+   <div><small>Targets</small><strong data-ssm-fact="target">{targetCopy[skill.targetType]}</strong></div>
+   <div><small>{skill.targetType.endsWith("AOE")?"Area":"Reach"}</small><strong data-ssm-fact="reach">{skillReachCopy(skill)}</strong></div>
+   <div><small>Cooldown</small><strong data-ssm-fact="cooldown">{timeCopy(skill.cooldownMax)}</strong></div>
+  </div>
+  <div className="ssm-skill-detail-body">
+   <SkillFootprint skill={skill}/>
+   <div className="ssm-effect-list" aria-label="Resolved ability effects">{effects.map((e,i)=><div key={i} data-ssm-effect={e.kind}><small>{e.title}</small><strong>{e.value}</strong><span>{e.detail}</span></div>)}</div>
+  </div>
+  <p className="ssm-skill-note">{hasDamage?"Damage scales before enemy defense. ":""}Turns = Tactical Ops; seconds = Squad Defense.{skill.ignoreDisruption?" Ignores support disruption.":""}</p>
  </section>;
 });
 /** Independently reversible; existing app/accepted combat rules never depend on
@@ -262,10 +311,10 @@ export function CanonicalSquadManagement({initialUnit="alpha",onChoose,initialVi
  const refreshAccount=()=>{if(blockedRun||storePending||saving)return;setSaveError("");if(canRead)void refresh();else if(!briefName)void useBattleStore.getState().loadFoundationProgression();};
  return <section className="ssm" aria-label="Squad Management">
   <style>{css}</style>
-  <header className="ssm-head"><div><span className="ssm-kicker">WAR TABLE / SQUAD</span><h2>Squad loadout</h2><p>{briefName?`Preparing: ${briefName}`:"Select your member and review saved abilities."}</p></div>
+  <header className="ssm-head"><div><span className="ssm-kicker">WAR TABLE / SQUAD</span><h2>Squad loadout</h2><p>{briefName?`Preparing: ${briefName}`:"Select a squad member to view their build."}</p></div>
     {onBack&&<button className="ssm-back" aria-label={briefName?"Back to mission briefing":"Back to operations"} onClick={onBack}><ArrowLeft size={17}/><span>{briefName?"Briefing":"Operations"}</span></button>}
   </header>
-  <div className="ssm-notice"><Shield size={17}/><div><strong>Account loadout</strong><span>Skill Tree unlocks abilities and specialization paths. Mastery develops roles. Loadout equips confirmed choices for your next eligible mission. Accepted runs keep their saved build.</span></div></div>
+  <div className="ssm-notice"><Shield size={17}/><div><strong>Prepare your squad</strong><span>Unlock in Skill Tree, specialize in Mastery, equip in Loadout. Active missions retain their build.</span></div></div>
   <nav className="ssm-roster" aria-label="Inspect squad member" style={{"--ssm-count":names.length} as CSSProperties}>
    {names.map(id=><button key={id} data-ssm-unit={id} aria-pressed={selected===id} onClick={()=>chooseUnit(id)}>
     <div className="ssm-portrait">{portraitFor(id)?<img src={portraitFor(id)} alt="" loading="lazy" onError={portraitFallback}/>:<Users size={32}/>}</div><strong>{nameFor(id)}</strong><span>{id==="alpha"?"Leader":id.startsWith("pet:")?"Equipped pet":id==="ally-02"?"Control":"Support"}</span></button>)}
@@ -280,13 +329,13 @@ export function CanonicalSquadManagement({initialUnit="alpha",onChoose,initialVi
      <div className="ssm-stats" aria-label="Account combat statistics">{[["HP",active.maxHp],["ATK",active.atk],["DEF",active.def],["SPD",active.spd],["MOVE",active.move]].map(([stat,number])=><div key={stat}><small>{stat}</small><strong>{number}</strong></div>)}</div>
      {active.id==="alpha"?<small>Level {actual.alphaLevel}{actual.gearSummary?" · "+actual.gearSummary:""}</small>:active.combatMastery?<small>Mastery {active.combatMastery.progress}/8 · Stage {active.combatMastery.stage}</small>:null}
     </article>
-    <div className="ssm-section-label"><strong>Saved abilities</strong><span>Personal combat profile</span></div>
+    <div className="ssm-section-label"><strong>Equipped abilities</strong><span>Tap to inspect</span></div>
     <div className="ssm-slots" aria-label="Equipped abilities">{skills.map(sk=><button key={sk.slot} data-ssm-skill={sk.id} aria-pressed={activeSkill?.slot===sk.slot} onClick={()=>setFocus(sk.slot)}>{tacticalActionImageForSkill(sk.id)?<img src={tacticalActionImageForSkill(sk.id)} alt="" loading="lazy" onError={e=>{e.currentTarget.hidden=true}}/>:<Crosshair size={23}/>}<small>{sk.slot}</small><strong>{sk.name}</strong></button>)}</div>
     {activeSkill&&<SkillDetails skill={activeSkill} unit={active}/>}
     {alternatives.length?<div className="ssm-section-label"><strong>Saved specializations</strong><button type="button" className="ssm-refresh" onClick={()=>setView("skill-tree")}>VIEW SKILL TREE <ArrowRight size={13}/></button></div>:null}
     {alternatives.some(c=>c.kind==="lunge")?<div className="ssm-alternatives" aria-label="Lunge doctrine">{alternatives.filter(c=>c.kind==="lunge").map(c=><ChoiceCard key={c.kind+c.id} choice={c} unit={active} disabled={editBlocked} onChoose={()=>void saveChoice(c)}/>)}</div>:null}
     {alternatives.some(c=>c.kind==="mastery")?<><div className="ssm-section-label"><strong>Foundation Mastery</strong><span>One active choice</span></div><div className="ssm-alternatives" aria-label="Foundation mastery options">{alternatives.filter(c=>c.kind==="mastery").map(c=><ChoiceCard key={c.kind+c.id} choice={c} unit={active} disabled={editBlocked} onChoose={()=>void saveChoice(c)}/>)}</div></>:null}
-    <p>Other member specializations, Field Rend, teammate sidegrades and advanced role choices remain in the existing Skill Tree, Mastery or mission briefing. Advanced Mastery can adapt the Foundation effects. The selected mission's confirmed profile is final.</p>
+    <p className="ssm-build-note">Mission briefings show the final accepted build. More choices are in Skill Tree and Mastery.</p>
     {!briefName?<div className="ssm-deploy"><button className="t-btn t-btn-primary" disabled={editBlocked} onClick={()=>void useBattleStore.getState().openPersonalDefense()}><Shield size={18}/> DEPLOY YOUR SQUAD <ArrowRight size={17}/></button><small>Personal 14×11 Defense practice · no rewards. Choose teammates on the deployment screen.</small></div>:<div className="ssm-deploy"><button type="button" className="t-btn t-btn-primary" onClick={onBack}>RETURN TO MISSION BRIEFING <ArrowRight size={17}/></button></div>}
     {personalError?<p role="alert" className="ssm-lock">{personalError}</p>:null}
     <button type="button" className="ssm-refresh" onClick={refreshAccount} disabled={storePending||saving||loading||blockedRun}><RefreshCw size={15}/> Refresh confirmed account loadout</button>
