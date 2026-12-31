@@ -9,7 +9,7 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 const PROFILE={
   "tactical-ops-src/ui/defenseResultsExperience.css":{"sha256":"29b6e48dcc3ad192caf7b0048c2f448c13782c72706cf367510042fae79eeaf5","eol":"LF"},
   "tactical-ops-src/ui/signalAtlas/specializationAtlas.css":{"sha256":"f956612ca9746ca39e21dd96abe5e00e94c750ffecbb387be8ea670a624023af","eol":"LF"},
-  "tactical-ops-src/ui/canonicalSquadManagement.css":{"sha256":"a6788e5d4d4823830f2bf188d93da7e1eac6c19689e5c449f719c310ba676d3d","eol":"LF"},
+  "tactical-ops-src/ui/canonicalSquadManagement.css":{"sha256":"4d9763c4df324cadf3a53a80bad0d76b6315e53877e497129f14f29d421458b5","eol":"LF"},
   "tactical-ops-src/ui/combatFxV2/tacticalFxV2.css":{"sha256":"1d730832630da7c5c512dca74fd4f62eb01d132b6e379ce1f4482e6352120be9","eol":"LF"},
   "tactical-ops-src/ui/battlefieldPresence.css": {"sha256":"17a50bb7f32d7bf3da4407cf5ab8085ee782ff06ae2a211e2a80baafc6350175","eol":"LF"},
   "tactical-ops-src/ui/intentCounterChoice.css": {"sha256":"0a0c195e4b8587ca9056cc40881111b08cd43ad3f38acd1e2f28e52bf1a29484","eol":"LF"},
@@ -117,7 +117,7 @@ export function finalRcCssPlugin(root){
 }
 export function verifyFinalRcRuntime(root){
  for(const [path,hash] of Object.entries({
-  'js/tactical_ops.js':'23e11a529f0d0c6ab6b8948390d8968694d3359d8010bcd72bf33631a7e04ca2',
-  'js/boot_loaders.js':'76323cdd192a52b53151666fa5bb74eb1950b714a12a787645f9a1b7378f50c8'
+  'js/tactical_ops.js':'c42bf5ac1abaec6c4a14f3a87c8fa8775cc5378064d4e5d29a30930f2bb59cd2',
+  'js/boot_loaders.js':'e061da82b689791b2714da3803888c2158e9701e98a09d6d8892bed9c083b26f'
  }))if(sha(readFileSync(resolve(root,path)))!==hash)throw Error('STOP: runtime differs from reviewed production acceptance '+path);
 }

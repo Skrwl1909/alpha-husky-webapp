@@ -42,12 +42,6 @@
 #tacticalOpsRoot .ssm-section-label{display:flex;align-items:baseline;justify-content:space-between;gap:5px;border-bottom:1px solid #355566;padding:1px 1px 5px}
 #tacticalOpsRoot .ssm-section-label strong{font-size:13px;color:#d7e8ee}
 #tacticalOpsRoot .ssm-section-label span{font-size:10px;color:var(--ssm-muted);text-align:right}
-#tacticalOpsRoot .ssm-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
-#tacticalOpsRoot .ssm-slots button{display:grid;justify-items:center;align-content:start;position:relative;gap:3px;padding:7px 3px;background:#102331;border:1px solid var(--ssm-line);border-radius:5px;color:#c8dfe9;min-height:72px}
-#tacticalOpsRoot .ssm-slots button[aria-pressed=true]{background:#253b41;border-color:#dfbf85}
-#tacticalOpsRoot .ssm-slots img{width:29px;height:29px;object-fit:contain}
-#tacticalOpsRoot .ssm-slots small{font-size:9px;color:#9cbaca}
-#tacticalOpsRoot .ssm-slots strong{font-size:10px;line-height:1.1;text-align:center}
 #tacticalOpsRoot .ssm-skill-detail{padding:9px;display:grid;gap:8px;border:1px solid var(--ssm-line);background:linear-gradient(140deg,#172d3a,#0c1b25);border-radius:6px}
 #tacticalOpsRoot .ssm-skill-detail-head{display:flex;align-items:center;gap:7px}
 #tacticalOpsRoot .ssm-skill-detail-head>img{width:35px;height:35px;object-fit:contain}
@@ -104,9 +98,6 @@
 #tacticalOpsRoot .ssm-stats strong{font-size:17px}
 #tacticalOpsRoot .ssm-unit>small,#tacticalOpsRoot .ssm-section-label span{font-size:11px;color:#b6cdd7}
 #tacticalOpsRoot .ssm-section-label strong{font-size:15px}
-#tacticalOpsRoot .ssm-slots button{min-height:76px;padding:8px 4px}
-#tacticalOpsRoot .ssm-slots small{font-size:11px}
-#tacticalOpsRoot .ssm-slots strong{font-size:12px;line-height:1.16}
 #tacticalOpsRoot .ssm-skill-detail{padding:11px;gap:11px}
 #tacticalOpsRoot .ssm-skill-detail-head>img{width:40px;height:40px;flex:none}
 #tacticalOpsRoot .ssm-skill-detail-head h4{font-size:18px;line-height:1.1}
@@ -140,3 +131,23 @@
  #tacticalOpsRoot .ssm-skill-detail-body{grid-template-columns:minmax(89px,40%) minmax(0,1fr);gap:7px}
  #tacticalOpsRoot .ssm-tabs button{font-size:10px;gap:3px}
 }
+
+/* Shared roster: one tap to select any confirmed fighter or ability.
+   Roster membership is not a deployed squad until the briefing supplies IDs. */
+#tacticalOpsRoot .ssm-roster{display:grid;grid-template-columns:1fr;gap:5px}
+#tacticalOpsRoot .ssm-roster-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px;background:linear-gradient(120deg,#172f3d,#0b1c29);padding:4px;border:1px solid #355566;border-radius:6px;min-width:0}
+#tacticalOpsRoot .ssm-roster-row[data-selected=true]{border-color:#e0c08a;box-shadow:inset 0 0 0 1px #cda96c50}
+#tacticalOpsRoot .ssm-roster-row .ssm-roster-member{display:flex;align-items:center;justify-content:flex-start;gap:7px;text-align:left;background:none;border:0;box-shadow:none!important;padding:1px;min-width:0}
+#tacticalOpsRoot .ssm-roster-row .ssm-portrait{width:43px;flex:0 0 43px}
+#tacticalOpsRoot .ssm-member-copy{display:grid;gap:3px;min-width:0}
+#tacticalOpsRoot .ssm-member-copy strong{text-align:left;white-space:normal;overflow-wrap:anywhere;line-height:1.1;font-size:13px}
+#tacticalOpsRoot .ssm-member-copy small{font-size:10px;color:#bdd5dc;line-height:1.13}
+#tacticalOpsRoot .ssm-member-copy .ssm-deployment-status{font-size:10px;color:#e9cf97;line-height:1.05}
+#tacticalOpsRoot .ssm-roster-row[data-deployed=false] .ssm-deployment-status{color:#9ab2bf}
+#tacticalOpsRoot .ssm-row-skills{display:flex;align-items:center;justify-content:flex-end;gap:3px}
+#tacticalOpsRoot .ssm-row-skills button{display:grid;place-items:center;min-height:44px;min-width:44px;padding:2px;gap:0;background:#0a1c29;border:1px solid #355566;border-radius:4px;color:#b8dce5}
+#tacticalOpsRoot .ssm-row-skills img{width:27px;height:27px;object-fit:contain}
+#tacticalOpsRoot .ssm-row-skills small{font-size:10px;line-height:1;color:#bdd5dc}
+#tacticalOpsRoot .ssm-row-skills button[aria-pressed=true]{border-color:#dfbf85;background:#263d47;box-shadow:none}
+#tacticalOpsRoot .ssm-row-unknown{font-size:10px;color:#9ab2bf;text-align:right}
+@media(min-width:390px){#tacticalOpsRoot .ssm-roster-row .ssm-portrait{width:46px;flex-basis:46px}#tacticalOpsRoot .ssm-row-skills button{min-width:44px}#tacticalOpsRoot .ssm-row-skills img{width:31px;height:31px}}

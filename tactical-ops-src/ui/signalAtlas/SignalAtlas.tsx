@@ -10,7 +10,6 @@ import { useBattleStore } from "../../store/battleStore";
 import { HERO_PATHS, HERO_SKILLS, UPGRADES, type Discipline, type HeroId } from "../../data/playerGrowth";
 import { getSkill } from "../../data/skills";
 import {TreeEquipmentBranches} from "./TreeEquipmentBranches";
-import {SkillTreeTrainingLink} from "./SkillTreeTrainingLink";
 import { UNIT_DEFS } from "../../data/units";
 import { tacticalActionImageForSkill } from "../tacticalActionIcons";
 import { tacticalEmblemFor } from "../tacticalEmblems";
@@ -400,8 +399,7 @@ export function LegacySignalAtlas({ onClose, onOpenLoadout, onOpenMastery, targe
       <button type="button" className="tsa-nav-sync" onClick={()=>void refresh()} disabled={unavailable} aria-label="Refresh Tactical Ops">↻ SYNC</button>
     </div>
     <TreeEquipmentBranches key={heroId} heroId={heroId} readOnly={readOnly}/>
-  <SkillTreeTrainingLink key={"training:"+heroId} heroId={heroId} readOnly={readOnly}/>
-    {!embedded&&!doctrineStage&&<button type="button" className="tsa-doctrine-jump" data-lunge-jump="legacy" onClick={openLungeSpecialization} disabled={unavailable}><span><b>CNC · HEAVY / WIDE LUNGE</b><small>PURSUER · LUNGE RANK I · 0 POINTS TO SWITCH</small></span><span aria-hidden="true">↗</span></button>}
+    {!embedded&&heroId==="ally-02"&&!doctrineStage&&<button type="button" className="tsa-doctrine-jump" data-lunge-jump="legacy" onClick={openLungeSpecialization} disabled={unavailable}><span><b>CNC · HEAVY / WIDE LUNGE</b><small>PURSUER · LUNGE RANK I · 0 POINTS TO SWITCH</small></span><span aria-hidden="true">↗</span></button>}
     {view==="atlas" && alpha ? <div className="tsa-alpha-overview" aria-label="Alpha Overview">
       {forge}
       <p className="tsa-path-explain">{PATH_EXPLANATIONS[chosenPath]} {hero?.discipline

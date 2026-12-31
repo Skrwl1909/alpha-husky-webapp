@@ -1,3 +1,4 @@
+import {SquadBriefLineup} from "./DefenseSquadDock";
 import {CanonicalSquadManagement,canonicalSquadManagerEnabled} from "./CanonicalSquadManagement";
 import {defenseChallengeEnabled,challengeProgress,stages as defenseChallengeStages} from "../data/defenseChallenge";
 import {DefenseResultsExperience,defenseResultsV2Enabled} from "./DefenseResultsExperience";
@@ -1403,6 +1404,21 @@ function Brief({careerOrigin,onCareerBack,onReviewMastery}:{careerOrigin:CareerR
   const squadPreview = recoverChoiceRequired ? allies.filter(def => def.defId === "alpha") : allies;
   // Render the exact server-accepted roster and skills, including any immutable run snapshot.
   const previewGrowth = resuming ? acceptedBuild?.playerGrowth : ["field-relay-hold","field-squad-survival"].includes(mission?.missionId||"") ? relayHoldDraftGrowth(playerGrowth,progression,mission?.missionId) : playerGrowth;
+  // The new combined lineup is a confirmed draft only when existing mission
+  // selection accepts these IDs. Never label fallback spawns as deployed or
+  // infer a saved run's locked skills from the account's current selectors.
+  const validSelectedSpawns=mission?missionSpawnsForSquad(mission,selectedSquadIds,rosterPet,selectedApproach):null;
+  const briefRosterIds=resuming?acceptedBuild?.squadIds:validSelectedSpawns?selectedSquadIds:undefined;
+  const briefRosterUnits=briefRosterIds?briefRosterIds.flatMap(id=>{const def=allies.find(u=>u.defId===id);return def?[def]:[]}):[];
+  const briefLineupRows=briefRosterIds&&briefRosterUnits.length===briefRosterIds.length?briefRosterUnits.map(def=>{
+    let skills:ReturnType<typeof getSkill>[]|undefined;
+    if(!resuming&&!replayPick&&progressionStatus==="ready"&&!progressionError)try{
+      skills=def.skillIds.map(id=>resolveGrowthSkill(getSkill(id),growthHero(previewGrowth,def.defId)));
+    }catch{skills=undefined;}
+    return {unit:def,skills};
+  }):[];
+  const reviewBriefUnit=(id:string)=>{setLoadoutUnit(id);setBriefTab("loadout");};
+
   const frozenPet = resuming ? acceptedBuild?.combatProfileV2?.pet : null;
   const loadoutSpawns = briefTab === "loadout" && mission
     ? missionSpawnsForSquad(mission, selectedSquadIds, frozenPet || equippedPet, selectedApproach)
@@ -1514,7 +1530,7 @@ function Brief({careerOrigin,onCareerBack,onReviewMastery}:{careerOrigin:CareerR
       </button>}
     </div>
   );
-  if(canonicalSquadManagerEnabled()&&progression?.personalSquadDefenseV1===true&&accountLoadoutOpen)return <div className="t-fill"><Background dim={0.58}/><div className="t-brief t-deployment"><CanonicalSquadManagement initialUnit={loadoutUnit} briefName={title} onBack={()=>setAccountLoadoutOpen(false)}/></div></div>;
+  if(canonicalSquadManagerEnabled()&&progression?.personalSquadDefenseV1===true&&accountLoadoutOpen)return <div className="t-fill"><Background dim={0.58}/><div className="t-brief t-deployment"><CanonicalSquadManagement initialUnit={loadoutUnit} briefName={title} deployedIds={briefRosterIds} onBack={()=>setAccountLoadoutOpen(false)}/></div></div>;
   return (
     <div className="t-fill">
       <Background dim={0.58} />
@@ -1592,6 +1608,7 @@ function Brief({careerOrigin,onCareerBack,onReviewMastery}:{careerOrigin:CareerR
             </div> : null}
             {mission?.objective?.type==="INTERCEPT" && mission.objective.screenedEscape ? <p className="t-deploy-resume" data-intercept-formation="2"><b>SCREENED COURIER · FORMATION LOCKED</b><br />Rally and pursue for tempo, or use a mobile chase to limit exposure. A southern exit blockade buys time but commits a defender.</p> : mission?.missionId==="field-relay-intercept" && !resuming ? <p className="t-deploy-resume">Lock your squad to review server-confirmed conditions before combat. No turn begins during review.</p> : null}
           </div>
+          {briefLineupRows.length?<SquadBriefLineup rows={briefLineupRows} petRole={missionPetRole} locked={Boolean(resuming)} onReview={reviewBriefUnit}/>:null}
           {deployActions}
           {purpose ? <details className="t-mission-extra t-brief-details" aria-label="Mission outcome and recording">
             <summary>DETAILS</summary>
@@ -1624,14 +1641,14 @@ function Brief({careerOrigin,onCareerBack,onReviewMastery}:{careerOrigin:CareerR
             {resuming ? <span>{"RESUMING SAVED RUN"}</span> : null}
           </div>
 
-          <div className="t-squad-preview t-squad-preview-v29" aria-label="Selected squad">
-            {squadPreview.map(def => (
+          {briefLineupRows.length?<SquadBriefLineup rows={briefLineupRows} petRole={missionPetRole} locked={Boolean(resuming)} onReview={reviewBriefUnit}/>:<div className="t-squad-preview t-squad-preview-v29" aria-label="Selected squad">
+            {(mission?squadPreview.filter(def=>selectedSquadIds.includes(def.defId)):squadPreview).map(def => (
               <div key={def.defId}>
                 {def.defId === "alpha" ? <CommanderPortrait fallbackUrl={def.portrait} /> : <img src={def.portrait} alt="" />}
                 <span>{def.defId === "ally-02" ? "CNC" : def.role === "companion" ? "PET" : def.name}</span>
               </div>
             ))}
-          </div>
+          </div>}
 
           {acceptedPower ? <section className="t-run-power" aria-label="Server-confirmed combat power" data-power-source={acceptedPower.source === "meaningful-power" ? "accepted-meaningful-power" : "accepted-v3"}>
             <div className="t-run-power-head">
