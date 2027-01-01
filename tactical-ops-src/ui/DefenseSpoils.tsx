@@ -46,5 +46,5 @@ export function DefenseSpoils({receipt,practice=false,demo=false,turnBased=false
 /** Preview only, from the server's current active content contract. */
 export function DefenseNextContent({offers}:{offers?:DefenseContentOffer[]}) {
   const next=offers?.[0];
-  return next?<div className="dr-confirmed-spoils" aria-label="Upcoming first-clear item" style={{display:"flex",alignItems:"center",gap:8,padding:8}}><img src={next.image} alt="" width={40} height={40} loading="lazy" decoding="async"/><div><strong>Stage {next.stage} · {next.name}</strong><small style={{display:"block"}}>First clear{next.requiresNotOwned?" · if not already owned":""}</small></div></div>:null;
+  return next?<div aria-label="Upcoming first-clear item" style={{display:"flex",alignItems:"center",gap:8,padding:"8px 0",borderTop:"1px solid rgba(194,157,92,.25)"}}><img src={next.image} alt="" width={40} height={40} loading="lazy" decoding="async"/><div><small className="t-rns-kicker" style={{display:"block"}}>Upcoming reward · not earned yet</small><strong>Stage {next.stage} · {next.name}</strong><small style={{display:"block"}}>First clear only{next.requiresNotOwned?" · if not already owned":""}</small></div></div>:null;
 }
