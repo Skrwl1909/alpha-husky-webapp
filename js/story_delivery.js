@@ -1551,6 +1551,21 @@
       if(destination!=="tactical" || !acceptedTacticalRun() || !global.Missions?.tacticalAccess?.(gatherInputs())) return false;
       return global.Missions.openTacticalOps({hubActivity:true});
     },
+    // Home-only, read-only next reward cue from a server-confirmed Field Ops opportunity.
+    // Amounts remain in War Table/receipt, so a changed economy cannot stale this label.
+    getHomeTacticalCue: function () {
+      syncReturnActor();
+      if (!returnReady || returnPromise || returnIssue || nextMoveState.foundationStale || acceptedTacticalRun()) return "";
+      const f = nextMoveState.foundation, field = f?.fieldOps, board = field?.board;
+      const mission = "field-relay-recovery";
+      const supply = field?.firstRecoverySupplyMissionId === mission || field?.firstUpgradeSupplyMissionId === mission;
+      const authority = (f?.operationAuthority?.version === 1 && Array.isArray(f.operationAuthority.missionIds) &&
+        f.operationAuthority.missionIds.includes(mission)) || f?.vnextStartAvailable === true;
+      if (f?.completed === true && supply && authority && board?.reportVersion === 3 &&
+          Number.isFinite(board.nextRotationAt) && board.nextRotationAt * 1000 > Date.now() &&
+          global.Missions?.tacticalAccess?.(gatherInputs())) return "Relay Recovery · first supply available";
+      return API.getHubTacticalContext();
+    },
     getHubTacticalContext: function () {
       if (!returnReady || returnPromise) return "";
       if (acceptedTacticalRun()) return "Saved operation ready to resume";

@@ -221,8 +221,10 @@ function renderRow(model, row, view, navigate) {
   } else {
     offers=model.offersForReward(row.id);
     const bits=[label(row.kind), row.rarity].filter(Boolean);
-    if (row.quantity!==null) bits.push(`Qty ${row.quantity}`);
-    else if (ITEM_KINDS.has(row.kind)||COSMETIC_KINDS.has(row.kind)) bits.push(ownership(row));
+    if (ITEM_KINDS.has(row.kind)||COSMETIC_KINDS.has(row.kind)) {
+      bits.push(ownership(row));
+      if (row.quantity!==null && row.quantity>1) bits.push(`Qty ${row.quantity}`);
+    } else if (row.quantity!==null) bits.push(`Qty ${row.quantity}`);
     main.append(el("small","rg-sub",bits.join(" · ")));
     const paths=acquisitionSummary(model,offers);
     if (paths.names.length && row.status!=="preview_only") {

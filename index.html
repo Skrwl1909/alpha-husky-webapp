@@ -27,6 +27,28 @@
   <link rel="preload" as="image" href="mission_board.webp">
   <link rel="prefetch" href="/dust.png" as="image">
 
+  <style id="ah-home-tactical-gateway-style">
+  #hubBack.ah-living-hero-v1[data-home-view=hero] .lh-first-view:has(.lh-tactical-gateway:not([hidden])) .lh-hero-stage {
+    flex-basis:clamp(190px,calc(100cqh - 176px - var(--lh-compact-sky,62px)),500px);
+  }
+  #hubBack.ah-living-hero-v1 .lh-tactical-gateway {
+    flex:0 0 auto; position:relative; z-index:2; width:calc(100% - 24px); min-height:66px;
+    margin:4px 12px 10px; padding:10px 13px; display:grid; grid-template-columns:auto minmax(0,1fr) auto;
+    align-items:center; gap:12px; text-align:left; font:inherit; color:#f2f0e7;
+    background:linear-gradient(105deg,#0c232c,#182b32 60%,#273335);
+    border:1px solid #c1a468; border-radius:7px; box-shadow:0 3px 14px #05101588;
+  }
+  #hubBack.ah-living-hero-v1 .lh-tactical-gateway[hidden] {display:none!important}
+  #hubBack.ah-living-hero-v1 .lh-tactical-gateway .ahn-glyph {width:32px;height:32px;flex:none}
+  #hubBack.ah-living-hero-v1 .lh-tactical-gateway strong {display:block;font-size:18px;line-height:1.12;font-weight:800;letter-spacing:.025em}
+  #hubBack.ah-living-hero-v1 .lh-tactical-gateway small {display:block;margin-top:4px;font-size:12px;line-height:1.2;color:#d4dfe1;overflow-wrap:anywhere}
+  #hubBack.ah-living-hero-v1 .lh-tactical-gateway [data-lh-command-arrow] {font-size:28px;color:#e8c484;line-height:1}
+  #hubBack.ah-living-hero-v1 .lh-tactical-gateway:focus-visible {outline:2px solid #e8c484;outline-offset:2px}
+  #hubBack.ah-living-hero-v1 .lh-tactical-gateway[data-mode=resume] {border-color:#68d3d2}
+  #hubBack.ah-living-hero-v1 .lh-tactical-gateway[data-mode=resume] [data-lh-command-arrow] {color:#8ce8e5}
+  #hubBack.ah-living-hero-v1 .lh-first-view:has(.lh-tactical-gateway[data-mode=resume]:not([hidden])) .aws-signal[data-kind=resume] {display:none}
+  @media(max-width:350px){#hubBack.ah-living-hero-v1 .lh-tactical-gateway {gap:9px;padding-inline:10px}#hubBack.ah-living-hero-v1 .lh-tactical-gateway strong{font-size:16px}}
+  </style>
   <style>
   /* Telegram theme + bezpieczne fallbacki */
   :root { color-scheme: var(--tg-color-scheme, dark); }
@@ -6924,7 +6946,12 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
             <span class="lh-character-hint" aria-hidden="true">Character <b>›</b></span>
           </button>
         </div>
-      <section data-adaptive-signal class="aws-signal" aria-label="World signal" data-kind="calm" hidden>
+      <button class="lh-tactical-gateway" type="button" data-lh-tactical-gateway data-mode="browse" data-action="tactical_ops" hidden>
+        <span class="ahn-glyph ahn-glyph--tactical-ops" aria-hidden="true"></span>
+        <span><strong data-lh-command-title>Open War Table</strong><small data-lh-command-detail>Tactical Ops · prepare your squad</small></span>
+        <span data-lh-command-arrow aria-hidden="true">›</span>
+      </button>
+      <section data-adaptive-signal class="aws-signal"  aria-label="World signal" data-kind="calm" hidden>
         <img alt="" width="32" height="32" hidden>
         <div class="aws-copy"><small data-aws-kicker></small><strong data-aws-title></strong><span data-aws-detail></span></div>
         <button type="button" data-aws-action></button>
@@ -13577,7 +13604,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 <script>document.write('<script src="js/field_record.js?hero-final=1&service=1&profile-nav=1&v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
 <script src="js/mailbox.js?v=hero-p0-field-defense-report-v1-command-hub-v4-heart-v1-field-guides-v1"></script>
 <script>document.write('<script src="js/campaign.js?v=hero-identity-final-startup-' + encodeURIComponent(window.WEBAPP_VER + "-archive-honors-v1") + '"><\/script>');</script>
-<script>document.write('<script src="js/story_delivery.js?v=hero-objective4-impact-adaptive-v2-startup2-runtime1-' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1-career-goal-v1') + '"><\/script>');</script>
+<script>document.write('<script src="js/story_delivery.js?v=hero-objective4-impact-adaptive-v2-startup2-runtime1-' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1-career-goal-v1-home-gateway-v1') + '"><\/script>');</script>
 <script src="/js/updates.js?v=home-parity-v1"></script>
 <link rel="stylesheet" href="/css/phantom_echo.css?v=pe-p0a-1">
 <script src="js/pet_sprite.js?v=living-frostbound-motion-v6-visible-v2-base-icy-v1"></script>
@@ -14059,7 +14086,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
 </script>
   
 <script>document.write('<script src="/js/living_world.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '"><\/script>');</script>
-<script>document.write('<script src="/js/hub_premium.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-first-impression-v1-field-guides-v1-living-hero-v1-chamber-v1-identity-final-adaptive-atmosphere-parity-v2-impact-preflight1-runtime1"><\/script>');</script>
+<script>document.write('<script src="/js/hub_premium.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-first-impression-v1-field-guides-v1-living-hero-v1-chamber-v1-identity-final-adaptive-atmosphere-parity-v2-impact-preflight1-runtime1-home-gateway-v1"><\/script>');</script>
 <script defer src="/js/living_hero_home_v1.js?v=lh-prod-v2-quality-settings-v1"></script>
 <script type="module" src="/js/hero_atmosphere.mjs?v=2"></script>
 <script>
@@ -14075,7 +14102,7 @@ document.getElementById('qClose')?.addEventListener('click', () => {
   document.head.append(style);
 })();
 </script>
-<script>document.write('<script src="/js/reward_guide_shell.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-p3c2-loot-authority-v1-acquisition-pet-routes-v1"><\/script>');</script>
+<script>document.write('<script src="/js/reward_guide_shell.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-p3c2-loot-authority-v1-acquisition-pet-routes-v2"><\/script>');</script>
 <script>document.write('<script src="/js/home_nav.js?v=hero-functional-parity-v2-arena-engagement-v1-pet-entry-v1-settings1-' + encodeURIComponent(window.WEBAPP_VER) + '-first-impression-v1"><\/script>');</script>
 <script>document.write('<script src="/js/discovery_guide.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-first-impression-v1') + '"><\/script>');</script>
 <script>document.write('<script src="/js/scout_guide.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-active-mission-coherence1') + '"><\/script>');</script>

@@ -318,6 +318,29 @@
     list.after(toggle);
     paint();
   }
+  // Read-only gateway, scoped to the canonical refreshed return projection.
+  // The existing navigation owns all actual admission and resume behaviour.
+  function paintHomeTacticalGateway() {
+    const node = $("[data-lh-tactical-gateway]", root);
+    if (!node) return;
+    // Operational kill switch (default enabled). No stored preference or service.
+    if (window.__AH_HOME_TACTICAL_GATEWAY_V1__ === false) {
+      node.hidden = true; node.dataset.mode = "browse"; node.dataset.action = "tactical_ops"; return;
+    }
+    const story = window.StoryDelivery;
+    const canonical = signalConfirmed && signalActor === actor() ? story?.hubAdaptiveContext?.() : null;
+    const confirmed = canonical?.confirmed && !canonical.freshness;
+    const resume = confirmed && canonical.kind === "resume" && canonical.destination === "tactical";
+    const onboarding = confirmed && canonical.kind === "onboarding";
+    node.hidden = !!onboarding; // preserve the player's actual first-session objective
+    node.dataset.mode = resume ? "resume" : "browse";
+    if (resume) node.removeAttribute("data-action"); else node.dataset.action = "tactical_ops";
+    const title = node.querySelector("[data-lh-command-title]");
+    const detail = node.querySelector("[data-lh-command-detail]");
+    if(title) title.textContent = resume ? "Resume operation" : "Open War Table";
+    if(detail) detail.textContent = resume ? canonical.detail :
+      (confirmed ? (typeof story?.getHomeTacticalCue === "function" ? story.getHomeTacticalCue() : story?.getHubTacticalContext?.()) || "Tactical Ops · prepare your squad" : "Tactical Ops · prepare your squad");
+  }
   function syncStoryPriority() {
     if (!root) return;
     const story = $("#hubStoryRoot", root);
@@ -325,6 +348,7 @@
       && String(story.textContent || "").trim().length > 0;
     root.classList.toggle("ahp-has-story", hasStory);
     paintV4Objective(story);
+    paintHomeTacticalGateway();
     if (v4()) {
       const context = window.StoryDelivery?.getHubTacticalContext?.();
       setText("#ah4OpsContext", context || "Turn-based squad tactics");
@@ -478,6 +502,7 @@
     // The authenticated shell may open before deferred CTA/Campaign/Story
     // initialization. That is pending, not a network or session error.
     if (!window.__storyDeliveryInited || !owner || !window.__ahBootDefer?.ready) {
+      paintHomeTacticalGateway();
       signalStatus("loading");
       return Promise.resolve(false);
     }
@@ -485,6 +510,7 @@
       signalActor = owner; signalConfirmed = false; signalInFlight = null;
       ++syncToken;
       window.StoryDelivery?.hubObjectiveState?.(); // Clear stale account DOM before showing a new objective.
+      paintHomeTacticalGateway();
     }
     if (signalInFlight) return signalInFlight;
     const seq = ++syncToken;
@@ -657,6 +683,20 @@
     wireDockBadges();
     root.addEventListener("pointerdown", touchFeedback, {passive:true});
     root.addEventListener("click", (event) => {
+      const gateway = event.target.closest("[data-lh-tactical-gateway]");
+      if (gateway?.dataset.mode === "resume" && root.contains(gateway)) {
+        event.preventDefault(); event.stopPropagation();
+        if (gateway.disabled) return;
+        const owner = actor();
+        gateway.disabled = true;
+        Promise.resolve(window.StoryDelivery?.openAdaptiveResume?.("tactical",
+          () => actor() === owner && isOpen() && root.dataset.homeView === "hero" && !root.inert))
+          .catch(() => false).finally(() => {
+            gateway.disabled = false;
+            if (isOpen()) void syncCanonicalSignal();
+          });
+        return;
+      }
       const retry = event.target.closest("[data-hub-retry]");
       if (retry) { void syncCanonicalSignal(); return; }
       const opener = event.target.closest("[data-hub-open-systems]");
@@ -701,6 +741,7 @@
       if (actor() !== signalActor) {
         const compact = $("[data-pack-legacy=compact]",root);
         if (compact) { compact.hidden=true; compact.replaceChildren(); }
+        paintHomeTacticalGateway();
         void syncCanonicalSignal();
       }
       paintV4Header();
