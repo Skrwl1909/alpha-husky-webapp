@@ -167,11 +167,14 @@ export function DefenseResultsExperience({view,kit,integrityMax,label,progress,p
     const end=view.battle.units.find(v=>v.id===u.id);
     const ratio=end?Math.max(0,Math.min(1,end.hp/end.maxHp)):0;
     const {control,support}=classifyCasts(c.casts);
+    // A trial build can finish without activating its selected alternative.
+    // Show the observed zero casts, without guessing why it did not trigger.
+    const unusedTrials=label.includes("SPECIALIZATION TRAINING")?u.skillIds.filter(id=>id.endsWith("-training-v1")&&!c.casts[id]):[];
     return <article key={u.id} className="dr-unit">
      <CanonicalUnitPortrait unitId={u.defId} fallbackUrl={u.portrait||u.sprite} identity={identity} loan={!identity}/>
      <div className="dr-unit-info"><div><strong>{u.name}</strong><small><Heart aria-hidden="true" size={10}/> {Math.round(ratio*100)}%</small></div><div className="dr-unit-metrics">
       <span>{fmt(c.directDamage)} DMG</span><span>{c.directStops} STOP</span><span>{control} CTRL</span><span>{support} SUP</span>{(c.effectiveHeal??0)>0?<span>{fmt(c.effectiveHeal??0)} HEAL</span>:null}{(c.guardianSaved??0)>0?<span>{fmt(c.guardianSaved??0)} BLOCKED</span>:null}
-     </div></div>
+     </div>{unusedTrials.map(id=><small key={id} data-unused-training-skill={id} style={{color:"#b7c5c9",lineHeight:1.35}}>{getSkill(id).name} · not activated</small>)}</div>
     </article>
    })}
   </div>

@@ -103,7 +103,7 @@ export function acquisitionSummary(model, offers) {
 
 const destinationLabels = {
   "war-table":"Open War Table", quests:"Open Quest Board",
-  shop:"Open Shop", adopt:"Open Adoption Center", "my-pets":"Open My Pets", forge:"Open Forge", "moon-lab":"Open Moon Lab", skins:"Open Skins", badges:"Open Badge Wall"
+  shop:"Open Shop", adopt:"Open Adoption Center", "my-pets":"Open The Pack", forge:"Open Forge", "moon-lab":"Open Moon Lab", skins:"Open Wardrobe · Skins", badges:"Open Wardrobe"
 };
 
 export function guideResults(model, {view="rewards",query="",category="all",owned="all"} = {}) {

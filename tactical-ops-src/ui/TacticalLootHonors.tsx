@@ -90,7 +90,7 @@ function EquipmentCard({drop,featured=false}:{drop:EquipmentGrant;featured?:bool
       <h3>{drop.name}</h3>
       <Stats drop={drop}/>
       <button className="t-btn" type="button" disabled={!open} onClick={() => open?.(drop.itemId)}>
-        {open ? "INSPECT IN INVENTORY" : "VIEW IN INVENTORY WHEN AVAILABLE"} <ArrowRight aria-hidden="true" />
+        {open ? "INSPECT IN ARMORY" : "VIEW IN ARMORY WHEN AVAILABLE"} <ArrowRight aria-hidden="true" />
       </button>
     </div>
   </article>;
@@ -103,8 +103,8 @@ function PrestigeCard({grant,featured=false}:{grant:PrestigeGrant;featured?:bool
     : grant.type === "frame" && openFrames ? openFrames
     : grant.type === "skin" && openSkins ? openSkins
     : openProfile;
-  const destination = inBadgeWall && openBadges ? (grant.type === "badge" ? "VIEW BADGE" : "OPEN COLLECTION")
-    : grant.type === "frame" && openFrames ? "OPEN PROFILE FRAMES"
+  const destination = inBadgeWall && openBadges ? (grant.type === "badge" ? "VIEW WARDROBE BADGE" : "OPEN WARDROBE")
+    : grant.type === "frame" && openFrames ? "OPEN WARDROBE · FRAMES"
     : grant.type === "skin" && openSkins ? "OPEN WARDROBE" : "VIEW PROFILE";
   return <article className="t-loot-prestige" data-rarity={grant.rarity} data-featured={featured?"yes":undefined} data-unlock-type={grant.type} aria-label={labels[grant.type]+": "+grant.name}>
     {grant.type==="title"&&!definition?.image&&!grant.imageUrl
@@ -123,7 +123,7 @@ export function OraclePrestigeReveal({award}:{award:OraclePrestigeAward}) {
     <SpoilsHeading title="CAMPAIGN HONOR" note="Dead Relay · verified prestige"/>
     <div className="t-loot-unlocks"><PrestigeCard featured grant={{grantId:award.grantId,type:"frame",id:"oracle_signal",
       name:"Oracle Signal",rarity:"legendary",imageUrl:"https://res.cloudinary.com/dnjwvxinh/image/upload/v1775812669/frames/oracle_signal.webp"}}/></div>
-    <p className="t-loot-replayed">COSMETIC ONLY · Equip in Profile Frames. Awarded once per account.</p>
+    <p className="t-loot-replayed">COSMETIC ONLY · Equip in Wardrobe · Frames. Awarded once per account.</p>
   </section>;
 }
 
@@ -203,8 +203,8 @@ export function PermanentHonorReveal({honorKey}:{honorKey:PermanentHonorKey}) {
     <article className="t-loot-prestige">
       <div className="t-loot-prestige-art"><Artwork src={honor.image}/></div>
       <div className="t-loot-prestige-copy"><span className="t-loot-rarity">PERMANENT BADGE</span><h3>{honor.name}</h3>
-        <small role="status">{status==="owned"?"Owned · confirmed by the server. Weekly resets do not affect this badge.":status==="checking"?"Checking the Badge Wall…":status==="unconfirmed"?"Badge ownership not confirmed. You can try again.":status==="session"?"Session changed. Reopen your result to check this badge.":"Milestone recorded. Sync your Badge Wall to confirm ownership."}</small>
-        {status==="owned" && open ? <button type="button" className="t-btn" onClick={()=>open(honorKey)}>VIEW BADGE</button> :
+        <small role="status">{status==="owned"?"Owned · confirmed by the server. Weekly resets do not affect this badge.":status==="checking"?"Checking your Wardrobe…":status==="unconfirmed"?"Badge ownership not confirmed. You can try again.":status==="session"?"Session changed. Reopen your result to check this badge.":"Milestone recorded. Sync your Wardrobe to confirm ownership."}</small>
+        {status==="owned" && open ? <button type="button" className="t-btn" onClick={()=>open(honorKey)}>VIEW WARDROBE BADGE</button> :
           status!=="owned" && status!=="session" && read ? <button type="button" className="t-btn" disabled={status==="checking"} onClick={()=>void verify()}>SYNC BADGE WALL</button> : null}
       </div>
     </article>
@@ -297,7 +297,7 @@ export function TacticalHonorsCollection() {
     <div className="t-honors-grid">{TACTICAL_FRAMES.map(h=><HonorTile key={h.id} honor={h} state={frameLookup.get(h.id)}/>)}</div>
     {loadingFrames ? <p role="status">Checking confirmed frame ownership…</p> : frames.length < TACTICAL_FRAMES.length ? <p role="status">Some frame ownership is unavailable. Reopen the collection to check again.</p> : null}
     <p className="t-honors-intro">Cosmetic only. Equip unlocked frames in your profile; no combat power is added.</p>
-    {openFrames ? <button className="t-btn" type="button" onClick={openFrames}>OPEN PROFILE FRAMES <ArrowRight aria-hidden="true"/></button> : null}
+    {openFrames ? <button className="t-btn" type="button" onClick={openFrames}>OPEN WARDROBE · FRAMES <ArrowRight aria-hidden="true"/></button> : null}
     {openBadges ? <button className="t-btn" type="button" onClick={()=>openBadges()}>OPEN BADGE WALL <ArrowRight aria-hidden="true"/></button> : null}
   </details>;
 }

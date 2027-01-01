@@ -614,6 +614,31 @@ window.Inventory = {
   _findAvailable(ref) {
     return (this.items || []).find(item => this._gearRef(item) === String(ref)) || null;
   },
+  // Receipts carry catalog item keys, while owned gear may use instance IDs.
+  // Resolve only from the fresh authenticated read; never guess a particular copy.
+  _focusConfirmedRewardItem(key) {
+    const catalogKey = item => String(item?.item_key || item?.itemKey || item?.key || item?.item || "");
+    const exact = this._findAvailable(key);
+    const copies = (this.items || []).filter(item => catalogKey(item) === key);
+    if (copies.length <= 1 && (exact || copies.length === 1)) {
+      this.openItem(this._gearRef(exact || copies[0]));
+      return;
+    }
+    if (copies.length > 1) {
+      this._armorySlot = null;
+      this.showTab("all");
+      const refs = new Set(copies.map(item => this._gearRef(item)));
+      const first = [...document.querySelectorAll("[data-inv-item-key]")].find(tile => refs.has(tile.dataset.invItemKey));
+      first?.scrollIntoView({block:"nearest"});
+      first?.focus({preventScroll:true});
+      this._toast("Multiple copies in your Backpack. Choose one to inspect.");
+      return;
+    }
+    const worn = Object.entries(this.equippedBySlot || {}).filter(([_,item]) => item && !item.empty && (catalogKey(item) === key || this._gearRef(item) === key));
+    if (worn.length === 1) {
+      this.openItem(this._gearRef(worn[0][1]),{source:"equipped",slot:worn[0][0],actions:false,inventoryWorn:true});
+    }
+  },
 
   _equipmentReady() {
     if (this._equipmentStateUnavailable === true) throw Error("Equipment could not be verified. Refresh Inventory and retry.");
@@ -974,8 +999,8 @@ window.Inventory = {
       this.showTab(this.currentTab);
       if (scrollPane?.isConnected) scrollPane.scrollTop = previousScroll;
       // A reward handoff may inspect only an item returned by this Inventory read.
-      if (typeof focusItemKey === "string" && scrollPane?.isConnected && this.findByKey(focusItemKey)) {
-        this.openItem(focusItemKey);
+      if (typeof focusItemKey === "string" && scrollPane?.isConnected) {
+        this._focusConfirmedRewardItem(focusItemKey);
       }
       // Acknowledge ONLY after successful authenticated Inventory state read.
       try {
@@ -1065,10 +1090,15 @@ window.Inventory = {
     const markup=([slot,label])=>{
       const item=this.equippedBySlot?.[slot];
       const worn=!!item && !item.empty && !!this._gearRef(item);
+      const isInstanceId=value=>/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(String(value||""));
+      const companionName=slot==="pet" ? [item?.name,item?.petName,item?.pet_name].find(value=>typeof value==="string"&&value.trim()&&!isInstanceId(value.trim())) : "";
+      // Inventory's pet slot may contain only an instance reference. Do not
+      // display that identifier as a pet name or treat it as gear art/level.
+      const petRefOnly=slot==="pet"&&!companionName;
       const rarity=this._rarityMeta(item?.rarity);
-      const [icon,...other]=this._inventoryArtSources(item);
-      const level=this._itemLevel(item);
-      return `<button type="button" class="inv-worn-slot${worn||slot==="pet"?"":" is-empty"}" style="--inv-slot-color:${this._esc(worn ? rarity.color || rarity.border || "#89939b" : "#46515a")}" data-gear-rarity="${this._esc(rarity.key)}" data-inv-worn-slot="${slot}" aria-label="${this._esc(slot==="pet" && !worn ? "Manage companion" : label+": "+(worn?item.name||this._gearRef(item):"Empty"))}">
+      const [icon,...other]=petRefOnly ? [] : this._inventoryArtSources(item);
+      const level=petRefOnly ? 0 : this._itemLevel(item);
+      return `<button type="button" class="inv-worn-slot${worn||slot==="pet"?"":" is-empty"}" style="--inv-slot-color:${this._esc(worn ? rarity.color || rarity.border || "#89939b" : "#46515a")}" data-gear-rarity="${this._esc(rarity.key)}" data-inv-worn-slot="${slot}" aria-label="${this._esc(slot==="pet" ? (companionName ? label+": "+companionName : "Manage companion") : label+": "+(worn?item.name||this._gearRef(item):"Empty"))}">
         ${worn&&icon?`<img src="${this._esc(icon)}" alt="" decoding="async" data-inv-art-remaining="${this._esc(JSON.stringify(other))}" onerror="Inventory._recoverInventoryArt(this)">`:`<span class="inv-worn-slot-empty">${this._esc(label)}</span>`}
         ${worn&&level?`<span class="inv-worn-slot-badge">★${level}</span>`:""}
       </button>`;
@@ -1081,7 +1111,10 @@ window.Inventory = {
       <div class="inv-worn-col">${slots.slice(5).map(markup).join("")}</div></div>`;
     host.querySelectorAll("[data-inv-worn-slot]").forEach(button=>button.addEventListener("click",()=>{
       const slot=button.dataset.invWornSlot, row=this.equippedBySlot?.[slot];
-      if(slot==="pet") return window.Equipped?.open?.();
+      if(slot==="pet") {
+        if(typeof window.MyPets?.open==="function") return window.MyPets.open();
+        return window.Equipped?.open?.();
+      }
       if(row&&!row.empty&&this._gearRef(row)){
         return this.openItem(this._gearRef(row),{source:"equipped",slot,actions:false,inventoryWorn:true});
       }

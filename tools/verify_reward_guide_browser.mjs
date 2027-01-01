@@ -9,7 +9,7 @@ const read=path=>readFileSync(new URL(path,root),"utf8");
 const index=read("index.html");
 const hub=index.slice(index.indexOf('<div id="hubBack"'),index.indexOf("<!-- ✅ Character Sheet"));
 assert.match(hub,/ahn-signal-card[\s\S]*id="hubSystemsDrawer"[\s\S]*aria-label="Progression"[\s\S]*data-reward-guide-open/);
-assert.equal((hub.match(/class="ahn-node ahn-node--/g)||[]).length,6);
+assert.equal((hub.match(/class="ahn-node ahn-node--/g)||[]).length,3);
 const nav=index.slice(index.indexOf("window.AH_NAV = window.AH_NAV ||"),index.indexOf("// ✅ HOME NAV WIRING"));
 assert.match(nav,/function navCloseTop/);
 const fixture=JSON.parse(read("tools/fixtures/reward_catalog_v1.json"));
@@ -179,8 +179,8 @@ try{
     ["Signal Found","Open Quest Board","quests"],
     ["Test rotation","Open Shop","shop"],
     ["Test forge","Open Forge","forge"],
-    ["Test skins","Open Skins","skins"],
-    ["Test badges","Open Badge Wall","badges"]
+    ["Test skins","Open Wardrobe · Skins","skins"],
+    ["Test badges","Open Wardrobe","badges"]
   ]){
     await openGuide();await guide.getByRole("button",{name:"Browse sources"}).click();
     await search.fill(query);await guide.locator(".rg-summary").filter({hasText:query}).first().click();

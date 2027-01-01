@@ -271,8 +271,8 @@
 
   const upgradeMaterials = [
     ["bones", "Bones", "Confirmed payouts from eligible Field Ops"],
-    ["scrap", "Scrap", "Salvage eligible gear in Inventory"],
-    ["rune_dust", "Rune Dust", "Check the Rune Dust yield when salvaging gear in Inventory"],
+    ["scrap", "Scrap", "Salvage eligible gear in Armory"],
+    ["rune_dust", "Rune Dust", "Check the Rune Dust yield when salvaging gear in Armory"],
   ];
   const vaultBuildingId = "forgotten_tokens_vault_forge";
 
@@ -1641,12 +1641,12 @@
         </div>
       ` : `<div class="ah-small">${isMaxed ? "No further upgrades." : "No upgrade cost exposed for this piece."}</div>`}
       ${miss.length ? `<div class="ah-missing">Missing: ${esc(miss.join(", "))}</div>` : ""}
-      ${showScrapSource ? `<p class="ah-small ah-scrap-source">Salvage spare gear in Inventory or check Operations for possible Scrap rewards.${firstRustfang ? ' Check the War Table for a one-time Supply if you qualify.' : ''}</p>` : ""}
+      ${showScrapSource ? `<p class="ah-small ah-scrap-source">Salvage spare gear in Armory or check Operations for possible Scrap rewards.${firstRustfang ? ' Check the War Table for a one-time Supply if you qualify.' : ''}</p>` : ""}
     `;
     if (showScrapSource) {
       const links=el("div","ah-source-buttons");
       if (typeof window.HomeNav?.openInventory === "function") {
-        const action=el("button","","Go to Inventory");action.type="button";
+        const action=el("button","","Go to Armory");action.type="button";
         action.addEventListener("click",()=>{closeViaNav("forge-salvage-source");window.HomeNav.openInventory();});
         links.appendChild(action);
       }

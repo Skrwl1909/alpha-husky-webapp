@@ -143,7 +143,7 @@
     if (!isCurrent(s)) return;
     renderStatus("Loading Reward Guide…");
     try {
-      const { mountRewardGuide } = await import("/js/reward_guide_v1.js?v=campaign-replay-p2-loot-authority-v1-acquisition-pet-routes-v2-defense-content-v1");
+      const { mountRewardGuide } = await import("/js/reward_guide_v1.js?v=campaign-replay-p2-loot-authority-v1-acquisition-pet-routes-v2-defense-content-v1-armory-wardrobe-v1");
       if (!isCurrent(s)) return;
       s.dispose = mountRewardGuide(host, {
         apiPost: (path, body) => read(s, path, body),

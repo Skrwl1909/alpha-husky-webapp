@@ -588,7 +588,7 @@
       return frame({
         id: "S-FS-NOT-STARTED",
         situation: "A short first signal is ready.",
-        why: "This is your entry action, not a menu tour.",
+        why: "Follow the signal to recover your first gear.",
         changed: "No mark on the map yet.",
         nextLead: "First recovered gear signal",
         nextAction: "Start First Mission",

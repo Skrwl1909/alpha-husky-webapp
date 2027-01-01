@@ -29,7 +29,7 @@ export function ReplayReceiptCard({receipt}:{receipt:ReplayReceipt}){
   <RewardMaterials rewards={currencyRows(receipt.reward)} />
   {receipt.reward.shards>0?<small>+{receipt.reward.shards} targeted {receipt.reward.shards === 1 ? "shard" : "shards"} · {title(receipt.targetSlot)}</small>:null}
   {gear?<p>Equipment: {itemName(gear.itemId)} · {status}{gear.expiresAt!=null?" · collect by "+utc(gear.expiresAt):""}</p>:null}
-  {gear?.disposition === "inventory" && getHost().openInventory ? <button type="button" className="t-btn" onClick={() => getHost().openInventory?.(gear.itemId)}>INSPECT IN INVENTORY</button> : null}
+  {gear?.disposition === "inventory" && getHost().openInventory ? <button type="button" className="t-btn" onClick={() => getHost().openInventory?.(gear.itemId)}>INSPECT IN ARMORY</button> : null}
   <small>Receipt: {receipt.id}</small>
  </section>;
 }

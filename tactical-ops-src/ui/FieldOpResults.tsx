@@ -82,7 +82,7 @@ function NextForgeUpgrade() {
       </li>)}</ul>
       <button type="button" className="t-btn" onClick={() => forge.openUpgrade(upgrade.key)}>{materialsReady ? "UPGRADE IN FORGE" : "VIEW UPGRADE IN FORGE"}</button>
       {materialsKnown && !materialsReady && getHost().openRewardGuide ? <button type="button" className="t-fr-forge-inventory" onClick={() => getHost().openRewardGuide?.()}>FIND MATERIAL SOURCES <ArrowRight aria-hidden="true" /></button>
-      : inspectInventory ? <button type="button" className="t-fr-forge-inventory" onClick={() => inspectInventory()}>CHECK INVENTORY <ArrowRight aria-hidden="true" /></button> : null}
+      : inspectInventory ? <button type="button" className="t-fr-forge-inventory" onClick={() => inspectInventory()}>CHECK ARMORY <ArrowRight aria-hidden="true" /></button> : null}
     </> : <p role="status">{!forge || upgrade === "unavailable" ? "Forge details are unavailable. You can still choose your next operation."
       : upgrade === null ? "No equipped upgrade could be confirmed."
       : "Checking equipped gear and materials…"}</p>}
