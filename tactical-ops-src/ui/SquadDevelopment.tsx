@@ -11,8 +11,7 @@ import { growthHero, resolveGrowthSkill, type HeroId } from "../data/playerGrowt
 import type { FoundationProgressionState } from "../host/foundationProgression";
 import { squadGoal, squadStage, squadGoalUnavailable, type SquadGoal } from "./squadDevelopment";
 import { HERO_TITLES, availableAtlasUpgrade } from "./signalAtlas/model";
-import { SIGNAL_ATLAS_PREMIUM_ART } from "./signalAtlas/signalAtlasAssets";
-import { CommanderPortrait, IdentityImage } from "./PlayerIdentity";
+import { CommanderPortrait, CanonicalUnitPortrait } from "./PlayerIdentity";
 import { tacticalActionImageForSkill } from "./tacticalActionIcons";
 import { masteryJourney } from "./masteryPresentation";
 
@@ -23,7 +22,7 @@ const roles:Record<HeroId,{title:string;short:string;description:string;Icon:typ
   "ally-03":{title:"Squad support",short:"Support",description:"Protection, healing and pack sustain.",Icon:Shield},
 };
 const portraits:Record<HeroId,string> = {
-  alpha:SIGNAL_ATLAS_PREMIUM_ART.alphaCloseup,
+  alpha:UNIT_DEFS.alpha.portrait,
   "ally-02":UNIT_DEFS["ally-02"].portrait,
   "ally-03":"/images/tactical_ops/ally03-portrait.png",
 };
@@ -68,7 +67,6 @@ export function SquadDevelopment({chosen,onChoose,openAtlas,openMastery,openGoal
   openGoal:(goal:SquadGoal)=>void;
 }) {
   const state=useBattleStore(s=>s.progression);
-  const identity=useBattleStore(s=>s.identity);
   const ready=useBattleStore(s=>s.progressionStatus==="ready"&&!s.busy&&!s.progressionCommitPending&&!s.progressionError);
   const pet=state?.equippedPet;const ids=[...heroIds,...(pet?[`pet:${pet.id}`]:[])];
   const unitId=ids.includes(chosen)?chosen:"alpha",heroId=heroIds.find(id=>id===unitId);
@@ -95,7 +93,7 @@ export function SquadDevelopment({chosen,onChoose,openAtlas,openMastery,openGoal
           const h=heroIds.find(x=>x===id),R=h?roles[h].Icon:PawPrint;
           return <button type="button" key={id} aria-pressed={unitId===id} aria-label={name(id)} onClick={()=>onChoose(id)} data-roster-unit={id}>
             <span className="t-sq-portrait">
-              {id==="alpha"&&(identity.cosmetic?.confirmed||identity.equippedBattleSkinKey)?<CommanderPortrait fallbackUrl={portraits.alpha}/>:<IdentityImage src={h?portraits[h]:pet?.img} emptyIcon/>}
+              {id==="alpha"?<CommanderPortrait fallbackUrl={portraits.alpha}/>:<CanonicalUnitPortrait unitId={id} fallbackUrl={h?portraits[h]:pet?.img}/>}
             </span>
             <span className="t-sq-card-name"><R size={13} aria-hidden/><b>{name(id)}</b></span>
             <small>{h?roles[h].short:"Companion"}</small>

@@ -15,7 +15,7 @@ import {TreeEquipmentBranches} from "./TreeEquipmentBranches";
 import { UNIT_DEFS } from "../../data/units";
 import { tacticalActionImageForSkill } from "../tacticalActionIcons";
 import { tacticalEmblemFor } from "../tacticalEmblems";
-import { portraitFallback } from "../PlayerIdentity";
+import { CanonicalUnitPortrait } from "../PlayerIdentity";
 import { ATLAS_SECTORS, HERO_TITLES, HERO_SUBTITLES, PATH_EXPLANATIONS, availableAtlasUpgrade, getNodeView, hasActiveGrowthRun, atlasSectorPosition, type AtlasSector } from "./model";
 
 type Feedback = { kind: "success" | "error"; text: string } | null;
@@ -44,20 +44,6 @@ function v3Fallback(event: SyntheticEvent<HTMLImageElement>, fallback: string) {
   const image = event.currentTarget;
   if (image.dataset.v3Fallback || !fallback) { hideArt(event); return; }
   image.dataset.v3Fallback = "1"; image.src = fallback;
-}
-function atlasPortraitFallback(event: SyntheticEvent<HTMLImageElement>) {
-  if (event.currentTarget.dataset.fallback) { hideArt(event); return; }
-  event.currentTarget.dataset.fallback = "1"; portraitFallback(event);
-}
-function alphaPortraitFallback(event: SyntheticEvent<HTMLImageElement>) {
-  const face = event.currentTarget;
-  const source = face.previousElementSibling;
-  if (source?.hasAttribute("srcset")) {
-    source.removeAttribute("srcset");
-    face.src = UNIT_DEFS.alpha.portrait;
-    return;
-  }
-  atlasPortraitFallback(event);
 }
 const atlasArt = {...Object.fromEntries(Object.entries(SIGNAL_ATLAS_ASSETS).map(([key,src])=>[`--tsa-${key}`,`url("${src}")`])), ...atlasV3Variables} as CSSProperties;
 const alphaAtlasArt = {
@@ -347,12 +333,9 @@ export function LegacySignalAtlas({ onClose, onOpenLoadout, onOpenMastery, targe
         <div className="tsa-identity" aria-label={`${HERO_TITLES[heroId]} combat identity`}>
           <div className="tsa-identity-portrait">
             <img className="tsa-identity-bezel" src={atlasV3.core} onError={e=>v3Fallback(e,SIGNAL_ATLAS_ASSETS.coreBezel)} alt=""/>
-            {alpha ? <picture className="tsa-alpha-portrait-art">
-              <source media="(max-width: 560px)" srcSet={SIGNAL_ATLAS_PREMIUM_ART.alphaCloseup}/>
-              <img className="tsa-identity-face" src={SIGNAL_ATLAS_PREMIUM_ART.alphaFull}
-                width={768} height={768} decoding="async" onError={alphaPortraitFallback} alt=""/>
-            </picture>
-              : <img className="tsa-identity-face" src={UNIT_DEFS[heroId].portrait} onError={atlasPortraitFallback} alt=""/>}
+            {alpha ? <div className="tsa-alpha-portrait-art">
+              <CanonicalUnitPortrait className="tsa-identity-face" unitId={heroId} variant="portrait" fallbackUrl={UNIT_DEFS[heroId].portrait}/>
+            </div>:<CanonicalUnitPortrait className="tsa-identity-face" unitId={heroId} variant="portrait" fallbackUrl={UNIT_DEFS[heroId].portrait}/>}
           </div>
           <div className="tsa-identity-copy"><span className="tsa-eyebrow">{alpha ? "PACK LEADER" : "OPERATIVE / COMBAT CORE"}</span><strong>{HERO_TITLES[heroId]}</strong><span>{hero?.discipline ? `${hero.discipline.toUpperCase()} · RECORDED` : offline ? "BUILD UNAVAILABLE" : "CHOOSE A DISCIPLINE"}</span></div>
           <div className="tsa-identity-progress"><strong>{hero ? identitySkills.reduce((sum,id)=>sum+(purchased[id]||0),0) : "—"}<small>/{identitySkills.length*2}</small></strong><span>RANKS SAVED</span></div>
@@ -374,7 +357,7 @@ export function LegacySignalAtlas({ onClose, onOpenLoadout, onOpenMastery, targe
     <div className="tsa-hero-tabs" role="group" aria-label="Choose character">
       {(alpha ? (["ally-02","ally-03"] as const) : (["alpha","ally-02","ally-03"] as const)).map(id=><button type="button"
         key={id} disabled={unavailable} aria-pressed={heroId===id} className={heroId===id?"is-active":""} onClick={()=>changeHero(id)}>
-        <img src={UNIT_DEFS[id].portrait} onError={atlasPortraitFallback} alt=""/>
+        <CanonicalUnitPortrait unitId={id} fallbackUrl={UNIT_DEFS[id].portrait}/>
         <span><b>{HERO_TITLES[id]}</b><small>{HERO_SUBTITLES[id]}</small></span>
       </button>)}
     </div>
@@ -443,7 +426,7 @@ export function LegacySignalAtlas({ onClose, onOpenLoadout, onOpenMastery, targe
           <path d="M180 185 L47 126 M180 185 L313 126 M180 185 L47 289 M180 185 L313 289" fill="none" stroke="#466071" strokeWidth="1.5" strokeDasharray="5 7"/>
         </svg>
         <div className="tsa-core-housing" aria-hidden="true"><img className="tsa-core-bezel" src={atlasV3.core} onError={e=>v3Fallback(e,SIGNAL_ATLAS_ASSETS.coreBezel)} alt=""/></div>
-        <div className="tsa-core"><img className="tsa-core-portrait" src={UNIT_DEFS[heroId].portrait} onError={atlasPortraitFallback} alt=""/><img className="tsa-core-emblem" onError={hideArt} src={tacticalEmblemFor(heroId,null)||""} alt=""/><b>{HERO_TITLES[heroId]}</b><small>COMBAT CORE</small></div>
+        <div className="tsa-core"><CanonicalUnitPortrait className="tsa-core-portrait" unitId={heroId} variant="portrait" fallbackUrl={UNIT_DEFS[heroId].portrait}/><img className="tsa-core-emblem" onError={hideArt} src={tacticalEmblemFor(heroId,null)||""} alt=""/><b>{HERO_TITLES[heroId]}</b><small>COMBAT CORE</small></div>
         {visibleSectors.map((s,i)=><button key={s.id} className={`tsa-sector tsa-tone-${s.tone}`} style={{...sectorArt(s.id),left:`${atlasSectorPosition(i,visibleSectors.length).x}%`,top:`${atlasSectorPosition(i,visibleSectors.length).y}%`}} type="button" onClick={()=>openSector(s)} disabled={unavailable} aria-label={`Open ${s.title} sector, ${s.skillIds.length} skills`}>
           <span className="tsa-sector-glyph"><img src={s.emblemSrc} alt="" decoding="async" onError={e=>{ e.currentTarget.style.display="none"; e.currentTarget.parentElement?.setAttribute("data-art-failed","1"); }}/><span className="tsa-sector-glyph-fallback" aria-hidden="true">{s.tone==="amber"?"✦":"◎"}</span></span><b>{s.title}</b><small>{s.description}</small><em>RECORDED · {s.skillIds.reduce((sum,id)=>sum+(purchased[id]||0),0)}/{s.skillIds.length*2}</em>
         </button>)}

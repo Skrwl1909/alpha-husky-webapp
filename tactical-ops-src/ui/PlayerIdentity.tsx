@@ -3,7 +3,7 @@ import { PawPrint } from "lucide-react";
 import { FIELD_HONOR } from "../data/fieldContracts";
 import { FALLBACK_PORTRAIT } from "../data/units";
 import type { PlayerIdentity } from "../host/identity";
-import { resolveIdentityArt, type IdentityArtVariant } from "../host/identityArt";
+import { tacticalPortraitArt, type IdentityArtVariant, NEUTRAL_IDENTITY_ART } from "../host/identityArt";
 import { useBattleStore } from "../store/battleStore";
 export function portraitFallback(e:SyntheticEvent<HTMLImageElement>) {
   e.currentTarget.onerror=null; e.currentTarget.src=FALLBACK_PORTRAIT;
@@ -22,18 +22,14 @@ export function CommanderPortrait({className="",fallbackUrl,identity:supplied,va
   className?:string;fallbackUrl?:string;identity?:PlayerIdentity;variant?:IdentityArtVariant|"full-body";historical?:boolean;
 }) {
   const current=useBattleStore(s=>s.identity);
-  const identity=supplied||current,c=identity.cosmetic,active=!historical&&!!c?.confirmed;
-  const presentable=(url:string|undefined)=>url&&!/(?:^|\/)ah\.png(?:[?#]|$)/i.test(url)?url:"";
-  const legacy=(active?presentable(c.skinUrl):"")||(!historical?presentable(identity.portraitUrl):"")||presentable(fallbackUrl)||FALLBACK_PORTRAIT;
-  const skinKey=identity.equippedBattleSkinKey||undefined;
-  // Historical unit portraits without a frozen skin key stay on their frozen art.
-  const resolved=variant==="full-body"||historical?{}:resolveIdentityArt({skinKey},{variant},!supplied);
-  const raw=resolved.src||resolved.fallbackSrc||legacy;
+  const identity=supplied||current,c=identity.cosmetic;
+  const art=tacticalPortraitArt(identity,{fallbackUrl,variant:variant==="full-body"?"fullBody":variant,historical,current:!supplied});
+  const active=!historical&&!!c?.confirmed&&art.some(src=>src!==NEUTRAL_IDENTITY_ART);
   const frame=active?c.frameUrl:"";
   const [failed,setFailed]=useState<Record<string,boolean>>({});
   const available=(url:string)=>url&&!failed[url]?url:"";
   const fail=(url:string)=>()=>setFailed(prev=>({...prev,[url]:true}));
-  const src=available(raw)||available(resolved.fallbackSrc||"")||available(FALLBACK_PORTRAIT);
+  const src=art.find(url=>available(url))||"";
   const fit=active&&src===c.skinUrl?c.fit:{scale:1,offsetX:0,offsetY:0};
   const vars={"--t-skin-scale":fit.scale,"--t-skin-x":fit.offsetX+"px","--t-skin-y":fit.offsetY+"px"} as CSSProperties;
   return <span className={`t-cosmetic-portrait ${className}`} style={vars}
@@ -44,6 +40,22 @@ export function CommanderPortrait({className="",fallbackUrl,identity:supplied,va
     {frame&&available(c.glowUrl)?<img className="t-cosmetic-frame t-cosmetic-glow" src={c.glowUrl} alt="" onError={fail(c.glowUrl)} draggable={false}/>:null}
     {frame&&available(c.sweepUrl)?<img className="t-cosmetic-frame t-cosmetic-sweep" src={c.sweepUrl} alt="" onError={fail(c.sweepUrl)} draggable={false}/>:null}
   </span>;
+}
+/** A plain portrait for existing graph nodes, tabs and roster cards. Unlike a
+ * CommanderPortrait it does not include a cosmetic frame or animated layer. */
+export function CanonicalUnitPortrait({unitId,fallbackUrl,identity:supplied,historical=false,loan=false,className="",variant="avatar"}:{
+  unitId:string;fallbackUrl?:string;identity?:PlayerIdentity;historical?:boolean;loan?:boolean;className?:string;variant?:IdentityArtVariant;
+}) {
+  const current=useBattleStore(s=>s.identity);
+  const alpha=unitId==="alpha";
+  const identity=supplied||current;
+  const choices=alpha?tacticalPortraitArt(identity,{fallbackUrl,historical,loan,variant,current:!supplied&&!historical&&!loan})
+    :[fallbackUrl,NEUTRAL_IDENTITY_ART].filter((x):x is string=>!!x);
+  const [failed,setFailed]=useState<ReadonlySet<string>>(()=>new Set());
+  const image=choices.find(url=>!failed.has(url));
+  return image?<img key={image} className={className} src={image} alt="" draggable={false} decoding="async"
+    data-canonical-unit-portrait={unitId} onError={()=>setFailed(prev=>new Set([...prev,image]))}/>
+    :<PawPrint className={className} aria-hidden/>;
 }
 export function PlayerIdentityCard() {
   const identity=useBattleStore(s=>s.identity);

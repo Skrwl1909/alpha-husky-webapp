@@ -4,6 +4,7 @@ import {PERMANENT_SKILL_VARIANTS,permanentSkill,type PermanentSkillId} from "../
 import {confirmedPermanentAction,permanentSkillsEnabled,permanentProtocol,type PermanentAction,type PermanentChoice,type PermanentEntry} from "../../data/permanentSkillSpecializations";
 import {hasActiveGrowthRun} from "./model";
 import {tacticalActionImageForSkill} from "../tacticalActionIcons";
+import {SkillGeometryPreview} from "./SkillGeometryPreview";
 import {skillEffectView} from "../skillEffectView";
 
 export function permanentNodeState(entry:PermanentEntry|undefined):string{
@@ -20,7 +21,7 @@ export function usePermanentSkillProjection(){
  return enabled&&p&&p.revision===revision&&p.version===protocol?p:undefined
 }
 /** Native graph inspector or existing skill lane; no new modal or progression panel. */
-export function PermanentSkillControls({unitId,skillId,readOnly=false,inline=false}:{unitId:string;skillId:PermanentSkillId;readOnly?:boolean;inline?:boolean}){
+export function PermanentSkillControls({unitId,skillId,readOnly=false,inline=false,compact=false}:{unitId:string;skillId:PermanentSkillId;readOnly?:boolean;inline?:boolean;compact?:boolean}){
  const projection=usePermanentSkillProjection(),select=useBattleStore(s=>s.selectPermanentSkill);
  const state=useBattleStore(s=>s.progression),pending=useBattleStore(s=>s.progressionCommitPending||s.busy||s.progressionStatus!=="ready"||!!s.progressionError||!!s.siegePractice||!!s.squadDefense||!!s.lastHowl||!!s.replayRun||s.screen!=="war-table");
  const [feedback,setFeedback]=useState("");
@@ -34,6 +35,14 @@ export function PermanentSkillControls({unitId,skillId,readOnly=false,inline=fal
  const can=!blocked&&!!projection&&confirmedPermanentAction(projection,action,unitId,skillId,data.slot);
  const choose=async(a:PermanentAction,c:PermanentChoice)=>setFeedback(await select(a,unitId,c,data.slot)?"Account loadout saved.":"Change not confirmed.");
  const description=skillEffectView(data.skill,undefined);
+ if(compact)return <div className="sav3-permanent" data-permanent-skill={skillId} aria-label={data.name+" specialization"}>
+  <SkillGeometryPreview skill={data.skill}/>
+  <small className="sav3-permanent-requirement">{data.requirement}</small>
+  {row?.owned&&!row.eligible?<small>Owned · currently unavailable. Your unlock is retained.</small>:null}
+  <button className="sav3-primary" type="button" disabled={!can||!!row?.equipped} onClick={()=>void choose(action,skillId)}>{row?.equipped?"✓ EQUIPPED":!row?.eligible?"REQUIREMENTS":row?.owned?"EQUIP":"UNLOCK"}</button>
+  <p>{data.tradeoff}</p>
+  {feedback&&<small role="status">{feedback}</small>}
+ </div>;
  return <div data-permanent-skill={skillId} aria-label={data.name+" specialization"} style={{padding:6,border:"1px solid #3b5764",borderRadius:5,display:"grid",gap:5,minWidth:0,overflowWrap:"anywhere"}}>
   {inline&&<strong><img src={tacticalActionImageForSkill(skillId)||""} alt="" width={24} height={24}/>{data.name}</strong>}
   <small style={{color:row?.eligible?"#9fe0d8":"#d9c39a"}}>{permanentNodeState(row)} · {data.requirement} · 0 additional points</small>

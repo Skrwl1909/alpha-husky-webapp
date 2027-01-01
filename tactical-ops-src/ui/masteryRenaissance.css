@@ -1,0 +1,37 @@
+/* Mounted only with Mastery; no workload on combat screens. */
+#tacticalOpsRoot .t-pm-journey{background:linear-gradient(150deg,#172931,#101a20);border-color:#767565;box-shadow:none;padding:10px;gap:10px;color:#dbe5e3}
+#tacticalOpsRoot .t-pm-journey .t-pm-hero-head{border-bottom:1px solid #8b785355;padding-bottom:5px}
+#tacticalOpsRoot .t-pm-journey .t-title{color:#f0dcad;letter-spacing:0;font-size:23px;text-transform:none}
+#tacticalOpsRoot .t-pm-journey .t-pm-career-card{background:transparent;border:0;box-shadow:none;padding:0;gap:12px}
+#tacticalOpsRoot .t-pm-journey .t-pm-unit-line{display:flex;align-items:center;gap:10px;min-height:80px;background:transparent;border-bottom:1px solid #7c836b44;padding:0 0 10px}
+#tacticalOpsRoot .t-pm-member-art{width:76px;height:76px;overflow:hidden;flex:0 0 76px;border:1px solid #b39262;border-radius:7px}
+#tacticalOpsRoot .t-pm-member-art img{width:100%;height:100%;object-fit:cover;object-position:center 26%;display:block}
+#tacticalOpsRoot .t-pm-member-title{display:grid;gap:5px;min-width:0;flex:1}
+#tacticalOpsRoot .t-pm-journey .t-pm-member-title strong{font-size:20px;letter-spacing:0;color:#e9e3d1}
+#tacticalOpsRoot .t-pm-member-title small{font-size:11px;color:#a8bcbf}
+#tacticalOpsRoot .t-pm-journey .t-pm-member-title .t-pm-chapter-tag{justify-self:start;color:#f0d497;background:#222f33;border-color:#8d7855}
+#tacticalOpsRoot .t-pm-journey .t-pm-loadout{padding:0;background:transparent;border:0}
+#tacticalOpsRoot .t-pm-journey .t-pm-journey-header{border:0;background:none;color:#dbcca9;padding:0}
+#tacticalOpsRoot .t-pm-journey .t-pm-journey-header strong{font-size:14px;letter-spacing:0;color:#dfcda7}
+#tacticalOpsRoot .t-pm-journey .t-pm-journey-track{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:0;margin:0}
+#tacticalOpsRoot .t-pm-journey .t-pm-journey-track:before{left:17%;right:17%;top:26px;height:2px;background:#7b887c}
+#tacticalOpsRoot .t-pm-journey .t-pm-journey-track button{background:transparent;border:none;box-shadow:none;min-height:104px;padding:0 1px;gap:4px}
+#tacticalOpsRoot .t-pm-journey .t-pm-journey-track button.is-focused{border-bottom:2px solid #bda16b;background:#bda16b09}
+#tacticalOpsRoot .t-pm-journey .t-pm-journey-track button>span{height:52px;width:52px;border:2px solid #726c59;background:#17282d;box-shadow:inset 0 0 0 3px #0c171c;border-radius:50%;display:grid;place-items:center;position:relative}
+#tacticalOpsRoot .t-pm-journey .t-pm-journey-track .is-earned button>span{border-color:#75bfb7;color:#adf0e2}
+#tacticalOpsRoot .t-pm-journey .t-pm-journey-track .is-current button>span{border-color:#d6b77d;color:#f4d7a0}
+#tacticalOpsRoot .t-pm-journey .t-pm-journey-track .is-locked button>span{border-color:#535e5e;color:#a5b1ae}
+#tacticalOpsRoot .t-pm-journey .t-pm-journey-track button strong{font-size:12px;text-transform:none;white-space:normal;word-break:normal;overflow-wrap:normal}
+#tacticalOpsRoot .t-pm-journey .t-pm-journey-track button em,#tacticalOpsRoot .t-pm-journey .t-pm-journey-track button small{font-size:10px;color:#b6c6c7}
+#tacticalOpsRoot .t-pm-journey .t-pm-journey-objective,#tacticalOpsRoot .t-pm-journey .t-pm-begin{border:1px solid #8c795e;background:#182c31;box-shadow:none;border-radius:6px;padding:8px}
+#tacticalOpsRoot .t-pm-journey .t-pm-next .t-btn,#tacticalOpsRoot .t-pm-journey .t-pm-guide-primary{background:linear-gradient(#d2b47a,#9d7b48);color:#152025;border:1px solid #e0c68c;font-weight:850;min-height:48px}
+#tacticalOpsRoot .t-pm-journey .t-pm-goal-reward>span,#tacticalOpsRoot .t-pm-journey .t-pm-guide-label{color:#d7b875}
+#tacticalOpsRoot .t-pm-journey .t-pm-tiles .t-pm-tile{background:#15272c;border-color:#4e6668;border-radius:6px}
+#tacticalOpsRoot .t-pm-journey .t-pm-tiles .t-pm-tile.is-equipped{border-color:#8cc9ba}
+#tacticalOpsRoot .t-pm-journey .t-pm-tiles .t-pm-tile.is-available{border-color:#c5a56a}
+#tacticalOpsRoot .t-pm-journey .t-pm-tile-name{font-size:13px;overflow-wrap:normal;word-break:normal}
+#tacticalOpsRoot .t-pm-journey .t-pm-tile-need{color:#c9bfad}
+#tacticalOpsRoot .t-pm-journey .t-pm-commander-compact summary img{width:58px;height:58px;object-fit:cover;border-radius:5px}
+#tacticalOpsRoot .t-pm-journey :is(button,summary){min-height:44px}
+@media(max-width:340px){#tacticalOpsRoot .t-pm-journey{padding:7px}#tacticalOpsRoot .t-pm-journey .t-pm-journey-track button strong{font-size:11px}}
+@media(prefers-reduced-motion:reduce){#tacticalOpsRoot .t-pm-journey *{transition:none!important;animation:none!important;scroll-behavior:auto!important}}

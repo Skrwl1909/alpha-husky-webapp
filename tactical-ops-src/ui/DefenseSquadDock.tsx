@@ -1,5 +1,7 @@
+import {CanonicalUnitPortrait} from "./PlayerIdentity";
+import type {PlayerIdentity} from "../host/identity";
 import {memo,useMemo,useState} from "react";
-import {ChevronDown,ChevronUp,PawPrint,Shield,UserRound} from "lucide-react";
+import {ChevronDown,ChevronUp,Crosshair,PawPrint,Shield,UserRound} from "lucide-react";
 import type {CombatUnit,SkillDef,UnitDef} from "../combat/types";
 import type {DefenseCoverage} from "../combat/squadDefense";
 import {unitSkills} from "../combat/skills";
@@ -92,6 +94,49 @@ const cssText=`
 #tacticalOpsRoot .sd-brief{display:grid;gap:3px;min-width:0}
 #tacticalOpsRoot .sd-brief .sd-row{width:100%;text-align:left;cursor:pointer;color:#edf7f7}
 #tacticalOpsRoot .sd-brief .sd-skill{cursor:inherit;pointer-events:none}
+/* Renaissance deployment command deck: metal and ice, clear state without
+   changing the Battlefield Focus grid or target overlays. No runtime effects. */
+#tacticalOpsRoot .t-defense-compact-dock{background:#09131b;border-top:1px solid #97754b;box-shadow:inset 0 2px #263944}
+#tacticalOpsRoot .t-defense-compact-dock .sd-head strong{color:#f0c676;font-weight:750;letter-spacing:.06em;text-transform:uppercase}
+#tacticalOpsRoot .t-defense-compact-dock .sd-row{background:#101c24;border-color:#344650;border-radius:3px}
+#tacticalOpsRoot .t-defense-compact-dock .sd-row.is-selected{border-color:#97754b;background:#202825}
+#tacticalOpsRoot .t-defense-compact-dock .sd-unit{color:#eee7d7}
+#tacticalOpsRoot .t-defense-compact-dock .sd-portrait{border-color:#52636b;border-radius:1px;background:#09131b}
+#tacticalOpsRoot .t-defense-compact-dock .sd-unit-copy small{color:#9cb3be}
+#tacticalOpsRoot .t-defense-compact-dock .sd-placement{color:#79dbe1}
+#tacticalOpsRoot .t-defense-compact-dock .sd-skill{background:#0c1820;border-color:#405461;border-radius:3px}
+#tacticalOpsRoot .t-defense-compact-dock .sd-skill.is-selected{border-color:#f0c676;box-shadow:inset 0 -2px #b18c54}
+#tacticalOpsRoot .t-defense-compact-dock .sd-ready{background:#79dbe1;box-shadow:none}
+#tacticalOpsRoot .t-defense-compact-dock .sd-summary-head strong{color:#f0c676;font-size:12px;text-transform:capitalize}
+#tacticalOpsRoot .t-defense-compact-dock .sd-metric{color:#a4b7bf}
+#tacticalOpsRoot .t-defense-compact-dock .sd-metric b{color:#eee7d7}
+#tacticalOpsRoot .t-defense-compact-dock .sd-details{background:#121e25;border-color:#40545e;border-radius:3px;padding:5px;gap:5px}
+#tacticalOpsRoot .t-defense-compact-dock .sd-variants{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+#tacticalOpsRoot .t-defense-compact-dock .sd-variant{display:flex;gap:5px;align-items:center;min-height:44px;white-space:normal;text-align:left;overflow-wrap:normal;word-break:normal;color:#eee7d7;border-color:#405461;background:#101d25}
+#tacticalOpsRoot .t-defense-compact-dock .sd-variant .sd-art{width:24px;height:24px;flex:none}
+#tacticalOpsRoot .t-defense-compact-dock .sd-variant-copy{display:grid;gap:2px;min-width:0;font-size:10px;line-height:1.2;letter-spacing:0}
+#tacticalOpsRoot .t-defense-compact-dock .sd-variant-copy small{font-size:9px;color:#b5c3c7}
+#tacticalOpsRoot .t-defense-compact-dock .sd-variant[aria-pressed=true]{border-color:#f0c676;color:#f0c676;background:#29241b}
+#tacticalOpsRoot .t-defense-compact-dock .sd-variant[aria-pressed=true] .sd-variant-copy small{color:#f0c676}
+#tacticalOpsRoot .t-defense-compact-dock .sd-toggle{color:#eee7d7;background:#14232b;border-color:#405461;border-radius:3px}
+#tacticalOpsRoot .t-defense-compact-dock .sd-focus-command{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:5px;min-width:0;min-height:44px;border-left:2px solid #97754b;padding:0 0 0 5px;color:#f0c676}
+#tacticalOpsRoot .t-defense-compact-dock .sd-focus-command>label{display:flex;align-items:center;gap:3px;font-size:10px;font-weight:800;flex:none}
+#tacticalOpsRoot .t-defense-compact-dock .sd-focus-command>label svg,#tacticalOpsRoot .t-defense-compact-dock .sd-focus-command .sd-focus-copy svg{width:15px;height:15px;flex:none}
+#tacticalOpsRoot .t-defense-compact-dock .sd-focus-copy{display:flex;gap:5px;align-items:center;min-width:0}
+#tacticalOpsRoot .t-defense-compact-dock .sd-focus-copy strong,#tacticalOpsRoot .t-defense-compact-dock .sd-focus-copy small{display:block;line-height:12px}
+#tacticalOpsRoot .t-defense-compact-dock .sd-focus-copy strong{font-size:11px;font-weight:800;color:#f0c676}
+#tacticalOpsRoot .t-defense-compact-dock .sd-focus-copy small{font-size:10px;color:#b7c7c9}
+#tacticalOpsRoot .t-defense-compact-dock .sd-focus-command .sd-toggle{min-height:44px!important;min-width:52px;justify-content:center;font-size:10px!important;border-color:#97754b}
+#tacticalOpsRoot .t-defense-compact-dock .sd-focus-command .sd-toggle[aria-pressed=true]{border-color:#f0c676;color:#f0c676;background:#29241b}
+#tacticalOpsRoot .t-defense-compact-dock #sd-focus-target{flex:1;min-width:0;min-height:44px;color:#eee7d7;background:#13232b;border:1px solid #97754b;border-radius:3px;font:650 11px/1.2 system-ui,sans-serif}
+#tacticalOpsRoot .t-defense-compact-dock .sd-actions{background:#09131b;border-top:1px solid #405461;padding-top:3px}
+#tacticalOpsRoot .t-defense-compact-dock .sd-actions .t-btn{background:#101d25;border-color:#405461;color:#eee7d7;border-radius:3px}
+#tacticalOpsRoot .t-defense-compact-dock .sd-actions .t-btn-primary{background:#342b1c;border-color:#f0c676;color:#f0c676;box-shadow:inset 0 -2px #97754b;font-weight:800}
+#tacticalOpsRoot .t-defense-compact-dock .sd-actions .t-btn:disabled{color:#9da7aa;border-color:#47545a;box-shadow:none}
+@media(max-width:600px){
+ #tacticalOpsRoot .t-battle[data-realtime-defense] > .t-defense-compact-dock .sd-row>.sd-unit{background:#101d25;border-color:#405461}
+ #tacticalOpsRoot .t-battle[data-realtime-defense] > .t-defense-compact-dock .sd-row.is-selected>.sd-unit{background:#26271f;border-color:#f0c676;box-shadow:inset 0 -2px #97754b}
+}
 @media(max-height:650px){
  #tacticalOpsRoot .t-defense-compact-dock{gap:2px;padding-block:3px calc(3px + var(--t-battle-safe-bottom,0px))}
  #tacticalOpsRoot .sd-row{padding-block:0}
@@ -103,9 +148,9 @@ const cssText=`
 }
 `;
 function Chevron({open}:{open:boolean}){return open?<ChevronUp aria-hidden="true"/>:<ChevronDown aria-hidden="true"/>;}
-function Portrait({name,unit}:{name:string;unit:Pick<UnitDef,"sprite"|"portrait"|"role">}){
+function Portrait({unit,identity,loan=false,historical=false}:{unit:Pick<UnitDef,"defId"|"sprite"|"portrait"|"role">;identity?:PlayerIdentity;loan?:boolean;historical?:boolean}){
  const Glyph=unit.role==="companion"?PawPrint:UserRound;
- return <span className="sd-portrait" aria-hidden="true"><Glyph/>{(unit.portrait||unit.sprite)?<img alt="" key={unit.portrait||unit.sprite} src={unit.portrait||unit.sprite} decoding="async" onError={e=>{e.currentTarget.hidden=true;e.currentTarget.style.display="none";}}/>:null}</span>;
+ return <span className="sd-portrait" aria-hidden="true"><Glyph/><CanonicalUnitPortrait unitId={unit.defId} fallbackUrl={unit.portrait||unit.sprite} identity={identity} loan={loan} historical={historical}/></span>;
 }
 function SkillArt({skill}:{skill:SkillDef}){
  const src=tacticalActionImageForSkill(skill.id);
@@ -116,15 +161,15 @@ export function SquadBriefLineup({rows,petRole,onReview,locked=false}:{rows:Brie
  return <div className="sd-brief" aria-label="Selected squad and equipped abilities"><style>{cssText}</style>
    <div className="sd-head"><strong>{locked?"SAVED SQUAD":"SELECTED SQUAD"} · {rows.length}</strong><small>{locked?"Abilities locked in run":"Tap a unit to review"}</small></div>
    {rows.map(({unit,skills})=><button type="button" key={unit.defId} className="sd-row" aria-label={unit.name+", "+squadRoleLabel(unit,petRole)+(skills?.length?", "+skills.map(s=>s.name).join(", "):"")+". View loadout"} onClick={()=>onReview(unit.defId)}>
-      <span className="sd-unit"><Portrait name={unit.name} unit={unit}/><span className="sd-unit-copy"><strong>{unit.name}</strong><small>{squadRoleLabel(unit,petRole)}</small></span></span>
+      <span className="sd-unit"><Portrait unit={unit} historical={locked}/><span className="sd-unit-copy"><strong>{unit.name}</strong><small>{squadRoleLabel(unit,petRole)}</small></span></span>
       <span className="sd-skills">{skills?.map(skill=><span className="sd-skill" key={skill.id} data-brief-equipped-skill={skill.id} title={skill.name}><SkillArt skill={skill}/><small>{skill.slot}</small></span>)}</span>
    </button>)}
  </div>;
 }
-const DefenseRow=memo(function DefenseRow({unit,skills,active,skillIndex,setup,placed,role,hp,cd,down,rt}:{unit:CombatUnit;skills:SkillDef[];active:boolean;skillIndex:number;setup:boolean;placed:boolean;role:string;hp:number;cd:Record<string,number>;down:boolean;rt:boolean}){
+const DefenseRow=memo(function DefenseRow({unit,skills,active,skillIndex,setup,placed,role,hp,cd,down,rt,identity}:{unit:CombatUnit;skills:SkillDef[];active:boolean;skillIndex:number;setup:boolean;placed:boolean;role:string;hp:number;cd:Record<string,number>;down:boolean;rt:boolean;identity?:PlayerIdentity}){
  return <div className={`sd-row ${active?"is-selected":""}`} data-defense-unit={unit.id}>
    <button type="button" className="sd-unit" aria-label={unit.name+(setup?(placed?" ✓":" ＋"):"")} aria-pressed={active} onClick={()=>useBattleStore.getState().selectDefenseUnit(unit.id)}>
-     <Portrait name={unit.name} unit={unit}/><span className="sd-unit-copy"><strong>{unit.name}</strong><small>{role}{!setup?(down?" · Down":" · "+hp+" HP"):""}</small></span>
+     <Portrait unit={unit} identity={identity} loan={!identity}/><span className="sd-unit-copy"><strong>{unit.name}</strong><small>{role}{!setup?(down?" · Down":" · "+hp+" HP"):""}</small></span>
      {setup?<span className="sd-placement" aria-hidden="true">{placed?"✓":"＋"}</span>:null}
    </button>
    <div className="sd-skills" role="group" aria-label={unit.name+" equipped abilities"}>
@@ -137,7 +182,7 @@ const DefenseRow=memo(function DefenseRow({unit,skills,active,skillIndex,setup,p
      })}
    </div>
  </div>;
-},(a,b)=>a.unit===b.unit&&a.skills===b.skills&&a.active===b.active&&a.skillIndex===b.skillIndex&&a.setup===b.setup&&a.placed===b.placed&&a.role===b.role&&a.hp===b.hp&&a.down===b.down&&a.rt===b.rt&&a.skills.every(sk=>Math.ceil(a.cd[sk.id]??0)===Math.ceil(b.cd[sk.id]??0)));
+},(a,b)=>a.unit===b.unit&&a.identity===b.identity&&a.skills===b.skills&&a.active===b.active&&a.skillIndex===b.skillIndex&&a.setup===b.setup&&a.placed===b.placed&&a.role===b.role&&a.hp===b.hp&&a.down===b.down&&a.rt===b.rt&&a.skills.every(sk=>Math.ceil(a.cd[sk.id]??0)===Math.ceil(b.cd[sk.id]??0)));
 
 export function DefenseSquadDock({session,coverage,wholeCoverage,squadCoverageVisible,toggleSquadCoverage}:{session:SquadDefenseSession;coverage:DefenseCoverage|null|undefined;wholeCoverage:{covered:number;total:number}|null;squadCoverageVisible:boolean;toggleSquadCoverage:()=>void}){
  const setup=session.phase==="setup",training=session.training,rt=session.mode==="realtime";
@@ -158,7 +203,7 @@ export function DefenseSquadDock({session,coverage,wholeCoverage,squadCoverageVi
  const allyHits=coverage?.support?session.kit.filter(u=>{const p=session.placement[u.id];return p&&coverage.cells.some(c=>c.c===p.c&&c.r===p.r)}).length:0;
  return <div className="t-dock t-defense-compact-dock" aria-label="Squad Defense controls" style={{display:"grid",gridTemplateColumns:"minmax(0,1fr)",gap:3,flexShrink:0,minWidth:0}}><style>{cssText}</style>
    {setup&&detailsOpen?<style>{`#tacticalOpsRoot .t-battle .t-command-cue p{display:none!important}`}</style>:null}
-   {setup?<div className="sd-head"><strong>{training&&!session.personal?"LOAN SQUAD":"SQUAD"} · {placed}/{session.kit.length} placed</strong>
+   {setup?<div className="sd-head"><strong>{training&&!session.personal?"LOAN SQUAD":session.personal?"YOUR SQUAD":"TRAINING SQUAD"} · {placed}/{session.kit.length} placed</strong>
      {canSwitch?<button type="button" className="sd-toggle" aria-label="Change squad" aria-expanded={rosterOpen} onClick={()=>{setRosterOpen(v=>!v);setDetailsOpen(false);}}>CHANGE SQUAD <Chevron open={rosterOpen}/></button>:null}
    </div>:null}
    {canSwitch&&rosterOpen?<div className="sd-roster" role="group" aria-label={training&&!session.personal?"Select loan training squad":"Select your squad"}>
@@ -168,11 +213,11 @@ export function DefenseSquadDock({session,coverage,wholeCoverage,squadCoverageVi
        </button>})}
    </div>:null}
    {session.kit.map(unit=>{const observed=setup?undefined:session.view?.battle.units.find(u=>u.id===unit.id);
-     return <DefenseRow key={unit.id} unit={unit} skills={skillsById.get(unit.id)??[]} active={session.selected===unit.id} skillIndex={session.selected===unit.id?session.skillIndex:-1} setup={setup} placed={!!session.placement[unit.id]} role={squadRoleLabel(unit,role)} hp={observed?.hp??unit.hp} cd={observed?.cooldowns??unit.cooldowns} down={!!observed?.defeated} rt={rt}/>;})}
+     return <DefenseRow key={unit.id} unit={unit} skills={skillsById.get(unit.id)??[]} active={session.selected===unit.id} skillIndex={session.selected===unit.id?session.skillIndex:-1} setup={setup} placed={!!session.placement[unit.id]} role={squadRoleLabel(unit,role)} hp={observed?.hp??unit.hp} cd={observed?.cooldowns??unit.cooldowns} down={!!observed?.defeated} rt={rt} identity={session.personal?.identity}/>;})}
    {setup?<div className="sd-map-legend" aria-label="Battlefield legend"><span><i className="sd-deploy-key"/>Deploy</span><span><i className="sd-attack-key"/>Reach</span><span><i className="sd-impact-key"/>Impact</span><span><i className="sd-support-key"/>Support</span><button type="button" className="sd-toggle" aria-pressed={squadCoverageVisible} onClick={toggleSquadCoverage}>{squadCoverageVisible?"SKILL":"SQUAD MAP"}</button></div>:null}
    {setup&&selected&&skill?<div className="sd-summary">
      <div className="sd-summary-head"><strong>{skill.name}</strong>
-       <button type="button" className="sd-toggle" aria-label={training?"Training variants and skill details":"Skill details"} aria-expanded={detailsOpen} onClick={()=>{setDetailsOpen(v=>!v);setRosterOpen(false);}}>{training?"VARIANTS / INFO":"SKILL INFO"}<Chevron open={detailsOpen}/></button>
+       <button type="button" className="sd-toggle" aria-label={training?"Training variants and skill details":"Skill details"} aria-expanded={detailsOpen} onClick={()=>{setDetailsOpen(v=>!v);setRosterOpen(false);}}>{training?"CHANGE SKILL":"SKILL INFO"}<Chevron open={detailsOpen}/></button>
      </div>
      <div className="sd-summary-copy">
        <span className="sd-metric" data-defense-aim-label><span style={{color:coverage?.support?"#93e0b7":"#ffcf65"}}>Aim</span> <b>{defenseAimLabel(skill)}</b> · <span style={{color:coverage?.support?"#93e0b7":"#ff8585"}}>Effect</span> <b>{defenseEffectLabel(skill)}</b></span>
@@ -181,21 +226,21 @@ export function DefenseSquadDock({session,coverage,wholeCoverage,squadCoverageVi
      </div>
    </div>:null}
    {setup&&detailsOpen&&selected&&skill?<section className="sd-details" aria-label="Selected skill details">
-     {training&&base?<>{variants.length?<><span>One trial skill per unit. Choosing another restores the previous slot; Keep Base restores all.</span><div role="group" className="sd-variants" aria-label="Choose training skill variant"><button className={`t-btn ${!chosen?"t-btn-primary":""}`} type="button" aria-pressed={!chosen} disabled={!skillTrainingEnabled()} onClick={()=>useBattleStore.getState().selectTrainingVariant(base.id)}>KEEP BASE</button>
-       {variants.map(v=><button type="button" key={v.id} data-training-variant={v.id} className={`t-btn ${chosen?.id===v.id?"t-btn-primary":""}`} aria-pressed={chosen?.id===v.id} disabled={!skillTrainingEnabled()} onClick={()=>useBattleStore.getState().selectTrainingVariant(base.id,v.id)}>{v.slot} · {v.name}</button>)}</div>
+     {training&&base?<>{variants.length?<><span>One trial skill per unit. Changing it restores the previous slot; Keep Base restores your starting kit.</span><div role="group" className="sd-variants" aria-label="Choose training skill variant"><button className={`t-btn sd-variant ${!chosen?"t-btn-primary":""}`} type="button" aria-pressed={!chosen} disabled={!skillTrainingEnabled()} onClick={()=>useBattleStore.getState().selectTrainingVariant(base.id)}><span className="sd-art" aria-hidden="true"><Shield/></span><span className="sd-variant-copy"><strong>Keep Base</strong><small>{!chosen?"Selected":"Original kit"}</small></span></button>
+       {variants.map(v=><button type="button" key={v.id} data-training-variant={v.id} className={`t-btn sd-variant ${chosen?.id===v.id?"t-btn-primary":""}`} aria-pressed={chosen?.id===v.id} disabled={!skillTrainingEnabled()} onClick={()=>useBattleStore.getState().selectTrainingVariant(base.id,v.id)}><SkillArt skill={v.skill}/><span className="sd-variant-copy"><strong>{v.name}</strong><small>{v.slot} · {chosen?.id===v.id?"Selected":"Trial"}</small></span></button>)}</div>
        <span>{baseSkill?`Original ${baseSkill.slot}: ${baseSkill.name}. `:""}{chosen?`Trial ${chosen.slot}: ${chosen.name}. ${chosen.tradeoff}`:"No trial skill selected."}</span>
        </>:base.id.startsWith("pet:")?<span>Fracture Cascade requires a Mystic pet.</span>:null}
      </>:null}
      <TrainingSkillPreview skill={skill} compact mode={rt?"realtime":"classic"}/>
      {session.personal?<span>{selected.hp} HP · {selected.atk} ATK · {selected.def} DEF · {selected.spd} SPD{selected.id==="alpha"?" · Lv "+session.personal.alphaLevel+(session.personal.gearSummary?" · Gear "+session.personal.gearSummary:""):""}</span>:null}
    </section>:null}
-   {focusAvailable&&setup?<div className="sd-focus-command" style={{gridColumn:"1/-1",display:"flex",alignItems:"center",justifyContent:"space-between",gap:5,minHeight:34}}>
-     <small style={{fontSize:10,color:"#c8e0e8"}}>Optional: tap an enemy in reach</small>
+   {focusAvailable&&setup?<div className="sd-focus-command">
+     <div className="sd-focus-copy"><Crosshair aria-hidden="true"/><div><strong>Focus Target</strong><small>Optional · tap an enemy in range</small></div></div>
      <button type="button" className="sd-toggle" aria-label="Enable focus target training" aria-pressed={!!session.focusCommand} onClick={()=>useBattleStore.getState().toggleDefenseFocus()}>FOCUS {session.focusCommand?"ON":"OFF"}</button>
    </div>:null}
-   {command?<div className="sd-focus-command" style={{gridColumn:"1/-1",display:"flex",alignItems:"center",gap:5,minHeight:34}}>
-     <label htmlFor="sd-focus-target" style={{fontSize:10,fontWeight:800,color:"#ffc76d",flexShrink:0}}>FOCUS</label>
-     <select id="sd-focus-target" aria-label="Focus target" style={{flex:1,minWidth:0,minHeight:40,color:"#eff4f5",background:"#13232c",border:"1px solid #506c7b",borderRadius:4}} value={command.targetId??""} onChange={e=>useBattleStore.getState().setDefenseFocusTarget(e.currentTarget.value||null)}>
+   {command?<div className="sd-focus-command">
+     <label htmlFor="sd-focus-target"><Crosshair aria-hidden="true"/> FOCUS</label>
+     <select id="sd-focus-target" aria-label="Focus target" value={command.targetId??""} onChange={e=>useBattleStore.getState().setDefenseFocusTarget(e.currentTarget.value||null)}>
        <option value="">{command.availableIds.length?"AUTOMATIC":"AUTO · No target in reach"}</option>
        {command.availableIds.map(id=>{const enemy=session.view?.battle.units.find(u=>u.id===id),arrival=session.map?.arrivals.find(a=>a.id===id);return <option key={id} value={id}>{enemy?.name??id}{arrival?" · "+arrival.lane.toUpperCase()+" "+arrival.wave:""} ({enemy?.hp??0} HP)</option>;})}
      </select>

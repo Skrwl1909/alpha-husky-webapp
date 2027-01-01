@@ -5,6 +5,15 @@
  * Return null for unknown skill ids and render the existing fallback.
  */
 const ACTION_IMAGES = {
+  "action_pet_brace": "/images/tactical_ops/actions/action_pet_brace.svg",
+  "action_pet_dampen": "/images/tactical_ops/actions/action_pet_dampen.svg",
+
+  "action_alpha_frostfang_sweep": "/images/tactical_ops/actions/action_alpha_frostfang_sweep.svg",
+  "action_alpha_snare_rend": "/images/tactical_ops/actions/action_alpha_snare_rend.svg",
+  "action_cnc_frostlock": "/images/tactical_ops/actions/action_cnc_frostlock.svg",
+  "action_shadow_sanctuary_pulse": "/images/tactical_ops/actions/action_shadow_sanctuary_pulse.svg",
+  "action_pet_fracture_cascade": "/images/tactical_ops/actions/action_pet_fracture_cascade.svg",
+
   "action_alpha_dominance": "/images/tactical_ops/actions/action_alpha_dominance.svg",
   "action_cnc_piercing_advance": "/images/tactical_ops/actions/action_cnc_piercing_advance.svg",
   "action_shadow_spirit_link": "/images/tactical_ops/actions/action_shadow_spirit_link.svg",
@@ -41,6 +50,8 @@ const SKILL_ASSET_ID: Record<string, keyof typeof ACTION_IMAGES> = {
   "u03-pack": "action_shadow_pack_support",
   "u03-pack-warden": "action_shadow_pack_support",
   "pet-bite": "action_pet_bite",
+  "pet-brace": "action_pet_brace",
+  "pet-dampen": "action_pet_dampen",
   "pet-hamstring": "action_pet_hamstring",
   "alpha-dominance-v1": "action_alpha_dominance",
   "alpha-dominance-training-v1": "action_alpha_dominance",
@@ -51,16 +62,16 @@ const SKILL_ASSET_ID: Record<string, keyof typeof ACTION_IMAGES> = {
   "pet-pack-guardian-v1": "action_pet_pack_guardian",
   "pet-pack-guardian-training-v1": "action_pet_pack_guardian",
   // Experimental training skills reuse the canonical action art.
-  "alpha-frostfang-sweep-training-v1": "action_alpha_rend",
-  "alpha-frostfang-sweep-v1": "action_alpha_rend",
-  "alpha-snare-rend-training-v1": "action_alpha_rend",
-  "alpha-snare-rend-v1": "action_alpha_rend",
-  "cnc-frostlock-training-v1": "action_cnc_pressure",
-  "cnc-frostlock-v1": "action_cnc_pressure",
-  "shadow-sanctuary-pulse-training-v1": "action_shadow_pack_support",
-  "shadow-sanctuary-pulse-v1": "action_shadow_pack_support",
-  "pet-fracture-cascade-training-v1": "action_pet_hamstring",
-  "pet-fracture-cascade-v1": "action_pet_hamstring"
+  "alpha-frostfang-sweep-training-v1": "action_alpha_frostfang_sweep",
+  "alpha-frostfang-sweep-v1": "action_alpha_frostfang_sweep",
+  "alpha-snare-rend-training-v1": "action_alpha_snare_rend",
+  "alpha-snare-rend-v1": "action_alpha_snare_rend",
+  "cnc-frostlock-training-v1": "action_cnc_frostlock",
+  "cnc-frostlock-v1": "action_cnc_frostlock",
+  "shadow-sanctuary-pulse-training-v1": "action_shadow_sanctuary_pulse",
+  "shadow-sanctuary-pulse-v1": "action_shadow_sanctuary_pulse",
+  "pet-fracture-cascade-training-v1": "action_pet_fracture_cascade",
+  "pet-fracture-cascade-v1": "action_pet_fracture_cascade"
 } as Record<string, keyof typeof ACTION_IMAGES>;
 
 export type TacticalActionImageId = keyof typeof ACTION_IMAGES;

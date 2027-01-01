@@ -23,8 +23,9 @@ import type { HeroId } from "../data/playerGrowth";
 import { UNIT_DEFS } from "../data/units";
 import { PackMasteryPanel } from "./PackMastery";
 import { SkillbookPanel } from "./Skillbook";
+import { PetSkillAtlas } from "./signalAtlas/PetSkillAtlas";
 import { tacticalActionImageForSkill } from "./tacticalActionIcons";
-import { portraitFallback } from "./PlayerIdentity";
+import { CanonicalUnitPortrait } from "./PlayerIdentity";
 import { skillEffectView } from "./skillEffectView";
 import css from "./canonicalSquadManagement.css?raw";
 
@@ -38,7 +39,7 @@ const cardName=(sk:SkillDef)=>({
   "alpha-frostfang-sweep-v1":"Sweep","alpha-snare-rend-v1":"Snare","cnc-frostlock-v1":"Frostlock",
   "shadow-sanctuary-pulse-v1":"Sanctuary","pet-fracture-cascade-v1":"Cascade",
   "alpha-dominance-v1":"Dominance","cnc-piercing-advance-v1":"Piercing","shadow-spirit-link-v1":"Spirit Link","pet-pack-guardian-v1":"Guardian"
- } as Record<string,string>)[sk.id]??(sk.name.length>12?sk.name.split(/ +/).map(w=>w.length>10?w.substring(0,9)+"…":w).join(" "):sk.name);
+ } as Record<string,string>)[sk.id]??sk.name;
 const label=(u:CombatUnit)=>u.id==="alpha"?u.name:titles[u.id]??u.name;
 const isHero=(id:string):id is HeroId=>id==="alpha"||id==="ally-02"||id==="ally-03";
 const role=(u:CombatUnit,petRole?:string|null)=>roleName[u.id]??(petRole?petRole+" companion":"Companion");
@@ -244,11 +245,19 @@ function directOptions(unit:CombatUnit,current:SkillDef,baseUnit:CombatUnit|unde
     kodaSidegrade:h==="ally-02"?option.id as KodaSidegrade:p?.kodaSidegrade,
     shadowSidegrade:h==="ally-03"?option.id as KodaSidegrade:p?.shadowSidegrade,packMastery:p?.packMastery
    })[0];
-   const sk=unitSkills({...unit,skillIds:(preview.unitDef??UNIT_DEFS[h]).skillIds}).find(v=>v.slot===slot);
+   const previewSkills=unitSkills({...unit,skillIds:(preview.unitDef??UNIT_DEFS[h]).skillIds});
+   const sk=previewSkills.find(v=>v.slot===slot);
    if(!sk||sk.id===(base??current).id)continue;
    const unlocked=treeEquipmentUnlocked(p,h)&&(!replacement||clearOverride&&!!base);
    const requirement=h==="alpha"&&p?.fieldOps?.fieldContracts?.sidegrade==="reach-rend"?"Refresh Field Contracts rotation.":branch.unlock;
-   result.push({key:"kit-"+option.id,title:sk.name===current.name||sk.name===base?.name?sk.name+" · "+option.title:sk.name,skill:sk,detail:!unlocked?(replacement&&(!clearOverride||!base)?"Checking confirmed base ability.":requirement):option.title+" · "+(h==="alpha"?"Field variant":"Changes the shared role kit")+(clearOverride?" · replaces current specialization; unlock retained":""),status:unlocked?"Available":"Locked",action:unlocked?{kind:"tree",id:option.id,...(clearOverride?{clearOverride:true as const}:{})}:undefined});
+   const linkedChanges=unitSkills(unit).filter(v=>v.slot!==slot).flatMap(v=>{
+     const other=previewSkills.find(o=>o.slot===v.slot);
+     if(permanentSelectionAtSlot(projection,h,v.slot))return [v.slot+" "+v.name+" stays equipped"];
+     if(other&&other.id!==v.id)return [v.slot+" "+v.name+" → "+other.name];
+     return [];
+   });
+   const consequence=h==="alpha"?"Field variant":linkedChanges.length?linkedChanges.join(" · "):"Changes the shared role kit";
+   result.push({key:"kit-"+option.id,title:sk.name===current.name||sk.name===base?.name?sk.name+" · "+option.title:sk.name,skill:sk,detail:!unlocked?(replacement&&(!clearOverride||!base)?"Checking confirmed base ability.":requirement):option.title+" · "+consequence+(clearOverride?" · replaces current specialization; unlock retained":""),status:unlocked?"Available":"Locked",action:unlocked?{kind:"tree",id:option.id,...(clearOverride?{clearOverride:true as const}:{})}:undefined});
   }
  }
  if(!replacement&&unit.id==="ally-02"&&slot==="A2")for(const c of nativeChoices(unit,s)){
@@ -266,14 +275,14 @@ function DirectSkillSelector({unit,current,options,selection,onSelect,onEquip,on
   <header><div><span className="ssm-kicker">{label(unit)} · {current.slot}</span><h3>Choose ability</h3></div><button type="button" className="t-btn ssm-direct-close" onClick={onClose} aria-label="Close skill selector">×</button></header>
   <div className="ssm-direct-options">{options.map(o=>{const icon=tacticalActionImageForSkill(o.skill.id);return <div key={o.key} className="ssm-direct-choice-wrap"><button type="button" data-direct-choice={o.key} className="ssm-direct-choice" aria-pressed={o.key===selection||!selection&&o.status==="Equipped"} onClick={()=>onSelect(o.key)} disabled={blocked||o.status!=="Available"}>
    <span className="ssm-direct-icon">{icon?<img src={icon} alt="" onError={e=>{e.currentTarget.hidden=true}}/>:<SkillFallbackIcon skill={o.skill} size={22}/>}<SkillVariantBadge skill={o.skill}/></span>
-   <span className="ssm-direct-label"><strong>{o.title}</strong><small>{o.detail}</small></span><span className={'ssm-direct-state state-'+o.status.toLowerCase()}>{o.status}</span>
+   <span className="ssm-direct-label"><strong>{o.title}</strong><small>{o.detail}</small></span><span className={'ssm-direct-state state-'+o.status.toLowerCase()}>{o.status==="Equipped"?<Check size={12}/>:o.status==="Locked"?<LockKeyhole size={12}/>:<Zap size={12}/>}<span>{o.status}</span></span>
   </button>{o.status==="Locked"&&permanentSkill(o.key)&&!blocked?<button type="button" className="ssm-unlock-link" onClick={()=>onUnlock(o.key as PermanentSkillId)}>View unlock →</button>:null}</div>})}</div>
   {basePending?<small>Checking your saved base ability…</small>:options.length===1?<small>No other confirmed ability for this slot.</small>:null}
   {candidate&&<div ref={compareRef} className="ssm-direct-compare" aria-label="Ability comparison"><div><small>EQUIPPED · {current.name}</small><span>{summary(current)}</span></div><div><small>SELECTED · {candidate.title}</small><span>{summary(candidate.skill)}</span></div><button className="t-btn t-btn-primary" data-direct-equip={candidate.key} disabled={blocked} onClick={()=>onEquip(candidate)}>EQUIP {candidate.title}</button></div>}
   {blocked&&<small>Loadout changes are unavailable until the account is confirmed and no operation is active.</small>}
  </section>;
 }
-export function CanonicalSquadManagement({initialUnit="alpha",onChoose,initialView="loadout",onBack,briefName,deployedIds,onOverview,onOpenGoal,onBrowseFieldOps}:{initialUnit?:string;onChoose?:(id:string)=>void;initialView?:View;onBack?:()=>void;briefName?:string;deployedIds?:readonly string[];onOverview?:()=>void;onOpenGoal?:(goal:SquadGoal)=>void;onBrowseFieldOps?:()=>void}){
+export function CanonicalSquadManagement({initialUnit="alpha",onChoose,initialView="loadout",onBack,backLabel,briefName,deployedIds,onOverview,onOpenGoal,onBrowseFieldOps}:{initialUnit?:string;onChoose?:(id:string)=>void;initialView?:View;onBack?:()=>void;backLabel?:string;briefName?:string;deployedIds?:readonly string[];onOverview?:()=>void;onOpenGoal?:(goal:SquadGoal)=>void;onBrowseFieldOps?:()=>void}){
  const progression=useBattleStore(s=>s.progression);
  const canRead=useBattleStore(readable);
  const blockedRun=useBattleStore(activeRun);
@@ -458,49 +467,49 @@ export function CanonicalSquadManagement({initialUnit="alpha",onChoose,initialVi
   finally{mutation.current=false;if(mounted.current)setSaving(false);}
  }
  const refreshAccount=()=>{if(blockedRun||storePending||saving)return;setSaveError("");if(canRead)void refresh();else if(!briefName)void useBattleStore.getState().loadFoundationProgression();};
- return <section className="ssm" aria-label="Squad Management">
+ return <section className="ssm" data-manager-view={view} aria-label="Squad Management">
   <style>{css}</style>
-  <header className="ssm-head"><div><span className="ssm-kicker">WAR TABLE</span><h2>Squad</h2><p>{briefName?`Preparing: ${briefName}`:"Manage your available fighters."}</p></div>
-    {onBack&&<button className="ssm-back" aria-label={briefName?"Back to mission briefing":"Back to operations"} disabled={saving} onClick={onBack}><ArrowLeft size={17}/><span>{briefName?"Briefing":"Operations"}</span></button>}
+  <header className="ssm-head"><div><h2>Squad</h2><p>{briefName?`Preparing: ${briefName}`:"Choose your fighters and equip their abilities."}</p></div>
+    {onBack&&<button className="ssm-back" aria-label={backLabel??(briefName?"Back to mission briefing":"Back to operations")} disabled={saving} onClick={onBack}><ArrowLeft size={17}/><span>{backLabel?"Defense":briefName?"Briefing":"Operations"}</span></button>}
   </header>
-  <div className="ssm-section-label"><strong>{shownDeployment?"Mission squad":"Available roster"}</strong><span>{shownDeployment?shownDeployment.size+" selected":actual?available.length+" available":"Account roster"}</span></div>
+  {viewActions}
+  <div className="ssm-section-label"><strong>{shownDeployment?"Mission squad":"Your pack"}</strong><span>{shownDeployment?shownDeployment.size+" selected":actual?available.length+" available":"Account roster"}</span></div>
   <nav className="ssm-roster" aria-label="Inspect squad member">
    {names.map(id=>{
      const unit=available.find(u=>u.id===id), unitAbilities=rosterSkills.get(id);
      return <div key={id} className="ssm-roster-row" data-selected={selected===id} data-deployed={shownDeployment?shownDeployment.has(id):undefined}>
-       <button type="button" className="ssm-roster-member" data-ssm-unit={id} aria-pressed={selected===id} onClick={()=>{chooseUnit(id);setView("loadout")}}>
-        <div className="ssm-portrait">{portraitFor(id)?<img src={portraitFor(id)} alt="" loading="lazy" onError={portraitFallback}/>:<Users size={26}/>}</div>
+       <button type="button" className="ssm-roster-member" data-ssm-unit={id} aria-pressed={selected===id} onClick={()=>chooseUnit(id)}>
+        <div className="ssm-portrait"><CanonicalUnitPortrait unitId={id} fallbackUrl={portraitFor(id)} identity={id==="alpha"?actual?.identity:undefined}/></div>
         <div className="ssm-member-copy"><strong>{nameFor(id)}</strong><small>{unit?role(unit,actual?.petRole):id==="alpha"?"Leader":id.startsWith("pet:")?"Companion":id==="ally-02"?"Control":"Support"}</small>{shownDeployment&&<span className="ssm-deployment-status">{shownDeployment.has(id)?"In squad":"Reserve"}</span>}</div>
        </button>
        <div className="ssm-row-skills" aria-label={nameFor(id)+(actual?.specializationsPaused?" confirmed base preview; saved specializations paused":" confirmed equipped abilities")}>{unitAbilities?.length?unitAbilities.filter(sk=>["A1","A2","A3"].includes(sk.slot)).map(sk=>{
         const icon=tacticalActionImageForSkill(sk.id);
-        return <button type="button" key={sk.slot} data-ssm-roster-skill={sk.id} aria-label={nameFor(id)+" "+sk.slot+" "+sk.name+(actual?.specializationsPaused?" (base preview)":"")} title={sk.name} aria-pressed={selected===id&&activeSkill?.slot===sk.slot&&view==="loadout"} onClick={()=>{chooseUnit(id,sk.slot);setView("loadout");setDirect({unitId:id,slot:sk.slot});setDirectSelection(null);}}>{icon?<img src={icon} alt="" loading="lazy" onError={e=>{e.currentTarget.hidden=true}}/>:<SkillFallbackIcon skill={sk} size={20}/>}<SkillVariantBadge skill={sk}/><small>{sk.slot}</small><span className="ssm-slot-name">{actual?.specializationsPaused&&permanentSelectionAtSlot(projection,id,sk.slot)?"Paused":cardName(sk)}</span></button>
+        return <button type="button" key={sk.slot} data-ssm-roster-skill={sk.id} aria-label={nameFor(id)+" "+sk.slot+" "+sk.name+(actual?.specializationsPaused?" (base preview)":"")} title={sk.name} aria-pressed={direct?.unitId===id&&direct?.slot===sk.slot&&view==="loadout"} onClick={()=>{chooseUnit(id,sk.slot);setView("loadout");setDirect({unitId:id,slot:sk.slot});setDirectSelection(null);}}>{icon?<img src={icon} alt="" loading="lazy" onError={e=>{e.currentTarget.hidden=true}}/>:<SkillFallbackIcon skill={sk} size={20}/>}<SkillVariantBadge skill={sk}/><small>{sk.slot}</small><span className="ssm-slot-name">{actual?.specializationsPaused&&permanentSelectionAtSlot(projection,id,sk.slot)?"Paused":cardName(sk)}</span></button>
        }):<span className="ssm-row-unknown">Unconfirmed</span>}</div>
      </div>;
    })}
   </nav>
-  {view==="loadout"&&direct&&directUnit&&directSkill&&<div ref={directRef}><DirectSkillSelector unit={directUnit} current={directSkill} options={directRows} selection={directSelection} onSelect={setDirectSelection} onEquip={o=>void saveDirect(o)} onUnlock={id=>{setUnlockTarget(id);setDirect(null);setDirectSelection(null);setView(heroId?"skill-tree":"mastery")}} onClose={()=>{setDirect(null);setDirectSelection(null)}} blocked={editBlocked} basePending={needsBase&&!baseUnit&&!baseFailed}/>{needsBase&&baseFailed&&<p className="ssm-lock">Saved base preview unavailable. Refresh loadout to retry.</p>}</div>}
+  {view==="loadout"&&direct&&directUnit&&directSkill&&<div ref={directRef}><DirectSkillSelector unit={directUnit} current={directSkill} options={directRows} selection={directSelection} onSelect={setDirectSelection} onEquip={o=>void saveDirect(o)} onUnlock={id=>{setUnlockTarget(id);setDirect(null);setDirectSelection(null);setView(heroId||active?.id.startsWith("pet:")?"skill-tree":"mastery")}} onClose={()=>{setDirect(null);setDirectSelection(null)}} blocked={editBlocked} basePending={needsBase&&!baseUnit&&!baseFailed}/>{needsBase&&baseFailed&&<p className="ssm-lock">Saved base preview unavailable. Refresh loadout to retry.</p>}</div>}
   {view==="loadout"?<>
    {blockedRun?<p className="ssm-lock" role="status"><LockKeyhole size={16}/> Finish the accepted operation before changing loadout.</p>:briefName?<p className="ssm-feedback" role="status">Edit skills before deploying. Accepted operations keep their original build.</p>:null}
    {saveError||error||progressionError?<p className="ssm-lock" role="alert">{saveError||error||progressionError}</p>:null}
    {actual?.specializationsPaused?<p className="ssm-lock" role="status">Wave II admission is temporarily paused. The base preview is not your selected build. Clear each saved selection to restore available operations; unlocks are retained.</p>:null}
    {feedback?<p className="ssm-feedback" role="status">{feedback}</p>:null}
-   {!active||!actual?<><div>{viewActions}</div><div className="ssm-empty" role="status"><strong>{loading?"Loading confirmed squad":"Account loadout unavailable"}</strong><p>{blockedRun?"Finish or resolve the accepted operation first.":loading?"Checking your hero, equipment, mastery and pet.":saving?"Saving selected ability.":"Refresh the War Table or the account loadout."}</p><button type="button" className="t-btn" disabled={blockedRun||storePending||saving||loading||progressionStatus==="loading"||!!briefName&&!canRead} onClick={refreshAccount}><RefreshCw size={16}/> REFRESH LOADOUT</button></div></>:<>
-    <article className="ssm-unit"><header><div><span className="ssm-kicker">{role(active,actual.petRole)}</span><h3>{label(active)}</h3></div><span className="ssm-pill">SERVER CONFIRMED</span></header>
+   {!active||!actual?<><div className="ssm-empty" role="status"><strong>{loading?"Loading confirmed squad":"Account loadout unavailable"}</strong><p>{blockedRun?"Finish or resolve the accepted operation first.":loading?"Checking your hero, equipment, mastery and pet.":saving?"Saving selected ability.":"Refresh the War Table or the account loadout."}</p><button type="button" className="t-btn" disabled={blockedRun||storePending||saving||loading||progressionStatus==="loading"||!!briefName&&!canRead} onClick={refreshAccount}><RefreshCw size={16}/> REFRESH LOADOUT</button></div></>:<>
+    <article className="ssm-unit"><header><div><span className="ssm-kicker">{role(active,actual.petRole)}</span><h3>{label(active)}</h3></div><span className="ssm-pill"><Check size={12}/> Confirmed</span></header><details className="ssm-stats-drawer"><summary>Combat statistics <span aria-hidden="true">+</span></summary>
      <div className="ssm-stats" aria-label="Account combat statistics">{[["HP",active.maxHp],["ATK",active.atk],["DEF",active.def],["SPD",active.spd],["MOVE",active.move]].map(([stat,number])=><div key={stat}><small>{stat}</small><strong>{number}</strong></div>)}</div>
      {active.id==="alpha"?<small>Level {actual.alphaLevel}{actual.gearSummary?" · "+actual.gearSummary:""}</small>:active.combatMastery?<small>Mastery {active.combatMastery.progress}/8 · Stage {active.combatMastery.stage}</small>:null}
-    </article>
-    {viewActions}
-    {activeSkill&&<div ref={skillDetailRef}><SkillDetails skill={activeSkill} unit={active}/></div>}
+    </details></article>
 
     {!briefName?<div className="ssm-deploy"><button className="t-btn t-btn-primary" disabled={editBlocked||actual.specializationsPaused} onClick={()=>void useBattleStore.getState().openPersonalDefense()}><Shield size={18}/> DEPLOY YOUR SQUAD <ArrowRight size={17}/></button><small>Defense practice · choose your mission squad.</small></div>:<div className="ssm-deploy"><button type="button" className="t-btn t-btn-primary" onClick={onBack}>RETURN TO MISSION BRIEFING <ArrowRight size={17}/></button></div>}
+    {activeSkill&&<details className="ssm-detail-drawer"><summary>Inspect {activeSkill.name} <span aria-hidden="true">+</span></summary><div ref={skillDetailRef}><SkillDetails skill={activeSkill} unit={active}/></div></details>}
     {personalError?<p role="alert" className="ssm-lock">{personalError}</p>:null}
     <button type="button" className="ssm-refresh" onClick={refreshAccount} disabled={storePending||saving||loading||blockedRun}><RefreshCw size={15}/> Refresh confirmed account loadout</button>
    </>}
-  </>:view==="skill-tree"?<div className="ssm-embedded">{viewActions}<div className="ssm-section-label"><strong>Signal Atlas</strong><span>Unlock & specialize</span></div>
+  </>:view==="skill-tree"?<div className="ssm-embedded">
     {editBlocked||briefName?<p className="ssm-readonly">Preview only until the account is ready and no operation is active.</p>:null}
-    {heroId&&progression?.playerGrowth?<SkillbookPanel key={heroId} initialHero={heroId} initialPermanentSkill={unlockTarget} onClose={()=>setView("loadout")} onOpenLoadout={id=>{const v=permanentSkill(unlockTarget);const slot=v?.owner===id?v.slot:id==="ally-02"?"A2":"A1";chooseUnit(id,slot);if(v?.owner===id)setDirect({unitId:id,slot:v.slot});setView("loadout")}} onOpenMastery={id=>{if(id)chooseUnit(id);setView("mastery")}} embedded={false} readOnly={editBlocked||!!briefName}/>:heroId?<p className="ssm-empty">Confirmed Skill Tree unavailable. Refresh the War Table.</p>:<div className="ssm-empty"><strong>Companion career</strong><p>Companions develop through Pack Mastery.</p><button className="t-btn" onClick={()=>setView("mastery")}>VIEW MASTERY</button></div>}
-  </div>:<div className="ssm-embedded">{viewActions}<div className="ssm-section-label"><strong>Pack Mastery</strong><span>Develop combat roles</span></div>
+    {heroId&&progression?.playerGrowth?<SkillbookPanel key={heroId} initialHero={heroId} initialPermanentSkill={unlockTarget} onClose={()=>setView("loadout")} onOpenLoadout={id=>{const v=permanentSkill(unlockTarget);const slot=v?.owner===id?v.slot:id==="ally-02"?"A2":"A1";chooseUnit(id,slot);if(v?.owner===id)setDirect({unitId:id,slot:v.slot});setView("loadout")}} onOpenMastery={id=>{if(id)chooseUnit(id);setView("mastery")}} onOpenPet={actual?.available.some(u=>u.id.startsWith("pet:"))?()=>{const pet=actual.available.find(u=>u.id.startsWith("pet:"));if(pet){chooseUnit(pet.id);setView("skill-tree")}}:undefined} embedded={false} readOnly={editBlocked||!!briefName}/>:heroId?<p className="ssm-empty">Confirmed Skill Tree unavailable. Refresh the War Table.</p>:active&&actual&&active.id.startsWith("pet:")?<PetSkillAtlas key={active.id} unit={active} petRole={actual.petRole} initialPermanentSkill={unlockTarget} readOnly={editBlocked||!!briefName} onOpenMastery={()=>setView("mastery")} onOpenHero={id=>{chooseUnit(id);setView("skill-tree")}} onOpenLoadout={()=>{const v=permanentSkill(unlockTarget);setView("loadout");if(v){setFocus(v.slot);setDirect({unitId:active.id,slot:v.slot})}}}/>:<div className="ssm-empty"><strong>Companion career</strong><p>Companions develop through Pack Mastery.</p><button className="t-btn" onClick={()=>setView("mastery")}>VIEW MASTERY</button></div>}
+  </div>:<div className="ssm-embedded">
     {editBlocked||briefName?<p className="ssm-readonly">Preview only until the account is ready and no operation is active.</p>:null}
     {progression?<PackMasteryPanel key={selected} initialId={selected} initialPermanentSkill={unlockTarget} embedded readOnly={editBlocked||!!briefName} onOpenGoal={!briefName&&!blockedRun?onOpenGoal:undefined} onBrowseFieldOps={!briefName&&!blockedRun?onBrowseFieldOps:undefined}/>:<p className="ssm-empty">Mastery records unavailable.</p>}
   </div>}

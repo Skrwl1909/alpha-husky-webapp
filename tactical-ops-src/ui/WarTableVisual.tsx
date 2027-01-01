@@ -12,11 +12,11 @@ const ART = {
   "squad-defense": ["WT-B05", "../command_deck/operations/alpha_wartable_dead_relay_v1.webp"],
 } as const;
 const CATEGORIES = [
-  { key: "campaign", label: "Campaign", descriptor: "Story operations", detail: "Follow the recovered transmissions." },
-  { key: "field-ops", label: "Field Ops", descriptor: "Rotating front", detail: "Survey the current field board." },
-  { key: "challenges", label: "Challenges", descriptor: "Special objectives", detail: "Signal Trials, Counterstrike and Last Howl." },
-  { key: "last-howl", label: "Last Howl", descriptor: "Endless protocol", detail: "Survival and personal records." },
-  { key: "squad-defense", label: "Squad Defense", descriptor: "Strategic defense", detail: "Deploy your squad, secure the relay and hold against advancing enemies." },
+  { key: "campaign", label: "Campaign", descriptor: "Story operations", goal: "Follow the story", detail: "Follow the recovered transmissions." },
+  { key: "field-ops", label: "Field Ops", descriptor: "Rotating front", goal: "Secure the front", detail: "Survey the current field board." },
+  { key: "challenges", label: "Challenges", descriptor: "Special objectives", goal: "Test your tactics", detail: "Signal Trials and Counterstrike." },
+  { key: "last-howl", label: "Last Howl", descriptor: "Endless protocol", goal: "Survive the waves", detail: "Survival and personal records." },
+  { key: "squad-defense", label: "Squad Defense", descriptor: "Strategic defense", goal: "Hold the relay · Build your formation", detail: "Deploy your squad, secure the relay and hold against advancing enemies." },
 ] as const;
 
 export function WarTableArt({ asset, eager = false }: { asset: ArtKey; eager?: boolean }) {
@@ -24,15 +24,18 @@ export function WarTableArt({ asset, eager = false }: { asset: ArtKey; eager?: b
     decoding="async" loading={eager ? "eager" : "lazy"} onError={event => { event.currentTarget.hidden = true; }} />;
 }
 
-export function WarTableCategories({ onBrowse, destination = false }: {
+export function WarTableCategories({ onBrowse, destination = false, states }: {
   onBrowse: (category: WarTableCategory) => void; destination?: boolean;
+  states?: Partial<Record<WarTableCategory,string>>;
 }) {
   return <section className="t-wtv2-directory" aria-label="Operation categories" data-wtv2-destination={destination || undefined} tabIndex={destination ? -1 : undefined}>
-    <div className="t-wtv2-directory-head"><div><span className="t-wtv2-eyebrow">CHOOSE A MODE</span><h2>Operations</h2></div><span className="t-wtv2-count" aria-hidden="true">{String(CATEGORIES.length).padStart(2,"0")} / {String(CATEGORIES.length).padStart(2,"0")}</span></div>
+    <div className="t-wtv2-directory-head"><div><h2>Operations</h2></div><span className="t-wtv2-eyebrow">Choose your battle</span></div>
     <div className="t-wtv2-grid">
-      {CATEGORIES.map((category, index) => <button type="button" key={category.key} className="t-wtv2-category" data-wtv2-category={category.key} aria-label={`Browse ${category.label}`} onClick={() => onBrowse(category.key)}>
-        <span className="t-wtv2-card-image"><WarTableArt asset={category.key} /><span className="t-wtv2-index" aria-hidden="true">0{index + 1}</span></span>
-        <span className="t-wtv2-card-copy"><span className="t-wtv2-eyebrow">{category.descriptor}</span><span className="t-wtv2-card-title">{category.label}<ChevronRight aria-hidden="true" /></span></span>
+      {CATEGORIES.map(category => <button type="button" key={category.key} className="t-wtv2-category" data-wtv2-category={category.key} aria-label={`Browse ${category.label}`} onClick={() => onBrowse(category.key)}>
+        <span className="t-wtv2-card-image"><WarTableArt asset={category.key} /></span>
+        <span className="t-wtv2-card-copy"><span className="t-wtv2-card-title">{category.label}<ChevronRight aria-hidden="true" /></span>
+          <span className="t-wtv2-card-goal">{category.goal}</span>
+          {states?.[category.key]?<span className="t-wtv2-category-state">{states[category.key]}</span>:null}</span>
       </button>)}
     </div>
   </section>;
@@ -59,8 +62,7 @@ export function WarTableCategoryHeading({ category, onBack }: { category: WarTab
   return <section className="t-wtv2-destination" data-wtv2-category={category} data-wtv2-destination tabIndex={-1} aria-label={`${info.label} directory`}>
     <WarTableArt asset={category} eager />
     <div className="t-wtv2-destination-copy">
-      <button type="button" className="t-wtv2-return" onClick={onBack}>‹ ALL MODES</button>
-      <span className="t-wtv2-eyebrow">{info.descriptor}</span>
+      <button type="button" className="t-wtv2-return" onClick={onBack}>‹ Operations</button>
       <h2>{info.label}</h2><p>{info.detail}</p>
     </div>
   </section>;

@@ -14,34 +14,40 @@ import {tacticalActionImageForSkill} from '../tacticalActionIcons';
 import {skillEffectView} from '../skillEffectView';
 import {ATLAS_SECTORS,hasActiveGrowthRun,HERO_TITLES,HERO_SUBTITLES,PATH_EXPLANATIONS,availableAtlasUpgrade,getNodeView} from './model';
 import css from './specializationAtlas.css?raw';
-import {LivingNeuralChamber} from './LivingNeuralChamber';
+import {CanonicalUnitPortrait} from "../PlayerIdentity";
+import {SkillGeometryPreview} from "./SkillGeometryPreview";
 import {TreeEquipmentBranches} from "./TreeEquipmentBranches";
 import {SkillTreeTrainingLink} from "./SkillTreeTrainingLink";
+const atlasContext = new Map<HeroId,{selected:string;zoom:number;left:number;top:number}>();
 const root='/images/tactical_ops/signal_atlas/v3/runtime/';
-type Props={onClose:()=>void;onOpenLoadout?:(hero:HeroId)=>void;onOpenMastery?:(hero?:HeroId)=>void;target?:ReturnType<typeof availableAtlasUpgrade>;initialHero?:HeroId;initialPermanentSkill?:PermanentSkillId;embedded?:boolean;readOnly?:boolean};
+type Props={onClose:()=>void;onOpenLoadout?:(hero:HeroId)=>void;onOpenMastery?:(hero?:HeroId)=>void;onOpenPet?:()=>void;target?:ReturnType<typeof availableAtlasUpgrade>;initialHero?:HeroId;initialPermanentSkill?:PermanentSkillId;embedded?:boolean;readOnly?:boolean};
 type Node={id:string;title:string;family:string;x:number;y:number;requires:string[];skillId?:string;rank?:0|1|2;discipline?:Discipline;cost:number;description:string;talent?:AtlasNode;variant?:"blood"|"link"|"heavy"|"wide";permanent?:PermanentSkillId};
 const WAVE2_IDS=new Set<string>(["alpha-dominance-v1","cnc-piercing-advance-v1","shadow-spirit-link-v1","pet-pack-guardian-v1"]);
 export function specializationLayout(heroId:HeroId, talents:AtlasNode[]=ATLAS_CATALOG.nodes, compact=false, permanent=false, wave2=false):Node[]{
- const nodes:Node[]=[{id:'core',title:'COMBAT CORE',family:'core',x:compact?180:380,y:70,requires:[],cost:0,description:'Master three combat actions, shape a specialization and unlock new tactical effects for future missions.'}];
+ const nodes:Node[]=[{id:'core',title:'COMBAT CORE',family:'core',x:compact?180:380,y:68,requires:[],cost:0,description:'Master three combat actions, shape a specialization and unlock new tactical effects for future missions.'}];
  HERO_SKILLS[heroId].forEach((id,i)=>{
   const x=compact?60+i*120:180+i*200;
-  nodes.push({id:id+':0',skillId:id,rank:0,title:getSkill(id).name,family:'active',x,y:190,requires:['core'],cost:0,description:getSkill(id).desc});
+  nodes.push({id:id+':0',skillId:id,rank:0,title:getSkill(id).name,family:'active',x,y:182,requires:['core'],cost:0,description:getSkill(id).desc});
   for(const rank of [1,2] as const){const u=UPGRADES.find(u=>u.skillId===id&&u.rank===rank)!;
-   nodes.push({id:id+':'+rank,skillId:id,rank,title:u.label,family:'upgrade',x,y:190+rank*110,requires:[id+':'+(rank-1)],cost:1,description:u.description});}
+   nodes.push({id:id+':'+rank,skillId:id,rank,title:u.label,family:'upgrade',x,y:182+rank*103,requires:[id+':'+(rank-1)],cost:1,description:u.description});}
  });
- const pathOffset=permanent?(wave2?260:150):0;
- if(permanent)PERMANENT_SKILL_VARIANTS.filter(v=>v.owner===heroId&&(wave2||!WAVE2_IDS.has(v.id))).forEach((v,i,items)=>{
-  const x=heroId==="alpha"?(compact?180:380):(compact?300:580);
-  const offset=items.length>1?(i===0?-(compact?65:100):(compact?65:100)):0;
+ // Alternatives remain in their real action family. Each edge represents an
+ // authored prerequisite, not a decorative skill invented by the layout.
+ const variants=permanent?PERMANENT_SKILL_VARIANTS.filter(v=>v.owner===heroId&&(wave2||!WAVE2_IDS.has(v.id))):[];
+ const pathOffset=variants.length?(heroId==='alpha'?340:230):heroId==='alpha'?180:0;
+ variants.forEach((v,i)=>{
   const col=HERO_SKILLS[heroId].indexOf(v.baseId);
-  const row=items.slice(0,i).filter(other=>other.slot===v.slot).length;
-  nodes.push({id:v.id,permanent:v.id,skillId:v.id,title:v.name,family:"mutation",
-    x:wave2?(compact?60+Math.max(0,col)*120:180+Math.max(0,col)*200):x+offset,
-    y:540+(wave2?row*105:0),requires:[v.id==="shadow-spirit-link-v1"?v.baseId+":0":v.baseId+":"+v.rank],description:v.desc,cost:0});
+  const peers=variants.filter(other=>other.slot===v.slot);
+  const row=peers.indexOf(v);
+  const x=compact?60+Math.max(0,col)*120:180+Math.max(0,col)*200;
+  // The Spirit Link alternative proof can come from Mastery; its visible rank
+  // route is only an optional prerequisite. Inspector states the exact OR.
+  nodes.push({id:v.id,permanent:v.id,skillId:v.id,title:v.name,family:"mutation",x,
+    y:500+row*104,requires:[v.baseId+":"+v.rank],description:v.desc,cost:0});
  });
  HERO_PATHS[heroId].forEach((path,i)=>{
   const x=compact?90+i*180:190+i*380;
-  nodes.push({id:'atlas:doctrine:'+path,discipline:path,title:path.toUpperCase(),family:'doctrine',x,y:550+pathOffset,requires:['core'],cost:0,description:PATH_EXPLANATIONS[path]+' '+DOCTRINE_TRADEOFF[path]});
+  nodes.push({id:'atlas:doctrine:'+path,discipline:path,title:path.toUpperCase(),family:'doctrine',x,y:535+pathOffset,requires:['core'],cost:0,description:PATH_EXPLANATIONS[path]+' '+DOCTRINE_TRADEOFF[path]});
   const branch=talents.filter(n=>n.heroId===heroId&&n.discipline===path);
   const depth=(n:AtlasNode,seen=new Set<string>()):number=>{
    if(seen.has(n.id))throw Error('atlas_catalog_cycle');
@@ -50,7 +56,7 @@ export function specializationLayout(heroId:HeroId, talents:AtlasNode[]=ATLAS_CA
   };
   const groups=new Map<number,AtlasNode[]>();
   branch.forEach(n=>{const d=depth(n);groups.set(d,[...(groups.get(d)??[]),n]);});
-  let y=680+pathOffset;
+  let y=670+pathOffset;
   for(const level of [...groups.keys()].sort((a,b)=>a-b)){
    const group=groups.get(level)!;
    group.forEach((n,index)=>{
@@ -66,18 +72,23 @@ export function specializationLayout(heroId:HeroId, talents:AtlasNode[]=ATLAS_CA
  if(heroId==='alpha')for(const [i,id,skill,variant,title,desc] of [
   [0,'blood-scent-v1','alpha-rend','blood','Blood Scent','Once per fight: STRIKE on a bleeding target reduces an active REND cooldown by one.'],
   [1,'pack-link-v1','alpha-howl','link','Pack Link','Once per fight: HOWL grants adjacent teammates 25% GUARD until their next turn.']
- ] as const)nodes.push({id,skillId:skill,variant,title,description:desc,family:'synergy',x:compact?90+i*180:190+i*380,y,requires:[skill+':1'],cost:1});
+ ] as const)nodes.push({id,skillId:skill,variant,title,description:desc,family:'synergy',x:compact?(i===0?180:300):(i===0?380:580),y:variants.length?(i===0?708:604):500,requires:[skill+':1'],cost:1});
  if(heroId==='ally-02')for(const [i,variant,title,desc] of [
   [0,'heavy','Heavy Lunge','Existing concentrated LUNGE. Uses its accepted sidegrade and mastery.'],
   [1,'wide','Wide Lunge','Replaces LUNGE with a 1.00× area attack. Geometry follows the accepted sidegrade.']
  ] as const)nodes.push({id:'variant:'+variant,skillId:'u02-burst',variant,title,description:desc,family:'mutation',discipline:'pursuer',x:compact?90+i*180:190+i*380,y,requires:['u02-burst:1','atlas:doctrine:pursuer'],cost:0});
  return nodes;
 }
+function doctrinePath(p:Node,n:Node,width:number){
+ const x=n.x<width/2?9:width-9;
+ return `M ${p.x} ${p.y} C ${p.x} ${p.y+60}, ${x} ${p.y+50}, ${x} ${p.y+100} L ${x} ${n.y-45} Q ${x} ${n.y} ${n.x} ${n.y}`;
+}
 export function SpecializationAtlas(props:Props){
  const progression=useBattleStore(s=>s.progression);
  return progression?.signalAtlasV3 ? <NetworkAtlas {...props}/> : <LegacySignalAtlas {...props}/>;
 }
-function NetworkAtlas({onClose,onOpenLoadout,onOpenMastery,target,initialHero,initialPermanentSkill,embedded=false,readOnly=false}:Props){
+function AtlasPortrait({id}:{id:HeroId}){return <CanonicalUnitPortrait className="sav3-portrait" unitId={id} fallbackUrl={UNIT_DEFS[id].portrait}/>}
+function NetworkAtlas({onClose,onOpenLoadout,onOpenMastery,onOpenPet,target,initialHero,initialPermanentSkill,embedded=false,readOnly=false}:Props){
  const state=useBattleStore(s=>s.progression)!;
  const permanentProjection=usePermanentSkillProjection(),showPermanent=permanentSkillsEnabled(state),showWave2=state.skillSpecializationsWave2Available===true||permanentProjection?.entries.some(e=>WAVE2_IDS.has(e.skillId))===true;
  const status=useBattleStore(s=>s.progressionStatus);
@@ -88,23 +99,24 @@ function NetworkAtlas({onClose,onOpenLoadout,onOpenMastery,target,initialHero,in
  const [heroId,setHero]=useState<HeroId>(target?.heroId??initialHero??'alpha');
  const hero=savedGrowthHero(state.playerGrowth,heroId)!;
  const [preview,setPreview]=useState<Discipline>(hero.discipline??HERO_PATHS[heroId][0]);
- const [selected,setSelected]=useState(initialPermanentSkill??(target?target.skillId+':'+target.rank:'core'));
+ const [selected,setSelected]=useState(initialPermanentSkill??(target?target.skillId+':'+target.rank:atlasContext.get(heroId)?.selected??'core'));
  const [busy,setBusy]=useState(false),[feedback,setFeedback]=useState('');
  const [confirmReset,setConfirmReset]=useState(false);
- const [inspectorOpen,setInspectorOpen]=useState(Boolean(target||initialPermanentSkill));
+ const [inspectorOpen,setInspectorOpen]=useState(Boolean(target||initialPermanentSkill||atlasContext.get(heroId)?.selected&&atlasContext.get(heroId)?.selected!=='core'));
  const [optionsOpen,setOptionsOpen]=useState(false);
  const [viewportWidth,setViewportWidth]=useState(360);
- const [zoom,setZoom]=useState(1);
+ const [zoom,setZoom]=useState(atlasContext.get(heroId)?.zoom??1);
  const [acquired,setAcquired]=useState('');
  const pulseTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const drag=useRef<{id:number;x:number;y:number;left:number;top:number}|null>(null);
  const variantJump=useRef(false);
+ const pinch=useRef<{points:Map<number,{x:number;y:number}>;distance:number;zoom:number}>({points:new Map(),distance:0,zoom:1});
  const mutation=useRef(false),dialog=useRef<HTMLElement>(null),scroll=useRef<HTMLDivElement>(null);
  const [windowWidth,setWindowWidth]=useState(()=>typeof window!=="undefined"?window.innerWidth:390);
  const compact=windowWidth<=1050,stacked=windowWidth<=700;
  useEffect(()=>{const resize=()=>setWindowWidth(window.innerWidth);window.addEventListener("resize",resize);return()=>window.removeEventListener("resize",resize);},[]);
  const mapWidth=compact?360:760;
- const fit=Math.min(1,viewportWidth/mapWidth);
+ const fit=Math.min(compact?1.2:1,viewportWidth/mapWidth);
  const scale=Math.max(.75,Math.min(1.35,fit*zoom));
  useEffect(()=>{const el=scroll.current;if(!el)return;const observer=new ResizeObserver(()=>setViewportWidth(el.clientWidth));observer.observe(el);setViewportWidth(el.clientWidth);return()=>observer.disconnect();},[]);
  useEffect(()=>()=>{if(pulseTimer.current)clearTimeout(pulseTimer.current);},[]);
@@ -116,13 +128,21 @@ function NetworkAtlas({onClose,onOpenLoadout,onOpenMastery,target,initialHero,in
  const offline=status==='error'||!hero;
  const disabled=busy||pending||offline||status==='loading';
  useEffect(()=>{setPreview(hero.discipline??HERO_PATHS[heroId][0]);},[heroId,hero.discipline]);
- function changeHero(id:HeroId){if(id===heroId)return;setHero(id);setSelected('core');setInspectorOpen(false);setConfirmReset(false);setOptionsOpen(false);setFeedback('');setAcquired('');setZoom(1);scroll.current?.scrollTo({top:0,left:0});}
+ function changeHero(id:HeroId){if(id===heroId)return;rememberContext();setHero(id);setSelected('core');setInspectorOpen(false);setConfirmReset(false);setOptionsOpen(false);setFeedback('');setAcquired('');setZoom(1);scroll.current?.scrollTo({top:0,left:0});}
  function adjustZoom(next:number){const el=scroll.current;if(!el)return;const ratio=Math.max(.75,Math.min(1.35,fit*next))/scale;const cy=(el.scrollTop+el.clientHeight/2)*ratio,cx=(el.scrollLeft+el.clientWidth/2)*ratio;setZoom(next);requestAnimationFrame(()=>{el.scrollTop=Math.max(0,cy-el.clientHeight/2);el.scrollLeft=Math.max(0,cx-el.clientWidth/2);});}
  function jumpTo(n:Node){const el=scroll.current;if(!el)return;el.scrollTo({top:Math.max(0,n.y*scale-el.clientHeight/2),left:Math.max(0,n.x*scale-el.clientWidth/2)});}
  function inspect(n:Node){setSelected(n.id);if(n.discipline)setPreview(n.discipline);setFeedback('');setInspectorOpen(true);setOptionsOpen(false);setConfirmReset(false);
-  requestAnimationFrame(()=>{const el=scroll.current;if(!el)return;const y=n.y*scale;if(y<el.scrollTop+42||y>el.scrollTop+el.clientHeight-64)jumpTo(n);});
+  requestAnimationFrame(()=>{const el=scroll.current;if(!el)return;const y=n.y*scale;if(y<el.scrollTop+42||y>el.scrollTop+el.clientHeight-64||n.x*scale<el.scrollLeft+35||n.x*scale>el.scrollLeft+el.clientWidth-35)jumpTo(n);});
  }
- useEffect(()=>{if((target||initialPermanentSkill)&&scroll.current)requestAnimationFrame(()=>jumpTo(node));},[]);
+ useEffect(()=>{const el=scroll.current;if(!el)return;
+  const prior=atlasContext.get(heroId);
+  if(target||initialPermanentSkill)requestAnimationFrame(()=>jumpTo(node));
+  else if(prior)requestAnimationFrame(()=>el.scrollTo({top:prior.top,left:prior.left}));
+ },[]);
+ const currentContext=useRef({heroId,selected,zoom});currentContext.current={heroId,selected,zoom};
+ function rememberContext(){const c=currentContext.current,el=scroll.current;if(el)atlasContext.set(c.heroId,{selected:c.selected,zoom:c.zoom,left:el.scrollLeft,top:el.scrollTop});}
+ useEffect(()=>()=>rememberContext(),[]);
+
  // The actual graph nodes are deep under the rank/doctrine network. Expose a
  // direct path to inspect them, including on the Alpha overview. No extra selector.
  function openLungeVariant(id:'variant:heavy'|'variant:wide'){
@@ -186,6 +206,7 @@ function NetworkAtlas({onClose,onOpenLoadout,onOpenMastery,target,initialHero,in
  function visit(n:Node){if(route.has(n.id))return;route.add(n.id);n.requires.forEach(id=>{const p=nodes.find(p=>p.id===id);if(p)visit(p);});}
  visit(node);
  const statusFor=(n:Node)=>owned(n)?'owned':!disabled&&(reason(n)==='AVAILABLE'||n.permanent&&reason(n)==='AVAILABLE TO UNLOCK')?'available':'locked';
+ const isEquipped=(n:Node)=>n.permanent?permanentEntry(n)?.equipped===true:n.variant==='heavy'||n.variant==='wide'?owned(n):false;
  const selectedReason=reason(node),isOwned=owned(node),available=statusFor(node)==='available';
  const lungeVariant=node.variant==='heavy'||node.variant==='wide';
  const previewHero:HeroGrowth|undefined=lungeVariant?{...hero,rulesVersion: Math.max(2,hero.rulesVersion??1) as 2|3, discipline:'pursuer' as const,ranks:{...hero.ranks,'u02-burst':hero.ranks['u02-burst']||1},lungeDoctrine:node.variant==='wide'?WIDE_LUNGE:undefined}:undefined;
@@ -201,48 +222,49 @@ function NetworkAtlas({onClose,onOpenLoadout,onOpenMastery,target,initialHero,in
  const changes=node.rank!==undefined&&node.rank>0&&!isOwned?getNodeView(heroId,node.skillId!,node.rank,hero,preview,points,growthPreviewBase(node.skillId!,state),locked,repeatable).changes:[];
  const reasonText:Record<string,string>={'OFFLINE':'Progression is unavailable. Reconnect to make changes.','ACTIVE RUN':'Finish the current mission before changing your build.','OTHER DOCTRINE':repeatable?'Your current doctrine prevents this choice. Open Build options to refund this hero.':'Your current doctrine prevents this choice.','CHOOSE DOCTRINE':'Select the required doctrine first.','PREREQUISITES':'Unlock the required talents or ranks first.','NO POINTS':'Earn more specialization points to unlock this talent.','UNAVAILABLE':'This option is not available for your current build.'};
  const canReset=!readOnly&&!disabled&&!locked&&(repeatable||!hero.respecUsed)&&!!Object.keys(hero.ranks).length;
+ const selectedSkill=node.permanent?permanentSkill(node.permanent)?.skill:node.rank!==undefined?resolveGrowthSkill(growthPreviewBase(node.skillId!,state),hero):undefined;
  const actionLabel=busy?'SAVING…':isOwned?(lungeVariant?'EQUIPPED':'UNLOCKED'):node.cost?`UNLOCK · ${node.cost} POINT${node.cost>1?'S':''}`:lungeVariant?'EQUIP VARIANT':node.variant?'SELECT VARIANT':'SELECT DOCTRINE';
  const content=<section className={embedded?"sav3 sav3-embedded":"sav3"} role={embedded?"region":"dialog"} aria-modal={embedded?undefined:true} data-tactical-escape-owner={embedded?undefined:true} aria-label="Signal Atlas specialization network" tabIndex={-1} ref={dialog}
-  onKeyDown={e=>{if(embedded)return;if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(confirmReset)setConfirmReset(false);else onClose();return;}if(e.key==='Tab'){const list=[...dialog.current!.querySelectorAll<HTMLElement>('button:not(:disabled),select:not(:disabled),[tabindex="0"]')].filter(el=>el.getClientRects().length>0);const first=list[0],last=list.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}}}>
+  onKeyDown={e=>{if(embedded)return;if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(confirmReset)setConfirmReset(false);else {rememberContext();onClose();}return;}if(e.key==='Tab'){const list=[...dialog.current!.querySelectorAll<HTMLElement>('button:not(:disabled),select:not(:disabled),[tabindex="0"]')].filter(el=>el.getClientRects().length>0);const first=list[0],last=list.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}}}>
   <style>{embedded?css.replace("#tacticalOpsBrowserExit{visibility:hidden}",""):css}</style>
-  <header className="sav3-header"><div><small>SIGNAL ATLAS <b>V3</b></small><h2>{HERO_TITLES[heroId]} <span> / SPECIALIZATION</span></h2></div><div className="sav3-points" aria-label={points+' available specialization points'}><strong>{points}</strong><small>POINTS</small></div>{!embedded&&<button className={"sav3-icon-button sav3-close"+(onOpenLoadout?" sav3-loadout-close":"")} onClick={()=>onOpenLoadout?onOpenLoadout(heroId):onClose()} aria-label="Close Signal Atlas">{onOpenLoadout?<small>Loadout</small>:'✕'}</button>}</header>
-  {!embedded&&<nav aria-label="Heroes">{(Object.keys(HERO_PATHS) as HeroId[]).map(id=><button key={id} aria-pressed={heroId===id} disabled={busy||pending} onClick={()=>changeHero(id)}><img src={UNIT_DEFS[id].portrait} alt=""/><span>{HERO_TITLES[id]}</span></button>)}</nav>}
-  <div className="sav3-buildbar"><div><strong>{hero.discipline?.toUpperCase()??'CHOOSE YOUR DOCTRINE'}</strong><span>{HERO_SUBTITLES[heroId]} · {earned} talents recorded{pathTalents.length?` · ${pathTalents.filter(n=>owned(n)).length}/${pathTalents.length} doctrine talents`:''}</span></div>{onOpenMastery&&<button type="button" className="sav3-mastery-link" onClick={()=>onOpenMastery(heroId)}>Pack Mastery</button>}<button className="sav3-icon-button" aria-label="Build options" aria-expanded={optionsOpen} onClick={()=>{setInspectorOpen(true);setOptionsOpen(v=>!v);setConfirmReset(false);}}>···</button></div>
-  {!embedded&&heroId==='ally-02'&&<div className="sav3-lunge-entry" aria-label="CNC Lunge specializations"><div><strong>CNC · LUNGE SPECIALIZATIONS</strong><small>Pursuer · Lunge Rank I · 0 points to switch</small></div><div className="sav3-lunge-links">{(['heavy','wide'] as const).map(v=><button key={v} type="button" data-lunge-jump={v} aria-pressed={heroId==='ally-02'&&selected==='variant:'+v} disabled={busy||pending} onClick={()=>openLungeVariant(v==='heavy'?'variant:heavy':'variant:wide')}><strong>{v==='heavy'?'Heavy Lunge':'Wide Lunge'}</strong><small>{variantBadge(v)}</small></button>)}</div></div>}
-  <TreeEquipmentBranches key={heroId} heroId={heroId} readOnly={readOnly}/>
+  <header className="sav3-header">{!embedded&&<button className="sav3-icon-button sav3-return" onClick={()=>{rememberContext();onOpenLoadout?onOpenLoadout(heroId):onClose()}} aria-label="Back to Squad">←</button>}<div><h2>Skill Tree</h2></div><div className="sav3-points" aria-label={points+' available specialization points'}><strong>{points}</strong><small>POINTS</small></div></header>
+  {!embedded&&<nav aria-label="Heroes">{(Object.keys(HERO_PATHS) as HeroId[]).map(id=><button key={id} aria-pressed={heroId===id} disabled={busy||pending} onClick={()=>changeHero(id)}><AtlasPortrait id={id}/><span>{HERO_TITLES[id]}</span></button>)}{onOpenPet&&state.equippedPet&&<button type="button" aria-label={"PET · "+state.equippedPet.name} disabled={busy||pending} aria-pressed={false} onClick={()=>{rememberContext();onOpenPet()}}><CanonicalUnitPortrait className="sav3-portrait" unitId={"pet:"+state.equippedPet.id} fallbackUrl={state.equippedPet.img}/><span>PET</span></button>}</nav>}
+  <div className="sav3-buildbar"><div><strong>{hero.discipline?.toUpperCase()??'CHOOSE YOUR DOCTRINE'}</strong><span>{earned} talents · {HERO_SUBTITLES[heroId]}</span></div>{onOpenMastery&&<button type="button" className="sav3-mastery-link" onClick={()=>{rememberContext();onOpenMastery(heroId)}}>Mastery</button>}<button className="sav3-icon-button" aria-label="Build options" aria-expanded={optionsOpen} onClick={()=>{setInspectorOpen(true);setOptionsOpen(v=>!v);setConfirmReset(false);}}>···</button></div>
   {locked&&<p className="sav3-alert">Mission in progress · finish it to change your build.</p>}
   <div className="sav3-workspace"><div className="sav3-graph">
     <div className="sav3-scroll" ref={scroll} tabIndex={0} aria-label="Scrollable specialization network"
+     onTouchStart={e=>{if(e.touches.length===2){const [a,b]=[e.touches[0],e.touches[1]];pinch.current.distance=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);pinch.current.zoom=zoom;}}}
+     onTouchMove={e=>{if(e.touches.length!==2||!pinch.current.distance)return;const [a,b]=[e.touches[0],e.touches[1]];adjustZoom(Math.max(.75/fit,Math.min(1.35/fit,pinch.current.zoom*Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)/pinch.current.distance)));}}
+     onTouchEnd={()=>{pinch.current.distance=0;}} onTouchCancel={()=>{pinch.current.distance=0;}}
      onPointerDown={e=>{if(e.pointerType!=='mouse'||e.button!==0||(e.target as Element).closest('button'))return;const el=e.currentTarget;drag.current={id:e.pointerId,x:e.clientX,y:e.clientY,left:el.scrollLeft,top:el.scrollTop};el.setPointerCapture(e.pointerId);}}
      onPointerMove={e=>{const d=drag.current;if(d?.id!==e.pointerId)return;e.currentTarget.scrollLeft=d.left+d.x-e.clientX;e.currentTarget.scrollTop=d.top+d.y-e.clientY;}}
      onPointerUp={()=>{drag.current=null;}} onPointerCancel={()=>{drag.current=null;}} onLostPointerCapture={()=>{drag.current=null;}}>
      <div className="sav3-map-space" style={{width:mapWidth*scale,height:mapHeight*scale}}><div className={`sav3-map ${compact?"compact":""}`} style={{width:mapWidth,height:mapHeight,transform:`scale(${scale})`}}>
-       <LivingNeuralChamber width={mapWidth} height={mapHeight} scale={scale} compact={compact} heroId={heroId} nodes={nodes.map(n=>({...n,state:statusFor(n),selected:selected===n.id,acquired:acquired===n.id&&owned(n)}))}/>
-       {ATLAS_SECTORS[heroId].map((sector,i)=><div key={sector.id} className="sav3-sector" style={{left:compact?90+i*180:190+i*380,top:487+(showPermanent?(showWave2?260:150):0)}}><img src={sector.emblemSrc} alt=""/>{sector.title}</div>)}
-       <svg width={mapWidth} height={mapHeight} aria-hidden="true">{nodes.flatMap(n=>n.requires.map(id=>{const p=nodes.find(p=>p.id===id);return p?<path key={n.id+id} d={`M ${p.x} ${p.y} C ${p.x} ${(p.y+n.y)/2}, ${n.x} ${(p.y+n.y)/2}, ${n.x} ${n.y}`} className={`${owned(n)&&owned(p)?'owned':statusFor(n)==='available'&&owned(p)?'available':''} ${route.has(n.id)&&route.has(id)?'route':''} ${acquired===n.id&&owned(n)?'acquired':''}`}/>:null;}))}</svg>
-       {nodes.map(n=>{const st=statusFor(n);return <button key={n.id} data-atlas-node={n.id} className={`sav3-node ${n.family} ${st} ${selected===n.id?'selected':''} ${route.has(n.id)?'route-node':''} ${acquired===n.id&&owned(n)?'acquired':''}`} style={{left:n.x,top:n.y,backgroundImage:`url("${root+(n.family==='core'?'frames/atlas_combat_core_bezel_v2.webp':'frames/atlas_node_'+familyFile[n.family]+'_v1.webp')}")`} as CSSProperties}
-        aria-label={`${n.title}: ${reason(n)}`} aria-pressed={selected===n.id} onClick={()=>inspect(n)}>
-        <img src={picture(n)} alt="" onError={e=>{e.currentTarget.hidden=true;}}/><span className="sav3-node-title">{n.title}</span>
+       <div className="sav3-world-art" aria-hidden="true"/>
+       <svg width={mapWidth} height={mapHeight} aria-hidden="true">{nodes.flatMap(n=>n.requires.map(id=>{const p=nodes.find(p=>p.id===id);return p?<path key={n.id+id} d={p.family==="core"&&n.family==="doctrine"?doctrinePath(p,n,mapWidth):`M ${p.x} ${p.y} C ${p.x} ${(p.y+n.y)/2}, ${n.x} ${(p.y+n.y)/2}, ${n.x} ${n.y}`} className={`${owned(n)&&owned(p)?'owned':statusFor(n)==='available'&&owned(p)?'available':''} ${route.has(n.id)&&route.has(id)?'route':''} ${acquired===n.id&&owned(n)?'acquired':''}`}/>:null;}))}</svg>
+       {nodes.map(n=>{const st=statusFor(n);return <button key={n.id} data-atlas-node={n.id} className={`sav3-node ${n.family} ${st} ${isEquipped(n)?'is-equipped':''} ${selected===n.id?'selected':''} ${route.has(n.id)?'route-node':''} ${acquired===n.id&&owned(n)?'acquired':''}`} style={{left:n.x,top:n.y,backgroundImage:`url("${root+(n.family==='core'?'frames/atlas_combat_core_bezel_v2.webp':'frames/atlas_node_'+familyFile[n.family]+'_v1.webp')}")`} as CSSProperties}
+        aria-label={`${n.title}: ${isEquipped(n)?"EQUIPPED":reason(n)}`} aria-pressed={selected===n.id} onClick={()=>inspect(n)}>
+        <>{n.family==="core"?<AtlasPortrait id={heroId}/>:<img src={picture(n)} alt="" onError={e=>{e.currentTarget.hidden=true;}}/>}<span className="sav3-node-title">{n.family==="core"?"Combat Core":n.family==="mutation"?n.title.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()):n.title}</span></>
         {n.rank!==undefined&&n.rank>0&&<b className="sav3-rank" aria-hidden="true">{n.rank===1?'I':'II'}</b>}
-        <i className="sav3-node-state" aria-hidden="true">{owned(n)?'✓':st==='available'?(n.cost?`+${n.cost}`:'+'):<svg viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="7" rx="1.4"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>}</i></button>;})}
+        <i className="sav3-node-state" aria-hidden="true">{isEquipped(n)?'◆':owned(n)?'✓':st==='available'?(n.cost?`+${n.cost}`:'+'):<svg viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="7" rx="1.4"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>}</i></button>;})}
      </div></div>
     </div>
-    <div className="sav3-map-tools" aria-label="Map controls"><div className="sav3-legend"><span><i className="owned"/>Owned</span><span><i className="available"/>Available</span><span><i className="locked"/>Locked</span></div>
+    <div className="sav3-map-tools" aria-label="Map controls"><div className="sav3-legend"><span className="equipped">◆ Equipped</span><span>✓ Owned</span><span className="available">＋ Available</span><span className="locked">▣ Locked</span></div>
      <div className="sav3-map-controls"><button className="sav3-icon-button" aria-label="Zoom out" disabled={scale<=.751} onClick={()=>adjustZoom(Math.max(.75/fit,zoom-.15))}>−</button><button className="sav3-icon-button sav3-fit" aria-label="Fit map width" onClick={()=>adjustZoom(1)}>{Math.round(scale*100)}%</button><button className="sav3-icon-button" aria-label="Zoom in" disabled={scale>=1.349} onClick={()=>adjustZoom(Math.min(1.35/fit,zoom+.15))}>+</button><button className="sav3-icon-button" aria-label="Go to combat core" onClick={()=>jumpTo(nodes[0])}>⌂</button><button className="sav3-icon-button sav3-capstone-jump" aria-label="Go to capstones" onClick={()=>jumpTo(capstones.find(n=>n.discipline===hero.discipline)??capstones[0]??nodes[0])}>◇</button></div></div>
    </div>
-   <aside className={`sav3-inspector ${inspectorOpen?'expanded':'collapsed'}`}>
+   <aside className={`sav3-inspector ${inspectorOpen?'expanded':'collapsed'} ${node.family==='core'?'is-core':''}`}>
     <button className="sav3-inspector-toggle" aria-expanded={!stacked||inspectorOpen} disabled={!stacked} aria-controls="sav3-detail" onClick={()=>{setInspectorOpen(v=>!v);setOptionsOpen(false);setConfirmReset(false);}}>
-     <img key={node.id} src={picture(node)} alt="" onError={e=>{e.currentTarget.hidden=true;}}/><span className="sav3-inspector-heading"><small>{familyLabel[node.family]} {node.discipline?' · '+node.discipline:''}</small><strong>{node.title}</strong></span><span className={`sav3-state-pill ${statusFor(node)}`}>{node.permanent?permanentNodeState(permanentEntry(node)):isOwned?(lungeVariant?'EQUIPPED':'OWNED'):available?'AVAILABLE':'LOCKED'}</span><span className="sav3-chevron" aria-hidden="true">{inspectorOpen?'⌄':'⌃'}</span>
+     {node.family==="core"?<AtlasPortrait id={heroId}/>:<img key={node.id} src={picture(node)} alt="" onError={e=>{e.currentTarget.hidden=true;}}/>}<span className="sav3-inspector-heading"><small>{familyLabel[node.family]} {node.discipline?' · '+node.discipline:''}</small><strong>{node.title}</strong></span><span className={`sav3-state-pill ${statusFor(node)}`}>{node.permanent?permanentNodeState(permanentEntry(node)):isOwned?(lungeVariant?'EQUIPPED':'OWNED'):available?'AVAILABLE':'LOCKED'}</span><span className="sav3-chevron" aria-hidden="true">{inspectorOpen?'⌄':'⌃'}</span>
     </button>
     <div id="sav3-detail" className="sav3-detail" aria-live="polite">
-     {optionsOpen?<div className="sav3-options"><h3>Build options</h3><button onClick={()=>refresh()} disabled={busy||pending}>Refresh server state</button><button disabled={!canReset} onClick={()=>setConfirmReset(!confirmReset)}>{repeatable?'Reset build · refund this hero':'One-time reset · refund this hero'}</button>
+     {optionsOpen?<div className="sav3-options"><h3>Build options</h3>{heroId==="ally-02"&&<div className="sav3-lunge-links">{(["heavy","wide"] as const).map(v=><button key={v} onClick={()=>openLungeVariant(v==="heavy"?"variant:heavy":"variant:wide")}><strong>{v==="heavy"?"Heavy Lunge":"Wide Lunge"}</strong><small>{variantBadge(v)}</small></button>)}</div>}<TreeEquipmentBranches key={heroId} heroId={heroId} readOnly={readOnly}/><button onClick={()=>refresh()} disabled={busy||pending}>Refresh server state</button><button disabled={!canReset} onClick={()=>setConfirmReset(!confirmReset)}>{repeatable?'Reset build · refund this hero':'One-time reset · refund this hero'}</button>
        {confirmReset&&<div className="sav3-confirm"><p>{repeatable?`Refund ${refund} spent point${refund===1?'':'s'} and clear only ${HERO_TITLES[heroId]}'s ranks, doctrine and Atlas talents. Other heroes, Pack Mastery and earned progression stay intact. This applies only to future missions; build your new specialization after confirming.`:`Refund all ranks and Atlas talents for ${HERO_TITLES[heroId]}? This consumes the existing one-time reset.`}</p><button onClick={reset} disabled={!canReset}>Confirm reset</button><button onClick={()=>setConfirmReset(false)}>Cancel</button></div>}
-       {onOpenMastery&&<button onClick={()=>onOpenMastery(heroId)}>Pack Mastery</button>}
+       {onOpenMastery&&<button onClick={()=>{rememberContext();onOpenMastery(heroId)}}>Mastery</button>}
        <SkillTreeTrainingLink key={"training:"+heroId} heroId={heroId} readOnly={readOnly}/>
        <h3>Current build</h3><div className="sav3-build-summary"><strong>{hero.discipline?.toUpperCase()??'NO DOCTRINE SELECTED'}</strong><p>{earned} talents recorded for {HERO_TITLES[heroId]}.</p>{earnedNodes.map(n=><button className="sav3-summary-node" key={n.id} onClick={()=>{inspect(n);jumpTo(n);}}><span>✓</span>{n.title}</button>)}{capstones.map(n=><button className="sav3-summary-node capstone" key={n.id} onClick={()=>{inspect(n);jumpTo(n);}}><img src={picture(n)} alt=""/><div><strong>{n.title}</strong><small>{owned(n)?'UNLOCKED':n.discipline?.toUpperCase()+' CAPSTONE'}</small></div></button>)}</div><button onClick={()=>{setOptionsOpen(false);setConfirmReset(false);}}>Back to talent</button>
       </div>:<>
-       <p className="sav3-effect">{node.description}</p>{node.permanent&&<PermanentSkillControls key={node.id} unitId={heroId} skillId={node.permanent} readOnly={readOnly||locked||disabled}/>} {variantSkill&&<div className="sav3-deltas" aria-label="Specialization preview"><span>Preview · {skillEffectView(variantSkill,previewHero).geometry}</span><span>{typeof variantDamage==='number'?Math.round(variantDamage*100)+'% damage per target':'See skill effects'}</span><span>One equipped A2 · future eligible missions and personal Squad Defense.</span></div>}{!!changes.length&&<div className="sav3-deltas">{changes.map(change=><span key={change}>{change}</span>)}</div>}
-       {!!requirements.length&&<div className="sav3-requirements"><small>PREREQUISITES</small>{requirements.map(r=><button key={r.id} className={`sav3-requirement ${owned(r)?'met':''}`} onClick={()=>{inspect(r);jumpTo(r);}}><span>{owned(r)?'✓':'◇'}</span>{r.title}{r.rank?' · Rank '+r.rank:''}</button>)}</div>}
+       {!node.permanent&&<p className="sav3-effect">{node.description}</p>}{selectedSkill&&!node.permanent&&<SkillGeometryPreview skill={selectedSkill}/>} {node.permanent&&<PermanentSkillControls key={node.id} unitId={heroId} skillId={node.permanent} readOnly={readOnly||locked||disabled} compact/>}{node.permanent&&!isOwned&&!available&&requirements[0]&&<button className="sav3-requirement" onClick={()=>{inspect(requirements[0]);jumpTo(requirements[0])}}>View {requirements[0].title}</button>} {variantSkill&&<div className="sav3-deltas" aria-label="Specialization preview"><span>Preview · {skillEffectView(variantSkill,previewHero).geometry}</span><span>{typeof variantDamage==='number'?Math.round(variantDamage*100)+'% damage per target':'See skill effects'}</span><span>One equipped A2 · future eligible missions and personal Squad Defense.</span></div>}{!!changes.length&&<div className="sav3-deltas">{changes.map(change=><span key={change}>{change}</span>)}</div>}
+       {!!requirements.length&&!node.permanent&&<div className="sav3-requirements"><small>{node.permanent==="shadow-spirit-link-v1"?"RANK PATH · OR FOUNDATION MASTERY 8/8":"PREREQUISITES"}</small>{requirements.map(r=><button key={r.id} className={`sav3-requirement ${owned(r)?'met':''}`} onClick={()=>{inspect(r);jumpTo(r);}}><span>{owned(r)?'✓':'◇'}</span>{r.title}{r.rank?' · Rank '+r.rank:''}</button>)}</div>}
        {!hero.discipline&&node.family==='upgrade'&&<label className="sav3-doctrine-choice">Choose doctrine<select value={preview} onChange={e=>setPreview(e.target.value as Discipline)}>{HERO_PATHS[heroId].map(p=><option key={p}>{p}</option>)}</select></label>}
        {!isOwned&&!available&&<p className="sav3-lock-reason">{reasonText[selectedReason]??selectedReason}</p>}
       </>}

@@ -103,3 +103,104 @@
 .sav3 .sav3-lunge-links button{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:5px 8px;min-width:0;font-size:11px;line-height:1.15;text-align:left}
 .sav3-lunge-links button[aria-pressed=true]{border-color:var(--sav-gold)}
 @media(max-width:350px){.sav3 .sav3-lunge-links button{padding-inline:5px}.sav3-lunge-entry>div:first-child small{white-space:normal}}
+
+/* Game Interface Renaissance — restrained slate, forged bronze and glacial
+   circuit linework. All layout is scoped to the existing mounted Atlas. */
+.sav3{--sav-cyan:#79dbe1;--sav-gold:#f0c676;color:#eee7d7;background:#09131b}
+.sav3-header{min-height:55px;background:#09131b;border-color:#3e4b4e}
+.sav3-header>div:nth-child(2){flex:1;min-width:0}
+.sav3-header h2{font-size:24px;letter-spacing:-.025em;text-transform:none;font-weight:800;line-height:1.1;margin:0}
+.sav3-header .sav3-return{border:0;background:transparent;color:#eee7d7;font-size:28px}
+.sav3-points{border:0;padding:0 4px}
+.sav3-points strong:before{content:"◇";font-size:.85em;margin-right:4px}
+.sav3 nav{background:#09131b;padding:5px 10px 9px;gap:6px;border-bottom:1px solid #3e4b4e}
+.sav3 nav button{font-size:12px;letter-spacing:0;min-width:0;justify-content:center;border-color:#3e4b4e;border-radius:8px;background:#111e28;min-height:52px}
+.sav3 nav [aria-pressed=true]{border-color:#79dbe1;background:#142d39;box-shadow:inset 0 0 0 1px #79dbe133;color:#eee7d7}
+.sav3 nav .sav3-portrait{height:34px;width:34px;flex:0 0 34px;border-radius:5px;display:block;overflow:hidden}
+.sav3 nav .sav3-portrait img{height:100%;width:100%;border:0;object-fit:cover;opacity:1}
+.sav3-buildbar{background:#111e28;border-color:#3e4b4e;padding:1px 9px;gap:5px}
+.sav3-buildbar strong{color:#eee7d7;letter-spacing:.035em;font-size:11px}
+.sav3-buildbar span{color:#aab9c0;font-size:10px}
+.sav3 .sav3-mastery-link{font-size:11px;background:#202a30;border-color:#97754b;color:#f0c676}
+.sav3-graph,.sav3-scroll{background:#09131b}
+.sav3-world-art{position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,#09131b20 0%,#09131ba0 450px,#09131b 900px),url('/images/tactical_ops/signal_atlas/v3/runtime/backgrounds/atlas_relay_chamber_v3_471.webp') center top/100% auto no-repeat}
+.sav3-map>svg path{stroke:#3e4b4e;stroke-width:1.6;stroke-dasharray:4 6;opacity:.9}
+.sav3-map>svg path.owned{stroke:#79dbe1;stroke-width:3;opacity:.95}
+.sav3-map>svg path.available{stroke:#f0c676;stroke-width:3;stroke-dasharray:none;opacity:.95}
+.sav3-map>svg path.route{stroke:#f0c676;stroke-width:3}
+.sav3-map>svg path.route.owned{stroke:#a0edf0}
+.sav3 .sav3-node,.sav3 .sav3-node.upgrade{background-color:#111e28;border-radius:50%;border-width:2px;padding:9px;box-shadow:inset 0 0 0 3px #0a171e,0 2px 3px #000;overflow:visible}
+.sav3 .sav3-node.upgrade{background-image:inherit!important}
+.sav3-map.compact .sav3-node{width:74px;height:74px;padding:9px}
+.sav3-map.compact .sav3-node.core,.sav3 .sav3-node.core{width:150px;height:150px;padding:8px;border:3px double #b79760;background:#111e28;box-shadow:0 0 0 4px #97754b55,0 8px 14px #0008}
+.sav3 .sav3-node.core .sav3-portrait{display:block;position:relative;width:100%;height:100%;overflow:hidden;border-radius:50%;background:#111e28}
+.sav3 .sav3-node.core img,.sav3 .sav3-node.core .t-cosmetic-viewport{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+.sav3 .sav3-node.core .t-cosmetic-frame{object-fit:contain}
+.sav3 .sav3-node.core .sav3-node-state{display:none}
+.sav3 .sav3-node-title{color:#eee7d7;font-size:13px;font-weight:750;letter-spacing:0;text-transform:capitalize;line-height:1.12;background:transparent;border:0;text-shadow:0 2px 3px #000;top:calc(100% + 3px);padding:2px 0}
+.sav3-map.compact .sav3-node-title{width:107px;font-size:12px}
+.sav3 .sav3-node.core .sav3-node-title,.sav3 .sav3-node.active .sav3-node-title{background:#111e28;border:1px solid #97754b;padding:4px 5px;min-height:22px;box-shadow:0 2px 4px #0008}
+.sav3 .sav3-node.core .sav3-node-title{top:calc(100% - 13px);width:137px;font-size:14px;color:#f0d7a4}
+.sav3 .sav3-node.active .sav3-node-title{font-size:13px;text-transform:uppercase}
+.sav3 .sav3-node.owned{border-color:#79dbe1}
+.sav3 .sav3-node.available{border-color:#f0c676;box-shadow:0 0 8px #f0c67655,inset 0 0 0 3px #2c241a}
+.sav3 .sav3-node.is-equipped{border-color:#f0c676;box-shadow:0 0 0 2px #79dbe1}
+.sav3 .sav3-node.is-equipped .sav3-node-state{color:#f0c676;background:#142b34;border-color:#f0c676}
+.sav3 .sav3-node-title{overflow-wrap:normal;text-transform:none}
+.sav3 .sav3-node.mutation .sav3-node-title{text-transform:capitalize}
+.sav3 .sav3-node .sav3-node-state{height:22px;min-width:22px;font-size:12px;bottom:-2px;right:-4px}
+.sav3 .sav3-node .sav3-rank{left:-2px;top:-3px;border-radius:4px;background:#111e28;font-size:11px}
+.sav3 .sav3-node.selected{outline:2px solid #eee7d7;outline-offset:3px}
+.sav3-map-tools{border-color:#3e4b4e;background:#09131b;padding:2px 8px}
+.sav3-legend{font-size:10px;gap:10px;justify-content:center;color:#79dbe1}
+.sav3-legend .available,.sav3-legend .equipped{color:#f0c676}
+.sav3-legend .locked{color:#aab9c0}
+.sav3-map-controls .sav3-icon-button{background:#111e28;border-color:#3e4b4e;border-radius:6px}
+.sav3-inspector{background:#111e28;border-color:#97754b}
+.sav3-inspector::before{display:none}
+.sav3 .sav3-inspector-toggle{background:#111e28;border-color:#3e4b4e}
+.sav3-inspector-heading strong{color:#eee7d7;text-transform:capitalize}
+.sav3-inspector-toggle .sav3-portrait{width:40px;height:40px;overflow:hidden;border-radius:50%;flex:none;display:block}
+.sav3-inspector-toggle .sav3-portrait img{width:100%;height:100%;object-fit:cover}
+.sav3 .sav3-primary{min-height:44px;background:#d9ad63;border-color:#f0d7a4;color:#171a1e;letter-spacing:.02em;font-weight:800;box-shadow:none}
+.sav3 .sav3-primary:disabled{background:#263944;border-color:#3e4b4e;color:#aab9c0;box-shadow:none}
+.sav3 .sav3-primary.confirmed{color:#79dbe1}
+.sav3-effect{font-size:13px;line-height:1.4}
+.sav3-geometry-preview{display:grid;grid-template-columns:minmax(0,1fr) minmax(66px,100px);align-items:center;gap:10px;margin:8px 0}
+.sav3-geometry-copy{display:grid;gap:3px;color:#aab9c0;font-size:11px;line-height:1.3}
+.sav3-geometry-copy strong{color:#eee7d7;font-size:12px;font-weight:650}
+.sav3-geometry-grid{display:grid;gap:1px;border:1px solid #3e4b4e;background:#263944}
+.sav3-geometry-grid i{display:grid;place-items:center;background:#111e28;color:#eee7d7;font:10px/1 system-ui;min-width:0;font-style:normal}
+.sav3-geometry-grid i.affected{background:#d77770;color:#111e28}
+.sav3-geometry-grid.support i.affected{background:#79dbe1}
+.sav3-geometry-grid i.source{color:#f0c676;background:#263944}
+.sav3-geometry-grid i.target:not(.source){outline:1px solid #f0c676;outline-offset:-1px}
+.sav3-permanent{display:grid;gap:8px}
+.sav3-permanent p{font-size:12px;line-height:1.4;margin:0}
+.sav3-permanent-requirement{font-size:11px;color:#f0c676;letter-spacing:0;text-transform:none}
+@media(max-width:390px){.sav3-header h2{font-size:22px}.sav3 nav button{font-size:11px;padding:3px;gap:4px}.sav3 nav .sav3-portrait{width:29px;height:29px;flex-basis:29px}.sav3-map-tools{gap:2px}.sav3-map-tools .sav3-legend{margin:0}.sav3-inspector-heading strong{font-size:14px}}
+@media(max-width:700px){.sav3-inspector.expanded{height:min(335px,48%)}}
+@media(prefers-reduced-motion:reduce){.sav3 *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+.sav3-pet-world{position:relative;min-height:475px;max-width:760px;margin:auto;isolation:isolate}
+.sav3-pet-edges{position:absolute;inset:0;width:100%;height:400px;z-index:0;pointer-events:none}
+.sav3-pet .sav3-node-title{width:112px}.sav3-pet .sav3-legend{width:100%}
+.sav3-pet-world{min-height:570px}.sav3-pet-edges{height:535px}.sav3-mastery-emblem{display:block;color:#f0c676;font-size:40px;line-height:1}
+@media(max-width:700px){.sav3-inspector.collapsed.is-core{display:none}}
+.sav3-permanent{gap:5px}.sav3-permanent .sav3-geometry-preview{margin:1px 0}.sav3-permanent .sav3-primary{position:sticky;bottom:0;z-index:2}.sav3-permanent p{font-size:11px}
+.sav3-permanent+.sav3-requirement{margin-top:5px;width:100%}
+@media(max-width:700px){
+ .sav3-header{min-height:49px;padding-block:3px}
+ .sav3 nav{padding-block:4px 5px}
+ .sav3 nav button{min-height:48px}
+ .sav3-buildbar{min-height:44px}
+ .sav3-map.compact .sav3-node.core,.sav3 .sav3-node.core{width:118px;height:118px;padding:6px}
+ .sav3 .sav3-node.core .sav3-node-title{width:126px;font-size:13px}
+ .sav3-map-tools{padding-block:1px 2px}
+ .sav3-map-tools .sav3-legend{margin:0}
+}
+.sav3-permanent .sav3-primary{position:static}
+.sav3-permanent .sav3-geometry-preview{grid-template-columns:minmax(0,1fr) 76px}
+.sav3-permanent .sav3-geometry-grid{max-width:76px;max-height:76px}
+.sav3-permanent .sav3-geometry-copy{font-size:10px}
+.sav3-permanent .sav3-geometry-copy strong{font-size:11px}
+@media(max-width:700px){.sav3 nav:has(button:nth-child(4)) button{flex-direction:column;gap:1px;min-height:55px;font-size:10px;line-height:1.1}.sav3 nav:has(button:nth-child(4)) .sav3-portrait{width:30px;height:30px;flex-basis:30px;margin:0 auto}.sav3 nav:has(button:nth-child(4)){gap:4px;padding-inline:6px}}
