@@ -1,4 +1,5 @@
 import React from "react";
+import {RewardMaterials,SpoilsHeading,currencyRows} from "./TacticalLootHonors";
 
 const tiers = [3, 5, 7, 10];
 const caps = { bones: 96, scrap: 25, rune_dust: 2 };
@@ -59,12 +60,12 @@ export function LastHowlRewards({ value, runId, waves, abandoned = false }: { va
   const windowLabel = end === null ? "Weekly reset: Monday at 00:00 UTC"
     : `${expired ? "Reward week ended" : "Reward week ends"} ${new Date(end).toISOString().slice(0,10)} at 00:00 UTC`;
   return <div className="t-last-howl-rewards" aria-label="Server-confirmed Last Howl rewards" data-reward-status={receipt.status}>
-    <strong>{receipt.status === "CLAIMED" ? "SUPPLY CLAIMED" : limit ? "WEEKLY LIMIT" : receipt.status === "NO_IMPROVEMENT" ? "TOP 3 UNCHANGED" : "REACH WAVE 3 FOR SUPPLIES"}</strong>
-    {receipt.status === "CLAIMED" ? <p className="t-last-howl-reward-amounts">
-      {receipt.amounts.bones > 0 ? <span>+{receipt.amounts.bones} Bones</span> : null}
-      {receipt.amounts.scrap > 0 ? <span>+{receipt.amounts.scrap} Scrap</span> : null}
-      {receipt.amounts.rune_dust > 0 ? <span>+{receipt.amounts.rune_dust} Rune Dust</span> : null}
-    </p> : null}
+    {receipt.status === "CLAIMED"
+      ? <section className="t-loot-reveal t-spoils-reveal" aria-label="Claimed weekly supply">
+          <SpoilsHeading title="SUPPLY CLAIMED" note="Last Howl · rewards confirmed"/>
+          <RewardMaterials rewards={currencyRows({bones:receipt.amounts.bones,scrap:receipt.amounts.scrap,runeDust:receipt.amounts.rune_dust})}/>
+        </section>
+      : <strong>{limit ? "WEEKLY LIMIT" : receipt.status === "NO_IMPROVEMENT" ? "TOP 3 UNCHANGED" : "REACH WAVE 3 FOR SUPPLIES"}</strong>}
     {receipt.milestones.length ? <p>MILESTONES {receipt.milestones.join(" · ")} · CLAIMED</p> : null}
     <small>RECEIPT WEEK {receipt.week} · {windowLabel}</small>
     <small>Best 3 eligible runs pay; better runs replace weaker ones.</small>

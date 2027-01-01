@@ -291,22 +291,51 @@ function battleEvent(view:ArenaView,index:number,brief=false){
   }
   return `R${row.round} · ${who} · ${action}${effects.length?" · "+[...new Set(effects)].join(" / "):""}`;
 }
+/** Only existing, server-confirmed Arena positions are rendered. Rivals are
+ * deliberately anonymous at the art level; this DTO carries no equipped art,
+ * frames or titles. Never paint a default Alpha skin or award as their own. */
 function Ranking({board,busy,onChallenge,ownSkin}:{board:ArenaLeaderboard;busy:boolean;onChallenge:(r:ArenaOpponent)=>void;ownSkin?:string}){
+  const rankFormat=(n:number)=>n.toLocaleString("en-US");
+  const count=new Map<number,number>();
+  board.rows.forEach(r=>count.set(r.position,(count.get(r.position)??0)+1));
+  const confirmed=board.rows.filter(r=>count.get(r.position)===1);
+  const podium=confirmed.filter(r=>r.position>=1&&r.position<=3);
+  const others=confirmed.filter(r=>r.position>3);
   const row=(entry:ArenaLeaderboard["rows"][number],index:number)=>(
-    <li key={index} data-you={entry.you} data-place={entry.position}>
-      <b aria-label={`Position ${entry.position}`}>#{entry.position}</b>
-      <div className="t-arena-player-id"><span className="t-arena-portrait" aria-hidden="true"><Portrait own={entry.you} skinKey={entry.you?ownSkin:undefined} /></span><strong>{entry.you?"You":entry.name}</strong></div>
-      <span>{entry.points} pts</span>
+    <li key={entry.position+":"+index} value={entry.position} data-you={entry.you} data-place={entry.position}>
+      <b aria-label={`Position ${entry.position}`}>#{rankFormat(entry.position)}</b>
+      <div className="t-arena-player-id">
+        {entry.you&&ownSkin?<span className="t-arena-portrait" aria-hidden="true"><Portrait own skinKey={ownSkin}/></span>:null}
+        <strong>{entry.you?"You":entry.name}</strong>
+      </div>
+      <span>{rankFormat(entry.points)} pts</span>
       {entry.challenge?<button className="t-btn" disabled={busy} onClick={()=>onChallenge(entry.challenge!)}
         aria-label={`Challenge ${entry.name}`}>Fight</button>:null}
     </li>);
-  return <section aria-label="Tactical Arena ranking" className="t-arena-ranking">
-    <header className="t-arena-rank-heading"><p>TACTICAL ARENA RANKINGS</p><h3>Hall of Champions</h3></header>
-    {board.self?<p className="t-arena-ranking-you">Your position <strong>#{board.self.position} · {board.self.points} pts</strong></p>:
+  return <section aria-label="Tactical Arena ranking" className="t-arena-ranking t-arena-rpg-rank">
+    <style>{`
+      .t-arena-rpg-rank .t-arena-rank-heading{
+        min-height:92px;display:flex;flex-direction:column;justify-content:flex-end;
+        border-color:#b28d5266;background:linear-gradient(90deg,#0c151c 4%,#0c151cbb 54%,#14191b30),url("/images/tactical_ops/presentation/command_deck/operations/alpha_wartable_dead_relay_v1.webp") right center/cover no-repeat;
+        border-radius:3px;padding:11px;color:#ffe2a1;
+      }
+      .t-arena-rpg-rank .t-arena-rank-heading p{font-size:10px;letter-spacing:.11em}
+      .t-arena-rpg-rank .t-arena-ranking-you{align-items:center;border-radius:3px;padding:10px;border-left:3px solid #9edbea;background:#10222a;font-size:12px}
+      .t-arena-rpg-rank .t-arena-ranking-you strong{font-size:16px;color:#d5f2ef}
+      .t-arena-rpg-rank .t-arena-podium li,.t-arena-rpg-rank .t-arena-rank-list li{border-radius:4px;padding-inline:6px}
+      .t-arena-rpg-rank .t-arena-player-id{justify-content:center;min-width:0;white-space:normal;overflow-wrap:anywhere}
+      .t-arena-rpg-rank .t-arena-player-id strong{min-width:0;overflow-wrap:anywhere;white-space:normal}
+      .t-arena-rpg-rank .t-arena-rank-list li{grid-template-columns:auto minmax(0,1fr) auto}
+      .t-arena-rpg-rank .t-arena-rank-list .t-arena-player-id{justify-content:flex-start}
+      .t-arena-rpg-rank .t-arena-rank-list li>span,.t-arena-rpg-rank .t-arena-podium li>span{font-variant-numeric:tabular-nums;white-space:nowrap}
+      .t-arena-rpg-rank .t-arena-rank-list li button{min-height:44px}
+    `}</style>
+    <header className="t-arena-rank-heading"><p>TACTICAL ARENA · RATED DUELS</p><h3>Hall of Champions</h3></header>
+    {board.self?<p className="t-arena-ranking-you">Your position <strong>#{rankFormat(board.self.position)} · {rankFormat(board.self.points)} pts</strong></p>:
       <p className="t-arena-fine">Complete a ranked duel to place.</p>}
-    {board.rows.length?<>
-      <ol className="t-arena-podium" aria-label="Top 3">{board.rows.slice(0,3).map(row)}</ol>
-      {board.rows.length>3?<ol className="t-arena-rank-list" start={4} aria-label="Other ranked players">{board.rows.slice(3).map(row)}</ol>:null}
+    {confirmed.length?<>
+      {podium.length?<ol className="t-arena-podium" aria-label="Top 3">{podium.map(row)}</ol>:null}
+      {others.length?<ol className="t-arena-rank-list" start={others[0].position} aria-label="Other ranked players">{others.map(row)}</ol>:null}
     </>:<p>No ranked finishers yet. Find a player squad to earn a place.</p>}
     <p className="t-arena-fine">Challenge an AI-controlled saved squad. Defense does not change your rating.</p>
   </section>;
@@ -421,7 +450,12 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
   const screenRef=useRef<HTMLDivElement>(null);
   const openTab=(next:typeof screen)=>{
     setSlot(null);setConfirmPublish(false);setError("");setNotice("");setScreen(next);
-    if(next==="history"||next==="ranking")void transact(async()=>{const refreshed=await loadArenaState();if(alive.current)setState(refreshed);});
+    if(next==="history"||next==="ranking")void transact(async()=>{
+      const refreshed=await loadArenaState();
+      if(alive.current){setState(refreshed);
+        if(next==="ranking"&&!refreshed.leaderboard){setScreen("battle");setNotice("Rankings are currently unavailable.");}
+      }
+    });
   };
   const challenge=(rival:ArenaOpponent)=>{
     setHistoryRival(rival);setOpponent(rival.id);openTab("battle");
@@ -493,7 +527,7 @@ export function TacticalArena({initial,onExit,defense}:{initial:ArenaState;onExi
         </nav>:null}
         {!startsPaused&&screen==="battle"&&state.competition&&hosts.HomeNav?.openArenaAlerts&&hosts.PackSignal?.preferencesAvailable?.()&&
           <button type="button" className="t-btn" disabled={busy} onClick={arenaAlerts}>Arena alerts</button>}
-        <div className="t-arena-staging-heading"><span className="t-kicker">{screen==="build"?"SQUAD CONTROL":"MATCH PREPARATION"}</span><h2>{screen==="build"?"My Build":screen==="history"?"Battle History":screen==="ranking"?"Ranking":"Prepare your squad"}</h2></div>
+        {screen!=="ranking"?<div className="t-arena-staging-heading"><span className="t-kicker">{screen==="build"?"SQUAD CONTROL":"MATCH PREPARATION"}</span><h2>{screen==="build"?"My Build":screen==="history"?"Battle History":"Prepare your squad"}</h2></div>:null}
         {startsPaused?<p>New duels are paused. Accepted duels can still be resumed.</p>
           :screen==="ranking"&&state.leaderboard?<Ranking board={state.leaderboard} busy={busy} onChallenge={challenge} ownSkin={ownSkin}/>:screen==="history"?
           <section aria-label="Recent duels">

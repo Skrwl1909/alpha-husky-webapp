@@ -519,3 +519,30 @@
 #tacticalOpsRoot .t-fr-world-window{min-block-size:108px;box-sizing:border-box}
 #tacticalOpsRoot .t-fr-world-personal{display:block;min-block-size:2.7em}
 #tacticalOpsRoot .t-fr-world-actions{min-block-size:44px}
+
+/* Existing confirmed Field Results hand off to the actual Forge/War Table;
+   the result and its resource tray are the focal composition. */
+#tacticalOpsRoot .t-field-results .t-field-spoils{margin:10px 0 6px}
+#tacticalOpsRoot .t-field-results .t-result-actions .t-btn-primary{
+  border-color:#d7b172;background:#32291d;color:#f2d9ac;box-shadow:inset 0 -2px #8d744e;letter-spacing:.04em
+}
+#tacticalOpsRoot .t-field-results .t-fr-forge{margin-top:10px;padding:10px 0;border:0;border-block:1px solid #7f71504e;background:none}
+#tacticalOpsRoot .t-field-results .t-fr-forge>.t-kicker{color:#d9bb86;letter-spacing:.06em}
+#tacticalOpsRoot .t-field-results .t-fr-forge-symbol{width:66px;min-width:66px;height:66px;padding:2px}
+#tacticalOpsRoot .t-field-results .t-fr-forge .t-fr-forge-inventory{min-height:44px;color:#bce1e4}
+#tacticalOpsRoot .t-field-results .t-spoils-mastery-progress{margin:9px 2px 3px;padding:6px 2px;border-block:1px solid #687f8158}
+#tacticalOpsRoot .t-field-results .t-spoils-mastery-progress>span{font-size:9px;letter-spacing:.06em;color:#b7d8d7}
+#tacticalOpsRoot .t-field-results .t-spoils-mastery-row{padding:6px 0;display:grid;gap:5px}
+#tacticalOpsRoot .t-field-results .t-spoils-mastery-row>div{display:flex;justify-content:space-between;gap:6px;align-items:center}
+#tacticalOpsRoot .t-field-results .t-spoils-mastery-row strong{font-size:11px;font-weight:650;letter-spacing:0;color:#d5e3df}
+#tacticalOpsRoot .t-field-results .t-spoils-mastery-row small{font-size:11px;color:#f0cf9b;font-variant-numeric:tabular-nums;white-space:nowrap}
+#tacticalOpsRoot .t-field-results .t-spoils-mastery-row progress{display:block;width:100%;height:4px;accent-color:#a4dfd7}
+#tacticalOpsRoot .t-field-results:not(.t-special-field-results) .t-fr-impact{
+  padding:10px 10px 9px;border-width:1px 1px 1px 2px;border-image-width:8px 6px 8px;
+  box-shadow:none;margin-top:9px
+}
+#tacticalOpsRoot .t-field-results:not(.t-special-field-results) .t-fr-impact .t-fr-pressure-change{margin-block:5px;gap:6px}
+#tacticalOpsRoot .t-field-results:not(.t-special-field-results) .t-fr-impact .t-fr-pressure-change>span{border:0;background:none;padding:2px 4px;box-shadow:none;flex:1;display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:baseline;gap:6px}
+#tacticalOpsRoot .t-field-results:not(.t-special-field-results) .t-fr-impact .t-fr-pressure-change small{font-size:9px;letter-spacing:.03em}
+#tacticalOpsRoot .t-field-results:not(.t-special-field-results) .t-fr-impact .t-fr-pressure-change strong{font-size:18px;line-height:1.15}
+#tacticalOpsRoot .t-field-results .t-fr-impact p{margin-block:4px;font-size:11px;line-height:1.35}

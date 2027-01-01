@@ -1,4 +1,3 @@
-import type {DefenseAuthorityReceipt} from "../host/squadDefenseAuthority";
 import {CanonicalUnitPortrait} from "./PlayerIdentity";
 import type {PlayerIdentity} from "../host/identity";
 /** Read-only debrief for a completed defense. No progression or score writes.
@@ -9,13 +8,14 @@ import type {RTDefenseView} from "../combat/realtimeDefense";
 import type {RelaySiegeView} from "../combat/relaySiegePractice";
 import type {CombatUnit} from "../combat/types";
 import {getSkill} from "../data/skills";
+import {DefenseSpoils,type DefenseSpoilsReceipt} from "./DefenseSpoils";
 
 export const defenseResultsV2Enabled=()=>typeof window!=="undefined"&&(window as Window&{__AH_DEFENSE_RESULTS_V2__?:boolean}).__AH_DEFENSE_RESULTS_V2__!==false;
 export type DefenseResultsProgress={stage:number;total:number;cleared:number;name:string;score:number;best:number;stageScore:number;terminal:boolean;chapter?:string;checkpoint?:boolean;checkpointOrigin?:number;endless?:boolean};
 type Action={label:string;onClick:()=>void;disabled?:boolean};
 export type DefenseResultsProps={
  view:RTDefenseView;kit:CombatUnit[];integrityMax:number;label:string;progress?:DefenseResultsProgress;identity?:PlayerIdentity;
- authorityReceipt?:DefenseAuthorityReceipt;primary:Action;secondary?:Action;checkpoint?:Action;strongholdCheckpoint?:Action;checkpoints?:Action[];fullGame?:boolean;bestLabel?:string;
+ authorityReceipt?:DefenseSpoilsReceipt;primary:Action;secondary?:Action;checkpoint?:Action;strongholdCheckpoint?:Action;checkpoints?:Action[];fullGame?:boolean;bestLabel?:string;
 };
 const RENAISSANCE_DEBRIEF_CSS=`/* Renaissance debrief: single mission report, not a grid of dashboard cards.
    This CSS mounts with the result screen only; no additional simulation observers. */
@@ -85,6 +85,16 @@ const RENAISSANCE_DEBRIEF_CSS=`/* Renaissance debrief: single mission report, no
 #tacticalOpsRoot .dr-actions .dr-continue{letter-spacing:.04em}
 #tacticalOpsRoot .dr-actions .dr-continue:focus-visible,#tacticalOpsRoot .dr-secondary:focus-visible,#tacticalOpsRoot .dr-details summary:focus-visible{outline:2px solid #79dbe1;outline-offset:1px}
 #tacticalOpsRoot .dr-legacy-note{font-size:11px;line-height:1.5;color:#b7c5c9;margin:0;text-align:center}
+#tacticalOpsRoot .dr-no-spoils{display:flex;align-items:center;gap:9px;border-block:1px solid #52646a50;padding:8px 5px;color:#b7c9c9}
+#tacticalOpsRoot .dr-no-spoils svg{flex:none;color:#a1cbd0}
+#tacticalOpsRoot .dr-no-spoils strong,#tacticalOpsRoot .dr-no-spoils small{display:block;line-height:1.35}
+#tacticalOpsRoot .dr-no-spoils strong{font-size:12px;font-weight:700;color:#d5ded8}
+#tacticalOpsRoot .dr-no-spoils small{font-size:11px;color:#bac7c8}
+#tacticalOpsRoot .dr-confirmed-spoils{margin-block:1px;padding:9px 4px}
+#tacticalOpsRoot .dr-achievements{margin:6px 7px;padding:0;list-style:none;display:grid;gap:5px}
+#tacticalOpsRoot .dr-achievements li{display:flex;align-items:center;gap:7px;color:#e8d0a1;font-size:11px;line-height:1.4}
+#tacticalOpsRoot .dr-achievements li>svg{flex:none;color:#f1c982}
+#tacticalOpsRoot .dr-saved-receipt,#tacticalOpsRoot .dr-no-payout{display:block;margin:7px;color:#b9c9c9;font-size:10px;line-height:1.35}
 @media(max-width:340px){
  #tacticalOpsRoot .dr-screen{gap:6px;padding:7px}
  #tacticalOpsRoot .dr-head{padding-bottom:8px}
@@ -146,7 +156,7 @@ export function DefenseResultsExperience({view,kit,integrityMax,label,progress,p
    <div><span><Crosshair aria-hidden="true"/> STOPPED</span><strong>{view.stopped}<small>/{view.total}</small></strong><div className="dr-track"><i style={{width:Math.max(0,Math.min(100,view.stopped/view.total*100))+"%"}}/></div></div>
    <div><span><Swords aria-hidden="true"/> BREACHES</span><strong className={view.breaches?"dr-loss":""}>{view.breaches}</strong><small>{view.breaches?"Relay damage":"Clean defense"}</small></div>
   </div>
-  {authorityReceipt?<aside aria-label="Confirmed rewards" className="dr-tip"><strong>{authorityReceipt.rewardsStatus==="CLAIMED"?"SERVER-CONFIRMED REWARDS":"SERVER-CONFIRMED RESULT"}</strong><p>{authorityReceipt.rewardAmounts.bones||authorityReceipt.rewardAmounts.scrap?("+"+fmt(authorityReceipt.rewardAmounts.bones)+" Bones · +"+fmt(authorityReceipt.rewardAmounts.scrap)+" Scrap"):"No resource reward on this receipt."}{authorityReceipt.firstClear?" · First clear recorded.":""}{authorityReceipt.chapterCompleted?" · Chapter cleared, new checkpoint available.":""}{authorityReceipt.weeklyReward?" · Weekly repeat reward.":""}{authorityReceipt.perfectDefense?" · Perfect Defense achievement.":""}{authorityReceipt.endlessMilestone?" · Endless milestone reached.":""}</p><small>Saved to your account. Mastery changes only when separately confirmed.</small></aside>:null}
+  <DefenseSpoils receipt={authorityReceipt} practice={label.includes("TRAINING")} demo={!!fullGame}/>
   <div className="dr-actions dr-primary-action">
    <button className="t-btn t-btn-primary dr-continue" onClick={primary.onClick} disabled={primary.disabled}>{primary.label}<ArrowRight aria-hidden="true" size={19}/></button>
   </div>
@@ -182,7 +192,7 @@ export function DefenseResultsExperience({view,kit,integrityMax,label,progress,p
    </>:null}
   </details>
   {fullGame&&secondary?<a className="dr-full-game" href="https://app.alphahusky.win" target="_blank" rel="noopener noreferrer">Explore the full Alpha Husky <ArrowRight aria-hidden="true" size={13}/></a>:null}
-  <small className="dr-foot">{authorityReceipt?"Server receipt confirmed · Persistent personal campaign":fullGame?"No sign-in or wallet required.":"Session only · No rewards or account progress."}</small>
+  {authorityReceipt?<small className="dr-foot">Server receipt confirmed · Persistent personal campaign</small>:fullGame?<small className="dr-foot">No sign-in or wallet required.</small>:null}
  </section>
 }
 
@@ -201,6 +211,7 @@ export function RelaySiegeDebrief({view,primary,retry,swap,secondary}:{view:Rela
     <div><span><Crosshair aria-hidden="true"/> STOPPED</span><strong>{view.stopped}<small>/3</small></strong><div className="dr-track"><i style={{width:(view.stopped/3*100)+"%"}}/></div></div>
     <div><span><Swords aria-hidden="true"/> BREACHES</span><strong className={view.breaches?"dr-loss":""}>{view.breaches}</strong></div>
    </div>
+   <DefenseSpoils practice turnBased/>
    <div className="dr-actions dr-primary-action"><button className="t-btn t-btn-primary dr-continue" disabled={next.disabled} onClick={next.onClick}>{next.label}<ArrowRight size={19} aria-hidden="true"/></button></div>
    <div className="dr-totals" aria-label="Squad condition"><div><span><Users aria-hidden="true"/> STANDING</span><strong>{standing}<small>/{survivors}</small></strong></div><div><span><Heart aria-hidden="true"/> DAMAGE TAKEN</span><strong>{fmt(view.battle.damageTaken)}</strong></div></div>
    <div className="dr-actions dr-secondary-actions">{primary?<button className="t-btn dr-secondary" onClick={retry.onClick} disabled={retry.disabled}>{retry.label}</button>:null}<button className="t-btn dr-secondary" onClick={swap.onClick} disabled={swap.disabled}>{swap.label}</button><button className="t-btn dr-secondary" onClick={secondary.onClick} disabled={secondary.disabled}>{secondary.label}</button></div>

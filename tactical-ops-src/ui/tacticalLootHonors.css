@@ -153,3 +153,118 @@
 #tacticalOpsRoot .t-loot-currency[data-reward=rune_dust] svg{color:#d8beec}
 #tacticalOpsRoot :is(.t-ladder-result,.t-replay-receipt) .t-loot-currency{min-height:52px}
 #tacticalOpsRoot .t-fr-reward-unit[data-reward=scrap]{border-color:#7198a278;background:linear-gradient(126deg,#2a4653,#152632 80%)}
+
+/* Spoils of Battle – one open tray of tangible rewards, not separate data cards.
+   All art is existing, demand-loaded. No effects run off the result screen. */
+#tacticalOpsRoot .t-spoils-reveal{
+  --spoils-metal:#aa8a5c;--spoils-ink:#f2e7d1;
+  position:relative;padding:12px 2px;margin:14px 0 10px;
+  border:0;border-block:1px solid #866e49;border-radius:0;
+  background:radial-gradient(ellipse at 50% 25%,#b58a3d12,transparent 75%),#101a21;
+}
+#tacticalOpsRoot .t-spoils-reveal[data-reveal=rare]{--spoils-metal:#77aee2;background:radial-gradient(ellipse at 25% 38%,#345c7b32,transparent 72%),#111e27}
+#tacticalOpsRoot .t-spoils-reveal[data-reveal=epic]{--spoils-metal:#b296e4;background:radial-gradient(ellipse at 30% 36%,#6a48754c,transparent 70%),#151c27}
+#tacticalOpsRoot .t-spoils-reveal[data-reveal=legendary]{--spoils-metal:#e2b465;background:radial-gradient(ellipse at 26% 35%,#a4773c38,transparent 70%),#1d1d20}
+#tacticalOpsRoot .t-spoils-reveal[data-reveal=mythic]{--spoils-metal:#d99bd4;background:radial-gradient(ellipse at 28% 32%,#7a39683e,transparent 70%),#1b1c25}
+#tacticalOpsRoot .t-spoils-reveal::before,#tacticalOpsRoot .t-spoils-reveal::after{
+  content:"";position:absolute;width:16px;height:8px;border-inline:1px solid var(--spoils-metal);
+  left:calc(50% - 8px);transform:rotate(45deg);background:#13202a;pointer-events:none;
+}
+#tacticalOpsRoot .t-spoils-reveal::before{top:-4px}
+#tacticalOpsRoot .t-spoils-reveal::after{bottom:-4px}
+#tacticalOpsRoot .t-spoils-heading{position:relative;gap:9px;margin:0 7px 6px;padding-bottom:7px;border-bottom:1px solid #8172555e;min-height:44px}
+#tacticalOpsRoot .t-spoils-heading span{color:#b9c5c7;letter-spacing:.09em;text-transform:uppercase;font-size:9px}
+#tacticalOpsRoot .t-spoils-heading h2{font:700 clamp(17px,5.2vw,23px)/1.12 Georgia,serif;letter-spacing:.03em;color:#f4dec0;text-wrap:balance}
+#tacticalOpsRoot .t-spoils-heading .t-spoils-sigil{
+  flex:0 0 36px;width:36px;height:36px;display:grid;place-items:center;background:#233137;
+  border:1px solid #b49a6f;border-radius:1px;transform:rotate(45deg) scale(.8);color:#f1d495
+}
+#tacticalOpsRoot .t-spoils-heading .t-spoils-sigil svg{width:23px;height:23px;transform:rotate(-45deg) scale(1.1)}
+#tacticalOpsRoot .t-spoils-heading>i{width:8px;height:8px;flex:none;transform:rotate(45deg);background:var(--spoils-metal,#a88c60);opacity:.65}
+#tacticalOpsRoot .t-spoils-reveal .t-spoils-skip{width:auto;min-width:44px;min-height:44px;height:auto;margin:0 8px 0 auto;padding:6px 9px;display:block;background:#202a2e;border-color:#777761}
+#tacticalOpsRoot .t-reward-materials,
+#tacticalOpsRoot .t-field-results .t-fr-payout-grid.t-reward-materials{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px 10px;padding:0 6px 4px;margin:7px 0 0;min-width:0;
+}
+#tacticalOpsRoot .t-reward-materials:has(> :only-child){grid-template-columns:minmax(0,1fr)}
+#tacticalOpsRoot .t-reward-materials>.t-loot-currency,
+#tacticalOpsRoot .t-field-results .t-reward-materials>.t-fr-reward-unit,
+#tacticalOpsRoot .t-last-howl-rewards .t-reward-materials>.t-loot-currency{
+  --currency-metal:#cddde0;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;
+  gap:6px;padding:4px 1px 5px;min-width:0;min-height:64px;
+  border:0;border-bottom:1px solid #636f703e;border-radius:0;background:transparent;box-shadow:none;
+}
+#tacticalOpsRoot .t-reward-materials>[data-reward=bones]{--currency-metal:#f3d19a}
+#tacticalOpsRoot .t-reward-materials>[data-reward=scrap]{--currency-metal:#bed4d7}
+#tacticalOpsRoot .t-reward-materials>[data-reward=rune_dust]{--currency-metal:#9fe1e9}
+#tacticalOpsRoot .t-reward-materials>[data-reward=exp]{--currency-metal:#92e3f0}
+#tacticalOpsRoot .t-spoils-currency-art{display:grid;place-items:center;width:clamp(42px,13vw,59px);height:clamp(42px,13vw,59px);flex:none;min-width:0}
+#tacticalOpsRoot .t-spoils-currency-art>img{display:block;width:100%;height:100%;object-fit:contain}
+#tacticalOpsRoot .t-spoils-currency-art>svg{width:28px;height:28px;color:var(--currency-metal,#bddce1)}
+#tacticalOpsRoot .t-reward-materials .t-loot-currency-copy{min-width:0;align-items:flex-start;gap:2px}
+#tacticalOpsRoot .t-reward-materials .t-loot-currency-copy>strong{font:700 clamp(17px,5vw,25px)/1 Georgia,serif;color:var(--currency-metal,#eee2cc);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#tacticalOpsRoot .t-reward-materials .t-loot-currency-copy>small{font:600 10px/1.2 var(--t-font-sans);text-transform:none;letter-spacing:.01em;color:#c6cfce;overflow-wrap:anywhere}
+#tacticalOpsRoot .t-loot-reveal :is(.t-loot-items,.t-loot-unlocks){grid-template-columns:1fr;margin:0 7px;gap:0}
+#tacticalOpsRoot .t-loot-reveal :is(.t-loot-equipment,.t-loot-prestige){
+  --item-metal:var(--inv-metal,var(--drop));border:0;border-bottom:1px solid #73808452;
+  border-radius:0;box-shadow:none;display:flex;align-items:center;gap:9px;padding:10px 0;min-width:0;background:none
+}
+#tacticalOpsRoot .t-loot-reveal .t-loot-equipment.ah-gear-prestige{background:none}
+#tacticalOpsRoot .t-loot-reveal :is(.t-loot-equipment-art,.t-loot-prestige-art){
+  flex:0 0 86px;width:86px;height:94px;border:1px solid color-mix(in srgb,var(--item-metal),transparent 34%);
+  border-radius:2px;background:radial-gradient(ellipse,color-mix(in srgb,var(--item-metal) 18%,#162730),#10181f 75%);
+  box-shadow:none;display:grid;place-items:center;isolation:isolate
+}
+#tacticalOpsRoot .t-loot-reveal .t-loot-equipment.ah-gear-prestige .t-loot-equipment-art{border:1px solid color-mix(in srgb,var(--item-metal),transparent 34%);background:radial-gradient(ellipse,color-mix(in srgb,var(--item-metal) 18%,#162730),#10181f 75%)}
+#tacticalOpsRoot .t-loot-reveal :is(.t-loot-equipment,.t-loot-prestige)[data-featured=yes]{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;text-align:center;padding:12px 0;border-top:1px solid #7d75593d}
+#tacticalOpsRoot .t-loot-reveal [data-featured=yes] :is(.t-loot-equipment-art,.t-loot-prestige-art){
+  justify-self:center;width:min(75%,152px);height:clamp(118px,37vw,152px);border:1px solid var(--item-metal);
+  background:radial-gradient(ellipse,color-mix(in srgb,var(--item-metal) 22%,#25313a),#121b22 76%);
+}
+#tacticalOpsRoot .t-loot-reveal :is(.t-loot-equipment,.t-loot-prestige) .t-loot-art{width:100%;height:100%;object-fit:contain;filter:none}
+#tacticalOpsRoot .t-loot-reveal [data-featured=yes][data-rarity=legendary] .t-loot-prestige-art,
+#tacticalOpsRoot .t-loot-reveal [data-featured=yes][data-rarity=legendary] .t-loot-equipment-art{box-shadow:inset 0 0 20px #af85451c}
+#tacticalOpsRoot .t-loot-reveal :is(.t-loot-equipment,.t-loot-prestige) .t-loot-rarity{font-size:9px;letter-spacing:.06em;color:var(--item-metal)}
+#tacticalOpsRoot .t-loot-reveal :is(.t-loot-equipment,.t-loot-prestige) h3{font:700 clamp(17px,5.2vw,23px)/1.1 Georgia,serif;margin:4px 0 6px;color:#f1e6cd;overflow-wrap:anywhere}
+#tacticalOpsRoot .t-loot-reveal [data-featured=yes] .t-loot-rarity{font-size:10px}
+#tacticalOpsRoot .t-loot-reveal .t-loot-stats{display:flex;flex-wrap:wrap;gap:5px 10px;justify-content:flex-start;padding:4px 0;border-top:1px solid #74808448}
+#tacticalOpsRoot .t-loot-reveal [data-featured=yes] .t-loot-stats{justify-content:center}
+#tacticalOpsRoot .t-loot-reveal .t-loot-stats>div{border:0;padding:3px 1px}
+#tacticalOpsRoot .t-loot-reveal .t-loot-stats p{flex-basis:100%;text-transform:none;font-size:10px;margin:0;color:#b1c2c5}
+#tacticalOpsRoot .t-loot-reveal :is(.t-loot-equipment,.t-loot-prestige) .t-btn{
+  margin-top:7px;border:1px solid #937e59;background:#251f17;color:#f2d6a1;min-height:44px;box-shadow:none;font-size:10px;
+}
+#tacticalOpsRoot .t-loot-reveal [data-unlock-type=title]{display:block;text-align:center}
+#tacticalOpsRoot .t-spoils-title-plaque{position:relative;display:grid;gap:4px;padding:12px 8px;margin:2px 0 7px;border-block:1px solid var(--item-metal);color:#f2e2c4;background:linear-gradient(100deg,transparent,#7c663a22,transparent)}
+#tacticalOpsRoot .t-spoils-title-plaque>small{font-size:10px;text-transform:uppercase;letter-spacing:.08em}
+#tacticalOpsRoot .t-spoils-title-plaque>strong{font:700 clamp(17px,5.5vw,26px)/1.2 Georgia,serif;text-wrap:balance}
+#tacticalOpsRoot .t-spoils-reveal .t-loot-receipt{margin:0 8px;font-size:10px}
+#tacticalOpsRoot .t-loot-replayed{border:0;border-inline-start:2px solid #779ba0;border-radius:0;background:#16232a;color:#d2d8d6}
+#tacticalOpsRoot :is(.t-loot-reveal,.t-reward-materials,.t-spoils-heading) button:focus-visible{outline:2px solid #a1e3e9;outline-offset:1px}
+@media(max-width:340px){
+  #tacticalOpsRoot .t-reward-materials,#tacticalOpsRoot .t-field-results .t-fr-payout-grid.t-reward-materials{padding-inline:2px;gap:0 4px}
+  #tacticalOpsRoot .t-loot-reveal :is(.t-loot-equipment-art,.t-loot-prestige-art){width:70px;flex-basis:70px;height:80px}
+  #tacticalOpsRoot .t-loot-reveal [data-featured=yes] :is(.t-loot-equipment-art,.t-loot-prestige-art){width:120px;height:120px}
+}
+@media(prefers-reduced-motion:reduce){
+  #tacticalOpsRoot .t-spoils-reveal *,#tacticalOpsRoot .t-reward-materials *{animation:none!important;transition:none!important}
+}
+@media(forced-colors:active){
+ #tacticalOpsRoot .t-spoils-reveal, #tacticalOpsRoot .t-spoils-heading, #tacticalOpsRoot .t-loot-reveal :is(.t-loot-equipment-art,.t-loot-prestige-art){background:Canvas;border-color:CanvasText;color:CanvasText}
+}
+
+/* Three common resources sit on one tray; avoid an orphan reward row on
+   narrow phones. Two resources preserve the readable horizontal layout. */
+#tacticalOpsRoot .t-reward-materials:has(>:nth-child(3)):not(:has(>:nth-child(4))),
+#tacticalOpsRoot .t-field-results .t-fr-payout-grid.t-reward-materials:has(>:nth-child(3)):not(:has(>:nth-child(4))){grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+#tacticalOpsRoot .t-reward-materials:has(>:nth-child(3)):not(:has(>:nth-child(4)))>:is(.t-loot-currency,.t-fr-reward-unit){
+  flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:3px;padding:3px 0 8px
+}
+#tacticalOpsRoot .t-reward-materials:has(>:nth-child(3)):not(:has(>:nth-child(4))) .t-loot-currency-copy{align-items:center;min-width:0}
+#tacticalOpsRoot .t-reward-materials:has(>:nth-child(3)):not(:has(>:nth-child(4))) .t-spoils-currency-art{width:46px;height:46px}
+@media(min-width:375px){
+ #tacticalOpsRoot .t-reward-materials:has(>:nth-child(4)),#tacticalOpsRoot .t-field-results .t-fr-payout-grid.t-reward-materials:has(>:nth-child(4)){grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+ #tacticalOpsRoot .t-reward-materials:has(>:nth-child(4))>:is(.t-loot-currency,.t-fr-reward-unit){flex-direction:column;align-items:center;text-align:center;gap:3px}
+ #tacticalOpsRoot .t-reward-materials:has(>:nth-child(4)) .t-loot-currency-copy{align-items:center}
+ #tacticalOpsRoot .t-reward-materials:has(>:nth-child(4)) .t-spoils-currency-art{width:47px;height:47px}
+}

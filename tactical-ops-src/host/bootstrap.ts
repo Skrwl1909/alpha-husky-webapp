@@ -11,6 +11,10 @@ import { VERSION } from "../version";
 import { serviceRecord } from "../ui/serviceRecord";
 import { commandPurpose } from "../ui/returnPurpose";
 import { loadArenaState, type ArenaState } from "./tacticalArena";
+import { loadPersonalDefense } from "./realtimePersonalLoadout";
+import { resolvePlayerIdentity } from "./identity";
+import { getSkill } from "../data/skills";
+import { tacticalActionImageForSkill } from "../ui/tacticalActionIcons";
 
 export { VERSION };
 
@@ -423,7 +427,7 @@ export async function open(missionId?: string, defense?: {state:ArenaState; id:s
   }
   const el = ensureRoot();
   const hostWindow = window as Window & { Arena?: { open?: (options: { petId?: string; tab: "passives"; onReturn: () => void }) => unknown } };
-  const { FieldRecord: fieldRecord, Forge: forge, HomeNav: homeNav, RewardGuide: rewardGuide, Inventory: inventory, Badges: badges, openFramesModal, ensureArenaLoaded, MapSectionsV2: mapSections } = window as Window & {
+  const { FieldRecord: fieldRecord, Forge: forge, HomeNav: homeNav, RewardGuide: rewardGuide, Inventory: inventory, Badges: badges, openFramesModal, openSkinsModal, openBadgeWallModal, ensureArenaLoaded, MapSectionsV2: mapSections } = window as Window & {
     FieldRecord?: { openSelf?: (options: { focusService: boolean }) => Promise<boolean> };
     ensureArenaLoaded?: () => Promise<unknown>;
     Inventory?: { open?: (itemId?: string) => Promise<unknown> };
@@ -432,6 +436,8 @@ export async function open(missionId?: string, defense?: {state:ArenaState; id:s
     RewardGuide?: { openFromHub?: () => boolean };
     Forge?: HostBridge["forge"];
     openFramesModal?: () => unknown;
+    openSkinsModal?: () => unknown;
+    openBadgeWallModal?: (key?: string) => unknown;
     Badges?: { open?: (badgeKey?: string) => Promise<unknown> };
   };
   setHost({
@@ -476,9 +482,10 @@ export async function open(missionId?: string, defense?: {state:ArenaState; id:s
       else if (typeof homeNav?.openInventory === "function") void homeNav.openInventory();
       else void inventory?.open?.();
     } : undefined,
-    openBadges: typeof badges?.open === "function" ? (key?: string) => {
+    openBadges: typeof openBadgeWallModal === "function" || typeof badges?.open === "function" ? (key?: string) => {
       closeView();
-      void badges.open?.(key);
+      if (typeof openBadgeWallModal === "function") void openBadgeWallModal(key);
+      else void badges?.open?.(key);
     } : undefined,
     openProfile: fieldRecord?.openSelf ? () => {
       closeView();
@@ -487,6 +494,10 @@ export async function open(missionId?: string, defense?: {state:ArenaState; id:s
     openFrames: typeof openFramesModal === "function" ? () => {
       closeView();
       void openFramesModal();
+    } : undefined,
+    openSkins: typeof openSkinsModal === "function" ? () => {
+      closeView();
+      void openSkinsModal();
     } : undefined,
     readHonorFrames: M.apiPost ? () => Promise.resolve(M.apiPost!("/webapp/frames", {})) : undefined,
     readHonorBadges: M.apiPost ? () => Promise.resolve(M.apiPost!("/webapp/badges/state", {})) : undefined,
@@ -619,7 +630,23 @@ async function openDefenseHistory(id: string, pending: boolean): Promise<void> {
   await open(undefined, {state,id,pending});
 }
 
-export const API = { init, open, close: closeView, refresh: getState, getState, loadServiceRecord, openNextObjective, openDefenseHistory, openArenaFromHub, openFrontierBrief };
+/** Deliberately on-demand and read-only. The Den cannot resolve a different
+ * pet, guess a role, or copy a paused specialization into a live build. */
+async function inspectEquippedCompanion(petId: string) {
+  if (typeof petId !== "string" || !/^[^\s]{1,128}$/.test(petId)) throw new Error("companion_unconfirmed");
+  const projection = await loadPersonalDefense(resolvePlayerIdentity(), 2);
+  const pet = projection.available.find(unit => unit.id === "pet:" + petId);
+  if (!pet || !projection.petRole || projection.specializationsPaused) throw new Error("companion_unconfirmed");
+  return {
+    petId, role: projection.petRole,
+    skills: pet.skillIds.map(id => {
+      const skill = getSkill(id);
+      return { slot: skill.slot, name: skill.name, icon: tacticalActionImageForSkill(id) };
+    }),
+  };
+}
+
+export const API = { init, open, close: closeView, refresh: getState, getState, loadServiceRecord, openNextObjective, openDefenseHistory, openArenaFromHub, openFrontierBrief, inspectEquippedCompanion };
 
 export function attachGlobal(): typeof API {
   (window as unknown as { TacticalOps: typeof API }).TacticalOps = API;

@@ -12,7 +12,7 @@ import { recordedImpact } from "./afterActionImpact";
 import { CommanderPortrait } from "./PlayerIdentity";
 import { tacticalActionImageForSkill } from "./tacticalActionIcons";
 import { getHost, type ForgeUpgrade } from "../host/bridge";
-import { TacticalLootReveal, TacticalHonorsCollection, PermanentHonorReveal, RewardMaterials } from "./TacticalLootHonors";
+import { TacticalLootReveal, TacticalHonorsCollection, PermanentHonorReveal, RewardMaterials, SpoilsHeading } from "./TacticalLootHonors";
 import { legacyCurrencyRewards, parseLootHonors } from "../data/lootHonors";
 import { takeRewardBeat } from "./rewardPresentation";
 import { OperationPlate, OperationRecord } from "./OperationPresentation";
@@ -81,7 +81,8 @@ function NextForgeUpgrade() {
         {row.missing > 0 ? <small>Missing {row.missing.toLocaleString()}</small> : null}
       </li>)}</ul>
       <button type="button" className="t-btn" onClick={() => forge.openUpgrade(upgrade.key)}>{materialsReady ? "UPGRADE IN FORGE" : "VIEW UPGRADE IN FORGE"}</button>
-      {inspectInventory ? <button type="button" className="t-fr-forge-inventory" onClick={() => inspectInventory()}>CHECK INVENTORY <ArrowRight aria-hidden="true" /></button> : null}
+      {materialsKnown && !materialsReady && getHost().openRewardGuide ? <button type="button" className="t-fr-forge-inventory" onClick={() => getHost().openRewardGuide?.()}>FIND MATERIAL SOURCES <ArrowRight aria-hidden="true" /></button>
+      : inspectInventory ? <button type="button" className="t-fr-forge-inventory" onClick={() => inspectInventory()}>CHECK INVENTORY <ArrowRight aria-hidden="true" /></button> : null}
     </> : <p role="status">{!forge || upgrade === "unavailable" ? "Forge details are unavailable. You can still choose your next operation."
       : upgrade === null ? "No equipped upgrade could be confirmed."
       : "Checking equipped gear and materials…"}</p>}
@@ -114,13 +115,13 @@ export function FieldOpResults({ victory, missionName, plate, receipt, milestone
   const state = receipt ? "confirmed" : pending ? "pending" : error ? "failed" : "unrecorded";
   const meaning = receipt ? fieldResultPurpose(receipt) : null;
   const tacticalOnly = receipt?.rewardAmountsAvailable !== false && receipt?.xpGranted === 0 && receipt.bonesGranted === 0;
-  const amountsAvailable = receipt && (receipt.victory || tacticalOnly) && receipt.rewardAmountsAvailable !== false &&
+  const amountsAvailable = enhanced.state === "absent" && receipt && (receipt.victory || tacticalOnly) && receipt.rewardAmountsAvailable !== false &&
     Number.isSafeInteger(receipt.xpGranted) && receipt.xpGranted >= 0 &&
     Number.isSafeInteger(receipt.bonesGranted) && receipt.bonesGranted >= 0;
   const nativeScrap = receipt?.victory && milestone?.runId === receipt.runId &&
     milestone.kind === "FIRST_RECOVERY_SUPPLY" && milestone.status === "AWARDED" ? milestone.award.scrap : 0;
-  const materialRows = legacyCurrencyRewards(receipt);
-  if (nativeScrap > 0) {
+  const materialRows = enhanced.state === "absent" ? legacyCurrencyRewards(receipt) : [];
+  if (nativeScrap > 0 && enhanced.state === "absent") {
     const scrap = materialRows.find(row => row.kind === "scrap");
     if (scrap) scrap.amount += nativeScrap;
     else materialRows.push({kind:"scrap",amount:nativeScrap});
@@ -133,6 +134,17 @@ export function FieldOpResults({ victory, missionName, plate, receipt, milestone
   const hasProgressionMilestone = Boolean(award?.reward || receipt?.veteranCareer?.unlocked || rankAdvance || masteryMilestone);
   const careerAdvance = receipt?.veteranCareer && receipt.veteranCareer.after > receipt.veteranCareer.before;
   const masteryGain = receipt?.masteryChanges?.some(change => change.gained > 0);
+  // Only show confirmed, meaningful movement in an existing companion track.
+  // Foundation 8 is one track, not completion of all Mastery.
+  const masteryProgress = receipt?.victory ? (receipt.masteryChanges??[]).flatMap(change=>{
+    const name=masteryReceiptLabel(change);
+    if(!name)return [];
+    if(change.veteran && Number.isInteger(change.veteran.before)&&Number.isInteger(change.veteran.after)&&change.veteran.after>change.veteran.before&&change.veteran.after<=12&&change.veteran.before>=0)
+      return [{id:change.unitId,name,track:"Veteran",progress:change.veteran.after,maximum:12,gained:change.veteran.after-change.veteran.before}];
+    if(Number.isInteger(change.progress)&&Number.isInteger(change.gained)&&change.gained>0&&change.progress>=change.gained&&change.progress<=8)
+      return [{id:change.unitId,name,track:"Foundation",progress:change.progress,maximum:8,gained:change.gained}];
+    return [];
+  }):[];
   const missionImpact = receipt ? recordedImpact(receipt, consequence) : null;
   const impact = award ? null : missionImpact;
   const confirmedPressureDelta = receipt?.victory === true && impact?.kind === "world" && receipt.regionalApplied &&
@@ -181,8 +193,8 @@ export function FieldOpResults({ victory, missionName, plate, receipt, milestone
       <p>{defeatAdvice.action}</p>
       {defeatAdvice.kit.length ? <><small>DEPLOYED KIT · FOR REFERENCE</small>{defeatAdvice.kit.map(line=><p key={line}>{line}</p>)}</> : null}
     </section> : null}
-    {receipt && enhanced.state !== "confirmed" ? <section className="t-fr-consequence" aria-label="Character payout">
-      {payout ? <div className="t-loot-heading t-field-reward-heading"><ShieldCheck aria-hidden="true"/><div><span>CONFIRMED PAYOUT</span><h2>OPERATION REWARDS</h2></div></div>
+    {receipt && enhanced.state === "absent" ? <section className={payout?"t-loot-reveal t-spoils-reveal t-field-spoils":"t-fr-consequence"} aria-label="Character payout">
+      {payout ? <SpoilsHeading note="Confirmed payout"/>
         : <span className="t-kicker">{tacticalOnly ? "TACTICAL RESULT" : "CHARACTER PAYOUT"}</span>}
       {payout ? <div data-reward-impulse={beatKey && confirmedBeat === beatKey ? "yes" : undefined}>
         <RewardMaterials rewards={materialRows} field />
@@ -190,6 +202,13 @@ export function FieldOpResults({ victory, missionName, plate, receipt, milestone
           ? "No EXP or Bones awarded for this result." : "Character payout amounts are unavailable."}</p>}
     </section> : null}
     <TacticalLootReveal result={enhanced}/>
+    {masteryProgress.length>0?<section className="t-spoils-mastery-progress" aria-label="Confirmed Mastery progress">
+      <span>PACK MASTERY · PROGRESS RECORDED</span>
+      {masteryProgress.map(row=><div key={row.id} className="t-spoils-mastery-row">
+        <div><strong>{row.name} · {row.track}</strong><small>+{row.gained} · {row.progress}/{row.maximum}</small></div>
+        <progress aria-label={row.name+" "+row.track+" progress"} value={row.progress} max={row.maximum}/>
+      </div>)}
+    </section>:null}
     {receipt?.victory && receipt.atlasPointsGranted === 1 ? <p className="t-reward-supply-note" data-atlas-first-clear="true">
       +1 SIGNAL ATLAS POINT · Lifetime first clear. Review your specialization in the War Table before deploying again.
     </p> : null}
@@ -208,7 +227,7 @@ export function FieldOpResults({ victory, missionName, plate, receipt, milestone
     {receipt?.victory && award?.reward === "field-tested" ? <PermanentHonorReveal key={receipt.runId} honorKey="field-tested"/> : null}
     {receipt?.firstUpgradeScrapGranted === 8 && receipt.victory ? <p className="t-reward-supply-note">First Upgrade Supply included · Rustfang Fangs upgrade in Forge.</p> : null}
     {receipt?.victory && milestone?.kind === "FIRST_RECOVERY_SUPPLY" && milestone.status === "AWARDED"
-      ? <p className="t-reward-supply-note">First Recovery Supply included.</p>
+      ? <p className="t-reward-supply-note">First Recovery Supply recorded.</p>
       : receipt?.victory ? <LegacyRewardReveal milestone={milestone} /> : null}
     {award && !reachReward ? <section className="t-fr-consequence t-field-contract" aria-label="Confirmed field contract">
       <div className="t-kicker">{contractName(award.id)} completed · {award.count}/3</div>
@@ -256,7 +275,7 @@ export function FieldOpResults({ victory, missionName, plate, receipt, milestone
           <div data-muted={!amountsAvailable || receipt.bonesGranted === 0 ? "true" : undefined}><dt>Bones</dt><dd aria-label={amountsAvailable ? undefined : "Bones amount unavailable"}>{amountsAvailable ? `+${receipt.bonesGranted}` : "—"}</dd></div>
           <div data-muted={receipt.progressEarned === 0 ? "true" : undefined}><dt>Commander points</dt><dd>+{receipt.progressEarned}</dd></div>
         </dl>
-        {!amountsAvailable ? <p>Character reward amounts were not supplied by this receipt.</p> : null}
+        {!amountsAvailable ? <p>{enhanced.state==="confirmed"?"See the confirmed rewards above.":enhanced.state==="replayed"?"Previously recorded receipt; no new payout.":"Character reward amounts were not supplied by this receipt."}</p> : null}
         <p className="t-fr-eligibility">{meaning?.exhausted}</p>
         {receipt.masteryChanges?.map(change => <p className="t-fr-delta" key={change.unitId}><strong>{masteryReceiptLabel(change) || "Unit identity unavailable"}</strong> {change.gained > 0 ? `+${change.gained} Mastery earned` : "No new Foundation Mastery"} · Foundation {change.progress}/8{change.beforeStage !== change.stage ? ` · Stage ${change.beforeStage} → ${change.stage}` : ""}{change.veteran && (change.veteran.unlocked || change.veteran.after > change.veteran.before) ? ` · Veteran ${change.veteran.before} → ${change.veteran.after}/12 · ${change.veteran.unlocked ? "New option unlocked" : veteranReceiptReason(change.veteran.reason)}` : ""}</p>)}
       </section>

@@ -16,6 +16,7 @@ export interface HostBridge {
   openBadges?: (key?: string) => void;
   openProfile?: () => void;
   openFrames?: () => void;
+  openSkins?: () => void;
   readHonorFrames?: () => Promise<unknown>;
   readHonorBadges?: () => Promise<unknown>;
   openForge?: () => void;

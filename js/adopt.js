@@ -179,7 +179,7 @@
     const local=Object.hasOwn(LOCAL_PORTRAITS,key)?LOCAL_PORTRAITS[key]:"";
     const urls=[...new Set([base,local,previous].filter(Boolean))];
     const hasSheet=window.PetSprite?.hasSprite?.(p)===true;
-    if(!base && animated && hasSheet) {
+    if(!base && animated && hasSheet && !document.querySelector(".ah-perf-lite") && !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
       try {
         const sprite=window.PetSprite.mount(wrap,p,{state:"idle",className:"adopt-pet-sprite",fallbackUrl:urls[0],alt:petName(p)});
         if(sprite){S.sprites.push(sprite);return {wrap,sprite};}
@@ -238,6 +238,7 @@
     if (role) info.appendChild(roleBadge(role));
     const tags = el("div","adopt-card-tags");
     const rarity = rarityOf(p);
+    if (rarity) card.dataset.rarity = rarity.toLowerCase();
     if (rarity) tags.appendChild(el("span","adopt-rarity",rarity));
     tags.appendChild(stateTag(p));
     info.appendChild(tags);
@@ -267,7 +268,9 @@
     const {starter, preview, token, bones, locked} = offers(S.state);
     const b = balances(S.state);
     const intro = el("div","adopt-intro");
-    intro.appendChild(el("p","adopt-intro-line","Build your pack. Compare the cost and Arena role before adopting."));
+    intro.appendChild(el("div","adopt-eyebrow","COMPANION DEN"));
+    intro.appendChild(el("h2","adopt-intro-title","Find your companion"));
+    intro.appendChild(el("p","adopt-intro-line","Every bond begins with a choice."));
     const bal = el("div","adopt-bal");
     for (const key of ["bones","tokens"]) if (b[key] !== null || key === "bones" || token.length)
       bal.appendChild(el("span","adopt-balance",currency(key)+" · "+(b[key] === null ? "Balance unavailable" : fmt(b[key]))));
@@ -291,6 +294,9 @@
     const box = section(isOwned(p) ? "Pack status" : p.acquisition==="starter" || isPreviewOnly(p) ? "Availability" : "Adoption cost","adopt-quote");
     const heading = el("strong","adopt-price-total",isOwned(p) ? state : p.acquisition==="starter" ? "Free starter · No purchase" : isPreviewOnly(p) ? "Preview only" : priceText(p));
     box.appendChild(heading);
+    if (isOwned(p) && (typeof window.MyPets?.open === "function" || typeof window.ensureMyPetsLoaded === "function")) {
+      box.appendChild(action("Review your companion", () => openDen(p.id ?? p.petId ?? p.pet_id),"adopt-buy"));
+    }
     if (!isOwned(p) && !isPreviewOnly(p) && p.acquisition !== "starter") {
       const known = balances(S.state);
       if (cost?.length) for (const [key,n] of cost) {
@@ -394,16 +400,16 @@
     const top = el("div","adopt-detail-stage");
     const identity = el("div","adopt-detail-identity");
     const rarity=rarityOf(p);
+    if (rarity) surface.dataset.rarity = rarity.toLowerCase();
     identity.appendChild(el("span","adopt-eyebrow",rarity || (isOwned(p) ? "YOUR PACK" : isPreviewOnly(p) ? "PREVIEW" : p.acquisition === "starter" ? "STARTER" : quote(p)?.some(([key])=>key==="tokens") ? "LEGACY OFFER" : "ADOPTION OFFER")));
     identity.appendChild(el("h2","adopt-detail-name",petName(p)));
     if (roleOf(p)) identity.appendChild(roleBadge(roleOf(p)));
     if(p.desc)identity.appendChild(el("p","adopt-subtle",p.desc));
     identity.appendChild(stateTag(p));
     const artwork=art(p,"adopt-detail-art",true);
-    top.append(identity,artwork.wrap);surface.appendChild(top);
+    top.append(artwork.wrap,identity);surface.appendChild(top);
     const info=el("div","adopt-detail-info");
     renderAdoptionBlock(info,p);
-    renderDecision(info,p);
     const path=p.evolution;
     if (!isPreviewOnly(p) && path?.target?.name && Number.isSafeInteger(path.requiredLevel) && path.requiredLevel>0) {
       const evolution=section("Evolution","adopt-evolve");
@@ -413,6 +419,12 @@
       desc.append(el("strong","",petName(form)),el("p","adopt-subtle","Level "+path.requiredLevel+" required. Other requirements in Companion Den."));
       if (form.img || form.icon || form.image || Object.hasOwn(LOCAL_PORTRAITS,visualKey(form))) target.appendChild(art(form,"adopt-evolve-art",false).wrap);
       target.appendChild(desc);evolution.appendChild(target);info.appendChild(evolution);
+    }
+    if (!isPreviewOnly(p)) {
+      const details=el("details","adopt-inspector");
+      details.appendChild(el("summary","","Arena role, stats and abilities"));
+      renderDecision(details,p);
+      info.appendChild(details);
     }
     if(artwork.sprite&&Object.hasOwn(p.sprite?.rows||{},"walk")) {
       info.appendChild(action("Preview motion",()=>{
@@ -429,10 +441,10 @@
     surface.appendChild(art(p, "adopt-success-art", true).wrap);
     surface.appendChild(el("h2", "", `${petName(p)} joined your pack.`));
     surface.appendChild(el("p", "", "Your journey continues together."));
-    const done = el("button", "adopt-buy", "BACK TO COMPANIONS");
-    done.type = "button";
-    done.addEventListener("click", returnToGallery);
-    surface.appendChild(done);
+    if (typeof window.MyPets?.open === "function" || typeof window.ensureMyPetsLoaded === "function") {
+      surface.appendChild(action("Meet your companion", () => openDen(p.confirmedPetId),"adopt-buy"));
+    }
+    surface.appendChild(action("Keep exploring", returnToGallery));
     S.body.appendChild(surface);
   }
   function render() {
@@ -483,7 +495,7 @@
       const adopted=(out?.data ?? out)?.adopted;
       if(out?.ok!==true || !adopted?.petId || adopted.type!==petKey(p)) throw new Error("No confirmed receipt");
       S.retryPurchase=null;
-      S.selected={...p,name:adopted.name || petName(p),owned:true};
+      S.selected={...p,name:adopted.name || petName(p),owned:true,confirmedPetId:adopted.petId};
       S.reloadNeeded=true;
       try { S.state=await loadState();S.reloadNeeded=false; }
       catch(e){log("post-adoption refresh error",e);}
@@ -512,7 +524,20 @@
       }
     }
   }
-  function close() {
+  async function openDen(petId) {
+    if (S.busy) return;
+    const source = S.back;
+    try {
+      if (typeof window.MyPets?.open !== "function")
+        await window.ensureMyPetsLoaded?.(S.apiPost,S.tg,S.dbg);
+      if (S.back !== source || S.busy) return;
+      if (typeof window.MyPets?.open !== "function") throw Error("Den unavailable");
+      const returning = !!S.onReturn;
+      close(typeof petId === "string" ? petId : null);
+      if (!returning) await window.MyPets.open({petId});
+    } catch (_) { toast("Your Companion Den could not be opened."); }
+  }
+  function close(petId) {
     if (S.busy) return;
     clearSprites();
     S.back?.remove();
@@ -529,7 +554,7 @@
     S.lastFocus = null;
     const onReturn = S.onReturn;
     S.onReturn = null;
-    try { onReturn?.(); } catch (e) { log("return to companion den failed", e); }
+    try { onReturn?.(typeof petId === "string" ? petId : null); } catch (e) { log("return to companion den failed", e); }
   }
   function goBack() { if (S.busy) return; if (S.view === "gallery") close(); else returnToGallery(); }
   function buildModal() {
@@ -667,6 +692,57 @@
       @media(min-width:720px){.adopt-backdrop{align-items:center}.adopt-modal{height:min(90dvh,850px);border-radius:14px}.adopt-card-art{height:190px}}
       @media(max-width:350px){.adopt-body{padding-left:10px;padding-right:10px}.adopt-grid{gap:7px}.adopt-card-info{padding:7px}.adopt-card-name{font-size:12px}.adopt-card-tags{font-size:8px}}
       @media(prefers-reduced-motion:reduce){.adopt-card,.adopt-toast{transition:none}}
+      /* Collection Renaissance · the Adoption Center is part of the Den. */
+      #adoptionCenterModal{--pack-ice:#a1d8d9;--pack-gold:#e5bd85;color:#efe8dc;background:linear-gradient(155deg,#1a2426,#0d1518 78%);border:0}
+      #adoptionCenterModal .adopt-head{background:#151c1e;border-bottom:1px solid #95754d77;padding-top:max(var(--ah-chrome-top,0px),var(--ah-inset-top,0px),var(--tg-content-safe-area-inset-top,0px),var(--tg-safe-area-inset-top,0px),env(safe-area-inset-top,0px))}
+      #adoptionCenterModal .adopt-title{font:700 clamp(15px,4.5vw,21px)/1.12 Georgia,serif;letter-spacing:.025em;text-transform:none;color:#f1e2cb;white-space:normal}
+      #adoptionCenterModal .adopt-body{padding:0 12px calc(18px + max(var(--ah-inset-bottom,0px),var(--tg-content-safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px),env(safe-area-inset-bottom,0px)));scroll-padding-top:8px}
+      #adoptionCenterModal .adopt-intro{margin:0 -12px;padding:19px 14px 15px;background:linear-gradient(0deg,#142023f5,#101b1b54),url("/images/alpha_den/den_background_empty.webp") center 48%/cover #263439;border-bottom:1px solid #93734d8c}
+      #adoptionCenterModal .adopt-intro-title{font:700 clamp(26px,7.2vw,35px)/1.04 Georgia,serif;letter-spacing:0;margin:10px 0 3px;text-shadow:0 2px 8px #000;color:#faead2}
+      #adoptionCenterModal .adopt-eyebrow{color:#d7b78b;letter-spacing:.12em;font-size:10px}
+      #adoptionCenterModal .adopt-intro-line{color:#e0ded4;font-size:13px;margin:5px 0 11px}
+      #adoptionCenterModal .adopt-balance{border:1px solid #bb9c6480;border-radius:2px;background:#172022c9;color:#e8d6b9;padding:6px 9px;font-weight:700}
+      #adoptionCenterModal .adopt-section{margin-top:19px}
+      #adoptionCenterModal .adopt-section-heading{font:700 18px/1.14 Georgia,serif;color:#f2e3ce;letter-spacing:.015em;margin-bottom:6px;border-bottom:1px solid #71604466;padding-bottom:5px}
+      #adoptionCenterModal .adopt-grid{gap:8px}
+      #adoptionCenterModal .adopt-card{background:linear-gradient(165deg,#283738,#151f21);border:1px solid #596a68;border-radius:3px;box-shadow:none}
+      #adoptionCenterModal .adopt-card.is-exclusive{background:linear-gradient(165deg,#34334a,#21252b);border-color:#8c8ca0}
+      #adoptionCenterModal .adopt-card[data-rarity="rare"]{border-color:#76aece}
+      #adoptionCenterModal .adopt-card[data-rarity="epic"]{border-color:#a990ce}
+      #adoptionCenterModal .adopt-card[data-rarity="legendary"]{border-color:#dcb369}
+      #adoptionCenterModal .adopt-card[data-rarity="uncommon"]{border-color:#92b789}
+      #adoptionCenterModal .adopt-card-art{height:clamp(115px,37vw,192px);background:radial-gradient(ellipse at 50% 62%,#5b747055,#101c20 82%)}
+      #adoptionCenterModal .adopt-card.is-exclusive .adopt-card-art{background:radial-gradient(ellipse at 50% 62%,#67638388,#18222a 82%)}
+      #adoptionCenterModal .adopt-card-art img{padding:3px}
+      #adoptionCenterModal .adopt-card-info{padding:8px 7px 9px;min-height:0;border-top:1px solid #7f796958}
+      #adoptionCenterModal .adopt-card-name{font:700 15px/1.15 Georgia,serif;color:#f6ebd6;min-height:2.3em}
+      #adoptionCenterModal .adopt-card .adopt-role{font-size:11px;color:#b9d9d6;margin-top:1px}
+      #adoptionCenterModal .adopt-card-tags{gap:5px;margin:5px 0}
+      #adoptionCenterModal .adopt-rarity{color:#c7bda8;font-size:9px;text-transform:uppercase}
+      #adoptionCenterModal .adopt-card[data-rarity="rare"] .adopt-rarity{color:#8fcaee}
+      #adoptionCenterModal .adopt-card[data-rarity="epic"] .adopt-rarity{color:#c3abec}
+      #adoptionCenterModal .adopt-card[data-rarity="legendary"] .adopt-rarity{color:#f4d295}
+      #adoptionCenterModal .adopt-card[data-rarity="uncommon"] .adopt-rarity{color:#b3d9a8}
+      #adoptionCenterModal .adopt-card-price{font-size:12px;color:#e9d4a9;font-weight:650}
+      #adoptionCenterModal .adopt-subtle{color:#c0cdcb}
+      #adoptionCenterModal .adopt-state.is-owned,#adoptionCenterModal .adopt-state.is-active{font-weight:900}
+      #adoptionCenterModal .adopt-detail-stage{display:flex;flex-direction:column;gap:0;border:0;border-radius:0;margin-inline:-12px;padding:0;background:transparent;overflow:visible}
+      #adoptionCenterModal .adopt-detail-art{height:clamp(200px,60vw,295px);padding:5px 8px 0;width:100%;background:linear-gradient(0deg,#18212110,#0f191a45),url("/images/alpha_den/den_background_empty.webp") center 61%/cover #18272b;border-bottom:1px solid #997a507c}
+      #adoptionCenterModal .adopt-detail-identity{width:100%;padding:12px 14px 9px;background:linear-gradient(180deg,#1c2829,#152021);color:#efe2d0}
+      #adoptionCenterModal .adopt-detail-name{font:700 clamp(24px,7vw,31px)/1.12 Georgia,serif;margin:4px 0}
+      #adoptionCenterModal .adopt-detail-identity>.adopt-state{font-size:11px;color:#d9c7aa}
+      #adoptionCenterModal .adopt-detail-info{gap:15px;padding-top:10px}
+      #adoptionCenterModal .adopt-panel{border:0;border-bottom:1px solid #625c4a8c;border-radius:0;background:transparent;padding:0 0 13px}
+      #adoptionCenterModal .adopt-panel h3{font:700 17px/1.14 Georgia,serif;color:#e8dccb;margin-bottom:8px}
+      #adoptionCenterModal .adopt-quote .adopt-price-total{font-size:23px;color:#e7c38b}
+      #adoptionCenterModal .adopt-buy{background:linear-gradient(150deg,#a67d4c,#695036);border:1px solid #cfa571;color:#fff5df!important;border-radius:3px}
+      #adoptionCenterModal .adopt-buy:disabled{background:#29383a;border-color:#556867;color:#bac8c7!important}
+      #adoptionCenterModal .adopt-preview{border-color:#777969;background:#1c2a2c;border-radius:3px;color:#f1e3cc}
+      #adoptionCenterModal .adopt-inspector summary{cursor:pointer;padding:14px 0;min-height:44px;border-bottom:1px solid #716044a3;font-weight:700;color:#d3e3dc}
+      #adoptionCenterModal .adopt-inspector[open] .adopt-panel{margin-top:14px}
+      #adoptionCenterModal .adopt-stats div{background:#243234}
+      #adoptionCenterModal .adopt-success{border-color:#997647;border-radius:4px;background:linear-gradient(0deg,#101b1d 13%,transparent),url("/images/alpha_den/den_background_empty.webp") center/cover #233337}
+      @media(max-width:350px){#adoptionCenterModal .adopt-grid{gap:6px}#adoptionCenterModal .adopt-card-name{font-size:14px}#adoptionCenterModal .adopt-card-info{padding:7px 6px}}
     `;
     document.head.appendChild(style);
   }

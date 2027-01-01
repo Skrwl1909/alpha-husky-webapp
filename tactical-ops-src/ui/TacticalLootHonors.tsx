@@ -9,6 +9,24 @@ import { TACTICAL_BADGES, TACTICAL_FRAMES, tacticalHonor, type HonorDefinition }
 
 const currencyLabels: Record<CurrencyType,string> = { exp:"EXP", bones:"Bones", scrap:"Scrap", rune_dust:"Rune Dust" };
 const currencyIcons = { exp:Zap, bones:Bone, scrap:Hammer, rune_dust:Gem };
+// Existing production artwork, already used in Relay Frontier and Lucky Wheel.
+// Explicit intrinsic dimensions and lazy decoding keep the spoils on demand.
+const currencyArt:Record<CurrencyType,string> = {
+  exp:"/assets/world_exploration/relay_fringe_01/exp_shard_pickup_256.png",
+  bones:"/images/slots/recovery-v1/bones.webp",
+  scrap:"/images/slots/recovery-v1/scrap.webp",
+  rune_dust:"/images/slots/recovery-v1/rune_dust.webp",
+};
+function CurrencyArtwork({kind}:{kind:CurrencyType}) {
+  const [failed,setFailed] = useState(false);
+  const Icon = currencyIcons[kind];
+  return <span className="t-spoils-currency-art" aria-hidden="true">
+    {failed ? <Icon/> : <img src={currencyArt[kind]} alt="" width={64} height={64} decoding="async" loading="lazy" onError={()=>setFailed(true)}/>}
+  </span>;
+}
+export function SpoilsHeading({title="OPERATION REWARDS",note="Rewards confirmed"}:{title?:string;note?:string}) {
+  return <div className="t-loot-heading t-spoils-heading"><div className="t-spoils-sigil" aria-hidden="true"><ShieldCheck/></div><div><span>{note}</span><h2>{title}</h2></div><i aria-hidden="true"/></div>;
+}
 /** Adapts only amount data from already validated campaign/replay receipts. */
 export function currencyRows(reward: {xp?: number; bones?: number; scrap?: number; runeDust?: number}): CurrencyGrant[] {
   return [
@@ -18,12 +36,11 @@ export function currencyRows(reward: {xp?: number; bones?: number; scrap?: numbe
 }
 
 export function RewardMaterials({rewards, field = false}: {rewards: readonly CurrencyGrant[]; field?: boolean}) {
-  const paid = rewards.filter(row => row.amount > 0);
+  const paid = rewards.filter(row => Number.isSafeInteger(row.amount) && row.amount > 0 && Object.hasOwn(currencyArt,row.kind));
   if (!paid.length) return null;
   return <div className={field ? "t-fr-payout-grid t-reward-materials" : "t-loot-currencies t-reward-materials"} aria-label={field ? "Receipt-confirmed rewards" : "Confirmed currency rewards"}>
     {paid.map(({kind,amount}) => {
-      const Icon = currencyIcons[kind];
-      return <div className={field ? "t-fr-reward-unit" : "t-loot-currency"} data-reward={kind} key={kind}><Icon aria-hidden="true"/>
+      return <div className={field ? "t-fr-reward-unit" : "t-loot-currency"} data-reward={kind} key={kind}><CurrencyArtwork kind={kind}/>
         <span className="t-loot-currency-copy"><strong>+{amount.toLocaleString()}</strong><small>{currencyLabels[kind]}</small></span>
       </div>;
     })}
@@ -63,9 +80,9 @@ export function GearPrestigeCrest({rarity}: {rarity: string}) {
   return ["rare", "epic", "legendary", "mythic"].includes(rarity) ?
     <svg className="ah-gear-prestige-crest" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href={"/assets/item-rarity-crests.svg#" + rarity}/></svg> : null;
 }
-function EquipmentCard({drop}:{drop:EquipmentGrant}) {
+function EquipmentCard({drop,featured=false}:{drop:EquipmentGrant;featured?:boolean}) {
   const open = getHost().openInventory;
-  return <article className="t-loot-equipment ah-gear-prestige" data-gear-rarity={drop.rarity} data-rarity={drop.rarity} aria-label={drop.rarity + " equipment drop: " + drop.name}>
+  return <article className="t-loot-equipment ah-gear-prestige" data-gear-rarity={drop.rarity} data-rarity={drop.rarity} data-featured={featured?"yes":undefined} aria-label={drop.rarity + " equipment drop: " + drop.name}>
     <div className="t-loot-equipment-art ah-gear-prestige-well"><Artwork src={drop.imageUrl || (/^[a-z0-9_]+$/.test(drop.itemId) ? `/assets/equip/${drop.itemId}.png` : undefined)} />
       <GearPrestigeCrest rarity={drop.rarity}/>{drop.quantity > 1 ? <span className="t-loot-quantity">×{drop.quantity}</span> : null}</div>
     <div className="t-loot-equipment-copy">
@@ -78,28 +95,33 @@ function EquipmentCard({drop}:{drop:EquipmentGrant}) {
     </div>
   </article>;
 }
-function PrestigeCard({grant}:{grant:PrestigeGrant}) {
+function PrestigeCard({grant,featured=false}:{grant:PrestigeGrant;featured?:boolean}) {
   const definition = tacticalHonor(grant.id);
-  const openBadges = getHost().openBadges;
-  const openProfile = getHost().openProfile;
-  const openFrames = getHost().openFrames;
+  const {openBadges,openProfile,openFrames,openSkins} = getHost();
   const inBadgeWall = grant.type === "badge" || grant.type === "title" || grant.type === "aura";
-  const canOpen = inBadgeWall ? Boolean(openBadges) : Boolean(grant.type === "frame" ? openFrames || openProfile : openProfile);
-  const openCollection = () => { if (inBadgeWall) openBadges?.(grant.type === "badge" ? grant.id : undefined); else if (grant.type === "frame" && openFrames) openFrames(); else openProfile?.(); };
-  return <article className="t-loot-prestige" data-rarity={grant.rarity} aria-label={labels[grant.type]+": "+grant.name}>
-    <div className="t-loot-prestige-art"><Artwork src={definition?.image || grant.imageUrl} fallback={definition} /></div>
+  const openCollection = inBadgeWall && openBadges ? () => openBadges(grant.type === "badge" ? grant.id : undefined)
+    : grant.type === "frame" && openFrames ? openFrames
+    : grant.type === "skin" && openSkins ? openSkins
+    : openProfile;
+  const destination = inBadgeWall && openBadges ? (grant.type === "badge" ? "VIEW BADGE" : "OPEN COLLECTION")
+    : grant.type === "frame" && openFrames ? "OPEN PROFILE FRAMES"
+    : grant.type === "skin" && openSkins ? "OPEN WARDROBE" : "VIEW PROFILE";
+  return <article className="t-loot-prestige" data-rarity={grant.rarity} data-featured={featured?"yes":undefined} data-unlock-type={grant.type} aria-label={labels[grant.type]+": "+grant.name}>
+    {grant.type==="title"&&!definition?.image&&!grant.imageUrl
+      ? <div className="t-spoils-title-plaque"><small>New title</small><strong>{grant.name}</strong></div>
+      : <div className="t-loot-prestige-art"><Artwork src={definition?.image || grant.imageUrl} fallback={definition} /><GearPrestigeCrest rarity={grant.rarity}/></div>}
     <div className="t-loot-prestige-copy"><span className="t-loot-rarity">{labels[grant.type]}</span>
-      <h3>{grant.name}</h3><small>{grant.rarity.toUpperCase()} · Permanently recorded by the server</small>
-      {canOpen ? <button type="button" className="t-btn" onClick={openCollection}>{grant.type === "frame" && openFrames ? "OPEN PROFILE FRAMES" : "VIEW COLLECTION"} <ArrowRight aria-hidden="true"/></button> : null}
+      {grant.type!=="title"||definition?.image||grant.imageUrl ? <h3>{grant.name}</h3> : null}<small>{grant.rarity.toUpperCase()} · Permanently recorded by the server</small>
+      {openCollection ? <button type="button" className="t-btn" onClick={openCollection}>{destination} <ArrowRight aria-hidden="true"/></button> : null}
     </div>
   </article>;
 }
 
 /** Persistent award card, including after reconnect. No re-claim or auto-equip. */
 export function OraclePrestigeReveal({award}:{award:OraclePrestigeAward}) {
-  return <section className="t-loot-reveal" data-reveal="legendary" aria-label="Server-confirmed campaign prestige">
-    <div className="t-loot-heading"><ShieldCheck aria-hidden="true"/><div><span>DEAD RELAY / VERIFIED PRESTIGE</span><h2>CAMPAIGN HONOR</h2></div></div>
-    <div className="t-loot-unlocks"><PrestigeCard grant={{grantId:award.grantId,type:"frame",id:"oracle_signal",
+  return <section className="t-loot-reveal t-spoils-reveal" data-reveal="legendary" aria-label="Server-confirmed campaign prestige">
+    <SpoilsHeading title="CAMPAIGN HONOR" note="Dead Relay · verified prestige"/>
+    <div className="t-loot-unlocks"><PrestigeCard featured grant={{grantId:award.grantId,type:"frame",id:"oracle_signal",
       name:"Oracle Signal",rarity:"legendary",imageUrl:"https://res.cloudinary.com/dnjwvxinh/image/upload/v1775812669/frames/oracle_signal.webp"}}/></div>
     <p className="t-loot-replayed">COSMETIC ONLY · Equip in Profile Frames. Awarded once per account.</p>
   </section>;
@@ -117,6 +139,7 @@ export function TacticalLootReveal({result}:{result:LootParseResult}) {
     return () => window.clearTimeout(timeout);
   },[key]);
   if (result.state === "replayed") return <p className="t-loot-replayed" role="status">RECEIPT PREVIOUSLY RECORDED · No new rewards granted.</p>;
+  if (result.state === "invalid") return <p className="t-loot-replayed" role="status">Reward receipt unavailable. No new reward is confirmed here.</p>;
   if (result.state !== "confirmed") return null;
   const {currencies,equipment,unlocks,receiptId} = result.receipt;
   const paid = currencies.filter(r=>r.amount>0);
@@ -124,12 +147,13 @@ export function TacticalLootReveal({result}:{result:LootParseResult}) {
     return <p className="t-loot-replayed" role="status">NO NEW REWARDS RECORDED FOR THIS VICTORY.</p>;
   const awarded = [...equipment,...unlocks];
   const peak = [...ITEM_RARITIES].reverse().find(tier => awarded.some(item => item.rarity === tier)) || "standard";
-  return <section className="t-loot-reveal" aria-label="Server-confirmed Tactical Loot and Honors" data-reveal={peak} data-celebrating={celebrating ? "yes" : undefined}>
-    <div className="t-loot-heading"><ShieldCheck aria-hidden="true"/><div><span>REWARDS CONFIRMED</span><h2>{awarded.length ? "LOOT & HONORS" : "OPERATION REWARDS"}</h2></div>
-      {celebrating && awarded.length ? <button type="button" className="t-loot-skip" onClick={() => setCelebratingKey(null)} aria-label="Skip reward animation">SKIP</button> : null}</div>
+  const featured = awarded.find(item=>item.rarity===peak && ITEM_RARITIES.indexOf(item.rarity)>=2)?.grantId;
+  return <section className="t-loot-reveal t-spoils-reveal" aria-label="Server-confirmed Tactical Loot and Honors" data-reveal={peak} data-celebrating={celebrating ? "yes" : undefined}>
+    <SpoilsHeading title={awarded.length ? "LOOT & HONORS" : "OPERATION REWARDS"}/>
+    {celebrating && awarded.length ? <button type="button" className="t-loot-skip t-spoils-skip" onClick={() => setCelebratingKey(null)} aria-label="Skip reward animation">SKIP</button> : null}
+    {equipment.length ? <div className="t-loot-items">{equipment.map(drop=><EquipmentCard key={drop.grantId} drop={drop} featured={drop.grantId===featured}/>)}</div> : null}
+    {unlocks.length ? <div className="t-loot-unlocks">{unlocks.map(grant=><PrestigeCard key={grant.grantId} grant={grant} featured={grant.grantId===featured}/>)}</div> : null}
     <RewardMaterials rewards={paid}/>
-    {equipment.length ? <div className="t-loot-items">{equipment.map(drop=><EquipmentCard key={drop.grantId} drop={drop}/>)}</div> : null}
-    {unlocks.length ? <div className="t-loot-unlocks">{unlocks.map(grant=><PrestigeCard key={grant.grantId} grant={grant}/>)}</div> : null}
     <details className="t-loot-receipt"><summary>RECEIPT DETAILS</summary><code>SAVED RECEIPT · {receiptId}</code></details>
   </section>;
 }

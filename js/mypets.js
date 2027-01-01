@@ -219,6 +219,65 @@
         #mypetsModal .petStats {grid-template-columns:repeat(2,minmax(0,1fr))}
         #mypetsModal .head {padding-inline:11px}
       }
+      /* Collection Renaissance: a single den scene with a portrait shelf,
+         not a stack of account-stat cards. All existing controls remain. */
+      #mypetsModal{--den-ink:#f3ece0;--den-muted:#b7c4c8;--den-gold:#e7bc83;--den-ice:#9cdce1}
+      #mypetsModal .panel{background:linear-gradient(165deg,#172126,#0a1115 72%);scroll-padding-top:72px}
+      #mypetsModal .head{background:#151b1d;border-bottom:1px solid #94745275;padding-inline:14px}
+      #mypetsModal .head h1{font:700 25px/1.06 Georgia,serif;letter-spacing:.02em;color:#f4e8d4}
+      #mypetsModal .head .den-kicker{color:#d4b38a;letter-spacing:.19em}
+      #mypetsModal .list{padding:0 12px 12px;gap:12px}
+      #mypetsModal .den-hero{border:0;border-radius:0;margin-inline:-12px;background:transparent;overflow:visible}
+      #mypetsModal .den-stage{height:clamp(214px,62vw,300px);background:linear-gradient(0deg,#12191c00 20%,#0b111325 74%),url("/images/alpha_den/den_background_empty.webp") center 61%/cover #15242a;border:0;box-shadow:inset 0 -14px 25px -16px #080f11}
+      #mypetsModal .den-hero .den-art{inset:5px 10px 0}
+      #mypetsModal .den-status{top:13px;left:14px;border:1px solid #af9670aa;border-radius:2px;background:#161b1ce0;color:#f1dfbc;font-size:11px;letter-spacing:.025em;padding:5px 9px}
+      #mypetsModal .den-identity{padding:8px 14px 3px;background:linear-gradient(180deg,#142022,#121a1b);border-bottom:1px solid #876e5055}
+      #mypetsModal .den-identity .den-kicker{color:#dcc2a0;letter-spacing:.1em}
+      #mypetsModal .den-title h2{font:700 clamp(23px,6.7vw,32px)/1.12 Georgia,serif;letter-spacing:0}
+      #mypetsModal .den-title>span{border:0;background:transparent;color:#ebd1a8;padding:4px 0}
+      #mypetsModal .den-emblem{width:29px;height:29px}
+      #mypetsModal .den-progress,#mypetsModal .den-sheet,#mypetsModal .den-training,#mypetsModal .den-empty{border:0;border-radius:0;background:transparent;padding:0}
+      #mypetsModal .den-progress{border-bottom:1px solid #514b3e;padding-bottom:12px}
+      #mypetsModal .den-progress .den-primary{margin-top:7px}
+      #mypetsModal .den-milestone{background:#59432e2a;border:0;border-left:2px solid #c99762;border-radius:0;margin:7px 0;padding:5px 9px}
+      #mypetsModal .den-roster{min-width:0}
+      #mypetsModal .den-section-title h3{font:700 18px/1.15 Georgia,serif;color:#eee2d0;letter-spacing:.015em}
+      #mypetsModal .den-collection{display:grid;grid-auto-flow:column;grid-auto-columns:clamp(88px,28%,120px);grid-template-columns:none;gap:6px;overflow-x:auto;scrollbar-width:thin;scroll-padding:4px;overscroll-behavior-inline:contain;touch-action:pan-x pan-y;margin:9px 0;padding:2px 3px 6px;min-width:0}
+      #mypetsModal .den-collection .petRow{display:grid;grid-template-columns:1fr;gap:2px;align-content:start;text-align:center;border:1px solid #6274757f;background:linear-gradient(150deg,#27363880,#172023);border-radius:3px;padding:5px;min-height:116px}
+      #mypetsModal .den-collection .petRow[aria-pressed="true"]{border-color:#e3bc80;box-shadow:inset 0 -2px #e3bc80;background:linear-gradient(155deg,#4e4934,#20282a)}
+      #mypetsModal .den-collection .petArt{position:relative;width:100%;height:58px;min-width:0;overflow:hidden;display:block}
+      #mypetsModal .den-collection .petArt .den-roster-emblem{position:absolute;right:0;bottom:0;width:19px;height:19px;object-fit:contain}
+      #mypetsModal .den-collection-text{font-size:11px;line-height:1.15;gap:3px}
+      #mypetsModal .den-collection-text strong{min-height:2.3em}
+      #mypetsModal .den-collection-text span{color:#d0c9b9}
+      #mypetsModal .den-adopt{width:100%;margin-top:0;border-color:#84694c;background:transparent;color:#e0cbab}
+      #mypetsModal .den-training{border-top:1px solid #514b3e;padding-top:13px}
+      #mypetsModal .den-role-line{display:flex;align-items:center;gap:8px;color:#c6d1d2}
+      #mypetsModal .den-role-line b{color:#f0e0ce}
+      #mypetsModal .den-tactical{display:grid;gap:5px;margin-block:9px;padding:10px 0;border-block:1px solid #4d625e80}
+      #mypetsModal .den-tactical strong,#mypetsModal .den-tactical small{display:block}
+      #mypetsModal .den-tactical strong{color:#a9e0dc;font-size:14px}
+      #mypetsModal .den-tactical small{color:var(--den-muted);font-size:12px;line-height:1.35;margin-top:3px}
+      #mypetsModal .den-kit{padding:7px 0 3px;color:#c4d3ce;font-size:12px}
+      #mypetsModal .den-kit>strong{font-size:12px;color:#bfe5d8}
+      #mypetsModal .den-kit ul{display:grid;gap:5px;margin:6px 0;padding:0;list-style:none;grid-template-columns:repeat(2,minmax(0,1fr))}
+      #mypetsModal .den-kit li{min-width:0;display:flex;align-items:center;gap:6px;background:#253437;padding:5px}
+      #mypetsModal .den-kit li img{width:32px;height:32px;object-fit:contain;flex:none}
+      #mypetsModal .den-kit li small,#mypetsModal .den-kit li b{display:block;overflow-wrap:anywhere}
+      #mypetsModal .den-kit li b{font-size:11px}
+      #mypetsModal .den-passive-label{margin:12px 0 5px;letter-spacing:.09em;color:#c7b68e}
+      #mypetsModal .den-passives li{border:0;border-left:2px solid #8fa9a6;border-radius:0;background:#213134}
+      #mypetsModal .den-stats-details summary{cursor:pointer;min-height:44px;display:list-item;padding:14px 0 8px;color:#e5d8c6;line-height:1.2}
+      #mypetsModal .den-stats-details summary:focus-visible{outline:2px solid var(--den-ice)}
+      #mypetsModal .petStat{background:#172226;border:1px solid #3b4a4c;border-radius:2px}
+      #mypetsModal .den-guidance{border-bottom:1px solid #514b3e}
+      #mypetsModal .den-sheet{padding:11px 0;border-block:1px solid #9c8159}
+      #mypetsModal .den-compare figure{border-radius:3px;background:radial-gradient(ellipse at 50% 30%,#345458,#152121 67%)}
+      #mypetsModal .den-compare figure:last-child{background:radial-gradient(ellipse at 50% 30%,#66513b,#212523 67%)}
+      #mypetsModal .petBtn,#mypetsModal .petStatAdd{border-radius:3px;border-color:#666a62;background:linear-gradient(#293638,#182326)}
+      #mypetsModal .den-primary{background:linear-gradient(140deg,#9b7143,#604328);border-color:#c49a61;color:#fff0d8}
+      #mypetsModal .den-empty{padding:40px 10px}
+      @media(max-width:350px){#mypetsModal .list{padding-inline:9px}#mypetsModal .den-hero{margin-inline:-9px}#mypetsModal .den-collection{grid-auto-columns:clamp(86px,29%,112px)}}
     `;
     document.head.appendChild(s);
   }
@@ -232,7 +291,7 @@
     el.innerHTML = `
       <div class="panel" role="dialog" aria-modal="true" aria-labelledby="den-title">
         <div class="head">
-          <div><div class="den-kicker">MY PETS</div><h1 id="den-title">Companion Den</h1></div>
+          <div><div class="den-kicker">COMPANION DEN</div><h1 id="den-title">The Pack</h1></div>
           <button type="button" class="petBtn" data-close aria-label="Close">×</button>
         </div>
         <div class="list" id="mypetsList"></div>
@@ -571,49 +630,56 @@
     const passives = (Array.isArray(pet.arenaPassives) ? pet.arenaPassives : []).filter(v => v?.name && Number.isFinite(v.level) && v.level > 0);
     list.innerHTML = `
       <section class="den-hero petRow${isActive ? " active" : ""}${reveal ? " den-reveal" : ""}" aria-labelledby="den-current-pet">
-        <div class="den-stage">${petArt(pet)}<span class="den-status">${isActive ? "ACTIVE COMPANION" : "COMPANION PROFILE"}</span></div>
+        <div class="den-stage">${petArt(pet)}<span class="den-status">${isActive ? "✓ Equipped" : "Owned · Preview"}</span></div>
         <div class="den-identity"><div class="den-kicker">${escapeHtml(formLabel(pet))}${archetype ? " · " + escapeHtml(archetype) : ""}</div>
           <div class="den-title">${archEmblem}<h2 class="petName" id="den-current-pet" tabindex="-1">${escapeHtml(pet.name || "Companion")}</h2><span>Lv ${Number(pet.level || 1)}</span></div>
         </div>
       </section>
       ${receipt ? renderReceipt(pet,receipt) : `<div class="den-progress">
         ${Number.isFinite(needed) && needed > 0 ? `<div class="den-progress-label"><span>Care &amp; training XP</span><b>${xp} / ${needed}</b></div><progress aria-label="Care and training XP" max="${needed}" value="${Math.min(needed,xp)}"></progress>` : ""}
-        ${evo?.target?.name ? `<div class="den-milestone"><span class="den-kicker">Evolution path</span><p class="den-copy"><strong>${escapeHtml(evo.target.name)}</strong>${Number.isFinite(evo.requiredLevel) ? " · Lv " + evo.requiredLevel : ""}${evo.ready ? " · Ready" : ""}</p></div>` : ""}
-        ${pet.type === "husky" && evo?.target?.type === "husky_alpha" && evo.blockedReason === "LEVEL_REQUIRED" ? '<p class="den-note">Earn companion XP in the Arena. Use Feed or Pet to apply XP earned in Shadow Spar toward care levels.</p>' : ""}
+        ${evo?.target?.name ? `<div class="den-milestone"><span class="den-kicker">Next form</span><p class="den-copy"><strong>${escapeHtml(evo.target.name)}</strong>${Number.isFinite(evo.requiredLevel) ? " · Lv " + evo.requiredLevel : ""}${evo.ready ? " · Ready" : ""}</p></div>` : ""}
         ${primary}
       </div>`}
-      <p class="den-note" data-den-beast-milestone>${escapeHtml(beastTagMilestoneText())}</p>
       <p class="den-note den-inline-status" role="status" ${_status ? "" : "hidden"}>${escapeHtml(_status)}</p>
       ${_review ? renderEvolution(pet) : ""}
+      <section class="den-roster" aria-labelledby="den-collection-title">
+        <div class="den-section-title"><h3 id="den-collection-title">Your companions</h3><span>${items.length} owned</span></div>
+        <div class="den-collection">${items.map(item => {
+          const active = item.id === activeId || item.is_active === true;
+          const echo = window.PhantomEcho?.equippedFor?.(String(item.id));
+          const roleKey = String(item.arena_type || "").toLowerCase();
+          const title = item.id === pet.id ? " · Selected" : "";
+          return `<button class="petRow ${active ? "active" : ""}" type="button" data-row="${escapeHtml(item.id)}" aria-pressed="${item.id === pet.id}" aria-label="${escapeHtml(item.name || "Companion")}${active ? " · Equipped" : ""}${title}">
+            <span class="petArt ${echo ? "pe-equipped" : ""}">${petArt(item,"",true)}${["feral","trickster","mystic"].includes(roleKey) ? `<img class="den-roster-emblem" src="/images/pet_arena/v1/archetypes/${roleKey}.webp" alt="${escapeHtml(item.arena_label || roleKey)}" loading="lazy" decoding="async">` : ""}</span><span class="den-collection-text"><strong>${escapeHtml(item.name || "Companion")}</strong><span>Lv ${Number(item.level || 1)}${active ? " · Equipped" : ""}</span></span>
+          </button>`;
+        }).join("")}</div>
+        <button class="petBtn den-adopt" type="button" data-den-adopt>Discover companions · Adoption Center</button>
+      </section>
       <section class="den-training" aria-labelledby="den-training-title">
-        <div class="den-section-title"><h3 id="den-training-title">Training</h3>${pending > 0 ? `<span class="den-points">${formatPendingLabel(pending)}</span>` : ""}</div>
-        <div class="petStats">${statHtml}</div>
-        ${isActive && careAvailable ? '<div class="den-actions">' +
-          [["feed", "Feed"], ["pet", "Pet companion"]].filter(([action]) => cooldown(state,action) !== null).map(([action, label]) =>
-            `<button class="petBtn" type="button" data-pet-care="${action}" data-care-label="${label}">${label}</button>`).join("") + '</div>' : ""}
-        ${passives.length ? `<ul class="den-passives" aria-label="Earned Arena passives">${passives.map(v =>
+        <div class="den-section-title"><h3 id="den-training-title">Training &amp; combat</h3>${pending > 0 ? `<span class="den-points">${formatPendingLabel(pending)}</span>` : ""}</div>
+        ${archetype ? `<p class="den-note den-role-line">${archEmblem}<span><b>${escapeHtml(archetype)}</b> · Arena archetype${pet.arena_desc ? "<br>" + escapeHtml(pet.arena_desc) : ""}</span></p>` : ""}
+        ${isActive && typeof window.HomeNav?.openTacticalOps === "function" ? '<div class="den-tactical"><div><strong>Tactical loadout</strong><small>Squad Defense preview · manage your build in Squad.</small></div><div class="den-actions den-tactical-actions"><button class="petBtn" type="button" data-den-inspect>Inspect skills</button><button class="petBtn" type="button" data-den-tactical>Open War Table</button></div><div class="den-kit" role="status" hidden></div></div>' : ""}
+        ${passives.length ? `<p class="den-kicker den-passive-label">Learned Arena abilities</p><ul class="den-passives" aria-label="Earned Arena passives">${passives.map(v =>
           `<li>${escapeHtml(v.name)} <b>Lv ${v.level}</b></li>`).join("")}</ul>` : ""}
+        <details class="den-stats-details"${pending > 0 ? " open" : ""}>
+          <summary>Companion stats${pending ? " · " + formatPendingLabel(pending) : ""}</summary>
+          <div class="petStats">${statHtml}</div>
+        </details>
+        ${isActive && careAvailable ? '<div class="den-actions">' +
+          [["feed", "Feed"], ["pet", "Pet companion"]].filter(([action]) => cooldown(state,action) !== null && !(action === "feed" && primary.includes('data-pet-care="feed"'))).map(([action, label]) =>
+            `<button class="petBtn" type="button" data-pet-care="${action}" data-care-label="${label}">${label}</button>`).join("") + '</div>' : ""}
         <div class="den-actions">
           <button type="button" class="petBtn" data-arena-passives="${id}">Arena passives</button>
           ${arenaIsPrimary ? "" : '<button class="petBtn" type="button" data-pets-arena>Pet Arena</button>'}
-          ${echoReady ? `<button type="button" class="petEchoBtn" data-echo="${id}">${echoActive ? "Ghost Relay equipped" : "View Echo"}</button>` : ""}
+          ${echoReady ? `<button type="button" class="petBtn petEchoBtn" data-echo="${id}">${echoActive ? "Ghost Relay equipped" : "View Echo"}</button>` : ""}
         </div>
-        <details class="den-guidance"><summary>Where training counts</summary>
-          <p>${escapeHtml(pet.arena_desc || "Archetypes and Arena passives follow Arena rules.")} Ranked Arena uses its own XP threshold. Arena passives do not transfer to Tactical Ops.</p>
-          <p>In Tactical Ops, your equipped companion contributes to the pack. Signature Evolution is a separate Pack Mastery upgrade.</p>
+        <details class="den-guidance"><summary>Growth milestones</summary>
+          ${pet.type === "husky" && evo?.target?.type === "husky_alpha" && evo.blockedReason === "LEVEL_REQUIRED" ? '<p>Earn companion XP in the Arena. Use Feed or Pet to apply XP earned in Shadow Spar toward care levels.</p>' : ""}
+          <p data-den-beast-milestone>${escapeHtml(beastTagMilestoneText())}</p>
+          <p>Ranked Arena uses its own XP threshold. Arena passives do not transfer to Tactical Ops.</p>
+          <p>Signature Evolution is a separate Pack Mastery upgrade.</p>
         </details>
         ${debug}
-      </section>
-      <section aria-labelledby="den-collection-title">
-        <div class="den-section-title"><h3 id="den-collection-title">Your companions</h3><span>${items.length} owned</span></div>
-        <div class="den-collection">${items.filter(item => item.id !== pet.id).map(item => {
-          const active = item.id === activeId || item.is_active === true;
-          const echo = window.PhantomEcho?.equippedFor?.(String(item.id));
-          return `<button class="petRow ${active ? "active" : ""}" type="button" data-row="${escapeHtml(item.id)}" aria-pressed="${item.id === pet.id}">
-            <span class="petArt ${echo ? "pe-equipped" : ""}">${petArt(item,"",true)}</span><span class="den-collection-text"><strong>${escapeHtml(item.name || "Companion")}</strong><span>Lv ${Number(item.level || 1)}${active ? " · Active" : ""}</span></span>
-          </button>`;
-        }).join("") || '<p class="den-note">No other companions yet.</p>'}</div>
-        <button class="petBtn den-adopt" type="button" data-den-adopt>Adoption Center</button>
       </section>`;
     wirePetArt(list, _review ? null : { ...pet, is_active: isActive });
     refreshCareButtons();
@@ -635,6 +701,8 @@
     const reviewPet = _roster?.pets?.[_selectedId];
     if (btn.hasAttribute("data-den-adopt")) { void openAdoption(); return; }
     if (btn.hasAttribute("data-pets-arena")) { void openArena(); return; }
+    if (btn.hasAttribute("data-den-tactical")) { void openTactical(); return; }
+    if (btn.hasAttribute("data-den-inspect")) { void inspectTacticalKit(btn); return; }
     if (btn.hasAttribute("data-pets-retry")) { void open(); return; }
     if (!reviewPet || !list?.contains(btn)) return;
     const attr = name => btn.getAttribute(name);
@@ -652,7 +720,10 @@
       if (q("#mypetsModal")?.style.display === "block" && _roster) render(_roster);
     });
     else if (attr("data-pet-care")) void care(attr("data-pet-care"),reviewPet.id);
-    else if (btn.hasAttribute("data-den-stat-focus")) q("[data-stat-add]", list)?.focus();
+    else if (btn.hasAttribute("data-den-stat-focus")) {
+      const details = q(".den-stats-details",list); if (details) details.open = true;
+      q("[data-stat-add]", list)?.focus();
+    }
     else if (btn.hasAttribute("data-evolution-review")) {
       _review = true;
       _status = "";
@@ -668,6 +739,55 @@
     } else if (btn.hasAttribute("data-evolution-confirm")) void evolve(reviewPet);
   }
 
+  async function inspectTacticalKit(button) {
+    const selected = _roster?.pets?.[_selectedId];
+    if (!selected || !(selected.is_active || selected.id === _roster.activePetId)) return;
+    const view = _view, version = _renderVersion, id = selected.id;
+    const slot = q(".den-kit", q("#mypetsList") || document);
+    if (!slot || button.disabled) return;
+    button.disabled = true;
+    slot.hidden = false;
+    slot.textContent = "Checking confirmed loadout…";
+    const current = () => _view === view && _renderVersion === version && _selectedId === id && slot.isConnected;
+    try {
+      if (typeof window.TacticalOps?.inspectEquippedCompanion !== "function")
+        await window.ensureTacticalOpsLoaded?.(getApiPost(), _tg, _dbg);
+      if (!current()) return;
+      if (typeof window.TacticalOps?.inspectEquippedCompanion !== "function") throw Error("unavailable");
+      const kit = await window.TacticalOps.inspectEquippedCompanion(id);
+      if (!current()) return;
+      if (kit?.petId !== id || !["feral","mystic","trickster"].includes(kit.role) || !Array.isArray(kit.skills) || !kit.skills.length)
+        throw Error("unconfirmed");
+      const icon = value => typeof value === "string" && /^\/images\/tactical_ops\/actions\/[a-zA-Z0-9_.-]+\.(?:png|svg|webp)$/.test(value)
+        ? `<img src="${escapeHtml(value)}" alt="" decoding="async">` : "";
+      const role = kit.role[0].toUpperCase() + kit.role.slice(1);
+      slot.innerHTML = `<strong>${escapeHtml(role)} · Squad Defense</strong><ul>${kit.skills.map(skill =>
+        `<li>${icon(skill.icon)}<span><small>${escapeHtml(skill.slot)}</small><b>${escapeHtml(skill.name)}</b></span></li>`).join("")}</ul>`;
+    } catch (_) {
+      if (current()) slot.textContent = "Loadout unavailable here. Review it in War Table when your current operation is finished.";
+    } finally { if (current()) button.disabled = false; }
+  }
+
+  async function openTactical() {
+    const view = _view;
+    const go = window.HomeNav?.openTacticalOps;
+    if (typeof go !== "function") return;
+    let closedForTransit = false;
+    try {
+      const opened = await go({ beforeOpen: () => {
+        if (view !== _view || _busy) return false;
+        closedForTransit = true;
+        close();
+        return true;
+      }});
+      if (!opened && closedForTransit && q("#mypetsModal")?.style.display !== "block") await open();
+      if (!opened && q("#mypetsModal")?.style.display === "block") showStatus("War Table could not be opened.");
+    } catch (_) {
+      if (closedForTransit && q("#mypetsModal")?.style.display !== "block") await open();
+      if (view === _view || closedForTransit) showStatus("War Table could not be opened.");
+    }
+  }
+
   async function openAdoption() {
     const view = _view;
     try {
@@ -675,7 +795,7 @@
       if (view !== _view) return;
       if (typeof window.Adopt?.open !== "function") throw new Error("Adoption unavailable");
       close();
-      await window.Adopt.open({ onReturn: () => open() });
+      await window.Adopt.open({ onReturn: petId => open({petId}) });
     } catch (_) {
       if (q("#mypetsModal")?.style.display !== "block") await open();
       showStatus("Adoption Center could not be opened.");
@@ -855,13 +975,13 @@
     if (state && view === _view) { window.FtueGrowthP3?.observePets?.(state); render(state); }
   }
 
-  function open() {
+  function open(options = {}) {
     ensureStyles();
     const modal = ensureModal();
     if (modal.style.display !== "block") {
       _returnFocus = document.activeElement;
       modal.style.display = "block";
-      _selectedId = null;
+      _selectedId = typeof options?.petId === "string" ? options.petId : null;
       showBack();
       _careTick = setInterval(refreshCareButtons, 1000);
       q("[data-close]", modal)?.focus({ preventScroll:true });

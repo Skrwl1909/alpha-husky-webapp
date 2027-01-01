@@ -45,13 +45,13 @@ export function StoryResultView({
           <span className="t-story-result-status-mark" aria-hidden="true">{confirmed ? "✓" : "◆"}</span>
           <span>{status}</span>
         </div>
-        {confirmed ? transmission : null}
         <TacticalLootReveal result={rewards} />
         {confirmed&&replayRun&&replayRun.runId===runId&&replayRun.missionId===missionId?<ReplayResult run={replayRun} confirmed/>:null}
         {confirmed && runId && missionId ? <CampaignLadderResult key={runId} runId={runId} rewardId={missionId}/> : null}
         {confirmed && atlasPointsGranted===1 ? <p className="t-story-result-unlock">+1 SIGNAL ATLAS POINT · FIRST VERIFIED CLEAR</p> : null}
         {op02Ready ? <p className="t-story-result-unlock">{op02Cleared ? "OP 02 CLEARED" : "OP 02 READY"}</p> : null}
         {confirmed && atlasPointsGranted===0 ? <p className="t-story-result-unlock">NO NEW SIGNAL ATLAS POINT RECORDED</p> : null}
+        {confirmed ? transmission : null}
         {confirmed && (nextMission || nextReason) ? <div className="t-story-result-next"><small>{nextMission ? "UP NEXT" : "NEXT CHOICE"}</small>{nextMission ? <strong>{nextMission}</strong> : null}{nextReason ? <p>{nextReason}</p> : null}</div> : null}
         <button type="button" className="t-story-result-action" disabled={phase === "saving"} onClick={onAction}>
           {phase === "saving" ? "SAVING…" : confirmed ? nextMission ? "NEXT MISSION" : "RETURN TO WAR TABLE" : phase === "failed" ? "RETRY SAVE" : "SAVE VICTORY"}

@@ -26,3 +26,19 @@
 @keyframes t-story-result-confirm{from{transform:scale(.78);box-shadow:0 0 20px #5be3ce}to{transform:scale(1);box-shadow:none}}
 @media(max-width:370px){.t-story-result-root{padding:8px}.t-story-result-hero{height:210px}.t-story-result-body{padding-top:17px;padding-bottom:20px}.t-story-result-action{min-height:49px}}
 @media(prefers-reduced-motion:reduce){.t-story-result-status-mark,.t-story-result-action{animation:none!important;transition:none!important}}
+
+/* Spoils of battle: the illustration sets the scene; the confirmed loot and
+   next action retain the player's attention rather than the background plate. */
+#tacticalOpsRoot .t-story-result-root{padding:9px max(8px,env(safe-area-inset-right,0px)) calc(10px + max(env(safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px))) max(8px,env(safe-area-inset-left,0px));place-items:start center}
+#tacticalOpsRoot .t-story-result-card{border:1px solid #91774e;border-radius:2px;background:#101c24;color:#ebe0cc;box-shadow:0 12px 28px #0007}
+#tacticalOpsRoot .t-story-result-card .t-story-result-hero{height:clamp(155px,27vh,210px)}
+#tacticalOpsRoot .t-story-result-hero::after{background:linear-gradient(0deg,#101c24 2%,#0b161b38 65%,transparent)}
+#tacticalOpsRoot .t-story-result-hero img{filter:none}
+#tacticalOpsRoot .t-story-result-body{padding:11px clamp(11px,4vw,22px) 16px}
+#tacticalOpsRoot .t-story-result-action{min-height:48px;background:#302719;border:1px solid #e0b76e;color:#f0dabb;border-radius:2px;box-shadow:inset 0 -2px #896f47;letter-spacing:.06em}
+#tacticalOpsRoot .t-story-result-next{margin-top:12px;padding-top:11px;border-top:1px solid #7e765548;flex-wrap:wrap}
+#tacticalOpsRoot .t-story-result-next small{color:#c3c6bd;font-size:10px;letter-spacing:.08em}
+#tacticalOpsRoot .t-story-result-next strong{color:#efd4a0;font-size:13px;letter-spacing:.02em}
+#tacticalOpsRoot .t-story-result-unlock{background:none;border:none;border-inline-start:2px solid #a68a58;color:#e5d3ad;border-radius:0;padding:5px 8px;margin:7px 0;letter-spacing:.04em;line-height:1.35}
+#tacticalOpsRoot .t-story-result-details summary{min-height:44px;display:list-item;align-content:center}
+#tacticalOpsRoot .t-story-result-action:hover:not(:disabled){transform:none;box-shadow:inset 0 -2px #896f47}

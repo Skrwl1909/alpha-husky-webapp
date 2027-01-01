@@ -64,7 +64,7 @@ const PROFILE={
     "eol": "CRLF"
   },
   "tactical-ops-src/ui/fieldOpResults.css": {
-    "sha256": "2537ef5964f2645f32997065be5bcfa335976194b8959b8485a09a2fbae8d148",
+    "sha256": "0e6bb50b18b7390cc6f00d3310894fcaf3faf7ed7b01e3e71a47963c62b5db41",
     "eol": "CRLF"
   },
   "tactical-ops-src/ui/commandDeck.css": {
@@ -88,11 +88,11 @@ const PROFILE={
     "eol": "CRLF"
   },
   "tactical-ops-src/ui/storyResult.css": {
-    "sha256": "84410068fdfaba9e9e480d3d1caf84abe165740df542ba119c854705b9170813",
+    "sha256": "0e8914e69670fa7bb14cee9fef3eb7858c4d7ff84d56d8b82adf9ec9ec51aa18",
     "eol": "CRLF"
   },
   "tactical-ops-src/ui/tacticalLootHonors.css": {
-    "sha256": "5250938eee4ae8dad203207b6424475cdc7a8f3f4cba88540c8254af42f9b79b",
+    "sha256": "5b2e321a3c1f89a9384b54c6cc54477ec8cc2dacc9adb8481149f73da5bc68c6",
     "eol": "CRLF"
   },
   "tactical-ops-src/ui/battlefieldClarityP2.css": {
@@ -118,7 +118,7 @@ export function finalRcCssPlugin(root){
 }
 export function verifyFinalRcRuntime(root){
  for(const [path,hash] of Object.entries({
-  'js/tactical_ops.js':'5732d309d5e0d32783da4844fec0f2e4928930b65f471986d6d7613f0506a3d6',
-  'js/boot_loaders.js':'0ff403d34e80a7e713f88f195f06a3642148f17fe34fcc023ace0fdfc532f045'
+  'js/tactical_ops.js':'ec6d331fe29557a73516782a73a574bbc0a86b25fbde0dd2317cdf5491104f3c',
+  'js/boot_loaders.js':'c7c17f6a69c53b9be7d24f005b3a1fe3e59317fb0dbbd585e66442e91f3b0a28'
  }))if(sha(readFileSync(resolve(root,path)))!==hash)throw Error('STOP: runtime differs from reviewed production acceptance '+path);
 }
