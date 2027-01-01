@@ -83,6 +83,8 @@ export type SkillGeometry =
   | { shape: "chain"; maxTargets: number; hopRange: number; scales: number[]; team?: "ally" | "enemy"; woundedOnly?: boolean };
 
 export interface SkillDef {
+  /** Real-time skills may use a tapered extension. Classic skills never set this. */
+  rtThrustReach?: "diamond";
   geometry?: SkillGeometry;
   /** Mode-specific values only for explicitly authored variants. */
   realtime?: { cooldown: number; durationScale: number };

@@ -43,6 +43,7 @@ export interface FoundationProgressionState {
   tacticalArenaV1?: true;
   personalSquadDefenseV1?: true;
   squadDefenseAuthorityV1?: true;
+  squadDefenseRankingsV1?: true;
   squadDefenseActiveV1?: true;
   squadDefenseAuthorityAdmissionsV1?: true;
   campaignC1Preview?: {version:1;activeRunId:string|null};
@@ -340,6 +341,7 @@ export function parseState(raw: unknown): FoundationProgressionState | null {
     ...(value.personalSquadDefenseV1 === true ? {personalSquadDefenseV1:true as const} : {}),
     ...(value.squadDefenseActiveV1 === true ? {squadDefenseActiveV1:true as const} : {}),
     ...(value.squadDefenseAuthorityV1 === true ? {squadDefenseAuthorityV1:true as const} : {}),
+    ...(value.squadDefenseRankingsV1 === true ? {squadDefenseRankingsV1:true as const} : {}),
     ...(value.squadDefenseAuthorityAdmissionsV1 === true ? {squadDefenseAuthorityAdmissionsV1:true as const} : {}),
     ...(value.packLinkCostV1 === 1 ? { packLinkCostV1: 1 as const } : {}),
     ...(value.bloodScentCostV1 === 1 ? { bloodScentCostV1: 1 as const } : {}),

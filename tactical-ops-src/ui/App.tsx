@@ -1,3 +1,5 @@
+import { DefenseNextContent } from "./DefenseSpoils";
+import { DefenseRankings } from "./DefenseRankings";
 import {loadDefenseAuthority,abandonDefense,defenseAuthorityScope,sameAuthorityScope,authorityRecord,type DefenseAuthorityState} from "../host/squadDefenseAuthority";
 import {permanentSelectedForUnit,isWave2PermanentSkill} from "../data/permanentSkillSpecializations";
 import {usePermanentSkillProjection} from "./signalAtlas/PermanentSkillControls";
@@ -333,6 +335,7 @@ function SquadDefenseSelection({onChangeSquad,preferPersonal,setPreferPersonal,r
   const records=useBattleStore(s=>s.defenseSessionRecords);
   const authorityCap=useBattleStore(s=>s.progression?.squadDefenseAuthorityV1===true)&&challengeVersion()===6;
   const admissions=useBattleStore(s=>s.progression?.squadDefenseAuthorityAdmissionsV1===true);
+  const rankings=useBattleStore(s=>s.progression?.squadDefenseRankingsV1===true);
   const authorityRevision=useBattleStore(s=>s.progression?.revision);
   const useAuthority=owned&&authorityCap&&challenge;
   const [remote,setRemote]=useState<{state:DefenseAuthorityState;scope:readonly unknown[]}|null>(null);
@@ -341,6 +344,7 @@ function SquadDefenseSelection({onChangeSquad,preferPersonal,setPreferPersonal,r
   const [abandonConfirm,setAbandonConfirm]=useState<string|null>(null);
   const [abandonBusy,setAbandonBusy]=useState(false);
   const [abandonError,setAbandonError]=useState(false);
+  const [newRunConfirm,setNewRunConfirm]=useState(false);
   useEffect(()=>{let alive=true;setRemote(null);setRemoteError(false);
     if(useAuthority){const scope=defenseAuthorityScope();if(scope)void loadDefenseAuthority().then(state=>{if(alive&&sameAuthorityScope(scope))setRemote({state,scope});}).catch(()=>{if(alive)setRemoteError(true)});else setRemoteError(true);}
     return()=>{alive=false};
@@ -351,6 +355,7 @@ function SquadDefenseSelection({onChangeSquad,preferPersonal,setPreferPersonal,r
   const remoteResume=serverAttempt&&(remoteActive||admissions&&serverAttempt.status==="BETWEEN");
   const remoteStageId=remoteActive?serverAttempt?.stage?.runId:undefined;
   useEffect(()=>{setAbandonConfirm(null);setAbandonError(false)},[remoteStageId]);
+  useEffect(()=>{setNewRunConfirm(false)},[owned,requestedOrigin,serverAttempt?.id,serverAttempt?.nextStage,serverAttempt?.status]);
   const abandonSaved=async()=>{
     const scope=remote?.scope,id=remoteStageId;
     if(!id||abandonConfirm!==id||!scope||!sameAuthorityScope(scope)||abandonBusy)return;
@@ -368,6 +373,7 @@ function SquadDefenseSelection({onChangeSquad,preferPersonal,setPreferPersonal,r
   const record=useAuthority?(serverState?authorityRecord(serverState):undefined):(owned?records.personal:records.loan)&&useBattleStore.getState().defenseRecordFor(owned);
   const available=chapterOrigins(record);
   const origin=available.includes(requestedOrigin)?requestedOrigin:0;
+  const resumeOrigin=remoteResume?Math.min(50,Math.floor(serverAttempt!.nextStage/10)*10) as CheckpointOrigin:origin;
   const openChallenge=async(useOwn:boolean,start:CheckpointOrigin=0)=>{
     if(!defenseChallengeEnabled())return;
     const before=useBattleStore.getState();
@@ -389,10 +395,10 @@ function SquadDefenseSelection({onChangeSquad,preferPersonal,setPreferPersonal,r
       </div>
       {!personal?<p role="status">Your own squad is unavailable. Use the loan squad.</p>:null}
       <div><span className="t-rns-kicker">{owned?"Your hero, squad and companion":"Loan squad"}</span>
-        <strong>{challenge?chapterName(origin):"One battlefield"}</strong><p>{challenge?("Start at stage "+(origin+1)):"Deploy and hold the relay."}</p></div>
-      {useAuthority?<div aria-label="Saved personal campaign"><p>Server-saved campaign · only confirmed results count.</p>{!admissions?<p>New admissions paused. Previously accepted stages can still be resumed.</p>:null}{remoteError?<button className="t-btn" onClick={()=>setRefreshRemote(x=>x+1)}>Retry server state</button>:!serverState?<p role="status">Loading saved campaign…</p>:null}{serverState?.lastStageReceipt?.result?<p>Last confirmed stage {serverState.lastStageReceipt.stage} · {serverState.lastStageReceipt.result.status} · {serverState.lastStageReceipt.score.toLocaleString("en-US")} points{serverState.lastStageReceipt.rewardsStatus==="CLAIMED"?(" · +"+serverState.lastStageReceipt.rewardAmounts.bones+" Bones · +"+serverState.lastStageReceipt.rewardAmounts.scrap+" Scrap"):""}</p>:null}{remoteResume?<button className="t-btn t-btn-primary" disabled={blocked} onClick={()=>void useBattleStore.getState().openAuthorityDefense(serverAttempt!.origin,true)}>Resume saved stage {serverAttempt!.nextStage+1}</button>:null}{remoteStageId?<div>{abandonConfirm===remoteStageId?<><p>Leave this stage without rewards? Previously cleared stages are kept.</p><button className="t-btn" disabled={abandonBusy} onClick={()=>setAbandonConfirm(null)}>Keep stage</button><button className="t-btn" disabled={abandonBusy} onClick={()=>void abandonSaved()}>{abandonBusy?"Confirming…":"Confirm abandon"}</button></>:<button className="t-btn" disabled={abandonBusy} onClick={()=>setAbandonConfirm(remoteStageId)}>Abandon saved stage</button>}{abandonError?<p role="alert">Could not confirm abandonment. Retry or resume your stage.</p>:null}</div>:null}</div>:null}
+        <strong>{challenge?chapterName(remoteResume?resumeOrigin:origin):"One battlefield"}</strong><p>{challenge?(remoteResume?("Continue at stage "+(serverAttempt!.nextStage+1)):("Start at stage "+(origin+1))):"Deploy and hold the relay."}</p></div>
+      {useAuthority?<div aria-label="Saved personal campaign"><p>Server-saved campaign · only confirmed results count.</p><DefenseNextContent offers={serverState?.contentRewards}/>{!admissions?<p>New admissions paused. Previously accepted stages can still be resumed.</p>:null}{remoteError?<button className="t-btn" onClick={()=>setRefreshRemote(x=>x+1)}>Retry server state</button>:!serverState?<p role="status">Loading saved campaign…</p>:null}{serverState?.lastStageReceipt?.result?<p>Last confirmed stage {serverState.lastStageReceipt.stage} · {serverState.lastStageReceipt.result.status} · {serverState.lastStageReceipt.score.toLocaleString("en-US")} points{serverState.lastStageReceipt.rewardsStatus==="CLAIMED"?(" · +"+serverState.lastStageReceipt.rewardAmounts.bones+" Bones · +"+serverState.lastStageReceipt.rewardAmounts.scrap+" Scrap"):""}</p>:null}{remoteResume?<button className="t-btn t-btn-primary" disabled={blocked} onClick={()=>void useBattleStore.getState().openAuthorityDefense(serverAttempt!.origin,true)}>Resume saved stage {serverAttempt!.nextStage+1}</button>:null}{remoteStageId?<div>{abandonConfirm===remoteStageId?<><p>Leave this stage without rewards? Previously cleared stages are kept.</p><button className="t-btn" disabled={abandonBusy} onClick={()=>setAbandonConfirm(null)}>Keep stage</button><button className="t-btn" disabled={abandonBusy} onClick={()=>void abandonSaved()}>{abandonBusy?"Confirming…":"Confirm abandon"}</button></>:<button className="t-btn" disabled={abandonBusy} onClick={()=>setAbandonConfirm(remoteStageId)}>Abandon saved stage</button>}{abandonError?<p role="alert">Could not confirm abandonment. Retry or resume your stage.</p>:null}</div>:null}</div>:null}
       {!useAuthority&&personal&&suspendedStage!==null?<button className="t-btn t-btn-primary" disabled={blocked} onClick={()=>void useBattleStore.getState().resumeDefenseBuild()}>Continue own squad · Stage {suspendedStage}</button>:null}
-      {challenge?<button className={`t-btn ${personal&&suspendedStage!==null?"":"t-btn-primary"}`} disabled={blocked||useAuthority&&(!serverState||remoteActive||!admissions)} onClick={()=>void openChallenge(owned,origin)}>{origin===0?"Start Challenge":"Start from checkpoint "+(origin+1)}</button>:<button className="t-btn t-btn-primary" disabled={blocked} onClick={owned?openPersonal:openRealtime}>Deploy {owned?"your":"loan"} squad</button>}
+      {challenge?remoteResume?(remoteActive?null:<div>{newRunConfirm?<><p role="note">Start a new attempt at stage {origin+1}? Your earned rewards and best cleared stage are kept, but the current run score resets.</p><button className="t-btn" onClick={()=>setNewRunConfirm(false)}>Keep saved attempt</button><button className="t-btn" disabled={blocked||!serverState||!admissions} onClick={()=>{setNewRunConfirm(false);void openChallenge(owned,origin)}}>Confirm new attempt</button></>:<button className="t-btn" disabled={blocked||!serverState||!admissions} onClick={()=>setNewRunConfirm(true)}>New attempt instead · Stage {origin+1}</button>}</div>):<button className={`t-btn ${personal&&suspendedStage!==null?"":"t-btn-primary"}`} disabled={blocked||useAuthority&&(!serverState||remoteActive||!admissions)} onClick={()=>void openChallenge(owned,origin)}>{origin===0?"Start Challenge":"Start from checkpoint "+(origin+1)}</button>:<button className="t-btn t-btn-primary" disabled={blocked} onClick={owned?openPersonal:openRealtime}>Deploy {owned?"your":"loan"} squad</button>}
       <div className="t-rns-alt-actions">
         <button className="t-btn" disabled={!personal} onClick={onChangeSquad}><Users/>Change Squad</button>
         <button className="t-btn" onClick={()=>{setTrainingOpen(true);requestAnimationFrame(()=>trainingRef.current?.scrollIntoView({block:"start",behavior:"auto"}));}}><Crosshair/>Training</button>
@@ -400,6 +406,7 @@ function SquadDefenseSelection({onChangeSquad,preferPersonal,setPreferPersonal,r
       {blocked?<p role="status">{status!=="ready"?"Confirm account state before deploying.":!foundation?"Complete Tactical Foundation to unlock deployment.":busy?"Preparing your squad…":"Finish or resolve your active operation first."}</p>:null}
       {personalError?<p role="alert">{personalError}</p>:null}
     </section>:null}
+    {realtime&&challenge&&owned&&authorityCap&&rankings&&serverState?<DefenseRankings/>:null}
     {realtime&&challenge?<DefenseChapterMap record={record} persistent={useAuthority&&!!serverState} selected={origin} blocked={blocked||useAuthority&&(!serverState||remoteActive||!admissions)} onSelect={value=>{setRequestedOrigin(value);requestAnimationFrame(()=>defenseActions.current?.scrollIntoView({block:"start",behavior:"auto"}));}}/>:null}
     {realtime||baseline||classicRelay?<details ref={trainingRef} className="t-rns-training-hub" aria-label="Training squad options" open={trainingOpen} onToggle={e=>setTrainingOpen(e.currentTarget.open)}>
       <summary><span className="t-rns-training-title"><Crosshair aria-hidden="true"/><span><strong>Training</strong><small>No rewards · no account changes</small></span></span></summary>

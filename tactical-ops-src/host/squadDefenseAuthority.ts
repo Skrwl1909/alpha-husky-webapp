@@ -17,9 +17,34 @@ const accountScope=()=>typeof window==="undefined"?null:(window as any).AHPlayer
 export function sameAuthorityScope(scope:readonly unknown[]|null){const current=accountScope();return !!scope&&!!current&&scope[0]===current[0]&&scope[1]===current[1]}
 export const defenseAuthorityScope=accountScope;
 type Result={version:1;stageIndex:number;mapId:string;stageName:string;status:"VICTORY"|"DEFEAT";elapsedMs:number;score:number;stopped:number;breaches:number;integrity:number;total:number;standing:number;contributions:Record<string,any>};
-export type DefenseAuthorityReceipt={runId:string;attemptId:string;stage:number;origin:CheckpointOrigin;result:Result|null;firstClear:boolean;chapterCompleted:boolean;rewardAmounts:{bones:number;scrap:number};rewardsStatus:"CLAIMED"|"NO_REWARD";score:number;clearedThisRun?:number;weeklyReward?:boolean;perfectDefense?:boolean;endlessMilestone?:boolean;noRewardReason?:"defeat"|"endless_prestige"|"no_reward_contract"|"already_claimed"|"prior_week_closed"|"weekly_stage_claimed"|"weekly_limit_reached"};
+export type DefenseContentItem={itemKey:string;kind:"gear"|"consumable";amount:number;name:string;rarity:"common"|"uncommon";image:string};
+export type DefenseContentOffer=DefenseContentItem&{stage:number;requiresNotOwned:boolean};
+const CONTENT_ITEMS:Record<number,string>={3:"rustfang_offhand",10:"xp_surge",30:"speed_boost",50:"scrapfang_gloves"};
+const ITEM_ART:Record<string,string>={rustfang_offhand:"/assets/equip/rustfang_offhand.png",scrapfang_gloves:"/assets/equip/scrapfang_gloves.png",xp_surge:"/assets/items/xp_surge.png",speed_boost:"/assets/items/speed_boost.png"};
+function contentItem(raw:any,stage:number):DefenseContentItem|null {
+ if(!raw||typeof raw!=="object"||raw.itemKey!==CONTENT_ITEMS[stage]||raw.amount!==1||raw.image!==ITEM_ART[raw.itemKey]||typeof raw.name!=="string"||!raw.name.trim()||raw.name.length>80)return null;
+ const gear=raw.itemKey==="rustfang_offhand"||raw.itemKey==="scrapfang_gloves";
+ if(raw.kind!==(gear?"gear":"consumable")||raw.rarity!==(raw.itemKey==="scrapfang_gloves"?"uncommon":"common"))return null;
+ return {itemKey:raw.itemKey,kind:raw.kind,amount:1,name:raw.name,rarity:raw.rarity,image:raw.image};
+}
+function receiptContent(raw:any,stage:number,eligible:boolean):DefenseContentItem[]|undefined{
+ if(!eligible||!Array.isArray(raw)||raw.length!==1)return undefined;
+ const item=contentItem(raw[0],stage);
+ return item?[item]:undefined;
+}
+function offersContent(raw:any,highest:number):DefenseContentOffer[]|undefined{
+ if(!Array.isArray(raw)||raw.length>4)return undefined;
+ const items:DefenseContentOffer[]=[];
+ for(const row of raw){
+  const stage=row?.stage, item=contentItem(row,stage);
+  if(!item||!Number.isInteger(stage)||stage<=highest||items.some(o=>o.stage>=stage)||row.requiresNotOwned!==(item.kind==="gear"))return undefined;
+  items.push({...item,stage,requiresNotOwned:row.requiresNotOwned});
+ }
+ return items;
+}
+export type DefenseAuthorityReceipt={runId:string;attemptId:string;stage:number;origin:CheckpointOrigin;result:Result|null;firstClear:boolean;chapterCompleted:boolean;rewardAmounts:{bones:number;scrap:number};rewardItems?:DefenseContentItem[];rewardsStatus:"CLAIMED"|"NO_REWARD";score:number;clearedThisRun?:number;weeklyReward?:boolean;perfectDefense?:boolean;endlessMilestone?:boolean;noRewardReason?:"defeat"|"endless_prestige"|"no_reward_contract"|"already_claimed"|"prior_week_closed"|"weekly_stage_claimed"|"weekly_limit_reached"};
 export type DefenseAuthorityStage={runId:string;engine:string;rules:string;admittedAtMs:number;finishAtMs:number;encounter:{version:6;stageIndex:number;loadout:unknown;squadIds:string[];placement:RTPlacement};accountRevision:number;rewardContract:boolean};
-export type DefenseAuthorityState={version:1;course:6;revision:number;highestCleared:number;bests:Record<number,{score:number;cleared:number}>;earned:{bones:number;scrap:number};checkpoints:CheckpointOrigin[];attempt:{id:string;origin:CheckpointOrigin;nextStage:number;bank:number;status:"ACTIVE"|"BETWEEN"|"DEFEATED"|"ABANDONED"|"FINISHED";stage:DefenseAuthorityStage|null}|null;lastStageReceipt:DefenseAuthorityReceipt|null};
+export type DefenseAuthorityState={version:1;course:6;revision:number;highestCleared:number;bests:Record<number,{score:number;cleared:number}>;earned:{bones:number;scrap:number};checkpoints:CheckpointOrigin[];attempt:{id:string;origin:CheckpointOrigin;nextStage:number;bank:number;status:"ACTIVE"|"BETWEEN"|"DEFEATED"|"ABANDONED"|"FINISHED";stage:DefenseAuthorityStage|null}|null;lastStageReceipt:DefenseAuthorityReceipt|null;contentRewards?:DefenseContentOffer[]};
 const amounts=(x:any)=>({bones:integer(obj(x).bones,0,1090),scrap:integer(x.scrap,0,286)});
 function result(raw:any):Result{
  const x=obj(raw);
@@ -30,7 +55,7 @@ function receipt(raw:any):DefenseAuthorityReceipt|null{
  if(raw===null)return null;
  const x=obj(raw),r=x.result===null?null:result(x.result),stage=integer(x.stage,1,100000),rewardAmounts=amounts(x.rewardAmounts);
  if((r&&r.stageIndex!==stage-1)||!["CLAIMED","NO_REWARD"].includes(x.rewardsStatus)||(x.rewardsStatus==="CLAIMED")!==!!(rewardAmounts.bones||rewardAmounts.scrap))throw Error("invalid_defense_authority");
- return {runId:runId(x.runId),attemptId:attemptId(x.attemptId),stage,origin:origin(x.origin),result:r,firstClear:bool(x.firstClear),chapterCompleted:bool(x.chapterCompleted),rewardAmounts,rewardsStatus:x.rewardsStatus,score:integer(x.score,0,2000000000),clearedThisRun:x.clearedThisRun===undefined?undefined:integer(x.clearedThisRun,0,100000),weeklyReward:x.weeklyReward===undefined?undefined:bool(x.weeklyReward),perfectDefense:x.perfectDefense===undefined?undefined:bool(x.perfectDefense),endlessMilestone:x.endlessMilestone===undefined?undefined:bool(x.endlessMilestone),noRewardReason:x.rewardsStatus==="NO_REWARD"&&["defeat","endless_prestige","no_reward_contract","already_claimed","prior_week_closed","weekly_stage_claimed","weekly_limit_reached"].includes(x.noRewardReason)?x.noRewardReason:undefined};
+ return {runId:runId(x.runId),attemptId:attemptId(x.attemptId),stage,origin:origin(x.origin),result:r,firstClear:bool(x.firstClear),chapterCompleted:bool(x.chapterCompleted),rewardAmounts,rewardItems:receiptContent(x.rewardItems,stage,x.firstClear===true&&r?.status==="VICTORY"&&x.rewardsStatus==="CLAIMED"),rewardsStatus:x.rewardsStatus,score:integer(x.score,0,2000000000),clearedThisRun:x.clearedThisRun===undefined?undefined:integer(x.clearedThisRun,0,100000),weeklyReward:x.weeklyReward===undefined?undefined:bool(x.weeklyReward),perfectDefense:x.perfectDefense===undefined?undefined:bool(x.perfectDefense),endlessMilestone:x.endlessMilestone===undefined?undefined:bool(x.endlessMilestone),noRewardReason:x.rewardsStatus==="NO_REWARD"&&["defeat","endless_prestige","no_reward_contract","already_claimed","prior_week_closed","weekly_stage_claimed","weekly_limit_reached"].includes(x.noRewardReason)?x.noRewardReason:undefined};
 }
 export function parseDefenseAuthority(raw:any):DefenseAuthorityState{
  const x=obj(raw);
@@ -55,7 +80,7 @@ export function parseDefenseAuthority(raw:any):DefenseAuthorityState{
   }
   attempt={id:attemptId(a.id),origin:o,nextStage:next,bank:integer(a.bank,0,2000000000),status:a.status,stage};
  }
- return {version:1,course:6,revision:integer(x.revision),highestCleared:high,bests,earned:amounts(x.earned),checkpoints:[...checkpoints],attempt,lastStageReceipt:receipt(x.lastStageReceipt)};
+ return {version:1,course:6,revision:integer(x.revision),highestCleared:high,bests,earned:amounts(x.earned),checkpoints:[...checkpoints],attempt,lastStageReceipt:receipt(x.lastStageReceipt),contentRewards:offersContent(x.contentRewards,high)};
 }
 async function call(action:"state"|"start"|"settle"|"abandon",body:Record<string,unknown>={}){
  const scope=accountScope();if(!sameAuthorityScope(scope))throw Error("defense_account_unconfirmed");

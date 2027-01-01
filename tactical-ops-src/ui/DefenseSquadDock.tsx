@@ -7,9 +7,10 @@ import type {DefenseCoverage} from "../combat/squadDefense";
 import {unitSkills} from "../combat/skills";
 import {skillNeedsTargetPick} from "../combat/targeting";
 import {relaySiegePracticeEnabled} from "../combat/relaySiegePractice";
-import {SPATIAL_TRAINING_MAP_ID} from "../data/spatialTrainingMap";
+import {rtThrustSkill} from "../combat/rtThrustPolicy";
+import {SPATIAL_TRAINING_MAP_ID,SPATIAL_PRECISION_TRAINING_MAP_ID} from "../data/spatialTrainingMap";
 import {trainingVariantsFor} from "../data/trainingSkillVariants";
-import {defenseFocusAvailable,defenseTrainingMapAvailable,defenseTrainingMapBlocked,skillTrainingEnabled,useBattleStore,type SquadDefenseSession} from "../store/battleStore";
+import {defenseFocusAvailable,defenseTrainingMapAvailable,defensePrecisionTrainingMapAvailable,defenseTrainingMapBlocked,skillTrainingEnabled,useBattleStore,type SquadDefenseSession} from "../store/battleStore";
 import {tacticalActionImageForSkill} from "./tacticalActionIcons";
 import {TrainingSkillPreview} from "./TrainingSkillPreview";
 import {unlockAudio} from "../audio";
@@ -20,7 +21,7 @@ export function squadRoleLabel(unit:Pick<UnitDef,"defId"|"role">,petRole?:string
 }
 export function defenseAimLabel(skill:SkillDef){
   if(!skillNeedsTargetPick(skill))return "Self";
-  return (skill.minRange===skill.maxRange?skill.maxRange:skill.minRange+"–"+skill.maxRange)+" tiles";
+  return (skill.minRange===skill.maxRange?skill.maxRange:skill.minRange+"–"+skill.maxRange)+" tiles"+(skill.rtThrustReach?" · tapered":"");
 }
 export function defenseEffectLabel(skill:SkillDef){
   const geometry=skill.geometry;
@@ -238,7 +239,7 @@ export function SquadBriefLineup({rows,petRole,onReview,locked=false}:{rows:Brie
 }
 const DefenseRow=memo(function DefenseRow({unit,skills,active,skillIndex,setup,placed,role,hp,cd,down,rt,identity}:{unit:CombatUnit;skills:SkillDef[];active:boolean;skillIndex:number;setup:boolean;placed:boolean;role:string;hp:number;cd:Record<string,number>;down:boolean;rt:boolean;identity?:PlayerIdentity}){
  return <div className={`sd-row ${active?"is-selected":""}`} data-defense-unit={unit.id}>
-   <button type="button" className="sd-unit" aria-label={unit.name+(setup?(placed?" ✓":" ＋"):"")} aria-pressed={active} onClick={()=>useBattleStore.getState().selectDefenseUnit(unit.id)}>
+   <button type="button" className="sd-unit" title={role.includes("Field model")?"Standard field model — equipped skin retained in portrait":undefined} aria-description={role.includes("Field model")?"Standard field model; equipped skin shown in portrait":undefined} aria-label={unit.name+(setup?(placed?" ✓":" ＋"):"")} aria-pressed={active} onClick={()=>useBattleStore.getState().selectDefenseUnit(unit.id)}>
      <Portrait unit={unit} identity={identity} loan={!identity}/><span className="sd-unit-copy"><strong>{unit.name}</strong><small>{role}{!setup?(down?" · Down":" · "+hp+" HP"):""}</small></span>
      {setup?<span className="sd-placement" aria-hidden="true">{placed?"✓":"＋"}</span>:null}
    </button>
@@ -254,13 +255,13 @@ const DefenseRow=memo(function DefenseRow({unit,skills,active,skillIndex,setup,p
  </div>;
 },(a,b)=>a.unit===b.unit&&a.identity===b.identity&&a.skills===b.skills&&a.active===b.active&&a.skillIndex===b.skillIndex&&a.setup===b.setup&&a.placed===b.placed&&a.role===b.role&&a.hp===b.hp&&a.down===b.down&&a.rt===b.rt&&a.skills.every(sk=>Math.ceil(a.cd[sk.id]??0)===Math.ceil(b.cd[sk.id]??0)));
 
-export function DefenseSquadDock({session,coverage,wholeCoverage,squadCoverageVisible,toggleSquadCoverage}:{session:SquadDefenseSession;coverage:DefenseCoverage|null|undefined;wholeCoverage:{covered:number;total:number}|null;squadCoverageVisible:boolean;toggleSquadCoverage:()=>void}){
+export function DefenseSquadDock({session,coverage,wholeCoverage,squadCoverageVisible,toggleSquadCoverage,fieldModel=false}:{session:SquadDefenseSession;coverage:DefenseCoverage|null|undefined;wholeCoverage:{covered:number;total:number}|null;squadCoverageVisible:boolean;toggleSquadCoverage:()=>void;fieldModel?:boolean}){
  const setup=session.phase==="setup",training=session.training,rt=session.mode==="realtime";
  const focusAvailable=defenseFocusAvailable(session);
  const command=focusAvailable&&session.view&&"elapsedMs" in session.view?session.view.command:undefined;
  const [rosterOpen,setRosterOpen]=useState(false),[detailsOpen,setDetailsOpen]=useState(false);
  const roster=training?.available??session.personal?.available;
- const skillsById=useMemo(()=>new Map(session.kit.map(u=>[u.id,unitSkills(u)])),[session.kit]);
+ const skillsById=useMemo(()=>new Map(session.kit.map(u=>[u.id,unitSkills(u).map(s=>rtThrustSkill(s,session.map?.thrustPolicy))])),[session.kit,session.map?.thrustPolicy]);
  const selected=session.kit.find(u=>u.id===session.selected);
  const skill=skillsById.get(session.selected)?.[session.skillIndex];
  const base=setup?training?.baseKit.find(u=>u.id===session.selected):undefined;
@@ -284,7 +285,7 @@ export function DefenseSquadDock({session,coverage,wholeCoverage,squadCoverageVi
        </button>})}
    </div>:null}
    {session.kit.map(unit=>{const observed=setup?undefined:session.view?.battle.units.find(u=>u.id===unit.id);
-     return <DefenseRow key={unit.id} unit={unit} skills={skillsById.get(unit.id)??[]} active={session.selected===unit.id} skillIndex={session.selected===unit.id?session.skillIndex:-1} setup={setup} placed={!!session.placement[unit.id]} role={squadRoleLabel(unit,role)} hp={observed?.hp??unit.hp} cd={observed?.cooldowns??unit.cooldowns} down={!!observed?.defeated} rt={rt} identity={session.personal?.identity}/>;})}
+     return <DefenseRow key={unit.id} unit={unit} skills={skillsById.get(unit.id)??[]} active={session.selected===unit.id} skillIndex={session.selected===unit.id?session.skillIndex:-1} setup={setup} placed={!!session.placement[unit.id]} role={squadRoleLabel(unit,role)+(unit.id==="alpha"&&fieldModel?" · Field model":"")} hp={observed?.hp??unit.hp} cd={observed?.cooldowns??unit.cooldowns} down={!!observed?.defeated} rt={rt} identity={session.personal?.identity}/>;})}
    {setup?<div className="sd-map-legend" aria-label="Battlefield legend"><div className="sd-legend-keys"><span><i className="sd-deploy-key"/>Deploy</span><span><i className="sd-attack-key"/>Reach</span><span><i className="sd-impact-key"/>Impact</span><span><i className="sd-support-key"/>Support</span></div>{!canSwitch?<button type="button" className="sd-toggle" aria-pressed={squadCoverageVisible} onClick={toggleSquadCoverage}>{squadCoverageVisible?"SKILL":"SQUAD MAP"}</button>:null}</div>:null}
    {setup&&selected&&skill?<div className="sd-summary">
      <div className="sd-summary-head"><strong>{skill.name}</strong>
@@ -305,7 +306,7 @@ export function DefenseSquadDock({session,coverage,wholeCoverage,squadCoverageVi
      <TrainingSkillPreview skill={skill} compact mode={rt?"realtime":"classic"}/>
      {session.personal?<span>{selected.hp} HP · {selected.atk} ATK · {selected.def} DEF · {selected.spd} SPD{selected.id==="alpha"?" · Lv "+session.personal.alphaLevel+(session.personal.gearSummary?" · Gear "+session.personal.gearSummary:""):""}</span>:null}
    </section>:null}
-   {setup&&(defenseTrainingMapAvailable(session)||defenseTrainingMapBlocked(session)&&session.training&&!session.challenge)?<section className="sd-focus-command" aria-label="Spatial map training"><label htmlFor="sd-spatial-map" style={{display:"grid",gap:2,flex:"1 1 auto",minWidth:0,whiteSpace:"normal",fontSize:11}}>Battlefield<small style={{color:"#b7c7c9",fontSize:9,fontWeight:500}}>Switch clears positions</small></label><select id="sd-spatial-map" aria-label="Spatial training map" value={session.map?.id===SPATIAL_TRAINING_MAP_ID?"split":"original"} onChange={e=>{if(e.target.value==="original"||e.target.value==="split")useBattleStore.getState().setDefenseTrainingMap(e.target.value)}} style={{flex:"0 0 56%",maxWidth:"57%",minHeight:44}}><option value="original">Relay Siege</option><option value="split" disabled={!defenseTrainingMapAvailable(session)}>Three Approaches</option></select></section>:null}
+   {setup&&(defenseTrainingMapAvailable(session)||defenseTrainingMapBlocked(session)&&session.training&&!session.challenge)?<section className="sd-focus-command" aria-label="Spatial map training"><label htmlFor="sd-spatial-map" style={{display:"grid",gap:2,flex:"1 1 auto",minWidth:0,whiteSpace:"normal",fontSize:11}}>Battlefield<small style={{color:"#b7c7c9",fontSize:9,fontWeight:500}}>Switch clears positions</small></label><select id="sd-spatial-map" aria-label="Spatial training map" value={session.map?.id===SPATIAL_PRECISION_TRAINING_MAP_ID?"precision":session.map?.id===SPATIAL_TRAINING_MAP_ID?"split":"original"} onChange={e=>{if(e.target.value==="original"||e.target.value==="split"||e.target.value==="precision")useBattleStore.getState().setDefenseTrainingMap(e.target.value)}} style={{flex:"0 0 56%",maxWidth:"57%",minHeight:44}}><option value="original">Relay Siege</option><option value="split" disabled={!defenseTrainingMapAvailable(session)}>Three Approaches</option>{(defensePrecisionTrainingMapAvailable(session)||session.map?.id===SPATIAL_PRECISION_TRAINING_MAP_ID)&&<option value="precision" disabled={!defensePrecisionTrainingMapAvailable(session)}>Three Approaches · Precision</option>}</select></section>:null}
    {focusAvailable&&setup?<div className="sd-focus-command">
      <div className="sd-focus-copy"><Crosshair aria-hidden="true"/><div><strong>Focus Target</strong><small>Optional · tap an enemy in range</small></div></div>
      <button type="button" className="sd-toggle" aria-label="Enable focus target training" aria-pressed={!!session.focusCommand} onClick={()=>useBattleStore.getState().toggleDefenseFocus()}>FOCUS {session.focusCommand?"ON":"OFF"}</button>

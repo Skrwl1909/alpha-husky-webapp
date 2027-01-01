@@ -1,3 +1,4 @@
+import {rtThrustSkill,type RTThrustPolicy} from "./rtThrustPolicy";
 import {prototypeBehaviorId} from "../data/permanentSkillCatalog";
 import { supportCooldownExtra } from "./missionRules";
 import type { BattleEvent, BattleState, Cell, CombatUnit, SkillDef } from "./types";
@@ -31,6 +32,7 @@ export function applySkill(
   targetId?: string | null,
   cell?: Cell | null,
   mode?: "realtime",
+  rtThrustPolicy: RTThrustPolicy = "baseline",
 ): { state: BattleState; events: BattleEvent[]; ok: boolean; reason?: string } {
   const caster = state.units.find((u) => u.id === state.activeId);
   if (!caster || caster.defeated || caster.hasActed) {
@@ -39,7 +41,7 @@ export function applySkill(
   if (!caster.skillIds.includes(skillId)) {
     return { state, events: [], ok: false, reason: "unknown-skill" };
   }
-  const authored = resolveGrowthSkill(getSkill(skillId), caster.growth);
+  const authored = rtThrustSkill(resolveGrowthSkill(getSkill(skillId), caster.growth),rtThrustPolicy);
   const skill = mode === "realtime" && authored.realtime ? {
     ...authored,
     cooldownMax: authored.realtime.cooldown,

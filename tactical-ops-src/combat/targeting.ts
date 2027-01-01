@@ -1,9 +1,12 @@
 import type { Cell, CombatUnit, SkillDef, TargetType } from "./types";
 import { chebyshev, inBounds } from "./movement";
 
-export function inSkillRange(caster: CombatUnit, target: { c: number; r: number }, skill: SkillDef): boolean {
+export function inSkillRange(caster: Cell, target: Cell, skill: SkillDef): boolean {
   const d = chebyshev(caster, target);
-  return d >= skill.minRange && d <= skill.maxRange;
+  if(d < skill.minRange || d > skill.maxRange) return false;
+  if(!skill.rtThrustReach || d<=3) return true;
+  const side=Math.min(Math.abs(caster.c-target.c),Math.abs(caster.r-target.r));
+  return d+side<=skill.maxRange;
 }
 
 export function living(units: CombatUnit[], team?: CombatUnit["team"]): CombatUnit[] {
@@ -80,8 +83,7 @@ function chainTargets(units:CombatUnit[],caster:CombatUnit,skill:SkillDef,anchor
  * Non-chain footprints intentionally include out-of-board cells; caller clips. */
 export function skillGeometryCells(caster: Cell, skill: SkillDef, aim: Cell, units?: CombatUnit[], targetId?: string): Cell[] {
   if(skillNeedsTargetPick(skill)){
-    const distance=chebyshev(caster,aim);
-    if(distance<skill.minRange||distance>skill.maxRange)return [];
+    if(!inSkillRange(caster,aim,skill))return [];
   }
   const g=skill.geometry;
   if(g?.shape==="cone")return coneCells(caster,aim,g.length);

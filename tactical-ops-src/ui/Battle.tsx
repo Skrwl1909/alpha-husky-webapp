@@ -3,6 +3,7 @@ import {DefenseSquadDock} from "./DefenseSquadDock";
 import {TrainingCombatCue} from "./TrainingSkillPreview";
 import {unitSkills} from "../combat/skills";
 import {DEFENDERS,DEFENSE_MAP,DEFENSE_CELLS,legalPlacement,defenseCoverage,squadLaneCoverage} from "../combat/squadDefense";
+import {rtThrustSkill} from "../combat/rtThrustPolicy";
 import {rtLegalPlacement,rtDefenseCoverage,rtSquadLaneCoverage} from "../combat/realtimeDefense";
 import { holdProgressMoveWarnings } from "./holdMoveDecision";
 import {useCombatFxV3} from "./combatFxV3/useCombatFxV3";
@@ -611,7 +612,7 @@ function HudPortrait({ unit, historical, identity }: { unit: CombatUnit; histori
   </span>;
 }
 
-function StatusStrip({historical}:{historical:boolean}) {
+function StatusStrip({historical,fieldModel=false}:{historical:boolean;fieldModel?:boolean}) {
   const inspectId = useBattleStore((s) => s.battle.inspectId);
   const objectiveUnitId = useBattleStore(s => battleObjectiveUnitId(s.battle));
   const activeId = useBattleStore((s) => s.battle.activeId);
@@ -645,12 +646,13 @@ function StatusStrip({historical}:{historical:boolean}) {
   const statusNames = unit.statuses.map(status => STATUS_SHORT[status.type]).join(", ");
   const powerLabel = power?.source === "meaningful-power" ? "POWER V1 (TEST)" : "V3";
   const acceptedText = acceptedStats ? `SERVER-LOCKED ${powerLabel} · MAX HP ${acceptedStats.hp} · ATK ${acceptedStats.atk} · DEF ${acceptedStats.def} · SPD ${acceptedStats.spd} · ` : "";
-  const detail = `${acceptedText}${inspected && inspected.id !== unit.id ? `${inspectedText} · ${displayHp[inspected.id] ?? inspected.hp}/${inspected.maxHp} HP · ` : ""}${statusNames ? `${statusNames} · ` : ""}LIVE ATK ${atk} · DEF ${defn} · SPD ${effectiveSpd(unit)} · MOV ${unit.move}${kit ? ` · ${kit}` : ""}`;
+  const fieldModelCopy=isAlpha&&fieldModel?" · Standard field model (equipped skin retained in portrait)":"";
+  const detail = `${acceptedText}${inspected && inspected.id !== unit.id ? `${inspectedText} · ${displayHp[inspected.id] ?? inspected.hp}/${inspected.maxHp} HP · ` : ""}${statusNames ? `${statusNames} · ` : ""}LIVE ATK ${atk} · DEF ${defn} · SPD ${effectiveSpd(unit)} · MOV ${unit.move}${kit ? ` · ${kit}` : ""}${fieldModelCopy}`;
   return (
     <button type="button" title={expanded ? detail : undefined} className={`t-status t-hud-card ${expanded ? "is-expanded" : ""} ${unit.team}${isAlpha ? " is-alpha" : ""}`} onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} aria-label={`${activeId === unit.id ? "Acting unit" : "Squad"}: ${unit.name}. ${affiliation.text}. ${hp} of ${unit.maxHp} HP. ${!expanded && inspectedText ? `Inspecting: ${inspectedText}. ` : ""}${expanded ? detail + ". Tap to close details" : `${acceptedStats ? `Server-confirmed ${powerLabel} power. ` : ""}${statusNames ? statusNames + ". " : ""}Toggle combat details`}`}>
       <HudPortrait key={unit.id} unit={unit} historical={historical||(practice&&!personalIdentity)} identity={personalIdentity} />
       <div className="t-status-main">
-        <small className="t-hud-v3-kicker">{realtimeSelected?"DEFENDER":<>{activeId === unit.id ? "Active" : "Squad"} · {affiliation.short}</>}</small>
+        <small className="t-hud-v3-kicker">{isAlpha&&fieldModel?"FIELD MODEL":realtimeSelected?"DEFENDER":<>{activeId === unit.id ? "Active" : "Squad"} · {affiliation.short}</>}</small>
         <div className="t-status-head">
           <div className="t-status-name">{unit.name}</div>
           {objectiveUnitId === unit.id && <Target className="t-hud-objective-glyph" aria-label="Mission target" />}
@@ -1018,7 +1020,7 @@ export function BattleScreen() {
     ? (rtMap?rtDefenseCoverage(rtMap,selectedDefender,selectedCell):defenseCoverage(selectedDefender,selectedCell))[squadDefense.skillIndex]:null,
     [selectedDefender,selectedCell,isSetup,rtMap,squadDefense?.skillIndex]);
   const trainingSession=squadDefense?.training;
-  const selectedSkill=isSetup&&selectedDefender?unitSkills(selectedDefender)[squadDefense.skillIndex]:undefined;
+  const selectedSkill=isSetup&&selectedDefender?unitSkills(selectedDefender).map(s=>rtThrustSkill(s,rtMap?.thrustPolicy))[squadDefense.skillIndex]:undefined;
   // Aimed skills show reach only: automated defense has no chosen target in setup.
   // Untargeted skills have an exact self-centered footprint.
   const defensePreviewCells=useMemo(()=>{
@@ -1130,6 +1132,7 @@ export function BattleScreen() {
   const equippedArt = useBattleSkinArt({equippedBattleSkinKey:ownVisual.skinKey},standardHybrid&&!historicalReplay,
     !busy&&!combatFx.length&&!enemyScene&&!actionSkillId);
   const ownedFallback=equippedArt?undefined:ownVisual.fallback;
+  const standardFieldModel=!!ownVisual.fieldModel&&!equippedArt;
   const raisedCaptions=useMemo(()=>historicalReplay?new Set<string>():raisedEnemyCaptions(units,
     objective?.type==="INTERCEPT"?objective.targetId:undefined,signalCarrierId??undefined),
   [historicalReplay,units,objective,signalCarrierId]);
@@ -1323,7 +1326,7 @@ export function BattleScreen() {
       <CounterstrikeSignal/>
       <header className="t-top t-battle-hud-rail" data-last-howl={lastHowl ? "true" : undefined} aria-label="Battle status and mission">
         {!lastHowl ? <ObjectiveChip holdMoveLoss={holdMoveLoss}/> : null}
-        <StatusStrip historical={historicalReplay} />
+        <StatusStrip historical={historicalReplay} fieldModel={standardFieldModel} />
         {lastHowl ? <LastHowlHud view={lastHowl} /> : null}
         {!rtMap&&fxV2Mode !== "off" ? <InitiativeStrip /> : null}
       </header>
@@ -1729,7 +1732,7 @@ export function BattleScreen() {
         {busy ? "Resolving action…" : presentation.targeting ? null
           : ticker && /not accepted|not confirmed|unavailable|cancelled|not legal|cannot act|not available|cooling down|Choose a highlighted|rejected/i.test(ticker) ? ticker : null}
       </div>
-      {squadDefense?<DefenseSquadDock session={squadDefense} coverage={coverage} wholeCoverage={wholeCoverage} squadCoverageVisible={squadCoverageVisible} toggleSquadCoverage={()=>setSquadCoverageVisible(v=>!v)}/>:<footer className={`t-dock${objective?.type === "RECOVER" && !objective.completed ? " has-recovery" : ""}`} aria-label="Command dock">
+      {squadDefense?<DefenseSquadDock session={squadDefense} coverage={coverage} wholeCoverage={wholeCoverage} squadCoverageVisible={squadCoverageVisible} toggleSquadCoverage={()=>setSquadCoverageVisible(v=>!v)} fieldModel={standardFieldModel}/>:<footer className={`t-dock${objective?.type === "RECOVER" && !objective.completed ? " has-recovery" : ""}`} aria-label="Command dock">
         <button
           type="button"
           className="t-icon-btn"

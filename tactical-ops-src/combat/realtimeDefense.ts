@@ -1,3 +1,4 @@
+import {rtThrustSkill,type RTThrustPolicy} from "./rtThrustPolicy";
 import {prototypeBehaviorId} from "../data/permanentSkillCatalog";
 /** Real-time Squad Defense is an isolated training session, not a second combat
  * ruleset. Uses canonical roster, skills, targeting, effects and damage. No
@@ -10,7 +11,7 @@ import {prototypeBehaviorId} from "../data/permanentSkillCatalog";
  * A lethal hit cancels a later tied cast; no per-render iteration or random input.
  */
 import {applySkill,unitSkills,skillReady} from "./skills";
-import {resolveSkillTargets,skillNeedsTargetPick,skillGeometryCells} from "./targeting";
+import {resolveSkillTargets,skillNeedsTargetPick,skillGeometryCells,inSkillRange} from "./targeting";
 import {effectiveAtk,effectiveSpd,getStatusSequence,resetStatusSeq,STATUS_LABEL,cancelInvalidGuardian,incomingDamageMultiplier} from "./effects";
 import {mitigatedDamage,computeHeal} from "./damage";
 import {chebyshev,cellKey} from "./movement";
@@ -33,7 +34,7 @@ export function realtimeDefenseEnabled(){return typeof window==="undefined"||(wi
 const SECOND=1000;
 export type RTKind="runner"|"skirmisher"|"disruptor"|"bulwark";
 export type RTArrival={id:string;lane:string;atMs:number;wave:number;kind:RTKind};
-export type RTMap={id:string;cols:number;rows:number;relay:Cell;integrity:number;placementCells:Cell[];paths:Record<string,Cell[]>;arrivals:RTArrival[];artKey?:string};
+export type RTMap={id:string;cols:number;rows:number;relay:Cell;integrity:number;placementCells:Cell[];paths:Record<string,Cell[]>;arrivals:RTArrival[];artKey?:string;thrustPolicy?:RTThrustPolicy};
 export type RTPlacement=Record<string,Cell|null>;
 export type RTDefenseView={
  revision:number;status:"ACTIVE"|"VICTORY"|"DEFEAT";battle:BattleState;wave:number;integrity:number;stopped:number;breaches:number;total:number;arrived:number;remaining:number;contributions:Record<string,RTContribution>;placement:RTPlacement;reason:string|null;nextWave:number|null;nextRound:number|null;nextWaveMs:number|null;elapsedMs:number;positions:Record<string,Cell>;frames?:DefenseFrame[];waveResults:RTWaveResult[];command?:{targetId:string|null;availableIds:string[]};
@@ -51,6 +52,7 @@ const p=(c:number,r:number)=>({c,r});
 export const RT_MAP_SMALL=smallMap as RTMap;
 export const RT_MAP_LARGE=largeMap as RTMap;
 export function validateRTMap(map:RTMap):void{
+ if(map.thrustPolicy!==undefined && map.thrustPolicy!=="baseline" && (map.thrustPolicy!=="diamond" || map.id!=="spatial-training-crossing-precision-v1"))throw Error("invalid_realtime_thrust_policy");
  if(!map.id||map.cols<3||map.rows<3||!Number.isInteger(map.cols)||!Number.isInteger(map.rows)||map.cols*map.rows>1000||
    !inMap(map,map.relay)||!Number.isInteger(map.integrity)||map.integrity<1)throw Error("invalid_realtime_map");
  const pathKeys=new Set<string>();
@@ -101,7 +103,7 @@ export function rtSetupBattle(map:RTMap,placement:RTPlacement,kit:CombatUnit[]=r
 }
 export function rtDefenseCoverage(map:RTMap,unit:CombatUnit,at:Cell):DefenseCoverage[]{
  const paths=new Set(Object.values(map.paths).flat().map(K));
- return unitSkills(unit).map(skill=>{
+ return unitSkills(unit).map(s=>rtThrustSkill(s,map.thrustPolicy)).map(skill=>{
   const support=skill.targetType==="ALLY_AOE"||skill.targetType==="ALLY_SINGLE"||skill.targetType==="SELF";
   const mapCells=Array.from({length:map.cols*map.rows},(_,i)=>p(i%map.cols,Math.floor(i/map.cols)));
   // Preview all possible anchor footprints, not an invented expanded radius.
@@ -111,7 +113,7 @@ export function rtDefenseCoverage(map:RTMap,unit:CombatUnit,at:Cell):DefenseCove
    if(footprint)return footprint.has(K(q));
    const d=chebyshev(at,q);
    return skill.targetType==="ALLY_AOE"||skill.targetType==="ENEMY_AOE"?d<=skill.radius:skill.targetType==="SELF"?d===0:
-      skill.targetType==="AREA_RADIUS"?d<=skill.maxRange+skill.radius:d>=skill.minRange&&d<=skill.maxRange;
+      skill.targetType==="AREA_RADIUS"?d<=skill.maxRange+skill.radius:inSkillRange(at,q,skill);
   });
   return {id:skill.id,name:skill.name,slot:skill.slot,support,cells,pathCells:support?0:cells.filter(q=>paths.has(K(q))).length};
  });
@@ -263,9 +265,9 @@ export class RealtimeDefense{
   this.battle={...before,units};this.record(before,events);
  }
  private skillsFor(actor:CombatUnit):SkillDef[]{
-  if(!this.personal&&!this.trainingPack)return unitSkills(actor); // preserve the exact accepted training path
+  if(!this.personal&&!this.trainingPack&&!this.map.thrustPolicy)return unitSkills(actor); // preserve the exact accepted training path
   let skills=this.resolvedSkills.get(actor.id);
-  if(!skills){skills=unitSkills(actor);this.resolvedSkills.set(actor.id,skills);}
+  if(!skills){skills=unitSkills(actor).map(s=>rtThrustSkill(s,this.map.thrustPolicy));this.resolvedSkills.set(actor.id,skills);}
   return skills;
  }
  private secondsToRelay(foe:CombatUnit){
@@ -477,7 +479,7 @@ export class RealtimeDefense{
   const input={...before,activeId:actor.id,units:before.units.map(u=>u.id===actor.id?{...u,hasActed:false}:u)};
   const previousSeq=getStatusSequence();resetStatusSeq(this.statusSeq);
   let result:ReturnType<typeof applySkill>;
-  try{result=trainingSkill(choice.skill)?applySkill(input,choice.skill.id,choice.target,undefined,"realtime"):applySkill(input,choice.skill.id,choice.target);}finally{this.statusSeq=getStatusSequence();resetStatusSeq(previousSeq);}
+  try{result=trainingSkill(choice.skill)?applySkill(input,choice.skill.id,choice.target,undefined,"realtime",this.map.thrustPolicy):applySkill(input,choice.skill.id,choice.target,undefined,undefined,this.map.thrustPolicy);}finally{this.statusSeq=getStatusSequence();resetStatusSeq(previousSeq);}
   if(!result.ok)throw Error("illegal_realtime_skill:"+choice.skill.id+":"+result.reason);
   this.battle={...result.state,activeId:null,mode:"locked",unitTurn:before.unitTurn+1};
   const current=this.battle.units.find(u=>u.id===actor.id)!;

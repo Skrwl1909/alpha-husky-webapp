@@ -1,5 +1,7 @@
 import {Check, Shield, Award} from "lucide-react";
 import {RewardMaterials,SpoilsHeading,currencyRows} from "./TacticalLootHonors";
+import {getHost} from "../host/bridge";
+import type {DefenseContentItem,DefenseContentOffer} from "../host/squadDefenseAuthority";
 
 /** Presentation-only projection. This is structurally compatible with the
  * existing, separately gated P14 DefenseAuthorityReceipt.
@@ -9,6 +11,7 @@ export type DefenseSpoilsReceipt = {
   result: {status:"VICTORY"|"DEFEAT"} | null;
   firstClear: boolean; chapterCompleted: boolean;
   rewardAmounts: {bones:number; scrap:number};
+  rewardItems?:DefenseContentItem[];
   rewardsStatus: "CLAIMED" | "NO_REWARD";
   weeklyReward?: boolean; perfectDefense?:boolean; endlessMilestone?:boolean;
   noRewardReason?:"defeat"|"endless_prestige"|"no_reward_contract"|"already_claimed"|"prior_week_closed"|"weekly_stage_claimed"|"weekly_limit_reached";
@@ -29,6 +32,7 @@ export function DefenseSpoils({receipt,practice=false,demo=false,turnBased=false
   return <section className="dr-confirmed-spoils t-loot-reveal t-spoils-reveal" aria-label="Confirmed personal defense results">
     <SpoilsHeading title={paid?"DEFENSE REWARDS":"DEFENSE RECORD"} note={paid?(receipt.firstClear?"First-clear reward":receipt.weeklyReward?"Weekly repeat reward":"Rewards confirmed"):"Result confirmed"}/>
     {paid ? <RewardMaterials rewards={currencyRows(receipt.rewardAmounts)}/> : <p className="dr-no-payout">{receipt.noRewardReason?noPayout[receipt.noRewardReason]:"No resource reward on this receipt."}</p>}
+    {paid&&receipt.firstClear&&receipt.rewardItems?.length?<div aria-label="Confirmed item rewards" style={{display:"grid",gap:8,margin:"10px 0"}}>{receipt.rewardItems.map(item=><article key={item.itemKey} data-gear-rarity={item.rarity} style={{display:"grid",gridTemplateColumns:"48px minmax(0,1fr)",alignItems:"center",gap:8,border:"1px solid rgba(194,157,92,.3)",padding:8,borderRadius:4}}><img src={item.image} alt="" width={48} height={48} loading="lazy" decoding="async"/><div style={{minWidth:0}}><strong>+{item.amount} {item.name}</strong><small style={{display:"block",marginTop:2}}>Stored in your Inventory</small></div>{getHost().openInventory?<button className="t-btn" style={{gridColumn:"1 / -1",width:"100%",minHeight:44}} onClick={()=>getHost().openInventory?.(item.itemKey)}>Inventory</button>:null}</article>)}</div>:null}
     {completed&&(receipt.firstClear||receipt.chapterCompleted||receipt.perfectDefense||receipt.endlessMilestone)?<ul className="dr-achievements" aria-label="Confirmed milestones">
       {receipt.firstClear?<li><Check aria-hidden="true" size={16}/> First clear recorded</li>:null}
       {receipt.chapterCompleted?<li><Award aria-hidden="true" size={16}/> Chapter cleared · new checkpoint available</li>:null}
@@ -37,4 +41,10 @@ export function DefenseSpoils({receipt,practice=false,demo=false,turnBased=false
     </ul>:null}
     <small className="dr-saved-receipt">Saved to your account. Mastery changes only when separately confirmed.</small>
   </section>;
+}
+
+/** Preview only, from the server's current active content contract. */
+export function DefenseNextContent({offers}:{offers?:DefenseContentOffer[]}) {
+  const next=offers?.[0];
+  return next?<div className="dr-confirmed-spoils" aria-label="Upcoming first-clear item" style={{display:"flex",alignItems:"center",gap:8,padding:8}}><img src={next.image} alt="" width={40} height={40} loading="lazy" decoding="async"/><div><strong>Stage {next.stage} · {next.name}</strong><small style={{display:"block"}}>First clear{next.requiresNotOwned?" · if not already owned":""}</small></div></div>:null;
 }

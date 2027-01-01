@@ -82,16 +82,20 @@ export function tacticalPortraitArt(identity:TacticalAppearance,options:Tactical
 
 /** Rendering only. Normal/default units retain the accepted motion renderer.
  * For an equipped non-default skin lacking/awaiting its own atlas, the
- * compact canonical portrait is an intentional identity-preserving fallback.
- * A replay, borrowed unit or unbound visual never borrows the current skin. */
-export function tacticalBattleAppearance(identity:TacticalAppearance,{loan=false,historical=false,current=false}:TacticalPortraitOptions={}):{skinKey?:string,fallback?:string[]}{
+ * canonical standard field model is an explicit fallback: identity portraits
+ * remain in the HUD/dock and are never drawn as cropped soldiers on the board.
+ * Only audited full-body battle atlases can replace this model. Home posters
+ * may themselves be cropped, so neither portrait nor fullBody host formats
+ * are valid battle-body evidence. A replay or loan never borrows current art. */
+export function tacticalBattleAppearance(identity:TacticalAppearance,{loan=false,historical=false,current=false}:TacticalPortraitOptions={}):{skinKey?:string,fallback?:string[],fieldModel?:boolean}{
   if(loan||historical)return {};
   const explicit=identity.equippedBattleSkinKey||identity.skinKey||"";
   const art=(!current?acceptedOwnArt(identity,"portrait"):undefined)??resolveIdentityArt({skinKey:explicit,skinUrl:identity.skinUrl},{variant:"portrait",privateSelf:current},current);
   if(art.scopeUnavailable)return {fallback:[NEUTRAL_IDENTITY_ART]};
   const key=art.skinKey||explicit;
   if(!key||key==="default"||key==="lunarhowl")return {skinKey:key==="lunarhowl"&&explicit==="default"?"default":key||undefined};
-  return {skinKey:key,fallback:tacticalPortraitArt(identity,{variant:"portrait",current})};
+  return {skinKey:key,fieldModel:true,
+    fallback:["/images/tactical_ops/alpha_directional/front.png","/images/tactical_ops/alpha.png",NEUTRAL_IDENTITY_ART]};
 }
 
 /** Presentation label only. Private recognition is rendered only where the

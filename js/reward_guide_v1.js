@@ -5,6 +5,39 @@ import { LADDER_STATE, OPERATIONS, parseLadderResponse, rewardLine, slotLabel, v
 
 export const GUIDE_PATH = "/webapp/reward-catalog/state";
 const PAGE = 12;
+const DEFENSE_CONTENT_PATH = "/webapp/tactical-foundation/squad-defense-authority/state";
+const DEFENSE_ITEMS = Object.freeze({
+  3:["rustfang_offhand","gear","/assets/equip/rustfang_offhand.png"],
+  10:["xp_surge","consumable","/assets/items/xp_surge.png"],
+  30:["speed_boost","consumable","/assets/items/speed_boost.png"],
+  50:["scrapfang_gloves","gear","/assets/equip/scrapfang_gloves.png"]
+});
+// Information only from the active authenticated server projection. A paused,
+// old or malformed response never advertises an earnable path.
+export function parseDefenseContentGuide(raw) {
+  const state=raw?.squadDefense;
+  if(raw?.ok!==true||state?.version!==1||state.course!==6||!Number.isSafeInteger(state.highestCleared)||state.highestCleared<0||!Array.isArray(state.contentRewards)||state.contentRewards.length>4)return [];
+  const result=[];
+  for(const row of state.contentRewards){
+    const def=Number.isInteger(row?.stage)&&Object.hasOwn(DEFENSE_ITEMS,row.stage)?DEFENSE_ITEMS[row.stage]:null;
+    if(!def||row.stage<=state.highestCleared||result.some(p=>p.stage>=row.stage)||row.itemKey!==def[0]||row.kind!==def[1]||row.image!==def[2]||row.amount!==1||row.requiresNotOwned!==(def[1]==="gear")||typeof row.name!=="string"||!row.name.trim()||row.name.length>80)return [];
+    result.push({stage:row.stage,itemKey:row.itemKey,kind:row.kind,name:row.name,image:row.image,requiresNotOwned:row.requiresNotOwned});
+  }
+  return result;
+}
+function defenseContentOffer(offer,navigate) {
+  const card=el("article","rg-offer rg-defense-content");
+  const head=el("div","rg-offer-head");
+  const image=el("img","rg-replay-item-art");
+  image.alt="";image.width=48;image.height=48;image.loading="lazy";image.decoding="async";
+  image.addEventListener("error",()=>image.remove(),{once:true});image.src=offer.image;
+  head.append(image,el("strong","",offer.name));card.append(head);
+  line(card,`Personal Squad Defense · first clear of stage ${offer.stage}`,"rg-condition");
+  line(card,offer.requiresNotOwned?"Awarded once if you don't already own it.":"One-time item reward. Training and repeats don't qualify.");
+  if(navigate)card.append(button("Open War Table",()=>navigate("war-table"),"rg-link"));
+  return card;
+}
+
 const ITEM_KINDS = new Set(["equipment","equipment_pool","consumable","item","pet"]);
 const COSMETIC_KINDS = new Set(["badge","frame","skin","title","aura","tag","skin_mark"]);
 const label = (x) => String(x).replace(/[_-]/g, " ");
@@ -238,7 +271,7 @@ function renderRow(model, row, view, navigate) {
   details.append(summary);
   const body=el("div","rg-detail");
   details.append(body);
-  if(view==="rewards" && row.kind==="equipment")details.dataset.rewardId=row.id;
+  if(view==="rewards" && ["equipment","consumable"].includes(row.kind))details.dataset.rewardId=row.id;
   let shown=0;
   const addMore=()=>{
     body.querySelector(".rg-more")?.remove();
@@ -305,7 +338,7 @@ export function mountRewardGuide(host,{apiPost,onNavigate}={}) {
     line(root,"Plan your next objective. Rules are informational; availability and claims remain with the original activity. Unknown is not zero.");
     line(root,`${model.catalog.rewards.length} reward identities · ${model.catalog.sources.length} sources · coverage may be partial`);
     const guideId=serial;
-    let replayState=null,replayPools=null;
+    let replayState=null,replayPools=null,defenseOffers=[];
     const navigate=onNavigate ? async dest=>{
       if(!active||guideId!==serial)return;
       try{await onNavigate(dest);}catch(_){if(active&&guideId===serial)showStatus("Source screen is unavailable. Try again.",true);}
@@ -319,6 +352,35 @@ export function mountRewardGuide(host,{apiPost,onNavigate}={}) {
       node.querySelector(".rg-summary > .rg-chip").textContent="Replay pool";
     }
 
+    function attachDefenseOffer(node){
+      const row=model.reward(node.dataset.rewardId);
+      if(!row||node.querySelector(".rg-defense-content"))return;
+      const offer=defenseOffers.find(o=>o.itemKey===row.key&&(row.kind==="equipment"?o.kind==="gear":row.kind===o.kind));
+      if(!offer)return;
+      node.querySelector(".rg-no-rule")?.remove();
+      node.append(defenseContentOffer(offer,navigate));
+      const summary=node.querySelector(".rg-summary-text");
+      if(summary&&!summary.querySelector(".rg-defense-source-label")){
+        summary.append(el("small","rg-sub rg-source-preview rg-defense-source-label","Source: Personal Squad Defense · stage "+offer.stage));
+      }
+      const mark=node.querySelector(".rg-summary > .rg-chip");
+      if(mark?.textContent==="Route unverified")mark.textContent="First clear";
+    }
+    void Promise.resolve().then(()=>apiPost(DEFENSE_CONTENT_PATH,{})).then(raw=>{
+      if(!active||serial!==guideId||!root.contains(tabs))return;
+      defenseOffers=parseDefenseContentGuide(raw);
+      if(!defenseOffers.length)return;
+      for(const node of list.querySelectorAll("[data-reward-id]"))attachDefenseOffer(node);
+      const group=el("details","rg-row");
+      group.setAttribute("aria-label","Personal Squad Defense first-clear items");
+      const summary=el("summary","rg-summary","Personal Squad Defense");
+      summary.append(badge("First clears"));
+      const detail=el("div","rg-detail");
+      line(detail,"Upcoming item rewards from server-confirmed first clears. No training rewards or retrospective grants.");
+      for(const offer of defenseOffers)detail.append(defenseContentOffer(offer,navigate));
+      group.append(summary,detail);
+      root.insertBefore(group,tabs);
+    }).catch(()=>{});
     // This supplemental catalogue uses the same read-only server projection as the War Table.
     // An old backend or disabled feature must not interfere with the original guide.
     void Promise.resolve().then(()=>apiPost(LADDER_STATE,{})).then(raw=>{
@@ -450,7 +512,7 @@ export function mountRewardGuide(host,{apiPost,onNavigate}={}) {
       if(!rows.length)line(list,"No matches. Try a different search or filter.","rg-status");
       for(const row of rows.slice(state.page*PAGE,(state.page+1)*PAGE)) {
         const node=renderRow(model,row,state.view,navigate);
-        if(node.dataset.rewardId)attachEquipmentOffer(node);
+        if(node.dataset.rewardId){attachEquipmentOffer(node);attachDefenseOffer(node);}
         list.append(node);
       }
       pager.replaceChildren();
