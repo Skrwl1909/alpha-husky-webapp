@@ -1,5 +1,6 @@
 import {RT_MAP_LARGE, validateRTMap, type RTMap, type RTKind, type RTDefenseView} from "../combat/realtimeDefense";
 import type {Cell} from "../combat/types";
+import {course7Map} from "./course7Map";
 type Waypoint=[number,number];
 type Wave=[string,RTKind,number][];
 const cell=([c,r]:Waypoint):Cell=>({c,r});
@@ -299,19 +300,19 @@ function endlessBlueprint(index:number){
 export function stageNameFor(cursor:DefenseChallengeCursor,index=cursor.stageIndex){
  if(!Number.isSafeInteger(index)||index<0)return undefined;
  const course=stagesFor(cursor);
- return index<course.length?course[index].name:cursor.version===6?"Endless · "+endlessBlueprint(index).base.name:undefined;
+ return index<course.length?course[index].name:(cursor.version===6||cursor.version===7)?"Endless · "+endlessBlueprint(index).base.name:undefined;
 }
 export function stageFor(cursor:DefenseChallengeCursor,index=cursor.stageIndex){
  if(!Number.isSafeInteger(index)||index<0)return undefined;
  const course=stagesFor(cursor);
- if(index<course.length)return course[index];
- if(cursor.version!==6)return undefined;
+ if(index<course.length){const stage=course[index];return cursor.version===7?{name:stage.name,map:course7Map(stage.map,index)}:stage;}
+ if(cursor.version!==6&&cursor.version!==7)return undefined;
  const {base,round,slot}=endlessBlueprint(index),m=structuredClone(authorBlueprint(base,slot).map);
  const pressure=Math.min(6,round)*.01;
  m.id="endless-"+(index+1)+"-"+base.id;
  m.arrivals=m.arrivals.map((a,j)=>({...a,id:m.id+"-"+j,atMs:Math.floor(a.atMs*(1-pressure)/100)*100}));
  validateRTMap(m);
- return {name:"Endless · "+base.name,map:m};
+ return {name:"Endless · "+base.name,map:cursor.version===7?course7Map(m,40+bastionBlueprints.indexOf(base)):m};
 }
 export const SCORE_VERSION="squad-defense-challenge-v1";
 export function stagePoints(view:RTDefenseView){
@@ -322,13 +323,13 @@ export function stagePoints(view:RTDefenseView){
 
 /** App-side practice cursor. No account records or payout. Training and
  * personal rosters never submit a leaderboard result from the app. */
-export type DefenseChallengeCursor={stageIndex:number;bank:number;best:number;version?:2|3|4|5|6;origin?:0|10|20|30|40|50;highestCleared?:number;originBests?:Record<number,number>;strongholdUnlocked?:boolean;strongholdBest?:number;frontierUnlocked?:boolean;fullBest?:number;checkpointBest?:number};
+export type DefenseChallengeCursor={stageIndex:number;bank:number;best:number;version?:2|3|4|5|6|7;origin?:0|10|20|30|40|50;highestCleared?:number;originBests?:Record<number,number>;strongholdUnlocked?:boolean;strongholdBest?:number;frontierUnlocked?:boolean;fullBest?:number;checkpointBest?:number};
 export const defenseChallengeEnabled=()=>typeof window!=="undefined"&&(window as Window&{__AH_DEFENSE_CHALLENGE_V1__?:boolean}).__AH_DEFENSE_CHALLENGE_V1__!==false;
 export function challengeProgress(cursor:DefenseChallengeCursor,view:RTDefenseView){
- const course=stagesFor(cursor),name=stageNameFor(cursor),endless=cursor.version===6&&cursor.stageIndex>=50;
+ const course=stagesFor(cursor),name=stageNameFor(cursor),endless=(cursor.version===6||cursor.version===7)&&cursor.stageIndex>=50;
  if(!name||view.status==="ACTIVE")return null;
  const stageScore=stagePoints(view),score=cursor.bank+stageScore,cleared=cursor.stageIndex+(view.status==="VICTORY"?1:0);
- return {stage:cursor.stageIndex+1,total:endless?Math.max(course.length,cleared):course.length,endless,cleared,name,score,best:Math.max(cursor.best,score),stageScore,chapter:cursor.stageIndex<10?"OUTPOST":cursor.stageIndex<20?"FRONTIER":cursor.stageIndex<30?"STRONGHOLD":cursor.stageIndex<40?"SIEGE PROTOCOL":cursor.stageIndex<50?"LAST BASTION":"ENDLESS FRONTIER",checkpoint:!!cursor.origin,checkpointOrigin:cursor.origin??0,terminal:view.status!=="VICTORY"||(cursor.version!==6&&cursor.stageIndex===course.length-1)};
+ return {stage:cursor.stageIndex+1,total:endless?Math.max(course.length,cleared):course.length,endless,cleared,name,score,best:Math.max(cursor.best,score),stageScore,chapter:cursor.stageIndex<10?"OUTPOST":cursor.stageIndex<20?"FRONTIER":cursor.stageIndex<30?"STRONGHOLD":cursor.stageIndex<40?"SIEGE PROTOCOL":cursor.stageIndex<50?"LAST BASTION":"ENDLESS FRONTIER",checkpoint:!!cursor.origin,checkpointOrigin:cursor.origin??0,terminal:view.status!=="VICTORY"||(cursor.version!==6&&cursor.version!==7&&cursor.stageIndex===course.length-1)};
 }
 export function nextChallengeCursor(cursor:DefenseChallengeCursor,view:RTDefenseView):DefenseChallengeCursor|null{
  const progress=challengeProgress(cursor,view);

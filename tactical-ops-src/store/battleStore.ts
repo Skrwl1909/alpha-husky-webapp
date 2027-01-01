@@ -1596,7 +1596,7 @@ export const useBattleStore = create<Store>((set, get) => {
             const state=await admitDefense(a.state,challenge,current.personal!.accountRevision,current.kit.map(u=>u.id),current.placement,a.newAttempt,createFoundationRequestId("mission-start"));
             if(g!==runGen||!sameAuthorityScope(a.scope)||get().squadDefense?.authority!==a)return;
             const stage=state.attempt?.stage;
-            if(!stage||state.attempt?.status!=="ACTIVE"||state.attempt.origin!==(challenge.origin??0)||stage.encounter.stageIndex!==challenge.stageIndex)throw Error("defense_admission_invalid");
+            if(!stage||state.attempt?.status!=="ACTIVE"||state.attempt.origin!==(challenge.origin??0)||state.attempt.course!==challenge.version||stage.encounter.version!==challenge.version||stage.encounter.stageIndex!==challenge.stageIndex)throw Error("defense_admission_invalid");
             const replay=createAuthorityReplay(stage,get().identity);
             localRealtime=replay.engine;clearRealtimePresentation();const view=localRealtime.view();runGen++;
             set({...(get().progression?{progression:{...get().progression!,squadDefenseActiveV1:true as const}}:{}),squadDefense:{...current,...{personal:replay.personal,map:replay.map,kit:replay.kit,placement:replay.placement},authority:{...a,state,stage,newAttempt:false},phase:"running",view},battle:view.battle,queue:[],busy:false,ticker:null});

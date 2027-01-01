@@ -52,7 +52,7 @@ const p=(c:number,r:number)=>({c,r});
 export const RT_MAP_SMALL=smallMap as RTMap;
 export const RT_MAP_LARGE=largeMap as RTMap;
 export function validateRTMap(map:RTMap):void{
- if(map.thrustPolicy!==undefined && map.thrustPolicy!=="baseline" && (map.thrustPolicy!=="diamond" || map.id!=="spatial-training-crossing-precision-v1"))throw Error("invalid_realtime_thrust_policy");
+ if(map.thrustPolicy!==undefined && map.thrustPolicy!=="baseline" && (map.thrustPolicy!=="diamond" || (map.id!=="spatial-training-crossing-precision-v1"&&!map.id.startsWith("course7-"))))throw Error("invalid_realtime_thrust_policy");
  if(!map.id||map.cols<3||map.rows<3||!Number.isInteger(map.cols)||!Number.isInteger(map.rows)||map.cols*map.rows>1000||
    !inMap(map,map.relay)||!Number.isInteger(map.integrity)||map.integrity<1)throw Error("invalid_realtime_map");
  const pathKeys=new Set<string>();

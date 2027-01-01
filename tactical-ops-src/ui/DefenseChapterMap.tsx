@@ -11,8 +11,7 @@ const CHAPTERS=[
   {origin:50,name:"Endless Frontier",range:"51+",mark:InfinityIcon,description:"Hold for as long as you can",tone:"#b6b5df"},
 ] as const;
 
-export function chapterOrigins(record?:DefenseSessionRecord):CheckpointOrigin[]{
-  const version=challengeVersion();
+export function chapterOrigins(record?:DefenseSessionRecord,version=challengeVersion() as DefenseSessionRecord["version"]):CheckpointOrigin[]{
   return [0,...(record?.version===version&&record?recordCheckpoints(record):[])] as CheckpointOrigin[];
 }
 export function chapterName(origin:CheckpointOrigin){return CHAPTERS.find(c=>c.origin===origin)!.name;}
@@ -23,9 +22,9 @@ export function chapterName(origin:CheckpointOrigin){return CHAPTERS.find(c=>c.o
  * the original session record admission rule.
  */
 export function DefenseChapterMap({record,selected,onSelect,blocked,persistent=false}:{persistent?:boolean;record?:DefenseSessionRecord;selected:CheckpointOrigin;onSelect:(origin:CheckpointOrigin)=>void;blocked:boolean}){
-  const version=challengeVersion(), count=stageCount();
+  const version=persistent&&record?record.version:challengeVersion(), count=stageCount();
   const stages=useMemo(()=>CHAPTERS.map(c=>stageFor({version,stageIndex:c.origin,bank:0,best:0},c.origin)),[version]);
-  const available=chapterOrigins(record);
+  const available=chapterOrigins(record,version);
   const highest=record?.highestCleared??0;
   const selectedIndex=CHAPTERS.findIndex(c=>c.origin===selected);
   const opening=stages[selectedIndex],selectedChapter=CHAPTERS[selectedIndex];
@@ -34,7 +33,7 @@ export function DefenseChapterMap({record,selected,onSelect,blocked,persistent=f
   // only. It cannot accept a chapter, and does not depict terrain movement.
   const links=CHAPTERS.slice(0,-1).map((c,i)=>({c,next:CHAPTERS[i+1],from: i%2===0?16:84,to:i%2===0?84:16,y:i*100+50}));
   return <section className="t-rns-course t-rns-journey" aria-label="Squad Defense chapters">
-    <header className="t-rns-course-heading"><div><span className="t-rns-kicker">Defense campaign</span><h3>Relay campaign</h3></div><span className="t-rns-course-stat">{highest?highest+" cleared":count+(version===6?"+":"")+" stages"}</span></header>
+    <header className="t-rns-course-heading"><div><span className="t-rns-kicker">Defense campaign</span><h3>Relay campaign</h3></div><span className="t-rns-course-stat">{highest?highest+" cleared":count+((version===6||version===7)?"+":"")+" stages"}</span></header>
     <div className="t-rns-journey-landscape">
       <svg className="t-rns-journey-link" viewBox="0 0 100 600" preserveAspectRatio="none" aria-hidden="true">
         {links.map(l=><path key={l.c.origin} d={`M ${l.from} ${l.y} C ${l.from} ${l.y+65},${l.to} ${l.y+35},${l.to} ${l.y+100}`}
