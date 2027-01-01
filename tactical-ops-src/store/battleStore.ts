@@ -4,6 +4,7 @@ import {permanentSkillsEnabled,confirmedPermanentAction,permanentProtocol,perman
 import {loadPermanentSkillProjection,savePermanentSkillChoice} from "../host/permanentSkillAuthority";
 import {SquadDefense,SQUAD_DEFENSE_ID,squadDefenseEnabled,DEFENDERS,blankPlacement,legalPlacement,defenseSetupBattle,defenseKit,type DefenderId,type DefensePlacement,type DefenseView} from "../combat/squadDefense";
 import {RealtimeDefense,REALTIME_DEFENSE_ID,realtimeDefenseEnabled,RT_MAP_LARGE,RT_TICK_MS,rtBlankPlacement,rtLegalPlacement,rtDefenseKit,rtCombatUnit,rtSetupBattle,type RTMap,type RTDefenseView,type RTPlacement} from "../combat/realtimeDefense";
+import {spatialTrainingMap,SPATIAL_TRAINING_MAP_ID} from "../data/spatialTrainingMap";
 import {loadPersonalDefense,personalDefenseEnabled,personalDefenseErrorMessage,type PersonalDefense} from "../host/realtimePersonalLoadout";
 import {applyTrainingVariants,trainingVariantsFor,type TrainingVariantId,type TrainingVariantChoices} from "../data/trainingSkillVariants";
 import {tacticalPetDef} from "../data/companion";
@@ -119,6 +120,9 @@ function skillTrainingLoanRoster():CombatUnit[]{
   return [alpha,cnc,shadow,rtCombatUnit(mystic.defId,mystic,{c:0,r:0})];
 }
 export type SquadDefenseSession={mode:"v1"|"realtime";map?:RTMap;personal?:PersonalDefense;phase:"setup"|"running"|"paused"|"result";placement:RTPlacement;selected:string;skillIndex:number;kit:CombatUnit[];view:DefenseView|RTDefenseView|null;challenge?:DefenseChallengeCursor;training?:SkillTrainingSession;focusCommand?:boolean};
+/** The optional map is discoverable only inside explicit, unranked skill training. */
+export function defenseTrainingMapAvailable(session?:SquadDefenseSession|null){return typeof window!=="undefined"&&(window as Window&{__AH_SPATIAL_TRAINING_MAP_V1__?:boolean}).__AH_SPATIAL_TRAINING_MAP_V1__!==false&&skillTrainingEnabled()&&session?.mode==="realtime"&&!!session.training&&!session.challenge;}
+export function defenseTrainingMapBlocked(session?:SquadDefenseSession|null){return session?.map?.id===SPATIAL_TRAINING_MAP_ID&&!defenseTrainingMapAvailable(session);}
 export function defenseFocusAvailable(session?:SquadDefenseSession|null){return typeof window!=="undefined"&&(window as Window&{__AH_FOCUS_TARGET_TRAINING_V1__?:boolean}).__AH_FOCUS_TARGET_TRAINING_V1__===true&&skillTrainingEnabled()&&session?.mode==="realtime"&&!!session.training&&!session.personal&&!session.challenge;}
 interface UiBattle {
   counterstrikeRadio:string[];
@@ -161,6 +165,7 @@ interface UiBattle {
   selectPersonalSquad:(ids:string[])=>void;
   openSkillTraining:(owned:boolean)=>Promise<void>;
   selectTrainingVariant:(unitId:string,choice?:TrainingVariantId)=>void;
+  setDefenseTrainingMap:(map:"original"|"split")=>void;
   openTrainingTurnBased:()=>void;
   changeTrainingBuild:()=>void;
   personalDefenseError:string|null;
@@ -1515,6 +1520,14 @@ export const useBattleStore = create<Store>((set, get) => {
       const placement={...current.placement,[current.selected]:{c,r}},battle=map?rtSetupBattle(map,placement,current.kit):defenseSetupBattle(placement as DefensePlacement);
       set({squadDefense:{...current,placement},battle,queue:[]});
     },
+    setDefenseTrainingMap:(choice)=>{
+      const current=get().squadDefense;
+      if(!current||current.phase!=="setup"||current.mode!=="realtime"||!current.training||current.challenge||choice!=="original"&&choice!=="split"||choice==="split"&&!defenseTrainingMapAvailable(current))return;
+      const map=choice==="split"?spatialTrainingMap():RT_MAP_LARGE;
+      if(map.id===current.map?.id)return;
+      const placement=rtBlankPlacement(current.kit);
+      set({squadDefense:{...current,map,placement},battle:rtSetupBattle(map,placement,current.kit),queue:[]});
+    },
     toggleDefenseFocus:()=>{
       const current=get().squadDefense;if(!current||current.phase!=="setup"||!defenseFocusAvailable(current))return;
       set({squadDefense:{...current,focusCommand:!current.focusCommand}});
@@ -1524,7 +1537,7 @@ export const useBattleStore = create<Store>((set, get) => {
       if(localRealtime.setFocusTarget(id))set({squadDefense:{...current,view:localRealtime.view()}});
     },
     startSquadDefense:()=>{
-      const current=get().squadDefense;if(current?.phase!=="setup"||current.training&&!skillTrainingEnabled()||!current.kit.every(u=>current.placement[u.id]))return;
+      const current=get().squadDefense;if(current?.phase!=="setup"||current.training&&!skillTrainingEnabled()||defenseTrainingMapBlocked(current)||!current.kit.every(u=>current.placement[u.id]))return;
       try{
         if(current.mode==="realtime"&&current.map){
           clearRealtimePresentation();localRealtime=new RealtimeDefense(current.map,current.placement,current.kit,!!current.personal,!!current.focusCommand&&defenseFocusAvailable(current));

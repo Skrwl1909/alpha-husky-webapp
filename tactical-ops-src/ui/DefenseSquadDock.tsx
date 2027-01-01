@@ -7,8 +7,9 @@ import type {DefenseCoverage} from "../combat/squadDefense";
 import {unitSkills} from "../combat/skills";
 import {skillNeedsTargetPick} from "../combat/targeting";
 import {relaySiegePracticeEnabled} from "../combat/relaySiegePractice";
+import {SPATIAL_TRAINING_MAP_ID} from "../data/spatialTrainingMap";
 import {trainingVariantsFor} from "../data/trainingSkillVariants";
-import {defenseFocusAvailable,skillTrainingEnabled,useBattleStore,type SquadDefenseSession} from "../store/battleStore";
+import {defenseFocusAvailable,defenseTrainingMapAvailable,defenseTrainingMapBlocked,skillTrainingEnabled,useBattleStore,type SquadDefenseSession} from "../store/battleStore";
 import {tacticalActionImageForSkill} from "./tacticalActionIcons";
 import {TrainingSkillPreview} from "./TrainingSkillPreview";
 import {unlockAudio} from "../audio";
@@ -128,7 +129,7 @@ const cssText=`
 #tacticalOpsRoot .t-defense-compact-dock .sd-focus-copy small{font-size:10px;color:#b7c7c9}
 #tacticalOpsRoot .t-defense-compact-dock .sd-focus-command .sd-toggle{min-height:44px!important;min-width:52px;justify-content:center;font-size:10px!important;border-color:#97754b}
 #tacticalOpsRoot .t-defense-compact-dock .sd-focus-command .sd-toggle[aria-pressed=true]{border-color:#f0c676;color:#f0c676;background:#29241b}
-#tacticalOpsRoot .t-defense-compact-dock #sd-focus-target{flex:1;min-width:0;min-height:44px;color:#eee7d7;background:#13232b;border:1px solid #97754b;border-radius:3px;font:650 11px/1.2 system-ui,sans-serif}
+#tacticalOpsRoot .t-defense-compact-dock #sd-focus-target,#tacticalOpsRoot .t-defense-compact-dock #sd-spatial-map{flex:1;min-width:0;min-height:44px;color:#eee7d7;background:#13232b;border:1px solid #97754b;border-radius:3px;font:650 11px/1.2 system-ui,sans-serif}
 #tacticalOpsRoot .t-defense-compact-dock .sd-actions{background:#09131b;border-top:1px solid #405461;padding-top:3px}
 #tacticalOpsRoot .t-defense-compact-dock .sd-actions .t-btn{background:#101d25;border-color:#405461;color:#eee7d7;border-radius:3px}
 #tacticalOpsRoot .t-defense-compact-dock .sd-actions .t-btn-primary{background:#342b1c;border-color:#f0c676;color:#f0c676;box-shadow:inset 0 -2px #97754b;font-weight:800}
@@ -304,6 +305,7 @@ export function DefenseSquadDock({session,coverage,wholeCoverage,squadCoverageVi
      <TrainingSkillPreview skill={skill} compact mode={rt?"realtime":"classic"}/>
      {session.personal?<span>{selected.hp} HP · {selected.atk} ATK · {selected.def} DEF · {selected.spd} SPD{selected.id==="alpha"?" · Lv "+session.personal.alphaLevel+(session.personal.gearSummary?" · Gear "+session.personal.gearSummary:""):""}</span>:null}
    </section>:null}
+   {setup&&(defenseTrainingMapAvailable(session)||defenseTrainingMapBlocked(session)&&session.training&&!session.challenge)?<section className="sd-focus-command" aria-label="Spatial map training"><label htmlFor="sd-spatial-map" style={{display:"grid",gap:2,flex:"1 1 auto",minWidth:0,whiteSpace:"normal",fontSize:11}}>Battlefield<small style={{color:"#b7c7c9",fontSize:9,fontWeight:500}}>Switch clears positions</small></label><select id="sd-spatial-map" aria-label="Spatial training map" value={session.map?.id===SPATIAL_TRAINING_MAP_ID?"split":"original"} onChange={e=>{if(e.target.value==="original"||e.target.value==="split")useBattleStore.getState().setDefenseTrainingMap(e.target.value)}} style={{flex:"0 0 56%",maxWidth:"57%",minHeight:44}}><option value="original">Relay Siege</option><option value="split" disabled={!defenseTrainingMapAvailable(session)}>Three Approaches</option></select></section>:null}
    {focusAvailable&&setup?<div className="sd-focus-command">
      <div className="sd-focus-copy"><Crosshair aria-hidden="true"/><div><strong>Focus Target</strong><small>Optional · tap an enemy in range</small></div></div>
      <button type="button" className="sd-toggle" aria-label="Enable focus target training" aria-pressed={!!session.focusCommand} onClick={()=>useBattleStore.getState().toggleDefenseFocus()}>FOCUS {session.focusCommand?"ON":"OFF"}</button>
@@ -320,7 +322,7 @@ export function DefenseSquadDock({session,coverage,wholeCoverage,squadCoverageVi
      {setup?<><button type="button" className="t-btn" onClick={()=>useBattleStore.getState().closeSquadDefense()}>BACK</button>
        {session.personal&&!!session.challenge?.version?<button type="button" className="t-btn" aria-label="Edit build between stages" onClick={()=>useBattleStore.getState().suspendDefenseBuild()}>EDIT BUILD</button>:null}
        {training&&relaySiegePracticeEnabled()?<button type="button" className="t-btn" aria-label="TEST IN TURN-BASED PRACTICE" disabled={!skillTrainingEnabled()} onClick={()=>useBattleStore.getState().openTrainingTurnBased()}>TURN-BASED TEST</button>:null}
-       <button type="button" className="t-btn t-btn-primary" disabled={placed!==session.kit.length||!!training&&!skillTrainingEnabled()} onClick={()=>{unlockAudio();useBattleStore.getState().startSquadDefense()}}>START DEFENSE</button></>
+       <button type="button" className="t-btn t-btn-primary" disabled={placed!==session.kit.length||!!training&&!skillTrainingEnabled()||defenseTrainingMapBlocked(session)} onClick={()=>{unlockAudio();useBattleStore.getState().startSquadDefense()}}>START DEFENSE</button></>
        :<><button type="button" className="t-btn" onClick={()=>useBattleStore.getState().closeSquadDefense()}>EXIT</button>{!session.challenge?<button type="button" className="t-btn" onClick={()=>{setDetailsOpen(false);setRosterOpen(false);useBattleStore.getState().redeploySquadDefense();}}>REDEPLOY</button>:null}<button type="button" className="t-btn t-btn-primary" onClick={()=>session.phase==="paused"?useBattleStore.getState().resumeSquadDefense():useBattleStore.getState().pauseSquadDefense()}>{session.phase==="paused"?"RESUME":"PAUSE"}</button></>}
    </div>
  </div>;
