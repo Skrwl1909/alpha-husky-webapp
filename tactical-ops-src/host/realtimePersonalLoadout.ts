@@ -16,6 +16,7 @@ import {UNIT_DEFS,type SpawnSpec} from "../data/units";
 import {rtCombatUnit} from "../combat/realtimeDefense";
 import type {CombatUnit} from "../combat/types";
 import type {PlayerIdentity} from "./identity";
+import {captureOwnVisualScope,rememberAcceptedOwnVisual} from "./identityArt";
 
 export type PersonalDefense={available:CombatUnit[];identity:PlayerIdentity;petRole:string|null;alphaLevel:number;gearSummary:string;accountRevision:number;specializationsPaused?:true};
 export function personalDefenseEnabled(){return typeof window==="undefined"||(window as Window&{__AH_REALTIME_PERSONAL_DEFENSE_V1__?:boolean}).__AH_REALTIME_PERSONAL_DEFENSE_V1__!==false;}
@@ -108,6 +109,9 @@ export function personalDefenseErrorMessage(error:unknown):string {
  return "Confirmed account loadout unavailable. "+reason+" ["+code+"]";
 }
 export async function loadPersonalDefense(baseIdentity:PlayerIdentity,specializations:boolean|1|2=false):Promise<PersonalDefense>{
+ const scope=captureOwnVisualScope();
  const response=await request("/webapp/tactical-foundation/realtime-personal-loadout",specializations?{skillSpecializationsVersion:specializations===2?2:1}:{});
- return parsePersonalDefense(response.loadout,baseIdentity);
+ const personal=parsePersonalDefense(response.loadout,baseIdentity);
+ rememberAcceptedOwnVisual(personal.identity,scope);
+ return personal;
 }

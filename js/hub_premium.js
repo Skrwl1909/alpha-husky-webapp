@@ -182,15 +182,30 @@
     const stage = $("[data-lh-stage]", root);
     const neutral = $("[data-lh-neutral]", root);
     if (hero && stage && neutral) {
-      const art = subject ? identity.resolve(subject, {variant:"fullBody",privateSelf:true}) : null;
-      const src = identity?.homePoster(art) || "";
+      const legacyBody=subject&&!identity.ownVisual?identity.resolve(subject,{variant:"fullBody",privateSelf:true}):null;
+      const art = subject ? (identity.ownVisual?.("fullBody") ??
+        {...legacyBody,src:identity?.homePoster(legacyBody)||"",format:"fullBody"}) : null;
+      const primary = art?.src || "", fallback = art?.fallbackSrc || "";
+      const intent = primary+"|"+fallback;
+      if (hero.dataset.identityIntent !== intent) {
+        hero.dataset.identityIntent = intent;
+        delete hero.dataset.identityFallback;
+      }
+      let src = hero.dataset.identityFallback ? fallback : primary;
       const old = hero.getAttribute("src");
+      // A failed full-body still can use its own canonical portrait/avatar rather
+      // than an unrelated Alpha default. Do not retry a failed primary on every paint.
+      if (src && old===src && hero.complete && !hero.naturalWidth && fallback &&
+          fallback!==src && fallback!=="/assets/player_identity/unavailable.svg") {
+        hero.dataset.identityFallback="1"; src=fallback;
+      }
       if (old !== (src || null)) {
         hero.hidden = true;
         stage.dataset.art = src ? "loading" : "pending";
         if (src) hero.setAttribute("src",src); else hero.removeAttribute("src");
       }
-      stage.dataset.body = ["hearthkeeper","token_supporter"].includes(art?.skinKey) ? "full" : "portrait";
+      const format=hero.dataset.identityFallback?art?.fallbackFormat:art?.format;
+      stage.dataset.body = format==="fullBody"&&["hearthkeeper","token_supporter"].includes(art?.skinKey) ? "full" : "portrait";
       if (src && hero.complete && hero.naturalWidth > 0) {
         hero.hidden = false;
         stage.dataset.art = "ready";

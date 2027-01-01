@@ -204,3 +204,70 @@
 .sav3-permanent .sav3-geometry-copy{font-size:10px}
 .sav3-permanent .sav3-geometry-copy strong{font-size:11px}
 @media(max-width:700px){.sav3 nav:has(button:nth-child(4)) button{flex-direction:column;gap:1px;min-height:55px;font-size:10px;line-height:1.1}.sav3 nav:has(button:nth-child(4)) .sav3-portrait{width:30px;height:30px;flex-basis:30px;margin:0 auto}.sav3 nav:has(button:nth-child(4)){gap:4px;padding-inline:6px}}
+
+/* Interface Renaissance V2: the Atlas is a quiet arctic relic, not a monitor.
+ * One authored backdrop per scroll surface; no animation/filter/large texture
+ * layers at combat time. All graph geometry still comes from live catalog. */
+.sav3{--sav-ink:#0b141b;--sav-ink2:#142129;--sav-gilt:#be9b62;--sav-gold:#e7c27c;--sav-ice:#87d4dd;--sav-paper:#f0e8d8;background:var(--sav-ink);color:var(--sav-paper)}
+.sav3-header{background:#0b151ce8;border-color:#485054;box-shadow:0 2px 10px #03070b44}
+.sav3-header h2{font-family:system-ui,sans-serif;font-weight:800;letter-spacing:.006em}
+.sav3-points strong{color:#f0c77b;text-shadow:0 1px 4px #000}
+.sav3 nav{background:#0d1820;border-bottom:1px solid #435158}
+.sav3 nav button{background:linear-gradient(#25333b,#141e26);border-color:#566063;border-radius:5px;box-shadow:inset 0 1px #ffffff11;color:#dadfd9}
+.sav3 nav [aria-pressed=true]{background:linear-gradient(140deg,#1f3841,#11232e);border-color:#80cbd5;color:var(--sav-paper);box-shadow:0 0 0 1px #80cbd533,inset 0 -2px #80cbd544}
+.sav3 nav .sav3-portrait{border-radius:5px;object-fit:cover}
+.sav3-buildbar{background:#121e26;border-color:#435158}
+.sav3-buildbar strong{color:#e5d8bc;letter-spacing:.05em}
+.sav3 .sav3-mastery-link{background:linear-gradient(#27343c,#121e26);border-color:#9b835d;color:#f0d29b}
+.sav3-graph,.sav3-scroll{background:#0b141b}
+.sav3-world-art{background:
+ linear-gradient(180deg,#09131b25 0,#09131b95 235px,#09131be5 520px,#0b141bfa 780px),
+ url('/images/map/v2/map_v2_citadel_bg.webp') center 0 /100% auto no-repeat,
+ url('/images/tactical_ops/signal_atlas/v1/premium/atlas_environment_v1.webp') center 440px /100% auto repeat-y;
+}
+.sav3-map>svg path{stroke:#657680;stroke-width:1.4;stroke-dasharray:3 6;opacity:.66;stroke-linecap:round;stroke-linejoin:round}
+.sav3-map>svg path.owned{stroke:#83d6dc;stroke-width:2.8;opacity:.96}
+.sav3-map>svg path.available{stroke:#dfb971;stroke-width:2.4;stroke-dasharray:none;opacity:.92}
+.sav3-map>svg path.route{stroke:#e8c27a;stroke-width:3;opacity:1}
+.sav3-map>svg path.route.owned{stroke:#a5eced;stroke-width:3;opacity:1}
+.sav3-map>svg path.doctrine-trunk:not(.route){stroke:#607177;stroke-width:1.25;stroke-dasharray:3 6;opacity:.35}
+.sav3-doctrine-heading{position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:80%;font:600 12px/1.2 system-ui;color:#e7c998;letter-spacing:.1em;text-align:center;text-transform:uppercase;pointer-events:none;z-index:1;padding:4px 16px;border-bottom:1px solid #8d764e;background:#0b141be0}
+.sav3 .sav3-node,.sav3 .sav3-node.upgrade{background-image:none!important;background:radial-gradient(circle at 50% 70%,#1b3039 0%,#101b23 70%);border:2px solid #7b7460;border-radius:50%;padding:8px;box-shadow:inset 0 0 0 2px #0b1218,inset 0 0 0 3px #89734a,0 2px 3px #000a}
+.sav3 .sav3-node::before{content:"";pointer-events:none;position:absolute;inset:-4px;border:1px solid #77694e;border-radius:50%;opacity:.8}
+.sav3 .sav3-node.owned{border-color:#8acdd3;box-shadow:inset 0 0 0 2px #10191e,inset 0 0 0 3px #49696c,0 2px 3px #000b}
+.sav3 .sav3-node.owned::before{border-color:#467b80}
+.sav3 .sav3-node.available{border-color:#e7c27c;box-shadow:inset 0 0 0 2px #211a12,inset 0 0 0 3px #8b734b,0 0 6px #e8c07433}
+.sav3 .sav3-node.available::before{border-color:#b28e54}
+.sav3 .sav3-node.is-equipped{border-color:#d8b87c;box-shadow:inset 0 0 0 2px #112428,inset 0 0 0 3px #629a9b,0 0 0 1px #a3d5d8}
+.sav3 .sav3-node.locked{border-color:#44535c;background:#0e1920;box-shadow:inset 0 0 0 2px #09121a,inset 0 0 0 3px #394a54,0 2px 2px #000}
+.sav3 .sav3-node.locked::before{border-color:#3e4b50}
+.sav3 .sav3-node.locked img{opacity:.5;filter:saturate(.4)}
+.sav3 .sav3-node.selected{outline:2px solid #e8d8b0;outline-offset:6px}
+.sav3 .sav3-node.core,.sav3-map.compact .sav3-node.core{padding:5px;border:3px solid #c3a46e;background:#182832;box-shadow:inset 0 0 0 2px #0b1218,inset 0 0 0 3px #6f5739,0 0 0 4px #78613c99,0 8px 14px #000b}
+.sav3 .sav3-node.core::before{inset:-9px;border:2px solid #94794d;border-left-color:#514c3f;border-right-color:#514c3f}
+.sav3 .sav3-node.core img{object-fit:cover;border-radius:50%;object-position:center 42%}
+.sav3 .sav3-node-title{background:none;border:0;color:#f0e8d8;text-shadow:0 2px 2px #000,0 0 4px #050a0e;font-weight:750;line-height:1.15;padding:3px 0}
+.sav3 .sav3-node.core .sav3-node-title,.sav3 .sav3-node.active .sav3-node-title{background:#101c24;border:1px solid #b19665;color:#f1e6d0;text-transform:uppercase;clip-path:polygon(7% 0,93% 0,100% 50%,93% 100%,7% 100%,0 50%);padding:4px 6px;text-shadow:0 1px #000}
+.sav3 .sav3-node.core .sav3-node-title{color:#f1cf9a;letter-spacing:.035em;top:calc(100% - 8px);font-size:13px}
+.sav3-map.compact .sav3-node.mutation .sav3-node-title{width:90px}
+.sav3 .sav3-node-rank{background:#14232c;border-color:#7d9ba0}
+.sav3 .sav3-node .sav3-node-state{box-shadow:0 1px 3px #000;border-radius:4px}
+.sav3 .sav3-node.owned .sav3-node-state{background:#16343a}
+.sav3 .sav3-node.available .sav3-node-state{background:#4c3620;color:#f6dba5}
+.sav3-map-tools{background:#0c171e;border-color:#49565a}
+.sav3-map-controls .sav3-icon-button{background:linear-gradient(#1d2a32,#111c24);border-color:#4e5758;color:#d7e5e1;border-radius:5px}
+.sav3-inspector{background:linear-gradient(160deg,#192a33,#0d171e);border-color:#8e784f}
+.sav3 .sav3-inspector-toggle{background:#16232b;border-color:#495659}
+.sav3 .sav3-inspector-toggle>img{width:44px;height:44px;border-radius:50%;border:2px solid #a28453;background:#101a21;padding:3px}
+.sav3 .sav3-primary{background:linear-gradient(#e3c389,#c29a53);color:#172027;border-color:#eed4a3;box-shadow:inset 0 1px #fff6}
+.sav3 .sav3-primary:disabled{background:#26363f;border-color:#576165;color:#a8babd;box-shadow:none}
+.sav3 .sav3-state-pill.owned{color:#a8efe7;background:#123239;border-color:#658f95}
+.sav3 .sav3-state-pill.available{background:#392c1e;color:#f0d2a0;border-color:#af8954}
+@media(max-width:700px){
+ .sav3-map.compact .sav3-node{width:68px;height:68px;padding:7px}
+ .sav3-map.compact .sav3-node.core,.sav3 .sav3-node.core{width:116px;height:116px;padding:5px}
+ .sav3-map.compact .sav3-node-title{width:100px;font-size:12px}
+}
+/* Deep prerequisite chords remain visible; only the selected dependency path
+ * receives full emphasis. Local alternative forks never get dimmed. */
+.sav3-map>svg path.far-link:not(.route){stroke:#77868a;stroke-width:1.4;stroke-dasharray:3 5;opacity:.35}

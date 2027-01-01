@@ -199,7 +199,10 @@
     return text(value) === "standard" ? " ah-player-frame--standard" : "";
   }
   function markup(subject, opts = {}) {
-    const {src, fallbackSrc} = identity(subject, opts);
+    const own = opts.privateSelf && subject && subject===currentRecord() && !opts.historical;
+    const art = own ? ownVisual(opts.variant) : identity(subject, opts);
+    const src = art.src || (own && opts.allowPlaceholder && opts.variant!=="fullBody" ? NEUTRAL : "");
+    const fallbackSrc = art.fallbackSrc;
     if (!src) return "";
     const variant = opts.variant === "portrait" ? "portrait" : "avatar";
     const extra = text(opts.className);
@@ -208,8 +211,11 @@
   }
   function mount(img, subject, opts = {}) {
     if (!img) return;
-    const {src,fallbackSrc} = identity(subject, opts);
-    if (img.dataset.ahIdentityIntended === src) return;
+    const own = opts.privateSelf && subject && subject===currentRecord() && !opts.historical;
+    const art = own ? ownVisual(opts.variant) : identity(subject, opts);
+    const src = art.src || (own && opts.allowPlaceholder && opts.variant!=="fullBody" ? NEUTRAL : "");
+    const fallbackSrc = art.fallbackSrc;
+    if (img.dataset.ahIdentityIntended === src && img.dataset.ahIdentityFallback === fallbackSrc) return;
     img.dataset.ahIdentityImage = "";
     img.dataset.ahIdentityFallback = fallbackSrc;
     img.dataset.ahIdentityIntended = src;
@@ -246,7 +252,33 @@
     return src.replace("/image/upload/f_auto,q_auto/", "/image/upload/")
       .replace("/image/upload/", "/image/upload/pg_1,f_webp,q_auto,c_limit,w_768/");
   }
-  window.AHPlayerIdentity = Object.freeze({ homePoster, resolve: identity, markup, mount, currentRecord, privateScope, samePrivateScope, acceptPrivateVisual, privateHearthArt, ownHearthArt, equippedHonor });
+  // Current owner presentation only. Resolve the actual equipped record through
+  // the existing session/auth guard and existing private-self entitlement check.
+  // Use only the same canonical skin's approved variants; never substitute
+  // Default Alpha merely because one asset cannot be displayed.
+  function ownVisual(variant = "avatar") {
+    const record = currentRecord();
+    if (!record) return {src:"", fallbackSrc:NEUTRAL, skinKey:"", verified:false, format:variant, name:""};
+    const body = identity(record, {variant:"fullBody",privateSelf:true});
+    const portrait = identity(record, {variant:"portrait",privateSelf:true});
+    const avatar = identity(record, {variant:"avatar",privateSelf:true});
+    const key = portrait.skinKey || avatar.skinKey || body.skinKey;
+    const same = art => !!art?.verified && !!art.src && art.skinKey === key;
+    const poster = same(body) ? homePoster(body) : "";
+    const candidate = (art, format) => same(art) ? {src:art.src, format} : null;
+    const full = poster ? {src:poster,format:"fullBody"} : null;
+    const ordered = variant === "fullBody" ? [full,candidate(portrait,"portrait"),candidate(avatar,"avatar")]
+      : variant === "portrait" ? [candidate(portrait,"portrait"),candidate(avatar,"avatar"),full]
+      : [candidate(avatar,"avatar"),candidate(portrait,"portrait"),full];
+    const visible = ordered.filter(Boolean);
+    const first = visible[0], second = visible.find(art=>art.src!==first?.src);
+    const skin = recordSkin(record);
+    const name = key==="hearthkeeper" ? "Hearthkeeper" : text(skin?.name || skin?.label) ||
+      (key==="lunarhowl"&&skin===null?"Default":text(key).replaceAll("_"," "));
+    return {src:first?.src||"",fallbackSrc:second?.src||NEUTRAL,skinKey:key||"",
+      verified:!!first,format:first?.format||variant,fallbackFormat:second?.format||"neutral",name};
+  }
+  window.AHPlayerIdentity = Object.freeze({ homePoster, ownVisual, resolve: identity, markup, mount, currentRecord, privateScope, samePrivateScope, acceptPrivateVisual, privateHearthArt, ownHearthArt, equippedHonor });
 
   window.AHPlayerAppearance = Object.freeze({ DEFAULT_URL, isLegacyLogo, usable, resolve });
 })();

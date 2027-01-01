@@ -4,7 +4,7 @@ import {permanentSkill} from "../data/permanentSkillCatalog";
 import {SquadBriefLineup} from "./DefenseSquadDock";
 import {CanonicalSquadManagement,canonicalSquadManagerEnabled} from "./CanonicalSquadManagement";
 import {defenseChallengeEnabled,challengeProgress,stageNameFor,stageCount,availableCheckpoints,challengeVersion,type CheckpointOrigin} from "../data/defenseChallenge";
-import {DefenseResultsExperience,defenseResultsV2Enabled} from "./DefenseResultsExperience";
+import {DefenseResultsExperience,RelaySiegeDebrief,defenseResultsV2Enabled} from "./DefenseResultsExperience";
 import DEFENSE_RESULTS_CSS from "./defenseResultsExperience.css?raw";
 import {personalDefenseEnabled} from "../host/realtimePersonalLoadout";
 import {DEFENSE_MAP,DEFENDERS,squadDefenseEnabled} from "../combat/squadDefense";
@@ -326,7 +326,7 @@ function SquadDefenseSelection({onChangeSquad,preferPersonal,setPreferPersonal,r
   const realtime=realtimeDefenseEnabled(),baseline=squadDefenseEnabled(),challenge=defenseChallengeEnabled(),classicRelay=relaySiegePracticeEnabled();
   const training=skillTrainingEnabled();
   const owned=personal&&(preferPersonal??true);
-  const [trainingOpen,setTrainingOpen]=useState(!challenge);
+  const [trainingOpen,setTrainingOpen]=useState(!realtime||!challenge);
   const trainingRef=useRef<HTMLDetailsElement>(null);
   const defenseActions=useRef<HTMLElement>(null);
   const records=useBattleStore(s=>s.defenseSessionRecords);
@@ -365,24 +365,30 @@ function SquadDefenseSelection({onChangeSquad,preferPersonal,setPreferPersonal,r
       {personalError?<p role="alert">{personalError}</p>:null}
     </section>:null}
     {realtime&&challenge?<DefenseChapterMap record={record} selected={origin} blocked={blocked} onSelect={value=>{setRequestedOrigin(value);requestAnimationFrame(()=>defenseActions.current?.scrollIntoView({block:"start",behavior:"auto"}));}}/>:null}
-    {realtime?<details ref={trainingRef} className="t-rns-training" aria-label="Training squad options" open={trainingOpen} onToggle={e=>setTrainingOpen(e.currentTarget.open)}>
-      <summary>Training · no rewards</summary>
-      <p>Test formations without changing your saved squad or progress.</p>
-      {training?<div aria-label="Specialization Training">
-        <span className="t-rns-kicker">Specializations · Focus Target</span><p>Compare abilities in turn-based practice and real-time defense.</p>
-        {personal?<button className="t-btn" disabled={blocked} onClick={()=>void openSkillTraining(true)}>Train with your squad</button>:null}
-        <button className="t-btn" disabled={blocked} onClick={()=>void openSkillTraining(false)}>Train with Loan Squad</button>
-        <p>Loan Alpha, CNC, Shadow and Mystic Icy Wolf. Your own pet stays unchanged.</p>
-      </div>:null}
-      <span className="t-rns-kicker">Single battlefield</span>
-      {personal?<button className="t-btn" disabled={blocked} onClick={openPersonal}>Deploy your squad</button>:null}
-      <button className="t-btn" disabled={blocked} onClick={openRealtime}>Plan real-time defense</button>
-    </details>:null}
-    {baseline||classicRelay?<details className="t-rns-training" aria-label="Classic defense exercises" open={!realtime||undefined}>
-      <summary>Classic defense exercises</summary>
-      <p>Practice earlier defense rules with a loan squad.</p>
-      {baseline?<button className="t-btn" disabled={blocked} onClick={open}>Plan Squad Defense</button>:null}
-      {classicRelay?<RelaySiegePracticeCard/>:null}
+    {realtime||baseline||classicRelay?<details ref={trainingRef} className="t-rns-training-hub" aria-label="Training squad options" open={trainingOpen} onToggle={e=>setTrainingOpen(e.currentTarget.open)}>
+      <summary><span className="t-rns-training-title"><Crosshair aria-hidden="true"/><span><strong>Training</strong><small>No rewards · no account changes</small></span></span></summary>
+      {realtime&&training?<section className="t-rns-training-group" aria-label="Specialization Training">
+        <h4>Ability trials</h4><p>Test alternative skills in real-time or turn-based defense. Optional Focus Target.</p>
+        <div className="t-rns-training-choices">
+          {personal?<button className="t-btn" disabled={blocked} onClick={()=>void openSkillTraining(true)}>Train with your squad</button>:null}
+          <button className="t-btn" disabled={blocked} onClick={()=>void openSkillTraining(false)}>Train with Loan Squad</button>
+        </div>
+        <p>Loan: Alpha, CNC, Shadow and Mystic Icy Wolf.</p>
+      </section>:null}
+      {realtime?<section className="t-rns-training-group" aria-label="Single battlefield">
+        <h4>Single defense</h4><p>Test your formation on one battlefield.</p>
+        <div className="t-rns-training-choices">
+          {personal?<button className="t-btn" disabled={blocked} onClick={openPersonal}>Deploy your squad</button>:null}
+          <button className="t-btn" disabled={blocked} onClick={openRealtime}>Plan real-time defense</button>
+        </div>
+      </section>:null}
+      {baseline||classicRelay?<details className="t-rns-classic-exercises" aria-label="Classic defense exercises" open={!realtime||undefined}>
+        <summary>Classic defense exercises</summary>
+        <div className="t-rns-training-group"><p>Practice earlier defense rules with a loan squad.</p>
+          {baseline?<button className="t-btn" disabled={blocked} onClick={open}>Plan Squad Defense</button>:null}
+          {classicRelay?<RelaySiegePracticeCard/>:null}
+        </div>
+      </details>:null}
     </details>:null}
     {!realtime&&!baseline&&!classicRelay?<p className="t-wtv2-empty" role="status">Squad Defense is not available right now.</p>:null}
     {!realtime&&blocked?<p className="t-wtv2-empty" role="status">{status!=="ready"?"Confirm account state before deploying.":!foundation?"Complete Tactical Foundation to unlock deployment.":busy?"Preparing your squad…":"Finish or resolve your active operation first."}</p>:null}
@@ -427,17 +433,14 @@ function RelaySiegePracticeResults(){
   const restart=useBattleStore(s=>s.openRelaySiegePractice),close=useBattleStore(s=>s.closeRelaySiegePractice);
   const changeBuild=useBattleStore(s=>s.changeTrainingBuild);
   if(!view)return null;
-  return <div className="t-fill"><Background dim={0.6}/><div className="t-overlay t-results-overlay"><section className="t-modal t-panel t-results" aria-label="Relay Siege debrief">
-    <span className="t-kicker">{view.skillTraining?"SPECIALIZATION TRAINING · NO REWARDS":"TRAINING · NO REWARDS"}</span>
-    <h2 className="t-title">{view.status==="VICTORY"?"RELAY SECURED":"RELAY DEFENSE LOST"}</h2>
-    <p>Relay integrity: {view.integrity}/2 · Runners stopped: {view.stopped}/3 · Breaches: {view.breaches}</p>
-    <p>Squad standing: {view.battle.units.filter(u=>u.team==="ally"&&!u.defeated).length}/3 · Damage taken: {view.battle.damageTaken}</p>
-    <p>No rewards or account progress recorded.</p>
-    {view.skillTraining?<button className="t-btn t-btn-primary" disabled={!skillTrainingEnabled()||!realtimeDefenseEnabled()} onClick={changeBuild}>CHANGE BUILD</button>:null}
-    <button className={`t-btn ${view.skillTraining?"":"t-btn-primary"}`} onClick={()=>restart(view.formation)}>RETRY SAME FORMATION</button>
-    <button className="t-btn" onClick={()=>restart(view.formation==="north"?"south":"north")}>{view.skillTraining?"SWAP DEFENDER POSITIONS":"SWAP CNC / PUP"}</button>
-    <button className="t-btn" onClick={close}>WAR TABLE</button>
-  </section></div></div>;
+  return <div className="t-fill"><Background dim={0.6}/><style data-ah-defense-results-css>{DEFENSE_RESULTS_CSS}</style><div className="dr-app-scroll">
+    <RelaySiegeDebrief view={view}
+      primary={view.skillTraining?{label:"CHANGE BUILD",onClick:changeBuild,disabled:!skillTrainingEnabled()||!realtimeDefenseEnabled()}:undefined}
+      retry={{label:"RETRY SAME FORMATION",onClick:()=>restart(view.formation)}}
+      swap={{label:view.skillTraining?"SWAP DEFENDER POSITIONS":"SWAP CNC / PUP",onClick:()=>restart(view.formation==="north"?"south":"north")}}
+      secondary={{label:"WAR TABLE",onClick:close}}/>
+  </div></div>;
+
 }
 function WarTable({openArena, returnTarget,careerReturn,onCareerBrief}:{openArena:(state:ArenaState)=>void; returnTarget:WarTableReturn;careerReturn:CareerReturn|null;onCareerBrief:(context:CareerReturn)=>void}) {
   const replayReturn = returnTarget === "replay";
@@ -1843,7 +1846,7 @@ function Brief({careerOrigin,onCareerBack,onReviewMastery}:{careerOrigin:CareerR
                   const cooldown = skill && skill.cooldownMax + supportCooldownExtra(loadoutDirective, unit, skill);
                   return <div key={slot} className="t-loadout-slot" data-slot={slot}>
                     <span>{slot}</span>{icon ? <img src={icon} alt="" /> : null}
-                    <strong>{skill?.name || (unavailable ? "Unavailable" : "Empty")}</strong>
+                    <strong style={{fontSize:"clamp(10px,3vw,12px)",overflowWrap:"normal",wordBreak:"normal",hyphens:"none"}}>{skill?.name || (unavailable ? "Unavailable" : "Empty")}</strong>
                     {skill ? <small><span>Cooldown {cooldown}</span><span>{loadoutRange(skill)}</span></small> : unavailable ? <small>Pet has two slots</small> : null}
                   </div>;
                 })}

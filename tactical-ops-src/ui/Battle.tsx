@@ -17,7 +17,7 @@ import {CampaignTransmission} from "./CampaignTransmission";
 import {COLD_ID,COLD_APPROACH_DISPLAY} from "../host/campaignC1";
 import {CounterstrikeSignal} from "./Counterstrike";
 import { CommanderPortrait } from "./PlayerIdentity";
-import { tacticalBattleAppearance, NEUTRAL_IDENTITY_ART } from "../host/identityArt";
+import { tacticalBattleAppearance, tacticalAppearanceName, NEUTRAL_IDENTITY_ART } from "../host/identityArt";
 import { battleObjectiveUnitId, battleUnitLabel, deriveBattlePresentation, cellTouchStyle, type UnitOwnership } from "./battlePresentation";
 import { jammerRoute, missionHud, recoverSignalOpen } from "../combat/missionRules";
 import { getMissionDef, missionBattlefield } from "../data/operations";
@@ -423,8 +423,11 @@ export function Token({
     if (directional) setLastFacing(facing);
   }, [directional, facing]);
   const staticBody=playerBodyFallback?.[0];
-  const staticUnavailable=staticBody&&boardArtError==="identity-unavailable:"+staticBody;
-  const baseSrc = staticBody ? (boardArtError===staticBody?NEUTRAL_IDENTITY_ART:staticBody) : !artFailed && directionalAlpha ? alphaView(facing)
+  const staticPrefix=staticBody?"identity:"+staticBody+"|":"";
+  const staticIndex=staticPrefix&&boardArtError?.startsWith(staticPrefix)?Number(boardArtError.slice(staticPrefix.length)):0;
+  const staticAsset=playerBodyFallback?.[staticIndex];
+  const staticUnavailable=!!staticBody&&!staticAsset;
+  const baseSrc = staticBody ? (staticAsset||NEUTRAL_IDENTITY_ART) : !artFailed && directionalAlpha ? alphaView(facing)
     : !artFailed && directionalHound ? houndView(unit, facing, unifiedHound)!
     : attacking && unit.attackSprite ? unit.attackSprite : unit.sprite;
   const src = attackPose || baseSrc;
@@ -524,7 +527,7 @@ export function Token({
         : <img key={houndPose && hitReacting ? impactKey : "legacy"} data-unit-pose={houndPose}
           data-hound={houndPose ? unit.archetype : undefined} data-facing={houndPose ? facing : undefined}
           data-static-skin-fallback={staticBody?true:undefined} className={`body${showKeyPose ? " t-hound-key-base" : ""}${attackPose ? " t-enemy-ranged-pose" : ""}${attackPoseMirrored ? " is-mirrored" : ""}`} src={artSrc} alt="" draggable={false} style={rc4Reaction?.target || factoryPose ? {visibility:"hidden"} : undefined} onError={e => {
-        if(staticBody){setBoardArtError(baseSrc===NEUTRAL_IDENTITY_ART?"identity-unavailable:"+staticBody:staticBody);return;}
+        if(staticBody){setBoardArtError(staticPrefix+String(staticIndex+1));return;}
         if (artSrc !== src && e.currentTarget.getAttribute("src") === artSrc) {
           e.currentTarget.src = src;
           return;
@@ -634,7 +637,8 @@ function StatusStrip({historical}:{historical:boolean}) {
   const acceptedStats = isAlpha ? power?.profile.alpha :
     power?.petDeployed && power.profile.pet && unit.id === `pet:${power.profile.pet.id}` ? power.profile.pet : null;
   const level = isAlpha && !historical && !practice ? readHostLevel() : null;
-  const kit = practice&&!personalIdentity&&isAlpha?"STANDARD TRAINING KIT":isAlpha && !historical ? [level != null ? `Lv ${level}` : null, identity.skinName || identity.armorLabel || identity.weaponLabel].filter(Boolean).join(" · ") : "";
+  const appearanceName=isAlpha?tacticalAppearanceName(identity,{current:!practice&&!historical,historical,loan:practice&&!personalIdentity}):"";
+  const kit = practice&&!personalIdentity&&isAlpha?"STANDARD TRAINING KIT":isAlpha && !historical ? [level != null ? `Lv ${level}` : null, appearanceName || identity.skinName || identity.armorLabel || identity.weaponLabel].filter(Boolean).join(" · ") : "";
   const atk = effectiveAtk(unit);
   const defn = effectiveDef(unit);
   const primaryStatus = unit.statuses.find(status => !isBuff(status.type)) ?? unit.statuses[0];
@@ -1114,6 +1118,7 @@ export function BattleScreen() {
   const onboardingStageId = useBattleStore((s) => s.onboardingStageId);
   const reinforcement = useBattleStore((s) => s.battle.reinforcement);
   const signalCarrierId = useBattleStore((s) => s.battle.signalCarrierId);
+  const hostIdentity = useBattleStore((s) => s.identity);
   const identity = useBattleStore((s) => s.squadDefense?.personal?.identity??s.identity);
 
   // Resolve once per owned appearance, not per token or simulation tick.
@@ -1121,7 +1126,7 @@ export function BattleScreen() {
   // borrow the current owner's visual identity or trigger its atlas decoding.
   const ownVisual=useMemo(()=>tacticalBattleAppearance(identity,{
     historical:historicalReplay,loan:!!siege||!!squadDefense&&!squadDefense.personal,current:!squadDefense,
-  }),[identity,historicalReplay,!!siege,!!squadDefense,!!squadDefense?.personal]);
+  }),[identity,hostIdentity,historicalReplay,!!siege,!!squadDefense,!!squadDefense?.personal]);
   const equippedArt = useBattleSkinArt({equippedBattleSkinKey:ownVisual.skinKey},standardHybrid&&!historicalReplay,
     !busy&&!combatFx.length&&!enemyScene&&!actionSkillId);
   const ownedFallback=equippedArt?undefined:ownVisual.fallback;
@@ -1277,23 +1282,39 @@ export function BattleScreen() {
       data-tactical-fx-v2={fxV2Mode === "off" ? undefined : fxV2Mode}
       data-initiative-count={fxV2Mode === "off" ? undefined : initiativeQueue.length || undefined}
     >
-      {rtMap||trainingSession?<style>{`/* Renaissance: training and real-time combat share the steel/bronze
-   instrument palette. Layout, hit areas and motion stay unchanged. */
-#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3:is([data-realtime-defense],[data-skill-training]) {
+      {!lastHowl?<style>{`/* V2: shared arctic command rail across the real-time and
+   classic tactical modes. No animation, asset loading, or outcome changes. */
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 {
  --hud-surface:#09131b;--hud-surface-high:#17262d;--hud-edge:#405461;--hud-signal:#79dbe1;--hud-warm:#f0c676;
+ --t-battle-safe-top:max(env(safe-area-inset-top,0px),var(--ah-chrome-top,0px),var(--t-safe-top,0px));
 }
-#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3:is([data-realtime-defense],[data-skill-training]) .t-battle-hud-rail{background:#09131b;box-shadow:inset 0 -1px #405461}
-#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3:is([data-realtime-defense],[data-skill-training]) .t-battle-hud-rail button.t-hud-card{background:#14232b;border-color:#405461;border-radius:3px}
-#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3:is([data-realtime-defense],[data-skill-training]) .t-battle-hud-rail .t-obj-chip{border-inline-start-color:#97754b}
-#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3:is([data-realtime-defense],[data-skill-training]) .t-battle-hud-rail .t-status:not(.enemy){border-inline-start-color:#79dbe1}
-#tacticalOpsRoot .t-combat-hud-v3:is([data-realtime-defense],[data-skill-training])[data-projection] .t-command-cue{border-color:#405461;border-radius:3px}
-#tacticalOpsRoot .t-combat-hud-v3:is([data-realtime-defense],[data-skill-training]) .t-command-cue strong{color:#f0c676}`}</style>:null}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail{
+ background:#0a131a;box-shadow:inset 0 -1px #765a3d;
+ padding-left:max(5px,var(--ah-safe-left,0px),env(safe-area-inset-left,0px),var(--tg-safe-area-inset-left,0px));
+ padding-right:max(5px,var(--ah-safe-right,0px),env(safe-area-inset-right,0px),var(--tg-safe-area-inset-right,0px));
+}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail button.t-hud-card{background:#142128;border-color:#526269;border-radius:3px}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail .t-obj-chip{border-inline-start-color:#b28f58}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail .t-status:not(.enemy){border-inline-start-color:#79dbe1}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail .t-status.enemy{border-inline-start-color:#d77770}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-battle-hud-rail .is-expanded{background:#14252b}
+#tacticalOpsRoot .t-combat-hud-v3[data-projection] .t-command-cue{border-color:#526269;border-radius:3px}
+#tacticalOpsRoot .t-combat-hud-v3[data-projection] .t-command-cue strong{color:var(--hud-decision,#f0c676)}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-dock:not(.t-defense-compact-dock){background:#0a131a;box-shadow:inset 0 1px #765a3d}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-dock:not(.t-defense-compact-dock) :is(.t-act,.t-icon-btn,.t-skip){border-color:#53636a;background:#142128;border-radius:3px}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-dock:not(.t-defense-compact-dock) .t-act[aria-pressed="true"]{border-color:#d7b57b;background:#30281c;color:#f0c676}
+#tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3 .t-dock:not(.t-defense-compact-dock) .t-act:disabled{background:#101b21;border-color:#405159;border-style:dashed}
+@media(max-width:600px){
+ #tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3[data-realtime-defense]:has(>.t-defense-compact-dock) .t-top:not(:has([aria-expanded="true"])){height:calc(52px + var(--t-battle-safe-top))!important;min-height:calc(52px + var(--t-battle-safe-top))!important;max-height:none!important;padding-top:calc(4px + var(--t-battle-safe-top))!important}
+ #tacticalOpsRoot .t-shell[data-screen="battle"] .t-combat-hud-v3[data-realtime-defense]:has(>.t-defense-compact-dock) .t-top:not(:has([aria-expanded="true"])) .t-hud-card{height:44px!important;min-height:44px!important;max-height:44px!important}
+}
+`}</style>:null}
       {squadDefense?.challenge||trainingSession?<style>{`#tacticalOpsRoot .t-battle:is([data-defense-challenge],[data-skill-training]) .t-command-cue{max-height:none;left:6px;right:6px;width:auto;top:4px;padding:2px 6px;gap:0;background:#071622e8;border:1px solid #678494;border-radius:3px}
 #tacticalOpsRoot .t-battle:is([data-defense-challenge],[data-skill-training]) .t-command-cue p{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:400 10px/13px system-ui,sans-serif}
 #tacticalOpsRoot .t-battle:is([data-defense-challenge],[data-skill-training]) .t-command-cue small{font:600 10px/12px system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #tacticalOpsRoot .t-battle:is([data-defense-challenge],[data-skill-training]) .t-command-cue small:not([aria-label="Next wave incoming lanes"]):not([aria-label="Next wave enemy composition"]){display:none}
-@media(max-height:650px){#tacticalOpsRoot .t-battle:is([data-defense-challenge],[data-skill-training]) .t-dock[aria-label="Squad Defense controls"] .t-btn{min-height:38px!important;max-height:40px;font-size:10px!important}
-#tacticalOpsRoot .t-battle:is([data-defense-challenge],[data-skill-training]) .t-dock[aria-label="Squad Defense controls"]{gap:3px!important;padding-block:4px!important}
+@media(max-height:650px){#tacticalOpsRoot .t-battle:is([data-defense-challenge],[data-skill-training]) .t-dock[aria-label="Squad Defense controls"] .t-btn{font-size:10px!important}
+#tacticalOpsRoot .t-battle:is([data-defense-challenge],[data-skill-training]) .t-dock[aria-label="Squad Defense controls"]{gap:3px!important;padding-top:4px!important}
 #tacticalOpsRoot .t-battle:is([data-defense-challenge],[data-skill-training]) .t-terminal[aria-label="Squad Defense relay"]{width:34px;min-width:34px;max-width:34px;padding:0}
 #tacticalOpsRoot .t-battle:is([data-defense-challenge],[data-skill-training]) .t-terminal[aria-label="Squad Defense relay"] img{max-width:32px;height:auto}
 #tacticalOpsRoot .t-battle[data-skill-training] .t-dock[aria-label="Squad Defense controls"]{min-height:0;max-height:calc(100dvh - 212px);overflow-y:auto;overscroll-behavior-y:contain}
@@ -1594,7 +1615,8 @@ export function BattleScreen() {
                     facingToward(effect.from,receiver,"front") === "left"}
                   src={performerFallback?.[0] ?? (allowDirectional(performer,identity) ? alphaView(facingToward(effect.from,receiver,"front")) : houndView(performer,facingToward(effect.from,receiver,"front")) || performer.attackSprite || performer.sprite)}
                   companionContact={effect.name==="pet_bite" ? facingToward(effect.from,receiver,"front") : undefined}
-                  fallback={performerFallback?NEUTRAL_IDENTITY_ART:performer.attackSprite || performer.sprite} />}
+                  fallback={performerFallback?(performerFallback[1]??NEUTRAL_IDENTITY_ART):performer.attackSprite || performer.sprite}
+                  fallback2={performerFallback?NEUTRAL_IDENTITY_ART:undefined} />}
             </div>;
           })}
           {presentation.primaryFx.map(effect=>{

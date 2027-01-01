@@ -146,6 +146,75 @@ const cssText=`
  #tacticalOpsRoot .sd-actions .t-btn{min-height:38px}
  #tacticalOpsRoot .sd-details [data-training-skill-preview] svg{width:52px;height:52px}
 }
+/* V2: a single authored command surface. Larger actionable setup controls,
+   noninteractive combat skill-readouts remain compact so the field stays primary. */
+#tacticalOpsRoot .t-battle > .t-defense-compact-dock[data-defense-dock-phase]{
+ --sd-safe-left:max(var(--ah-safe-left,0px),env(safe-area-inset-left,0px),var(--tg-safe-area-inset-left,0px));
+ --sd-safe-right:max(var(--ah-safe-right,0px),env(safe-area-inset-right,0px),var(--tg-safe-area-inset-right,0px));
+ --sd-safe-bottom:max(var(--t-battle-safe-bottom,0px),var(--ah-chrome-bottom,0px),var(--tg-safe-area-inset-bottom,0px));
+ padding-left:max(5px,var(--sd-safe-left))!important;padding-right:max(5px,var(--sd-safe-right))!important;
+ padding-bottom:calc(4px + var(--sd-safe-bottom))!important;
+ background:#0a131a;border-top:1px solid #987952;box-shadow:inset 0 2px #283740;
+}
+#tacticalOpsRoot .t-battle > .t-defense-compact-dock[data-defense-dock-phase] .sd-head strong{font-size:11px;color:#e9d2aa}
+#tacticalOpsRoot .t-battle > .t-defense-compact-dock[data-defense-dock-phase] .sd-toggle{
+ min-height:44px!important;min-width:44px;border-color:#5a6c72;border-radius:3px;
+ background:#142128;color:#eee7d7;font-size:10px;letter-spacing:.01em;
+}
+#tacticalOpsRoot .t-battle > .t-defense-compact-dock[data-defense-dock-phase] .sd-map-legend{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-width:0;gap:5px;
+}
+#tacticalOpsRoot .t-defense-compact-dock .sd-legend-keys{display:flex;flex-wrap:wrap;gap:3px 7px;align-items:center;min-width:0;line-height:13px}
+#tacticalOpsRoot .t-defense-compact-dock .sd-legend-keys span{font-size:10px;color:#d3dfe0;min-width:0}
+#tacticalOpsRoot .t-defense-compact-dock .sd-legend-keys i{flex:none}
+#tacticalOpsRoot .t-battle > .t-defense-compact-dock[data-defense-dock-phase] .sd-summary{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:5px;align-items:center;min-height:44px;
+}
+#tacticalOpsRoot .t-battle > .t-defense-compact-dock[data-defense-dock-phase] .sd-summary-head{display:contents}
+#tacticalOpsRoot .t-battle > .t-defense-compact-dock[data-defense-dock-phase] .sd-summary-head strong{
+ grid-column:1;grid-row:1;color:#f0c676;font:700 14px/16px Georgia,serif;overflow-wrap:normal;min-width:0;
+}
+#tacticalOpsRoot .t-defense-compact-dock .sd-summary-head .sd-toggle{grid-column:2;grid-row:1/3;align-self:stretch}
+#tacticalOpsRoot .t-defense-compact-dock .sd-summary-copy{grid-column:1;grid-row:2}
+#tacticalOpsRoot .t-battle > .t-defense-compact-dock[data-defense-dock-phase] .sd-actions .t-btn{
+ min-height:44px!important;max-height:none!important;color:#eee7d7;
+}
+#tacticalOpsRoot .t-battle > .t-defense-compact-dock[data-defense-dock-phase] .sd-actions .t-btn-primary{
+ color:#f0c676;border-color:#c8a166;background:#31271b;box-shadow:inset 0 -2px #97754b;
+}
+#tacticalOpsRoot .t-battle > .t-defense-compact-dock[data-defense-dock-phase] .sd-actions .t-btn:disabled{
+ color:#8e9d9f;border-color:#465159;background:#152129;box-shadow:none;
+}
+#tacticalOpsRoot .t-battle > .t-defense-compact-dock[data-defense-dock-phase] .sd-roster .t-btn,
+#tacticalOpsRoot .t-battle > .t-defense-compact-dock[data-defense-dock-phase] .sd-variant{min-height:44px!important;max-height:none!important}
+#tacticalOpsRoot .t-defense-compact-dock .sd-row.is-selected .sd-portrait{border-color:#d1ae69;box-shadow:inset 0 0 0 1px #97754b}
+#tacticalOpsRoot .t-defense-compact-dock .sd-skill .sd-ready{border-radius:1px;transform:rotate(45deg)}
+#tacticalOpsRoot .t-defense-compact-dock .sd-unit-copy strong{color:#f1e9da}
+#tacticalOpsRoot .t-defense-compact-dock .sd-unit-copy small{color:#adc2c7}
+#tacticalOpsRoot .t-defense-compact-dock .sd-skill.is-selected{background:#30281c}
+#tacticalOpsRoot .t-defense-compact-dock .sd-focus-command .sd-toggle{border-color:#9a794b}
+#tacticalOpsRoot .t-defense-compact-dock .sd-variant[aria-pressed=true]{background:#28251e;border-color:#d5b074}
+#tacticalOpsRoot .t-defense-compact-dock .sd-head:has(.sd-head-map){display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px}
+#tacticalOpsRoot .t-defense-compact-dock .sd-head:has(.sd-head-map) strong{min-width:0;white-space:normal;overflow-wrap:normal;line-height:13px;letter-spacing:.025em}
+#tacticalOpsRoot .t-defense-compact-dock .sd-head-map[aria-pressed=true]{color:#e0c5ff;border-color:#c5a3ff}
+#tacticalOpsRoot .t-battle > .t-defense-compact-dock[data-defense-dock-phase] .sd-map-legend:not(:has(button)){display:flex;min-height:14px}
+#tacticalOpsRoot .t-battle[data-realtime-defense] > .t-defense-compact-dock[data-squad-coverage=all] .sd-metric[data-defense-squad-reach=true]{display:block!important}
+#tacticalOpsRoot .t-battle[data-realtime-defense] > .t-defense-compact-dock[data-squad-coverage=all] .sd-metric[data-defense-selected-reach=true]{display:none!important}
+#tacticalOpsRoot .t-battle[data-realtime-defense] > .t-defense-compact-dock[data-squad-coverage=selected] .sd-metric[data-defense-squad-reach=true]{display:none!important}
+@media(max-width:600px) and (max-height:500px){
+ #tacticalOpsRoot .t-battle[data-realtime-defense] > .t-defense-compact-dock[data-squad-coverage=all] .sd-summary-copy{display:grid!important}
+}
+
+@media(max-width:600px){
+ #tacticalOpsRoot .t-battle[data-realtime-defense] > .t-defense-compact-dock[data-defense-dock-phase=setup] .sd-row.is-selected .sd-skill{height:44px!important;min-height:44px!important}
+ #tacticalOpsRoot .t-battle[data-realtime-defense] > .t-defense-compact-dock[data-defense-dock-phase=active] .sd-row > .sd-unit{min-height:44px!important}
+}
+@media(max-width:340px){
+ #tacticalOpsRoot .t-defense-compact-dock .sd-legend-keys{column-gap:6px;row-gap:2px}
+ #tacticalOpsRoot .t-defense-compact-dock .sd-summary-head strong{font-size:12px}
+ #tacticalOpsRoot .t-defense-compact-dock .sd-toggle{letter-spacing:0}
+}
+
 `;
 function Chevron({open}:{open:boolean}){return open?<ChevronUp aria-hidden="true"/>:<ChevronDown aria-hidden="true"/>;}
 function Portrait({unit,identity,loan=false,historical=false}:{unit:Pick<UnitDef,"defId"|"sprite"|"portrait"|"role">;identity?:PlayerIdentity;loan?:boolean;historical?:boolean}){
@@ -201,10 +270,11 @@ export function DefenseSquadDock({session,coverage,wholeCoverage,squadCoverageVi
  const role=training?.petRole??session.personal?.petRole??null;
  const placed=session.kit.filter(u=>session.placement[u.id]).length;
  const allyHits=coverage?.support?session.kit.filter(u=>{const p=session.placement[u.id];return p&&coverage.cells.some(c=>c.c===p.c&&c.r===p.r)}).length:0;
- return <div className="t-dock t-defense-compact-dock" aria-label="Squad Defense controls" style={{display:"grid",gridTemplateColumns:"minmax(0,1fr)",gap:3,flexShrink:0,minWidth:0}}><style>{cssText}</style>
+ return <div className="t-dock t-defense-compact-dock" data-defense-dock-phase={setup?"setup":"active"} data-squad-coverage={squadCoverageVisible?"all":"selected"} aria-label="Squad Defense controls" style={{display:"grid",gridTemplateColumns:"minmax(0,1fr)",gap:3,flexShrink:0,minWidth:0}}><style>{cssText}</style>
    {setup&&detailsOpen?<style>{`#tacticalOpsRoot .t-battle .t-command-cue p{display:none!important}`}</style>:null}
    {setup?<div className="sd-head"><strong>{training&&!session.personal?"LOAN SQUAD":session.personal?"YOUR SQUAD":"TRAINING SQUAD"} · {placed}/{session.kit.length} placed</strong>
      {canSwitch?<button type="button" className="sd-toggle" aria-label="Change squad" aria-expanded={rosterOpen} onClick={()=>{setRosterOpen(v=>!v);setDetailsOpen(false);}}>CHANGE SQUAD <Chevron open={rosterOpen}/></button>:null}
+     {canSwitch?<button type="button" className="sd-toggle sd-head-map" aria-pressed={squadCoverageVisible} onClick={toggleSquadCoverage}>{squadCoverageVisible?"SKILL":"SQUAD MAP"}</button>:null}
    </div>:null}
    {canSwitch&&rosterOpen?<div className="sd-roster" role="group" aria-label={training&&!session.personal?"Select loan training squad":"Select your squad"}>
      {[[0,1,3],[0,2,3],[0,1,2]].map(indices=>{const ids=indices.map(i=>roster[i].id),active=ids.every((id,i)=>session.kit[i]?.id===id);
@@ -214,7 +284,7 @@ export function DefenseSquadDock({session,coverage,wholeCoverage,squadCoverageVi
    </div>:null}
    {session.kit.map(unit=>{const observed=setup?undefined:session.view?.battle.units.find(u=>u.id===unit.id);
      return <DefenseRow key={unit.id} unit={unit} skills={skillsById.get(unit.id)??[]} active={session.selected===unit.id} skillIndex={session.selected===unit.id?session.skillIndex:-1} setup={setup} placed={!!session.placement[unit.id]} role={squadRoleLabel(unit,role)} hp={observed?.hp??unit.hp} cd={observed?.cooldowns??unit.cooldowns} down={!!observed?.defeated} rt={rt} identity={session.personal?.identity}/>;})}
-   {setup?<div className="sd-map-legend" aria-label="Battlefield legend"><span><i className="sd-deploy-key"/>Deploy</span><span><i className="sd-attack-key"/>Reach</span><span><i className="sd-impact-key"/>Impact</span><span><i className="sd-support-key"/>Support</span><button type="button" className="sd-toggle" aria-pressed={squadCoverageVisible} onClick={toggleSquadCoverage}>{squadCoverageVisible?"SKILL":"SQUAD MAP"}</button></div>:null}
+   {setup?<div className="sd-map-legend" aria-label="Battlefield legend"><div className="sd-legend-keys"><span><i className="sd-deploy-key"/>Deploy</span><span><i className="sd-attack-key"/>Reach</span><span><i className="sd-impact-key"/>Impact</span><span><i className="sd-support-key"/>Support</span></div>{!canSwitch?<button type="button" className="sd-toggle" aria-pressed={squadCoverageVisible} onClick={toggleSquadCoverage}>{squadCoverageVisible?"SKILL":"SQUAD MAP"}</button>:null}</div>:null}
    {setup&&selected&&skill?<div className="sd-summary">
      <div className="sd-summary-head"><strong>{skill.name}</strong>
        <button type="button" className="sd-toggle" aria-label={training?"Training variants and skill details":"Skill details"} aria-expanded={detailsOpen} onClick={()=>{setDetailsOpen(v=>!v);setRosterOpen(false);}}>{training?"CHANGE SKILL":"SKILL INFO"}<Chevron open={detailsOpen}/></button>

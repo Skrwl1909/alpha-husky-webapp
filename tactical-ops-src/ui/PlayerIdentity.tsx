@@ -3,7 +3,7 @@ import { PawPrint } from "lucide-react";
 import { FIELD_HONOR } from "../data/fieldContracts";
 import { FALLBACK_PORTRAIT } from "../data/units";
 import type { PlayerIdentity } from "../host/identity";
-import { tacticalPortraitArt, type IdentityArtVariant, NEUTRAL_IDENTITY_ART } from "../host/identityArt";
+import { tacticalPortraitArt, tacticalAppearanceName, type IdentityArtVariant, NEUTRAL_IDENTITY_ART } from "../host/identityArt";
 import { useBattleStore } from "../store/battleStore";
 export function portraitFallback(e:SyntheticEvent<HTMLImageElement>) {
   e.currentTarget.onerror=null; e.currentTarget.src=FALLBACK_PORTRAIT;
@@ -60,8 +60,10 @@ export function CanonicalUnitPortrait({unitId,fallbackUrl,identity:supplied,hist
 export function PlayerIdentityCard() {
   const identity=useBattleStore(s=>s.identity);
   const honor=useBattleStore(s=>s.progression?.fieldOps?.fieldContracts?.honor);
+  const name=tacticalAppearanceName(identity,{current:true});
+  const summary=name?[name,identity.weaponLabel].filter(Boolean).join("  ·  "):identity.summary;
   return <div className="t-id-card" aria-label="Player identity"><CommanderPortrait />
-    <div className="t-id-copy"><strong>{identity.unitName}</strong><small>{identity.summary}</small>
+    <div className="t-id-copy"><strong>{identity.unitName}</strong><small>{summary}</small>
       {honor?<small className="t-field-contract-honor">Field Honor · {FIELD_HONOR}</small>:null}
     </div></div>;
 }

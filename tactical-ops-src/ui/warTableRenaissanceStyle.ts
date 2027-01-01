@@ -82,4 +82,61 @@ export const WAR_TABLE_RENAISSANCE_CSS = `
 @media(max-width:359px){#tacticalOpsRoot .t-war-table-visual-v2 .t-wtv2-card-copy{padding:8px 6px}#tacticalOpsRoot .t-war-table-visual-v2 .t-wtv2-category{min-height:123px}#tacticalOpsRoot .t-rns-route-map{gap:6px}#tacticalOpsRoot .t-rns-chapter{padding:6px;min-height:94px}#tacticalOpsRoot .t-rns-chapter-main strong{font-size:13px}#tacticalOpsRoot .t-rns-chapter-state{font-size:9px}}
 @media(min-width:740px){#tacticalOpsRoot .t-war-table-visual-v2 .t-wtv2-grid{grid-template-columns:repeat(5,minmax(0,1fr))}#tacticalOpsRoot .t-war-table-visual-v2 .t-wtv2-category:last-child{grid-column:auto}#tacticalOpsRoot .t-rns-route-map{grid-template-columns:repeat(3,minmax(0,1fr))}#tacticalOpsRoot .t-rns-route-map::before{display:none}}
 @media(prefers-reduced-motion:reduce){#tacticalOpsRoot .t-war-table-visual-v2 .t-wtv2-category:active{transform:none}}
+
+/* V2 — illustrated route. No generated or runtime battle assets, no timers. */
+#tacticalOpsRoot .t-rns-journey{padding:10px 0 8px;background:#09131be8;border-top:1px solid #97754b;border-bottom:1px solid #3e4b4e;overflow:hidden}
+#tacticalOpsRoot .t-rns-journey .t-rns-course-heading{padding:0 10px;margin:0 0 9px}
+#tacticalOpsRoot .t-rns-journey .t-rns-course-foot{padding:0 10px}
+#tacticalOpsRoot .t-rns-journey-landscape{position:relative;isolation:isolate;padding:0 4px;max-width:650px;margin:auto;background:linear-gradient(180deg,#09131b75,#09131b32 50%,#09131b95),url('/images/map/v2/world_map_master_v1.webp') center/cover}
+#tacticalOpsRoot .t-rns-journey-link{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+#tacticalOpsRoot .t-rns-journey-link path{stroke:#f0c676;stroke-width:2.4;stroke-dasharray:5 5;opacity:.96}
+#tacticalOpsRoot .t-rns-journey-link path.is-open{stroke:#9be9ec;stroke-width:2;stroke-dasharray:none;opacity:.95}
+#tacticalOpsRoot .t-rns-journey-route{position:relative;z-index:1;list-style:none;margin:0;padding:0;display:grid;gap:0}
+#tacticalOpsRoot .t-rns-journey-stop{padding:0;margin:0;min-width:0;position:relative}
+#tacticalOpsRoot .t-rns-journey-node{height:112px;min-width:0;width:100%;display:grid;grid-template-columns:32% minmax(0,68%);align-items:center;gap:0;border:0;background:transparent;color:#eee7d7;text-align:left;cursor:pointer;font:inherit;padding:4px 5px;isolation:isolate;border-radius:0;box-shadow:none}
+#tacticalOpsRoot .t-rns-journey-stop.is-even .t-rns-journey-node{grid-template-columns:minmax(0,68%) 32%;text-align:right}
+#tacticalOpsRoot .t-rns-journey-stop.is-even .t-rns-journey-emblem{grid-column:2;grid-row:1}
+#tacticalOpsRoot .t-rns-journey-stop.is-even .t-rns-journey-caption{grid-column:1;grid-row:1;align-items:end}
+#tacticalOpsRoot .t-rns-journey-emblem{width:58px;height:58px;border:2px solid var(--chapter-tone);border-radius:50%;background:radial-gradient(circle,#263944,#09131b 74%);color:var(--chapter-tone);position:relative;display:grid;place-items:center;justify-self:center;box-shadow:0 2px 5px #000a,inset 0 0 0 3px #09131b}
+#tacticalOpsRoot .t-rns-journey-emblem>svg{width:27px;height:27px;stroke-width:1.8}
+#tacticalOpsRoot .t-rns-journey-emblem>small{position:absolute;bottom:-7px;font-size:10px;font-weight:850;color:#eee7d7;background:#111e28;border:1px solid #97754b;padding:0 5px;line-height:16px;border-radius:2px}
+#tacticalOpsRoot .t-rns-journey-sigil{position:absolute;top:-4px;right:-4px;width:19px;height:19px;display:none;align-items:center;justify-content:center;background:#111e28;border:1px solid currentColor;color:inherit;border-radius:50%}
+#tacticalOpsRoot .t-rns-journey-sigil svg{width:12px;height:12px}
+#tacticalOpsRoot .t-rns-journey-sigil:not(:empty){display:flex}
+#tacticalOpsRoot .t-rns-journey-caption{align-self:center;display:flex;flex-direction:column;gap:3px;min-width:0;max-width:100%;background:linear-gradient(90deg,#09131bf2,#09131bbb);padding:7px 8px;border-top:1px solid #97754b66;border-bottom:1px solid #09131b;text-shadow:0 1px 2px #000}
+#tacticalOpsRoot .t-rns-journey-stop.is-even .t-rns-journey-caption{background:linear-gradient(270deg,#09131bf2,#09131bbb)}
+#tacticalOpsRoot .t-rns-journey-caption>strong{font-size:clamp(15px,4.5vw,21px);line-height:1.05;color:#eee7d7;overflow-wrap:normal;word-break:normal}
+#tacticalOpsRoot .t-rns-journey-range{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:#aab9c0;font-weight:700}
+#tacticalOpsRoot .t-rns-journey-state{font-size:11px;color:#91dbe1;font-weight:750;line-height:1.2}
+#tacticalOpsRoot .t-rns-journey-best{font-size:10px;color:#f0c676;line-height:1.22}
+#tacticalOpsRoot .t-rns-journey-node.is-locked{cursor:default;opacity:1}
+#tacticalOpsRoot .t-rns-journey-node.is-locked .t-rns-journey-emblem{border-color:#7e898e;background:#111e28ed;color:#aab9c0;box-shadow:none}
+#tacticalOpsRoot .t-rns-journey-node.is-locked .t-rns-journey-state,#tacticalOpsRoot .t-rns-journey-node.is-locked .t-rns-journey-caption>strong{color:#bac5c8}
+#tacticalOpsRoot .t-rns-journey-node.is-selected .t-rns-journey-emblem{border-color:#f0c676;color:#f0c676;box-shadow:0 0 0 3px #97754b88,0 2px 8px #000}
+#tacticalOpsRoot .t-rns-journey-node.is-selected .t-rns-journey-caption{border-top-color:#f0c676}
+#tacticalOpsRoot .t-rns-journey-node.is-selected .t-rns-journey-caption>strong{color:#f0c676}
+#tacticalOpsRoot .t-rns-journey-node:focus-visible{outline:2px solid #79dbe1;outline-offset:-2px}
+#tacticalOpsRoot .t-rns-journey-snapshot{display:grid;grid-template-columns:minmax(0,1fr) 108px;gap:10px;align-items:center;margin:9px 10px 0;padding:8px 0;border-top:1px solid #97754b66;min-width:0}
+#tacticalOpsRoot .t-rns-journey-snapshot h4{font-size:17px;color:#eee7d7;margin:2px 0}
+#tacticalOpsRoot .t-rns-journey-snapshot p{font-size:11px;color:#aab9c0;line-height:1.3;margin:0}
+#tacticalOpsRoot .t-rns-journey-snapshot small{font-size:10px;color:#f0c676}
+#tacticalOpsRoot .t-rns-journey-map{width:100%;max-height:77px;color:#79dbe1;padding:6px;background:#09131b;border:1px solid #3e4b4e}
+#tacticalOpsRoot .t-rns-training-hub{background:#111e28;padding:0 12px 10px;border:0;border-top:1px solid #97754b;box-shadow:none}
+#tacticalOpsRoot .t-rns-training-hub>summary{min-height:56px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;cursor:pointer}
+#tacticalOpsRoot .t-rns-training-hub>summary::marker{content:""}
+#tacticalOpsRoot .t-rns-training-hub>summary::after{content:"+";font-size:20px;color:#f0c676}
+#tacticalOpsRoot .t-rns-training-hub[open]>summary::after{content:"−"}
+#tacticalOpsRoot .t-rns-training-title{display:flex;align-items:center;gap:8px}
+#tacticalOpsRoot .t-rns-training-title svg{color:#f0c676;width:23px;height:23px;flex:none}
+#tacticalOpsRoot .t-rns-training-title strong{display:block;font-size:17px;color:#eee7d7}
+#tacticalOpsRoot .t-rns-training-title small{font-size:11px;color:#aab9c0}
+#tacticalOpsRoot .t-rns-training-group{padding:10px 0;border-top:1px solid #3e4b4e;display:grid;gap:5px;min-width:0}
+#tacticalOpsRoot .t-rns-training-group h4{font-size:15px;color:#eee7d7;margin:0}
+#tacticalOpsRoot .t-rns-training-group p{font-size:12px;color:#aab9c0;line-height:1.35;margin:0 0 3px}
+#tacticalOpsRoot .t-rns-training-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-width:0}
+#tacticalOpsRoot .t-rns-training-choices>.t-btn{font-size:11px;letter-spacing:.035em;line-height:1.2;padding:8px 5px;min-width:0}
+#tacticalOpsRoot .t-rns-training-choices>.t-btn:only-child{grid-column:1/-1}
+#tacticalOpsRoot .t-rns-classic-exercises{border-top:1px solid #3e4b4e;margin-top:2px;background:none;padding:0;box-shadow:none}
+#tacticalOpsRoot .t-rns-classic-exercises>summary{min-height:44px;color:#aab9c0;padding:10px 0;cursor:pointer;font-size:13px}
+@media(max-width:359px){#tacticalOpsRoot .t-rns-journey-emblem{width:51px;height:51px}#tacticalOpsRoot .t-rns-journey-emblem>svg{width:23px;height:23px}#tacticalOpsRoot .t-rns-journey-node{height:106px;padding:3px}#tacticalOpsRoot .t-rns-journey-caption{padding:6px}#tacticalOpsRoot .t-rns-journey-caption>strong{font-size:15px}#tacticalOpsRoot .t-rns-journey-snapshot{grid-template-columns:minmax(0,1fr) 86px}}
 `;

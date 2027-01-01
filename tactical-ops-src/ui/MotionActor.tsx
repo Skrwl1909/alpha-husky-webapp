@@ -51,8 +51,8 @@ export function confirmedHoundStrikeSheet(unit:CombatUnit, action:"strike"|"maul
   return key && readyHoundSheets.has(ATTACK_SHEETS[key].src) ? key : undefined;
 }
 
-export function MotionActor({unit, className, src, fallback, sheet, mirrored=false, phase=37, poseScale=1, contactPose, contactPoseMirrored=false, contactPoseScale=1, sourceArchetype, contact=false, companionContact, presence=0, relit=false}: {
-  unit:CombatUnit; className:string; src:string; fallback:string; presence?:number; relit?:boolean;
+export function MotionActor({unit, className, src, fallback, fallback2, sheet, mirrored=false, phase=37, poseScale=1, contactPose, contactPoseMirrored=false, contactPoseScale=1, sourceArchetype, contact=false, companionContact, presence=0, relit=false}: {
+  unit:CombatUnit; className:string; src:string; fallback:string; fallback2?:string; presence?:number; relit?:boolean;
   sheet?:AttackSheet; mirrored?:boolean; phase?:37|42|49; poseScale?:number;
   contactPose?:string; contactPoseMirrored?:boolean; contactPoseScale?:number;
   sourceArchetype?:string; contact?:boolean; companionContact?:"front"|"left"|"back"|"right";
@@ -107,7 +107,8 @@ export function MotionActor({unit, className, src, fallback, sheet, mirrored=fal
       onError={e=>{
         const img=e.currentTarget, current=img.getAttribute("src");
         if (sprite!==src && current===sprite) { img.src=src; return; }
-        if (current!==fallback) {img.classList.remove("is-mirrored");img.src=fallback;}
+        if (current!==fallback && current!==fallback2) {img.classList.remove("is-mirrored");img.src=fallback;}
+        else if (fallback2 && current!==fallback2) {img.classList.remove("is-mirrored");img.src=fallback2;}
       }} />
     {showContact ? <img className="t-hound-contact-pose" alt="" draggable={false} src={readyContact}
       data-hound-key-pose={sourceArchetype} onError={()=>setReadyContact(undefined)}

@@ -7,10 +7,10 @@ import {relative,resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const PROFILE={
-  "tactical-ops-src/ui/masteryRenaissance.css":{"sha256":"6ee8c999499fd10887481cac8475ceb881d45728dd572c043ad6942c524901a0","eol":"LF"},
+  "tactical-ops-src/ui/masteryRenaissance.css":{"sha256":"483e44ef6b06a5d207460f14ede1068c12d6482d63c906c056c6e021144a054d","eol":"LF"},
   "tactical-ops-src/ui/defenseResultsExperience.css":{"sha256":"29b6e48dcc3ad192caf7b0048c2f448c13782c72706cf367510042fae79eeaf5","eol":"LF"},
-  "tactical-ops-src/ui/signalAtlas/specializationAtlas.css":{"sha256":"822847fbe88a8f709542644ffe5fb368818b6476e099d36a7af6f0689de01ad0","eol":"LF"},
-  "tactical-ops-src/ui/canonicalSquadManagement.css":{"sha256":"823bff03c001113c82ef6032b70a99871d94ee55d73c6238c5a8f0c343258b3c","eol":"LF"},
+  "tactical-ops-src/ui/signalAtlas/specializationAtlas.css":{"sha256":"8376002c8f30f59d05af55b507f15f5e18d7ecf11103c0cff93bdd6d1ce07799","eol":"LF"},
+  "tactical-ops-src/ui/canonicalSquadManagement.css":{"sha256":"a6c501972eaff2e4848fdd4bde9198bb3d8718edb8102ee1a53e863aa14b27bd","eol":"LF"},
   "tactical-ops-src/ui/combatFxV2/tacticalFxV2.css":{"sha256":"1d730832630da7c5c512dca74fd4f62eb01d132b6e379ce1f4482e6352120be9","eol":"LF"},
   "tactical-ops-src/ui/battlefieldPresence.css": {"sha256":"17a50bb7f32d7bf3da4407cf5ab8085ee782ff06ae2a211e2a80baafc6350175","eol":"LF"},
   "tactical-ops-src/ui/intentCounterChoice.css": {"sha256":"0a0c195e4b8587ca9056cc40881111b08cd43ad3f38acd1e2f28e52bf1a29484","eol":"LF"},

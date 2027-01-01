@@ -35,3 +35,52 @@
 #tacticalOpsRoot .t-pm-journey :is(button,summary){min-height:44px}
 @media(max-width:340px){#tacticalOpsRoot .t-pm-journey{padding:7px}#tacticalOpsRoot .t-pm-journey .t-pm-journey-track button strong{font-size:11px}}
 @media(prefers-reduced-motion:reduce){#tacticalOpsRoot .t-pm-journey *{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+
+/* Career journey V2: the existing rewards and objective receipts only. */
+#tacticalOpsRoot .t-pm-journey{border:0;background:transparent;padding:0;gap:15px}
+#tacticalOpsRoot .t-pm-journey .t-pm-career-card,#tacticalOpsRoot .t-pm-commander-road{display:grid;gap:14px;min-width:0}
+#tacticalOpsRoot .t-pm-journey .t-pm-hero-head{border-bottom:1px solid #97754b5c;padding:0 0 8px}
+#tacticalOpsRoot .t-pm-journey .t-pm-unit-line{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;min-height:150px;padding:0 8px 0 0;background:radial-gradient(ellipse at 20% 25%,#35545b,#111e28 78%);border:1px solid #74684f;border-radius:5px;gap:9px}
+#tacticalOpsRoot .t-pm-journey .t-pm-member-art{width:45%;flex:0 0 45%;height:148px;border:none;border-radius:0;background:transparent;position:relative;overflow:hidden}
+#tacticalOpsRoot .t-pm-journey .t-pm-member-art:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 70%,#111e28 100%);pointer-events:none}
+#tacticalOpsRoot .t-pm-journey .t-pm-member-art img{object-fit:cover;object-position:center 24%}
+#tacticalOpsRoot .t-pm-journey .t-pm-member-title{gap:7px}
+#tacticalOpsRoot .t-pm-journey .t-pm-member-title strong{font-size:25px;line-height:1;color:#eee7d7}
+#tacticalOpsRoot .t-pm-member-title small{font-size:11px;line-height:1.2;color:#c5d0d3}
+#tacticalOpsRoot .t-pm-journey .t-pm-member-title .t-pm-chapter-tag{color:#f0c676;background:transparent;border:0;padding:0;font-weight:750}
+#tacticalOpsRoot .t-pm-journey .t-pm-foundation-count{font-size:10px;color:#a8d9d8}
+#tacticalOpsRoot .t-pm-journey .t-pm-next,#tacticalOpsRoot .t-pm-journey .t-pm-begin{background:linear-gradient(150deg,#25373d,#101f28);border:1px solid #97754b;border-radius:5px;padding:11px;box-shadow:none}
+#tacticalOpsRoot .t-pm-journey .t-pm-goal-name strong{font-size:17px;color:#f2ddac}
+#tacticalOpsRoot .t-pm-journey .t-pm-goal-mission{background:#101d25;border:0;border-top:1px solid #8f744e55;padding:7px 0}
+#tacticalOpsRoot .t-pm-journey .t-pm-road{min-width:0;padding:3px 0 8px;border-bottom:1px solid #3e4b4e;background:none}
+#tacticalOpsRoot .t-pm-road header{display:flex;align-items:baseline;justify-content:space-between;gap:4px;margin-bottom:9px}
+#tacticalOpsRoot .t-pm-road header strong{font-size:15px;color:#e2d3ac;letter-spacing:0}
+#tacticalOpsRoot .t-pm-road header small{font-size:10px;color:#aab9c0}
+#tacticalOpsRoot .t-pm-road-track{position:relative;isolation:isolate;margin:0;padding:0;display:grid;list-style:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px 4px;color:#6c796e}
+#tacticalOpsRoot .t-pm-road-line{position:absolute;inset:0;width:100%;height:100%;z-index:-1;opacity:.7;pointer-events:none}
+#tacticalOpsRoot .t-pm-road-track li{min-width:0;list-style:none;display:grid;align-items:stretch}
+#tacticalOpsRoot .t-pm-road-track li:nth-of-type(4){grid-row:2;grid-column:3}
+#tacticalOpsRoot .t-pm-road-track li:nth-of-type(5){grid-row:2;grid-column:2}
+#tacticalOpsRoot .t-pm-road-track li:nth-of-type(6){grid-row:2;grid-column:1}
+#tacticalOpsRoot .t-pm-road-track li>button,#tacticalOpsRoot .t-pm-road-track li>div{display:grid;justify-items:center;align-content:start;gap:3px;min-width:0;min-height:112px;border:0;background:none;padding:3px 2px;text-align:center;color:#c1c9c6;border-radius:5px}
+#tacticalOpsRoot .t-pm-road-track li>button[aria-pressed=true]{outline:1px solid #b79a66;background:#b79a6611}
+#tacticalOpsRoot .t-pm-road-icon{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(#31444b,#101c25);border:2px solid #687675;box-shadow:inset 0 0 0 4px #101b23;position:relative;color:#aab9c0}
+#tacticalOpsRoot .t-pm-road-icon i{position:absolute;width:17px;height:17px;border-radius:50%;right:-3px;bottom:-2px;border:1px solid #677575;background:#101d25;display:grid;place-items:center;font-size:10px;font-style:normal}
+#tacticalOpsRoot .t-pm-road-track li[data-state=earned] .t-pm-road-icon{border-color:#79dbe1;color:#b6f0e6}
+#tacticalOpsRoot .t-pm-road-track li[data-state=current] .t-pm-road-icon{border-color:#f0c676;color:#f0c676;background:radial-gradient(#4a4838,#17252c)}
+#tacticalOpsRoot .t-pm-road-track li[data-state=later] .t-pm-road-icon{border-color:#4c5b60;color:#829194}
+#tacticalOpsRoot .t-pm-road-track li strong{font-size:12px;font-weight:750;color:#ebe1c7;line-height:1.1;word-break:normal;overflow-wrap:normal;text-align:center}
+#tacticalOpsRoot .t-pm-road-track li small{font-size:10px;color:#d6e2e2;line-height:1.12;text-align:center;word-break:normal;overflow-wrap:normal}
+#tacticalOpsRoot .t-pm-road-track li em{font-size:9px;font-style:normal;color:#aab9c0;line-height:1}
+#tacticalOpsRoot .t-pm-road-track li[data-state=earned] em{color:#79dbe1}
+#tacticalOpsRoot .t-pm-road-track li[data-state=current] em{color:#f0c676}
+#tacticalOpsRoot .t-pm-road-note{display:block;font-size:10px;line-height:1.35;color:#aab9c0;margin-top:9px}
+@media(max-width:340px){
+ #tacticalOpsRoot .t-pm-journey .t-pm-unit-line{min-height:127px}
+ #tacticalOpsRoot .t-pm-journey .t-pm-member-art{height:125px}
+ #tacticalOpsRoot .t-pm-road-track li strong{font-size:11px}
+ #tacticalOpsRoot .t-pm-road-track li small{font-size:9px}
+ #tacticalOpsRoot .t-pm-road-icon{width:49px;height:49px}
+}
+
+#tacticalOpsRoot .t-pm-journey .t-pm-member-title .t-pm-chapter-tag{display:flex;align-items:center;gap:5px}

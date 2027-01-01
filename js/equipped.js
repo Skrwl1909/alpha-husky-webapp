@@ -684,11 +684,29 @@
   }
 
   function resolveCharacterSources() {
-    const profile = readProfileRecord();
-    const identity = window.AHPlayerAppearance?.resolve(profile);
-    // The standalone QA harness can load Equipped without normal boot scripts.
+    const canonical = window.AHPlayerIdentity;
+    if (canonical?.ownVisual) {
+      // Home, Profile and Character display the same authenticated equipped
+      // appearance. No gallery preview or previously loaded composite enters it.
+      const visual = canonical.ownVisual("fullBody");
+      return {skin:visual.src||"",fallback:visual.fallbackSrc||"",skinKey:visual.skinKey||"",name:visual.name||""};
+    }
+    // Mixed-cache/rollback handoff: old shared identity host still has the
+    // scoped record verifier and private-self projection. Use those rather
+    // than reverting to the unscoped legacy mirror.
+    if (canonical?.currentRecord && canonical?.resolve) {
+      const record=canonical.currentRecord();
+      if(!record)return {skin:"",fallback:"",skinKey:"",name:""};
+      const body=canonical.resolve(record,{variant:"fullBody",privateSelf:true});
+      const portrait=canonical.resolve(record,{variant:"portrait",privateSelf:true});
+      const skin=canonical.homePoster?.(body)||portrait.src||"";
+      return {skin,fallback:skin!==portrait.src?portrait.src||"":"",skinKey:body.skinKey||portrait.skinKey||"",
+        name:record.skin?.name||record.activeSkin?.name||""};
+    }
+    const identity = window.AHPlayerAppearance?.resolve(readProfileRecord());
+    // Standalone legacy QA can load Equipped without normal host boot scripts.
     const url = identity ? (identity.fallback ? "" : identity.imageUrl) : CANONICAL_ALPHA_FALLBACK;
-    return { skin: url || "", skinKey: identity?.key || "", name: identity?.name || "" };
+    return {skin:url||"",fallback:"",skinKey:identity?.key||"",name:identity?.name||""};
   }
 
   function previewSourceRank(kind) {
@@ -1659,8 +1677,8 @@
     async _requestCharacterImage() {
       const img = document.getElementById("equipped-character-img");
       if (!img) return;
-      const {skin, skinKey, name} = resolveCharacterSources();
-      const signature = skinKey + "|" + skin;
+      const {skin, fallback, skinKey, name} = resolveCharacterSources();
+      const signature = skinKey + "|" + skin + "|" + fallback;
       if (this._artSignature === signature) return;
       this._artSignature = signature;
       const token = (Number(window.__EquippedPreviewToken) || 0) + 1;
@@ -1672,22 +1690,29 @@
       img.removeAttribute("src");
       this._setPreviewState(PREVIEW_STATE.LOADING);
       // Decode off-screen; the previous identity and broken image glyph never flash.
-      const preload = async () => {
-        if (!isUsableImageUrl(skin) || /(?:^|\/)Ah\.png(?:[?#]|$)/i.test(skin)) return false;
-        const probe = new Image();
-        probe.src = skin;
+      const preload = async (url) => {
+        if (!isUsableImageUrl(url) || /(?:^|\/)Ah\.png(?:[?#]|$)/i.test(url)) return false;
+        const probe = new Image(); probe.src = url;
         try { await probe.decode(); return probe.naturalWidth > 0; } catch (_) { return false; }
       };
-      let timer;
-      const ready = await Promise.race([preload(),new Promise(resolve => { timer = setTimeout(() => resolve(false), 4500); })]);
-      clearTimeout(timer);
-      if (!img.isConnected || !previewTokenAlive(token)) return;
-      if (ready) {
-        img.src = skin;
-        this._acceptPreviewSource(PREVIEW_SOURCE.ACTIVE_SKIN, skin, token, PREVIEW_STATE.READY);
-      } else {
-        this._setPreviewState(PREVIEW_STATE.FAILED);
+      const candidates = uniqueImageUrls([skin, fallback]).filter(url=>url !== "/assets/player_identity/unavailable.svg");
+      let loaded = "";
+      for (const candidate of candidates) {
+        let timer;
+        const ready = await Promise.race([preload(candidate),new Promise(resolve => { timer = setTimeout(() => resolve(false), 2250); })]);
+        clearTimeout(timer);
+        if (!img.isConnected || !previewTokenAlive(token)) return;
+        // The existing account-scoped resolver may have changed while loading.
+        const now = resolveCharacterSources();
+        if (now.skinKey+"|"+now.skin+"|"+now.fallback !== signature) { void this._requestCharacterImage(); return; }
+        if (ready) { loaded=candidate; break; }
       }
+      if (!img.isConnected || !previewTokenAlive(token)) return;
+      if (loaded) {
+        img.src = loaded;
+        this._acceptPreviewSource(PREVIEW_SOURCE.ACTIVE_SKIN, loaded, token,
+          loaded===skin?PREVIEW_STATE.READY:PREVIEW_STATE.FALLBACK);
+      } else this._setPreviewState(PREVIEW_STATE.FAILED);
       this._applyPetCompanionVisibility();
     },
 
@@ -2509,6 +2534,7 @@
     PREVIEW_SOURCE: PREVIEW_SOURCE
   };
   window.addEventListener("ah:profile-updated", () => window.Equipped._requestCharacterImage());
+  window.addEventListener("ah:session-state-changed", () => window.Equipped._requestCharacterImage());
   new MutationObserver(() => window.Equipped._requestCharacterImage()).observe(document.getElementById("player-skin") || document.documentElement, {
     attributes: true, attributeFilter: ["data-skin-key","src"]
   });

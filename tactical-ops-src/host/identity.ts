@@ -1,4 +1,5 @@
 import { FALLBACK_ATTACK, FALLBACK_PORTRAIT, FALLBACK_SPRITE } from "../data/units";
+import { NEUTRAL_IDENTITY_ART, resolveIdentityArt } from "./identityArt";
 
 export type WeaponClass = "blade" | "axe" | "spear" | "staff" | "hammer" | "claw" | "melee";
 
@@ -306,16 +307,23 @@ function makeIdentity(partial?: Partial<PlayerIdentity>): PlayerIdentity {
 export function resolvePlayerIdentity(): PlayerIdentity {
   const profile = readProfile();
   const equipped = readEquippedState();
-  const cosmetic=readCosmetics();
   const w=win();
-  const stale=!!w?.__ahAlphaAccountSession && w.__AH_PROFILE_SESSION_REF__!==w.__ahAlphaAccountSession;
+  const hostIdentity=(w?.AHPlayerIdentity as {currentRecord?:()=>unknown}|undefined);
+  const scopedRecord=hostIdentity?.currentRecord?.();
+  const stale=!!w?.__ahAlphaAccountSession && w.__AH_PROFILE_SESSION_REF__!==w.__ahAlphaAccountSession ||
+    !!hostIdentity?.currentRecord&&!scopedRecord;
+  const cosmetic=stale?undefined:readCosmetics();
   const hero=stale?{url:"",key:"",name:""}:readHeroSkin();
-  const liveComposite = stale ? "" : readCharacterImage();
+  // On the normal host the Character composite may lag an equip or contain
+  // an own-only visual overlay. Combat unit/store portrait metadata must be
+  // derived from the public verified equipped record, never copied from DOM.
+  const canonical=(!stale&&scopedRecord)?resolveIdentityArt({}, {variant:"portrait"},true):null;
+  const liveComposite=stale||hostIdentity?.currentRecord?"":readCharacterImage();
   const nickname = stale ? "" : firstText(profile.nickname, profile.name, profile.displayName);
   const unitName = nickname ? nickname.toUpperCase() : "ALPHA";
 
-  const weapon = slotFromState(equipped, "weapon") || slotFromState(profile, "weapon");
-  const armor = slotFromState(equipped, "armor") || slotFromState(profile, "armor");
+  const weapon = stale?null:slotFromState(equipped, "weapon") || slotFromState(profile, "weapon");
+  const armor = stale?null:slotFromState(equipped, "armor") || slotFromState(profile, "armor");
 
   // Never construct a guessed Cloudinary extension from a cosmetic key.
   const skinUrl = heroAssetUrl(hero.url);
@@ -324,7 +332,13 @@ export function resolvePlayerIdentity(): PlayerIdentity {
 
   let source: PlayerIdentity["source"] = "fallback";
   let portraitUrl = FALLBACK_PORTRAIT;
-  if (portraitFromLive) {
+  if (canonical) {
+    portraitUrl = canonical.src || canonical.fallbackSrc || NEUTRAL_IDENTITY_ART;
+    source = canonical.verified?"skin":"equipped";
+  } else if (hostIdentity?.currentRecord) {
+    // Current profile not yet bound to this host session.
+    portraitUrl = NEUTRAL_IDENTITY_ART;
+  } else if (portraitFromLive) {
     portraitUrl = portraitFromLive;
     source = "character-image";
   } else if (portraitFromSkin) {
@@ -343,11 +357,13 @@ export function resolvePlayerIdentity(): PlayerIdentity {
     nickname,
     skinKey: hero.key,
     // Battle assets require a canonical equipped profile key, not a URL or preview image.
-    equippedBattleSkinKey: stale ? "" : typeof profile.tacticalEquippedSkinKey === "string"
-      ? normKey(profile.tacticalEquippedSkinKey)
-      : profile.skin === null && w?.__ahAlphaAccountSession && w.__AH_PROFILE_SESSION_REF__ === w.__ahAlphaAccountSession
-        ? "default"
-        : normKey(firstText((profile.skin as AnyRec)?.key, (profile.activeSkin as AnyRec)?.key, profile.skinKey, profile.skin_key)),
+    equippedBattleSkinKey: stale || (hostIdentity?.currentRecord&&!scopedRecord) ? "" :
+      canonical?.skinKey ? (canonical.skinKey==="lunarhowl"&&profile.skin===null?"default":canonical.skinKey) :
+      typeof profile.tacticalEquippedSkinKey === "string"
+        ? normKey(profile.tacticalEquippedSkinKey)
+        : profile.skin === null && w?.__ahAlphaAccountSession && w.__AH_PROFILE_SESSION_REF__ === w.__ahAlphaAccountSession
+          ? "default"
+          : normKey(firstText((profile.skin as AnyRec)?.key, (profile.activeSkin as AnyRec)?.key, profile.skinKey, profile.skin_key)),
     skinName: hero.name || (hero.key ? hero.key.replace(/_+/g, " ") : ""),
     skinUrl,
     cosmetic,

@@ -5,6 +5,7 @@ import type {PlayerIdentity} from "../host/identity";
 import {useMemo,useState} from "react";
 import {ArrowRight, Award, Crosshair, Heart, Shield, Swords, Users} from "lucide-react";
 import type {RTDefenseView} from "../combat/realtimeDefense";
+import type {RelaySiegeView} from "../combat/relaySiegePractice";
 import type {CombatUnit} from "../combat/types";
 import {getSkill} from "../data/skills";
 
@@ -55,7 +56,48 @@ const RENAISSANCE_DEBRIEF_CSS=`/* Renaissance debrief: single mission report, no
 #tacticalOpsRoot .dr-actions .dr-secondary{background:#14232b;color:#eee7d7;border:1px solid #405461;border-radius:3px;min-height:44px;letter-spacing:.02em}
 #tacticalOpsRoot .dr-details summary{display:list-item;box-sizing:border-box;min-height:44px;padding-block:14px;color:#eee7d7;letter-spacing:.03em}
 #tacticalOpsRoot .dr-details{border-color:#405461}
-@media(max-width:320px){#tacticalOpsRoot .dr-screen{padding:8px;gap:7px}#tacticalOpsRoot .dr-unit-metrics{font-size:9px;grid-template-columns:repeat(4,minmax(0,1fr))}}`;
+@media(max-width:320px){#tacticalOpsRoot .dr-screen{padding:8px;gap:7px}#tacticalOpsRoot .dr-unit-metrics{font-size:9px;grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* V2: current defense mission emblem, shared hierarchy for both battle modes.
+   Safe-area padding belongs to the result scroll surface (not the card). */
+#tacticalOpsRoot .dr-app-scroll{
+ padding-top:calc(10px + max(var(--t-safe-top,0px),var(--ah-chrome-top,0px),env(safe-area-inset-top,0px)));
+ padding-right:calc(7px + max(var(--ah-safe-right,0px),env(safe-area-inset-right,0px),var(--tg-safe-area-inset-right,0px)));
+ padding-bottom:calc(10px + max(var(--ah-safe-bottom,0px),var(--ah-chrome-bottom,0px),env(safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px)));
+ padding-left:calc(7px + max(var(--ah-safe-left,0px),env(safe-area-inset-left,0px),var(--tg-safe-area-inset-left,0px)));
+ overflow-x:hidden;overscroll-behavior-y:contain;
+}
+#tacticalOpsRoot .dr-screen{width:min(100%,540px);flex:0 1 540px;max-width:100%;min-width:0;border-color:var(--dr-edge);box-shadow:inset 0 0 0 3px #101c24,0 12px 26px #0006}
+#tacticalOpsRoot .dr-head{position:relative;padding-block:5px 10px;border-bottom-color:#93764f}
+#tacticalOpsRoot .dr-head::after{content:"";position:absolute;bottom:-3px;left:0;right:0;height:1px;background:#263944;pointer-events:none}
+#tacticalOpsRoot .dr-emblem{width:55px;height:55px;flex:0 0 55px;position:relative;overflow:hidden;clip-path:none;border:0;background:none}
+#tacticalOpsRoot .dr-emblem>img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+#tacticalOpsRoot .dr-screen[data-outcome=defeat] .dr-emblem>img{opacity:.76}
+#tacticalOpsRoot .dr-score span,#tacticalOpsRoot .dr-totals span{white-space:normal;overflow-wrap:normal;min-width:0;line-height:1.2}
+#tacticalOpsRoot .dr-score strong{overflow-wrap:anywhere}
+#tacticalOpsRoot .dr-title{min-width:0}
+#tacticalOpsRoot .dr-title h2{letter-spacing:.03em;text-wrap:balance}
+#tacticalOpsRoot .dr-unit-info strong{white-space:normal;overflow-wrap:normal}
+#tacticalOpsRoot .dr-totals>div{min-width:0}
+#tacticalOpsRoot .dr-totals strong{font-size:clamp(20px,6.6vw,27px)}
+#tacticalOpsRoot .dr-progress i{min-width:0}
+#tacticalOpsRoot .dr-totals .dr-track{height:4px;border-radius:1px}
+#tacticalOpsRoot .dr-actions .dr-continue{letter-spacing:.04em}
+#tacticalOpsRoot .dr-actions .dr-continue:focus-visible,#tacticalOpsRoot .dr-secondary:focus-visible,#tacticalOpsRoot .dr-details summary:focus-visible{outline:2px solid #79dbe1;outline-offset:1px}
+#tacticalOpsRoot .dr-legacy-note{font-size:11px;line-height:1.5;color:#b7c5c9;margin:0;text-align:center}
+@media(max-width:340px){
+ #tacticalOpsRoot .dr-screen{gap:6px;padding:7px}
+ #tacticalOpsRoot .dr-head{padding-bottom:8px}
+ #tacticalOpsRoot .dr-unit{padding-block:4px}
+ #tacticalOpsRoot .dr-emblem{width:48px;height:48px;flex-basis:48px}
+ #tacticalOpsRoot .dr-unit-metrics span{font-size:8px}
+ #tacticalOpsRoot .dr-totals>div{padding-inline:4px}
+ #tacticalOpsRoot .dr-totals>div+div{padding-left:6px}
+}
+`;
+const DEFENSE_EMBLEM="/images/tactical_ops/presentation/command_deck/mission_emblems/alpha_emblem_hold_v1_256.webp";
+function DefenseResultEmblem({victory}:{victory:boolean}){
+ return <div className="dr-emblem" aria-hidden="true">{victory?<Shield size={29}/>:<Swords size={29}/>}<img src={DEFENSE_EMBLEM} alt="" width={55} height={55} decoding="async" onError={e=>{e.currentTarget.hidden=true;e.currentTarget.style.display="none";}}/></div>;
+}
 const fmt=(n:number)=>n.toLocaleString("en-US");
 function classifyCasts(casts:Record<string,number>){
  let control=0,support=0,offense=0;
@@ -90,7 +132,7 @@ export function DefenseResultsExperience({view,kit,integrityMax,label,progress,p
  const remainingPct=Math.max(0,Math.min(100,view.integrity/integrityMax*100));
  return <section className="dr-screen" data-outcome={victory?"victory":"defeat"} aria-label="Squad Defense debrief"><style>{RENAISSANCE_DEBRIEF_CSS}</style>
   <header className="dr-head">
-   <div className="dr-emblem">{victory?<Shield aria-hidden="true" size={29}/>:<Swords aria-hidden="true" size={29}/>}</div>
+   <DefenseResultEmblem victory={victory}/>
    <div className="dr-title"><span className="dr-kicker">{progress?("STAGE "+progress.stage+"/"+(progress.endless?"∞":progress.total)+" · "+progress.name+(progress.chapter?" · "+progress.chapter:"")):label}</span><h2>{title}</h2><p>{victory?"Relay defended":view.integrity<=0?"Relay breached":(view.reason??"Operation ended")} · {(view.elapsedMs/1000).toFixed(1)}s</p></div>
   </header>
   {progress?<div className="dr-score">
@@ -140,4 +182,26 @@ export function DefenseResultsExperience({view,kit,integrityMax,label,progress,p
   {fullGame&&secondary?<a className="dr-full-game" href="https://app.alphahusky.win" target="_blank" rel="noopener noreferrer">Explore the full Alpha Husky <ArrowRight aria-hidden="true" size={13}/></a>:null}
   <small className="dr-foot">{fullGame?"No sign-in or wallet required.":"Session only · No rewards or account progress."}</small>
  </section>
+}
+
+
+/** Turn-based training has its own existing rules and actions; this component
+ * only shares the debrief presentation with real-time defense. */
+export function RelaySiegeDebrief({view,primary,retry,swap,secondary}:{view:RelaySiegeView;primary?:Action;retry:Action;swap:Action;secondary:Action}){
+ const victory=view.status==="VICTORY";
+ const standing=view.battle.units.filter(u=>u.team==="ally"&&!u.defeated).length;
+ const survivors=view.battle.units.filter(u=>u.team==="ally").length;
+ const next=primary??retry;
+ return <section className="dr-screen" data-outcome={victory?"victory":"defeat"} aria-label="Relay Siege debrief"><style>{RENAISSANCE_DEBRIEF_CSS}</style>
+   <header className="dr-head"><DefenseResultEmblem victory={victory}/><div className="dr-title"><span className="dr-kicker">{view.skillTraining?"SPECIALIZATION TRAINING":"TRAINING"} · TURN BASED</span><h2>{victory?"RELAY SECURED":"RELAY DEFENSE LOST"}</h2><p>{victory?"Relay defended":view.integrity<=0?"Relay breached":"Operation ended"}</p></div></header>
+   <div className="dr-totals">
+    <div><span><Shield aria-hidden="true"/> RELAY</span><strong>{view.integrity}<small>/2</small></strong><div className="dr-track"><i style={{width:(view.integrity/2*100)+"%"}}/></div></div>
+    <div><span><Crosshair aria-hidden="true"/> STOPPED</span><strong>{view.stopped}<small>/3</small></strong><div className="dr-track"><i style={{width:(view.stopped/3*100)+"%"}}/></div></div>
+    <div><span><Swords aria-hidden="true"/> BREACHES</span><strong className={view.breaches?"dr-loss":""}>{view.breaches}</strong></div>
+   </div>
+   <div className="dr-actions dr-primary-action"><button className="t-btn t-btn-primary dr-continue" disabled={next.disabled} onClick={next.onClick}>{next.label}<ArrowRight size={19} aria-hidden="true"/></button></div>
+   <div className="dr-totals" aria-label="Squad condition"><div><span><Users aria-hidden="true"/> STANDING</span><strong>{standing}<small>/{survivors}</small></strong></div><div><span><Heart aria-hidden="true"/> DAMAGE TAKEN</span><strong>{fmt(view.battle.damageTaken)}</strong></div></div>
+   <div className="dr-actions dr-secondary-actions">{primary?<button className="t-btn dr-secondary" onClick={retry.onClick} disabled={retry.disabled}>{retry.label}</button>:null}<button className="t-btn dr-secondary" onClick={swap.onClick} disabled={swap.disabled}>{swap.label}</button><button className="t-btn dr-secondary" onClick={secondary.onClick} disabled={secondary.disabled}>{secondary.label}</button></div>
+   <p className="dr-legacy-note">Session only · No rewards or account progress.</p>
+ </section>;
 }

@@ -34,16 +34,18 @@ export function specializationLayout(heroId:HeroId, talents:AtlasNode[]=ATLAS_CA
  // Alternatives remain in their real action family. Each edge represents an
  // authored prerequisite, not a decorative skill invented by the layout.
  const variants=permanent?PERMANENT_SKILL_VARIANTS.filter(v=>v.owner===heroId&&(wave2||!WAVE2_IDS.has(v.id))):[];
- const pathOffset=variants.length?(heroId==='alpha'?340:230):heroId==='alpha'?180:0;
+ const pathOffset=variants.length?(heroId==='alpha'?245:200):heroId==='alpha'?180:0;
  variants.forEach((v,i)=>{
   const col=HERO_SKILLS[heroId].indexOf(v.baseId);
   const peers=variants.filter(other=>other.slot===v.slot);
   const row=peers.indexOf(v);
-  const x=compact?60+Math.max(0,col)*120:180+Math.max(0,col)*200;
+  const x=heroId==="alpha"&&peers.length>1
+   ?(compact?116+row*94:290+row*180)
+   :(compact?60+Math.max(0,col)*120:180+Math.max(0,col)*200);
   // The Spirit Link alternative proof can come from Mastery; its visible rank
   // route is only an optional prerequisite. Inspector states the exact OR.
   nodes.push({id:v.id,permanent:v.id,skillId:v.id,title:v.name,family:"mutation",x,
-    y:500+row*104,requires:[v.baseId+":"+v.rank],description:v.desc,cost:0});
+    y:heroId==='alpha'&&peers.length>1?500:heroId==='alpha'?520:500+row*104,requires:[v.baseId+":"+v.rank],description:v.desc,cost:0});
  });
  HERO_PATHS[heroId].forEach((path,i)=>{
   const x=compact?90+i*180:190+i*380;
@@ -72,22 +74,37 @@ export function specializationLayout(heroId:HeroId, talents:AtlasNode[]=ATLAS_CA
  if(heroId==='alpha')for(const [i,id,skill,variant,title,desc] of [
   [0,'blood-scent-v1','alpha-rend','blood','Blood Scent','Once per fight: STRIKE on a bleeding target reduces an active REND cooldown by one.'],
   [1,'pack-link-v1','alpha-howl','link','Pack Link','Once per fight: HOWL grants adjacent teammates 25% GUARD until their next turn.']
- ] as const)nodes.push({id,skillId:skill,variant,title,description:desc,family:'synergy',x:compact?(i===0?180:300):(i===0?380:580),y:variants.length?(i===0?708:604):500,requires:[skill+':1'],cost:1});
+ ] as const)nodes.push({id,skillId:skill,variant,title,description:desc,family:'synergy',x:compact?(i===0?150:270):(i===0?335:535),y:variants.length?630:500,requires:[skill+':1'],cost:1});
  if(heroId==='ally-02')for(const [i,variant,title,desc] of [
   [0,'heavy','Heavy Lunge','Existing concentrated LUNGE. Uses its accepted sidegrade and mastery.'],
   [1,'wide','Wide Lunge','Replaces LUNGE with a 1.00× area attack. Geometry follows the accepted sidegrade.']
  ] as const)nodes.push({id:'variant:'+variant,skillId:'u02-burst',variant,title,description:desc,family:'mutation',discipline:'pursuer',x:compact?90+i*180:190+i*380,y,requires:['u02-burst:1','atlas:doctrine:pursuer'],cost:0});
  return nodes;
 }
-function doctrinePath(p:Node,n:Node,width:number){
- const x=n.x<width/2?9:width-9;
- return `M ${p.x} ${p.y} C ${p.x} ${p.y+60}, ${x} ${p.y+50}, ${x} ${p.y+100} L ${x} ${n.y-45} Q ${x} ${n.y} ${n.x} ${n.y}`;
+/** Geometry is presentation only. Every edge still comes from authored requires. */
+function treeEdge(p:Node,n:Node,width:number):string {
+ const dx=n.x-p.x,dy=n.y-p.y;
+ const end=n.y-24;
+ if(p.family==="core"&&n.family==="doctrine"){
+   const x=n.x<width/2?11:width-11;
+   return `M ${p.x} ${p.y+40} C ${p.x} ${p.y+60}, ${x} ${p.y+60}, ${x} ${p.y+112} L ${x} ${n.y-54} Q ${x} ${n.y-30} ${n.x} ${end}`;
+ }
+ // A prerequisite does not pass through the intervening rank icon. A
+ // distinct branch around that icon represents the actual direct rank-I edge.
+ if(p.rank===1&&n.rank===undefined&&dy>150){
+   const side=dx<0?-1:dx>0?1:n.x>=width/2?1:-1;
+   const branchX=p.x+side*45;
+   return `M ${p.x} ${p.y+26} C ${branchX} ${p.y+44}, ${branchX} ${p.y+48}, ${branchX} ${p.y+76} L ${branchX} ${n.y-54} Q ${branchX} ${n.y-35} ${n.x} ${end}`;
+ }
+ const start=p.y+(p.family==="core"?44:24);
+ const mid=start+(end-start)*.5;
+ return `M ${p.x} ${start} C ${p.x} ${mid}, ${n.x} ${mid}, ${n.x} ${end}`;
 }
 export function SpecializationAtlas(props:Props){
  const progression=useBattleStore(s=>s.progression);
  return progression?.signalAtlasV3 ? <NetworkAtlas {...props}/> : <LegacySignalAtlas {...props}/>;
 }
-function AtlasPortrait({id}:{id:HeroId}){return <CanonicalUnitPortrait className="sav3-portrait" unitId={id} fallbackUrl={UNIT_DEFS[id].portrait}/>}
+function AtlasPortrait({id,core=false}:{id:HeroId;core?:boolean}){return <CanonicalUnitPortrait className="sav3-portrait" unitId={id} variant={core?"portrait":"avatar"} fallbackUrl={UNIT_DEFS[id].portrait}/>}
 function NetworkAtlas({onClose,onOpenLoadout,onOpenMastery,onOpenPet,target,initialHero,initialPermanentSkill,embedded=false,readOnly=false}:Props){
  const state=useBattleStore(s=>s.progression)!;
  const permanentProjection=usePermanentSkillProjection(),showPermanent=permanentSkillsEnabled(state),showWave2=state.skillSpecializationsWave2Available===true||permanentProjection?.entries.some(e=>WAVE2_IDS.has(e.skillId))===true;
@@ -241,10 +258,11 @@ function NetworkAtlas({onClose,onOpenLoadout,onOpenMastery,onOpenPet,target,init
      onPointerUp={()=>{drag.current=null;}} onPointerCancel={()=>{drag.current=null;}} onLostPointerCapture={()=>{drag.current=null;}}>
      <div className="sav3-map-space" style={{width:mapWidth*scale,height:mapHeight*scale}}><div className={`sav3-map ${compact?"compact":""}`} style={{width:mapWidth,height:mapHeight,transform:`scale(${scale})`}}>
        <div className="sav3-world-art" aria-hidden="true"/>
-       <svg width={mapWidth} height={mapHeight} aria-hidden="true">{nodes.flatMap(n=>n.requires.map(id=>{const p=nodes.find(p=>p.id===id);return p?<path key={n.id+id} d={p.family==="core"&&n.family==="doctrine"?doctrinePath(p,n,mapWidth):`M ${p.x} ${p.y} C ${p.x} ${(p.y+n.y)/2}, ${n.x} ${(p.y+n.y)/2}, ${n.x} ${n.y}`} className={`${owned(n)&&owned(p)?'owned':statusFor(n)==='available'&&owned(p)?'available':''} ${route.has(n.id)&&route.has(id)?'route':''} ${acquired===n.id&&owned(n)?'acquired':''}`}/>:null;}))}</svg>
-       {nodes.map(n=>{const st=statusFor(n);return <button key={n.id} data-atlas-node={n.id} className={`sav3-node ${n.family} ${st} ${isEquipped(n)?'is-equipped':''} ${selected===n.id?'selected':''} ${route.has(n.id)?'route-node':''} ${acquired===n.id&&owned(n)?'acquired':''}`} style={{left:n.x,top:n.y,backgroundImage:`url("${root+(n.family==='core'?'frames/atlas_combat_core_bezel_v2.webp':'frames/atlas_node_'+familyFile[n.family]+'_v1.webp')}")`} as CSSProperties}
+       <div className="sav3-doctrine-heading" style={{top:Math.min(...nodes.filter(n=>n.family==="doctrine").map(n=>n.y))-62}}>Disciplines &amp; talents</div>
+       <svg width={mapWidth} height={mapHeight} aria-hidden="true">{nodes.flatMap(n=>n.requires.map(id=>{const p=nodes.find(p=>p.id===id);return p?<path key={n.id+id} d={treeEdge(p,n,mapWidth)} className={`${p.family==='core'&&n.family==='doctrine'?'doctrine-trunk ':''}${n.y-p.y>250&&!n.permanent?'far-link ':''}${owned(n)&&owned(p)?'owned':statusFor(n)==='available'&&owned(p)?'available':''} ${route.has(n.id)&&route.has(id)?'route':''} ${acquired===n.id&&owned(n)?'acquired':''}`}/>:null;}))}</svg>
+       {nodes.map(n=>{const st=statusFor(n);return <button key={n.id} data-atlas-node={n.id} data-atlas-family={n.family} className={`sav3-node ${n.family} ${st} ${isEquipped(n)?'is-equipped':''} ${selected===n.id?'selected':''} ${route.has(n.id)?'route-node':''} ${acquired===n.id&&owned(n)?'acquired':''}`} style={{left:n.x,top:n.y,backgroundImage:`url("${root+(n.family==='core'?'frames/atlas_combat_core_bezel_v2.webp':'frames/atlas_node_'+familyFile[n.family]+'_v1.webp')}")`} as CSSProperties}
         aria-label={`${n.title}: ${isEquipped(n)?"EQUIPPED":reason(n)}`} aria-pressed={selected===n.id} onClick={()=>inspect(n)}>
-        <>{n.family==="core"?<AtlasPortrait id={heroId}/>:<img src={picture(n)} alt="" onError={e=>{e.currentTarget.hidden=true;}}/>}<span className="sav3-node-title">{n.family==="core"?"Combat Core":n.family==="mutation"?n.title.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()):n.title}</span></>
+        <>{n.family==="core"?<AtlasPortrait id={heroId} core/>:<img src={picture(n)} alt="" onError={e=>{e.currentTarget.hidden=true;}}/>}<span className="sav3-node-title">{n.family==="core"?"Combat Core":n.family==="mutation"?n.title.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()):n.title}</span></>
         {n.rank!==undefined&&n.rank>0&&<b className="sav3-rank" aria-hidden="true">{n.rank===1?'I':'II'}</b>}
         <i className="sav3-node-state" aria-hidden="true">{isEquipped(n)?'◆':owned(n)?'✓':st==='available'?(n.cost?`+${n.cost}`:'+'):<svg viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="7" rx="1.4"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>}</i></button>;})}
      </div></div>

@@ -269,3 +269,56 @@
 }
 #tacticalOpsRoot .ssm .ssm-direct-close{min-width:44px;width:44px;min-height:44px;display:grid;place-items:center;flex:0 0 44px}
 #tacticalOpsRoot .ssm-row-skills:has(>button:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+
+/* Interface Renaissance V2 — character-led crew, no additional state or effects. */
+#tacticalOpsRoot .ssm{gap:12px;color:#eee7d7}
+#tacticalOpsRoot .ssm-head{align-items:end;border-bottom:1px solid #97754b5c;padding:6px 0 12px}
+#tacticalOpsRoot .ssm-title-copy .ssm-kicker{font-size:10px;letter-spacing:.22em;color:#b69b72}
+#tacticalOpsRoot .ssm-title-copy h2{font-size:30px;line-height:1;color:#eee7d7}
+#tacticalOpsRoot .ssm-tabs{display:flex;border:none;border-bottom:1px solid #3e4b4e;background:transparent;gap:8px}
+#tacticalOpsRoot .ssm-tabs button{flex:1;border:0;border-bottom:2px solid transparent;background:transparent;color:#abb9bf;border-radius:0;font-size:11px;min-height:44px}
+#tacticalOpsRoot .ssm-tabs button[aria-pressed=true]{border-color:#79dbe1;background:linear-gradient(to top,#79dbe119,transparent);color:#e7e9df}
+#tacticalOpsRoot .ssm-section-label strong{font-weight:600;font-size:11px;letter-spacing:.12em}
+#tacticalOpsRoot .ssm[data-manager-view=loadout] .ssm-roster{gap:10px}
+#tacticalOpsRoot .ssm[data-manager-view=loadout] .ssm-roster-row{position:relative;gap:6px;background:linear-gradient(160deg,#1a2a32,#111d25 70%);border:1px solid #536263;border-radius:6px;padding:0 5px 7px;overflow:hidden;box-shadow:none}
+#tacticalOpsRoot .ssm[data-manager-view=loadout] .ssm-roster-row[data-selected=true]{border-color:#b18d58;background:linear-gradient(160deg,#23373f,#111d25 73%);box-shadow:inset 0 0 0 1px #e5bd7c22}
+#tacticalOpsRoot .ssm[data-manager-view=loadout] .ssm-roster-row .ssm-roster-member{isolation:isolate;position:relative;margin:0 -5px;display:block;text-align:left;overflow:hidden;min-height:144px;padding:0;border:0;border-bottom:1px solid #846b494f;border-radius:0;background:radial-gradient(ellipse at 50% 20%,#365057,#111d25 75%)}
+#tacticalOpsRoot .ssm[data-manager-view=loadout] .ssm-roster-row .ssm-portrait{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0;aspect-ratio:auto;background:none;z-index:-2}
+#tacticalOpsRoot .ssm[data-manager-view=loadout] .ssm-roster-member img{height:100%;width:100%;object-fit:cover;object-position:center 27%}
+#tacticalOpsRoot .ssm[data-manager-view=loadout] .ssm-roster-member:after{content:"";position:absolute;inset:25% 0 0;background:linear-gradient(0deg,#101c25 5%,#111e28c9 28%,transparent 80%);z-index:-1;pointer-events:none}
+#tacticalOpsRoot .ssm[data-manager-view=loadout] .ssm-member-copy{position:absolute;bottom:8px;left:9px;right:9px;gap:2px;z-index:0}
+#tacticalOpsRoot .ssm[data-manager-view=loadout] .ssm-member-copy strong{font-size:18px;font-weight:800;line-height:1.05;color:#f1e9d7;text-transform:none;text-shadow:0 1px 4px #071019}
+#tacticalOpsRoot .ssm[data-manager-view=loadout] .ssm-member-copy small{font-size:10px;line-height:1.15;color:#d8e4e5}
+#tacticalOpsRoot .ssm-picked-mark{position:absolute;right:7px;top:7px;display:grid;place-items:center;width:25px;height:25px;color:#f0c676;background:#14222a;border:1px solid #d5b77e;border-radius:50%;z-index:1}
+#tacticalOpsRoot .ssm-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#tacticalOpsRoot .ssm[data-manager-view=loadout] .ssm-row-skills{gap:1px}
+#tacticalOpsRoot .ssm[data-manager-view=loadout] .ssm-row-skills button{min-height:70px;background:none;border:1px solid transparent;border-radius:5px;gap:2px;padding:3px 0;color:#e5eced}
+#tacticalOpsRoot .ssm[data-manager-view=loadout] .ssm-row-skills button[aria-pressed=true]{border-color:#e7bc7a;background:#79dbe110}
+#tacticalOpsRoot .ssm[data-manager-view=loadout] .ssm-row-skills button>img,#tacticalOpsRoot .ssm[data-manager-view=loadout] .ssm-row-skills button>svg{width:35px;height:35px;padding:3px;border:1px solid #886f4c;border-radius:50%;background:#111e28;object-fit:contain}
+#tacticalOpsRoot .ssm[data-manager-view=loadout] .ssm-row-skills button>small{font-size:9px;line-height:1;color:#9cb0b9}
+#tacticalOpsRoot .ssm[data-manager-view=loadout] .ssm-slot-name{font-size:10px;line-height:1.1;white-space:normal;word-break:normal;color:#eee7d7}
+#tacticalOpsRoot .ssm-build-caption{display:flex;gap:6px;align-items:center;padding:2px 0 6px;color:#b2c3c7;font-size:11px;border-bottom:1px solid #3e4b4e}
+#tacticalOpsRoot .ssm-build-caption svg{color:#e1b978;flex:none}
+#tacticalOpsRoot .ssm-unit{padding:0;border:0}
+#tacticalOpsRoot .ssm-direct{position:relative;border-color:#97754b;background:linear-gradient(#1b303a,#0d1922);padding:10px 8px;box-shadow:0 6px 22px #0610185c}
+#tacticalOpsRoot .ssm-direct-label strong{font-size:14px}
+#tacticalOpsRoot .ssm-direct-choice{border:none;border-bottom:1px solid #3a4a4a;border-radius:0;background:transparent}
+#tacticalOpsRoot .ssm-direct-choice[aria-pressed=true]{border:1px solid #c3a06a;border-radius:5px;background:#21383e}
+#tacticalOpsRoot .ssm-direct-choice-wrap{gap:0}
+#tacticalOpsRoot .ssm-unlock-link{background:none;border:0;border-bottom:1px solid #b18d5855;color:#f0c676;border-radius:0}
+#tacticalOpsRoot .ssm-direct-compare>button{background:linear-gradient(#dfbf80,#a9844e);color:#101c20}
+#tacticalOpsRoot .ssm :is(.ssm-detail-drawer,.ssm-stats-drawer){background:#111e28;border:0;border-bottom:1px solid #3e4b4e;border-radius:0;padding:0 4px}
+#tacticalOpsRoot .ssm[data-manager-view=mastery] .ssm-picked-mark{display:none}
+@media(max-width:379px){
+ #tacticalOpsRoot .ssm[data-manager-view=loadout] .ssm-roster-row{padding:0 5px 5px;gap:5px}
+ #tacticalOpsRoot .ssm[data-manager-view=loadout] .ssm-roster-row .ssm-roster-member{min-height:115px;display:flex;align-items:stretch;position:relative}
+ #tacticalOpsRoot .ssm[data-manager-view=loadout] .ssm-roster-row .ssm-portrait{width:47%;height:100%;flex:0 0 47%;inset:0 auto 0 0}
+ #tacticalOpsRoot .ssm[data-manager-view=loadout] .ssm-roster-member:after{inset:0;background:linear-gradient(90deg,transparent 25%,#121f28d9 46%,#121f28 65%)}
+ #tacticalOpsRoot .ssm[data-manager-view=loadout] .ssm-member-copy{position:static;margin:auto 9px auto 49%;gap:4px;flex:1;min-width:0}
+ #tacticalOpsRoot .ssm[data-manager-view=loadout] .ssm-member-copy strong{font-size:19px}
+ #tacticalOpsRoot .ssm[data-manager-view=loadout] .ssm-member-copy small{font-size:12px}
+ #tacticalOpsRoot .ssm[data-manager-view=loadout] .ssm-row-skills button{grid-template-columns:32px minmax(0,1fr);min-height:50px;column-gap:3px;align-content:center;padding:3px 1px}
+ #tacticalOpsRoot .ssm[data-manager-view=loadout] .ssm-row-skills button>img,#tacticalOpsRoot .ssm[data-manager-view=loadout] .ssm-row-skills button>svg{width:32px;height:32px;grid-column:1;grid-row:1/3}
+}
+
+#tacticalOpsRoot .ssm[data-manager-view=loadout] .ssm-roster-member img[data-canonical-unit-portrait=alpha],#tacticalOpsRoot .ssm[data-manager-view=loadout] .ssm-roster-member img[data-canonical-unit-portrait^="pet:"]{object-fit:contain;object-position:center center}
