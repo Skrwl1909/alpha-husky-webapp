@@ -69,6 +69,7 @@ function CareerRoute({view,onStep,selectedPage}:{view:CareerEvolutionView;onStep
       return <li key={id} data-state={step.state} data-milestone={id}>{onStep?<button type="button" aria-label={step.title+" "+step.value+" "+state} aria-pressed={selectedPage===id} title={step.detail} onClick={()=>onStep(id)}>{body}</button>:<div title={step.detail}>{body}</div>}</li>})}
    </ol>
    <small className="t-pm-road-note">Elite / Ascendant reflect existing Expert / Master proofs. Pack Legend is a future title.</small>
+   {view.quality?<div className="t-pm-road-note" aria-label="Confirmed quality service"><strong>Quality service</strong> · {view.quality.qualifiedWeeks} qualified weeks · {view.quality.synergyWeeks} coordinated weeks.<br/>Latest recorded week: {Math.min(3,view.quality.proofCount)}/3 operations · {Math.min(2,view.quality.types.length)}/2 proof types · {Math.min(2,view.quality.families.length)}/2 objective families. {view.quality.qualified?"Qualified":"In progress"}.</div>:null}
  </section>;
 }
 export function PackMasteryPanel({ snapshot, initialId, initialPermanentSkill, onOpenGoal,onSelectUnit,onBrowseFieldOps,embedded=false,readOnly=false }: { snapshot?: PackMastery; initialId?:string;initialPermanentSkill?:PermanentSkillId; onOpenGoal?:(goal:SquadGoal)=>void;onSelectUnit?:(id:string)=>void;onBrowseFieldOps?:()=>void;embedded?:boolean;readOnly?:boolean }) {
@@ -93,7 +94,7 @@ export function PackMasteryPanel({ snapshot, initialId, initialPermanentSkill, o
    savedAdvanced,frameworkName,currentChapter,early,firstUpgrade,nextMilestone,milestoneTitle,repertoire,proofUnlocked,fieldComplete,chapters,pendingMilestone,specialization,trained}=masteryJourney(snapshot||progression?.packMastery,id,petRole)!;
  const role=companionRole(id,pet?.name);
  const recordSource=snapshot??progression?.packMastery,foundationConfirmed=!!recordSource&&Object.hasOwn(recordSource,id);
- const locked=Boolean(snapshot)||companionRunLocked(progression,id);
+ const locked=Boolean(snapshot)||!!progression?.squadDefenseActiveV1||companionRunLocked(progression,id);
  const frameworkAvailable=progression?.fieldOps?.masteryFrameworkAvailable===true;
  const careerAvailable=progression?.fieldOps?.fieldMasteryAvailable===true;
  const missingFamily=(kind==="SHADOW"?["RECOVER","INTERCEPT"]:["HOLD","SURVIVE"]).filter(f=>!cross.has(f));

@@ -1,3 +1,4 @@
+import {memberQuality,type QualityEvidence} from "../data/qualityCareerEvidence";
 /** Isolated P8 preview projector. NOT a writer or admission authority.
  * The six steps organize existing confirmed career fields; a missing field is
  * "unconfirmed", never inferred from a player's screenshot, skills or local run.
@@ -10,7 +11,7 @@ import {veteranComplete,VETERAN_TARGET,OBJECTIVE_FAMILIES} from "../data/veteran
 
 export type CareerStepState="earned"|"current"|"later"|"unconfirmed";
 export type CareerStep={id:string;title:string;value:string;detail:string;state:CareerStepState};
-export type CareerEvolutionView={unitId:string;title:string;steps:CareerStep[];next:string;scope:string;honors:string|null};
+export type CareerEvolutionView={unitId:string;title:string;steps:CareerStep[];next:string;scope:string;honors:string|null;quality?:QualityEvidence};
 const rankText=(v:number|undefined)=>v==null?"Unconfirmed":`Rank ${v}`;
 const step=(id:string,title:string,value:string,detail:string,state:CareerStepState):CareerStep=>({id,title,value,detail,state});
 const stage=(done:boolean,known:boolean,previous:boolean):CareerStepState=>done?"earned":!previous?"later":!known?"unconfirmed":"current";
@@ -36,7 +37,7 @@ export function projectCareer(p:FoundationProgressionState,unitId:string):Career
    step("master","Ascendant",dist==="MASTER"?"Master · recorded":fr?`${fr.proofs.length}/6 proofs`:"Unconfirmed","Six proofs across three objective families.",stage(dist==="MASTER",!!fr,dist==="EXPERT")),
    step("legacy","Pack Legend",f?.careerRecord?`${f.careerRecord.frontsSecured} fronts secured`:"Not recorded","Future title · not granted. Existing account service record only; no Alpha-specific rotations inferred.","later")
   ];
-  return{unitId,title:"Alpha · Commander",steps,next:unlocked?"Build further recognized proofs":"Follow the server-confirmed Commander objective",scope:"Six-stage concept · Commander evidence, not companion Mastery",honors:dist};
+  return{unitId,title:"Alpha · Commander",steps,next:unlocked?"Build further recognized proofs":"Follow the server-confirmed Commander objective",scope:"Six-stage concept · Commander evidence, not companion Mastery",honors:dist,quality:memberQuality(f?.qualityCareerV1,unitId)};
  }
  if(!masteryDef(unitId))return null;
  const petRole=unitId.startsWith("pet:")&&unitId===`pet:${p.equippedPet?.id}`?p.equippedPet?.frameworkRole:undefined;
@@ -56,5 +57,5 @@ export function projectCareer(p:FoundationProgressionState,unitId:string):Career
  ];
  const next=m.record.stage<3?m.milestoneTitle:m.record.stage<4?"Earn Veteran credit":!m.careerUnlocked?"Win missing cross-training family":m.breadth<6?"Complete a distinct eligible Advanced operation":roleKnown&&!m.proofUnlocked?`Earn complementary proofs for ${m.frameworkName}`:roleKnown&&dist!=="MASTER"?"Record the next complementary career proof":"Continue eligible service";
  const honor=serviceKnown?FIELD_RECOGNITION.filter(n=>n<=m.service).at(-1):undefined;
- return{unitId,title:m.kind==="PET"?(p.equippedPet?.name??"Pet")+(petRole?` · ${petRole}`:" · Role unconfirmed"):m.kind,steps,next:has?next:"Refresh confirmed progression",scope:"Six-stage concept · underlying existing earned evidence only",honors:honor?`${honor} service rotations`:null};
+ return{unitId,title:m.kind==="PET"?(p.equippedPet?.name??"Pet")+(petRole?` · ${petRole}`:" · Role unconfirmed"):m.kind,steps,next:has?next:"Refresh confirmed progression",scope:"Six-stage concept · underlying existing earned evidence only",honors:honor?`${honor} service rotations`:null,quality:memberQuality(f?.qualityCareerV1,unitId,petRole)};
 }

@@ -22,7 +22,7 @@ export function chapterName(origin:CheckpointOrigin){return CHAPTERS.find(c=>c.o
  * uses authoritative stage data, and checkpoint availability remains exactly
  * the original session record admission rule.
  */
-export function DefenseChapterMap({record,selected,onSelect,blocked}:{record?:DefenseSessionRecord;selected:CheckpointOrigin;onSelect:(origin:CheckpointOrigin)=>void;blocked:boolean}){
+export function DefenseChapterMap({record,selected,onSelect,blocked,persistent=false}:{persistent?:boolean;record?:DefenseSessionRecord;selected:CheckpointOrigin;onSelect:(origin:CheckpointOrigin)=>void;blocked:boolean}){
   const version=challengeVersion(), count=stageCount();
   const stages=useMemo(()=>CHAPTERS.map(c=>stageFor({version,stageIndex:c.origin,bank:0,best:0},c.origin)),[version]);
   const available=chapterOrigins(record);
@@ -71,6 +71,6 @@ export function DefenseChapterMap({record,selected,onSelect,blocked}:{record?:De
         <rect x={opening.map.relay.c-.3} y={opening.map.relay.r-.3} width=".6" height=".6" fill="currentColor" transform={`rotate(45 ${opening.map.relay.c} ${opening.map.relay.r})`}/>
       </svg>
     </div>:null}
-    <footer className="t-rns-course-foot"><RadioTower aria-hidden="true"/><span>Session checkpoints and scores. No rewards or account progress.</span></footer>
+    <footer className="t-rns-course-foot"><RadioTower aria-hidden="true"/><span>{persistent?"Server-confirmed checkpoints and scores. Rewards only on confirmed receipts.":"Session checkpoints and scores. No rewards or account progress."}</span></footer>
   </section>;
 }

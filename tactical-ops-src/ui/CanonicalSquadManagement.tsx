@@ -159,7 +159,7 @@ type Store=ReturnType<typeof useBattleStore.getState>;
 type ReadSnapshot={roster:PersonalDefense;session:unknown};
 const sessionIdentity=()=>typeof window==="undefined"?null:(window as Window&{__ahAlphaAccountSession?:unknown}).__ahAlphaAccountSession??null;
 function activeRun(s:Store){
- return !!s.progression?.activeRunId||!!unresolvedOperation(s.progression)||!!s.squadDefense||!!s.siegePractice||!!s.lastHowl||!!s.replayRun;
+ return !!s.progression?.squadDefenseActiveV1||!!s.progression?.activeRunId||!!unresolvedOperation(s.progression)||!!s.squadDefense||!!s.siegePractice||!!s.lastHowl||!!s.replayRun;
 }
 function pending(s:Store){
  return s.busy||s.progressionCommitPending||s.kodaSavePending||s.shadowSavePending||s.fieldRendSavePending;

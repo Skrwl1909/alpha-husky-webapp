@@ -320,9 +320,9 @@ export function DefenseSquadDock({session,coverage,wholeCoverage,squadCoverageVi
    </div>:null}
    <div className="sd-actions">
      {setup?<><button type="button" className="t-btn" onClick={()=>useBattleStore.getState().closeSquadDefense()}>BACK</button>
-       {session.personal&&!!session.challenge?.version?<button type="button" className="t-btn" aria-label="Edit build between stages" onClick={()=>useBattleStore.getState().suspendDefenseBuild()}>EDIT BUILD</button>:null}
+       {session.personal&&!!session.challenge?.version&&!session.authority?<button type="button" className="t-btn" aria-label="Edit build between stages" onClick={()=>useBattleStore.getState().suspendDefenseBuild()}>EDIT BUILD</button>:null}
        {training&&relaySiegePracticeEnabled()?<button type="button" className="t-btn" aria-label="TEST IN TURN-BASED PRACTICE" disabled={!skillTrainingEnabled()} onClick={()=>useBattleStore.getState().openTrainingTurnBased()}>TURN-BASED TEST</button>:null}
-       <button type="button" className="t-btn t-btn-primary" disabled={placed!==session.kit.length||!!training&&!skillTrainingEnabled()||defenseTrainingMapBlocked(session)} onClick={()=>{unlockAudio();useBattleStore.getState().startSquadDefense()}}>START DEFENSE</button></>
+       <button type="button" className="t-btn t-btn-primary" disabled={useBattleStore.getState().busy||placed!==session.kit.length||!!training&&!skillTrainingEnabled()||defenseTrainingMapBlocked(session)} onClick={()=>{unlockAudio();useBattleStore.getState().startSquadDefense()}}>START DEFENSE</button></>
        :<><button type="button" className="t-btn" onClick={()=>useBattleStore.getState().closeSquadDefense()}>EXIT</button>{!session.challenge?<button type="button" className="t-btn" onClick={()=>{setDetailsOpen(false);setRosterOpen(false);useBattleStore.getState().redeploySquadDefense();}}>REDEPLOY</button>:null}<button type="button" className="t-btn t-btn-primary" onClick={()=>session.phase==="paused"?useBattleStore.getState().resumeSquadDefense():useBattleStore.getState().pauseSquadDefense()}>{session.phase==="paused"?"RESUME":"PAUSE"}</button></>}
    </div>
  </div>;

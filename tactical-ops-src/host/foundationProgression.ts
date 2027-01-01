@@ -1,3 +1,4 @@
+import {parseQualityCareer,type QualityCareer} from "../data/qualityCareerEvidence";
 import {parsePermanentProjection,parseFrozenPermanentSkills,type PermanentProjection,type FrozenPermanentSkills} from "../data/permanentSkillSpecializations";
 import { parseFramework,FRAMEWORK_PROOFS,parseFieldMasteryOpportunity, type FieldMasteryOpportunity } from "../data/fieldMastery";
 import { atlasCost, ATLAS_CATALOG } from "../data/atlas/rules";
@@ -41,6 +42,9 @@ export interface FoundationProgressionState {
   skillSpecializationsWave2Available?:true;
   tacticalArenaV1?: true;
   personalSquadDefenseV1?: true;
+  squadDefenseAuthorityV1?: true;
+  squadDefenseActiveV1?: true;
+  squadDefenseAuthorityAdmissionsV1?: true;
   campaignC1Preview?: {version:1;activeRunId:string|null};
   operationAuthority?: {version:1;missionIds:string[]};
   activeTacticalProfile?: TacticalProfile;
@@ -86,6 +90,7 @@ export interface FoundationProgressionState {
 }
 
 export interface FieldOpsProgression {
+  qualityCareerV1?: QualityCareer;
   fieldContracts?: FieldContracts;
   firstUpgradeSupplyMissionId?: "field-relay-recovery";
   firstRecoverySupplyMissionId?: "field-relay-recovery";
@@ -333,6 +338,9 @@ export function parseState(raw: unknown): FoundationProgressionState | null {
     ...(value.skillSpecializationsWave2ProtocolVersion===2?{skillSpecializationsWave2ProtocolVersion:2 as const}:{}),
     ...(value.skillSpecializationsWave2Available===true?{skillSpecializationsWave2Available:true as const}:{}),
     ...(value.personalSquadDefenseV1 === true ? {personalSquadDefenseV1:true as const} : {}),
+    ...(value.squadDefenseActiveV1 === true ? {squadDefenseActiveV1:true as const} : {}),
+    ...(value.squadDefenseAuthorityV1 === true ? {squadDefenseAuthorityV1:true as const} : {}),
+    ...(value.squadDefenseAuthorityAdmissionsV1 === true ? {squadDefenseAuthorityAdmissionsV1:true as const} : {}),
     ...(value.packLinkCostV1 === 1 ? { packLinkCostV1: 1 as const } : {}),
     ...(value.bloodScentCostV1 === 1 ? { bloodScentCostV1: 1 as const } : {}),
     ...(value.lungeDoctrineAvailable === true ? { lungeDoctrineAvailable: true } : {}),
@@ -390,6 +398,8 @@ export function parseState(raw: unknown): FoundationProgressionState | null {
     const parsed = parseOperations({ field: { ...field, status: "active", missions: {} } });
     if (!parsed) return null;
     state.fieldOps = { records, activeMissionRun: parsed.field.activeMissionRun, lastCompletedMissionRunId: parsed.field.lastCompletedMissionRunId };
+    const qualityCareer=parseQualityCareer(field.qualityCareerV1);
+    if(qualityCareer)state.fieldOps.qualityCareerV1=qualityCareer;
     if (field.firstUpgradeSupplyMissionId === "field-relay-recovery") state.fieldOps.firstUpgradeSupplyMissionId = field.firstUpgradeSupplyMissionId;
     if (field.firstRecoverySupplyMissionId === "field-relay-recovery") state.fieldOps.firstRecoverySupplyMissionId = field.firstRecoverySupplyMissionId;
     if (field.interceptRevisionAvailable === 2) state.fieldOps.interceptRevisionAvailable = 2;

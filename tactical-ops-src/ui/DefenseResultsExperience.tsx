@@ -1,3 +1,4 @@
+import type {DefenseAuthorityReceipt} from "../host/squadDefenseAuthority";
 import {CanonicalUnitPortrait} from "./PlayerIdentity";
 import type {PlayerIdentity} from "../host/identity";
 /** Read-only debrief for a completed defense. No progression or score writes.
@@ -14,7 +15,7 @@ export type DefenseResultsProgress={stage:number;total:number;cleared:number;nam
 type Action={label:string;onClick:()=>void;disabled?:boolean};
 export type DefenseResultsProps={
  view:RTDefenseView;kit:CombatUnit[];integrityMax:number;label:string;progress?:DefenseResultsProgress;identity?:PlayerIdentity;
- primary:Action;secondary?:Action;checkpoint?:Action;strongholdCheckpoint?:Action;checkpoints?:Action[];fullGame?:boolean;bestLabel?:string;
+ authorityReceipt?:DefenseAuthorityReceipt;primary:Action;secondary?:Action;checkpoint?:Action;strongholdCheckpoint?:Action;checkpoints?:Action[];fullGame?:boolean;bestLabel?:string;
 };
 const RENAISSANCE_DEBRIEF_CSS=`/* Renaissance debrief: single mission report, not a grid of dashboard cards.
    This CSS mounts with the result screen only; no additional simulation observers. */
@@ -123,7 +124,7 @@ function debriefTip(view:RTDefenseView,kit:CombatUnit[]){
  return {title:"Adapt your formation",copy:"Inspect the wave report and move defenders toward the routes with the lowest stop rates."};
 }
 
-export function DefenseResultsExperience({view,kit,integrityMax,label,progress,primary,secondary,checkpoint,strongholdCheckpoint,checkpoints,fullGame,bestLabel="PERSONAL BEST",identity}:DefenseResultsProps){
+export function DefenseResultsExperience({view,kit,integrityMax,label,progress,primary,secondary,checkpoint,strongholdCheckpoint,checkpoints,fullGame,bestLabel="PERSONAL BEST",identity,authorityReceipt}:DefenseResultsProps){
  const victory=view.status==="VICTORY",cleared=victory&&progress?.terminal&&progress.cleared===progress.total;
  const tip=useMemo(()=>debriefTip(view,kit),[view,kit]);
  const [detailsOpen,setDetailsOpen]=useState(false);
@@ -137,7 +138,7 @@ export function DefenseResultsExperience({view,kit,integrityMax,label,progress,p
   </header>
   {progress?<div className="dr-score">
    <div><span>{progress.checkpoint?"CHECKPOINT SCORE":"RUN SCORE"}</span><strong>{fmt(progress.score)}</strong><small>+{fmt(progress.stageScore)} this stage</small></div>
-   <div><span><Award aria-hidden="true" size={13}/> {bestLabel}</span><strong>{fmt(progress.best)}</strong><small>{!fullGame?"Session · ":""}{progress.checkpoint?progress.cleared-(progress.checkpointOrigin??10):progress.cleared}{progress.endless?"":"/"+(progress.checkpoint?progress.total-(progress.checkpointOrigin??10):progress.total)} stages cleared</small></div>
+   <div><span><Award aria-hidden="true" size={13}/> {bestLabel}</span><strong>{fmt(progress.best)}</strong><small>{!fullGame&&!authorityReceipt?"Session · ":""}{progress.checkpoint?progress.cleared-(progress.checkpointOrigin??10):progress.cleared}{progress.endless?"":"/"+(progress.checkpoint?progress.total-(progress.checkpointOrigin??10):progress.total)} stages cleared</small></div>
   </div>:null}
   {progress&&!progress.endless?<div className="dr-progress" aria-label={progress.cleared+" of "+progress.total+" stages cleared"}>{Array.from({length:progress.total},(_,i)=><i key={i} className={progress.checkpoint&&i<(progress.checkpointOrigin??10)?"":i<progress.cleared?"done":i===progress.stage-1&&progress.terminal?"failed":""}/>)}</div>:null}
   <div className="dr-totals">
@@ -145,6 +146,7 @@ export function DefenseResultsExperience({view,kit,integrityMax,label,progress,p
    <div><span><Crosshair aria-hidden="true"/> STOPPED</span><strong>{view.stopped}<small>/{view.total}</small></strong><div className="dr-track"><i style={{width:Math.max(0,Math.min(100,view.stopped/view.total*100))+"%"}}/></div></div>
    <div><span><Swords aria-hidden="true"/> BREACHES</span><strong className={view.breaches?"dr-loss":""}>{view.breaches}</strong><small>{view.breaches?"Relay damage":"Clean defense"}</small></div>
   </div>
+  {authorityReceipt?<aside aria-label="Confirmed rewards" className="dr-tip"><strong>{authorityReceipt.rewardsStatus==="CLAIMED"?"SERVER-CONFIRMED REWARDS":"SERVER-CONFIRMED RESULT"}</strong><p>{authorityReceipt.rewardAmounts.bones||authorityReceipt.rewardAmounts.scrap?("+"+fmt(authorityReceipt.rewardAmounts.bones)+" Bones · +"+fmt(authorityReceipt.rewardAmounts.scrap)+" Scrap"):"No resource reward on this receipt."}{authorityReceipt.firstClear?" · First clear recorded.":""}{authorityReceipt.chapterCompleted?" · Chapter cleared, new checkpoint available.":""}{authorityReceipt.weeklyReward?" · Weekly repeat reward.":""}{authorityReceipt.perfectDefense?" · Perfect Defense achievement.":""}{authorityReceipt.endlessMilestone?" · Endless milestone reached.":""}</p><small>Saved to your account. Mastery changes only when separately confirmed.</small></aside>:null}
   <div className="dr-actions dr-primary-action">
    <button className="t-btn t-btn-primary dr-continue" onClick={primary.onClick} disabled={primary.disabled}>{primary.label}<ArrowRight aria-hidden="true" size={19}/></button>
   </div>
@@ -180,7 +182,7 @@ export function DefenseResultsExperience({view,kit,integrityMax,label,progress,p
    </>:null}
   </details>
   {fullGame&&secondary?<a className="dr-full-game" href="https://app.alphahusky.win" target="_blank" rel="noopener noreferrer">Explore the full Alpha Husky <ArrowRight aria-hidden="true" size={13}/></a>:null}
-  <small className="dr-foot">{fullGame?"No sign-in or wallet required.":"Session only · No rewards or account progress."}</small>
+  <small className="dr-foot">{authorityReceipt?"Server receipt confirmed · Persistent personal campaign":fullGame?"No sign-in or wallet required.":"Session only · No rewards or account progress."}</small>
  </section>
 }
 

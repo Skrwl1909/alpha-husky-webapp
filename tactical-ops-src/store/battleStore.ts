@@ -1,3 +1,4 @@
+import {loadDefenseAuthority,defenseAuthorityScope,sameAuthorityScope,authorityCursor,createAuthorityReplay,admitDefense,settleDefense,confirmedDefenseResult,type DefenseAuthorityState,type DefenseAuthorityStage,type DefenseAuthorityReceipt} from "../host/squadDefenseAuthority";
 import {permanentSkill} from "../data/permanentSkillCatalog";
 import type {SkillSlot} from "../combat/types";
 import {permanentSkillsEnabled,confirmedPermanentAction,permanentProtocol,permanentSelectionAtSlot,permanentSelectedForUnit,type PermanentAction,type PermanentChoice} from "../data/permanentSkillSpecializations";
@@ -119,9 +120,10 @@ function skillTrainingLoanRoster():CombatUnit[]{
   const mystic=withTacticalPetArchetype([{id:def.defId,defId:def.defId,c:0,r:0,unitDef:def}],"mystic")[0].unitDef!;
   return [alpha,cnc,shadow,rtCombatUnit(mystic.defId,mystic,{c:0,r:0})];
 }
-export type SquadDefenseSession={mode:"v1"|"realtime";map?:RTMap;personal?:PersonalDefense;phase:"setup"|"running"|"paused"|"result";placement:RTPlacement;selected:string;skillIndex:number;kit:CombatUnit[];view:DefenseView|RTDefenseView|null;challenge?:DefenseChallengeCursor;training?:SkillTrainingSession;focusCommand?:boolean};
+export type DefenseAuthoritySession={state:DefenseAuthorityState;scope:readonly unknown[];newAttempt:boolean;stage?:DefenseAuthorityStage;receipt?:DefenseAuthorityReceipt;error?:string;settling?:boolean};
+export type SquadDefenseSession={authority?:DefenseAuthoritySession;mode:"v1"|"realtime";map?:RTMap;personal?:PersonalDefense;phase:"setup"|"running"|"paused"|"result";placement:RTPlacement;selected:string;skillIndex:number;kit:CombatUnit[];view:DefenseView|RTDefenseView|null;challenge?:DefenseChallengeCursor;training?:SkillTrainingSession;focusCommand?:boolean};
 /** The optional map is discoverable only inside explicit, unranked skill training. */
-export function defenseTrainingMapAvailable(session?:SquadDefenseSession|null){return typeof window!=="undefined"&&(window as Window&{__AH_SPATIAL_TRAINING_MAP_V1__?:boolean}).__AH_SPATIAL_TRAINING_MAP_V1__!==false&&skillTrainingEnabled()&&session?.mode==="realtime"&&!!session.training&&!session.challenge;}
+export function defenseTrainingMapAvailable(session?:SquadDefenseSession|null){return typeof window!=="undefined"&&(window as Window&{__AH_SPATIAL_TRAINING_MAP_V1__?:boolean}).__AH_SPATIAL_TRAINING_MAP_V1__!==false&&skillTrainingEnabled()&&session?.mode==="realtime"&&!!session.training&&!session.challenge&&!session.authority;}
 export function defenseTrainingMapBlocked(session?:SquadDefenseSession|null){return session?.map?.id===SPATIAL_TRAINING_MAP_ID&&!defenseTrainingMapAvailable(session);}
 export function defenseFocusAvailable(session?:SquadDefenseSession|null){return typeof window!=="undefined"&&(window as Window&{__AH_FOCUS_TARGET_TRAINING_V1__?:boolean}).__AH_FOCUS_TARGET_TRAINING_V1__===true&&skillTrainingEnabled()&&session?.mode==="realtime"&&!!session.training&&!session.personal&&!session.challenge;}
 interface UiBattle {
@@ -162,6 +164,8 @@ interface UiBattle {
   openSquadDefense:()=>void;
   openRealtimeDefense:()=>void;
   openPersonalDefense:(includeSpecializations?:boolean)=>Promise<void>;
+  openAuthorityDefense:(origin:CheckpointOrigin,resume:boolean)=>Promise<void>;
+  confirmAuthorityDefense:()=>Promise<void>;
   selectPersonalSquad:(ids:string[])=>void;
   openSkillTraining:(owned:boolean)=>Promise<void>;
   selectTrainingVariant:(unitId:string,choice?:TrainingVariantId)=>void;
@@ -370,7 +374,7 @@ export const useBattleStore = create<Store>((set, get) => {
   const defenseRecordsCurrent=()=>{const scope=defenseAccountScope();return scope===null?recordScope===null:!!recordScope&&scope[0]===recordScope[0]&&scope[1]===recordScope[1];};
   const syncDefenseRecords=()=>{if(!defenseRecordsCurrent()){recordScope=defenseAccountScope();set({defenseSessionRecords:{}});}};
   const captureDefenseRecord=(session:SquadDefenseSession)=>{
-    if(!session.challenge)return;
+    if(!session.challenge||session.authority)return;
     // Never attribute a suspended/old identity's result to the new scope.
     if(!defenseRecordsCurrent()){syncDefenseRecords();return;}
     const key=session.personal?"personal":"loan",view=session.phase==="result"&&session.view&&"elapsedMs" in session.view?session.view:undefined;
@@ -757,6 +761,7 @@ export const useBattleStore = create<Store>((set, get) => {
   const stepRealtime=()=>{
     const current=get().squadDefense;
     if(current?.mode!=="realtime"||current.phase!=="running"||!localRealtime)return;
+    if(current.authority&&!sameAuthorityScope(current.authority.scope)){get().closeSquadDefense();return;}
     if(typeof document!=="undefined"&&document.hidden){get().pauseSquadDefense();return;}
     try{
       const now=combatStamp();
@@ -802,7 +807,7 @@ export const useBattleStore = create<Store>((set, get) => {
         busy:false,ticker,attackingId:done?null:attack,lastActionSkillId:skill,impactId:impact,impactKey:impact?impactSeq++:get().impactKey,
         combatFx:done?[]:rtFx.map(x=>x.effect),floats:done?[]:rtFloats.map(x=>x.float),consequences:[],pendingContactFxId:null,enemyScene:null,displayHp:{},combatMoment:null});
       if(!reduced&&sound)sfx(sound);
-      if(done){clearRealtimePresentation();sfx(view.status==="VICTORY"?"win":"lose");}
+      if(done){clearRealtimePresentation();if(current.authority)void get().confirmAuthorityDefense();else sfx(view.status==="VICTORY"?"win":"lose");}
       else scheduleRealtime();
     }catch{get().closeSquadDefense();set({progressionError:"Real-time defense interrupted. You may deploy again."});}
   };
@@ -1442,6 +1447,49 @@ export const useBattleStore = create<Store>((set, get) => {
           floats:[],consequences:[],attackingId:null,lastActionSkillId:null,impactId:null,combatMoment:null,s3CombatProof:null,combatFx:[],enemyScene:null,pendingContactFxId:null,displayHp:{}});
       }catch(error){if(g===runGen)set({busy:false,personalDefenseError:personalDefenseErrorMessage(error)});}
     },
+    openAuthorityDefense:async(origin,resume)=>{
+      const initial=get(),scope=defenseAuthorityScope();
+      if(!scope||!initial.progression?.squadDefenseAuthorityV1||!initial.progression.personalSquadDefenseV1||!realtimeDefenseEnabled()||!defenseChallengeEnabled()||challengeVersion()!==6||
+         initial.busy||initial.progressionCommitPending||initial.screen!=="war-table"||initial.squadDefense||initial.siegePractice||
+         initial.progressionStatus!=="ready"||!initial.foundationCompleted||unresolvedOperation(initial.progression)||initial.progression.activeRunId)return;
+      const g=++runGen;set({busy:true,personalDefenseError:null});
+      try{
+        const state=await loadDefenseAuthority(),challenge=authorityCursor(state,origin,resume);
+        if(!sameAuthorityScope(scope)||g!==runGen||get().screen!=="war-table")return;
+        const stage=resume?state.attempt?.stage??undefined:undefined;
+        if(!stage&&get().progression?.squadDefenseAuthorityAdmissionsV1!==true)throw Error("defense_admission_paused");
+        if(state.attempt?.status==="ACTIVE"&&!stage)throw Error("defense_active_run_requires_resume");
+        const replay=stage?createAuthorityReplay(stage,initial.identity):undefined;
+        const personal=replay?.personal??await loadPersonalDefense(initial.identity,2);
+        if(!sameAuthorityScope(scope)||g!==runGen||get().screen!=="war-table")return;
+        if(personal.specializationsPaused||(!stage&&personal.accountRevision!==get().progression?.revision))throw Error("defense_loadout_stale");
+        const map=replay?.map??stageFor(challenge)!.map,kit=replay?.kit??[personal.available[0],personal.available[1],personal.available[3]||personal.available[2]];
+        const placement=replay?.placement??rtBlankPlacement(kit),view=replay?.engine.view()??null,battle=view?.battle??rtSetupBattle(map,placement,kit);
+        const authority:DefenseAuthoritySession={state,scope,newAttempt:!resume,...(stage?{stage}:{})};
+        defensePriorGrid=BATTLEFIELD_VNEXT_PREVIEW;defensePriorIntent=TACTICAL_VNEXT_ENABLED;
+        clearDefenseTimer();recoverView=null;localDefense=null;localRealtime=replay?.engine??null;clearRealtimePresentation();
+        set({squadDefense:{mode:"realtime",map,personal,authority,challenge,phase:stage?"running":"setup",placement,selected:kit[0].id,skillIndex:0,kit,view},
+          screen:"battle",battle,queue:[],threats:[],currentRunKey:REALTIME_DEFENSE_ID,selectedMissionId:REALTIME_DEFENSE_ID,selectedSquadIds:[],
+          activeRulesetVersion:TACTICAL_VNEXT_RULESET,lastHowl:null,chapterMode:false,selectedTrialLevel:null,currentFieldContext:null,busy:false,banner:null,ticker:null,
+          floats:[],consequences:[],attackingId:null,lastActionSkillId:null,impactId:null,combatMoment:null,s3CombatProof:null,combatFx:[],enemyScene:null,pendingContactFxId:null,displayHp:{}});
+        if(stage)scheduleRealtime(true);
+      }catch{if(g===runGen)set({busy:false,personalDefenseError:"Server campaign unavailable. Refresh account and resume your saved stage."});}
+      finally{if(g===runGen&&get().screen==="war-table")set({busy:false});}
+    },
+    confirmAuthorityDefense:async()=>{
+      const current=get().squadDefense,a=current?.authority,view=current?.view;
+      if(!current||current.phase!=="result"||!a?.stage||a.receipt||a.settling||!view||!("elapsedMs" in view)||!sameAuthorityScope(a.scope))return;
+      const g=runGen,stage=a.stage;
+      set({squadDefense:{...current,authority:{...a,settling:true,error:undefined}}});
+      try{
+        const state=await settleDefense(stage.runId),receipt=confirmedDefenseResult(state,stage,view);
+        if(!sameAuthorityScope(a.scope)||g!==runGen||get().squadDefense?.authority?.stage?.runId!==stage.runId)return;
+        const now=get().squadDefense!;
+        set({...(get().progression?{progression:{...get().progression!,squadDefenseActiveV1:undefined}}:{}),squadDefense:{...now,authority:{...now.authority!,state,receipt,settling:false,error:undefined}}});
+        sfx(view.status==="VICTORY"?"win":"lose");
+      }catch{const now=get().squadDefense;if(g===runGen&&now?.authority?.stage?.runId===stage.runId&&sameAuthorityScope(a.scope))
+        set({squadDefense:{...now,authority:{...now.authority,settling:false,error:"Result not confirmed. Retry or return to resume the saved operation."}}});}
+    },
     openSkillTraining:async(owned)=>{
       const before=get();
       if(!skillTrainingEnabled()||!realtimeDefenseEnabled()||before.busy||before.progressionCommitPending||before.squadDefense||before.siegePractice||before.screen!=="war-table")return;
@@ -1502,7 +1550,7 @@ export const useBattleStore = create<Store>((set, get) => {
     selectPersonalSquad:(ids)=>{
       const current=get().squadDefense;
       const roster=current?.training?.available??current?.personal?.available;
-      if(current?.phase!=="setup"||!roster||!current.map||(current.training&&!skillTrainingEnabled())||(current.challenge?.stageIndex??0)>0&&!current.challenge?.version||ids.length!==3||ids[0]!=="alpha"||new Set(ids).size!==3||
+      if(get().busy||current?.phase!=="setup"||!roster||!current.map||(current.training&&!skillTrainingEnabled())||(current.challenge?.stageIndex??0)>0&&!current.challenge?.version||ids.length!==3||ids[0]!=="alpha"||new Set(ids).size!==3||
         !ids.every(id=>roster.some(u=>u.id===id)))return;
       if(ids.every((id,i)=>current.kit[i]?.id===id))return;
       const baseKit=ids.map(id=>roster.find(u=>u.id===id)!);
@@ -1514,7 +1562,7 @@ export const useBattleStore = create<Store>((set, get) => {
     selectDefenseUnit:(id)=>{const current=get().squadDefense;if(current&&current.phase!=="result"&&current.kit.some(u=>u.id===id))set({squadDefense:{...current,selected:id,skillIndex:0}});},
     selectDefenseSkill:(index)=>{const current=get().squadDefense;if(current?.phase==="setup"&&index>=0&&index<(current.kit.find(u=>u.id===current.selected)?.skillIds.length??0))set({squadDefense:{...current,skillIndex:index}});},
     placeDefenseUnit:(c,r)=>{
-      const current=get().squadDefense;if(current?.phase!=="setup")return;
+      const current=get().squadDefense;if(get().busy||current?.phase!=="setup")return;
       const map=current.mode==="realtime"?current.map:undefined;
       if(!(map?rtLegalPlacement(map,current.placement,current.selected,{c,r}):legalPlacement(current.placement as DefensePlacement,current.selected as DefenderId,{c,r})))return;
       const placement={...current.placement,[current.selected]:{c,r}},battle=map?rtSetupBattle(map,placement,current.kit):defenseSetupBattle(placement as DefensePlacement);
@@ -1537,7 +1585,26 @@ export const useBattleStore = create<Store>((set, get) => {
       if(localRealtime.setFocusTarget(id))set({squadDefense:{...current,view:localRealtime.view()}});
     },
     startSquadDefense:()=>{
-      const current=get().squadDefense;if(current?.phase!=="setup"||current.training&&!skillTrainingEnabled()||defenseTrainingMapBlocked(current)||!current.kit.every(u=>current.placement[u.id]))return;
+      const current=get().squadDefense;if(get().busy||current?.phase!=="setup"||current.training&&!skillTrainingEnabled()||defenseTrainingMapBlocked(current)||!current.kit.every(u=>current.placement[u.id]))return;
+      if(current.authority){
+        const a=current.authority,challenge=current.challenge;
+        if(!challenge||!current.personal||!sameAuthorityScope(a.scope)||current.training||current.focusCommand||current.map?.id===SPATIAL_TRAINING_MAP_ID)return;
+        const g=runGen;set({busy:true,ticker:"Confirming deployment…"});
+        void (async()=>{
+          try{
+            const state=await admitDefense(a.state,challenge,current.personal!.accountRevision,current.kit.map(u=>u.id),current.placement,a.newAttempt,createFoundationRequestId("mission-start"));
+            if(g!==runGen||!sameAuthorityScope(a.scope)||get().squadDefense?.authority!==a)return;
+            const stage=state.attempt?.stage;
+            if(!stage||state.attempt?.status!=="ACTIVE"||state.attempt.origin!==(challenge.origin??0)||stage.encounter.stageIndex!==challenge.stageIndex)throw Error("defense_admission_invalid");
+            const replay=createAuthorityReplay(stage,get().identity);
+            localRealtime=replay.engine;clearRealtimePresentation();const view=localRealtime.view();runGen++;
+            set({...(get().progression?{progression:{...get().progression!,squadDefenseActiveV1:true as const}}:{}),squadDefense:{...current,...{personal:replay.personal,map:replay.map,kit:replay.kit,placement:replay.placement},authority:{...a,state,stage,newAttempt:false},phase:"running",view},battle:view.battle,queue:[],busy:false,ticker:null});
+            scheduleRealtime(true);
+          }catch{if(g===runGen)set({ticker:"Deployment not confirmed. Return to campaign to resume or retry."});}
+          finally{if(g===runGen)set({busy:false});}
+        })();
+        return;
+      }
       try{
         if(current.mode==="realtime"&&current.map){
           clearRealtimePresentation();localRealtime=new RealtimeDefense(current.map,current.placement,current.kit,!!current.personal,!!current.focusCommand&&defenseFocusAvailable(current));
@@ -1572,6 +1639,7 @@ export const useBattleStore = create<Store>((set, get) => {
     suspendedDefenseStage:null,
     suspendDefenseBuild:()=>{
       const s=get(),current=s.squadDefense,scope=defenseAccountScope();
+      if(current?.authority)return;
       if(!scope||!current?.personal||current.phase!=="setup"||!current.challenge?.version||!current.map||s.busy||s.progressionCommitPending||unresolvedOperation(s.progression)||s.progression?.activeRunId)return;
       suspendedDefense={challenge:structuredClone(current.challenge),ids:current.kit.map(u=>u.id),scope};
       get().closeSquadDefense();
@@ -1605,6 +1673,7 @@ export const useBattleStore = create<Store>((set, get) => {
     advanceSquadDefenseChallenge:()=>{
       const current=get().squadDefense,view=current?.view;
       if(!defenseChallengeEnabled()||current?.mode!=="realtime"||current.phase!=="result"||!current.challenge||!view||!("elapsedMs" in view)||view.status!=="VICTORY")return;
+      if(current.authority){if(!current.authority.receipt||current.authority.receipt.result?.status!=="VICTORY"||current.authority.state.attempt?.status!=="BETWEEN")return;const o=current.authority.state.attempt.origin;get().closeSquadDefense();void get().openAuthorityDefense(o,true);return;}
       captureDefenseRecord(current);
       const challenge=nextChallengeCursor(current.challenge,view);
       if(!challenge)return;
@@ -1618,6 +1687,7 @@ export const useBattleStore = create<Store>((set, get) => {
     restartSquadDefenseChallenge:(checkpoint=false)=>{
       const current=get().squadDefense,view=current?.view;
       if(!defenseChallengeEnabled()||current?.mode!=="realtime"||current.phase!=="result"||!current.challenge||!view||!("elapsedMs" in view)||view.status==="ACTIVE")return;
+      if(current.authority){if(!current.authority.receipt)return;const o=checkpoint===true?10:checkpoint===false?0:checkpoint;if(!current.authority.state.checkpoints.includes(o))return;get().closeSquadDefense();void get().openAuthorityDefense(o,false);return;}
       const progress=challengeProgress(current.challenge,view);
       if(!progress)return;
       // A new run discards bank; best is scoped to this in-memory practice.
