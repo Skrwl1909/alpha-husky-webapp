@@ -47,9 +47,30 @@ export function destinationFor(model, source) {
   })[source.id] || null;
 }
 
+// A pet's paid adoption and evolution are distinct server offers, not
+// evidence that every pet is purchasable. Keep eligibility at the owned screen.
+export function destinationForOffer(model, offer) {
+  if (!offer || offerStatus(model,offer) !== "Rule documented") return null;
+  const source=model.source(offer.sourceId);
+  if (!source || sourceStatus(model,source) !== "Rule documented") return null;
+  if (source.id==="progress:pets") {
+    if (offer.method==="purchase" && offer.details.petType && offer.details.cost) return "adopt";
+    if (offer.method==="evolution" && offer.details.requiredPet && offer.details.requiredLevel) return "my-pets";
+    return null;
+  }
+  return destinationFor(model,source);
+}
+
+export function acquisitionSummary(model, offers) {
+  const known=offers.filter(o=>offerStatus(model,o)==="Rule documented" &&
+    sourceStatus(model,model.source(o.sourceId))==="Rule documented");
+  const names=[...new Set(known.map(o=>model.source(o.sourceId).name))].sort();
+  return {names,known:known.length};
+}
+
 const destinationLabels = {
   "war-table":"Open War Table", quests:"Open Quest Board",
-  shop:"Open Shop", forge:"Open Forge", "moon-lab":"Open Moon Lab", skins:"Open Skins", badges:"Open Badge Wall"
+  shop:"Open Shop", adopt:"Open Adoption Center", "my-pets":"Open My Pets", forge:"Open Forge", "moon-lab":"Open Moon Lab", skins:"Open Skins", badges:"Open Badge Wall"
 };
 
 export function guideResults(model, {view="rewards",query="",category="all",owned="all"} = {}) {
@@ -146,7 +167,7 @@ function renderOffer(model, o, rewardId, navigate) {
     if (Number.isSafeInteger(d.topRuns)) line(wrap,`Best ${d.topRuns} runs count. Better runs replace weaker ones.`);
     if (d.bonusOnly===true) line(wrap,"Milestone bonus only; does not include base supply.");
   }
-  const dest=destinationFor(model,s);
+  const dest=destinationForOffer(model,o);
   if (dest && navigate && o.status==="conditional" && offerStatus(model,o)==="Rule documented") {
     wrap.append(button(destinationLabels[dest],()=>navigate(dest),"rg-link"));
   }
@@ -203,7 +224,14 @@ function renderRow(model, row, view, navigate) {
     if (row.quantity!==null) bits.push(`Qty ${row.quantity}`);
     else if (ITEM_KINDS.has(row.kind)||COSMETIC_KINDS.has(row.kind)) bits.push(ownership(row));
     main.append(el("small","rg-sub",bits.join(" · ")));
-    summary.append(main,badge(row.status==="preview_only"?"Preview only":offers.length?`${offers.length} route${offers.length===1?"":"s"}`:"Route unverified"));
+    const paths=acquisitionSummary(model,offers);
+    if (paths.names.length && row.status!=="preview_only") {
+      main.append(el("small","rg-sub rg-source-preview",
+        "Source: "+paths.names.slice(0,2).join(" · ")+(paths.names.length>2?` +${paths.names.length-2} more`:"")));
+    }
+    summary.append(main,badge(row.status==="preview_only"?"Preview only":paths.known?"Rule documented":"Route unverified"));
+    // Show documented sources before unavailable / unresolved alternatives.
+    offers=[...offers].sort((a,b)=>Number(offerStatus(model,b)==="Rule documented")-Number(offerStatus(model,a)==="Rule documented"));
   }
   details.append(summary);
   const body=el("div","rg-detail");

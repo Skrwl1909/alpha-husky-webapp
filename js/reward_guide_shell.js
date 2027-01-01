@@ -100,7 +100,13 @@
       await global.ensureSkinsLoaded(api(), global.Telegram?.WebApp, !!global.DBG);
     if (destination === "moon-lab" && typeof global.ensureFortressLoaded === "function")
       await global.ensureFortressLoaded(api(), global.Telegram?.WebApp, !!global.DBG);
+    if (destination === "adopt" && typeof global.ensureAdoptLoaded === "function")
+      await global.ensureAdoptLoaded(api(), global.Telegram?.WebApp, !!global.DBG);
+    if (destination === "my-pets" && typeof global.ensureMyPetsLoaded === "function")
+      await global.ensureMyPetsLoaded(api(), global.Telegram?.WebApp, !!global.DBG);
     switch (destination) {
+      case "adopt": return typeof global.Adopt?.open === "function" ? () => global.Adopt.open() : null;
+      case "my-pets": return typeof global.MyPets?.open === "function" ? () => global.MyPets.open() : null;
       case "moon-lab": return typeof global.Fortress?.open === "function" ? () => global.Fortress.open() : null;
       case "war-table": return typeof global.TacticalOps?.open === "function" ? () => global.TacticalOps.open() : null;
       case "quests": return typeof global.Quests?.open === "function" ? () => global.Quests.open() : null;
@@ -136,7 +142,7 @@
     if (!isCurrent(s)) return;
     renderStatus("Loading Reward Guide…");
     try {
-      const { mountRewardGuide } = await import("/js/reward_guide_v1.js?v=campaign-replay-p2-loot-authority-v1");
+      const { mountRewardGuide } = await import("/js/reward_guide_v1.js?v=campaign-replay-p2-loot-authority-v1-acquisition-pet-routes-v1");
       if (!isCurrent(s)) return;
       s.dispose = mountRewardGuide(host, {
         apiPost: (path, body) => read(s, path, body),
