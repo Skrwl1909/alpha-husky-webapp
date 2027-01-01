@@ -1013,6 +1013,51 @@
         .ah-forge-impact-hero{gap:9px}
         .ah-forge-impact-verified{font-size:8px;letter-spacing:.03em}
       }
+      /* Shared rarity mark and existing Forge art; upgrade bench only. */
+      #ahForgeBack .ah-forge-head { gap:0; border-bottom:1px solid rgba(183,157,110,.28) }
+      #ahForgeBack .ah-forge-eyebrow { letter-spacing:.08em; font-size:10px }
+      #ahForgeBack .ah-forge-title { font-size:24px }
+      #ahForgeBack .ah-forge-tabs { padding:4px 12px 6px;gap:4px }
+      #ahForgeBack .ah-head-top { justify-content:flex-start;gap:7px }
+      #ahForgeBack .ah-forge-back { padding:0 4px; }
+      #ahForgeBack .ah-forge-head .ah-head-copy { padding:0; }
+      #ahForgeBack .ah-forge.is-upgrade .ah-gear-block { margin-bottom:5px }
+      #ahForgeBack .ah-forge.is-upgrade .ah-gear-tile .ah-ico { width:40px;height:40px; }
+      #ahForgeBack .ah-forge.is-upgrade .ah-forge-dock { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 8px; }
+      #ahForgeBack .ah-forge.is-upgrade .ah-forge-dock .ah-upgrade-cta { grid-column:1/-1 }
+      #ahForgeBack .ah-forge.is-upgrade .ah-dock-materials { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:3px 7px; font-size:11px; color:#dccaa6; }
+      #ahForgeBack .ah-forge.is-upgrade .ah-dock-materials span { min-width:0; }
+      #ahForgeBack .ah-forge.is-upgrade .ah-crystal-slot { grid-column:1/-1; min-height:44px; }
+      #ahForgeBack .ah-forge-tab { border-radius:4px; letter-spacing:.04em }
+      #ahForgeBack .ah-forge-bal { display:flex;gap:0;background:none; border:none; padding:0 2px 7px;box-shadow:none;border-bottom:1px solid rgba(183,157,110,.22) }
+      #ahForgeBack .ah-forge-bal .ah-res { min-width:0; flex:1;border:0;background:none;box-shadow:none;border-radius:0;padding:3px 4px; }
+      #ahForgeBack .ah-forge-bal .ah-res + .ah-res { border-inline-start:1px solid rgba(183,157,110,.22); }
+      #ahForgeBack .ah-forge.is-upgrade .ah-gear-block .ah-kicker { font-size:11px; letter-spacing:.06em }
+      #ahForgeBack .ah-forge.is-upgrade .ah-gear-tile { border-radius:4px; min-height:44px }
+      #ahForgeBack .ah-forge.is-upgrade .ah-stage { display:block;padding:0; border-inline:0;border-block:1px solid rgba(183,157,110,.43);border-radius:0;background:#16191a;box-shadow:none;margin-bottom:9px; }
+      #ahForgeBack .ah-forge.is-upgrade .ah-stage-art { height:clamp(126px, 39vw, 164px); min-height:0;border:0;border-radius:0; background:radial-gradient(ellipse at 50% 87%,rgba(148,83,36,.66),transparent 53%),linear-gradient(#102128,#181b1a); }
+      #ahForgeBack .ah-forge.is-upgrade .ah-stage-art::before { opacity:.28; background-size:115px auto,auto; background-position:center 92%,left top; }
+      #ahForgeBack .ah-forge.is-upgrade .ah-stage-ico { height:clamp(112px,35vw,154px);width:clamp(112px,35vw,154px);max-width:none;max-height:none; }
+      #ahForgeBack .ah-forge.is-upgrade .ah-stage-info { padding:8px 10px 9px; gap:4px }
+      #ahForgeBack .ah-forge.is-upgrade .ah-stage-cat { font-size:10px; letter-spacing:.07em }
+      #ahForgeBack .ah-forge.is-upgrade .ah-stage-name { font-size:18px;line-height:1.22; font-family:var(--ah-display); font-weight:700 }
+      #ahForgeBack .ah-forge.is-upgrade .ah-stage-meta { align-items:center; justify-content:space-between }
+      #ahForgeBack .ah-forge.is-upgrade .ah-lvl { display:flex;border:0;border-top:1px solid rgba(183,157,110,.19);background:none;border-radius:0;padding:6px 0 1px;justify-content:center; }
+      #ahForgeBack .ah-forge.is-upgrade .ah-lvl .to { font-size:15px }
+      #ahForgeBack .ah-forge.is-upgrade .ah-stat-row { padding:4px 0; }
+      #ahForgeBack .ah-forge.is-upgrade .ah-cost { border:0;background:none;border-radius:0;padding:4px 1px 8px;border-top:1px solid rgba(183,157,110,.34) }
+      #ahForgeBack .ah-forge.is-upgrade .ah-cost-grid { display:grid;grid-template-columns:1fr;gap:3px }
+      #ahForgeBack .ah-forge.is-upgrade .ah-cost-cell { display:grid;grid-template-columns:minmax(70px,1fr) auto;align-items:center;gap:2px 8px;padding:4px 2px;border:0;border-bottom:1px solid rgba(183,157,110,.12);border-radius:0;background:none }
+      #ahForgeBack .ah-forge.is-upgrade .ah-cost-cell .lab { letter-spacing:0;font-size:12px }
+      #ahForgeBack .ah-forge.is-upgrade .ah-cost-cell .val { font-size:13px; }
+      #ahForgeBack .ah-forge.is-upgrade .ah-cost-cell .val small { color:var(--ah-dim);font-size:10px }
+      #ahForgeBack .ah-forge.is-upgrade .ah-mat-progress { grid-column:1/-1;width:100%;height:3px;accent-color:#a9b7b0;background:#2b3030 }
+      #ahForgeBack .ah-forge.is-upgrade .ah-mat-progress::-webkit-progress-bar { background:#2b3030 }
+      #ahForgeBack .ah-forge.is-upgrade .ah-mat-progress::-webkit-progress-value { background:#adbdac }
+      #ahForgeBack .ah-forge.is-upgrade .is-missing .ah-mat-progress::-webkit-progress-value { background:#cd9468 }
+      #ahForgeBack .ah-forge.is-upgrade .ah-source-buttons { display:flex; gap:6px;flex-wrap:wrap }
+      #ahForgeBack .ah-forge.is-upgrade .ah-source-buttons button { flex:1 1 auto; min-height:44px;color:#efd2a0;background:#242c2c;border:1px solid rgba(183,157,110,.38);border-radius:4px;font-weight:700;padding:4px 7px }
+      #ahForgeBack .ah-forge.is-upgrade .ah-upgrade-cta { border-radius:4px; min-height:48px }
       @media (prefers-reduced-motion: reduce){
         .ah-forge *, .ah-forge *::before, .ah-forge *::after{ transition:none !important; animation:none !important; }
       }
@@ -1165,6 +1210,7 @@
   let _lastForgePrestige = null;
   let _prestigeRevealQueued = false;
   let _lastForgeProof = null; // Only after accepted upgrade and fresh Forge state.
+  let _inventoryNeedsRefresh = false;
   let _forgeRevealQueued = false; // One visual impact per confirmed upgrade; not on redraw/reopen.
   let _useIceCrystal = false;
 
@@ -1430,6 +1476,7 @@
           throw Error("Upgrade receipt is unavailable. Retry this same upgrade to confirm it.");
         }
         accepted = true;
+        _inventoryNeedsRefresh = true;
         if (versioned) _versionedForgePending = null;
         _lastForgePrestige = window.PrestigeExpansionV1?.forge(response, operation, it.slot, it.key) || null;
         _prestigeRevealQueued = !!_lastForgePrestige;
@@ -1487,7 +1534,7 @@
     if (!showCrystal || !crystalCanUse) _useIceCrystal = false;
 
     const selector = el("div", "ah-gear-block");
-    selector.appendChild(el("div", "ah-kicker", "Select Gear"));
+    selector.appendChild(el("div", "ah-kicker", "Equipped gear"));
     const row = el("div", "ah-gear-row");
     const prevBtn = el("button", "ah-gear-arrow", "‹");
     prevBtn.type = "button";
@@ -1558,16 +1605,16 @@
         <div class="ah-stage-ico ${rarityClass(rKey)}" id="ah-detail-ico"></div>
       </div>
       <div class="ah-stage-info">
-        <div class="ah-stage-cat">◈ ${esc(slotCaption(selected))}</div>
+        <div class="ah-stage-cat">${esc(slotCaption(selected))}</div>
         <div class="ah-stage-name">${esc(selected.name || selected.slotLabel || "Item")}</div>
         <div class="ah-stage-meta">
           <span class="ah-tag gear-rarity-mark ${rarityClass(rKey)}" data-gear-rarity="${rKey}">${esc(cap(rKey))}</span>
           <span class="ah-starline">★ ${esc(String(Number(selected.stars || 0)))} / ${esc(String(Number(selected.maxStars || 0)))}</span>
         </div>
         <div class="ah-lvl">
-          <span>Lv. ${esc(String(Number(selected.stars || 0)))}</span>
+          <span>Current ★${esc(String(Number(selected.stars || 0)))}</span>
           <span class="ah-stat-arrow">→</span>
-          <span class="to">Lv. ${esc(String(isMaxed ? Number(selected.stars || 0) : nextStars))}</span>
+          <span class="to">${isMaxed ? "Maxed" : "Next ★"+esc(String(nextStars))}</span>
         </div>
         <div class="ah-stats">${renderStatDelta(selected, preview)}</div>
         ${lore ? `<div class="ah-lore">${esc(lore)}</div>` : ""}
@@ -1581,20 +1628,35 @@
     const firstRustfang = selected.key === "rustfang_fangs" && Number(selected.stars) === 1;
     const costBox = el("div", "ah-cost");
     costBox.innerHTML = `
-      <div class="ah-kicker">Upgrade Cost</div>
+      <div class="ah-kicker">Required materials <small style="letter-spacing:0;opacity:.75">· Have / need</small></div>
       ${costRows.length ? `
         <div class="ah-cost-grid">
           ${costRows.map((row) => `
             <div class="ah-cost-cell ${row.ok ? "is-ok" : "is-missing"}">
               <div class="lab"><span class="ah-res-ico">${matIcon(row.asset)}</span> ${esc(row.label)}</div>
-              <div class="val">${esc(fmtNum(row.need))}</div>
+              <div class="val">${esc(fmtNum(row.have))} <small>/ ${esc(fmtNum(row.need))}</small></div>
+              <progress class="ah-mat-progress" max="${esc(String(row.need))}" value="${esc(String(Math.max(0,Math.min(row.have,row.need))))}" aria-label="${esc(row.label)} available ${esc(fmtNum(row.have))} of ${esc(fmtNum(row.need))}"></progress>
             </div>
           `).join("")}
         </div>
       ` : `<div class="ah-small">${isMaxed ? "No further upgrades." : "No upgrade cost exposed for this piece."}</div>`}
       ${miss.length ? `<div class="ah-missing">Missing: ${esc(miss.join(", "))}</div>` : ""}
-      ${showScrapSource ? `<p class="ah-small ah-scrap-source">Salvage spare gear in Inventory or check Missions for possible Scrap rewards.${firstRustfang ? ' For this first upgrade, check the War Table for a one-time Supply if it’s available.' : ''}</p>` : ""}
+      ${showScrapSource ? `<p class="ah-small ah-scrap-source">Salvage spare gear in Inventory or check Operations for possible Scrap rewards.${firstRustfang ? ' Check the War Table for a one-time Supply if you qualify.' : ''}</p>` : ""}
     `;
+    if (showScrapSource) {
+      const links=el("div","ah-source-buttons");
+      if (typeof window.HomeNav?.openInventory === "function") {
+        const action=el("button","","Go to Inventory");action.type="button";
+        action.addEventListener("click",()=>{closeViaNav("forge-salvage-source");window.HomeNav.openInventory();});
+        links.appendChild(action);
+      }
+      if (typeof window.HomeNav?.openTacticalOps === "function") {
+        const action=el("button","","Check War Table");action.type="button";
+        action.addEventListener("click",()=>{closeViaNav("forge-operation-source");void window.HomeNav.openTacticalOps();});
+        links.appendChild(action);
+      }
+      if(links.childElementCount) costBox.appendChild(links);
+    }
     body.appendChild(costBox);
 
     if (!dock) return;
@@ -1612,6 +1674,13 @@
       ev.stopPropagation();
       doUpgrade(selected);
     });
+    if (costRows.length && !isMaxed) {
+      const compact=el("div","ah-dock-materials",costRows.map(row=>
+        `<span class="${row.ok?"":"is-missing"}">${esc(row.label)} ${esc(fmtNum(row.have))}/${esc(fmtNum(row.need))}</span>`
+      ).join(""));
+      compact.setAttribute("aria-label","Available and required upgrade materials");
+      dock.appendChild(compact);
+    }
     dock.appendChild(cta);
 
     if (showCrystal) {
@@ -2001,9 +2070,11 @@
     const sub = _root.querySelector(".ah-forge-sub");
     const eyebrow = _root.querySelector(".ah-forge-eyebrow");
 
-    if (title) title.textContent = _ctx.name || "Forgotten Tokens’ Vault";
-    if (eyebrow) eyebrow.innerHTML = `<span class="dot"></span><span>Worksmith Forge</span>`;
-    if (sub) sub.textContent = "Old gear. New power. Forge what endures.";
+    const panel=_root.querySelector(".ah-forge");
+    panel?.classList.toggle("is-upgrade",_tab==="upgrade");
+    if (title) title.textContent = "Forge";
+    if (eyebrow) eyebrow.textContent = _ctx.name || "Forgotten Tokens’ Vault";
+    if (sub) sub.hidden = true;
 
     const tabs = _root.querySelectorAll(".ah-forge-tab");
     tabs.forEach((t) => t.classList.toggle("active", t.dataset.tab === _tab));
@@ -2153,11 +2224,12 @@
     return !!((_root && _root.isConnected) || document.getElementById(FORGE_MODAL_ID));
   }
 
-  function teardownView() {
+  function teardownView(source = "") {
     if (!isOpen()) {
       restoreMobileShellAfterForgeExit("forge-teardown-noop");
       return;
     }
+    const needsInventoryRefresh=_inventoryNeedsRefresh && !["forge-field-test","forge-prestige","forge-operation-source","forge-salvage-source","forge-bottom-nav","forge-reopen"].includes(source);
     lockScroll(false);
     const node = _root || document.getElementById(FORGE_MODAL_ID);
     if (node) node.remove();
@@ -2168,8 +2240,16 @@
     _lastForgePrestige = null;
     _prestigeRevealQueued = false;
     _lastForgeProof = null;
+    _inventoryNeedsRefresh = false;
     _forgeRevealQueued = false;
     restoreMobileShellAfterForgeExit("forge-teardown");
+    // Returning to an existing Inventory after a confirmed upgrade performs
+    // a new authoritative read. Never patch stats/balances using the preview.
+    if(needsInventoryRefresh) queueMicrotask(()=>{
+      if (window.AlphaNav?.stack?.at(-1)==="inventory" && window.Inventory?._scrollPane?.()?.isConnected) {
+        void window.Inventory.open().catch(()=>{});
+      }
+    });
   }
 
   function closeViaNav(source = "forge-close") {
@@ -2177,7 +2257,7 @@
     _closing = true;
     try {
       if (window.AlphaNav?.close?.(FORGE_MODAL_ID, { source, fallback: false })) return true;
-      teardownView();
+      teardownView(source);
       return false;
     } finally {
       _closing = false;
@@ -2203,18 +2283,18 @@
 
     const head = el("div", "ah-forge-head");
     const top = el("div", "ah-head-top");
-    const back = el("button", "ah-forge-back", `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 5 8 12l7 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Alpha Husky</span>`);
+    const back = el("button", "ah-forge-back", `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 5 8 12l7 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Back</span>`);
     back.type = "button";
     back.setAttribute("aria-label", "Close forge");
     back.addEventListener("click", () => closeViaNav("forge-close"));
     top.appendChild(back);
 
     const left = el("div", "ah-head-copy");
-    left.appendChild(el("div", "ah-forge-eyebrow", `<span class="dot"></span><span>Worksmith Forge</span>`));
-    left.appendChild(el("div", "ah-forge-title", _ctx.name || "Forgotten Tokens’ Vault"));
-    left.appendChild(el("div", "ah-forge-sub", "Old gear. New power. Forge what endures."));
+    const location=el("div","ah-forge-eyebrow");location.textContent=_ctx.name||"Forgotten Tokens’ Vault";
+    left.appendChild(location);
+    left.appendChild(el("div", "ah-forge-title", "Forge"));
+    top.appendChild(left);
     head.appendChild(top);
-    head.appendChild(left);
 
     const tabs = el("div", "ah-forge-tabs");
     [
@@ -2230,7 +2310,6 @@
       });
       tabs.appendChild(t);
     });
-    tabs.appendChild(el("div", "ah-forge-survivor", "Forged by survivors"));
 
     const body = el("div", "ah-forge-body", "");
     const dock = el("div", "ah-forge-dock");
@@ -2247,7 +2326,7 @@
     _root = backdrop;
     document.body.appendChild(backdrop);
     const navMeta = {
-      close: () => teardownView(),
+      close: meta => teardownView(meta?.source),
       isOpen: () => isOpen(),
       fallback: false
     };

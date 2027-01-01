@@ -893,21 +893,25 @@ window.Inventory = {
 
     const container = routeHost || document.getElementById("app") || document.body;
     const previousScroll = this._scrollPane()?.scrollTop || 0;
+    this._ensureArmoryStyle();
 
     container.innerHTML = `
       <main class="inv-root" aria-labelledby="invTitle">
         <div class="inv-scroll" tabindex="0" role="region" aria-labelledby="invTitle">
         <header class="inv-header">
           <button id="invBackBtn" type="button" onclick="Inventory.goBack('ui')"><span aria-hidden="true">←</span> Back</button>
-          <div class="inv-header-copy"><span>GEAR ARCHIVE</span><h1 id="invTitle">Inventory</h1></div>
+          <div class="inv-header-copy"><h1 id="invTitle">Armory</h1><span>Inventory</span></div>
+          <button class="inv-worn-open" type="button" hidden>Loadout →</button>
         </header>
         <div id="stats-bar" aria-label="Materials"><span class="inv-wait">Loading materials…</span></div>
+        <section id="invWorn" class="inv-worn" aria-label="Equipped gear"></section>
         <div id="inventoryEffectsPanel" style="display:none;"></div>
+        <div class="inv-backpack-heading"><h2>Backpack</h2><button id="invClearSlot" type="button" hidden>Clear slot filter</button><span id="invCount"></span></div>
         <nav class="inv-tabs" aria-label="Filter inventory">
           <button onclick="Inventory.showTab('all')" class="tab-btn active" data-type="all" aria-pressed="true" type="button">All</button>
-          <button onclick="Inventory.showTab('gear')" class="tab-btn" data-type="gear" aria-pressed="false" type="button">Gear</button>
+          <button onclick="Inventory.showTab('gear')" class="tab-btn" data-type="gear" aria-pressed="false" type="button">Equipment</button>
           <button onclick="Inventory.showTab('consumable')" class="tab-btn" data-type="consumable" aria-pressed="false" type="button">Consumables</button>
-          <button onclick="Inventory.showTab('utility')" class="tab-btn" data-type="utility" aria-pressed="false" type="button">Utility</button>
+          <button onclick="Inventory.showTab('utility')" class="tab-btn" data-type="utility" aria-pressed="false" type="button">Materials &amp; more</button>
         </nav>
         <div id="inventory-grid" class="inv-compact-grid">
           <p class="inv-state" role="status">Loading items…</p>
@@ -918,6 +922,7 @@ window.Inventory = {
     const scrollPane = this._scrollPane();
     this._bindInventoryGridEvents();
     this._ensureItemModalHost();
+    document.getElementById("invClearSlot")?.addEventListener("click",()=>{ this._armorySlot=null; this.showTab(this.currentTab); });
 
     try {
       const apiPost = window.S?.apiPost || window.apiPost;
@@ -958,6 +963,7 @@ window.Inventory = {
         </div>`).join("");
       }
 
+      if (res.equippedBySlot && typeof res.equippedBySlot === "object") this._renderArmoryWorn();
       this._renderActiveEffectsPanel();
       try { window.renderBuffs?.(res); } catch (_) {}
 
@@ -997,6 +1003,111 @@ window.Inventory = {
     } finally {
       this._perfAction("inventory_open", perfT0);
     }
+  },
+
+  _ensureArmoryStyle() {
+    if (document.getElementById("inv-armory-rpg-style")) return;
+    const style=document.createElement("style"); style.id="inv-armory-rpg-style";
+    style.textContent=`
+    .inv-root .inv-worn { position:relative; margin:4px 0 12px; min-height:0; padding:6px 6px 7px; background:radial-gradient(ellipse at 50% 45%,rgba(86,122,128,.22),transparent 63%),linear-gradient(180deg,rgba(6,14,19,.89),rgba(19,23,23,.95)); border-block:1px solid #786e51; box-shadow: inset 0 0 28px rgba(0,0,0,.42); }
+    .inv-worn:empty { display:none }
+    .inv-worn-grid { display:grid; grid-template-columns:48px minmax(0,1fr) 48px; gap:4px; align-items:center }
+    .inv-worn-col { display:grid; gap:3px }
+    .inv-worn-slot { min-width:0; min-height:44px; height:44px; width:100%; position:relative; display:block; padding:2px; border:1px solid var(--gear-rarity,var(--inv-slot-color,#46515a)); border-radius:4px; background:#141e25; color:#c8d8dc; overflow:hidden }
+    .inv-worn-slot.is-empty { border-color:#46515a; border-style:dashed; background:rgba(10,15,18,.75); color:#a8afb1 }
+    .inv-worn-slot img { width:100%;height:100%;object-fit:contain;display:block }
+    .inv-worn-slot-badge { position:absolute; background:rgba(5,12,15,.85); bottom:1px; right:2px; font-size:10px; color:#f7dd91;font-weight:800; line-height:1.05 }
+    .inv-worn-slot-empty { display:block;font-size:9px; font-weight:700; letter-spacing:.02em; line-height:1.2; overflow-wrap:anywhere }
+    .inv-worn-hero { display:grid; grid-template-rows:minmax(0,1fr) auto; place-items:center; min-width:0; height:232px; margin:0;position:relative }
+    .inv-worn-hero::before { content:""; position:absolute; inset:4px 10% 16px; border:1px solid rgba(165,166,145,.2); border-radius:48% 48% 10% 10%; pointer-events:none }
+    .inv-worn-hero img { display:block; max-height:200px; height:100%; max-width:100%; object-fit:contain; position:relative }
+    .inv-worn-hero figcaption { position:relative; font-size:11px; text-align:center; color:#e0c990; line-height:1.2; padding:3px 5px; background:#12191d }
+    .inv-worn-hero .inv-identity-unavailable { color:#c1c5c8; font-size:12px; text-align:center }
+    .inv-root .inv-header { gap:8px; margin-bottom:7px }
+    .inv-root #stats-bar { margin-bottom:7px }
+    .inv-root #stats-bar .inv-resource { padding:5px 5px; gap:1px }
+    .inv-root .inv-worn-open { margin-left:auto;white-space:nowrap }
+    .inv-root .inv-worn-open[hidden],#invClearSlot[hidden] { display:none }
+    .inv-root .inv-worn-open,.inv-root #invClearSlot { min-height:44px; border:0; background:transparent; color:#dfc889; padding:4px 6px;text-decoration:underline; font-weight:700;font-size:12px; cursor:pointer }
+    .inv-backpack-heading { margin:5px 2px 4px;display:flex;align-items:center;gap:5px }
+    .inv-backpack-heading h2 { margin:0; font:700 17px/1.3 Georgia,serif;color:#f7e6c3; flex:1 }
+    .inv-backpack-heading #invCount { color:#a8b8b9;font-size:11px }
+    #invClearSlot[hidden] { display:none }
+    .inv-root .inv-tabs { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px; padding:0;margin-bottom:5px }
+    .inv-root .inv-tabs .tab-btn { font-size:11px; padding:4px 3px; min-height:44px; height:auto;line-height:1.12; border-radius:3px;white-space:normal; backdrop-filter:none; }
+    .inv-root #inventory-grid.inv-compact-grid { background:transparent!important; border:0!important; box-shadow:none!important; backdrop-filter:none; display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px; padding:0; align-items:start }
+    .inv-root .inv-compact-tile { min-width:0; padding:3px; border-radius:4px; min-height:88px; gap:1px; background:linear-gradient(180deg,#1b2930,#10191d); }
+    .inv-root .inv-compact-tile .inv-art-well { min-height:0; height:58px; aspect-ratio:auto; background:radial-gradient(ellipse at 50% 75%,rgba(177,161,118,.13),transparent 65%);border:none;box-shadow:none; }
+    .inv-root .inv-compact-tile .inv-compact-art { height:56px; max-width:100%;width:auto; object-fit:contain; }
+    .inv-root .inv-compact-name { font-size:10px; line-height:1.2; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; min-height:12px; }
+    .inv-root .inv-item-meta { font-size:10px;line-height:1.1; }
+    .inv-root .inv-item-status { font-size:9px;line-height:1.05; }
+    .inv-root .inv-compact-tile .inv-prestige-crest { width:16px;height:16px; }
+    #invItemBack .inv-inspect-hero { background:radial-gradient(ellipse at 17% 50%,rgba(136,115,74,.23),transparent 60%),linear-gradient(180deg,#1a252c,#10191e); border-radius:4px;border-inline:0; border-block:1px solid #665b42 }
+    #invItemBack .inv-inspect-art { min-width:92px;min-height:92px }
+    #invItemBack .inv-inspect-art img { object-fit:contain }
+    #invItemBack .inv-inspect-section { background:transparent; border:none;border-top:1px solid rgba(170,150,112,.2); border-radius:0; padding-top:9px }
+    #invItemBack .inv-inspect-actions .inv-equip-action:not(.inv-instance-lock),#invItemBack .inv-forge-link { min-height:44px; border-radius:4px; background:#af9559!important; border:1px solid #e7d396!important; color:#111b21!important; }
+    #invItemBack .inv-forge-link { background:#293941!important; color:#ebddba!important; border-color:#79908e!important; font-weight:700;padding:8px 12px }
+    #invItemBack .inv-inspect-source { font-size:12px;color:#d8dcc9;padding:8px 0 0; }
+    #invItemBack .inv-inspect-source span { color:#dfc889;font-weight:700 }
+    @media(min-width:390px){ .inv-worn-grid { grid-template-columns:52px minmax(0,1fr) 52px; } .inv-root #inventory-grid.inv-compact-grid { grid-template-columns:repeat(4,minmax(0,1fr)) } }
+    @media(prefers-reduced-motion:reduce){.inv-root .inv-worn *,#invItemBack .inv-inspect-hero * { animation:none!important;transition:none!important } }
+    `; document.head.appendChild(style);
+  },
+
+  _renderArmoryWorn() {
+    const host=document.getElementById("invWorn");
+    if (!host || this._equipmentStateUnavailable) return;
+    // Same server-scoped identity as Home and Character; no guessed skin.
+    const identity=window.AHPlayerIdentity?.ownVisual?.("fullBody");
+    const slots=[["helmet","Helmet"],["fangs","Fangs"],["weapon","Main hand"],["collar","Collar"],["pet","Pet"],["cloak","Cloak"],["armor","Armor"],["gloves","Gloves"],["ring","Ring"],["offhand","Off hand"]];
+    const markup=([slot,label])=>{
+      const item=this.equippedBySlot?.[slot];
+      const worn=!!item && !item.empty && !!this._gearRef(item);
+      const rarity=this._rarityMeta(item?.rarity);
+      const [icon,...other]=this._inventoryArtSources(item);
+      const level=this._itemLevel(item);
+      return `<button type="button" class="inv-worn-slot${worn||slot==="pet"?"":" is-empty"}" style="--inv-slot-color:${this._esc(worn ? rarity.color || rarity.border || "#89939b" : "#46515a")}" data-gear-rarity="${this._esc(rarity.key)}" data-inv-worn-slot="${slot}" aria-label="${this._esc(slot==="pet" && !worn ? "Manage companion" : label+": "+(worn?item.name||this._gearRef(item):"Empty"))}">
+        ${worn&&icon?`<img src="${this._esc(icon)}" alt="" decoding="async" data-inv-art-remaining="${this._esc(JSON.stringify(other))}" onerror="Inventory._recoverInventoryArt(this)">`:`<span class="inv-worn-slot-empty">${this._esc(label)}</span>`}
+        ${worn&&level?`<span class="inv-worn-slot-badge">★${level}</span>`:""}
+      </button>`;
+    };
+    const ownedCount=slots.filter(([slot])=>{ const item=this.equippedBySlot?.[slot];return slot!=="pet"&&item&&!item.empty&&this._gearRef(item); }).length;
+    host.innerHTML=`<div class="inv-worn-grid">
+      <div class="inv-worn-col">${slots.slice(0,5).map(markup).join("")}</div>
+      <figure class="inv-worn-hero">${identity?.src?`<img src="${this._esc(identity.src)}" data-ah-identity-image data-ah-identity-fallback="${this._esc(identity.fallbackSrc||"")}" alt="${this._esc(identity.name||"Your Alpha")}" decoding="async">`:'<div class="inv-identity-unavailable">Character preview unavailable</div>'}
+        <figcaption>${this._esc(identity?.name||"Your Alpha")} · ${ownedCount}/9 gear</figcaption></figure>
+      <div class="inv-worn-col">${slots.slice(5).map(markup).join("")}</div></div>`;
+    host.querySelectorAll("[data-inv-worn-slot]").forEach(button=>button.addEventListener("click",()=>{
+      const slot=button.dataset.invWornSlot, row=this.equippedBySlot?.[slot];
+      if(slot==="pet") return window.Equipped?.open?.();
+      if(row&&!row.empty&&this._gearRef(row)){
+        return this.openItem(this._gearRef(row),{source:"equipped",slot,actions:false,inventoryWorn:true});
+      }
+      this._chooseArmorySlot(slot);
+    }));
+    const manage = document.querySelector(".inv-root .inv-worn-open");
+    if(manage && typeof window.Equipped?.open==="function") { manage.hidden=false; manage.onclick=()=>window.Equipped.open(); }
+  },
+
+  _chooseArmorySlot(slot) {
+    this.closeItem();
+    if(!this._gearSlots.has(slot)) return;
+    this._armorySlot=slot;
+    this.showTab("gear");
+    document.querySelector(".inv-backpack-heading")?.scrollIntoView({block:"start",behavior:"auto"});
+  },
+
+  _bindArmoryInspector(body,item) {
+    const replace=body.querySelector("[data-inv-replace-slot]");
+    if (replace) replace.addEventListener("click", () => this._chooseArmorySlot(replace.dataset.invReplaceSlot));
+    body.querySelector("[data-inv-forge]")?.addEventListener("click", () => {
+      const gearKey=item.key || item.item_key || item.itemKey;
+      if (!gearKey || typeof window.Forge?.openUpgrade !== "function") return;
+      this.closeItem();
+      window.Forge.openUpgrade(gearKey);
+    });
   },
 
   // ---- helpers (robust type/slot detection) ----
@@ -1087,7 +1198,10 @@ window.Inventory = {
     const item = this._inspectedItem(this.selectedItemKey, this._selectedItemModalOptions || {});
     if (!item) return this.closeItem();
     const body = document.getElementById("invItemBody");
-    if (body) body.innerHTML = this._renderDetailSheet(item, this._selectedItemModalOptions);
+    if (body) {
+      body.innerHTML = this._renderDetailSheet(item, this._selectedItemModalOptions);
+      this._bindArmoryInspector(body,item);
+    }
   },
 
   _salvagePreview(item) {
@@ -1295,8 +1409,8 @@ window.Inventory = {
   _inspectedItem(key, options = {}) {
     if (options.source === "equipped") {
       const mounted = window.Equipped?.state?.slots || [];
-      const server = Object.values(this.equippedBySlot || {});
-      return [...mounted, ...server].find(item =>
+      const server = Object.entries(this.equippedBySlot || {}).map(([slot,item])=>item && ({...item,slot:item.slot||slot}));
+      return (options.inventoryWorn ? server : [...mounted, ...server]).find(item =>
         !item?.empty && this._gearRef(item) === String(key) && (!options.slot || this._normSlot(item) === options.slot)
       ) || null;
     }
@@ -1304,6 +1418,7 @@ window.Inventory = {
   },
 
   openItem(key, options = {}) {
+    this._ensureArmoryStyle();
     const item = this._inspectedItem(key, options);
     if (!item) return;
     this.selectedItemKey = String(key);
@@ -1314,6 +1429,7 @@ window.Inventory = {
     if (!back || !body) return;
     this._invItemOpener = document.activeElement;
     body.innerHTML = this._renderDetailSheet(item, options);
+    this._bindArmoryInspector(body,item);
     back.hidden = false;
     back.style.display = "flex";
     back.dataset.open = "1";
@@ -1558,7 +1674,11 @@ window.Inventory = {
           </div>`).join("")}
         </div>` : '<p>No comparable item stats.</p>'}
       </section>` : "";
-    const actions = options.actions === false ? "" : this._detailActions(item);
+    const wornActions = options.inventoryWorn && this._isGear(item) && this._normSlot(item) ? `
+      <button type="button" class="inv-equip-action" data-inv-replace-slot="${this._esc(this._normSlot(item))}">Choose replacement</button>
+      ${typeof window.Forge?.openUpgrade === "function" && (item.key || item.item_key || item.itemKey) ? '<button type="button" class="inv-forge-link" data-inv-forge>Open Forge</button>' : ""}
+    ` : "";
+    const actions = wornActions || (options.actions === false ? "" : this._detailActions(item));
     const salvage = options.actions === false || !this._isGear(item) ? null : this._salvagePreview(item);
     const salvageCount = salvage?.ok ? this._salvageableCopyCount(item) : 0;
     const salvageAll = salvageCount > 1 ? this._salvageRewardForQuantity(item, salvageCount) : null;
@@ -1584,6 +1704,7 @@ window.Inventory = {
           ${setInfo ? `<p class="inv-inspect-set">Set: ${this._esc(setInfo)}</p>` : ""}
         </div>
       </section>
+      ${typeof item?.sourceLabel === "string" && item.sourceLabel ? `<div class="inv-inspect-source"><span>Found through</span> ${this._esc(item.sourceLabel)}</div>` : ""}
       ${description || item?.usedFor ? `<div class="inv-inspect-desc">
         ${description ? `<p>${this._esc(description)}</p>` : ""}${item?.usedFor ? `<p>Use: ${this._esc(item.usedFor)}</p>` : ""}
       </div>` : ""}
@@ -1629,6 +1750,7 @@ window.Inventory = {
 
   showTab(type) {
     const changed = this.currentTab !== type;
+    if (type !== "gear") this._armorySlot = null;
     this.currentTab = type;
     if (changed) {
       const pane = this._scrollPane();
@@ -1652,6 +1774,14 @@ window.Inventory = {
       });
     }
 
+    if(type === "gear" && this._armorySlot) filtered = filtered.filter(item => this._normSlot(item) === this._armorySlot);
+    const clear = document.getElementById("invClearSlot");
+    if (clear) {
+      clear.hidden = !this._armorySlot;
+      clear.textContent = this._armorySlot ? this._armorySlot.replaceAll("_"," ")+" ×" : "";
+    }
+    const count = document.getElementById("invCount");
+    if (count) count.textContent = filtered.length + (filtered.length === 1 ? " item" : " items");
     const grid = document.getElementById("inventory-grid");
     if (!grid) return;
 
