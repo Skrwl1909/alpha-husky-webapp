@@ -36,7 +36,7 @@ export type RTArrival={id:string;lane:string;atMs:number;wave:number;kind:RTKind
 export type RTMap={id:string;cols:number;rows:number;relay:Cell;integrity:number;placementCells:Cell[];paths:Record<string,Cell[]>;arrivals:RTArrival[];artKey?:string};
 export type RTPlacement=Record<string,Cell|null>;
 export type RTDefenseView={
- revision:number;status:"ACTIVE"|"VICTORY"|"DEFEAT";battle:BattleState;wave:number;integrity:number;stopped:number;breaches:number;total:number;arrived:number;remaining:number;contributions:Record<string,RTContribution>;placement:RTPlacement;reason:string|null;nextWave:number|null;nextRound:number|null;nextWaveMs:number|null;elapsedMs:number;positions:Record<string,Cell>;frames?:DefenseFrame[];waveResults:RTWaveResult[];
+ revision:number;status:"ACTIVE"|"VICTORY"|"DEFEAT";battle:BattleState;wave:number;integrity:number;stopped:number;breaches:number;total:number;arrived:number;remaining:number;contributions:Record<string,RTContribution>;placement:RTPlacement;reason:string|null;nextWave:number|null;nextRound:number|null;nextWaveMs:number|null;elapsedMs:number;positions:Record<string,Cell>;frames?:DefenseFrame[];waveResults:RTWaveResult[];command?:{targetId:string|null;availableIds:string[]};
 };
 export type RTContribution={casts:Record<string,number>;directDamage:number;statusApplications:number;directStops:number;effectiveHeal?:number;guardianBlocked?:number;guardianSaved?:number;guardianCanceled?:number};
 export type RTWaveResult={wave:number;total:number;stopped:number;breaches:number};
@@ -136,6 +136,8 @@ type RTChoice={skill:SkillDef,target?:string};
 // Explicitly scoped to this training pack; never absorb future/authoritative IDs accidentally.
 const trainingSkillIds=new Set(["alpha-frostfang-sweep-training-v1","alpha-snare-rend-training-v1","cnc-frostlock-training-v1","shadow-sanctuary-pulse-training-v1","pet-fracture-cascade-training-v1","alpha-dominance-training-v1","cnc-piercing-advance-training-v1","shadow-spirit-link-training-v1","pet-pack-guardian-training-v1"]);
 const trainingSkill=(sk:SkillDef)=>trainingSkillIds.has(prototypeBehaviorId(sk.id));
+// Focus never replaces protection, healing, control, or multi-recipient skills.
+const focusAttack=(sk:SkillDef)=>direct(sk)&&!sk.geometry&&!trainingSkill(sk)&&sk.effects.every(e=>(!e.on||e.on==="primary"||e.on==="hits")&&(e.kind==="damage"||(e.kind==="status"&&e.status==="BLEED")));
 const hasStatus=(u:CombatUnit,status:string)=>u.statuses.some(s=>s.type===status&&s.duration>0);
 export class RealtimeDefense{
  private battle:BattleState;private revision=0;private integrity:number;private status:RTDefenseView["status"]="ACTIVE";private reason:string|null=null;
@@ -147,7 +149,9 @@ export class RealtimeDefense{
  private statusSeq=1;
  private readonly map:RTMap;private readonly placement:RTPlacement;private readonly defenderIds:string[];
  private readonly trainingPack:boolean;
- constructor(map:RTMap,placement:RTPlacement,kit:CombatUnit[]=rtDefenseKit(),private readonly personal=false){
+ private readonly focusEnabled:boolean;private focusTargetId:string|null=null;
+ constructor(map:RTMap,placement:RTPlacement,kit:CombatUnit[]=rtDefenseKit(),private readonly personal=false,focusTraining=false){
+  this.focusEnabled=focusTraining&&!personal;
   validateRTMap(map);this.map=structuredClone(map);this.placement=structuredClone(placement);this.integrity=map.integrity;
   this.defenderIds=kit.map(u=>u.id);
   this.trainingPack=kit.some(u=>u.skillIds.some(id=>trainingSkillIds.has(prototypeBehaviorId(id))));
@@ -170,9 +174,24 @@ export class RealtimeDefense{
   const q=route[i],next=route[Math.min(route.length-1,i+1)];
   return {c:q.c+(next.c-q.c)*t,r:q.r+(next.r-q.r)*t};
  }
+ // Selecting a priority consumes no action. Only canonical ready attacks may respond.
+ private focusCanReach(u:CombatUnit):boolean{
+  return this.status==="ACTIVE"&&u.team==="enemy"&&living(u)&&!this.resolved.has(u.id)&&this.battle.units.some(a=>a.team==="ally"&&living(a)&&this.skillsFor(a).some(sk=>focusAttack(sk)&&resolveSkillTargets(this.battle.units,a,sk,u.id).some(t=>t.id===u.id)));
+ }
+ private focusAvailableIds():string[]{
+  return this.focusEnabled&&this.status==="ACTIVE"?this.battle.units.filter(u=>this.focusCanReach(u)).map(u=>u.id):[];
+ }
+ setFocusTarget(id:string|null):boolean{
+  if(!this.focusEnabled||this.status!=="ACTIVE")return false;
+  if(id!==null&&!this.focusAvailableIds().includes(id))return false;
+  this.focusTargetId=id;return true;
+ }
+ private reconcileFocus(){
+  if(this.focusTargetId!==null&&!this.battle.units.some(u=>u.id===this.focusTargetId&&this.focusCanReach(u)))this.focusTargetId=null;
+ }
  view(frames=false):RTDefenseView{
   const next=this.schedule.find(a=>!this.arrived.has(a.id)),positions=Object.fromEntries(this.battle.units.map(u=>[u.id,this.position(u.id)??p(u.c,u.r)]));
-  return {revision:this.revision,status:this.status,battle:this.battle,wave:this.wave,integrity:this.integrity,stopped:this.stopped,breaches:this.breaches,total:this.schedule.length,arrived:this.arrived.size,remaining:this.schedule.length-this.resolved.size,contributions:structuredClone(this.contributions),placement:this.placement,reason:this.reason,nextWave:next?.wave??null,nextRound:null,nextWaveMs:next?.atMs??null,elapsedMs:this.elapsedMs,positions,waveResults:structuredClone(this.waveResults),...(frames?{frames:this.frames}:{})};
+  return {revision:this.revision,status:this.status,battle:this.battle,wave:this.wave,integrity:this.integrity,stopped:this.stopped,breaches:this.breaches,total:this.schedule.length,arrived:this.arrived.size,remaining:this.schedule.length-this.resolved.size,contributions:structuredClone(this.contributions),placement:this.placement,reason:this.reason,nextWave:next?.wave??null,nextRound:null,nextWaveMs:next?.atMs??null,elapsedMs:this.elapsedMs,positions,waveResults:structuredClone(this.waveResults),...(frames?{frames:this.frames}:{}),...(this.focusEnabled?{command:{targetId:this.focusTargetId,availableIds:this.focusAvailableIds()}}:{})};
  }
  private record(before:BattleState,events:BattleEvent[],actor?:CombatUnit,skillId?:string){
   if(events.length||skillId)this.frames.push({before,battle:this.battle,events,actorId:actor?.id,skillId});
@@ -389,6 +408,15 @@ export class RealtimeDefense{
   return null;
  }
  private chooseAlly(actor:CombatUnit):RTChoice|null{
+  const choice=this.chooseAllyAutomatic(actor);
+  if(!this.focusTargetId||!choice||!focusAttack(choice.skill)||choice.target===this.focusTargetId)return choice;
+  const marked=this.battle.units.find(u=>u.id===this.focusTargetId&&u.team==="enemy"&&living(u));
+  // Keep the exact chosen skill and its cooldown/priority; do not substitute
+  // another attack or waste a specialization just to satisfy the focus order.
+  if(marked&&!this.resolved.has(marked.id)&&resolveSkillTargets(this.battle.units,actor,choice.skill,marked.id).some(t=>t.id===marked.id))return{...choice,target:marked.id};
+  return choice;
+ }
+ private chooseAllyAutomatic(actor:CombatUnit):RTChoice|null{
   const foes=this.battle.units.filter(u=>u.team==="enemy"&&living(u)).sort((a,b)=>this.remaining(a)-this.remaining(b)||a.hp-b.hp||a.id.localeCompare(b.id));
   let skills=this.skillsFor(actor).filter(s=>skillReady(actor,s));
   if(this.trainingPack&&skills.some(trainingSkill)){
@@ -494,6 +522,7 @@ export class RealtimeDefense{
   else if(!this.battle.units.some(u=>u.team==="ally"&&!u.defeated))this.finish("DEFEAT","Squad defeated");
   else if(this.resolved.size===this.schedule.length)this.finish("VICTORY","All attacks resolved");
   else if(this.revision>=1800)this.finish("DEFEAT","Defense time limit reached"); // fail closed pathological imported level
+  if(this.focusEnabled)this.reconcileFocus();
   return this.view(true);
  }
 }

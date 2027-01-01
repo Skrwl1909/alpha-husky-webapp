@@ -103,10 +103,12 @@ function sweepArc(caster:Cell,aim:Cell,cells:readonly Cell[],project:Projection)
 /** One bounded SVG per confirmed new-skill cast, layered over the existing
  * animation/popup. Area uses the actual resolved footprint (never target 1 as
  * guessed centre). Unit marks require actual positive damage or status. */
-export function TrainingCombatCue({effect,units,project}:{effect:CombatFx;units:readonly CombatUnit[];project:(c:number,r:number)=>{x:number;y:number}}){
+export function TrainingCombatCue({effect,units,project,positions}:{effect:CombatFx;units:readonly CombatUnit[];project:(c:number,r:number)=>{x:number;y:number};positions?:Readonly<Record<string,Cell>>}){
  const cue=effect.trainingCue;
  if(!cue)return null;
- const targets=cue.targets.flatMap(id=>{const u=units.find(q=>q.id===id);return u?[{id,...project(u.c,u.r)}]:[];});
+ // Use the same fractional receiver anchor as the real-time unit sprite.
+ // Keep the authoritative resolved area and cast origin on the discrete grid.
+ const targets=cue.targets.flatMap(id=>{const u=units.find(q=>q.id===id);if(!u)return [];const at=positions?.[id]??u;return [{id,...project(at.c,at.r)}];});
  if(!targets.length)return null;
  const from=effect.from?project(effect.from.c,effect.from.r):targets[0],color=cueColors[cue.kind];
  const area=cue.footprint?areaPaths(cue.footprint.cells,project):null;

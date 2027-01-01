@@ -7,11 +7,13 @@ type Project = (c: number, r: number) => {x: number; y: number};
 const glyph = {cut:"⌁",bleed:"⌁",rally:"»",guard:"◇",control:"⌄",interrupt:"×",heal:"+",ward:"◇","heal-ward":"✚"} as const;
 
 /** The ray/arc is decorative motion, never a cell highlight or declared damage area. */
-export function ConfirmedSkillFx({cue,units,project,ms,premiumHowl=false, lunarSignature=false, marksOnly=false}:{cue:SkillCue;units:readonly (Cell & {id:string})[];project:Project;ms:number;premiumHowl?:boolean;marksOnly?:boolean}) {
+export function ConfirmedSkillFx({cue,units,project,ms,premiumHowl=false, lunarSignature=false, marksOnly=false,positions}:{cue:SkillCue;units:readonly (Cell & {id:string})[];project:Project;ms:number;premiumHowl?:boolean;lunarSignature?:boolean;marksOnly?:boolean;positions?:Readonly<Record<string,Cell>>}) {
   const at = project(cue.from.c, cue.from.r);
   const targets = cue.targets.flatMap(t => {
     const u = units.find(unit => unit.id === t.id);
-    return u ? [{...t, ...project(u.c, u.r)}] : [];
+    if (!u) return [];
+    const at = positions?.[u.id] ?? u;
+    return [{...t, ...project(at.c, at.r)}];
   });
   if (!targets.length) return null;
   const first = targets[0];

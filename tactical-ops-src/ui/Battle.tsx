@@ -247,7 +247,7 @@ export function Token({
   traversal,
   confirmedCast, presence=0, relit=false, hybrid=false, breathe=false, raisedCaption=false, captionNudge,
   allyFactory=false, allyMendBeat, allyMendTarget, allyHitStable=true,
-  arena, realtimeGrid, realtimePosition, realtimePaused=false, onTargetAnchor,
+  arena, realtimeGrid, realtimePosition, realtimePaused=false, onTargetAnchor, focusTargetAvailable, focusTargetSelected,
 }: {
   unit: CombatUnit;
   selected: boolean;
@@ -291,6 +291,7 @@ export function Token({
   realtimeGrid?:RealTimeGrid;
   realtimePosition?:FacingCell;
   realtimePaused?:boolean;
+  focusTargetAvailable?:boolean;focusTargetSelected?:boolean;
   onTargetAnchor?:(id:string)=>void;
 }) {
   const tokenRef=useRef<HTMLDivElement>(null);
@@ -569,21 +570,24 @@ export function Token({
     </div>
       {/* Defeated units still render briefly for the death fade, but must not
           leave an invisible hitbox over a newly reachable movement cell. */}
-      {!unit.defeated && unit.hp > 0 && (!arena || arena.onTap) && (!realtimeGrid || unit.team==="ally") ? <button
+      {!unit.defeated && unit.hp > 0 && (!arena || arena.onTap) && (!realtimeGrid || unit.team==="ally" || focusTargetAvailable) ? <button
         type="button"
         className={`t-hit t-unit-hit${targeting && validTarget ? " is-legal-target" : ""}`}
         disabled={arena?.busy ?? busy}
         data-unit-id={unit.id}
+        data-defense-focus-target={focusTargetAvailable||undefined}
+        aria-pressed={focusTargetAvailable?!!focusTargetSelected:undefined}
         style={{ left: `${pos.x}%`, top: `${pos.y}%`, ...(realtimeGrid?realtimeTouchStyle(realtimeGrid):cellTouchStyle(unit.r, arena?.cols ?? GRID_COLS, arena?.rows ?? GRID_ROWS)) } as CSSProperties}
-        aria-label={`${unit.name}.${arena ? "" : ` ${affiliation.text}.${selected ? " Active unit." : ""}`} ${hp}/${unit.maxHp} HP${threatened ? ". Within a confirmed enemy attack area" : ""}${targeting && validTarget ? ". Legal target" : ""}`}
+        aria-label={`${focusTargetAvailable?"Focus on ":""}${unit.name}.${arena ? "" : ` ${affiliation.text}.${selected ? " Active unit." : ""}`} ${hp}/${unit.maxHp} HP${threatened ? ". Within a confirmed enemy attack area" : ""}${targeting && validTarget ? ". Legal target" : ""}`}
         onClick={(e) => {
           e.stopPropagation();
           unlockAudio();
           if(arena){arena.onTap?.();return;}
+          if(focusTargetAvailable){useBattleStore.getState().setDefenseFocusTarget(focusTargetSelected?null:unit.id);return;}
           if (targeting) (onTargetAnchor??selectTarget)(unit.id);
           else inspectUnit(unit.id);
         }}
-      /> : null}
+      >{focusTargetSelected?<span aria-hidden="true" style={{position:"absolute",inset:"0",border:"2px dashed #ffcc69",borderRadius:"50%",pointerEvents:"none",boxShadow:"0 0 4px #10161e"}}><span style={{position:"absolute",bottom:"100%",left:"50%",transform:"translateX(-50%)",whiteSpace:"nowrap",font:"800 9px system-ui",background:"#17202b",color:"#ffcc69",padding:"1px 3px"}}>FOCUS</span></span>:focusTargetAvailable?<span aria-hidden="true" style={{position:"absolute",right:1,top:1,width:5,height:5,boxSizing:"border-box",border:"1px solid #ffc76d",background:"#13232c",transform:"rotate(45deg)",pointerEvents:"none"}}/>:null}</button> : null}
     </>
   );
 }
@@ -1458,6 +1462,7 @@ export function BattleScreen() {
                   key={u.id}
                   unit={u}
                   realtimeGrid={rtMap} realtimePosition={rtView?.positions[u.id]} realtimePaused={squadDefense?.phase==="paused"}
+                  focusTargetAvailable={rtView?.command?.availableIds.includes(u.id)} focusTargetSelected={rtView?.command?.targetId===u.id}
                   presence={bodyPresence.get(u.id)}
                   raisedCaption={raisedCaptions.has(u.id)} captionNudge={enemyCaptionNudge(u,captionActive)} relit={relit} hybrid={hybrid} breathe={standardHybrid&&!v3Animated&&!busy}
                   selected={isSetup||rtMap?u.id===squadDefense?.selected:u.id === activeId}
@@ -1521,7 +1526,7 @@ export function BattleScreen() {
               />:<svg viewBox="0 0 100 100" preserveAspectRatio="none"><line x1={from.x} y1={from.y} x2={to.x} y2={to.y}/></svg>}
             </div>;
           })()}
-          {!historicalReplay?combatFx.map(effect=>effect.trainingCue&&(!!rtMap||pendingContactFxId!==combatFx[0]?.id)?<TrainingCombatCue key={"training-"+effect.id} effect={effect} units={units} project={projectCell}/>:null):null}
+          {!historicalReplay?combatFx.map(effect=>effect.trainingCue&&(!!rtMap||pendingContactFxId!==combatFx[0]?.id)?<TrainingCombatCue key={"training-"+effect.id} effect={effect} units={units} project={projectCell} positions={rtView?.positions}/>:null):null}
           {castFx.map(effect => {
             const caster = units.find(unit => unit.id === effect.actorId);
             if (!caster || !effect.from) return null;
@@ -1573,12 +1578,12 @@ export function BattleScreen() {
             if(effect.confirmedCueSibling)return null;
             const cue=effect.confirmedCue;
             // Keep the shipped Howl renderer and fallback; the confirmed crescent is Standard-only.
-            if(cue?.kind==="howl")return <ConfirmedSkillFx key={effect.id} cue={cue} units={units} project={projectCell} ms={impactDuration} premiumHowl lunarSignature={!historicalReplay}/>;
+            if(cue?.kind==="howl")return <ConfirmedSkillFx key={effect.id} cue={cue} units={units} project={projectCell} positions={rtView?.positions} ms={impactDuration} premiumHowl lunarSignature={!historicalReplay}/>;
             // Low-motion/low-bandwidth modes keep the shipped lightweight cue,
             // rather than substituting a heavier legacy contact sheet.
             if(!mayLoadLivingAtlas()&&(cue?.kind==="pack"||cue?.kind==="suppression"))
-              return <ConfirmedSkillFx key={effect.id} cue={cue} units={units} project={projectCell} ms={impactDuration}/>;
-            const marks=cue&&<ConfirmedSkillFx cue={cue} units={units} project={projectCell} ms={impactDuration} marksOnly/>;
+              return <ConfirmedSkillFx key={effect.id} cue={cue} units={units} project={projectCell} positions={rtView?.positions} ms={impactDuration}/>;
+            const marks=cue&&<ConfirmedSkillFx cue={cue} units={units} project={projectCell} positions={rtView?.positions} ms={impactDuration} marksOnly/>;
             // One authored contact atlas per confirmed target. Marks/threads
             // remain independent, but no competing decorative impact layer.
             return <Fragment key={effect.id}>{marks}{livingImpactAtlases(effect).flatMap(impact=>{

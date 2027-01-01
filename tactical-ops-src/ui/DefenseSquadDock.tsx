@@ -6,7 +6,7 @@ import {unitSkills} from "../combat/skills";
 import {skillNeedsTargetPick} from "../combat/targeting";
 import {relaySiegePracticeEnabled} from "../combat/relaySiegePractice";
 import {trainingVariantsFor} from "../data/trainingSkillVariants";
-import {skillTrainingEnabled,useBattleStore,type SquadDefenseSession} from "../store/battleStore";
+import {defenseFocusAvailable,skillTrainingEnabled,useBattleStore,type SquadDefenseSession} from "../store/battleStore";
 import {tacticalActionImageForSkill} from "./tacticalActionIcons";
 import {TrainingSkillPreview} from "./TrainingSkillPreview";
 import {unlockAudio} from "../audio";
@@ -141,6 +141,8 @@ const DefenseRow=memo(function DefenseRow({unit,skills,active,skillIndex,setup,p
 
 export function DefenseSquadDock({session,coverage,wholeCoverage,squadCoverageVisible,toggleSquadCoverage}:{session:SquadDefenseSession;coverage:DefenseCoverage|null|undefined;wholeCoverage:{covered:number;total:number}|null;squadCoverageVisible:boolean;toggleSquadCoverage:()=>void}){
  const setup=session.phase==="setup",training=session.training,rt=session.mode==="realtime";
+ const focusAvailable=defenseFocusAvailable(session);
+ const command=focusAvailable&&session.view&&"elapsedMs" in session.view?session.view.command:undefined;
  const [rosterOpen,setRosterOpen]=useState(false),[detailsOpen,setDetailsOpen]=useState(false);
  const roster=training?.available??session.personal?.available;
  const skillsById=useMemo(()=>new Map(session.kit.map(u=>[u.id,unitSkills(u)])),[session.kit]);
@@ -149,7 +151,7 @@ export function DefenseSquadDock({session,coverage,wholeCoverage,squadCoverageVi
  const base=setup?training?.baseKit.find(u=>u.id===session.selected):undefined;
  const variants=base?trainingVariantsFor(base,training?.petRole):[];
  const chosen=variants.find(v=>v.id===training?.choices[base?.id??""]);
- const baseSkill=base&&variants.length?unitSkills(base).find(sk=>sk.slot===variants[0].slot):undefined;
+ const baseSkill=base&&skill?unitSkills(base).find(sk=>sk.slot===skill.slot):undefined;
  const canSwitch=setup&&roster?.length===4&&(!session.challenge||session.challenge.stageIndex===0||!!session.challenge.version);
  const role=training?.petRole??session.personal?.petRole??null;
  const placed=session.kit.filter(u=>session.placement[u.id]).length;
@@ -179,14 +181,26 @@ export function DefenseSquadDock({session,coverage,wholeCoverage,squadCoverageVi
      </div>
    </div>:null}
    {setup&&detailsOpen&&selected&&skill?<section className="sd-details" aria-label="Selected skill details">
-     {training&&base?<>{variants.length?<><div role="group" className="sd-variants" aria-label="Choose training skill variant"><button className={`t-btn ${!chosen?"t-btn-primary":""}`} type="button" aria-pressed={!chosen} disabled={!skillTrainingEnabled()} onClick={()=>useBattleStore.getState().selectTrainingVariant(base.id)}>KEEP BASE</button>
-       {variants.map(v=><button type="button" key={v.id} data-training-variant={v.id} className={`t-btn ${chosen?.id===v.id?"t-btn-primary":""}`} aria-pressed={chosen?.id===v.id} disabled={!skillTrainingEnabled()} onClick={()=>useBattleStore.getState().selectTrainingVariant(base.id,v.id)}>{v.name}</button>)}</div>
-       <span>{chosen?chosen.tradeoff:`Base: ${baseSkill?.name??"equipped skill"}. Training changes only this session.`}</span>
+     {training&&base?<>{variants.length?<><span>One trial skill per unit. Choosing another restores the previous slot; Keep Base restores all.</span><div role="group" className="sd-variants" aria-label="Choose training skill variant"><button className={`t-btn ${!chosen?"t-btn-primary":""}`} type="button" aria-pressed={!chosen} disabled={!skillTrainingEnabled()} onClick={()=>useBattleStore.getState().selectTrainingVariant(base.id)}>KEEP BASE</button>
+       {variants.map(v=><button type="button" key={v.id} data-training-variant={v.id} className={`t-btn ${chosen?.id===v.id?"t-btn-primary":""}`} aria-pressed={chosen?.id===v.id} disabled={!skillTrainingEnabled()} onClick={()=>useBattleStore.getState().selectTrainingVariant(base.id,v.id)}>{v.slot} · {v.name}</button>)}</div>
+       <span>{baseSkill?`Original ${baseSkill.slot}: ${baseSkill.name}. `:""}{chosen?`Trial ${chosen.slot}: ${chosen.name}. ${chosen.tradeoff}`:"No trial skill selected."}</span>
        </>:base.id.startsWith("pet:")?<span>Fracture Cascade requires a Mystic pet.</span>:null}
      </>:null}
      <TrainingSkillPreview skill={skill} compact mode={rt?"realtime":"classic"}/>
      {session.personal?<span>{selected.hp} HP · {selected.atk} ATK · {selected.def} DEF · {selected.spd} SPD{selected.id==="alpha"?" · Lv "+session.personal.alphaLevel+(session.personal.gearSummary?" · Gear "+session.personal.gearSummary:""):""}</span>:null}
    </section>:null}
+   {focusAvailable&&setup?<div className="sd-focus-command" style={{gridColumn:"1/-1",display:"flex",alignItems:"center",justifyContent:"space-between",gap:5,minHeight:34}}>
+     <small style={{fontSize:10,color:"#c8e0e8"}}>Optional: tap an enemy in reach</small>
+     <button type="button" className="sd-toggle" aria-label="Enable focus target training" aria-pressed={!!session.focusCommand} onClick={()=>useBattleStore.getState().toggleDefenseFocus()}>FOCUS {session.focusCommand?"ON":"OFF"}</button>
+   </div>:null}
+   {command?<div className="sd-focus-command" style={{gridColumn:"1/-1",display:"flex",alignItems:"center",gap:5,minHeight:34}}>
+     <label htmlFor="sd-focus-target" style={{fontSize:10,fontWeight:800,color:"#ffc76d",flexShrink:0}}>FOCUS</label>
+     <select id="sd-focus-target" aria-label="Focus target" style={{flex:1,minWidth:0,minHeight:40,color:"#eff4f5",background:"#13232c",border:"1px solid #506c7b",borderRadius:4}} value={command.targetId??""} onChange={e=>useBattleStore.getState().setDefenseFocusTarget(e.currentTarget.value||null)}>
+       <option value="">{command.availableIds.length?"AUTOMATIC":"AUTO · No target in reach"}</option>
+       {command.availableIds.map(id=>{const enemy=session.view?.battle.units.find(u=>u.id===id),arrival=session.map?.arrivals.find(a=>a.id===id);return <option key={id} value={id}>{enemy?.name??id}{arrival?" · "+arrival.lane.toUpperCase()+" "+arrival.wave:""} ({enemy?.hp??0} HP)</option>;})}
+     </select>
+     {command.targetId?<button type="button" className="sd-toggle" aria-label="Clear focus" onClick={()=>useBattleStore.getState().setDefenseFocusTarget(null)}>CLEAR</button>:null}
+   </div>:null}
    <div className="sd-actions">
      {setup?<><button type="button" className="t-btn" onClick={()=>useBattleStore.getState().closeSquadDefense()}>BACK</button>
        {session.personal&&!!session.challenge?.version?<button type="button" className="t-btn" aria-label="Edit build between stages" onClick={()=>useBattleStore.getState().suspendDefenseBuild()}>EDIT BUILD</button>:null}
