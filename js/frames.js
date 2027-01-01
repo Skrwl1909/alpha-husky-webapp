@@ -712,7 +712,7 @@
       const link = document.createElement("link");
       link.id = "ah-wardrobe-rpg-css";
       link.rel = "stylesheet";
-      link.href = "/js/wardrobe_rpg.css?v=1";
+      link.href = "/js/wardrobe_rpg.css?v=2";
       document.head.appendChild(link);
     } else if (window.__AH_WARDROBE_RPG_V1__ !== false) {
       const sheet=document.getElementById("ah-wardrobe-rpg-css"); if(sheet) document.head.appendChild(sheet);
@@ -853,7 +853,7 @@
       const nav = document.createElement("nav");
       nav.className = "ah-wardrobe-nav";
       nav.setAttribute("aria-label", "Wardrobe collections");
-      for (const [key, label] of [["skins","Skins"],["frames","Frames"],["auras","Auras"],["titles","Titles"]]) {
+      for (const [key, label] of [["skins","Skins"],["frames","Frames"],["badges","Badges"],["auras","Auras"],["titles","Titles"],["tags","Tags"]]) {
         const btn = document.createElement("button"); btn.type = "button"; btn.textContent = label;
         if (key === "frames") { btn.setAttribute("aria-current","page"); }
         else btn.addEventListener("click", () => {

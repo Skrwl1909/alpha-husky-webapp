@@ -815,7 +815,7 @@
   }
 
   function _bgCandidates(o) {
-    if (typeof _iconCandidates === "function") return _iconCandidates(o);
+    if (typeof window.Inventory?._inventoryArtSources === "function") return window.Inventory._inventoryArtSources(o);
     const raw = o?.icon || o?.img || o?.image || o?.image_path || o?.imageUrl || "";
     const key = String(o?.item_key || o?.key || o?.itemKey || o?.item || "").trim().toLowerCase();
     const isGear = !!o?.slot;
@@ -826,7 +826,7 @@
       list.push(isGear ? `/assets/equip/${key}.webp` : `/assets/items/${key}.webp`);
       list.push(`https://res.cloudinary.com/dnjwvxinh/image/upload/f_auto,q_auto/equip/${key}.png`);
     }
-    list.push(`/assets/items/unknown.png`);
+    list.push(`/assets/items/_unknown.png`);
     const base = window.location.origin;
     const v = window.WEBAPP_VER || "";
     return [...new Set(list.filter(Boolean).map((u) => {
@@ -1726,6 +1726,14 @@
         return;
       }
       img.style.display = "none";
+      const holder = img.parentElement;
+      if (holder && !holder.querySelector(".eq-icon-ph")) {
+        const label = document.createElement("span");
+        label.className = "eq-icon-ph";
+        label.textContent = "—";
+        label.title = "Item art unavailable";
+        holder.appendChild(label);
+      }
     },
 
     async _loadActivePet() {
@@ -1987,7 +1995,7 @@
         const src = _bgCandidates(item)[0] || "";
         return `<div class="eq-side" data-rarity="${rarity}" data-gear-rarity="${rarity}">
           <span class="eq-icon" data-rarity="${rarity}" data-gear-rarity="${rarity}">
-            ${src ? `<img class="item-icon" alt="" src="${esc(src)}">` : `<span class="eq-icon-ph">${esc(slotAbbr(itemSlotOf(item) || slotKey))}</span>`}
+            ${src ? `<img class="item-icon" alt="" data-eq-compare-art="${esc(label)}" src="${esc(src)}">` : `<span class="eq-icon-ph">${esc(slotAbbr(itemSlotOf(item) || slotKey))}</span>`}
           </span>
           <div>
             <div class="eq-side-kicker">${esc(label)}</div>
@@ -2071,6 +2079,10 @@
             ${actions.length ? `<div class="eq-actions" style="${actions.length === 1 ? "grid-template-columns:1fr;" : ""}">${actions.join("")}</div>` : ""}
           </div>
         `;
+        host.querySelectorAll("[data-eq-compare-art]").forEach(img => {
+          const item = img.dataset.eqCompareArt === "Equipped" ? equipped : selected;
+          img.onerror = () => this._iconError(img, item);
+        });
         return;
       }
 

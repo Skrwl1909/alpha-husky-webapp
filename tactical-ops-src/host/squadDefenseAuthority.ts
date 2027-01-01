@@ -3,6 +3,7 @@ import {request} from "./foundationProgression";
 import {stageFor,stagePoints,type CheckpointOrigin,type DefenseChallengeCursor,type DefenseSessionRecord} from "../data/defenseChallenge";
 import {RealtimeDefense,type RTDefenseView,type RTPlacement} from "../combat/realtimeDefense";
 import {parsePersonalDefense} from "./realtimePersonalLoadout";
+import {captureOwnVisualScope,rememberAcceptedOwnVisual} from "./identityArt";
 import type {PlayerIdentity} from "./identity";
 const ORIGINS=[0,10,20,30,40,50] as const;
 export type DefenseAuthorityCourse=6|7;
@@ -123,6 +124,9 @@ export function authorityCursor(s:DefenseAuthorityState,o:CheckpointOrigin,resum
 }
 export function createAuthorityReplay(stage:DefenseAuthorityStage,identity:PlayerIdentity){
  const e=stage.encounter,personal=parsePersonalDefense(e.loadout,identity);
+ // Reconstructed accepted personal snapshots must use the same scoped visual
+ // association as fresh personal loadouts. It is never serialized into a run.
+ rememberAcceptedOwnVisual(personal.identity,captureOwnVisualScope());
  if(personal.specializationsPaused||personal.accountRevision!==stage.accountRevision)throw Error("defense_pinned_roster_invalid");
  const kit=e.squadIds.map(id=>personal.available.find(u=>u.id===id)!);
  if(kit.some(u=>!u||u.skillIds.some(id=>id.endsWith("-training-v1"))))throw Error("defense_pinned_roster_invalid");

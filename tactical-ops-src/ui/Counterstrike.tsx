@@ -50,7 +50,7 @@ export function CounterstrikeBrief(){
     <span>{reconLabel}</span><span>HOUND · {houndRounds}</span>
    </div>
    {summary?.activeRunId && acceptedPower ? <dl className="t-run-power-inline" aria-label="Server-confirmed combat power" data-power-source="accepted-meaningful-power">
-    <div><dt>POWER V1 (TEST)</dt><dd>LOCKED</dd></div>
+    <div><dt>COMBAT STATS</dt><dd>LOCKED</dd></div>
     {(["hp","atk","def","spd"] as const).map(stat => <div key={stat}><dt>{stat.toUpperCase()}</dt><dd>{acceptedPower.alpha[stat]}</dd></div>)}
    </dl> : null}
    <div className="t-counterstrike-squad-heading"><strong>YOUR SQUAD</strong><span>{selected.length}/3 SELECTED</span></div>

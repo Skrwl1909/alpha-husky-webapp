@@ -554,6 +554,11 @@
         openCharSheet();
         return;
 
+      case "armory":
+        closeAllBacks();
+        openInventory();
+        return;
+
       case "equipped":
         if (typeof window.Equipped?.open === "function") window.Equipped.open();
         else clickLegacy(".btn.equipped") || clickLegacy("button.btn.equipped");

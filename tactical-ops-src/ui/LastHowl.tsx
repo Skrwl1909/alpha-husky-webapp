@@ -104,7 +104,7 @@ export function LastHowlCard() {
         <p>Weekly cap: 96 Bones, 25 Scrap, 2 Rune Dust. The week starts Monday at 00:00 UTC; an eligible run counts toward the week it started. Abandoning pays nothing. Scrap and Rune Dust can go toward equipment upgrades in Forge.</p>
       </details>
       {active && acceptedPower ? <dl className="t-run-power-inline" aria-label="Server-confirmed combat power" data-power-source="accepted-meaningful-power">
-        <div><dt>POWER V1 (TEST)</dt><dd>LOCKED</dd></div>
+        <div><dt>COMBAT STATS</dt><dd>LOCKED</dd></div>
         {(["hp","atk","def","spd"] as const).map(stat => <div key={stat}><dt>{stat.toUpperCase()}</dt><dd>{acceptedPower.alpha[stat]}</dd></div>)}
       </dl> : null}
     </div>

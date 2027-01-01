@@ -180,3 +180,8 @@
 #framesBack .ah-frame-gallery-skin-layer{inset:12%!important;}
 #badgeWallBack .ah-wardrobe-identity-stage{background:linear-gradient(to top,#091318aa,#202e3144),var(--wardrobe-scene,url("/assets/Share/Identity/identity_bg_master_ice.webp")) center/cover no-repeat}
 #badgeWallBack .ah-wardrobe-title-frame{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:1;pointer-events:none;}
+
+/* Six wardrobe collections remain legible on compact mobile viewports. */
+@media(max-width:360px){
+  :is(#avatarBack,#framesBack) .ah-wardrobe-nav {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));}
+}

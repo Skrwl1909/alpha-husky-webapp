@@ -921,7 +921,7 @@
       const link = document.createElement("link");
       link.id = "ah-wardrobe-rpg-css";
       link.rel = "stylesheet";
-      link.href = "/js/wardrobe_rpg.css?v=1";
+      link.href = "/js/wardrobe_rpg.css?v=2";
       document.head.appendChild(link);
     } else if (window.__AH_WARDROBE_RPG_V1__ !== false) {
       const sheet=document.getElementById("ah-wardrobe-rpg-css"); if(sheet) document.head.appendChild(sheet);

@@ -1458,7 +1458,7 @@ window.Inventory = {
       const amountNum = this._qty(item);
       const level = Math.max(1, this._toInt(item?.level ?? item?.data?.level, 1));
       const stats = this._normalizeStats(item?.stats || item?.data?.stat_bonus || {});
-      const icon = item.icon || item.image || item.image_path || "/assets/items/unknown.png";
+      const [icon,...otherArt] = this._inventoryArtSources(item);
       const name = this._safeText(item.name, key || "Unknown Item");
       const rarityMeta = this._rarityMeta(item?.rarity || "common");
       const typeLabel = this._safeText(item?.type || item?.category, "Misc");
@@ -1494,7 +1494,7 @@ window.Inventory = {
           <div style="display:grid;grid-template-columns:86px 1fr;gap:12px;align-items:start;">
             <img src="${this._esc(icon)}" width="86" height="86"
                style="border:2px solid ${rarityMeta.color};box-shadow:0 0 0 4px ${rarityMeta.glow};border-radius:18px;background:rgba(255,255,255,.04);object-fit:cover;"
-               onerror="this.onerror=null;this.src='/assets/items/unknown.png';">
+               data-inv-art-remaining="${this._esc(JSON.stringify(otherArt))}" onerror="Inventory._recoverInventoryArt(this)">
 
             <div>
               <div style="font-size:15px;font-weight:900;color:#f7fbff;line-height:1.25;min-height:38px;">
@@ -1528,7 +1528,7 @@ window.Inventory = {
       const amountNum = this._qty(item);
       const level = Math.max(1, this._toInt(item?.level ?? item?.data?.level, 1));
       const stats = this._normalizeStats(item?.stats || item?.data?.stat_bonus || {});
-      const icon = item.icon || item.image || item.image_path || "/assets/items/unknown.png";
+      const [icon,...otherArt] = this._inventoryArtSources(item);
       const name = this._safeText(item.name, key || "Unknown Item");
       const rarityMeta = this._rarityMeta(item?.rarity || "common");
       const typeLabel = this._safeText(item?.type || item?.category, "Misc");
@@ -1567,7 +1567,7 @@ window.Inventory = {
           <div style="display:grid;grid-template-columns:92px minmax(0,1fr);gap:14px;align-items:start;">
             <img src="${this._esc(icon)}" width="92" height="92"
                style="border:2px solid ${rarityMeta.color};box-shadow:0 0 0 4px ${rarityMeta.glow};border-radius:20px;background:rgba(255,255,255,.04);object-fit:cover;flex-shrink:0;"
-               onerror="this.onerror=null;this.src='/assets/items/unknown.png';">
+               data-inv-art-remaining="${this._esc(JSON.stringify(otherArt))}" onerror="Inventory._recoverInventoryArt(this)">
 
             <div style="min-width:0;">
               <div style="font-size:16px;font-weight:900;color:#f7fbff;line-height:1.22;min-height:40px;word-break:break-word;">
@@ -1624,9 +1624,28 @@ window.Inventory = {
   },
 
   _inventoryArtSources(item) {
-    return [...new Set([item?.icon, item?.image, item?.image_path]
-      .filter(value => typeof value === "string" && value.trim())
-      .map(value => value.trim()))];
+    // Presentation only: resolve the authoritative catalog key, never the instance ID.
+    // Known filename mismatches use the exact same item's published art.
+    const key = String(item?.item_key || item?.itemKey || item?.key || item?.item || "").trim().toLowerCase();
+    const aliases = {
+      husky_plushie: "/assets/items/Husky_Plushie.png",
+      lucky_collar: "/assets/items/Lucky_Collar.png",
+      icecrystal: "/assets/items/Icecrystal.png",
+      encrypted_datapad: "/assets/items/decrypt_datapad.png",
+      stormhowl_offhand: "/assets/equip/stormhowl_shield.png",
+      lunar_howl_shield: "/assets/equip/lunar_howl_offhand.png"
+    };
+    const supplied = [item?.icon, item?.image, item?.image_path, item?.img, item?.imageUrl, item?.data?.image_path, item?.data?.image];
+    const safeKey = /^[a-z0-9_]+$/.test(key);
+    const gear = this._isGear(item) || ["gear", "exclusive"].includes(this._normType(item));
+    const folders = gear ? ["equip", "items"] : ["items", "equip"];
+    const knownAlias = Object.hasOwn(aliases,key) ? aliases[key] : "";
+    const local = safeKey ? folders.map(folder => "/assets/" + folder + "/" + key + ".png") : [];
+    const isPlaceholder = value => /(?:^|\/)(?:_?unknown|placeholder)\.(?:png|webp)(?:[?#]|$)/i.test(value);
+    const sources = [knownAlias, ...supplied.filter(value => typeof value === "string" && !isPlaceholder(value)), ...local];
+    if (safeKey) sources.push("https://res.cloudinary.com/dnjwvxinh/image/upload/f_auto,q_auto/" + folders[0] + "/" + key + ".png");
+    sources.push("/assets/items/_unknown.png");
+    return [...new Set(sources.filter(value => typeof value === "string" && value.trim()).map(value => value.trim()))];
   },
 
   _recoverInventoryArt(image) {
@@ -1643,9 +1662,7 @@ window.Inventory = {
 
   _renderDetailSheet(item, options = {}) {
     const rarity = this._rarityMeta(item?.rarity);
-    const [icon, ...otherArt] = options.source === "equipped"
-      ? [item?.icon || item?.image || item?.image_path]
-      : this._inventoryArtSources(item);
+    const [icon, ...otherArt] = this._inventoryArtSources(item);
     const qty = this._qty(item);
     const slotLabel = this._slotLabel(item);
     const setInfo = this._safeText(item?.set || item?.setName || item?.set_name || item?.data?.set, "");

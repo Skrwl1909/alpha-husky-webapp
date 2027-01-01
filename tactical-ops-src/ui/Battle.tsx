@@ -644,19 +644,19 @@ function StatusStrip({historical,fieldModel=false}:{historical:boolean;fieldMode
   const defn = effectiveDef(unit);
   const primaryStatus = unit.statuses.find(status => !isBuff(status.type)) ?? unit.statuses[0];
   const statusNames = unit.statuses.map(status => STATUS_SHORT[status.type]).join(", ");
-  const powerLabel = power?.source === "meaningful-power" ? "POWER V1 (TEST)" : "V3";
-  const acceptedText = acceptedStats ? `SERVER-LOCKED ${powerLabel} · MAX HP ${acceptedStats.hp} · ATK ${acceptedStats.atk} · DEF ${acceptedStats.def} · SPD ${acceptedStats.spd} · ` : "";
+  const powerLabel = "LOCKED";
+  const acceptedText = acceptedStats ? `SERVER-CONFIRMED · MAX HP ${acceptedStats.hp} · ATK ${acceptedStats.atk} · DEF ${acceptedStats.def} · SPD ${acceptedStats.spd} · ` : "";
   const fieldModelCopy=isAlpha&&fieldModel?" · Standard field model (equipped skin retained in portrait)":"";
   const detail = `${acceptedText}${inspected && inspected.id !== unit.id ? `${inspectedText} · ${displayHp[inspected.id] ?? inspected.hp}/${inspected.maxHp} HP · ` : ""}${statusNames ? `${statusNames} · ` : ""}LIVE ATK ${atk} · DEF ${defn} · SPD ${effectiveSpd(unit)} · MOV ${unit.move}${kit ? ` · ${kit}` : ""}${fieldModelCopy}`;
   return (
-    <button type="button" title={expanded ? detail : undefined} className={`t-status t-hud-card ${expanded ? "is-expanded" : ""} ${unit.team}${isAlpha ? " is-alpha" : ""}`} onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} aria-label={`${activeId === unit.id ? "Acting unit" : "Squad"}: ${unit.name}. ${affiliation.text}. ${hp} of ${unit.maxHp} HP. ${!expanded && inspectedText ? `Inspecting: ${inspectedText}. ` : ""}${expanded ? detail + ". Tap to close details" : `${acceptedStats ? `Server-confirmed ${powerLabel} power. ` : ""}${statusNames ? statusNames + ". " : ""}Toggle combat details`}`}>
+    <button type="button" title={expanded ? detail : undefined} className={`t-status t-hud-card ${expanded ? "is-expanded" : ""} ${unit.team}${isAlpha ? " is-alpha" : ""}`} onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} aria-label={`${activeId === unit.id ? "Acting unit" : "Squad"}: ${unit.name}. ${affiliation.text}. ${hp} of ${unit.maxHp} HP. ${!expanded && inspectedText ? `Inspecting: ${inspectedText}. ` : ""}${expanded ? detail + ". Tap to close details" : `${acceptedStats ? `Server-confirmed starting stats. ` : ""}${statusNames ? statusNames + ". " : ""}Toggle combat details`}`}>
       <HudPortrait key={unit.id} unit={unit} historical={historical||(practice&&!personalIdentity)} identity={personalIdentity} />
       <div className="t-status-main">
         <small className="t-hud-v3-kicker">{isAlpha&&fieldModel?"FIELD MODEL":realtimeSelected?"DEFENDER":<>{activeId === unit.id ? "Active" : "Squad"} · {affiliation.short}</>}</small>
         <div className="t-status-head">
           <div className="t-status-name">{unit.name}</div>
           {objectiveUnitId === unit.id && <Target className="t-hud-objective-glyph" aria-label="Mission target" />}
-          {acceptedStats ? <span className="t-run-power-chip" title={`Server-frozen ${powerLabel} for this accepted run`}>{powerLabel}</span> : null}
+          {acceptedStats ? <span className="t-run-power-chip" title={`Server-confirmed starting stats locked for this run`}>{powerLabel}</span> : null}
           {primaryStatus ? <span className={`t-chip t-status-effect ${isBuff(primaryStatus.type) ? "buff" : "debuff"}`}>{STATUS_SHORT[primaryStatus.type]}</span> : null}
           {isAlpha && !historical && !practice && equippedPet ? <span className="t-status-pet" title={equippedPet.name}><PawPrint className="t-ico" aria-hidden="true" /></span> : null}
         </div>
