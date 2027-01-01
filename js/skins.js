@@ -8,7 +8,7 @@
 
   // DOM
   let avatarBack, skinCanvas, skinCtx, skinPreviewImg, skinDesc, closeAvatar, equipBtn, shareBtn, skinButtonsWrap;
-  let skinPreviewAura, skinPreviewFrame, skinInfoName, skinInfoMeta, skinInfoTip, skinStateChip, skinFramePreviewToggle;
+  let skinPreviewAura, skinPreviewFrame, skinPreviewMini, skinInfoName, skinInfoMeta, skinInfoTip, skinStateChip, skinFramePreviewToggle;
 
   // claim UI (dynamic)
   let claimWrap, claimInput, claimBtn;
@@ -334,6 +334,15 @@
       }
     `;
     document.head.appendChild(style);
+    if (window.__AH_WARDROBE_RPG_V1__ !== false && !document.getElementById("ah-wardrobe-rpg-css")) {
+      const link = document.createElement("link");
+      link.id = "ah-wardrobe-rpg-css";
+      link.rel = "stylesheet";
+      link.href = "/js/wardrobe_rpg.css?v=1";
+      document.head.appendChild(link);
+    } else if (window.__AH_WARDROBE_RPG_V1__ !== false) {
+      const sheet=document.getElementById("ah-wardrobe-rpg-css"); if(sheet) document.head.appendChild(sheet);
+    }
   }
 
   function ensurePolishDom() {
@@ -342,6 +351,34 @@
 
     const card = avatarBack.querySelector(".sheet-card");
     if (!card || !skinPreviewImg || !skinCanvas) return;
+    if (window.__AH_WARDROBE_RPG_V1__ !== false) {
+      const head = closeAvatar?.parentElement;
+      if (head) {
+        head.classList.add("ah-wardrobe-head");
+        const title = head.firstElementChild;
+        if (title && title !== closeAvatar) { title.textContent = "Wardrobe"; title.classList.add("ah-wardrobe-title"); }
+        closeAvatar.classList.add("ah-wardrobe-close"); closeAvatar.setAttribute("aria-label","Close wardrobe");
+      }
+    }
+
+    if (window.__AH_WARDROBE_RPG_V1__ !== false && !card.querySelector(".ah-wardrobe-nav")) {
+      const nav = document.createElement("nav");
+      nav.className = "ah-wardrobe-nav";
+      nav.setAttribute("aria-label", "Wardrobe collections");
+      for (const [key, label] of [["skins","Skins"],["frames","Frames"],["auras","Auras"],["titles","Titles"]]) {
+        const btn = document.createElement("button"); btn.type = "button"; btn.textContent = label;
+        if (key === "skins") { btn.setAttribute("aria-current","page"); }
+        else btn.addEventListener("click", () => {
+          _closeSkinsModal();
+          if (key === "skins") window.openSkinsModal?.();
+          else if (key === "frames") window.openFramesModal?.();
+          else window.openBadgeWallModal?.({ tab:key });
+        });
+        nav.appendChild(btn);
+      }
+      card.querySelector(".ah-wardrobe-head")?.after(nav);
+    }
+
 
     let stageWrap = card.querySelector(".ah-skin-stage-wrap");
     let stage = card.querySelector(".ah-skin-stage");
@@ -374,6 +411,18 @@
     skinPreviewImg.classList.add("ah-skin-preview-media");
     skinCanvas.classList.add("ah-skin-preview-media");
 
+    if (window.__AH_WARDROBE_RPG_V1__ !== false) {
+      skinPreviewMini = document.getElementById("skinPreviewMiniAvatar");
+      if (!skinPreviewMini) {
+        skinPreviewMini=document.createElement("img");
+        skinPreviewMini.id="skinPreviewMiniAvatar";
+        skinPreviewMini.className="ah-skin-stage-mini";
+        skinPreviewMini.alt="Preview of selected skin in its frame";
+        skinPreviewMini.style.display="none";
+        skinPreviewMini.onerror=()=>{skinPreviewMini.style.display="none";skinPreviewFrame.style.display="none";};
+        stage.appendChild(skinPreviewMini);
+      }
+    }
     skinPreviewFrame = document.getElementById("skinPreviewFrameOverlay");
     if (!skinPreviewFrame) {
       skinPreviewFrame = document.createElement("img");
@@ -417,7 +466,17 @@
       previewControls.innerHTML = `<button id="skinFramePreviewToggle" class="ah-skin-preview-toggle" type="button" aria-pressed="false">Preview with current frame</button>`;
       card.insertBefore(previewControls, skinDesc || null);
     }
+    if (window.__AH_WARDROBE_RPG_V1__ !== false && previewControls.parentElement !== stage) stage.appendChild(previewControls);
     skinFramePreviewToggle = document.getElementById("skinFramePreviewToggle");
+    if (window.__AH_WARDROBE_RPG_V1__ !== false) {
+      stageWrap?.setAttribute("aria-label","Character showcase");
+      const profile = window.AHPlayerIdentity?.currentRecord?.();
+      const rawFaction = profile?.faction?.key || profile?.faction?.id || profile?.faction?.name || profile?.faction || profile?.factionKey;
+      const slug = window.FactionIdentity?.get?.(rawFaction)?.slug;
+      if (slug && ["inner_howl","rogue_byte","echo_wardens","pack_burners"].includes(slug)) {
+        stage.style.setProperty("--wardrobe-scene", 'url("/assets/Share/Identity/identity_bg_' + slug + '.webp")');
+      } else stage.style.removeProperty("--wardrobe-scene");
+    }
 
     equipBtn?.parentElement?.classList.add("ah-skin-actions");
   }
@@ -449,6 +508,7 @@
       skinPreviewAura.style.display = "none";
     }
 
+    if (skinPreviewMini) {skinPreviewMini.removeAttribute("src");skinPreviewMini.style.display="none";}
     if (skinPreviewFrame) {
       skinPreviewFrame.removeAttribute("src");
       skinPreviewFrame.style.display = "none";
@@ -693,14 +753,16 @@
 
     const u = getUnlock(meta);
     if (!u) {
-      if (isSpinsOnly(meta) || isPreviewOnly(meta)) return "Available in Spins only.";
+      if (isSpinsOnly(meta)) return "Available in Spins only.";
+      if (isPreviewOnly(meta)) return "Preview only · unavailable.";
       return "Locked.";
     }
     const kind = String(u.kind || "").trim().toLowerCase();
     const have = unlockHave(meta);
     const need = unlockNeed(meta);
 
-    if (isSpinsOnly(meta) || isPreviewOnly(meta) || kind === "spins_only" || kind === "spins") {
+    if (isPreviewOnly(meta) && !isSpinsOnly(meta)) return "Preview only · unavailable.";
+    if (isSpinsOnly(meta) || kind === "spins_only" || kind === "spins") {
       return "Available in Spins only.";
     }
 
@@ -742,15 +804,12 @@
   }
 
   function currentEquippedFrameUrl() {
-    const frame = document.getElementById("player-frame");
-    if (!frame) return "";
-    const attr = String(frame.getAttribute("src") || "").trim();
-    if (!attr) return "";
-    let hidden = frame.style?.display === "none";
-    if (!hidden) {
-      try { hidden = window.getComputedStyle(frame).display === "none"; } catch (_) {}
-    }
-    return hidden ? "" : attr;
+    const profile=window.AHPlayerIdentity?.currentRecord?.();
+    if (!profile) return "";
+    const honor=window.AHPlayerIdentity?.equippedHonor?.(profile,true);
+    if(honor?.frame) return honor.frame;
+    const raw=profile?.frameUrl || profile?.frame_url || profile?.cosmetics?.frameUrl || profile?.cosmetics?.frame_url;
+    return window.AHPlayerAppearance?.usable?.(raw) || "";
   }
 
   function currentHeroAuraUrl() {
@@ -767,7 +826,12 @@
 
   function syncCurrentAuraOverlay() {
     if (!skinPreviewAura) return;
-    const src = currentHeroAuraUrl();
+    const profile = window.AHPlayerIdentity?.currentRecord?.();
+    const aura = profile?.activeAura || profile?.weeklyAura || profile?.identity?.activeAura || profile?.cosmetics?.activeAura;
+    const key = normKey(typeof aura === "object" ? (aura?.key || aura?.auraKey) : aura);
+    const known = { alpha_signal_core:"/assets/images/hub_v2/auras/alpha_signal_core.webp", moon_static_aura:"/assets/images/hub_v2/auras/moon_static.webp" };
+    const src = profile ? (known[key] || "") : "";
+    skinPreviewAura.parentElement?.setAttribute("data-aura", key === "bloodmoon_aura_v1" ? key : "");
     if (!src) {
       skinPreviewAura.removeAttribute("src");
       skinPreviewAura.style.display = "none";
@@ -782,20 +846,34 @@
     const hasFrame = !!currentEquippedFrameUrl();
     if (!hasFrame) _showPreviewFrame = false;
     skinFramePreviewToggle.disabled = !hasFrame;
+    if(window.__AH_WARDROBE_RPG_V1__ !== false) skinFramePreviewToggle.parentElement.hidden=!hasFrame;
     skinFramePreviewToggle.setAttribute("aria-pressed", (_showPreviewFrame && hasFrame) ? "true" : "false");
     skinFramePreviewToggle.textContent = (_showPreviewFrame && hasFrame)
-      ? "With current frame: On"
-      : "Preview with current frame";
+      ? "Frame: On"
+      : "Frame: Off";
   }
 
   function syncCurrentFrameOverlay() {
     if (!skinPreviewFrame) return;
     const src = _showPreviewFrame ? currentEquippedFrameUrl() : "";
     if (src) {
+      const key=normKey(_selectedKey)||"default";
+      const meta=getMeta(key);
+      const art=key===hearthKey ? (hasHearthSkin(meta) ? window.AHPlayerIdentity?.privateHearthArt("avatar") : null) :
+        window.AHPlayerIdentity?.resolve?.({skin:{key,img:meta?.img}},{variant:"avatar"});
+      if(skinPreviewMini) {
+        if(!art?.verified || !art.src) {
+          skinPreviewFrame.removeAttribute("src"); skinPreviewFrame.style.display="none";
+          skinPreviewMini.removeAttribute("src"); skinPreviewMini.style.display="none"; return;
+        }
+        if(skinPreviewMini.getAttribute("src")!==art.src) skinPreviewMini.src=art.src;
+        skinPreviewMini.style.display="block";
+      }
       if (skinPreviewFrame.getAttribute("src") !== src) skinPreviewFrame.src = src;
       skinPreviewFrame.style.display = "block";
       return;
     }
+    if(skinPreviewMini){skinPreviewMini.removeAttribute("src");skinPreviewMini.style.display="none";}
     skinPreviewFrame.removeAttribute("src");
     skinPreviewFrame.style.display = "none";
   }
@@ -804,7 +882,8 @@
     const k = normKey(key);
     if (k === "default") return "Base";
     if (!meta) return "Cosmetic";
-    if (isSpinsOnly(meta) || isPreviewOnly(meta)) return "Spins";
+    if (isSpinsOnly(meta)) return "Spins";
+    if (isPreviewOnly(meta)) return "Preview";
     if (isSupportStars(meta) || isSupportToken(meta)) return "Support";
     if (isCodeUnlock(meta)) return "Claim";
     const kind = unlockKind(meta);
@@ -820,16 +899,17 @@
     const meta = getMeta(k);
     if (k === "default") {
       if (equipped) return { label: "Equipped", className: "is-equipped" };
-      if (selected) return { label: "Selected", className: "is-selected" };
       return { label: "Base", className: "is-owned" };
     }
     if (!owned && meta && (isSpinsOnly(meta) || isPreviewOnly(meta))) {
-      return { label: "Spins only", className: "is-locked" };
+      return { label: isSpinsOnly(meta) ? "Spins only" : "Preview only", className: "is-locked" };
     }
-    if (!owned) return { label: "Locked", className: "is-locked" };
-    if (equipped) return { label: "Equipped", className: "is-equipped" };
-    if (selected) return { label: "Selected", className: "is-selected" };
-    return { label: "Owned", className: "is-owned" };
+    if (equipped && owned) return { label: "✓ Equipped", className: "is-equipped" };
+    if (isOwned(k) && owned) return { label: "Owned", className: "is-owned" };
+    if (owned || (meta && (isCodeUnlock(meta) || isSupportStars(meta) || fmtCostLabel(getCost(k))))) {
+      return { label: owned ? "Available to earn" : "Available", className: "is-available" };
+    }
+    return { label: "Locked", className: "is-locked" };
   }
 
   function skinDetailCopy(meta, key, owned) {
@@ -860,9 +940,14 @@
 
   function skinTipCopy(meta, key, owned) {
     const k = normKey(key);
-    if (k === "default" || owned) return "Owned: Available now.";
-    if (!meta) return "Unlock: Special event or future milestone.";
-    if (isPreviewOnly(meta)) return "Preview: Not unlockable yet.";
+    if (k === "default" || (owned && isOwned(k))) return "Owned · ready to equip.";
+    if (!meta) return "Acquisition source not confirmed.";
+    if (isSpinsOnly(meta)) return "Obtainable in Spins only.";
+    if (isPreviewOnly(meta)) return "Preview only · unavailable.";
+    if (owned) return "Available through your confirmed progress.";
+    const cost = fmtCostLabel(getCost(k));
+    if (cost && !isEarnOnly(meta) && !isSupportStars(meta)) return "Shop · " + cost;
+    if (isCodeUnlock(meta) || isSupportStars(meta)) return lockDesc(meta);
 
     const source = cleanSkinTipLabel(meta?.source || meta?.sourceLabel || "");
     if (source) return `Unlock: ${source}.`;
@@ -876,7 +961,7 @@
       return `Unlock: ${Math.min(have, need)}/${need} progress.`;
     }
 
-    return "Unlock: Special event or future milestone.";
+    return "Acquisition source not confirmed.";
   }
 
   function refreshSkinButtonStates() {
@@ -893,6 +978,7 @@
       const chip = button.querySelector(".ah-skin-state");
 
       button.classList.toggle("active", selected);
+      button.setAttribute("aria-pressed", String(selected));
       button.classList.toggle("equipped", equipped);
 
       if (chip) {
@@ -920,7 +1006,6 @@
       const source = String(meta?.source || meta?.sourceLabel || "").trim();
       parts.push(rarity || "Cosmetic");
       parts.push(meta?.cosmeticOnly === false ? "Skin" : "Cosmetic only");
-      if (source) parts.push(source);
       if (!owned && meta) {
         if (isSpinsOnly(meta) || isPreviewOnly(meta)) {
           parts.push(lockDesc(meta));
@@ -967,6 +1052,7 @@
     equipBtn.removeAttribute("data-kind");
 
     const k = normKey(_selectedKey);
+    if(shareBtn && k!==hearthKey) {shareBtn.disabled=!isOwned(k);shareBtn.title="Share this owned skin to the community";}
 
     if (!k) {
       equipBtn.textContent = "Pick a skin";
@@ -974,6 +1060,11 @@
       return;
     }
 
+    if (k === (normKey(_equipped?.skin) || "default") && isEffectivelyOwned(k)) {
+      equipBtn.textContent = "Equipped";
+      equipBtn.disabled = true;
+      return;
+    }
     if (k === "default") {
       equipBtn.textContent = "Equip Default";
       equipBtn.dataset.kind = "equip";
@@ -984,7 +1075,7 @@
     const m = getMeta(k);
 
     if (m && (isSpinsOnly(m) || isPreviewOnly(m))) {
-      equipBtn.textContent = "Spins only";
+      equipBtn.textContent = isSpinsOnly(m) ? "Spins only" : "Preview only";
       equipBtn.disabled = true;
       return;
     }
@@ -1111,7 +1202,8 @@
 
     (async () => {
       try {
-        const animated = await _isAnimatedWebp(imgUrl);
+        const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || navigator.connection?.saveData;
+        const animated = !reduced && await _isAnimatedWebp(imgUrl);
         if (seq !== _previewSeq) return;
 
         avatarBack?.classList.toggle("is-animated-preview", !!animated);
@@ -1150,10 +1242,7 @@
         const drawW = img.width * scale;
         const drawH = img.height * scale;
         const offsetX = (skinCanvas.width - drawW) / 2;
-        const offsetY = Math.max(
-          -skinCanvas.height * 0.2,
-          ((skinCanvas.height - drawH) / 2) - (skinCanvas.height * 0.07)
-        );
+        const offsetY = (skinCanvas.height - drawH) / 2;
         skinCtx.drawImage(img, offsetX, offsetY, drawW, drawH);
       } catch (e) {
         dbg("renderSkinPreview failed", e);
@@ -1357,7 +1446,7 @@
 
     // The Default catalogue tile is base art, not a copy of whichever skin is currently equipped.
     const defaultArt = window.AHPlayerAppearance?.DEFAULT_URL || "/assets/skins/lunarhowl_skin.webp";
-    const all = [{ key: "default", name: "Default", img: defaultArt }, ...(_catalog || [])];
+    const all = [{ key: "default", name: "Default", img: defaultArt }, ...(_catalog || []).filter(row=>normKey(row.key)!=="default")];
 
     all.forEach((s) => {
       const key = normKey(s.key);
@@ -1365,18 +1454,23 @@
       const privateArt = key === hearthKey ? window.AHPlayerIdentity?.privateHearthArt("fullBody") : null;
       if (key === hearthKey && (!owned || !privateArt)) return;
       const previewUrl = privateArt?.src || String(s?.img || "").trim() || (key === "default" ? defaultArt : "");
-      const thumbUrl = privateArt?.src || String(s?.thumb || s?.preview || s?.preview_url || previewUrl).trim();
+      const portrait = key !== hearthKey ? window.AHPlayerIdentity?.resolve?.({skin:{key,img:previewUrl}},{variant:"portrait"}) : null;
+      const thumbUrl = (key === hearthKey ? window.AHPlayerIdentity?.privateHearthArt("avatar")?.src : null) ||
+        (portrait?.verified ? portrait.src : "") ||
+        String(s?.thumb || s?.preview || s?.preview_url || previewUrl).trim();
 
       const b = document.createElement("button");
       b.type = "button";
       b.className = "btn skin-btn ah-skin-tile" + (!owned ? " locked" : "");
       b.dataset.skin = key;
       b.dataset.owned = owned ? "1" : "0";
+      if (s.rarity) b.dataset.rarity = normKey(s.rarity);
 
       const thumb = document.createElement("div");
       thumb.className = "ah-skin-thumb";
       if (thumbUrl) {
         const thumbImg = document.createElement("img");
+        thumbImg.loading = "lazy"; thumbImg.decoding = "async";
         thumbImg.src = thumbUrl;
         thumbImg.alt = "";
         thumbImg.onerror = () => {
@@ -1405,12 +1499,23 @@
       b.appendChild(title);
       b.appendChild(chip);
 
-      b.addEventListener("click", () => {
+      b.addEventListener("click", (event) => {
         if (key === hearthKey && !hasHearthSkin(s)) { buildSkinButtons(); return; }
         _selectedKey = key;
         refreshSkinButtonStates();
 
-        renderSkinPreview(previewUrl, s.name || s.key, privateArt ? "" : s.fallback, !privateArt && !!s.animated);
+        const identity = key === hearthKey ? privateArt : window.AHPlayerIdentity?.resolve?.({skin:{key,img:previewUrl}}, {variant:"portrait"});
+        const slow = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || navigator.connection?.saveData;
+        const current = key === (normKey(_equipped?.skin) || "default") ? window.AHPlayerIdentity?.ownVisual?.("fullBody") : null;
+        const canonKey = key === "default" ? "lunarhowl" : key;
+        const own = current?.verified && current.skinKey === canonKey ? current : null;
+        const staticArt = identity?.verified && identity.skinKey === canonKey ? identity.src : "";
+        renderSkinPreview(
+          slow ? (own?.src || previewUrl || staticArt) : (own?.src || previewUrl),
+          s.name || s.key,
+          privateArt ? "" : (staticArt || own?.fallbackSrc || s.fallback),
+          !slow && !own && !privateArt && !!s.animated
+        );
 
         const meta = (key === "default") ? null : s;
         setSkinInfo(meta, key, owned);
@@ -1418,9 +1523,11 @@
         showClaimUI(shouldShowClaim);
 
         if (skinDesc) {
-          skinDesc.textContent = skinDetailCopy(meta, key, owned);
+          const description=String(meta?.description || "").trim();
+          skinDesc.textContent=description + (meta?.safetyLine ? " "+String(meta.safetyLine) : "");
+          skinDesc.hidden=!skinDesc.textContent;
         }
-
+        if (event.isTrusted) avatarBack?.querySelector(".sheet-card")?.scrollTo({top:0,behavior:"instant"});
         syncCurrentFrameOverlay();
         setPrimaryButtonState();
         haptic("light");
@@ -1459,7 +1566,7 @@
         ? out.equipped
         : { skin: (out.active || "") };
 
-      _showPreviewFrame = false;
+      _showPreviewFrame = !!currentEquippedFrameUrl();
       buildSkinButtons();
 
       if (avatarBack) avatarBack.style.display = "flex";

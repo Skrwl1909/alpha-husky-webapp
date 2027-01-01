@@ -154,7 +154,7 @@
     }
     const loadScript = getLoadScript();
     return await once("skins", async () => {
-      await loadScript("js/skins.js?release=player-identity-armory-v1-refresh-v1");
+      await loadScript("js/skins.js?release=wardrobe-rpg-v1");
       try { global.Skins?.init?.(deps); } catch (_) {}
       return true;
     });
@@ -168,7 +168,7 @@
     }
     const loadScript = getLoadScript();
     return await once("frames", async () => {
-      await loadScript("js/frames.js");
+      await loadScript("js/frames.js?release=wardrobe-rpg-v1");
       try { global.Frames?.init?.(deps); } catch (_) {}
       return true;
     });

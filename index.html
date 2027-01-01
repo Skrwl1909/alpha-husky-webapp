@@ -6861,7 +6861,7 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
           <!-- PRAWA KOLUMNA (tożsamość / companions) -->
           <div class="hud-col hud-right" id="homeLegacyRight">
             <button class="btn avatar" aria-label="Open Avatar Bonuses" type="button">Avatar Bonuses</button>
-            <button class="btn skins" aria-label="Open Skins" type="button">Skins</button>
+            <button class="btn skins" aria-label="Open Wardrobe" type="button">Wardrobe</button>
             <button class="btn frames" aria-label="Open Frames" type="button">Frames</button>
             <button class="btn char" aria-label="Open Character" type="button">Character</button>
             <button class="btn arena" aria-label="Open Arena" type="button">Arena</button>
@@ -7219,7 +7219,7 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
       </button>
       <button class="ah-action ah-character-row" data-action="skins" type="button">
         <span class="ah-character-copy">
-          <span class="ah-character-title">Skins</span>
+          <span class="ah-character-title">Wardrobe</span>
           <span class="ah-character-sub">Customize your character and profile appearance.</span>
         </span>
         <span class="ah-character-go" aria-hidden="true">&rsaquo;</span>
@@ -7581,14 +7581,66 @@ body.is-tg #quests-launcher{ display:none !important; } /* opcjonalnie */
     </div>
 
     <!-- Howlboard modal — Pack Standing V2 -->
-<style>.hb-equipped-avatar{width:24px;height:24px;object-fit:cover;border-radius:50%;vertical-align:middle;margin-inline-end:6px;flex:none}</style>
+<style>
+/* Collection Renaissance: this layer decorates confirmed board rows only. */
+#boardBack .howlboard-head{position:relative;isolation:isolate;min-height:90px;align-items:flex-start;padding-top:17px}
+#boardBack .howlboard-head:after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,#071219 4%,#071219d9 38%,#07121945 100%),url("/assets/images/hub_v2/ahn_howlboard.webp") right 36%/cover no-repeat;opacity:.9}
+#boardBack .howlboard-kicker{font-size:10px;letter-spacing:.12em;color:#bfd8de}
+#boardBack .howlboard-sub{font-size:11px;line-height:1.4;color:#c8dce2}
+#boardBack .howlboard-close{min-height:44px;min-width:44px}
+#boardBack .howlboard-tabs .tab{min-height:44px;font-size:11px}
+#boardBack .hb-eyebrow,#boardBack .hb-player-stat span,#boardBack .hb-row-stat span,
+#boardBack .howlboard-list-head span:first-child{font-size:10px;letter-spacing:.08em;color:#c6d9dd}
+#boardBack .hb-player-card{gap:8px;padding:10px}
+#boardBack .hb-player-card .hb-rank-line{align-items:center;gap:7px}
+#boardBack .hb-rank-line strong{font-size:clamp(21px,6.4vw,32px);flex:none}
+#boardBack .hb-rank-line .hb-name,#boardBack .hb-row-name .hb-name{
+  font-size:13px;display:block;white-space:normal;overflow:visible;overflow-wrap:anywhere;font-weight:750;line-height:1.24;color:#f1e9dd
+}
+#boardBack .hb-row.is-first .hb-row-name .hb-name{font-size:14px;color:#ffe1a4}
+#boardBack .hb-row-name{white-space:normal;overflow:visible;min-width:0}
+#boardBack .hb-board-identity{position:relative;width:38px;height:38px;display:inline-grid;place-items:center;flex:none}
+#boardBack .hb-board-identity .hb-equipped-avatar{width:32px;height:32px;object-fit:cover;border-radius:50%;margin:0;grid-area:1/1}
+#boardBack .hb-board-identity .hb-equipped-frame{width:38px;height:38px;object-fit:contain;grid-area:1/1;z-index:1;pointer-events:none}
+#boardBack .hb-equipment-title{display:block;font-size:10px;color:#efc87a;font-weight:650;overflow-wrap:anywhere;margin:3px 0}
+#boardBack .hb-row-meta,#boardBack .hb-player-meta{font-size:10px;color:#b6c7cc;flex-wrap:wrap;margin-top:4px}
+#boardBack .hb-row-stat b{font-size:15px;font-variant-numeric:tabular-nums}
+#boardBack .hb-row{gap:6px;padding-inline:6px;grid-template-columns:36px minmax(0,1fr) minmax(0,auto)}
+#boardBack .hb-row-rank{display:grid;justify-items:center;gap:4px;align-content:center}
+#boardBack .hb-row-rank .hb-rank-badge{height:35px}
+#boardBack .hb-row-rank .hb-board-identity{margin-block-start:-2px}
+#boardBack .hb-rival-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#boardBack .hb-rival-card{min-width:0;overflow-wrap:anywhere}
+#boardBack :is(.hb-row:nth-child(2),.hb-row:nth-child(3)):not(.is-first,.is-podium,.is-viewer){
+  border-color:#7f9eaa1c;background:linear-gradient(90deg,#0d161bd9,#060c10c2)
+}
+#boardBack :is(.hb-row:nth-child(2),.hb-row:nth-child(3)):not(.is-podium) .hb-rank-badge{
+  color:#dbe8eda9;border-color:#8fafbb2e;background:linear-gradient(180deg,#233036cc,#0a1115e6)
+}
+#boardBack .hb-row[data-place="2"] .hb-rank-badge{color:#d8e1e5;border-color:#b8cbd352;background:linear-gradient(180deg,#404c52e0,#141c20ef)}
+#boardBack .hb-row[data-place="3"] .hb-rank-badge{color:#e4ae82;border-color:#c7845257;background:linear-gradient(180deg,#533421e6,#1e1612ef)}
+#boardBack .hb-row[data-place="2"]{border-color:#97adbd47;background:linear-gradient(90deg,#273035a0,#07131ac7 46%)}
+#boardBack .hb-row[data-place="3"]{border-color:#b9794747;background:linear-gradient(90deg,#35231894,#081316c7 46%)}
+#boardBack .hb-rival-card>span,#boardBack .hb-rival-card>small{font-size:10px;line-height:1.28;color:#bfccd0}
+#boardBack .hb-rival-card>b{font-size:12px;white-space:normal;overflow-wrap:anywhere;line-height:1.2}
+#boardBack .hb-rival-card{min-height:0;padding:8px}
+#boardBack .howlboard-status{font-size:11px;line-height:1.3;letter-spacing:normal;color:#a8c0c5}
+#boardBack .howlboard-rows{min-height:0}
+@media(max-width:360px){
+  #boardBack .howlboard-viewer,#boardBack .howlboard-rows{padding-inline:10px}
+  #boardBack .hb-row-name .hb-name{font-size:12px}
+  #boardBack .hb-board-identity{width:32px;height:32px}
+  #boardBack .hb-board-identity .hb-equipped-avatar{width:28px;height:28px}
+  #boardBack .hb-board-identity .hb-equipped-frame{width:32px;height:32px}
+}
+</style>
 <div class="sheet-back howlboard-back" id="boardBack" style="display:none" role="dialog" aria-modal="true" aria-label="Howlboard Pack Standing">
   <div class="sheet-card howlboard-card">
     <header class="howlboard-head">
       <div class="howlboard-head-copy">
-        <div class="howlboard-kicker">PACK STANDING // LIVE</div>
+        <div class="howlboard-kicker">HALL OF THE PACK</div>
         <div class="howlboard-title">Howlboard</div>
-        <div class="howlboard-sub">Your position, your nearest rival, the gap between you.</div>
+        <div class="howlboard-sub">Confirmed standing among the wolves.</div>
       </div>
       <button class="btn howlboard-close" id="closeBoard" type="button" aria-label="Close Howlboard">×</button>
     </header>
@@ -8481,7 +8533,7 @@ body.bc-open #ahCommunityBtn{
   <script>
   (function(v){
     var s = document.createElement('script');
-    s.src = 'js/skins.js?v=hero-p0-' + encodeURIComponent((v || 'dev') + '-identity-refresh-v1-hearthkeeper');
+    s.src = 'js/skins.js?v=hero-p0-' + encodeURIComponent((v || 'dev') + '-identity-refresh-v1-hearthkeeper-wardrobe-rpg-v1');
     s.async = false;
     document.head.appendChild(s);
   })(window.WEBAPP_VER);
@@ -8497,7 +8549,7 @@ body.bc-open #ahCommunityBtn{
   </script>
   <script src="/js/player_id.js?v=own-player-id-v1-first-impression-v1"></script>
   <script src="/js/pack_legacy.js?v=heart-v1-hearthkeeper-hearth-v1-field-guides-v1"></script>
-  <script>document.write('<script src="/js/boot_loaders.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-alpha-skill-tree-art-v1-pet-arena-v1-hub-v3-armory-v1-pet-evolution-duel-stage-confirmed-receipt-pack-signal-v1-pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-icy-shoulder-pilot-1-husky-organic-1-arena-discovery-p0-own-ticket-v1-engagement-v1-player-experience-closure-v1-living-combat-v1-tactical-visual-evolution-v1-dead-relay-art-v2-unified-premium-tactical-v1-physicality-v1-character-factory-v1-rc2-receipt-tactical-director-v1-hound-practice-v1-allies-v3-silent-route-return-v1-factory-v1-special-ops-loop-v1-permanent-honor-v1-astra-presentation-v1-next-battle-v1-last-howl-next-v1-recovery-wheel-rc3-offline-practice-v1-companion-challenges-v2-rustfang-art-arena-v2-composed-review-settled-mastery-experience-v1-mobile-motion-named-v2-unified-hall-v1-frostbound-sanctuary-v1-base-icy-v1-defense-report-v1-rivalry-preview-v1-native-facing-r1-tactical-combat-vfx-v31-coverage-identity-hall-r2-ring-premium-v1-final-r1-hearth-equipped-decision-c1-adoption-d1-portraits-frontier-combat-profiles-2-veteran-1-squad-build-v1-frontier-brief-v1-intercept-approach-brief-v1-home-parity-v2-receipt-single-v3-combat-evolution-mastery-v3-squad-development-v2-combat-fx-v2-foundation-null-fix1-pack-mastery-journey-v3-coherence1-atlas-close1-combat-presentation-v3-live1-no-heal-decision1-courier-exit1-supply-brief1-field-loss-intel1-hold-choice1-pkg2-duel-evolution-v3-mastery-receipt-label1-recover-pick1-universal-move1-career-engagement1-relay-formation-live1-faction-impact-clarity1-relay-siege-defense1-squad-defense-live1-realtime-defense-live1-personal-squad-v1-squad-specialization-challenge-results-v1-integration-fix1-skill-readability-v1-skill-expansion-training-v1-unified-squad-ux-v1-permanent-skill-progression-v1-direct-slot-v1-skill-wave2-v1-battlefield-readability-v1-contribution-v1-frontier-v1-stronghold-v1-siege-bastion-endless-session-v1-overnight-focus-v1-interface-renaissance-v2-three-approaches-training-v1') + '"><\/script>');</script>
+  <script>document.write('<script src="/js/boot_loaders.js?v=' + encodeURIComponent(window.WEBAPP_VER + '-alpha-skill-tree-art-v1-pet-arena-v1-hub-v3-armory-v1-pet-evolution-duel-stage-confirmed-receipt-pack-signal-v1-pet-arena-ranking-hall-match-search-v1-mobile-1-frostbound-v7-icy-shoulder-pilot-1-husky-organic-1-arena-discovery-p0-own-ticket-v1-engagement-v1-player-experience-closure-v1-living-combat-v1-tactical-visual-evolution-v1-dead-relay-art-v2-unified-premium-tactical-v1-physicality-v1-character-factory-v1-rc2-receipt-tactical-director-v1-hound-practice-v1-allies-v3-silent-route-return-v1-factory-v1-special-ops-loop-v1-permanent-honor-v1-astra-presentation-v1-next-battle-v1-last-howl-next-v1-recovery-wheel-rc3-offline-practice-v1-companion-challenges-v2-rustfang-art-arena-v2-composed-review-settled-mastery-experience-v1-mobile-motion-named-v2-unified-hall-v1-frostbound-sanctuary-v1-base-icy-v1-defense-report-v1-rivalry-preview-v1-native-facing-r1-tactical-combat-vfx-v31-coverage-identity-hall-r2-ring-premium-v1-final-r1-hearth-equipped-decision-c1-adoption-d1-portraits-frontier-combat-profiles-2-veteran-1-squad-build-v1-frontier-brief-v1-intercept-approach-brief-v1-home-parity-v2-receipt-single-v3-combat-evolution-mastery-v3-squad-development-v2-combat-fx-v2-foundation-null-fix1-pack-mastery-journey-v3-coherence1-atlas-close1-combat-presentation-v3-live1-no-heal-decision1-courier-exit1-supply-brief1-field-loss-intel1-hold-choice1-pkg2-duel-evolution-v3-mastery-receipt-label1-recover-pick1-universal-move1-career-engagement1-relay-formation-live1-faction-impact-clarity1-relay-siege-defense1-squad-defense-live1-realtime-defense-live1-personal-squad-v1-squad-specialization-challenge-results-v1-integration-fix1-skill-readability-v1-skill-expansion-training-v1-unified-squad-ux-v1-permanent-skill-progression-v1-direct-slot-v1-skill-wave2-v1-battlefield-readability-v1-contribution-v1-frontier-v1-stronghold-v1-siege-bastion-endless-session-v1-overnight-focus-v1-interface-renaissance-v2-three-approaches-training-v1-wardrobe-rpg-v1') + '"><\/script>');</script>
   <script>document.write('<script src="/js/map_activity_router.js?v=' + encodeURIComponent(window.WEBAPP_VER) + '-hub-recovery-v1-world-reclamation"><\/script>');</script>
   <script src="/js/level_up_monitor_v2.js?v=levelup-global-v2-20261014"></script>
   <!-- 4) Główny skrypt aplikacji -->
@@ -9016,7 +9068,7 @@ async function openBadges(badgeKey) {
   }
 
   try {
-    await loadScriptOnce("js/badges.js?prestige=field-tested-v1-hero-final");
+    await loadScriptOnce("js/badges.js?prestige=wardrobe-rpg-v1");
   } catch (e) {
     console.warn("Badge Wall script load failed", e);
     try { _tg?.showAlert?.("Failed to load Badge Wall."); } catch (_) {}
@@ -12892,14 +12944,27 @@ function normalizeBoardSort(sort) {
 }
 
 function formatBoardNumber(value) {
-  const num = Number(value || 0);
-  if (!Number.isFinite(num)) return "0";
-  return num.toLocaleString("en-US");
+  const num = boardNumeric(value);
+  return num == null ? "—" : num.toLocaleString("en-US");
 }
 
 function boardNumeric(value) {
+  if (typeof value !== "number" && (typeof value !== "string" || !value.trim())) return null;
   const num = Number(value);
-  return Number.isFinite(num) ? num : null;
+  return Number.isSafeInteger(num) && num >= 0 ? num : null;
+}
+
+function boardRank(row) {
+  const rank = boardNumeric(row?.rank);
+  return rank != null && rank > 0 ? rank : null;
+}
+
+function confirmedBoardRows(rows) {
+  // A missing rank or duplicate position is not a new placement.
+  const list = Array.isArray(rows) ? rows : [];
+  const counts = new Map();
+  list.forEach(row => { const rank = boardRank(row); if (rank != null) counts.set(rank, (counts.get(rank) || 0) + 1); });
+  return list.filter(row => boardRank(row) != null && counts.get(boardRank(row)) === 1 && typeof row?.displayName === "string" && row.displayName.trim());
 }
 
 function setBoardStatus(text) {
@@ -12930,21 +12995,21 @@ function boardSelectedValue(row, sort) {
   const key = normalizeBoardSort(sort);
   const direct = boardNumeric(row?.selectedStatValue);
   if (direct != null) return direct;
-  if (key === "signal_power") return boardNumeric(row?.signalPower ?? row?.signal_power) ?? 0;
-  if (key === "level") return boardNumeric(row?.level) ?? 0;
-  if (key === "xp") return boardNumeric(row?.xp) ?? 0;
-  if (key === "bones") return boardNumeric(row?.bones) ?? 0;
-  if (key === "badges") return boardNumeric(row?.badges ?? row?.badgeCount ?? row?.badge_count) ?? 0;
-  return 0;
+  if (key === "signal_power") return boardNumeric(row?.signalPower ?? row?.signal_power);
+  if (key === "level") return boardNumeric(row?.level);
+  if (key === "xp") return boardNumeric(row?.xp);
+  if (key === "bones") return boardNumeric(row?.bones);
+  if (key === "badges") return boardNumeric(row?.badges ?? row?.badgeCount ?? row?.badge_count);
+  return null;
 }
 
 function boardFindRivals(viewer, rows, sort) {
-  const rank = Math.trunc(Number(viewer?.rank || 0));
-  const list = Array.isArray(rows) ? rows : [];
-  if (rank <= 0) return { ahead: null, behind: null, viewerValue: boardSelectedValue(viewer, sort) };
+  const rank = boardRank(viewer);
+  const list = confirmedBoardRows(rows);
+  if (rank == null) return { ahead: null, behind: null, viewerValue: boardSelectedValue(viewer, sort) };
   return {
-    ahead: list.find((row) => Math.trunc(Number(row?.rank || 0)) === rank - 1) || null,
-    behind: list.find((row) => Math.trunc(Number(row?.rank || 0)) === rank + 1) || null,
+    ahead: list.find((row) => boardRank(row) === rank - 1) || null,
+    behind: list.find((row) => boardRank(row) === rank + 1) || null,
     viewerValue: boardSelectedValue(viewer, sort),
   };
 }
@@ -12952,22 +13017,39 @@ function boardFindRivals(viewer, rows, sort) {
 function boardGapCopy(rival, viewerValue, sort, direction) {
   if (!rival) return direction === "ahead" ? "No rival directly ahead in this board slice." : "No rival directly behind in this board slice.";
   const rivalValue = boardSelectedValue(rival, sort);
-  const gap = Math.abs(rivalValue - Number(viewerValue || 0));
+  if (rivalValue == null || viewerValue == null) return "Score unavailable";
+  const gap = Math.abs(rivalValue - viewerValue);
   const label = BOARD_SORT_LABELS[normalizeBoardSort(sort)] || "Score";
   if (!Number.isFinite(gap)) return label;
   if (gap === 0) return `Tied on ${label}`;
   return `${formatBoardNumber(gap)} ${label} ${direction === "ahead" ? "ahead" : "behind"}`;
 }
 
-function boardEquippedAvatar(row) {
-  if (!String(row?.displayName || "").trim()) return "";
-  const identities = window.AHPlayerIdentity;
-  if (!identities?.equippedHonor(row,true).skin) return "";
-  return identities.markup(row,{variant:"avatar",namedCurrent:true,className:"hb-equipped-avatar"});
+function boardHonor(row) {
+  // The dashboard's public_equipped projection is the source of honor identity.
+  // A rank/name is never an identity join; anonymous entries have no cosmetics.
+  if (!String(row?.displayName || "").trim() || row.displayName === "Unknown Wolf") return {};
+  return window.AHPlayerIdentity?.equippedHonor?.(row,true) || {};
 }
-function renderBoardViewer(viewer, rows = [], sort = boardSort) {
+function boardEquippedAvatar(row) {
+  const identities = window.AHPlayerIdentity, honor = boardHonor(row);
+  if (!honor.skin) return ""; // No other board avatar projection is confirmed.
+  const portrait = identities?.markup(row,{variant:"avatar",namedCurrent:true,className:"hb-equipped-avatar"}) || "";
+  if (!portrait) return "";
+  const frame = honor.frame ? `<img src="${boardEscape(honor.frame)}" class="hb-equipped-frame" width="38" height="38" alt="" decoding="async" loading="lazy">` : "";
+  return `<span class="hb-board-identity" aria-hidden="true">${portrait}${frame}</span>`;
+}
+function boardHonorTitle(row) {
+  const honor = boardHonor(row);
+  return honor.title ? `<small class="hb-equipment-title">${boardEscape(honor.title)}</small>` : "";
+}
+function renderBoardViewer(viewer, rows = [], sort = boardSort, pending = false) {
   if (!boardViewer) return;
-  if (!viewer) {
+  if (!viewer || boardRank(viewer) == null) {
+    if (!pending) {
+      boardViewer.innerHTML = `<section class="hb-player-card" aria-label="Your Pack Rank"><div class="hb-player-main"><div class="hb-eyebrow">YOUR POSITION</div><div class="hb-rank-line"><span class="hb-name">Not confirmed</span></div></div></section>`;
+      return;
+    }
     boardViewer.innerHTML = `
       <section class="hb-player-card is-loading" aria-label="Your Pack Rank">
         <div class="hb-player-main">
@@ -12987,11 +13069,11 @@ function renderBoardViewer(viewer, rows = [], sort = boardSort) {
   const safeSort = normalizeBoardSort(sort || viewer?.selectedStatKey);
   const statLabel = boardEscape(viewer?.selectedStatLabel || BOARD_SORT_LABELS[safeSort] || "Signal Power");
   const name = boardEscape(viewer?.displayName || "Unknown Wolf");
-  const rankNum = Math.trunc(Number(viewer?.rank || 0));
-  const rank = rankNum > 0 ? `#${formatBoardNumber(rankNum)}` : "UNRANKED";
+  const rankNum = boardRank(viewer);
+  const rank = `#${formatBoardNumber(rankNum)}`;
   const statValue = boardSelectedValue(viewer, safeSort);
-  const signal = formatBoardNumber(viewer?.signalPower || 0);
-  const level = formatBoardNumber(viewer?.level || 0);
+  const signal = formatBoardNumber(viewer?.signalPower);
+  const level = formatBoardNumber(viewer?.level);
   const rivals = boardFindRivals(viewer, rows, safeSort);
   const ahead = rivals.ahead;
   const behind = rivals.behind;
@@ -13004,7 +13086,8 @@ function renderBoardViewer(viewer, rows = [], sort = boardSort) {
     <section class="hb-player-card" aria-label="Your Pack Rank">
       <div class="hb-player-main">
         <div class="hb-eyebrow">YOUR POSITION</div>
-        <div class="hb-rank-line"><strong>${rank}</strong>${boardEquippedAvatar(viewer)}<span>${name}</span></div>
+        <div class="hb-rank-line"><strong>${rank}</strong>${boardEquippedAvatar(viewer)}<span class="hb-name">${name}</span></div>
+        ${boardHonorTitle(viewer)}
         <div class="hb-player-meta">Signal ${signal}<i></i>Level ${level}</div>
       </div>
       <div class="hb-player-stat"><span>${statLabel}</span><b>${formatBoardNumber(statValue)}</b></div>
@@ -13025,29 +13108,30 @@ function renderBoardViewer(viewer, rows = [], sort = boardSort) {
 
 function renderBoardRows(rows, sort, viewer) {
   if (!boardRows) return;
-  const list = Array.isArray(rows) ? rows : [];
+  const list = confirmedBoardRows(rows);
   if (!list.length) {
     boardRows.innerHTML = `<div class="hb-empty">No pack ranking entries are available yet.</div>`;
     return;
   }
 
-  const viewerRank = Math.trunc(Number(viewer?.rank || 0));
+  const viewerRank = boardRank(viewer);
   const viewerName = String(viewer?.displayName || "").trim().toLowerCase();
-  boardRows.innerHTML = list.map((row, index) => {
-    const rank = Math.trunc(Number(row?.rank || index + 1));
-    const nameRaw = String(row?.displayName || `Player ${index + 1}`);
+  boardRows.innerHTML = list.map(row => {
+    const rank = boardRank(row);
+    const nameRaw = String(row.displayName);
     const name = boardEscape(nameRaw);
-    const signal = formatBoardNumber(row?.signalPower || 0);
-    const level = formatBoardNumber(row?.level || 0);
+    const signal = formatBoardNumber(row?.signalPower);
+    const level = formatBoardNumber(row?.level);
     const statLabel = boardEscape(row?.selectedStatLabel || BOARD_SORT_LABELS[normalizeBoardSort(sort)] || "Signal Power");
     const statValue = formatBoardNumber(boardSelectedValue(row, sort));
     const isViewer = row?.isViewer === true || row?.viewer === true || (viewerRank > 0 && rank === viewerRank && viewerName && nameRaw.trim().toLowerCase() === viewerName);
     const tone = rank === 1 ? " is-first" : rank <= 3 ? " is-podium" : "";
     return `
-      <article class="hb-row${tone}${isViewer ? " is-viewer" : ""}" ${isViewer ? 'aria-current="true"' : ""}>
-        <div class="hb-rank-badge">#${formatBoardNumber(rank)}</div>
+      <article data-place="${rank}" class="hb-row${tone}${isViewer ? " is-viewer" : ""}" ${isViewer ? 'aria-current="true"' : ""}>
+        <div class="hb-row-rank"><div class="hb-rank-badge">#${formatBoardNumber(rank)}</div>${boardEquippedAvatar(row)}</div>
         <div class="hb-row-main">
-          <div class="hb-row-name">${boardEquippedAvatar(row)}${name}${isViewer ? '<span class="hb-you">YOU</span>' : ""}</div>
+          <div class="hb-row-name"><span class="hb-name">${name}</span>${isViewer ? '<span class="hb-you">YOU</span>' : ""}</div>
+          ${boardHonorTitle(row)}
           <div class="hb-row-meta">Signal ${signal}<i></i>Level ${level}</div>
         </div>
         <div class="hb-row-stat"><span>${statLabel}</span><b>${statValue}</b></div>
@@ -13108,7 +13192,7 @@ async function loadBoard(sort) {
   setBoardTabs(safeSort);
   syncBoardTabs();
   setBoardStatus("Reading confirmed Pack standing…");
-  renderBoardViewer(null);
+  renderBoardViewer(null, [], safeSort, true);
   if (boardRows) boardRows.innerHTML = "";
 
   try {
@@ -13116,7 +13200,7 @@ async function loadBoard(sort) {
     if (seq !== boardLoadSeq) return;
 
     const activeSort = normalizeBoardSort(state?.sort || safeSort);
-    const rows = Array.isArray(state?.rows) ? state.rows : [];
+    const rows = confirmedBoardRows(state?.rows);
     boardLastState = state || null;
     syncBoardTabs(state?.sortOptions || []);
     setBoardTabs(activeSort);

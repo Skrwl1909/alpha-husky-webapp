@@ -1,0 +1,182 @@
+/* Wardrobe renaissance: shared presentation only. Existing API paths own all state. */
+:is(#avatarBack,#framesBack,#badgeWallBack) {
+  --wardrobe-ink:#ede7d7; --wardrobe-muted:#aaa99e; --wardrobe-gold:#d7b577;
+  --wardrobe-steel:#243439; --wardrobe-rim:#6a6759; --wardrobe-ice:#b8e1d8;
+}
+:is(#avatarBack,#framesBack,#badgeWallBack) .sheet-card {
+  box-sizing:border-box; color:var(--wardrobe-ink); width:min(96vw,470px)!important;
+  border-radius:10px!important; border:1px solid #6c6857!important;
+  background:linear-gradient(160deg,#1b272b,#0c151a 52%,#10191c)!important;
+}
+:is(#avatarBack,#framesBack,#badgeWallBack) :is(.ah-wardrobe-nav,.ah-bw-tabs) {
+  display:flex; gap:0; align-items:center; justify-content:space-around; margin:0 0 8px;
+  border:0; border-bottom:1px solid #645f4b; border-radius:0; background:transparent; padding:0;
+}
+:is(#avatarBack,#framesBack,#badgeWallBack) :is(.ah-wardrobe-nav button,.ah-bw-tab) {
+  min-width:0; flex:1; min-height:44px; padding:6px 4px; font-size:12px; font-weight:650;
+  letter-spacing:.015em; color:var(--wardrobe-muted); border:0; border-bottom:2px solid transparent;
+  background:transparent; border-radius:0;
+}
+:is(#avatarBack,#framesBack,#badgeWallBack) :is(.ah-wardrobe-nav button[aria-current="page"],.ah-bw-tab.is-active){
+  color:#fae2ae; border-bottom-color:var(--wardrobe-gold); box-shadow:none; background:transparent;
+}
+:is(#avatarBack,#framesBack,#badgeWallBack) :is(.ah-wardrobe-title,.ah-frames-title,.ah-bw-title){
+  font:600 24px/1.12 Georgia, "Times New Roman",serif!important; color:#f5dfb0; letter-spacing:.02em;
+}
+:is(#avatarBack,#framesBack,#badgeWallBack) :is(.ah-wardrobe-head,.ah-frames-head,.ah-bw-head){
+  border-bottom:0; background:transparent;
+}
+:is(#avatarBack,#framesBack,#badgeWallBack) :is(.ah-wardrobe-close,.ah-frames-close,#closeBadgeWall){
+  min-width:44px!important; min-height:44px!important; border:1px solid #615c4d!important;
+  border-radius:6px!important; background:#151f21!important; color:#ece1cb;
+}
+#avatarBack .sheet-card { padding:12px!important; max-height:calc(100dvh - var(--ah-safe-top,0px) - max(8px,var(--ah-safe-bottom,0px)) - 12px); overflow-y:auto; }
+#avatarBack .ah-wardrobe-head { display:flex; align-items:center; justify-content:space-between; }
+#avatarBack .ah-skin-stage-wrap { width:100%; margin:0 auto; animation:none; }
+#avatarBack .ah-skin-stage {
+  width:100%; height:clamp(235px,42dvh,348px); aspect-ratio:auto;
+  border:1px solid #615b4a; border-radius:6px; box-shadow:none;
+  background:linear-gradient(to bottom,rgba(4,13,18,.16),rgba(4,10,15,.76)),var(--wardrobe-scene, url("/assets/Share/Identity/identity_bg_master_ice.webp")) center 40%/cover no-repeat;
+}
+#avatarBack .ah-skin-stage::before {
+  inset:5% 18% 16%; background:radial-gradient(ellipse,rgba(174,213,210,.18),transparent 66%);
+}
+#avatarBack .ah-skin-stage::after { background:linear-gradient(0deg,rgba(4,11,14,.64),transparent 18%); }
+#avatarBack .ah-skin-stage #skinPreviewImg { object-position:center!important; filter:none; }
+#avatarBack .ah-skin-stage #skinCanvas { object-fit:contain; filter:none; }
+#avatarBack .ah-skin-stage .ah-skin-stage-aura { opacity:.9; z-index:1; }
+#avatarBack .ah-skin-preview-controls { width:100%; margin:2px 0 0; }
+#avatarBack .ah-skin-preview-toggle { min-height:44px; border:0; padding:4px 8px; background:transparent; color:var(--wardrobe-ice); border-radius:0; font-size:11px; }
+#avatarBack .ah-skin-info { width:100%; margin:0; border:0; border-bottom:1px solid #595744; border-radius:0; padding:4px 2px 8px; background:none; box-shadow:none; }
+#avatarBack .ah-skin-info-name,#framesBack .ah-frame-info-name { font:600 19px/1.2 Georgia,serif; color:#f5dfb0; white-space:normal; overflow:visible; }
+#avatarBack .ah-skin-info-meta,#framesBack .ah-frame-info-meta { color:var(--wardrobe-muted); font-size:11px; text-transform:capitalize;}
+#avatarBack .ah-skin-info-tip { color:#d9dcd0; font-size:12px; line-height:1.33; }
+#avatarBack #skinDesc { width:100%; margin:4px 0 0; color:var(--wardrobe-muted); text-align:left!important; font-size:11px!important; line-height:1.35; }
+#avatarBack .ah-skin-actions { justify-content:stretch!important; margin:8px 0 12px!important; }
+#avatarBack .ah-skin-actions #equipSkin { flex:1; }
+:is(#avatarBack #equipSkin,#framesBack #equipFrame,#badgeWallBack .ah-wardrobe-primary) {
+  background:linear-gradient(180deg,#a8874e,#6d5026)!important; border:1px solid #d0b270!important; color:#fff0ce!important;
+  font-weight:750; min-height:44px; border-radius:6px!important;
+}
+:is(#avatarBack #equipSkin,#framesBack #equipFrame,#badgeWallBack .ah-wardrobe-primary):disabled{
+  color:#d4dbd1!important; border-color:#556466!important; background:#263337!important; opacity:1;
+}
+#avatarBack #shareSkin { background:#182326; border-radius:6px; border:1px solid #5c6258; padding:6px 12px; font-size:12px; }
+:is(#avatarBack #skinButtons,#framesBack #frameButtons) {
+  width:100%!important; margin:0!important; display:grid!important; grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  gap:6px!important; padding:0 0 max(10px,env(safe-area-inset-bottom))!important;
+}
+:is(#avatarBack,#framesBack) :is(.ah-skin-tile,.ah-frame-tile) {
+  position:relative; padding:4px!important; gap:4px; min-width:0; min-height:0!important; border-radius:5px!important;
+  border:1px solid var(--wardrobe-rarity,#535a58)!important; background:#111b1e!important;
+  box-shadow:none!important; white-space:normal!important; align-items:stretch!important;
+}
+:is(#avatarBack,#framesBack) :is(.ah-skin-tile,.ah-frame-tile).active {
+  border-color:#e5bf71!important; outline:1px solid #e5bf71; outline-offset:-3px;
+}
+:is(#avatarBack,#framesBack) :is(.ah-skin-tile,.ah-frame-tile).equipped:not(.active){
+  border-color:#8dcfc0!important;
+}
+:is(#avatarBack,#framesBack) :is(.ah-skin-tile,.ah-frame-tile).locked{
+  opacity:1; filter:none;
+}
+:is(#avatarBack,#framesBack) :is(.ah-skin-tile,.ah-frame-tile).locked :is(.ah-skin-thumb,.ah-frame-thumb) img{ filter:saturate(.6); opacity:.7;}
+:is(#avatarBack,#framesBack) :is(.ah-skin-thumb,.ah-frame-thumb){
+  height:clamp(68px,19vw,100px)!important; border:0!important; background:#0c1518!important; border-radius:3px!important; box-shadow:none;
+}
+#avatarBack .ah-skin-thumb img { object-fit:cover; object-position:center 32%; }
+#framesBack .ah-frame-thumb img { object-fit:contain; }
+:is(#avatarBack,#framesBack) :is(.ah-skin-title,.ah-frame-title){
+  display:block!important; font-size:11px!important; line-height:1.15!important; min-height:25px; overflow-wrap:anywhere;
+}
+:is(#avatarBack,#framesBack) :is(.ah-skin-state,.ah-frame-state,.ah-skin-chip,.ah-frame-chip){
+  border:0!important; border-radius:0!important; background:transparent!important; padding:1px 0!important; text-transform:none;
+  font-size:10px!important; color:#d0d3c9!important; letter-spacing:0!important; white-space:normal;
+}
+:is(#avatarBack,#framesBack) :is(.ah-skin-state,.ah-frame-state,.ah-skin-chip,.ah-frame-chip).is-equipped{color:#b5efda!important;}
+:is(#avatarBack,#framesBack) :is(.ah-skin-state,.ah-frame-state,.ah-skin-chip,.ah-frame-chip).is-available{color:#f4d08a!important;}
+:is(#avatarBack,#framesBack) :is(.ah-skin-state,.ah-frame-state,.ah-skin-chip,.ah-frame-chip).is-locked{color:#adb2ad!important;}
+:is(#avatarBack,#framesBack,#badgeWallBack) [data-rarity="common"]{--wardrobe-rarity:#66766d;}
+:is(#avatarBack,#framesBack,#badgeWallBack) [data-rarity="uncommon"]{--wardrobe-rarity:#6aa887;}
+:is(#avatarBack,#framesBack,#badgeWallBack) [data-rarity="rare"]{--wardrobe-rarity:#5794c3;}
+:is(#avatarBack,#framesBack,#badgeWallBack) [data-rarity="epic"]{--wardrobe-rarity:#a37cba;}
+:is(#avatarBack,#framesBack,#badgeWallBack) [data-rarity="legendary"]{--wardrobe-rarity:#d5b46f;}
+:is(#avatarBack,#framesBack,#badgeWallBack) [data-rarity="mythic"]{--wardrobe-rarity:#cf846c;}
+#framesBack .ah-frames-head { padding:10px 12px 4px; }
+#framesBack .ah-wardrobe-nav { padding-inline:12px; }
+#framesBack .ah-frames-body { padding:0 12px 12px; }
+#framesBack .ah-frames-preview-wrap { margin:0 auto; width:min(100%,270px); }
+#framesBack .ah-frame-gallery-stage { border-radius:6px; box-shadow:none; background:radial-gradient(circle at 50% 35%,#354647,#101a1e 70%); }
+#framesBack .ah-frame-info{ border:0; border-bottom:1px solid #595744; border-radius:0; padding:6px 2px; margin:6px 0; background:none; }
+#framesBack .ah-frames-help{font-size:11px;color:#bbc4bf}
+#framesBack .ah-frame-actions {margin-bottom:10px}
+#framesBack .ah-frame-actions .btn {min-height:44px;border-radius:6px;}
+#badgeWallBack .ah-bw-card{padding:10px!important;}
+#badgeWallBack .ah-bw-head{gap:5px}
+#badgeWallBack .ah-bw-head-actions{gap:4px;align-items:center}
+#badgeWallBack .ah-bw-head-actions #badgeWallRefresh{min-width:44px;min-height:44px;}
+#badgeWallBack .ah-bw-head-actions #badgeWallSaveFeatured[hidden]{display:none!important}
+#badgeWallBack .ah-bw-tabpanels { min-height:0 }
+#badgeWallBack .ah-wardrobe-identity-stage{
+  position:relative; display:flex; align-items:center; justify-content:center; min-height:160px; height:clamp(165px,30dvh,240px);
+  overflow:hidden; isolation:isolate; border:1px solid #665e48; border-radius:6px;
+  background:linear-gradient(to top,#091318aa,#202e3144),url("/assets/Share/Identity/identity_bg_master_ice.webp") center/cover no-repeat;
+  flex:none; margin-bottom:7px;
+}
+#badgeWallBack .ah-wardrobe-identity-stage img.ah-wardrobe-hero{width:100%; height:100%; object-fit:contain; position:relative; z-index:1;}
+#badgeWallBack .ah-wardrobe-identity-stage img.ah-wardrobe-aura{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:0;}
+#badgeWallBack .ah-wardrobe-identity-stage[data-aura="bloodmoon_aura_v1"]::before{
+  content:""; position:absolute; inset:15%; border-radius:50%; background:radial-gradient(ellipse,#d8436f55,transparent 68%); z-index:0;
+}
+#badgeWallBack .ah-wardrobe-identity-stage .ah-wardrobe-caption{
+ position:absolute; z-index:2; left:0;right:0; bottom:0; padding:20px 8px 7px; background:linear-gradient(transparent,#0b1418dc);
+ text-align:center; color:#f2dfb1; font:600 17px/1.2 Georgia,serif;text-shadow:0 1px 2px black;
+}
+#badgeWallBack .ah-bw-title-panel{ border:0; background:none; box-shadow:none; padding:4px 0; }
+#badgeWallBack .ah-bw-identity-section{ border:0; background:none; padding:0; min-height:0; }
+#badgeWallBack .ah-bw-identity-option{ min-height:50px; border:0; border-bottom:1px solid #40504e; border-left:2px solid var(--wardrobe-rarity,#526361); border-radius:0; background:#162225; padding:6px 8px;}
+#badgeWallBack .ah-bw-identity-option.is-active{ border-left-color:#9acebf; background:#223b39; }
+#badgeWallBack .ah-bw-identity-option[aria-pressed="true"]{outline:1px solid #d7b577;outline-offset:-1px;}
+#badgeWallBack .ah-bw-identity-source { color:#c7c9bd; font-size:11px;}
+#badgeWallBack .ah-bw-identity-list {overflow:auto;}
+#badgeWallBack .ah-bw-title-active{ color:#d9c49b; font-size:11px;}
+#badgeWallBack .ah-bw-title-panel .btn{min-height:44px;}
+#badgeWallBack .ah-wardrobe-actions {display:flex;align-items:center;gap:8px;margin:4px 0 8px; min-height:44px;}
+#badgeWallBack .ah-wardrobe-actions .btn{flex:1;min-height:44px}
+@media (prefers-reduced-motion:reduce){
+  :is(#avatarBack,#framesBack,#badgeWallBack) *{animation:none!important;transition:none!important;scroll-behavior:auto!important;}
+}
+@media(max-width:350px){
+  #avatarBack .sheet-card,#badgeWallBack .ah-bw-card {padding:8px!important;}
+  #avatarBack .ah-skin-stage{height:248px;max-height:42dvh;}
+  #badgeWallBack .ah-bw-head-actions .btn{font-size:10px;padding-left:5px;padding-right:5px}
+}
+#avatarBack .ah-skin-stage[data-aura="bloodmoon_aura_v1"]::before{
+  inset:10% 15%; background:radial-gradient(ellipse,#d8436f55,transparent 70%);
+}
+#badgeWallBack .ah-bw-picker-list .ah-wardrobe-identity-stage{height:175px;}
+#badgeWallBack .ah-wardrobe-unavailable{position:absolute;top:5px;left:0;right:0;z-index:2;text-align:center;font-size:10px;color:#dccda8;}
+#badgeWallBack .ah-wardrobe-callsign{display:block;font:600 11px/1.4 system-ui,sans-serif;color:#d1d9d4;letter-spacing:.02em}
+/* Skin remains the full-body focal point; equipped portrait frame is previewed separately. */
+#avatarBack .ah-skin-stage #skinPreviewMiniAvatar,
+#avatarBack .ah-skin-stage #skinPreviewFrameOverlay{
+  position:absolute!important; inset:auto 5px 5px auto!important; width:72px!important;height:72px!important;
+  border:0!important; border-radius:3px!important; object-fit:contain!important; transform:none!important;box-shadow:none!important;
+}
+#avatarBack #skinPreviewMiniAvatar{ z-index:3; background:#101a1c; }
+#avatarBack .ah-skin-stage #skinPreviewFrameOverlay{z-index:4;filter:none;}
+#avatarBack .ah-skin-stage .ah-skin-preview-controls{
+  position:absolute;bottom:1px;left:5px; width:auto;margin:0;z-index:5;justify-content:flex-start;
+}
+#avatarBack .ah-skin-stage .ah-skin-preview-controls[hidden]{display:none!important;}
+#avatarBack .ah-skin-stage #skinFramePreviewToggle{
+  min-height:44px; color:#d5e7dd; background:#11191ec9; padding:0 8px!important; border:0!important;
+  border-radius:4px!important; font-size:11px!important; text-transform:none;
+}
+#avatarBack #skinDesc[hidden]{display:none!important;}
+#avatarBack .ah-skin-info{padding-top:6px;}
+#framesBack .ah-frames-preview-wrap{width:clamp(175px,56vw,225px)!important; max-width:100%!important;animation:none}
+#framesBack .ah-frame-gallery-stage{aspect-ratio:1!important;}
+#framesBack .ah-frame-gallery-skin-layer{inset:12%!important;}
+#badgeWallBack .ah-wardrobe-identity-stage{background:linear-gradient(to top,#091318aa,#202e3144),var(--wardrobe-scene,url("/assets/Share/Identity/identity_bg_master_ice.webp")) center/cover no-repeat}
+#badgeWallBack .ah-wardrobe-title-frame{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:1;pointer-events:none;}

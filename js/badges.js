@@ -37,6 +37,7 @@
   let _settingTitleState = false;
   let _settingIdentityState = false;
   let _activeTab = "badges";
+  let _wardrobeAuraPreview = null, _wardrobeTitlePreview = null;
   let _lastTabPointerAt = 0;
 
   let _state = {
@@ -157,7 +158,7 @@
         key,
         label,
         type,
-        rarity: String(raw.rarity || "rare").trim().toLowerCase(),
+        rarity: String(raw.rarity || "").trim().toLowerCase(),
         sourceText: String(raw.sourceText || raw.source || "").trim(),
         owned: !!raw.owned,
         locked: raw.locked !== false && !raw.owned,
@@ -916,6 +917,15 @@
       }
     `;
     document.head.appendChild(style);
+    if (window.__AH_WARDROBE_RPG_V1__ !== false && !document.getElementById("ah-wardrobe-rpg-css")) {
+      const link = document.createElement("link");
+      link.id = "ah-wardrobe-rpg-css";
+      link.rel = "stylesheet";
+      link.href = "/js/wardrobe_rpg.css?v=1";
+      document.head.appendChild(link);
+    } else if (window.__AH_WARDROBE_RPG_V1__ !== false) {
+      const sheet=document.getElementById("ah-wardrobe-rpg-css"); if(sheet) document.head.appendChild(sheet);
+    }
   }
 
   function ensureDom() {
@@ -1011,6 +1021,17 @@
     titlePickerStatus = document.getElementById("badgeTitlePickerStatus");
     titlePickerList = document.getElementById("badgeTitlePickerList");
     titlePickerEmpty = document.getElementById("badgeTitlePickerEmpty");
+    if (window.__AH_WARDROBE_RPG_V1__ !== false && !wallBack.querySelector(".ah-wardrobe-nav")) {
+      wallBack.querySelector(".ah-bw-title").textContent = "Wardrobe";
+      wallBack.querySelector(".ah-bw-sub").textContent = "Identity & honors";
+      const nav = document.createElement("nav"); nav.className = "ah-wardrobe-nav";
+      nav.setAttribute("aria-label","Wardrobe collections");
+      for (const [label,opener] of [["Skins","openSkinsModal"],["Frames","openFramesModal"]]) {
+        const btn=document.createElement("button"); btn.type="button";btn.textContent=label;
+        btn.addEventListener("click",()=>{close();window[opener]?.();}); nav.appendChild(btn);
+      }
+      wallBack.querySelector(".ah-bw-head")?.after(nav);
+    }
   }
 
   function setStatus(message, kind) {
@@ -1044,7 +1065,10 @@
   }
 
   function closeTitlePicker() {
-    if (titlePickerBack) titlePickerBack.hidden = true;
+    if (titlePickerBack) {
+      titlePickerBack.hidden = true;
+      titlePickerBack.querySelectorAll(".ah-wardrobe-identity-stage").forEach(node=>node.remove());
+    }
     window.navClose?.("badgeTitlePickerBack");
     setTitlePickerStatus("");
   }
@@ -1077,7 +1101,11 @@
 
     for (const panel of tabPanels) {
       panel.hidden = normalizeBadgeTabKey(panel.getAttribute("data-badge-panel")) !== next;
+      if (panel.hidden) panel.querySelectorAll(".ah-wardrobe-identity-stage").forEach(node=>node.remove());
     }
+    if (saveFeaturedBtn) saveFeaturedBtn.hidden = next !== "badges";
+    if (next === "auras") renderIdentityLoadout();
+    if (next === "titles") updateTitlePanel();
   }
 
   function handleTabSwitchEvent(e) {
@@ -1118,6 +1146,11 @@
       const displayTitle = normalizeTitleText(_titleState.displayTitle || _titleState.activeTitle);
       titlePanelButton.textContent = displayTitle ? "Change Title" : "Choose Title";
       titlePanelButton.disabled = _loadingTitleState || _settingTitleState || !_apiPost;
+    }
+    if (window.__AH_WARDROBE_RPG_V1__ !== false && _activeTab === "titles" && wallBack?.style.display === "flex") {
+      const panel = document.getElementById("badgeWallPanelTitles");
+      panel?.querySelector(".ah-wardrobe-identity-stage")?.remove();
+      panel?.prepend(createWardrobeStage("title", normalizeTitleText(_titleState.displayTitle || _titleState.activeTitle), null));
     }
   }
 
@@ -1193,7 +1226,14 @@
       row.appendChild(newEl("span", "ah-bw-title-active", "Equipped"));
     }
 
-    row.addEventListener("click", () => {
+    if (window.__AH_WARDROBE_RPG_V1__ !== false) {
+      row.setAttribute("aria-pressed", String(_wardrobeTitlePreview === option.key));
+      row.disabled = _settingTitleState;
+      row.addEventListener("click", () => {
+        _wardrobeTitlePreview = option.key;
+        renderTitlePicker();
+      });
+    } else row.addEventListener("click", () => {
       equipTitle(option.key).catch(() => {});
     });
 
@@ -1253,12 +1293,64 @@
     return "Active " + (kind === "aura" ? "Aura" : "Tag") + ": " + label + (expiry ? " (" + expiry + ")" : "");
   }
 
+  // Presentation uses the current account's scoped canonical portrait/body.
+  // The backend's own rows and ownership booleans remain the only action gate.
+  function createWardrobeStage(kind, caption, auraKey) {
+    const stage = newEl("div", "ah-wardrobe-identity-stage");
+    stage.setAttribute("aria-label", kind === "aura" ? "Aura preview on your hero" : "Title preview on your profile");
+    const scoped=window.AHPlayerIdentity?.currentRecord?.();
+    const faction=scoped?.faction?.key || scoped?.faction?.id || scoped?.faction?.name || scoped?.faction || scoped?.factionKey;
+    const slug=window.FactionIdentity?.get?.(faction)?.slug;
+    if (slug && ["inner_howl","rogue_byte","echo_wardens","pack_burners"].includes(slug)) {
+      stage.style.setProperty("--wardrobe-scene",'url("/assets/Share/Identity/identity_bg_'+slug+'.webp")');
+    }
+    const visual = window.AHPlayerIdentity?.ownVisual?.(kind === "aura" ? "fullBody" : "avatar");
+    if (visual?.verified && visual.src) {
+      const img = newEl("img", "ah-wardrobe-hero");
+      img.alt = visual.name || "Your hero"; img.decoding = "async";
+      img.onerror = () => { img.onerror=null; if(visual.fallbackSrc) img.src=visual.fallbackSrc; else img.remove(); };
+      img.src = visual.src;
+      stage.appendChild(img);
+    } else stage.appendChild(newEl("span", "", "Character appearance unavailable"));
+    if (kind === "aura") {
+      const known = {alpha_signal_core:"/assets/images/hub_v2/auras/alpha_signal_core.webp",moon_static_aura:"/assets/images/hub_v2/auras/moon_static.webp"};
+      const id = String(auraKey || "").trim().toLowerCase();
+      if (known[id]) {
+        const img = newEl("img","ah-wardrobe-aura");img.alt="";img.decoding="async";
+        img.onerror = ()=>{img.remove();}; img.src=known[id];stage.appendChild(img);
+      }
+      if (id === "bloodmoon_aura_v1") stage.dataset.aura=id;
+      if (id && !known[id] && id !== "bloodmoon_aura_v1") {
+        stage.appendChild(newEl("span","ah-wardrobe-unavailable","Aura artwork unavailable"));
+      }
+    }
+    if(kind==="title" && scoped && visual?.verified) {
+      const honor=window.AHPlayerIdentity?.equippedHonor?.(scoped,true);
+      const raw=honor?.frame || scoped?.frameUrl || scoped?.frame_url || scoped?.cosmetics?.frameUrl || scoped?.cosmetics?.frame_url;
+      const frame=window.AHPlayerAppearance?.usable?.(raw);
+      if(frame) {
+        const img=newEl("img","ah-wardrobe-title-frame");img.alt="";img.decoding="async";
+        img.onerror=()=>img.remove();img.src=frame;stage.appendChild(img);
+      }
+    }
+    const label=newEl("span","ah-wardrobe-caption",caption || (kind==="aura" ? "No aura" : "No title equipped"));
+    if (kind === "title") {
+      const profile=window.AHPlayerIdentity?.currentRecord?.();
+      const callsign=profile?.nickname || profile?.name;
+      if(callsign) label.prepend(newEl("small","ah-wardrobe-callsign",callsign));
+    }
+    stage.appendChild(label);return stage;
+  }
+
   function createIdentityOption(kind, item) {
     const isAura = kind === "aura";
     const canEquip = !!item?.owned && !item?.active && !(isAura && item?.temporary) && !_settingIdentityState;
     const row = newEl("button", "ah-bw-title-option ah-bw-identity-option" + (item?.active ? " is-active" : "") + (!item?.owned && !item?.active ? " is-locked" : ""));
     row.type = "button";
-    row.disabled = !canEquip;
+    const previewAura = isAura && window.__AH_WARDROBE_RPG_V1__ !== false;
+    row.disabled = previewAura ? _settingIdentityState : !canEquip;
+    if (previewAura) row.setAttribute("aria-pressed",String(_wardrobeAuraPreview === item?.key));
+    if (item?.rarity) row.dataset.rarity = item.rarity;
     row.setAttribute("data-identity-kind", kind);
     row.setAttribute("data-identity-key", item?.key || "");
     if (isAura && item?.key === "bloodmoon_aura_v1") {
@@ -1278,10 +1370,13 @@
     copy.appendChild(meta);
     row.appendChild(copy);
 
-    const status = item?.active ? "Active" : (item?.owned && !(isAura && item?.temporary) ? "Equip" : "Locked");
+    const status = item?.active ? "✓ Equipped" : (item?.owned && !(isAura && item?.temporary) ? (previewAura ? "Owned" : "Equip") : (item?.owned ? "Temporary" : "Locked"));
     row.appendChild(newEl("span", "ah-bw-title-active", status));
 
-    if (canEquip) {
+    if (previewAura) row.addEventListener("click",()=>{
+      _wardrobeAuraPreview=item.key;renderIdentityLoadout();
+    });
+    else if (canEquip) {
       row.addEventListener("click", () => {
         equipIdentity(kind, item.key).catch(() => {});
       });
@@ -1291,7 +1386,27 @@
 
   function createIdentitySection(title, kind, rows) {
     const section = newEl("div", "ah-bw-identity-section");
-    section.appendChild(newEl("div", "ah-bw-identity-head", title));
+    const previewAura = kind === "aura" && window.__AH_WARDROBE_RPG_V1__ !== false;
+    if (previewAura && _activeTab === "auras" && wallBack?.style.display === "flex") {
+      const active = rows.find(item=>item.active);
+      const raw = _titleState.activeAura;
+      const activeKey=active?.key || (typeof raw==="object" ? raw?.key || raw?.auraKey : raw) || "";
+      if (_wardrobeAuraPreview === null) _wardrobeAuraPreview=activeKey;
+      const selected = rows.find(item=>item.key === _wardrobeAuraPreview);
+      const caption = selected?.label || (_wardrobeAuraPreview ? String(_wardrobeAuraPreview) : "No aura");
+      section.appendChild(createWardrobeStage("aura",caption,_wardrobeAuraPreview));
+      const actionWrap = newEl("div","ah-wardrobe-actions");
+      const isActive = (selected?.active || toKey(activeKey) === toKey(_wardrobeAuraPreview));
+      const action = newEl("button","btn ah-wardrobe-primary",isActive ? "Equipped" : selected ? (selected.owned && !selected.temporary ? "Equip aura" : selected.owned ? "Temporary aura" : "Locked") : "Remove aura");
+      action.type="button";
+      action.disabled=_settingIdentityState || isActive || (!!selected && (!selected.owned || selected.temporary)) || (!selected && !!_wardrobeAuraPreview);
+      action.addEventListener("click",()=>{if(!action.disabled) equipIdentity("aura",selected?.key || null).catch(()=>{});});
+      actionWrap.appendChild(action);
+      section.appendChild(actionWrap);
+      if (selected?.sourceText && !selected.owned) section.appendChild(newEl("div","ah-bw-identity-source",selected.sourceText));
+    } else {
+      section.appendChild(newEl("div", "ah-bw-identity-head", title));
+    }
     section.appendChild(newEl("div", "ah-bw-identity-current", activeIdentityText(kind, rows)));
 
     const list = newEl("div", "ah-bw-picker-list ah-bw-identity-list");
@@ -1299,10 +1414,13 @@
       const activeAura = Array.isArray(rows) && rows.some((item) => !!item?.active);
       const none = newEl("button", "ah-bw-title-option ah-bw-identity-option" + (!activeAura ? " is-active" : ""));
       none.type = "button";
-      none.disabled = !activeAura || _settingIdentityState;
-      none.appendChild(newEl("div", "ah-bw-title-option-copy", "None / Unequipped"));
-      none.appendChild(newEl("span", "ah-bw-title-active", activeAura ? "Unequip" : "Active"));
-      if (activeAura) none.addEventListener("click", () => { equipIdentity("aura", null).catch(() => {}); });
+      none.disabled = previewAura ? _settingIdentityState : !activeAura || _settingIdentityState;
+      none.appendChild(newEl("div", "ah-bw-title-option-copy", "No aura"));
+      none.appendChild(newEl("span", "ah-bw-title-active", activeAura ? "Preview" : "✓ Equipped"));
+      if (previewAura) {
+        none.setAttribute("aria-pressed",String(_wardrobeAuraPreview===""));
+        none.addEventListener("click",()=>{_wardrobeAuraPreview="";renderIdentityLoadout();});
+      } else if (activeAura) none.addEventListener("click", () => { equipIdentity("aura", null).catch(() => {}); });
       list.appendChild(none);
     }
     const items = Array.isArray(rows) ? rows : [];
@@ -1397,6 +1515,16 @@
 
     titlePickerEmpty.hidden = true;
     const frag = document.createDocumentFragment();
+    if (window.__AH_WARDROBE_RPG_V1__ !== false && titlePickerBack && !titlePickerBack.hidden) {
+      const selected = titles.find(x => x.key === _wardrobeTitlePreview) || titles.find(x => x.active) || titles[0];
+      _wardrobeTitlePreview = selected.key;
+      frag.appendChild(createWardrobeStage("title",selected.label,null));
+      const actions=newEl("div","ah-wardrobe-actions");
+      const equip=newEl("button","btn ah-wardrobe-primary",selected.active ? "Equipped" : "Equip title");
+      equip.type="button";equip.disabled=selected.active || _settingTitleState || _loadingTitleState;
+      equip.addEventListener("click",()=>{equipTitle(selected.key).catch(()=>{});});
+      actions.appendChild(equip);frag.appendChild(actions);
+    }
     for (const option of titles) {
       frag.appendChild(createTitleOption(option));
     }
@@ -1472,6 +1600,7 @@
   }
 
   async function openTitlePicker() {
+    _wardrobeTitlePreview = null;
     openTitlePickerShell();
     renderTitlePicker();
     setTitlePickerStatus("Loading titles...", "");
@@ -1863,7 +1992,11 @@
 
   function close() {
     closeTitlePicker();
-    if (wallBack) wallBack.style.display = "none";
+    if (wallBack) {
+      wallBack.style.display = "none";
+      wallBack.querySelectorAll(".ah-wardrobe-identity-stage").forEach(node=>node.remove());
+    }
+    _wardrobeAuraPreview = _wardrobeTitlePreview = null;
     window.navClose?.("badgeWallBack");
     if (_tgBackBound) unbindTgBackButton();
   }
@@ -1878,8 +2011,9 @@
     }
 
     if (typeof badgeKey === "string") _selectedBadgeKey = toKey(badgeKey);
-    setActiveTab("badges");
+    _wardrobeAuraPreview = _wardrobeTitlePreview = null;
     if (wallBack) wallBack.style.display = "flex";
+    setActiveTab(typeof badgeKey === "object" && badgeKey ? badgeKey.tab : "badges");
     if (typeof window.navOpen==="function") window.navOpen("badgeWallBack",{close,isOpen:()=>wallBack?.style.display==="flex",fallback:false});
     else bindTgBackButton();
     haptic("light");

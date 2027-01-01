@@ -708,6 +708,15 @@
       }
     `;
     document.head.appendChild(style);
+    if (window.__AH_WARDROBE_RPG_V1__ !== false && !document.getElementById("ah-wardrobe-rpg-css")) {
+      const link = document.createElement("link");
+      link.id = "ah-wardrobe-rpg-css";
+      link.rel = "stylesheet";
+      link.href = "/js/wardrobe_rpg.css?v=1";
+      document.head.appendChild(link);
+    } else if (window.__AH_WARDROBE_RPG_V1__ !== false) {
+      const sheet=document.getElementById("ah-wardrobe-rpg-css"); if(sheet) document.head.appendChild(sheet);
+    }
   }
 
   function ensureDom() {
@@ -835,6 +844,29 @@
     if (!card || !stage || !previewSkin) return;
 
     card.classList.add("ah-frames-card");
+    if (window.__AH_WARDROBE_RPG_V1__ !== false) {
+      const title = card.querySelector(".ah-frames-title");
+      if (title) title.textContent = "Wardrobe · Frames";
+    }
+
+    if (window.__AH_WARDROBE_RPG_V1__ !== false && !card.querySelector(".ah-wardrobe-nav")) {
+      const nav = document.createElement("nav");
+      nav.className = "ah-wardrobe-nav";
+      nav.setAttribute("aria-label", "Wardrobe collections");
+      for (const [key, label] of [["skins","Skins"],["frames","Frames"],["auras","Auras"],["titles","Titles"]]) {
+        const btn = document.createElement("button"); btn.type = "button"; btn.textContent = label;
+        if (key === "frames") { btn.setAttribute("aria-current","page"); }
+        else btn.addEventListener("click", () => {
+          close();
+          if (key === "skins") window.openSkinsModal?.();
+          else if (key === "frames") window.openFramesModal?.();
+          else window.openBadgeWallModal?.({ tab:key });
+        });
+        nav.appendChild(btn);
+      }
+      card.querySelector(".ah-frames-head")?.after(nav);
+    }
+
     const head = closeBtn?.parentElement;
     head?.classList?.add?.("ah-frames-head");
     closeBtn?.classList?.add?.("ah-frames-close");
@@ -920,12 +952,13 @@
 
   function setPreviewSkinSource() {
     if (!previewSkin) return;
-    const src = currentHeroSkinUrl();
+    const art = window.AHPlayerIdentity?.ownVisual?.("avatar");
+    const neutral = "/assets/player_identity/unavailable.svg";
     previewSkin.onerror = () => {
       previewSkin.onerror = null;
-      previewSkin.src = "/assets/skins/lunarhowl_skin.webp";
+      previewSkin.src = art?.fallbackSrc || neutral;
     };
-    previewSkin.src = src || "/assets/skins/lunarhowl_skin.webp";
+    previewSkin.src = art?.verified ? art.src : neutral;
     previewSkin.style.display = "block";
   }
 
@@ -935,8 +968,12 @@
     const key = frameKeyFromItem(item);
     const signalFx = key === "signal_rank_plate" ? frameAssetOverride(key) : null;
     framesBack?.querySelector?.(".ah-frames-preview")?.classList?.toggle("is-signal-rank-plate-preview", !!signalFx);
-    const skinKey = currentHeroSkinKey();
-    applyPreviewSkinFit(skinKey);
+    const skinKey = window.AHPlayerIdentity?.ownVisual?.("avatar")?.skinKey || "";
+    // Avatar already uses the reviewed close-up crop; avoid applying old full-body offsets.
+    const stage = framesBack?.querySelector?.(".ah-frames-preview");
+    stage?.style?.setProperty("--skin-scale","1");
+    stage?.style?.setProperty("--skin-x","0px");
+    stage?.style?.setProperty("--skin-y","0px");
     setPreviewSkinSource();
     if (frameUrl) {
       previewFrame.onerror = () => {
@@ -965,8 +1002,9 @@
       if (layer.getAttribute("src") !== url) layer.src = url;
       layer.style.display = "block";
     };
-    setFxLayer(previewGlow, signalFx?.glow || "");
-    setFxLayer(previewSweep, signalFx?.sweep || "");
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || navigator.connection?.saveData;
+    setFxLayer(previewGlow, reduced ? "" : signalFx?.glow || "");
+    setFxLayer(previewSweep, reduced ? "" : signalFx?.sweep || "");
   }
 
   function framePreviewUrl(item) {
@@ -1099,13 +1137,13 @@
   function frameStateMeta({ key, owned, equipped, selected }) {
     if (key === "default") {
       if (equipped) return { label: "Equipped", className: "is-equipped" };
-      if (selected) return { label: "Selected", className: "is-selected" };
       return { label: "Base", className: "is-owned" };
     }
     if (!owned && key === SIGNAL_RANK_PLATE_KEY) return { label: "Preview", className: "is-locked" };
     if (!owned) return { label: "Locked", className: "is-locked" };
-    if (equipped) return { label: "Equipped", className: "is-equipped" };
-    if (selected) return { label: "Selected", className: "is-selected" };
+    if (equipped) return { label: "✓ Equipped", className: "is-equipped" };
+    const item = _catalog.find(row=>normKey(row?.key)===key);
+    if (!isOwnedKey(key) && item?.owned !== true) return { label: "Available", className: "is-available" };
     return { label: "Owned", className: "is-owned" };
   }
 
@@ -1931,6 +1969,7 @@
       const chip = button.querySelector(".ah-frame-state");
 
       button.classList.toggle("active", selected);
+      button.setAttribute("aria-pressed",String(selected));
       button.classList.toggle("equipped", equipped);
 
       if (chip) {
@@ -1984,6 +2023,10 @@
     if (!framesBack) return;
     hideHowlPanel();
     framesBack.style.display = "none";
+    // Frame previews must not decode/animate while combat is visible.
+    for (const img of [previewSkin,previewFrame,previewGlow,previewSweep]) {
+      if (img) { img.onerror = null; img.removeAttribute("src"); }
+    }
     try { window.navClose?.("framesBack"); } catch (_) {}
   }
 
@@ -2041,11 +2084,13 @@
       button.className = "btn skin-btn frame-btn ah-frame-tile" + (owned ? "" : " locked");
       button.dataset.frame = key;
       button.dataset.owned = owned ? "1" : "0";
+      if (item.rarity) button.dataset.rarity = normKey(item.rarity);
 
       const thumb = document.createElement("div");
       thumb.className = "ah-frame-thumb";
       if (previewUrl && key !== "default") {
         const thumbImg = document.createElement("img");
+        thumbImg.loading = "lazy"; thumbImg.decoding = "async";
         thumbImg.src = previewUrl;
         thumbImg.alt = "";
         thumbImg.onerror = () => {
@@ -2074,8 +2119,9 @@
       button.appendChild(thumb);
       button.appendChild(title);
       button.appendChild(chip);
-      button.addEventListener("click", () => {
+      button.addEventListener("click", (event) => {
         _selectedKey = key;
+        if(event.isTrusted) framesBack?.querySelector(".ah-frames-body")?.scrollTo({top:0,behavior:"instant"});
         _selectedItem = item;
         refreshButtonStates();
         setFrameInfo(item, key, owned);
