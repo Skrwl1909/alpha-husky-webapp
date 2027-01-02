@@ -607,6 +607,23 @@ window.Inventory = {
     }
   },
 
+  _mergeLegacyWorn(worn, equippedRows) {
+    const rows = Array.isArray(equippedRows) ? equippedRows : [];
+    const catalogKey = item => String(item?.itemKey || item?.item_key || item?.key || "");
+    const merged = {...worn};
+    for (const [slot, row] of Object.entries(worn)) {
+      if (!this._gearSlots.has(slot) || !row || row.empty || row.instanceId) continue;
+      const key = catalogKey(row);
+      merged[slot] = {...row, stars: null, level: null, itemLevel: null, item_level: null, stats: {}, data: {...row.data, level: null, stat_bonus: {}}, upgradeProjectionUnavailable: true};
+      const matches = rows.filter(item => item && !item.empty && !item.isEmpty && !item.instanceId && item.slot === slot && key && catalogKey(item) === key);
+      if (matches.length !== 1) continue;
+      const current = matches[0], level = Number(current.level), stats = current.stats;
+      if (!Number.isInteger(level) || level < 1 || !stats || typeof stats !== "object" || Array.isArray(stats)) continue;
+      merged[slot] = {...row, stars: level, level, stats, upgradeProjectionUnavailable: false, data: {...row.data, level, stat_bonus: stats}};
+    }
+    return merged;
+  },
+
   _gearRef(item) {
     return window.EquipmentInstancesV1?.ref(item) || this._safeText(item?.key || item?.item_key || item?.item, "");
   },
@@ -952,6 +969,11 @@ window.Inventory = {
     try {
       const apiPost = window.S?.apiPost || window.apiPost;
       const identity = window.EquipmentInstancesV1;
+      const authScope = window.AHPlayerId?.authScope?.();
+      const sameAuthScope = () => {
+        const now = window.AHPlayerId?.authScope?.();
+        return !!authScope && !!now && authScope[0] === now[0] && authScope[1] === now[1];
+      };
       const res = await apiPost("/webapp/inventory/state", identity?.request || {});
       if (!scrollPane?.isConnected) return;
       if (!res?.ok) throw new Error(res?.reason || "No response");
@@ -965,12 +987,27 @@ window.Inventory = {
         identity.validateRows(nextIdentity,Object.entries(worn).filter(([_,row])=>row && !row.empty)
           .map(([slot,row])=>({...row,slot})),row => this._isGear(row),true,true);
       }
+      // Legacy inventory rows provide catalog metadata, not equipment_data upgrades.
+      // Existing authenticated Loadout supplies the actual worn item at its slot.
+      // Do not enrich versioned identity rows from a separate response.
+      let confirmedWorn = worn;
+      if (!nextIdentity && !this._equipmentIdentity && Object.entries(worn).some(([slot,row]) => this._gearSlots.has(slot) && row && !row.empty && !row.instanceId)) {
+        confirmedWorn = this._mergeLegacyWorn(worn, []);
+        try {
+          if (!sameAuthScope()) throw Error("Legacy gear scope unavailable.");
+          const equipped = await apiPost("/webapp/equipped/state", identity?.request || {});
+          if (!scrollPane?.isConnected || !sameAuthScope()) return;
+          if (equipped?.ok && !identity?.read(equipped)) {
+            confirmedWorn = this._mergeLegacyWorn(worn, (equipped.data || equipped.state || equipped).slots);
+          }
+        } catch (_) { /* Keep the catalog identity, but no unconfirmed upgraded stats. */ }
+      }
       this._equipmentIdentity = nextIdentity;
       this._equipmentStateUnavailable = false;
       this.items = rows;
       this.activeEffects = this._activeEffectsFromResponse(res);
       this.equipped = {}; // no equipped fallback in this view
-      this.equippedBySlot = (res.equippedBySlot && typeof res.equippedBySlot === "object") ? res.equippedBySlot : {};
+      this.equippedBySlot = confirmedWorn;
 
       this.resources = {
         bones: parseInt(res.bones || 0, 10) || 0,
@@ -1708,7 +1745,7 @@ window.Inventory = {
     const compare = this._compareState(item);
     const eq = compare.equipped;
     const statCards = statKeys.map(key => `<div><span>${this._esc(this._statLabel(key))}</span><b>${this._esc(this._fmtDelta(stats[key]))}</b></div>`).join("");
-    const compareBlock = this._isGear(item) && options.source !== "equipped" ? `
+    const compareBlock = this._isGear(item) && options.source !== "equipped" && eq?.upgradeProjectionUnavailable ? '<section class="inv-inspect-section"><h3>Equipment Compare</h3><p>Equipped upgrade details unavailable. Try reopening Armory.</p></section>' : this._isGear(item) && options.source !== "equipped" ? `
       <section class="inv-inspect-section">
         <h3>Equipment Compare</h3>
         <p>${eq ? `Against ${this._esc(eq.name || eq.key || "equipped gear")}` : "No item equipped in this slot."}</p>
@@ -1758,6 +1795,7 @@ window.Inventory = {
       ${description || item?.usedFor ? `<div class="inv-inspect-desc">
         ${description ? `<p>${this._esc(description)}</p>` : ""}${item?.usedFor ? `<p>Use: ${this._esc(item.usedFor)}</p>` : ""}
       </div>` : ""}
+      ${item?.upgradeProjectionUnavailable ? '<p>Upgrade details unavailable. Try reopening Armory.</p>' : ""}
       ${statCards ? `<section class="inv-inspect-section"><h3>Item Stats</h3><div class="inv-stat-grid">${statCards}</div></section>` : ""}
       ${this._renderConsumableAudit(item)}
       ${compareBlock}
