@@ -15,7 +15,6 @@
   const sameScope = (a,b=scope()) => !!a && !!b && a.every((part,i)=>part===b[i]);
   const emitIdentity = () => window.dispatchEvent(new Event("ah:wallet-identity-changed"));
   function resetIdentity() {
-    syncHowlUiScope();
     ++_identityEpoch;_state=null;_stateLoadedAt=0;_stateScope=null;_identityRequest=null;_identityErrorScope=null;
     emitIdentity();
   }
@@ -54,27 +53,6 @@
   let _openingPhantom = false;
   let _howlPayBusy = "";
   let _howlPayPollTimer = null;
-  let _howlUiScope = null, _howlUiEpoch = 0;
-  function syncHowlUiScope() {
-    const current = scope();
-    if (sameScope(_howlUiScope,current)) return false;
-    if (!_howlUiScope && !current) return false;
-    _howlUiScope=current; ++_howlUiEpoch;
-    _howlPayBusy="";
-    if (_howlPayPollTimer) window.clearTimeout(_howlPayPollTimer);
-    _howlPayPollTimer=null;
-    const section=document.getElementById("supportHowlPayConsole");
-    if(section){
-      section.querySelectorAll(".howlpay-manual-panel,.howlpay-error").forEach(n=>n.remove());
-      section.querySelectorAll("[data-howlpay-state]").forEach(n=>n.textContent="Unconfirmed");
-      section.querySelectorAll("[data-howlpay-status]").forEach(n=>n.textContent="Checking account and offer availability.");
-      section.querySelectorAll("[data-howlpay-product]").forEach(n=>{n.style.display="";n.disabled=true;n.textContent="Unavailable";});
-    }
-    return true;
-  }
-  function captureHowlUiScope(){syncHowlUiScope();return {scope:scope(),epoch:_howlUiEpoch};}
-  function sameHowlUiScope(captured){syncHowlUiScope();return captured.epoch===_howlUiEpoch&&sameScope(captured.scope);}
-
   const SUPPORT_STATE_STALE_MS = 30 * 1000;
   const KEEP_ALPHA_ONLINE_PACK_REWARDS_TEXT = [
     "Owned rewards:",
@@ -194,12 +172,13 @@
 
   function keepAlphaOnlinePackDescription(item) {
     if (item?.owned || item?.active) return KEEP_ALPHA_ONLINE_PACK_REWARDS_TEXT;
-    
+    const price = formatHowlAmountForCard(item?.amountDisplay || item?.amount || "");
+    const priceLine = price ? `\nPrice: ${price} HOWL` : "";
     return [
       "Help keep the Alpha signal online.",
       "Includes Server Signal Frame, Alpha Signal Core aura, and a limited badge.",
       "Cosmetic only. No power. No pay-to-win.",
-    ].join("\n");
+    ].join("\n") + priceLine;
   }
 
   function ensureHowlPayStyles() {
@@ -429,47 +408,47 @@
     section.innerHTML = `
       <div class="ah-howlpay-head">
         <div>
-          <div class="ah-howlpay-title">HOWL Support Cosmetics</div>
-          <div class="ah-howlpay-desc">Optional identity rewards, separate from Treasury support. No gameplay power.</div>
+          <div class="ah-howlpay-title">HOWL Vault</div>
+          <div class="ah-howlpay-desc">Real $HOWL support cosmetics. Cosmetic only. No gameplay power.</div>
         </div>
-        <div id="supportHowlPayLive" class="ah-howlpay-live">Checking availability</div>
+        <div id="supportHowlPayLive" class="ah-howlpay-live">Not live</div>
       </div>
       <div class="ah-howlpay-grid">
         <article class="ah-howlpay-card" data-howlpay-card="keep_alpha_online_pack">
           <div class="ah-howlpay-top">
             <div class="ah-howlpay-name"><span class="ah-signal-icon" aria-hidden="true"></span><span>Keep Alpha Online Pack</span></div>
-            <span class="ah-howlpay-state" data-howlpay-state="keep_alpha_online_pack">Checking</span>
+            <span class="ah-howlpay-state" data-howlpay-state="keep_alpha_online_pack">Locked</span>
           </div>
           <div class="ah-howlpay-desc" data-howlpay-desc="keep_alpha_online_pack">Help keep the Alpha signal online.
 Includes Server Signal Frame, Alpha Signal Core aura, and a limited badge.
 Cosmetic only. No power. No pay-to-win.</div>
-          <div class="ah-howlpay-status" data-howlpay-status="keep_alpha_online_pack">Checking account and offer availability.</div>
+          <div class="ah-howlpay-status" data-howlpay-status="keep_alpha_online_pack">HowlPay is not live yet.</div>
           <div class="ah-howlpay-actions">
-            <button class="ah-action" type="button" data-howlpay-product="keep_alpha_online_pack" disabled>Check availability</button>
+            <button class="ah-action" type="button" data-howlpay-product="keep_alpha_online_pack">Support with HOWL</button>
           </div>
         </article>
         <article class="ah-howlpay-card" data-howlpay-card="genesis_frame">
           <div class="ah-howlpay-top">
             <div class="ah-howlpay-name"><span class="ah-signal-icon" aria-hidden="true"></span><span>HOWL Genesis Frame</span></div>
-            <span class="ah-howlpay-state" data-howlpay-state="genesis_frame">Checking</span>
+            <span class="ah-howlpay-state" data-howlpay-state="genesis_frame">Locked</span>
           </div>
           <div class="ah-howlpay-desc" data-howlpay-desc="genesis_frame">A treasury support cosmetic frame for your Alpha Husky identity.</div>
-          <div class="ah-howlpay-status" data-howlpay-status="genesis_frame">Checking account and offer availability.</div>
+          <div class="ah-howlpay-status" data-howlpay-status="genesis_frame">HowlPay is not live yet.</div>
           <div class="ah-howlpay-actions">
-            <button class="ah-action" type="button" data-howlpay-product="genesis_frame" disabled>Check availability</button>
+            <button class="ah-action" type="button" data-howlpay-product="genesis_frame">Unlock with $HOWL</button>
           </div>
         </article>
         <article class="ah-howlpay-card" data-howlpay-card="howl_signal">
           <div class="ah-howlpay-top">
             <div class="ah-howlpay-name"><span class="ah-signal-icon" aria-hidden="true"></span><span>HOWL Signal</span></div>
-            <span class="ah-howlpay-state" data-howlpay-state="howl_signal">Checking</span>
+            <span class="ah-howlpay-state" data-howlpay-state="howl_signal">Locked</span>
           </div>
           <div class="ah-howlpay-desc" data-howlpay-desc="howl_signal">A treasury-backed identity signal.
 It does not make you stronger.
 It makes your presence visible.</div>
-          <div class="ah-howlpay-status" data-howlpay-status="howl_signal">Checking account and offer availability.</div>
+          <div class="ah-howlpay-status" data-howlpay-status="howl_signal">Signal locked. HowlPay is not live yet.</div>
           <div class="ah-howlpay-actions">
-            <button class="ah-action" type="button" data-howlpay-product="howl_signal" disabled>Check availability</button>
+            <button class="ah-action" type="button" data-howlpay-product="howl_signal">Unlock with 500 $HOWL</button>
           </div>
         </article>
       </div>
@@ -960,11 +939,11 @@ It makes your presence visible.</div>
     if (item.productId === "keep_alpha_online_pack" && (item.active || item.owned)) {
       return item.statusText || "You already own the Keep Alpha Online Pack.\nThank you for helping keep Alpha online.";
     }
-    if (item.productId === "howl_signal" && item.active) {
+    if (item.active) {
       return item.statusText || (item.productId === "howl_signal" ? "Your HOWL Signal is now visible across the Pack." : "Unlocked.");
     }
     if (item.owned) return "Owned. Cosmetic identity only.";
-    if (item.configured !== true) return "Offer unavailable. A confirmed price is required.";
+    if (!item.configured) return "Planned. Price env is not configured yet.";
     if (!howlpay?.paymentEnabled && !howlpay?.enabled) return "HowlPay is not live yet.";
     return "Ready when you choose to unlock.";
   }
@@ -978,17 +957,10 @@ It makes your presence visible.</div>
     const desc = document.querySelector(`[data-howlpay-desc="${productId}"]`);
     const status = document.querySelector(`[data-howlpay-status="${productId}"]`);
     const btn = document.querySelector(`[data-howlpay-product="${productId}"]`);
-    const active = productId === "howl_signal" && item.active === true && item.owned === true;
-    const owned = item.owned === true && typeof item.active === "boolean";
-    const priceText = String(item.amountDisplay || item.amount || "").trim();
-    const decimals = item.tokenDecimals;
-    const rawPrice = String(item.amountRaw || "");
-    const confirmedPrice = Number.isInteger(decimals) && decimals >= 0 && decimals <= 18 && /^\d+(?:\.\d+)?$/.test(priceText) &&
-      /[1-9]/.test(priceText) && /^\d+$/.test(rawPrice) && rawPrice.length <= 32 && /[1-9]/.test(rawPrice) &&
-      decimalFromRaw(rawPrice, decimals) === priceText;
-    const stateKnown = typeof item.owned === "boolean" && typeof item.active === "boolean";
-    const configured = item.configured === true && confirmedPrice && stateKnown;
-    const paymentEnabled = howlpay?.paymentEnabled === true;
+    const active = !!item.active;
+    const owned = !!item.owned;
+    const configured = item.configured !== false;
+    const paymentEnabled = !!(howlpay?.paymentEnabled || howlpay?.enabled);
     const busy = _howlPayBusy === productId;
     const manual = card?.querySelector?.(".howlpay-manual-panel") || null;
     const hasManual = !!manual;
@@ -999,16 +971,14 @@ It makes your presence visible.</div>
       if (active || owned) clearHowlPayManualPanel(productId);
     }
     if (state) {
-      state.textContent = !stateKnown ? "Unconfirmed" : active ? (item.statusTitle || "Active") : (owned ? "Owned" : "Locked");
+      state.textContent = active ? (item.statusTitle || "Active") : (owned ? "Owned" : "Locked");
     }
     if (desc) {
-      if (productId === "keep_alpha_online_pack") desc.textContent = keepAlphaOnlinePackDescription(stateKnown ? item : {});
-      // Fixed canonical descriptions above; do not surface unconfirmed server price copy.
+      if (productId === "keep_alpha_online_pack") desc.textContent = keepAlphaOnlinePackDescription(item);
+      else if (item.description) desc.textContent = item.description;
     }
     if (status) {
-      if (!stateKnown) status.textContent = "Offer and ownership not confirmed.";
-      else if (!configured && !owned && !active && !hasManual) status.textContent = "Offer unavailable. A confirmed price is required.";
-      else if (busy) status.textContent = "Preparing payment...";
+      if (busy) status.textContent = "Preparing payment...";
       else if (!hasManual || active || owned) status.textContent = productStatusText(item, howlpay);
       else if (!String(status.textContent || "").trim()) status.textContent = "Payment prepared. Send exact HOWL manually.";
     }
@@ -1025,20 +995,18 @@ It makes your presence visible.</div>
         ? "Preparing..."
         : (owned || active)
           ? (active ? "Active" : "Owned")
-          : (configured && paymentEnabled ? "Unlock • " + formatHowlAmountForCard(priceText) + " HOWL" : "Unavailable");
+          : (item.ctaLabel || (productId === "howl_signal" ? "Unlock with 500 $HOWL" : (productId === "keep_alpha_online_pack" ? "Support with HOWL" : "Unlock with $HOWL")));
       btn.disabled = !!(busy || owned || active || !configured || !paymentEnabled || (hasManual && !active && !owned));
       btn.title = !paymentEnabled ? "HowlPay is not live yet." : "";
     }
   }
 
   function renderHowlPayState(support) {
-    syncHowlUiScope();
-    if(!sameScope(_stateScope)||support!==_state) support={};
     const section = ensureHowlPaySection();
     if (!section) return;
     const howlpay = support?.howlpay || {};
     const live = el("supportHowlPayLive");
-    if (live) live.textContent = typeof howlpay.paymentEnabled !== "boolean" ? "Unconfirmed" : howlpay.paymentEnabled ? "See offer status" : "Purchases unavailable";
+    if (live) live.textContent = (howlpay.paymentEnabled || howlpay.enabled) ? "Private test" : "Not live";
     renderHowlPayCard(keepAlphaOnlinePackFromSupport(support), howlpay);
     renderHowlPayCard(genesisProductFromSupport(support), howlpay);
     renderHowlPayCard(signalProductFromSupport(support), howlpay);
@@ -1464,8 +1432,6 @@ It makes your presence visible.</div>
   }
 
   async function checkHowlPayPaymentNow(paymentId, productId) {
-    const uiScope=captureHowlUiScope();
-    if(!uiScope.scope)return;
     const apiPost = getApiPost();
     const pid = String(productId || "").trim();
     const checkBtn = document.querySelector(`[data-howlpay-check="${pid}"]`);
@@ -1479,7 +1445,6 @@ It makes your presence visible.</div>
 
     try {
       const out = await apiPost("/webapp/howlpay/status", { payment_id: paymentId });
-      if(!sameHowlUiScope(uiScope))return;
       const status = String(out?.status || out?.data?.status || "").trim().toLowerCase();
       if (status === "completed" || out?.unlocked || out?.data?.unlocked) {
         setHowlPayManualMessage(pid, pid === "keep_alpha_online_pack"
@@ -1493,9 +1458,8 @@ It makes your presence visible.</div>
         return;
       }
       if (status === "expired") {
-        setHowlPayManualMessage(pid, "Payment expired. If you sent HOWL, do not send again. Keep your receipt and contact Support.", "error");
+        setHowlPayManualMessage(pid, "Payment expired. Start a new unlock when ready.", "error");
         window.setTimeout(() => {
-          if(!sameHowlUiScope(uiScope))return;
           clearHowlPayManualPanel(pid);
           _howlPayBusy = "";
           renderHowlPayState(_state || {});
@@ -1504,7 +1468,6 @@ It makes your presence visible.</div>
       }
       setHowlPayManualMessage(pid, "Payment not detected yet. Try again in a few seconds.", "warn");
     } catch (err) {
-      if(!sameHowlUiScope(uiScope))return;
       log("manual HowlPay status check failed:", err);
       setHowlPayManualMessage(pid, "Payment check unavailable. Try again shortly.", "error");
     } finally {
@@ -1573,8 +1536,7 @@ It makes your presence visible.</div>
     return { paymentId, paymentUrl: info.paymentUrl, amount, treasury };
   }
 
-  async function pollHowlPayStatus(paymentId, productId, attempt = 0, uiScope=captureHowlUiScope()) {
-    if(!sameHowlUiScope(uiScope))return;
+  async function pollHowlPayStatus(paymentId, productId, attempt = 0) {
     const apiPost = getApiPost();
     const pid = String(productId || "").trim();
     const status = document.querySelector(`[data-howlpay-status="${pid}"]`);
@@ -1584,7 +1546,6 @@ It makes your presence visible.</div>
     }
     try {
       const out = await apiPost("/webapp/howlpay/status", { payment_id: paymentId });
-      if(!sameHowlUiScope(uiScope))return;
       if (out?.status === "completed" || out?.unlocked) {
         if (status) status.textContent = pid === "howl_signal"
           ? "Signal Active. Your HOWL Signal is now visible across the Pack."
@@ -1599,7 +1560,7 @@ It makes your presence visible.</div>
         return;
       }
       if (out?.status === "expired") {
-        if (status) status.textContent = "Payment expired. If you sent HOWL, do not send again. Keep your receipt and contact Support.";
+        if (status) status.textContent = "Payment expired. Start a new unlock when HowlPay is live.";
         _howlPayBusy = "";
         clearHowlPayManualPanel(pid);
         renderHowlPayState(_state || {});
@@ -1607,7 +1568,6 @@ It makes your presence visible.</div>
       }
       if (status) status.textContent = "Waiting for confirmed HOWL payment...";
     } catch (err) {
-      if(!sameHowlUiScope(uiScope))return;
       if (status) status.textContent = err?.data?.reason === "HOWLPAY_DISABLED"
         ? "HowlPay is not live yet."
         : "Payment check unavailable. Try again shortly.";
@@ -1616,13 +1576,11 @@ It makes your presence visible.</div>
       return;
     }
     _howlPayPollTimer = window.setTimeout(() => {
-      void pollHowlPayStatus(paymentId, pid, attempt + 1,uiScope);
+      void pollHowlPayStatus(paymentId, pid, attempt + 1);
     }, 3000);
   }
 
   async function onHowlPayProductClick(productId) {
-    const uiScope=captureHowlUiScope();
-    if(!uiScope.scope||!sameScope(_stateScope,uiScope.scope))return;
     const apiPost = getApiPost();
     const tg = getTg();
     const pid = String(productId || "").trim();
@@ -1654,7 +1612,6 @@ It makes your presence visible.</div>
         item_type: product.itemType || product.item_type || (pid === "howl_signal" ? "signal" : (pid === "keep_alpha_online_pack" ? "support_pack" : "frame")),
         item_key: product.itemKey || product.item_key || pid,
       });
-      if(!sameHowlUiScope(uiScope))return;
       if (out?.already_owned) {
         _howlPayBusy = "";
         if (status) status.textContent = pid === "howl_signal"
@@ -1692,7 +1649,6 @@ It makes your presence visible.</div>
       _howlPayBusy = "";
       void pollHowlPayStatus(rendered.paymentId, pid);
     } catch (err) {
-      if(!sameHowlUiScope(uiScope))return;
       const reason = String(err?.data?.reason || err?.message || "").trim();
       const msg =
         reason === "HOWLPAY_DISABLED"
@@ -1712,10 +1668,8 @@ It makes your presence visible.</div>
       }
       try { tg?.showAlert?.(msg); } catch (_) {}
     } finally {
-      if(sameHowlUiScope(uiScope)){
-        if (_howlPayBusy === pid) _howlPayBusy = "";
-        if (!keepStatus) renderHowlPayState(_state || {});
-      }
+      if (_howlPayBusy === pid) _howlPayBusy = "";
+      if (!keepStatus) renderHowlPayState(_state || {});
     }
   }
 
@@ -1769,7 +1723,6 @@ It makes your presence visible.</div>
   }
 
   async function open(options = {}) {
-    syncHowlUiScope();
     init({});
 
     const back = el("supportBack");
@@ -1810,7 +1763,6 @@ It makes your presence visible.</div>
       setText("supportStarsStatus", "Support state unavailable right now.");
       setText("supportTokenStatus", "Unable to load token support state.");
       setText("supportCombinedStatus", "Unable to resolve support status right now.");
-      renderHowlPayState({});
     }
 
     return true;
