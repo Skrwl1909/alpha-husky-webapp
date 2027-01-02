@@ -36,6 +36,7 @@
   let _supportNotice = "";
   let _successSignal = null;
   let _customAmountHowl = "";
+  let _supportExpanded = false;
 
   const els = {
     back: null,
@@ -134,6 +135,7 @@
 
   function buildStaticState() {
     return {
+      stateConfirmed: false,
       enabled: true,
       wallet: WALLET,
       headline: "The Pack keeps Alpha online.",
@@ -202,6 +204,7 @@
     const base = fallback && typeof fallback === "object" ? fallback : buildStaticState();
     const src = raw && typeof raw === "object" ? raw : {};
     return {
+      stateConfirmed: src.stateConfirmed !== false && typeof src.enabled === "boolean" && Array.isArray(src.eventProducts),
       enabled: !!src.enabled,
       wallet: String(src.wallet || base.wallet || WALLET).trim() || WALLET,
       headline: String(src.headline || base.headline || "The Pack keeps Alpha online.").trim() || "The Pack keeps Alpha online.",
@@ -482,50 +485,44 @@
               </div>
             </div>
             <div class="ht-heading">
-              <div class="ht-kicker">PUBLIC SIGNAL VAULT</div>
+              <div class="ht-kicker">COLLECTIONS &amp; RECOGNITION</div>
               <h2>HOWL TREASURY</h2>
-              <p>${esc(s.headline)}</p>
+              <p>Make your mark on the Pack.</p>
               <div class="ht-chip-row">
-                <span class="ht-chip">PUBLIC</span>
-                <span class="ht-chip">SECURE</span>
-                <span class="ht-chip is-amber">ON-CHAIN</span>
+                <span class="ht-chip">Optional</span>
+                <span class="ht-chip is-amber">Cosmetic identity</span>
               </div>
             </div>
           </div>
         </section>
-
-        <section class="ht-panel">
-          <div class="ht-panel-head">
-            <div>
-              <div class="ht-panel-kicker">Alpha Treasury</div>
-              <h3>Official public Alpha Treasury wallet</h3>
-            </div>
-            <span class="ht-mini-chip">VAULT ONLINE</span>
+        <p class="ht-intro">Browse the collection without a wallet. Normal gameplay, combat progression and earned rewards remain free to access.</p>
+        ${!s.stateConfirmed ? `<section class="ht-panel">
+          <h3>Collection previews</h3>
+          <div class="ht-empty" role="status">Treasury catalog temporarily unavailable. Availability, prices and ownership cannot be confirmed. Close and reopen to retry.</div>
+          <div class="ht-event-list">
+            <article class="ht-event-card">${renderEventMedia({name:"Alpha Prime Vault Pack",assetUrl:"https://res.cloudinary.com/dnjwvxinh/image/upload/v1780400488/howl_treasury/cards/prime_vault_pack.png"})}<h3>Alpha Prime Vault Pack</h3><p class="ht-copy">Reference artwork only.</p></article>
+            <article class="ht-event-card">${renderEventMedia({name:"Blue-Moon Hunter",assetUrl:"https://res.cloudinary.com/dnjwvxinh/image/upload/v1779886756/skins/blue_moon_hunter.webp"})}<h3>Blue-Moon Hunter</h3><p class="ht-copy">Historical collection reference.</p></article>
           </div>
+        </section>` : ""}
+        ${(s.pendingPayment || _successSignal) ? `<section class="ht-panel"><h3>${s.pendingPayment ? "Pending support" : "Verified support"}</h3>${renderSupportPanel(s)}</section>` : ""}
+        ${s.stateConfirmed ? renderEventProducts(s) : ""}
+        ${s.stateConfirmed && !s.pendingPayment && !_successSignal ? `
+        <details class="ht-panel ht-secondary" data-ht-support-details ${_supportExpanded || _startingSupport || _supportNotice ? "open" : ""}>
+          <summary>Support the Pack directly <span class="ht-summary-note">Optional</span></summary>
+          ${renderSupportPanel(s)}
+        </details>
+        ` : ""}
+        ${s.stateConfirmed ? `<details class="ht-panel ht-secondary">
+          <summary>Treasury address &amp; transparency</summary>
           <div class="ht-wallet-block">
-            <div class="ht-wallet-label">Secure public wallet field</div>
+            <div class="ht-wallet-label">Official public Alpha Treasury address</div>
             <div class="ht-wallet-value">${esc(s.wallet)}</div>
           </div>
-          <p class="ht-copy ht-copy-tight">Official public Alpha Treasury wallet</p>
+          <p class="ht-copy ht-copy-tight">Support is a transfer to this Treasury address, not a token burn.</p>
           ${s.walletExplorerUrl ? `<a class="ht-explorer-link" href="${esc(s.walletExplorerUrl)}" target="_blank" rel="noopener noreferrer">View on explorer</a>` : ""}
-          <div class="ht-actions">
-            <button type="button" class="ht-btn" data-ht-copy-wallet>Copy Wallet</button>
-          </div>
-        </section>
-
-        <section class="ht-panel">
-          <div class="ht-panel-head">
-            <div>
-              <div class="ht-panel-kicker">Support the Pack</div>
-              <h3>Reinforce the Treasury</h3>
-            </div>
-            <span class="ht-mini-chip ${s.pendingPayment ? "is-amber" : "is-muted"}">${s.pendingPayment ? "PENDING" : (s.paymentsEnabled ? "SIGNAL READY" : "COMING ONLINE")}</span>
-          </div>
-          ${renderSupportPanel(s)}
-        </section>
-
-        ${renderEventProducts(s)}
-
+          <div class="ht-actions"><button type="button" class="ht-btn" data-ht-copy-wallet>Copy Address</button></div>
+        </details>` : ""}
+        ${s.stateConfirmed ? `<details class="ht-panel ht-secondary"><summary>Recognition &amp; Treasury history</summary>
         <section class="ht-grid">
           <div class="ht-panel">
             <div class="ht-panel-head">
@@ -573,8 +570,7 @@
           ${renderVisualCard(s.cardUrl)}
         </section>
 
-        ${renderPending()}
-        ${renderSuccess()}
+        </details>` : ""}
 
         <section class="ht-note">
           <div class="ht-note-title">Transparency note</div>
@@ -700,17 +696,17 @@
   function renderEventProducts(state) {
     const s = state && typeof state === "object" ? state : buildStaticState();
     const list = Array.isArray(s.eventProducts) ? s.eventProducts : [];
-    if (!list.length) return "";
-    const archivedOnly = list.every((row) => row && (row.archived || row.eventEnded || row.userLimitReached || row.hasPending));
+    if (!list.length) return '<section class="ht-panel"><h3>Treasury collection</h3><p class="ht-copy">No products are currently listed.</p></section>';
+    const archivedOnly = list.every((row) => row && (row.archived || row.eventEnded));
 
     return `
       <section class="ht-panel">
         <div class="ht-panel-head">
           <div>
-            <div class="ht-panel-kicker">${archivedOnly ? "Archived Cosmetic Signal" : "Limited Cosmetic Signal"}</div>
-            <h3>${archivedOnly ? "Vault Box archive" : "Vault Box window"}</h3>
+            <div class="ht-panel-kicker">${archivedOnly ? "Collection archive" : "Character identity"}</div>
+            <h3>${archivedOnly ? "Treasury archive" : "Treasury collections"}</h3>
           </div>
-          <span class="ht-mini-chip ${archivedOnly ? "is-muted" : "is-amber"}">${archivedOnly ? "ARCHIVED" : "LIMITED"}</span>
+          <span class="ht-mini-chip ${archivedOnly ? "is-muted" : "is-amber"}">${archivedOnly ? "ARCHIVED" : "COSMETICS"}</span>
         </div>
         <div class="ht-event-list">
           ${list.map((item) => renderEventProduct(item)).join("")}
@@ -723,6 +719,14 @@
     return `<div class="ht-event-media-fallback"><span>Cosmetic vault signal</span></div>`;
   }
 
+  function previewAsset(url) {
+    const src = String(url || "");
+    const base = "https://res.cloudinary.com/dnjwvxinh/image/upload/";
+    if (src === base + "v1780400488/howl_treasury/cards/prime_vault_pack.png") return base + "w_640,c_limit,q_auto,f_webp/v1780400488/howl_treasury/cards/prime_vault_pack.png";
+    if (src === base + "v1779886756/skins/blue_moon_hunter.webp") return base + "pg_1,w_640,c_limit,q_auto,f_webp/v1779886756/skins/blue_moon_hunter.webp";
+    return src;
+  }
+
   function renderEventMedia(row) {
     if (!row || !row.assetUrl) {
       return `<div class="ht-event-media-shell is-fallback">${renderEventMediaPlaceholder()}</div>`;
@@ -731,7 +735,7 @@
       <div class="ht-event-media-shell">
         <img
           class="ht-event-media"
-          src="${esc(row.assetUrl)}"
+          src="${esc(previewAsset(row.assetUrl))}"
           alt="${esc(row.name || row.title || "Vault Box")}"
           loading="lazy"
           decoding="async"
@@ -747,7 +751,7 @@
     if (!row) return "";
     const media = renderEventMedia(row);
     const statusLabel = row.userLimitReached
-      ? "CLAIMED"
+      ? (row.fulfilled ? "UNLOCKED" : "RECORDED")
       : row.archived || row.eventEnded
         ? "ARCHIVED"
       : row.soldOut
@@ -759,10 +763,10 @@
           : row.enabled
             ? "LIVE"
             : "OFFLINE";
-    const canOpenSkins = !!row.userLimitReached && !!row.fulfilled && !!row.openSkins;
-    const disabled = canOpenSkins ? false : !row.enabled;
+    const canOpenSkins = !!row.userLimitReached && !!row.fulfilled && (!!row.openSkins || row.id === "alpha_prime_vault_pack");
+    const disabled = canOpenSkins ? false : (!row.enabled || row.disabled || row.archived || row.eventEnded || row.soldOut || row.hasPending || row.blockedByPending || row.userLimitReached || !row.priceHowl || !row.priceDisplay || row.priceDisplay === "0 $HOWL" || !(_state && _state.stateConfirmed && _state.paymentsEnabled) || !!(_state && _state.pendingPayment) || _startingSupport);
     const buttonLabel = canOpenSkins
-      ? "Open Skins"
+      ? "Open Wardrobe"
       : row.userLimitReached
         ? "Claimed"
       : row.archived || row.eventEnded
@@ -806,15 +810,15 @@
             <span class="ht-mini-chip ${row.userLimitReached ? "is-amber" : row.soldOut || row.archived || row.eventEnded ? "is-muted" : "is-amber"}">${esc(statusLabel)}</span>
           </div>
           <div class="ht-event-meta">
-            <span>${esc(row.priceDisplay || "0 $HOWL")}</span>
-            <span>${esc(row.limitDisplay || "")}</span>
+            <strong class="ht-price">${row.priceHowl > 0 && row.priceDisplay && row.priceDisplay !== "0 $HOWL" ? esc(row.priceDisplay) : "Price unavailable"}</strong>
+            <span>${row.limitTotal > 0 ? esc(row.limitDisplay || "") : row.limitPerUser > 0 ? esc(row.limitPerUser + " per player") : ""}</span>
           </div>
           ${row.contents.length ? `
-            <div class="ht-event-contents">
-              ${row.contents.map((entry) => `<span class="ht-inline-badge">${esc(entry)}</span>`).join("")}
-            </div>
+            <ul class="ht-event-contents" aria-label="Included cosmetics">
+              ${row.contents.map((entry) => `<li>${esc(entry)}</li>`).join("")}
+            </ul>
           ` : ""}
-          ${row.safetyLine ? `<div class="ht-support-note">${esc(row.safetyLine)}</div>` : ""}
+          ${row.safetyLine ? `<p class="ht-copy ht-copy-tight">${esc(row.safetyLine)}</p>` : ""}
           ${claimedStateBlock}
           ${footerCopy ? `<p class="ht-copy">${esc(footerCopy)}</p>` : ""}
           <div class="ht-actions">
@@ -957,7 +961,7 @@
             ${_checkingSupport ? "Checking Treasury signal..." : "I sent it - Check Payment"}
           </button>
         </div>
-        <p class="ht-copy ht-copy-tight">${_checkingSupport ? "Verification is in progress." : "Verification coming online next."}</p>
+        <p class="ht-copy ht-copy-tight">${_checkingSupport ? "Verification is in progress." : "Check your transfer after sending. If it is missing, do not send again."}</p>
       </div>
     `;
   }
@@ -1178,7 +1182,7 @@
         if (typeof window.Skins?.open === "function") {
           void window.Skins.open();
         } else {
-          toast("Skins are not ready yet.");
+          toast("Wardrobe is not ready yet.");
         }
         return;
       }
@@ -1202,7 +1206,7 @@
       const checkBtn = event.target.closest("[data-ht-check-placeholder]");
       if (checkBtn) {
         event.preventDefault();
-        toast("Verification coming online next.");
+        toast("Check your transfer after sending. If it is missing, do not send again.");
         return;
       }
 
@@ -1222,9 +1226,15 @@
       }
     });
 
+    els.back.addEventListener("toggle", (event) => {
+      if (event.target.matches?.("[data-ht-support-details]")) _supportExpanded = event.target.open;
+    }, true);
+
     els.back.addEventListener("error", (event) => {
       const img = event.target instanceof HTMLImageElement ? event.target : null;
-      if (!img || img.getAttribute("data-ht-event-media-img") !== "1") return;
+      if (!img) return;
+      if (img.matches(".ht-hero-banner,.ht-emblem")) { img.style.display = "none"; return; }
+      if (img.getAttribute("data-ht-event-media-img") !== "1") return;
       const shell = img.closest(".ht-event-media-shell");
       if (!shell) return;
       shell.classList.add("is-fallback");
@@ -1400,7 +1410,7 @@
       } else if (code === "WALLET_REQUIRED") {
         _supportNotice = "Link your wallet to verify Treasury support automatically.";
       } else if (code === "PAYMENT_EXPIRED") {
-        _supportNotice = "This Treasury signal expired. Start a new signal to continue.";
+        _supportNotice = "This Treasury request expired. If you transferred HOWL, do not send it again. Keep your transaction receipt and contact support.";
         await refresh({ silent: true });
       } else if (code === "AMOUNT_MISMATCH") {
         _supportNotice = "The Treasury transfer amount does not match this pending support. Double-check the exact HOWL amount and try again.";
@@ -2303,11 +2313,12 @@
       }
       .ht-event-media{
         width:100%;
+        height:clamp(185px, 60vw, 285px);
         min-height:132px;
         border-radius:16px;
         border:1px solid rgba(255,255,255,.08);
         background:rgba(5,10,14,.66);
-        object-fit:cover;
+        object-fit:contain;
         display:block;
       }
       .ht-event-media-fallback{
@@ -2509,6 +2520,28 @@
       }
     `;
 
+    style.textContent += `
+      .ht-shell>*{flex-shrink:0}
+      .ht-hero{min-height:0}
+      .ht-hero-grid{min-height:0;gap:8px;padding:14px}
+      .ht-hero-emblem-wrap{margin-top:8px}
+      .ht-heading{padding-top:3px}
+      .ht-heading .ht-chip-row{margin-top:6px}
+      .ht-intro{color:#d4dfe5;line-height:1.45;font-size:13px;margin:0 3px}
+      .ht-event-card{padding:10px;gap:10px;background:linear-gradient(160deg,#222a30,#0e151b);border:1px solid #626052}
+      .ht-event-title{letter-spacing:.025em;font-size:17px}
+      .ht-price{color:#f0cf8b;font-size:17px}
+      .ht-event-contents{display:grid;gap:5px;list-style:none;padding:0;margin:0;color:#e2e8eb;font-size:13px;line-height:1.4}
+      .ht-event-contents li::before{content:"◆";color:#c9a86d;font-size:10px;margin-right:8px}
+      .ht-secondary>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:10px;color:#e5edf1;font-weight:700}
+      .ht-secondary>summary::before{content:"+";color:#e7cc91;font-size:18px}
+      .ht-secondary[open]>summary::before{content:"−"}
+      .ht-summary-note{font-size:11px;color:#b8ccd3;letter-spacing:.04em;margin-left:auto}
+      .ht-btn{min-height:44px}
+      .ht-close{min-height:44px;min-width:44px}
+      .ht-secondary .ht-grid{grid-template-columns:1fr}
+      @media(prefers-reduced-motion:reduce){.ht-back,.ht-modal,.ht-toast{transition:none}}
+    `;
     document.head.appendChild(style);
   }
 
